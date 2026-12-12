@@ -35,6 +35,11 @@ jobs:
           python -m pip install uv==0.11.8
           uv sync --frozen
           npm --prefix web ci --no-fund --no-audit
+      - name: Verify and install pinned HMRC schemas
+        if: matrix.surface == 'sqlite'
+        run: |
+          .venv/bin/python manage.py cds_schemas --version-cds 1.0 --install
+          .venv/bin/python manage.py cds_schemas --version-cds 2.0 --install
       - name: Prepare headless Chromium
         if: matrix.surface == 'browser'
         run: |

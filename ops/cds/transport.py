@@ -51,7 +51,7 @@ def conversation_id(raw):
     return ""
 
 
-def authorization(m):
+def authorization(m, *, pull=False):
     ensure(
         os.getenv("PORTFOLD_CDS_WORKSPACE") == str(m.workspace_id)
         and os.getenv("PORTFOLD_CDS_ENVIRONMENT") == m.environment
@@ -59,7 +59,7 @@ def authorization(m):
         "请核实发送环境、公司和申报人的通道授权。",
     )
     ensure(m.environment == "sandbox" or settings.PRODUCTION, "仅允许在正式部署环境使用生产接口。")
-    token = os.getenv("PORTFOLD_CDS_ACCESS_TOKEN", "")
+    token = os.getenv("PORTFOLD_CDS_PULL_TOKEN" if pull else "PORTFOLD_CDS_ACCESS_TOKEN", "")
     ensure(
         token and token.isascii() and all(32 < ord(x) < 127 for x in token),
         "请由获权服务提供有效的委托访问凭证。",

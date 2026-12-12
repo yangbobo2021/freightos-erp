@@ -46,6 +46,9 @@ def released(e, at=None):
         "请核实本版的交接及放行结果。",
     )
     verify_release(filing)
+    from ..cds.inbound import block
+
+    block(e)
     # Historical filings retain the actual classification and schedule in force on submission.
     ensure(v.payload["shipment"] == shipment_snapshot(e), "单票和已放行记录不一致，请核实更正。")
     return v.payload

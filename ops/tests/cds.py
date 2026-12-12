@@ -7,6 +7,20 @@ from ops.models import Workspace
 from .borders import BorderCase
 
 
+def offline_contract():
+    from lxml import etree as ET
+
+    # The fixture checks the WCO envelope. Only an installed HMRC edition checks message fields.
+    return ET.XMLSchema(
+        ET.fromstring(
+            f"""<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="{schemas.META}">
+        <xs:element name="MetaData"><xs:complexType><xs:sequence>
+        <xs:any minOccurs="1" maxOccurs="unbounded" processContents="skip" />
+        </xs:sequence></xs:complexType></xs:element></xs:schema>""".encode()
+        )
+    )
+
+
 class CDSCase(BorderCase):
     """Use the pinned XSD if installed. Exercise routing with a substitute in offline CI."""
 
@@ -14,7 +28,7 @@ class CDSCase(BorderCase):
         super().setUp()
         self.active_schema = (schemas.directory() / "1.0" / "schemas").is_dir()
         if not self.active_schema:
-            bypass = patch("ops.cds.schemas.schema")
+            bypass = patch("ops.cds.schemas.schema", return_value=offline_contract())
             self.addCleanup(bypass.stop)
             bypass.start()
         self.defaults.update(

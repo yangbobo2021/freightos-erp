@@ -40,3 +40,23 @@
 | 中断超过十分钟或结果待核实 | 主管在报文详情登记外部查询结果，核实已收件则填会话号，明确未收件方能重新制单 |
 
 只有一份获批报文可占用对应交接。发送进程在等待网络答复时释放公司事务。若收到答复时底稿已变，仍登记收到的凭据并提醒关务核实。HTTP 传输测试使用本地契约替身，外部环境授权和实际提交仍需真实联调。
+## 通知收件箱
+
+[HMRC 拉取接口](https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/api-notification-pull/1.0) 使用应用授权，与发送方的用户授权分开。获权运行环境须配置对应应用的 `PORTFOLD_CDS_PULL_TOKEN`，并继续核对相同的公司、申报人及环境。下列操作将按指定报文的会话号读取通知。首次读取会使未读通知进入远端已读队列，系统先保存编号，再读取文件。重试按同一会话同时核对未读和已读队列，避免重复处理。参考[清单及正文格式](https://github.com/hmrc/api-notification-pull/blob/main/public/api/conf/1.0/application.yaml)。
+
+```sh
+.venv/bin/python manage.py pull_cds --workspace ID --actor USER --number MESSAGE --environment sandbox --limit 50
+```
+
+也可在「CDS 回执收件箱」按已提交报文导入正式通知原文。系统按[官方通知类型](https://developer.service.hmrc.gov.uk/guides/customs-declarations-end-to-end-service-guide/documentation/notifications.html)解释响应体中的 FunctionCode。文件名只作参考。原文、哈希、受理号、签发时间、版本、字段指针与每次人工判断一并保留。每份原文可以有多条决定，依时间顺序逐项办理。未读、异常和未核验通知会暂停交付。
+
+操作人员核对原件、渠道和外部决定后再确认。03 可能是附加消息被拒，须确认是否针对初次申报。07 需另行核实变更内容。08 和 09 对应货物放行与清关，09 可同时明确放行。放行类决定须在申报交接中由另一位主管核实。税费和离境提示保留经办记录，不能代替实际税单或收款。异常及重复资料由另一位主管根据正式查询结果专项处理。
+
+## 重现资料检查
+
+在本地准备 [HMRC 样例目录](https://github.com/hmrc/customs-declarations/tree/aa1e57b0c28c4a547c3d7f62e529e28f52de06bd/public/api/conf/1.0/examples/annotated_XML_samples) 的目标样例。下列命令只读本地文件。简化样例可能省略命名空间，只核对通知字段。正式通知必须通过 XSD 和本票校验。GitHub 的 SQLite 作业安装了固定版官方模式，PostgreSQL 作业另行验证无本地模式的测试路径。
+
+```sh
+.venv/bin/python manage.py check_cds_examples --root PATH_TO_ANNOTATED_SAMPLES
+.venv/bin/python manage.py test ops.tests.test_cds ops.tests.test_cds_gateway ops.tests.test_cds_notices
+```

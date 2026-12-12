@@ -124,9 +124,16 @@ class CDSBoard(CustomsBoard):
         )
 
     def transport(self, m):
+        from .inbox import HEADERS, summary
+
         if not m.started_at:
             return []
         return [
+            table(
+                "通知|Notifications",
+                HEADERS,
+                [summary(n) for n in m.notices.defer("xml").order_by("-pk")[:30]],
+            ),
             group(
                 "传输与接收|Transmission",
                 [
@@ -137,7 +144,7 @@ class CDSBoard(CustomsBoard):
                     ("答复摘要|Response digest", m.response_digest),
                     ("通道核实|Reconciliation", m.resolution),
                 ],
-            )
+            ),
         ]
 
     @command(

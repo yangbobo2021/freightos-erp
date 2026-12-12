@@ -11,6 +11,7 @@ from ..air import files, flights, handling, incidents, stock, units  # noqa: F40
 from ..borders import profiles as border_profiles  # noqa: F401
 from ..borders import receipts as customs_filings  # noqa: F401
 from ..cds import board as cds_transmissions  # noqa: F401
+from ..cds import inbox as cds_notices  # noqa: F401
 from ..contracts import agreements, draws, offices, pools  # noqa: F401
 from ..controls import cases as trade_reviews  # noqa: F401
 from ..dossiers import certificates, packets  # noqa: F401

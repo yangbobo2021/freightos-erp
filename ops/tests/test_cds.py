@@ -11,7 +11,7 @@ from ops.cds.compare import compare
 from ops.cds.declaration import basis, build
 from ops.cds.models import CDSTransmission
 
-from .cds import CDSCase
+from .cds import CDSCase, offline_contract
 
 
 class ContractTests(CDSCase):
@@ -85,7 +85,7 @@ class ContractTests(CDSCase):
     def test_training_isolated_from_production(self):
         self.training()
         if self.active_schema and not (schemas.directory() / "2.0" / "schemas").is_dir():
-            with patch("ops.cds.schemas.schema"):
+            with patch("ops.cds.schemas.schema", return_value=offline_contract()):
                 m = self.stage("2.0", True)
         else:
             m = self.stage("2.0", True)
