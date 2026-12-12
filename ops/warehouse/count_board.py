@@ -266,9 +266,15 @@ class Books(c.StockBoard):
                 "盘点行|Counts",
                 [
                     ref("entry", "盘点库存|Stock reference", ENTRY),
-                    code("bin", "货位实扫|Scan bin", 60),
-                    text("plate", "托盘实扫|Plate scan", 80, False),
-                    text("scan", "库存号、货号或序列号|Stock, SKU or serial scan", 250, False),
+                    code("bin", "货位实扫|Scan bin", 60, scanner=True),
+                    text("plate", "托盘实扫|Plate scan", 80, False, scanner=True),
+                    text(
+                        "scan",
+                        "库存号、货号或序列号|Stock, SKU or serial scan",
+                        250,
+                        False,
+                        scanner=True,
+                    ),
                     qty("quantity", "实盘数|Counted", 0),
                     text("note", "备注（零库存必填）|Note required for zero", 300, False),
                 ],

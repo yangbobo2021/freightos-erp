@@ -73,6 +73,7 @@ class Field:
     children: tuple = ()
     hint: str = ""
     readonly: bool = False
+    scanner: bool = False
 
     def public(self):
         data = {
@@ -82,7 +83,9 @@ class Field:
             "required": self.required,
             "default": self.default,
         }
-        if self.kind in ("text", "area", "airport", "location", "csv", "xml"):
+        if self.scanner:
+            data["scanner"] = True
+        if self.scanner or self.kind in ("text", "area", "airport", "location", "csv", "xml"):
             data["maxLength"] = self.limit
         if self.kind in ("int", "decimal", "lines"):
             data.update(min=self.lo, max=self.hi, places=self.places)
@@ -196,6 +199,10 @@ def validate(fields, req, obj, payload):
     if errors:
         raise ValidationError(errors)
     return result
+
+
+def scan(key, label, limit=180, required=True, **kw):
+    return Field(key, label, limit=limit, required=required, scanner=True, **kw)
 
 
 def text(key, label, limit=120, required=True, **kw):

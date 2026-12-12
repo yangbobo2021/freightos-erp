@@ -19,6 +19,7 @@ export type Field = {
   hint?: Phrase
   maxLength?: number
   places?: number
+  scanner?: boolean
   readonly?: boolean
 }
 export type Command = { code: string; title: Phrase; preview: boolean; style: string; help: Phrase }
@@ -44,7 +45,14 @@ export type Marks = {
   ref: string
   pieces: number
 }
-export type Copy = { title: Phrase; code: string; sections: Data[]; footer: Phrase; marks?: Marks }
+export type Copy = {
+  title: Phrase
+  code: string
+  sections: Data[]
+  footer: Phrase
+  marks?: Marks
+  barcode?: string
+}
 export type Option = {
   title: Phrase
   why: Phrase

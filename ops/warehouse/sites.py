@@ -24,8 +24,12 @@ class OpenBoard(c.StockBoard):
 
     @command("block", "停用|Block", [proof()], roles=LEADS, when=active, style="danger")
     def block(self, r, d):
+        ensure(not getattr(r, "expected_id", None), "存在待搬入指令。")
         ensure(not getattr(r, "counting", False), "请先完成盘点。")
+        if isinstance(r, Bin):
+            ensure(not r.handling_out.filter(active=True).exists(), "该货位有未完成的搬出指令。")
         if isinstance(r, Warehouse):
+            ensure(not r.bins.filter(expected__isnull=False).exists(), "仓库有未完成的搬运指令。")
             ensure(not r.bins.filter(counting=True).exists(), "存在盘点中的货位。")
         revise(r, state="blocked", reason=d["evidence"])
 
@@ -309,6 +313,7 @@ class Contracts(c.StockBoard):
 def bin_fields():
     return [
         code("code", "货位代码|Bin code", 60),
+        text("gln_extension", "已分配的 GLN 扩展|Assigned GLN extension", 20, False),
         code("zone", "库区|Zone", 60),
         choice("usage", "用途|Use", c.USES),
         count("aisle", "巷道|Aisle", 0, 9999, default=0),
@@ -383,6 +388,11 @@ class Bins(OpenBoard):
                 [
                     ("仓库|Site", c.at_site(r.warehouse)),
                     ("用途|Use", label(c.USES[r.usage])),
+                    ("GLN 扩展|GLN extension", r.gln_extension),
+                    (
+                        "待搬入|Expected handling",
+                        link(r.expected, "handling-jobs") if r.expected_id else "",
+                    ),
                     ("库区|Zone", r.zone),
                     ("巷列层|Aisle · bay · level", f"{r.aisle} · {r.bay} · {r.level}"),
                     ("顺序|Sequence", r.priority),
@@ -416,6 +426,16 @@ class Bins(OpenBoard):
         )
 
     def add_bin(self, house, row, categories):
+        import re
+
+        ext = row["gln_extension"]
+        ensure(
+            not ext
+            or (
+                house.gln and ext not in (".", "..") and re.fullmatch(r"[A-Za-z0-9._-]{1,20}", ext)
+            ),
+            "货位扩展须有仓库 GLN，并用字母、数字、下划线、点或短横。",
+        )
         ensure(
             row["usage"] not in ("relay", "relay_stage") or house.kind == "station",
             "中转专用位须在场站中转仓设置。",

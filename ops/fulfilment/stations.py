@@ -18,17 +18,24 @@ CASE = code("carton", "箱号实扫|Scan carton", 48)
 AT = instant("at", "实际时间|Event time")
 SEAL = text("seal", "封识|Seal", 100)
 TOTE = text("tote", "原周转箱|Source tote", 80)
-SCAN = text("scan", "货物实扫|Scan goods", 250)
+SCAN = text("scan", "货物实扫|Scan goods", 250, scanner=True)
 TRUCK = text("vehicle", "车次或运载标识|Transport reference", 100)
 TRANSFER = [
     CASE,
     SEAL,
-    code("source", "来源位实扫|Scan from bin", 60),
-    code("target", "目标位实扫|Scan target bin", 60),
+    code("source", "来源位实扫|Scan from bin", 60, scanner=True),
+    code("target", "目标位实扫|Scan target bin", 60, scanner=True),
     AT,
     proof(),
 ]
-LOAD = [CASE, SEAL, code("source", "待发位实扫|Scan staging bin", 60), TRUCK, AT, proof()]
+LOAD = [
+    CASE,
+    SEAL,
+    code("source", "待发位实扫|Scan staging bin", 60, scanner=True),
+    TRUCK,
+    AT,
+    proof(),
+]
 LOADERS = (*c.STORE, Role.DISPATCH)
 
 
@@ -187,7 +194,13 @@ class CaseActions(c.StockBoard):
             lines(
                 "items",
                 "整箱退回|Return all items",
-                [line(True), TOTE, SCAN, code("bin", "原包装位|Original pack bin", 60), qty()],
+                [
+                    line(True),
+                    TOTE,
+                    SCAN,
+                    code("bin", "原包装位|Original pack bin", 60, scanner=True),
+                    qty(),
+                ],
                 hi=500,
                 default=[
                     dict(item=x.pk, quantity=num(x.packed)) for x in r.items.filter(packed__gt=0)

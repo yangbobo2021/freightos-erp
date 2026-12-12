@@ -111,6 +111,9 @@ def fingerprint(request):
     return digest.hexdigest()
 
 
+STATION_BOARDS = {Role.COUNTER: "stock-counts", Role.HANDLER: "handling-jobs"}
+
+
 class Scoped:
     """Resolve membership on every request, serialize writes within one workspace."""
 
@@ -155,10 +158,9 @@ class Scoped:
         if not member:
             raise PermissionDenied("无权使用该工作空间。")
         request.member = member
-        if member.role == Role.COUNTER and (
-            not self.station_access or kwargs.get("slug") not in (None, "stock-counts")
-        ):
-            raise PermissionDenied("专职盘点员仅可访问分派的盘点任务。")
+        if limited := STATION_BOARDS.get(member.role):
+            if not self.station_access or kwargs.get("slug") not in (None, limited):
+                raise PermissionDenied("该岗位仅可访问分派的现场作业。")
         timezone.activate(ZoneInfo(member.workspace.time_zone))
         request.commercial = member.role in COMMERCIAL
         if self.commercial_only:

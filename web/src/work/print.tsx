@@ -131,6 +131,7 @@ export function PrintCopies({ docs }: { docs: Copy[] }) {
             </div>
             <strong>{doc.code}</strong>
           </header>
+          {doc.barcode && <Code value={doc.barcode} />}
           {doc.sections.map((s, i) => (
             <Block key={i} section={s} embedded />
           ))}

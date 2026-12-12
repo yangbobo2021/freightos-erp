@@ -190,7 +190,8 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
   const [toast, setToast] = useState<Notice>()
   const notice = useCallback((text: string, error = false) => setToast({ text, error }), [])
   setOfficeZone(workspace.time_zone)
-  const limited = workspace.role === "counter"
+  const handler = workspace.role === "handler"
+  const limited = workspace.role === "counter" || handler
   const geography = useResource<import("./types").Geography>(api, limited ? null : "geography")
   setCurrencyPlaces(geography.data?.currencies)
   const ports = useResource<Ports>(api, limited ? null : "ports", revision)
@@ -214,7 +215,11 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
   )
   const section = /^\/(aging|remittances)/.test(pathname) ? "charges" : pathname.split("/")[1]
   const current = groups.flatMap((g) => g[1]).find(([path]) => path === "/" + section)
-  const title = limited ? t("盘点作业", "Counting") : current?.[2] || t("空间设置", "Settings")
+  const title = handler
+    ? t("搬运作业", "Material handling")
+    : limited
+      ? t("盘点作业", "Counting")
+      : current?.[2] || t("空间设置", "Settings")
   useEffect(() => {
     setMobile(false)
     setMenu(null)
@@ -306,7 +311,12 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
             <Suspense fallback={<Load />}>
               <Routes>
                 <Route path="/work/:slug/:id?" element={<Work />} />
-                <Route path="*" element={<Navigate replace to="/work/stock-counts" />} />
+                <Route
+                  path="*"
+                  element={
+                    <Navigate replace to={handler ? "/work/handling-jobs" : "/work/stock-counts"} />
+                  }
+                />
               </Routes>
             </Suspense>
           </main>

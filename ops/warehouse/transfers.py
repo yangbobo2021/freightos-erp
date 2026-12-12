@@ -37,7 +37,7 @@ ITEMS = Lookup(
 )
 ITEM = ref("item", "库存行|Stock line", ITEMS)
 AT = instant("at", "实际交接|Handover at")
-SCAN = text("scan", "实扫库存号、商品或序列标识|Scan label, SKU or serial", 180)
+SCAN = text("scan", "实扫库存号、商品或序列标识|Scan label, SKU or serial", 180, scanner=True)
 
 
 def away(r):
@@ -252,7 +252,7 @@ class Transfers(c.StockBoard):
             lines(
                 "scans",
                 "逐项实扫|Scans",
-                [ITEM, text("source", "来源货位码|Source bin code", 60), SCAN, qty()],
+                [ITEM, text("source", "来源货位码|Source bin code", 60, scanner=True), SCAN, qty()],
                 default=[{"item": x.pk} for x in t.lines(r)],
             ),
             proof(),
@@ -286,7 +286,7 @@ class Transfers(c.StockBoard):
             AT,
             SCAN,
             ref("bin", "收货位|Receiving bin", lookup),
-            text("target", "货位扫码|Scanned bin", 60),
+            text("target", "货位扫码|Scanned bin", 60, scanner=True),
             qty(),
             c.PLATE,
             number("temperature", "实测 °C|Measured °C", -273, 999, 2, required=False),

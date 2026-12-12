@@ -263,6 +263,8 @@ F066,ops/tests/test_returns.py::ReturnTests.test_unexpected_damage_and_inherited
 F066,"web/tests/cartons.spec.ts::reserve a release, scan a wave and rotate its carton layout"
 F067,ops/tests/test_restock.py::CrossTests.test_cross_dock_rechecks_existing_stock_rotation_and_order_version
 F067,ops/tests/test_restock.py::CrossTests.test_priorities_partial_direct_transfer_and_remainder_storage
+F068,ops/tests/test_equipment.py::HandlingTests.test_verified_whole_plate_epcis_event
+F068,web/tests/equipment.spec.ts::verify handheld ticket scans on a phone without submitting on Enter
 F069,ops/tests/test_counts.py::CountTests.test_changed_stock_lock_and_void
 F069,ops/tests/test_counts.py::CountTests.test_positive_adjustment_needs_space_and_independent_review
 F069,ops/tests/test_counts.py::CountTests.test_restricted_station_blind_rounds_and_release
@@ -438,6 +440,8 @@ F232,ops/tests/test_rent.py::RentTests.test_increment_overage_and_currency_floor
 F232,ops/tests/test_rent.py::RentTests.test_local_free_days_peak_labels_and_atomic_moves
 F232,ops/tests/test_rent.py::RentTests.test_stale_calculation_and_late_positive_supplement
 F232,"web/tests/rent.spec.ts::price warehouse days, post standalone AR and match a receipt"
+F233,ops/tests/test_equipment.py::HandlingTests.test_device_sequence_identity_replay_and_human_verification
+F233,ops/tests/test_equipment.py::HandlingTests.test_exception_holds_both_ends_until_independent_retry_or_void
 K001,ops/tests/test_counts.py::CountTests.test_restricted_station_blind_rounds_and_release
 K001,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 K001,ops/tests/test_offices.py::OfficeTests.test_currency_lock_and_role_separation
@@ -582,3 +586,9 @@ W016,ops/tests/test_rent.py::RentTests.test_increment_overage_and_currency_floor
 W016,ops/tests/test_rent.py::RentTests.test_local_free_days_peak_labels_and_atomic_moves
 W016,"web/tests/rent.spec.ts::price warehouse days, post standalone AR and match a receipt"
 W017,ops/tests/test_outbound.py::Releases.test_warehouse_choices_and_sales_channel_availability
+W018,ops/tests/test_equipment.py::HandlingTests.test_audit_detects_missing_handling_lock
+W018,ops/tests/test_equipment.py::HandlingTests.test_device_sequence_identity_replay_and_human_verification
+W018,ops/tests/test_equipment.py::HandlingTests.test_exception_holds_both_ends_until_independent_retry_or_void
+W019,ops/tests/test_equipment.py::HandlingTests.test_epcis_against_published_gs1_json_schema
+W019,ops/tests/test_equipment.py::HandlingTests.test_verified_whole_plate_epcis_event
+W019,web/tests/equipment.spec.ts::verify handheld ticket scans on a phone without submitting on Enter

@@ -399,10 +399,10 @@ class Faces(c.StockBoard):
         "确认补货|Refill",
         [
             text("snapshot", "版本|Version", 64, readonly=True),
-            code("source", "储备位|From bin", 60),
+            code("source", "储备位|From bin", 60, scanner=True),
             text("from_plate", "来源托盘|Original plate", 80, False),
-            text("scan", "货物实扫|Scan stock", 250),
-            code("target", "拣选位|To bin", 60),
+            text("scan", "货物实扫|Scan stock", 250, scanner=True),
+            code("target", "拣选位|To bin", 60, scanner=True),
             qty(),
             c.PLATE,
             text("reason", "数量调整依据|Change reason", 300, False),

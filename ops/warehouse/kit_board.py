@@ -162,7 +162,7 @@ SCOPE = [
 ]
 AT = instant("at", "实际时间|Time")
 STATION = code("station", "实扫加工位|Station scan", 60)
-SCAN = text("scan", "库存号、商品条码或序列号|Stock, barcode or serial", 250)
+SCAN = text("scan", "库存号、商品条码或序列号|Stock, barcode or serial", 250, scanner=True)
 
 
 def item_lookup(model):
@@ -373,7 +373,7 @@ class Orders(c.StockBoard):
                 "逐行实扫|Scan each material",
                 [
                     ref("item", "物料|Material", MATERIAL),
-                    code("bin", "原货位实扫|Source bin", 60),
+                    code("bin", "原货位实扫|Source bin", 60, scanner=True),
                     SCAN,
                     qty(),
                 ],
@@ -437,7 +437,7 @@ class Orders(c.StockBoard):
                     qty(),
                     choice("outcome", "结果|Outcome", OUTCOMES),
                     ref("bin", "入库位|Putaway bin", TARGET),
-                    code("target", "实扫入库位|Bin scan", 60),
+                    code("target", "实扫入库位|Bin scan", 60, scanner=True),
                     c.PLATE,
                 ],
                 default=[dict(item=x.pk) for x in kitting.outputs(r)],

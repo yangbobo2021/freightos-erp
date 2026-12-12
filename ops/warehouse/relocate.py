@@ -3,22 +3,22 @@
 
 from ..access import record_event
 from ..boards.base import command
-from ..boards.forms import instant, proof, ref, text
+from ..boards.forms import instant, proof, ref, scan, text
 from ..boards.freight import ensure, qty
 from . import common as c
 from . import ledger
 from .identifiers import scan_plate, scan_stock
 from .models import StockPosition
 
-FROM = text("source", "原货位扫描|Scan source", 60)
+FROM = scan("source", "原货位扫描|Scan source", 60)
 TARGET = ref(
     "destination",
     "移往货位|Destination",
     c.bins("reserve", "pick", "cross", warehouse=lambda r: r.bin.warehouse),
 )
-TO = text("target", "目标货位扫描|Scan destination", 60)
+TO = scan("target", "目标货位扫描|Scan destination", 60)
 AT = instant("at", "完成时间|Completed")
-CODE = text("scan", "实扫库存号、商品或序列标识|Scan label, SKU or serial", 180)
+CODE = scan("scan", "实扫库存号、商品或序列标识|Scan label, SKU or serial", 180)
 
 
 def stored(p):
@@ -119,7 +119,7 @@ class MovementCommands(c.StockBoard):
     @command(
         "pallet",
         "整托移位|Move handling unit",
-        [FROM, text("scan", "扫描托盘或容器码|Scan plate", 120), TARGET, TO, AT, proof()],
+        [FROM, scan("scan", "扫描托盘或容器码|Scan plate", 120), TARGET, TO, AT, proof()],
         when=lambda p: stored(p) and bool(p.plate),
     )
     def pallet(self, p, d):

@@ -61,7 +61,11 @@ class StorageContract(Numbered):
 
 
 class Bin(Numbered):
+    gln_extension = m.CharField(max_length=20, blank=True)
     counting = m.BooleanField(default=False)
+    expected = m.OneToOneField(
+        "ops.HandlingJob", null=True, on_delete=P, related_name="assigned_bin"
+    )
     warehouse = m.ForeignKey(Warehouse, on_delete=P, related_name="bins")
     code = m.CharField(max_length=60)
     zone = m.CharField(max_length=60)
@@ -85,6 +89,11 @@ class Bin(Numbered):
         constraints = [
             *Numbered.Meta.constraints,
             m.UniqueConstraint(fields=["warehouse", "code"], name="warehouse_bin"),
+            m.UniqueConstraint(
+                fields=["warehouse", "gln_extension"],
+                condition=~m.Q(gln_extension=""),
+                name="bin_extension",
+            ),
         ]
         indexes = [m.Index(fields=["warehouse", "usage", "state", "priority"])]
 
@@ -699,3 +708,102 @@ class StorageDispute(Reviewed):
             *Reviewed.Meta.constraints,
             m.UniqueConstraint(fields=["workspace", "reference"], name="storage_dispute_ref"),
         ]
+
+
+class HandlingChannel(Numbered):
+    warehouse = m.ForeignKey(Warehouse, on_delete=P, related_name="channels")
+    code = m.CharField(max_length=36)
+    kind = m.CharField(max_length=16)
+    name = m.CharField(max_length=100)
+    minutes = m.PositiveIntegerField()
+    weight = units()
+    state = m.CharField(max_length=12, default="active")
+    evidence = m.CharField(max_length=300)
+    reason = m.CharField(max_length=300, blank=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(fields=["workspace", "code"], name="handling_channel"),
+        ]
+
+
+class HandlingJob(Numbered):
+    contract = m.ForeignKey(StorageContract, on_delete=P, related_name="handling_jobs")
+    channel = m.ForeignKey(HandlingChannel, on_delete=P, related_name="jobs")
+    worker = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    author = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    source = m.ForeignKey(Bin, on_delete=P, related_name="handling_out")
+    target = m.ForeignKey(Bin, on_delete=P, related_name="handling_in")
+    plate = m.CharField(max_length=80, blank=True)
+    quantity = m.DecimalField(max_digits=20, decimal_places=3)
+    state = m.CharField(max_length=12, default="queued")
+    active = m.BooleanField(default=True)
+    priority = m.PositiveSmallIntegerField()
+    due = m.DateTimeField()
+    attempt = m.PositiveIntegerField(default=1)
+    last_at = m.DateTimeField(null=True)
+    evidence = m.CharField(max_length=300)
+    reason = m.CharField(max_length=300, blank=True)
+    event = m.OneToOneField(StockEvent, on_delete=P, null=True, related_name="handling")
+    verification = m.JSONField(default=dict)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["workspace", "plate"],
+                condition=m.Q(active=True) & ~m.Q(plate=""),
+                name="handling_tag",
+            ),
+        ]
+        indexes = [m.Index(fields=["workspace", "worker", "active", "priority", "due"])]
+
+
+class HandlingLine(Record):
+    job = m.ForeignKey(HandlingJob, on_delete=P, related_name="items")
+    position = m.ForeignKey(StockPosition, on_delete=P, related_name="handling_lines")
+    quantity = units()
+    result = m.ForeignKey(StockPosition, on_delete=P, null=True, related_name="+")
+
+    class Meta:
+        constraints = [m.UniqueConstraint(fields=["job", "position"], name="handling_stock")]
+
+
+class HandlingAttempt(Record):
+    job = m.ForeignKey(HandlingJob, on_delete=P, related_name="attempts")
+    seq = m.PositiveIntegerField()
+    key = m.UUIDField(unique=True)
+    digest = m.CharField(max_length=64)
+    packet = m.JSONField()
+    sent = m.DateTimeField()
+    expires = m.DateTimeField()
+    author = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    evidence = m.CharField(max_length=300)
+
+    class Meta:
+        constraints = [m.UniqueConstraint(fields=["job", "seq"], name="handling_version")]
+
+
+class HandlingReport(Record):
+    attempt = m.ForeignKey(HandlingAttempt, on_delete=P, related_name="reports")
+    reference = m.CharField(max_length=100)
+    status = m.CharField(max_length=20)
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    at = m.DateTimeField()
+    content = m.JSONField()
+    evidence = m.CharField(max_length=300)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(fields=["workspace", "reference"], name="handling_receipt")
+        ]
+
+
+class HandlingReview(Record):
+    job = m.ForeignKey(HandlingJob, on_delete=P, related_name="reviews")
+    seq = m.PositiveIntegerField()
+    outcome = m.CharField(max_length=20)
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    evidence = m.CharField(max_length=300)
+    note = m.CharField(max_length=300, blank=True)

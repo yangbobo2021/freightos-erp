@@ -41,6 +41,11 @@ jobs:
           .venv/bin/python manage.py cds_schemas --version-cds 1.0 --install
           .venv/bin/python manage.py cds_schemas --version-cds 2.0 --install
           .venv/bin/python manage.py ncts_schemas --install
+      - name: Fetch GS1 schema for the pinned EPCIS contract test
+        if: matrix.surface == 'sqlite'
+        run: |
+          mkdir -p .local/research
+          curl --fail --location --retry 3 --max-time 60 https://ref.gs1.org/standards/epcis/2.0.1/epcis-json-schema.json -o .local/research/epcis.json
       - name: Prepare headless Chromium
         if: matrix.surface == 'browser'
         run: |

@@ -51,7 +51,7 @@ def history(cn, ids):
 
 
 def excluded(b, positions, cn):
-    if b.counting or b.state != "open":
+    if b.counting or b.expected_id or b.state != "open":
         return "locked"
     if not positions:
         return "empty"

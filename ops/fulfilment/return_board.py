@@ -118,8 +118,8 @@ GRADE = Lookup(
     ),
 )
 AT = instant("at", "实际时间|Time")
-TARGET = code("target", "目标位实扫|Scan target", 60)
-SCAN = text("scan", "商品、序列号或库存实扫|Item, serial or stock scan", 250)
+TARGET = code("target", "目标位实扫|Scan target", 60, scanner=True)
+SCAN = text("scan", "商品、序列号或库存实扫|Item, serial or stock scan", 250, scanner=True)
 RECEIVED = ref("receipt", "收货批次|Intake", RECEIPT)
 
 
@@ -504,7 +504,7 @@ class Returns(c.StockBoard):
         "处置核验|Confirm disposition",
         [
             ref("grade", "分级单|Check", GRADE),
-            code("source", "来源位实扫|Scan origin", 60),
+            code("source", "来源位实扫|Scan origin", 60, scanner=True),
             SCAN,
             qty(),
             choice("resolution", "处置方式|Resolution", s.RESOLUTION),
@@ -515,7 +515,7 @@ class Returns(c.StockBoard):
                 c.bins("reserve", "pick", warehouse=site),
                 False,
             ),
-            code("target", "上架实扫|Restock location", 60, False),
+            code("target", "上架实扫|Restock location", 60, False, scanner=True),
             c.PLATE,
             AT,
             proof(),

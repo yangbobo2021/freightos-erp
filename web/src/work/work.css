@@ -596,3 +596,15 @@
     font-size: 17pt;
   }
 }
+.scan-feed {
+  display: grid;
+  gap: 5px;
+  padding-top: 6px;
+}
+.scan-feed video {
+  background: #0e2231;
+  width: 100%;
+  height: min(38vh, 240px);
+  object-fit: contain;
+  border-radius: 8px;
+}

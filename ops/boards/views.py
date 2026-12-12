@@ -4,7 +4,7 @@ from django.urls import path
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from ..access import Conflict, Scoped, record_event
+from ..access import STATION_BOARDS, Conflict, Scoped, record_event
 from ..advance import reports as advance_reports  # noqa: F401
 from ..agency import accounts as agency_accounts  # noqa: F401
 from ..agency import statements as principal_statements  # noqa: F401
@@ -38,6 +38,7 @@ from ..supply import catalog, dispatch, planning, programs  # noqa: F401
 from ..tariff import cases as tariff_cases  # noqa: F401
 from ..transit import board as transit_movements  # noqa: F401
 from ..warehouse import count_board as cycle_counts  # noqa: F401
+from ..warehouse import handling_board as device_handling  # noqa: F401
 from ..warehouse import kit_board as assembly  # noqa: F401
 from ..warehouse import openings as inventory_openings  # noqa: F401
 from ..warehouse import receiving as inbound_notices  # noqa: F401
@@ -77,7 +78,7 @@ class Catalog(Scoped, APIView):
                 for b in BOARDS.values()
                 if b.module == key
                 and request.member.role in b.read
-                and (request.member.role != Role.COUNTER or b.slug == "stock-counts")
+                and STATION_BOARDS.get(request.member.role, b.slug) == b.slug
             ]
             if resources:
                 modules.append({"key": key, "title": pair(title), "boards": resources})

@@ -11,7 +11,7 @@ from . import relay as s
 from .models import Relay, RelayPiece
 
 AT = instant("at", "实际时间|Actual time")
-SCAN = text("scan", "扫描包件标识|Package scan", 100)
+SCAN = text("scan", "扫描包件标识|Package scan", 100, scanner=True)
 DETAIL = [
     text("tag", "独立标识或 SSCC|Unit ID or SSCC", 80),
     count("packages", "件数|Pieces"),
@@ -337,13 +337,13 @@ class Pieces(c.StockBoard):
         [
             AT,
             SCAN,
-            text("source", "原货位码|Source code", 60),
+            text("source", "原货位码|Source code", 60, scanner=True),
             ref(
                 "bin",
                 "目标货位|Destination",
                 c.bins("relay", "relay_stage", warehouse=lambda x: x.relay.warehouse),
             ),
-            text("target", "目标实扫码|Target scan", 60),
+            text("target", "目标实扫码|Target scan", 60, scanner=True),
             text("group", "集货码（留空拆组）|Group (blank to ungroup)", 80, False),
             proof(),
         ],

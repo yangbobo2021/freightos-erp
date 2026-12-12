@@ -202,7 +202,14 @@ def validate_rows(contract, at, items):
             "plate", "bin_id", "lot__contract_id"
         )
     }
-    from .models import RelayPiece
+    from .models import HandlingJob, RelayPiece
+
+    for key in (
+        HandlingJob.objects.filter(workspace=contract.workspace, active=True)
+        .exclude(plate="")
+        .values_list("plate", flat=True)
+    ):
+        plates[key] = (None, None)
     from .relay import ACTIVE as LIVE_PIECES
 
     for tag, group_tag in RelayPiece.objects.filter(

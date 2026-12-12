@@ -50,6 +50,7 @@ def load(q):
 
 
 def capacity(b, product, quantity, current):
+    ensure(not b.expected_id, "该货位已锁定待搬入。")
     ensure(not b.counting, "该货位正在盘点。")
     ensure(b.state == "open", b.code + " · 货位已停用。")
     ensure(
@@ -165,7 +166,14 @@ def target_bin(contract, b, product, quantity, state, plate, *, exclude=None):
         check_plate(plate)
         from django.db.models import Q
 
-        from .models import RelayPiece
+        from .models import HandlingJob, RelayPiece
+
+        ensure(
+            not HandlingJob.objects.filter(
+                workspace=contract.workspace, plate=plate, active=True
+            ).exists(),
+            "该标签已分配搬运任务。",
+        )
         from .relay import ACTIVE as RELAY_ACTIVE
 
         ensure(
@@ -245,6 +253,7 @@ def post(board, event, pos, amount=ZERO, reservation=ZERO, *, locked=False):
             event.kind in ("inspect", "hold", "dispose", "receive", "arrive", "return"),
             "批次仍有未解除的库存冻结。",
         )
+    ensure(not pos.bin.expected_id, "该货位已锁定待搬入。")
     ensure((not pos.bin.counting and not pos.locked) or locked, "货位库存正在盘点或冻结。")
     ensure(amount or reservation, "出入库及占用变化不可同时为零。")
     if amount:

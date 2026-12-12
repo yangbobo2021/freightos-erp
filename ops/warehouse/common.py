@@ -143,6 +143,7 @@ def usable(pos, at=None, *, pick=True, allow_reserved=False, supervised=False):
         or pos.state != "active"
         or pos.bin.state != "open"
         or pos.bin.counting
+        or pos.bin.expected_id
         or pos.locked
         or (not allow_reserved and pos.available <= 0)
     ):
@@ -190,6 +191,8 @@ def lot_label(item):
 def condition(pos):
     if pos.lot.state == "hold":
         return label("批次冻结|Lot held", "blocked")
+    if pos.bin.expected_id:
+        return label("待搬入|Inbound reserved", "held")
     if pos.locked:
         return label("盘点锁定|Counting", "held")
     if pos.bin.state == "blocked":

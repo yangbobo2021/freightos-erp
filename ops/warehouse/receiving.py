@@ -382,7 +382,7 @@ class Notices(c.StockBoard):
                 "收货位|Receiving bin",
                 c.bins("receive", "check", warehouse=lambda r: r.contract.warehouse),
             ),
-            text("scan", "实扫条码或货号|Scanned barcode or SKU", 180),
+            text("scan", "实扫条码或货号|Scanned barcode or SKU", 180, scanner=True),
             qty(),
             *c.TRACK,
             c.PLATE,

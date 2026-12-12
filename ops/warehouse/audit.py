@@ -8,7 +8,40 @@ from django.db import transaction
 from django.db.models import Exists, OuterRef
 
 from ..models import Workspace
-from .models import StockEvent, StockLot, StockPosition, StockPosting
+from .models import (
+    Bin,
+    HandlingJob,
+    HandlingLine,
+    StockEvent,
+    StockLot,
+    StockPosition,
+    StockPosting,
+)
+
+
+def handling(ws, expected, issues):
+    targets = dict(
+        Bin.objects.filter(workspace=ws, expected__isnull=False).values_list("expected_id", "pk")
+    )
+    pending = defaultdict(Decimal)
+    allocated = defaultdict(Decimal)
+    q = HandlingLine.objects.filter(workspace=ws, job__active=True)
+    for job, p, amount in q.values_list("job_id", "position_id", "quantity").iterator():
+        pending[job] += amount
+        allocated[p] += amount
+    for key, total in allocated.items():
+        if key not in expected or not 0 < total <= expected[key][1]:
+            issues.append(("handling-allocation", key))
+    for job in HandlingJob.objects.filter(workspace=ws, active=True).iterator():
+        if (
+            targets.pop(job.pk, None) != job.target_id
+            or pending.pop(job.pk, None) != job.quantity
+            or job.state in ("done", "void")
+            or job.event_id
+        ):
+            issues.append(("handling-job", job.pk))
+    for key in set(targets) | set(pending):
+        issues.append(("handling-orphan", key))
 
 
 @transaction.atomic
@@ -67,6 +100,7 @@ def audit(workspace):
                 issues.append(("chronology", key))
             last[p] = at
         expected[p] = (quantity, reserved)
+    handling(ws, expected, issues)
     totals = defaultdict(Decimal)
     positions = StockPosition.objects.filter(workspace=ws)
     for p in positions.select_related("lot__contract", "lot__product", "bin").iterator(
