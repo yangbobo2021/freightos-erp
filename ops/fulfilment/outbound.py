@@ -21,8 +21,9 @@ from ..supply.catalog import PRODUCTS
 from ..warehouse import common as c
 from . import allocation
 from . import service as f
+from .cartons import PlanActions, carton_table
 from .models import Fulfilment
-from .waves import Reverse, wave_history
+from .waves import wave_history
 
 WRITERS = (*c.STORE, Role.OPS, Role.SERVICE)
 CONTRACT = ref("contract", "仓储协议|Storage contract", c.CONTRACTS)
@@ -84,7 +85,7 @@ def reservable(r):
 
 
 @register
-class Outbound(Reverse):
+class Outbound(PlanActions):
     model = Fulfilment
     slug = f.OUT
     title = "出货指令|Outbound orders"
@@ -258,6 +259,7 @@ class Outbound(Reverse):
                 ],
             ),
             wave_history(r),
+            carton_table(r),
             allocation.report(plans[0].details) if plans and r.state in f.RESERVABLE else None,
             table(
                 "分配历史|Allocation history",

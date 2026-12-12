@@ -24,6 +24,7 @@ from ..exchange import boards as exchange_boards  # noqa: F401
 from ..excise import moves as excise_movements  # noqa: F401
 from ..excise import returns as excise_returns  # noqa: F401
 from ..fulfilment import outbound as outbound_orders  # noqa: F401
+from ..fulfilment import pack_specs  # noqa: F401
 from ..hubs import clearing as hub_clearing  # noqa: F401
 from ..hubs import plans as hub_plans  # noqa: F401
 from ..hubs import services as hub_services  # noqa: F401

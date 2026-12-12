@@ -163,3 +163,113 @@ class PickScan(Record):
                 name="valid_pick_scan",
             )
         ]
+
+
+class Dimensions(m.Model):
+    length = m.PositiveIntegerField()
+    width = m.PositiveIntegerField()
+    height = m.PositiveIntegerField()
+
+    @property
+    def size(self):
+        return self.length, self.width, self.height
+
+    class Meta:
+        abstract = True
+
+
+class BoxType(Numbered, Dimensions):
+    contract = m.ForeignKey(StorageContract, on_delete=P, related_name="boxes")
+    code = m.CharField(max_length=48)
+    kind = m.CharField(max_length=16)
+    outer_length = m.PositiveIntegerField()
+    outer_width = m.PositiveIntegerField()
+    outer_height = m.PositiveIntegerField()
+    tare = units()
+    limit = units()
+    mixed = m.BooleanField()
+    state = m.CharField(max_length=12, default="active")
+    evidence = m.CharField(max_length=300)
+    reason = m.CharField(max_length=300, blank=True)
+
+    @property
+    def outer(self):
+        return self.outer_length, self.outer_width, self.outer_height
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["contract", "code"], condition=m.Q(state="active"), name="current_box"
+            ),
+        ]
+
+
+class PackRule(Numbered, Dimensions):
+    product = m.ForeignKey(Product, on_delete=P, related_name="pack_rules")
+    content = units()
+    rotation = m.CharField(max_length=12)
+    stack = m.BooleanField()
+    group = m.CharField(max_length=80, blank=True)
+    state = m.CharField(max_length=12, default="active")
+    evidence = m.CharField(max_length=300)
+    reason = m.CharField(max_length=300, blank=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["product"], condition=m.Q(state="active"), name="current_pack_rule"
+            ),
+        ]
+
+
+class PackPlan(Record):
+    order = m.ForeignKey(Fulfilment, on_delete=P, related_name="packing_plans")
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    facts = m.JSONField()
+    snapshot = m.CharField(max_length=64)
+    strategy = m.CharField(max_length=16)
+    evidence = m.CharField(max_length=300)
+    state = m.CharField(max_length=12, default="active")
+    reason = m.CharField(max_length=300, blank=True)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(
+                fields=["order"], condition=m.Q(state="active"), name="one_pack_plan"
+            )
+        ]
+
+
+class Carton(Numbered):
+    order = m.ForeignKey(Fulfilment, on_delete=P, related_name="cartons")
+    plan = m.ForeignKey(PackPlan, on_delete=P, related_name="cartons")
+    box = m.ForeignKey(BoxType, on_delete=P, related_name="cartons")
+    seq = m.PositiveIntegerField()
+    weight = m.DecimalField(max_digits=22, decimal_places=9)
+    state = m.CharField(max_length=12, default="open")
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(fields=["plan", "seq"], name="per_plan_carton"),
+        ]
+
+
+class CartonLine(Record):
+    carton = m.ForeignKey(Carton, on_delete=P, related_name="items")
+    scan = m.ForeignKey(PickScan, on_delete=P, related_name="carton_lines")
+    rule = m.ForeignKey(PackRule, on_delete=P, related_name="+")
+    quantity = units()
+    packed = units(default=0)
+    placement = m.JSONField()
+
+    class Meta:
+        constraints = [
+            m.CheckConstraint(
+                condition=m.Q(quantity__gt=0, packed__gte=0, quantity__gte=m.F("packed")),
+                name="carton_units",
+            ),
+            m.UniqueConstraint(fields=["carton", "scan"], name="scan_per_carton"),
+        ]

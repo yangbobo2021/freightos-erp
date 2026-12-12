@@ -73,3 +73,4 @@ meta.md       规约的规约
 | [relay.md](packages/relay.md) | 中转仓与渐进装载 |
 | [outbound.md](packages/outbound.md) | 出货指令与可承诺库存 |
 | [waves.md](packages/waves.md) | 波次拣选与扫码复核 |
+| [cartons.md](packages/cartons.md) | 尺寸约束与分箱建议 |

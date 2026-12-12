@@ -32,6 +32,7 @@ import { Heading, Load, Empty, Pager, DownloadButton } from "../ui"
 import { Action } from "./action"
 import { Block, Grid, Measures, Notes, ValueView } from "./blocks"
 import { PrintCopies } from "./print"
+import { CartonView, type Layout } from "./packing"
 import type { Module, Index, Detail, Command, Values } from "./types"
 import "./work.css"
 
@@ -354,6 +355,9 @@ function RecordView({ slug, id }: { slug: string; id: string }) {
           <>
             <Measures values={page.metrics} />
             <Notes notes={page.notes} />
+            {slug === "cartons" && !!page.extra.layout && (
+              <CartonView key={id} layout={page.extra.layout as Layout} />
+            )}
             {page.sections.map((s, i) => (
               <Block section={s} key={i} />
             ))}

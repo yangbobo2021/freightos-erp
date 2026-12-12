@@ -1,0 +1,105 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.packing-view {
+  overflow: hidden;
+}
+.packing-view header,
+.packing-view h2,
+.packing-legend button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.packing-view header {
+  justify-content: space-between;
+  padding: 13px 20px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.packing-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(270px, 1fr);
+}
+.packing-scene {
+  background-image: radial-gradient(#cfdfde 1px, transparent 1px);
+  background-size: 14px 14px;
+  background-color: #f5f9f8;
+  text-align: center;
+  padding: 14px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.packing-scene svg {
+  height: 270px;
+  width: 100%;
+  max-width: 570px;
+}
+.packing-scene > div {
+  background: #f5f9f8;
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.packing-solid {
+  cursor: pointer;
+}
+.packing-solid:hover {
+  filter: brightness(1.08);
+}
+.packing-legend {
+  padding: 14px;
+  max-height: 380px;
+  overflow: auto;
+}
+.packing-legend button {
+  padding: 12px;
+  width: 100%;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--ink);
+  text-align: left;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.packing-legend button[aria-pressed="true"],
+.packing-legend button:hover {
+  color: var(--teal);
+  background: #edf7f4;
+}
+.packing-legend i {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+}
+.packing-legend button > span:last-child {
+  margin-left: auto;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.packing-legend small,
+.packing-legend p {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 6px;
+}
+.packing-legend p {
+  padding: 12px;
+}
+@media (max-width: 840px) {
+  .packing-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .packing-scene svg {
+    height: 220px;
+  }
+  .packing-view header {
+    padding: 12px;
+  }
+}
