@@ -205,12 +205,17 @@ def set_status(board, r):
         if any(x.allocated for x in pending)
         else "open"
     )
+    if claims(r).filter(steps__state__in=("open", "issue")).exists():
+        status = "waved"
+    elif status == "reserved" and not claims(r).filter(state="reserved").exists():
+        status = "picked"
     revise(r, state=status)
     tasks(board.req, r)
 
 
 def unreserve(board, r, d, void=False):
     ensure(r.state in PRE_PICK, "拣选中不能撤回。")
+    ensure(not r.scans.filter(reversal=None).exists(), "请先扫码退拣回库。")
     q = claims(r).filter(state="reserved")
     if q.exists():
         event = ledger.begin(board, r.contract, "unreserve", timezone.now(), d["evidence"], OUT, r)

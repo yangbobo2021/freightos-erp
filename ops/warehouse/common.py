@@ -80,6 +80,7 @@ KINDS = {
     "allocate": "分配|Allocation",
     "unreserve": "解除占用|Unreserve",
     "pick": "拣货|Pick",
+    "unpick": "退拣|Return picked stock",
     "pack": "包装|Pack",
     "ship": "发货|Dispatch",
     "adjust": "盘点调整|Count adjustment",

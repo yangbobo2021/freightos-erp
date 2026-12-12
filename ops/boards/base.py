@@ -196,7 +196,17 @@ class Board:
         }
 
     def visible(self, obj):
-        return [cmd.public() for cmd in self.commands.values() if cmd.available(self, obj)]
+        # A required hidden input without a default can only come from a preview.
+        def standalone(cmd):
+            return isinstance(cmd.fields, str) or not any(
+                field.required and field.readonly and field.default is None for field in cmd.fields
+            )
+
+        return [
+            cmd.public()
+            for cmd in self.commands.values()
+            if standalone(cmd) and cmd.available(self, obj)
+        ]
 
     def action(self, code, obj):
         cmd = self.commands.get(code)

@@ -244,8 +244,11 @@ F064,ops/tests/test_receiving.py::ReceivingTests.test_damage_overage_independent
 F064,ops/tests/test_receiving.py::ReceivingTests.test_human_override_becomes_new_evidence_without_autoposting
 F064,ops/tests/test_receiving.py::ReceivingTests.test_partial_receipt_quality_putaway_and_short_close
 F064,web/tests/receiving.spec.ts::receive split quantities and review a two-bin putaway with a warehouse operator
+F065,ops/tests/test_waves.py::Waves.test_capacity_split_concurrency_and_assignments
+F065,ops/tests/test_waves.py::Waves.test_picking_partial_scans_stock_totes_and_duplicate
 F070,ops/tests/test_outbound.py::Releases.test_constrained_demand_first_cases_and_life_by_delivery
 F070,ops/tests/test_receiving.py::ReceivingTests.test_human_override_becomes_new_evidence_without_autoposting
+F070,ops/tests/test_waves.py::Waves.test_tour_cost_zone_eligibility_and_pick_sequence
 F073,ops/tests/test_inventory.py::InventoryTests.test_large_conversion_review_and_exact_inventory
 F073,ops/tests/test_inventory.py::InventoryTests.test_serial_batch_expiry_temperature_quotas_and_plate_checks
 F073,ops/tests/test_inventory.py::InventoryTests.test_trace_owner_site_bin_rules_and_visibility
@@ -478,9 +481,12 @@ W001,ops/tests/test_stockflow.py::StockFlowTests.test_handling_unit_moves_as_one
 W002,ops/tests/test_concurrency.py::ConcurrentOperations.test_last_stock_between_outbound_orders
 W002,ops/tests/test_inventory.py::InventoryTests.test_replay_detects_drift_without_touching_business_records
 W002,ops/tests/test_outbound.py::Releases.test_constrained_demand_first_cases_and_life_by_delivery
+W002,ops/tests/test_waves.py::Waves.test_reverse_physical_scans_releases_untouched_and_partial
 W003,ops/tests/test_outbound.py::Releases.test_serial_number_is_unique_and_held_lot_is_excluded
 W003,ops/tests/test_stockflow.py::StockFlowTests.test_recall_occupies_existing_and_new_batches_until_all_holds_clear
+W003,ops/tests/test_waves.py::Waves.test_short_pick_hold_release_replan_and_supervised_decision
 W004,ops/tests/test_stockflow.py::StockFlowTests.test_scan_codes_for_lot_expiry_serial_and_sscc
+W004,ops/tests/test_waves.py::Waves.test_picking_partial_scans_stock_totes_and_duplicate
 W005,ops/tests/test_receiving.py::ReceivingTests.test_human_override_becomes_new_evidence_without_autoposting
 W006,ops/tests/test_custody.py::SupervisedTransfers.test_authorized_disposal_releases_warehouse_and_deferred_balances
 W006,ops/tests/test_custody.py::SupervisedTransfers.test_temporary_removal_stays_under_supervision_until_physical_return
@@ -492,5 +498,10 @@ W008,ops/tests/test_relay.py::RelayTests.test_road_to_air_partial_loading_split_
 W008,ops/tests/test_relay.py::RelayTests.test_two_ways_one_staged_container_and_whole_run_rollback
 W009,ops/tests/test_concurrency.py::ConcurrentOperations.test_last_stock_between_outbound_orders
 W009,ops/tests/test_outbound.py::Releases.test_stale_plan_after_competing_claim_backorder_and_void
+W009,ops/tests/test_waves.py::Waves.test_capacity_split_concurrency_and_assignments
+W009,ops/tests/test_waves.py::Waves.test_short_pick_hold_release_replan_and_supervised_decision
+W009,ops/tests/test_waves.py::Waves.test_tour_cost_zone_eligibility_and_pick_sequence
 W011,ops/tests/test_relay.py::RelayTests.test_road_to_air_partial_loading_split_and_balances
+W011,ops/tests/test_waves.py::Waves.test_picking_partial_scans_stock_totes_and_duplicate
+W011,ops/tests/test_waves.py::Waves.test_reverse_physical_scans_releases_untouched_and_partial
 W017,ops/tests/test_outbound.py::Releases.test_warehouse_choices_and_sales_channel_availability

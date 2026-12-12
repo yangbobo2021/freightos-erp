@@ -98,3 +98,68 @@ class StockClaim(Record):
         constraints = [
             m.CheckConstraint(condition=m.Q(quantity__gt=0), name="claim_positive"),
         ]
+
+
+class PickWave(Numbered):
+    contract = m.ForeignKey(StorageContract, on_delete=P, related_name="waves")
+    pack = m.ForeignKey("ops.Bin", on_delete=P)
+    worker = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    planner = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    strategy = m.CharField(max_length=12)
+    zone = m.CharField(max_length=60, blank=True)
+    cutoff = m.DateTimeField(null=True)
+    weight = units()
+    volume = units()
+    max_orders = m.PositiveIntegerField()
+    max_picks = m.PositiveIntegerField()
+    state = m.CharField(max_length=16, default="open")
+    plan = m.JSONField()
+    snapshot = m.CharField(max_length=64)
+    evidence = m.CharField(max_length=300)
+
+    class Meta(Numbered.Meta):
+        indexes = [m.Index(fields=["workspace", "worker", "state"])]
+
+
+class PickTask(Record):
+    wave = m.ForeignKey(PickWave, on_delete=P, related_name="steps")
+    claim = m.ForeignKey(StockClaim, on_delete=P, related_name="steps")
+    seq = m.PositiveIntegerField()
+    quantity = units()
+    picked = units(default=0)
+    state = m.CharField(max_length=16, default="open")
+    issue = m.CharField(max_length=300, blank=True)
+    hold = m.ForeignKey("ops.StockRestriction", on_delete=P, null=True)
+    decision = m.CharField(max_length=300, blank=True)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(fields=["wave", "seq"], name="wave_sequence"),
+            m.UniqueConstraint(
+                fields=["claim"], condition=m.Q(state__in=("open", "issue")), name="active_pick"
+            ),
+            m.CheckConstraint(
+                condition=m.Q(picked__gte=0, quantity__gt=0, quantity__gte=m.F("picked")),
+                name="valid_pick",
+            ),
+        ]
+
+
+class PickScan(Record):
+    step = m.ForeignKey(PickTask, on_delete=P, related_name="scans")
+    position = m.ForeignKey(StockPosition, on_delete=P, related_name="picked")
+    order = m.ForeignKey(Fulfilment, on_delete=P, related_name="scans")
+    quantity = units()
+    packed = units(default=0)
+    event = m.OneToOneField(StockEvent, on_delete=P, related_name="+")
+    reversal = m.ForeignKey(StockEvent, on_delete=P, related_name="+", null=True)
+    scan = m.CharField(max_length=250)
+    deviation = m.CharField(max_length=300, blank=True)
+
+    class Meta:
+        constraints = [
+            m.CheckConstraint(
+                condition=m.Q(packed__gte=0, quantity__gt=0, quantity__gte=m.F("packed")),
+                name="valid_pick_scan",
+            )
+        ]
