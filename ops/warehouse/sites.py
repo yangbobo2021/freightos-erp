@@ -299,6 +299,10 @@ class Contracts(c.StockBoard):
             not r.releases.exclude(state__in=("sent", "delivered", "void")).exists(),
             "存在待处理出货指令。",
         )
+        ensure(
+            not r.returns.filter(state__in=("draft", "approved", "intake")).exists(),
+            "请先处置待收退货。",
+        )
         revise(r, state="closed", reason=d["evidence"])
 
 

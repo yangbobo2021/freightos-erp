@@ -192,6 +192,10 @@ def begin(board, contract, kind, at, evidence, source, obj):
         kind in KINDS and contract.workspace_id == board.ws.pk == obj.workspace_id and evidence,
         "请核对流水来源。",
     )
+    if kind not in ("allocate", "unreserve"):
+        from .rent_service import touch
+
+        touch(board, contract, at)
     event = board.add(
         StockEvent,
         "WE",

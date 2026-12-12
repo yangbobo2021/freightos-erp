@@ -241,6 +241,9 @@ def reverse(board, r, d):
         ledger.relocate(
             board, event, s.position, b, s.quantity, condition="free", plate=row["plate"]
         )
+        from ..warehouse.rent_service import touch
+
+        touch(board, r.contract, s.event.at)
         revise(s, reversal=event)
     ensure(not pending, "退拣须核对全部实绩。")
     waves = {}

@@ -79,3 +79,4 @@ meta.md       规约的规约
 | [counts.md](packages/counts.md) | 循环盘点与独立审核 |
 | [kitting.md](packages/kitting.md) | 物料清单、仓内加工与衍生召回 |
 | [returns.md](packages/returns.md) | 退换货授权、分级与核对 |
+| [rent.md](packages/rent.md) | 仓租、作业费与独立往来 |

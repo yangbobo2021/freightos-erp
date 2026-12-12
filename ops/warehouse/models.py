@@ -613,3 +613,89 @@ class LotLink(Record):
             m.UniqueConstraint(fields=["origin", "result"], name="lot_relation"),
             m.CheckConstraint(condition=~m.Q(origin=m.F("result")), name="separate_lots"),
         ]
+
+
+class StorageTariff(Reviewed):
+    contract = m.ForeignKey(StorageContract, on_delete=P, related_name="tariffs")
+    reference = m.CharField(max_length=100)
+    start = m.DateField()
+    end = m.DateField()
+    currency = m.CharField(max_length=3)
+    minimum = m.DecimalField(max_digits=17, decimal_places=3)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(fields=["contract", "reference"], name="storage_tariff_ref"),
+            m.CheckConstraint(
+                condition=m.Q(end__gte=m.F("start"), minimum__gte=0), name="storage_pricing_valid"
+            ),
+        ]
+
+
+class StorageRate(Record):
+    tariff = m.ForeignKey(StorageTariff, on_delete=P, related_name="items")
+    product = m.ForeignKey(Product, on_delete=P, null=True, related_name="warehouse_rates")
+    code = m.CharField(max_length=40)
+    service = m.CharField(max_length=20)
+    basis = m.CharField(max_length=16)
+    free_days = m.PositiveIntegerField()
+    allowance = units()
+    step = m.DecimalField(max_digits=18, decimal_places=6)
+    rate = m.DecimalField(max_digits=18, decimal_places=6)
+    threshold = m.PositiveIntegerField(null=True)
+    excess = m.DecimalField(max_digits=18, decimal_places=6, null=True)
+    floor = m.DecimalField(max_digits=17, decimal_places=3)
+
+    class Meta:
+        constraints = [m.UniqueConstraint(fields=["tariff", "code"], name="storage_rate_code")]
+
+
+class StorageBill(Reviewed):
+    tariff = m.ForeignKey(StorageTariff, on_delete=P, related_name="bills")
+    previous = m.ForeignKey("self", on_delete=P, null=True, related_name="adjustments")
+    start = m.DateField()
+    end = m.DateField()
+    currency = m.CharField(max_length=3)
+    total = m.DecimalField(max_digits=17, decimal_places=3)
+    amount = m.DecimalField(max_digits=17, decimal_places=3)
+    facts = m.JSONField()
+    snapshot = m.CharField(max_length=64)
+    invoice = m.CharField(max_length=100, blank=True)
+    due = m.DateField(null=True)
+    charge = m.OneToOneField("ops.Charge", on_delete=P, null=True, related_name="storage_bill")
+    issued_by = m.ForeignKey(Membership, on_delete=P, null=True, related_name="+")
+    issued = m.DateTimeField(null=True)
+    posting = m.CharField(max_length=300, blank=True)
+    current = m.BooleanField(default=False)
+    recheck = m.BooleanField(default=False)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["workspace", "invoice"],
+                condition=~m.Q(invoice=""),
+                name="storage_invoice_ref",
+            ),
+            m.UniqueConstraint(
+                fields=["tariff", "start", "end"],
+                condition=m.Q(current=True),
+                name="active_rent_bill",
+            ),
+            m.CheckConstraint(
+                condition=m.Q(start__lte=m.F("end"), total__gte=0), name="storage_period"
+            ),
+        ]
+        indexes = [m.Index(fields=["tariff", "end", "current"])]
+
+
+class StorageDispute(Reviewed):
+    bill = m.ForeignKey(StorageBill, on_delete=P, related_name="disputes")
+    reference = m.CharField(max_length=100)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(fields=["workspace", "reference"], name="storage_dispute_ref"),
+        ]

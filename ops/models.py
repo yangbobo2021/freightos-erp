@@ -363,7 +363,12 @@ class Container(Record):
 
 class Charge(Numbered):
     pass_through = models.BooleanField(default=False, editable=False)
-    shipment = models.ForeignKey(Shipment, on_delete=models.PROTECT, related_name="charges")
+    shipment = models.ForeignKey(
+        Shipment, on_delete=models.PROTECT, related_name="charges", null=True
+    )
+    service_customer = models.ForeignKey(
+        Customer, on_delete=models.PROTECT, null=True, related_name="services", editable=False
+    )
     direction = models.CharField(max_length=2, choices=[("AR", "应收"), ("AP", "应付")])
     item = models.CharField(max_length=100)
     party = models.CharField(max_length=160)
@@ -380,6 +385,11 @@ class Charge(Numbered):
         constraints = [
             *Numbered.Meta.constraints,
             models.CheckConstraint(condition=models.Q(amount__gt=0), name="positive_charge"),
+            models.CheckConstraint(
+                condition=models.Q(shipment__isnull=False, service_customer__isnull=True)
+                | models.Q(shipment__isnull=True, service_customer__isnull=False),
+                name="one_cost_object",
+            ),
         ]
 
 

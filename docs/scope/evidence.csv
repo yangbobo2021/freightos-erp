@@ -273,6 +273,11 @@ F070,ops/tests/test_receiving.py::ReceivingTests.test_human_override_becomes_new
 F070,ops/tests/test_restock.py::Replenishment.test_demand_signal_from_confirmed_picks_only
 F070,ops/tests/test_restock.py::Replenishment.test_trigger_scan_adjustment_reserved_stock_and_clearing
 F070,ops/tests/test_waves.py::Waves.test_tour_cost_zone_eligibility_and_pick_sequence
+F071,ops/tests/test_rent.py::RentTests.test_external_warehouse_ar_dispute_aging_partial_receipt_and_reversal
+F071,ops/tests/test_rent.py::RentTests.test_local_free_days_peak_labels_and_atomic_moves
+F071,ops/tests/test_rent.py::RentTests.test_pick_reversal_reprices_original_period_as_refund
+F071,ops/tests/test_rent.py::RentTests.test_stale_calculation_and_late_positive_supplement
+F071,"web/tests/rent.spec.ts::price warehouse days, post standalone AR and match a receipt"
 F073,ops/tests/test_inventory.py::InventoryTests.test_large_conversion_review_and_exact_inventory
 F073,ops/tests/test_inventory.py::InventoryTests.test_serial_batch_expiry_temperature_quotas_and_plate_checks
 F073,ops/tests/test_inventory.py::InventoryTests.test_trace_owner_site_bin_rules_and_visibility
@@ -429,6 +434,10 @@ F229,ops/tests/test_custody.py::SupervisedTransfers.test_transfer_requires_custo
 F229,ops/tests/test_receiving.py::BondReceivingTests.test_physical_bond_requires_authorization_and_prevents_double_receipt
 F231,ops/tests/test_inventory.py::InventoryTests.test_replay_detects_drift_without_touching_business_records
 F231,ops/tests/test_returns.py::ReturnTests.test_return_balance_reject_cancel_and_independent_review
+F232,ops/tests/test_rent.py::RentTests.test_increment_overage_and_currency_floor
+F232,ops/tests/test_rent.py::RentTests.test_local_free_days_peak_labels_and_atomic_moves
+F232,ops/tests/test_rent.py::RentTests.test_stale_calculation_and_late_positive_supplement
+F232,"web/tests/rent.spec.ts::price warehouse days, post standalone AR and match a receipt"
 K001,ops/tests/test_counts.py::CountTests.test_restricted_station_blind_rounds_and_release
 K001,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 K001,ops/tests/test_offices.py::OfficeTests.test_currency_lock_and_role_separation
@@ -568,4 +577,8 @@ W015,ops/tests/test_returns.py::ReturnTests.test_prior_inspections_inform_next_c
 W015,ops/tests/test_returns.py::ReturnTests.test_return_balance_reject_cancel_and_independent_review
 W015,ops/tests/test_returns.py::ReturnTests.test_unexpected_damage_and_inherited_recall_prevent_restock
 W015,"web/tests/cartons.spec.ts::reserve a release, scan a wave and rotate its carton layout"
+W016,ops/tests/test_rent.py::RentTests.test_external_warehouse_ar_dispute_aging_partial_receipt_and_reversal
+W016,ops/tests/test_rent.py::RentTests.test_increment_overage_and_currency_floor
+W016,ops/tests/test_rent.py::RentTests.test_local_free_days_peak_labels_and_atomic_moves
+W016,"web/tests/rent.spec.ts::price warehouse days, post standalone AR and match a receipt"
 W017,ops/tests/test_outbound.py::Releases.test_warehouse_choices_and_sales_channel_availability

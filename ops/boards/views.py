@@ -42,6 +42,7 @@ from ..warehouse import kit_board as assembly  # noqa: F401
 from ..warehouse import openings as inventory_openings  # noqa: F401
 from ..warehouse import receiving as inbound_notices  # noqa: F401
 from ..warehouse import relay_board as warehouse_relay  # noqa: F401
+from ..warehouse import rent_board as warehouse_billing  # noqa: F401
 from ..warehouse import replenish as replenishment  # noqa: F401
 from ..warehouse import sites as storage_sites  # noqa: F401
 from ..warehouse import stock as stock_events  # noqa: F401

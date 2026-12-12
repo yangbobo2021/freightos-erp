@@ -11,10 +11,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .access import FINANCE, Conflict, Scoped, next_number, record_event, revise
-from .charge_sources import payable
+from .charge_sources import ensure_editable, payable
 from .models import CURRENCIES, Charge, Payment, Remittance
 from .money import AmountOutput, formatted, require_amount, rounded
-from .records import Pagination, ReadRecords, RecordSerializer, ensure_open
+from .records import Pagination, ReadRecords, RecordSerializer
 
 ZERO = Decimal("0.00")
 BUCKETS = ("current", "late30", "late60", "late90", "older")
@@ -31,7 +31,7 @@ def settle(request, entries, paid_on, reference, total):
         raise ValidationError("收付款日期不能晚于今天。")
     balances = {}
     for charge, amount in entries:
-        ensure_open(charge.shipment)
+        ensure_editable(charge)
         payable(charge)
         if charge.state != "invoiced":
             raise ValidationError("请先登记尚未结清的账单。")

@@ -244,7 +244,7 @@ function grid(kind: Kind, data: AnyRow[], t: T, members: Member[], compact: bool
         [
           t("费用编号", "Charge"),
           t("收付", "Side"),
-          job,
+          t("业务", "Source"),
           t("项目", "Item"),
           t("往来单位", "Party"),
           t("金额", "Amount"),
@@ -255,7 +255,7 @@ function grid(kind: Kind, data: AnyRow[], t: T, members: Member[], compact: bool
         (r) => [
           r.number,
           r.direction === "AR" ? t("应收", "AR") : t("应付", "AP"),
-          r.shipment_number,
+          r.shipment_number || r.origin?.number || t("独立服务", "Service"),
           r.item,
           r.party,
           r.currency + " " + money(r.amount, r.currency),

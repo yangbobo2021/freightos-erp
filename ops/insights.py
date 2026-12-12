@@ -4,7 +4,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.db.models import Count, Prefetch, Q, Sum
-from django.db.models.functions import TruncDate
+from django.db.models.functions import Coalesce, TruncDate
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.response import Response
@@ -341,7 +341,11 @@ class Analytics(Scoped, APIView):
             workspace=workspace, created_at__date__range=(start, end), pass_through=False
         ).exclude(state="void")
         customers = (
-            revenue.values("currency", "shipment__customer_name", "shipment__customer_id")
+            revenue.annotate(
+                account_name=Coalesce("shipment__customer_name", "service_customer__name"),
+                account_id=Coalesce("shipment__customer_id", "service_customer_id"),
+            )
+            .values("currency", "account_name", "account_id")
             .annotate(
                 ar=Sum("amount", filter=Q(direction="AR"), default=Decimal("0")),
                 ap=Sum("amount", filter=Q(direction="AP"), default=Decimal("0")),
@@ -364,7 +368,12 @@ class Analytics(Scoped, APIView):
                 .annotate(count=Count("id"), boxes=Sum("quantity"))
                 .order_by("-count", "origin")[:15],
                 "customers": [
-                    {**c, **{k: formatted(rounded(c[k], 3), c["currency"]) for k in ("ar", "ap")}}
+                    {
+                        "shipment__customer_id": c["account_id"],
+                        "shipment__customer_name": c["account_name"],
+                        "currency": c["currency"],
+                        **{k: formatted(rounded(c[k], 3), c["currency"]) for k in ("ar", "ap")},
+                    }
                     for c in customers
                 ],
             }

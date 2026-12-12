@@ -18,8 +18,8 @@ type Account = Summary & { party: string; currency: string }
 type Line = {
   id: number
   version: number
-  shipment: number
-  shipment__number: string
+  shipment: number | null
+  shipment__number: string | null
   invoice: string
   item: string
   amount: string
@@ -365,9 +365,13 @@ function Statement({ data }: { data: Sheet }) {
                     </Link>
                   </td>
                   <td>
-                    <Link className="link" to={"/shipments/" + line.shipment + "?tab=charges"}>
-                      {line.shipment__number}
-                    </Link>
+                    {line.shipment ? (
+                      <Link className="link" to={"/shipments/" + line.shipment + "?tab=charges"}>
+                        {line.shipment__number}
+                      </Link>
+                    ) : (
+                      t("独立服务", "Service")
+                    )}
                   </td>
                   <td>{line.item}</td>
                   <td className={line.days > 0 ? "negative" : ""}>{line.due_on}</td>

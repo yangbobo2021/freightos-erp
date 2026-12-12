@@ -8,10 +8,20 @@ from .models import Charge
 from .money import require_amount
 from .records import ensure_open
 
-JOINS = ("dwell_share__assessment", "hub_posting__clearing", "duty_recovery", "duty_payable")
+JOINS = (
+    "storage_bill",
+    "dwell_share__assessment",
+    "hub_posting__clearing",
+    "duty_recovery",
+    "duty_payable",
+)
 
 
 def origin(charge):
+    if bill := getattr(charge, "storage_bill", None):
+        from .warehouse.rent_service import blocked
+
+        return dict(link=f"/work/storage-bills/{bill.pk}", number=bill.number, held=blocked(bill))
     if charge.pass_through:
         notice = getattr(charge, "duty_recovery", None) or getattr(charge, "duty_payable", None)
         if notice:
@@ -34,8 +44,15 @@ def origin(charge):
     return None
 
 
+def ensure_editable(charge):
+    if charge.shipment_id:
+        ensure_open(charge.shipment)
+    elif not charge.service_customer_id:
+        raise ValidationError("请核对往来对象。")
+
+
 def manual(charge):
-    if origin(charge):
+    if charge.service_customer_id or origin(charge):
         raise ValidationError("此项已关联业务核对单，请从原单处理异议和更正。")
 
 
@@ -45,15 +62,31 @@ def payable(charge):
 
 
 def issue(
-    board, source, job, side, party, item, currency, amount, invoice, due, *, pass_through=False
+    board,
+    source,
+    job,
+    side,
+    party,
+    item,
+    currency,
+    amount,
+    invoice,
+    due,
+    *,
+    pass_through=False,
+    account=None,
 ):
-    ensure_open(job)
-    if job.workspace_id != board.ws.pk or source.workspace_id != board.ws.pk:
+    if bool(job) == bool(account):
+        raise ValidationError("请指定唯一核算对象。")
+    if job:
+        ensure_open(job)
+    if (job or account).workspace_id != board.ws.pk or source.workspace_id != board.ws.pk:
         raise ValidationError("费用不属于当前公司。")
     c = board.add(
         Charge,
         side,
         shipment=job,
+        service_customer=account,
         direction=side,
         party=party,
         item=item,
@@ -67,14 +100,14 @@ def issue(
     record_event(
         board.req, c, "invoice", source=source.number, invoice=invoice, due=due, amount=amount
     )
-    record_event(board.req, job, "charge", charge=c.number, source=source.number)
+    record_event(board.req, job or account, "charge", charge=c.number, source=source.number)
     return c
 
 
 def withdraw(board, source, c, evidence):
     from .ledger import received
 
-    ensure_open(c.shipment)
+    ensure_editable(c)
     if c.state == "void" or received(c):
         raise ValidationError("账单已作废或仍有核销流水，请先检查冲销凭证。")
     revise(c, state="void", void_reason=evidence)

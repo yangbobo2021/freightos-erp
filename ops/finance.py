@@ -8,7 +8,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 
 from .access import FINANCE, LEADS, record_event, revise, scoped
-from .charge_sources import JOINS, manual, origin
+from .charge_sources import JOINS, ensure_editable, manual, origin
 from .ledger import received, settle
 from .models import Charge, Payment
 from .money import AmountOutput, formatted, require_amount
@@ -57,12 +57,13 @@ class ChargeSerializer(AmountOutput, RecordSerializer):
         return origin(obj)
 
     payments = PaymentSerializer(many=True, read_only=True)
-    shipment_number = serializers.CharField(source="shipment.number", read_only=True)
+    shipment_number = serializers.CharField(source="shipment.number", read_only=True, default="")
     paid = serializers.SerializerMethodField()
     outstanding = serializers.SerializerMethodField()
 
     class Meta(RecordSerializer.Meta):
         model = Charge
+        extra_kwargs = {"shipment": {"required": True, "allow_null": False}}
         read_only_fields = RecordSerializer.Meta.read_only_fields + (
             "state",
             "invoice",
@@ -125,7 +126,7 @@ class Charges(CreateRecords):
     def invoice(self, request, pk=None):
         charge = self.get_object()
         manual(charge)
-        ensure_open(charge.shipment)
+        ensure_editable(charge)
         if charge.state != "estimated":
             raise ValidationError("仅预估费用可登记账单。")
         invoice = text_input(request, "invoice", 100)
@@ -137,7 +138,7 @@ class Charges(CreateRecords):
     @action(detail=True, methods=["post"])
     def pay(self, request, pk=None):
         charge = self.get_object()
-        ensure_open(charge.shipment)
+        ensure_editable(charge)
         if charge.state != "invoiced":
             raise ValidationError("请先登记尚未结清的账单。")
         amount = serializers.DecimalField(17, 3, min_value=Decimal("0.001")).run_validation(
@@ -151,7 +152,7 @@ class Charges(CreateRecords):
     @action(detail=True, methods=["post"])
     def reverse(self, request, pk=None):
         charge = self.get_object()
-        ensure_open(charge.shipment)
+        ensure_editable(charge)
         if charge.pass_through and (notice := getattr(charge, "duty_payable", None)):
             if notice.moves.exclude(state__in=("void", "rejected")).exists():
                 raise ValidationError("该付款已进入消费税运输，请先核对关联依据。")
@@ -181,7 +182,7 @@ class Charges(CreateRecords):
     def void(self, request, pk=None):
         charge = self.get_object()
         manual(charge)
-        ensure_open(charge.shipment)
+        ensure_editable(charge)
         if charge.state == "void" or received(charge):
             raise ValidationError("账单已作废或有未冲销流水。")
         revise(charge, state="void", void_reason=text_input(request, "reason"))

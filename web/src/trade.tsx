@@ -362,9 +362,13 @@ export function ChargeView({ row, run }: PanelProps<Charge>) {
           back="/charges"
           subtitle={
             <>
-              <See kind="shipments" id={row.shipment} tab="charges">
-                {row.shipment_number}
-              </See>{" "}
+              {row.shipment ? (
+                <See kind="shipments" id={row.shipment} tab="charges">
+                  {row.shipment_number}
+                </See>
+              ) : (
+                t("独立服务", "Service")
+              )}{" "}
               · {ar ? t("应收", "Receivable") : t("应付", "Payable")} · {row.item}
             </>
           }
@@ -549,7 +553,10 @@ export function ChargeView({ row, run }: PanelProps<Charge>) {
         <Sheet title={t("费用对账单", "Statement")} row={row}>
           <DetailList
             items={[
-              [t("单票", "Job"), row.shipment_number],
+              [
+                t("业务", "Source"),
+                row.shipment_number || row.origin?.number || t("独立服务", "Service"),
+              ],
               [t("方向", "Side"), ar ? t("应收", "Receivable") : t("应付", "Payable")],
             ]}
           />

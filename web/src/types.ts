@@ -416,7 +416,8 @@ export interface Payment extends Row {
 }
 export interface Charge extends Row {
   origin: null | { link: string; number: string; held: boolean }
-  shipment: number
+  shipment: number | null
+  service_customer: number | null
   shipment_number: string
   direction: "AR" | "AP"
   item: string

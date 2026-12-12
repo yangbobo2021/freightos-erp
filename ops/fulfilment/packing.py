@@ -240,7 +240,10 @@ def empty(board, box, d):
         ensure(dest.pk == source.pk, "请复核来源库存。")
         revise(scan, packed=scan.packed - item.packed)
         revise(item, packed=0, position=None)
-        for occurrence in item.fills.filter(voided=None):
+        from ..warehouse.rent_service import touch
+
+        for occurrence in item.fills.filter(voided=None).select_related("event"):
+            touch(board, box.order.contract, occurrence.event.at)
             revise(occurrence, voided=event)
     ensure(not pending, "须整箱核对后撤装。")
     update(board, box, "unpack", d, event=event, state="open", station=None)
