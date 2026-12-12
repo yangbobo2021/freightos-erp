@@ -5,7 +5,7 @@ import { ArrowRight, Check, ChevronDown, FileUp, Link2, Plus, Search, X } from "
 import { queryString, useApp, useLang, useQuery, useDebounced, type FormRequest } from "./api"
 import { day, documents, fields, money, nouns, stages, type T } from "./labels"
 import { FormFooter, Modal, Flag, Spinner, useSubmit, Lane } from "./ui"
-import type { AnyRow, Customer, Consol, Shipment, Draft, Kind, Page, Rate } from "./types"
+import type { AnyRow, Customer, Consol, Shipment, Draft, Kind, Page, Rate, RateBasis } from "./types"
 import { ExtraEditor } from "./prices"
 import type { Surcharge } from "./types"
 import "./editor.css"
@@ -515,9 +515,10 @@ function readOnly(request: FormRequest, key: string) {
   )
 }
 
-export function rateDraft(r: Rate): Draft {
+export function rateDraft(r: RateBasis): Draft {
   return {
     rate: r.id,
+    rate_version: r.version,
     origin: r.origin,
     destination: r.destination,
     equipment: r.equipment,
@@ -607,6 +608,7 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
     if (kind === "tasks" && initial?.followup) body.followup = initial.followup
     if (kind === "quotes") {
       body.rate = draft.rate || null
+      if (draft.rate && draft.rate_version) body.rate_version = draft.rate_version
       if (!edit && initial?.enquiry) {
         body.enquiry = initial.enquiry
         body.enquiry_version = initial.enquiry_version

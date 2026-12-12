@@ -139,3 +139,98 @@ class InsightsTests(BusinessCase):
         self.assertEqual(Task.objects.count(), count)
         self.use(self.member("viewer"), self.workspace)
         self.call("post", "assist", payload, 403)
+
+    def test_select_by_price_and_time_across_currencies(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from ops.models import Quote, Rate
+
+        source = Rate.objects.get(
+            carrier="LUMEN", origin="CNSHA", destination="DEHAM", equipment="40HQ"
+        )
+
+        def alternative(currency, carrier, buy, days, active=True, expired=False):
+            return self.create(
+                "rates",
+                {
+                    "currency": currency,
+                    "carrier": carrier,
+                    "buy": buy,
+                    "sell": "2590.10",
+                    "equipment": "40HQ",
+                    "origin": "CNSHA",
+                    "destination": "DEHAM",
+                    "transit_days": days,
+                    "active": active,
+                    "valid_from": str(timezone.localdate() - timedelta(days=8)),
+                    "valid_until": str(timezone.localdate() + timedelta(days=-1 if expired else 2)),
+                },
+            )
+
+        alt = alternative("EUR", "New Line", "1400.88", 31)
+        alternative("USD", "Closed Line", "1.00", 1, active=False)
+        alternative("USD", "Expired Line", "2.00", 1, expired=True)
+        query = {"question": "上海到汉堡 2 个 40HQ，哪家最便宜，哪家最快？"}
+        before = Quote.objects.count()
+        result = self.call("post", "assist", query)
+        self.assertEqual(Quote.objects.count(), before)
+        self.assertEqual(len(result["offers"]), 3, result)
+        self.assertEqual({x["id"] for x in result["sources"]}, {x["id"] for x in result["offers"]})
+        by_id = {r["id"]: r for r in result["offers"]}
+        self.assertEqual(by_id[alt["id"]]["buy_total"], "2801.76")
+        self.assertTrue(by_id[alt["id"]]["fastest"] and by_id[alt["id"]]["cheapest"])
+        self.assertEqual(by_id[source.id]["buy_total"], "4180.00")
+        self.assertTrue(by_id[source.id]["cheapest"])
+        self.assertEqual(by_id[source.id]["days_saved"], 3)
+        self.assertEqual(self.call("post", "assist", {"question": "运价 40HQ"})["offers"], [])
+        single = self.call(
+            "post",
+            "assist",
+            {"question": "Compare rates Shanghai to Hamburg EUR 40HC", "lang": "en"},
+        )
+        self.assertFalse(single["offers"][0]["known_quantity"])
+        self.assertEqual(len(single["offers"]), 1)
+        self.call("patch", f"rates/{source.pk}", {"sell": "2600.00"}, version=1)
+        quote = {
+            k: by_id[source.id][k]
+            for k in (
+                "origin",
+                "destination",
+                "carrier",
+                "quantity",
+                "equipment",
+                "currency",
+                "buy",
+                "sell",
+                "valid_until",
+            )
+        }
+        quote.update(rate=source.id, rate_version=1, customer=Shipment.objects.first().customer_id)
+        self.call("post", "quotes", quote, 400)
+        self.use(self.owner, self.remote)
+        self.assertFalse(self.call("post", "assist", query)["offers"])
+
+    @override_settings(OPENAI_API_KEY="unused-in-contract-tests")
+    def test_explicit_job_overrides_context_and_limits_email_facts(self):
+        first, second = list(Shipment.objects.filter(consol__isnull=False).order_by("id")[:2])
+        self.call("post", "team", {"action": "ai", "active": True})
+        payload = {
+            "question": "请给" + second.number + "写邮件，通知客户进度",
+            "shipment": first.pk,
+            "mode": "openai",
+        }
+        with patch("ops.assistant.model_response", return_value="Draft") as invoke:
+            response = self.call("post", "assist", payload)
+        self.assertEqual(response["sources"][0]["id"], second.pk)
+        sent = invoke.call_args.args[1]["records"]
+        self.assertEqual(
+            set(sent), {"number", "origin", "destination", "stage", "sailing", "milestones"}
+        )
+        self.assertEqual(set(sent["sailing"]), {"vessel", "voyage", "etd", "eta"})
+        for event in sent["milestones"]:
+            self.assertEqual(set(event), {"stage", "occurred_on"})
+        self.call("post", "assist", {"question": first.number + "和" + second.number}, 400)
+        self.use(self.owner, self.remote)
+        self.call("post", "assist", {"question": "询问" + second.number + "的进度"}, 404)

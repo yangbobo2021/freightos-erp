@@ -120,6 +120,9 @@ class QuoteSerializer(RecordSerializer):
             raise ValidationError("买价与卖价需大于零。")
         rate = self.value(attrs, "rate")
         if rate:
+            expected = self.initial_data.get("rate_version")
+            if expected is not None and str(rate.version) != str(expected):
+                raise ValidationError({"rate": "该运价已更新，请重新选择后再报价。"})
             if not rate.active or not rate.valid_from <= today <= rate.valid_until:
                 raise ValidationError({"rate": "运价尚未生效或已过期。"})
             for key in ("origin", "destination", "equipment", "currency", "carrier", "buy"):

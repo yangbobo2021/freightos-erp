@@ -219,6 +219,15 @@ def cancel_related(request, job, evidence):
         record_event(request, task, "cancel", reason=evidence)
 
 
+def shipment_evidence(query):
+    return query.prefetch_related(
+        Prefetch("milestones", Milestone.objects.select_related("actor__user").order_by("id")),
+        Prefetch("documents", Document.objects.defer("data", "text").order_by("id")),
+        "charges__payments",
+        "tasks",
+    )
+
+
 class Shipments(EditRecords):
     write_roles = OPERATIONS
     action_roles = {"create": DESK}
@@ -255,14 +264,7 @@ class Shipments(EditRecords):
     def get_queryset(self):
         query = super().get_queryset()
         if self.detail:
-            return query.prefetch_related(
-                Prefetch(
-                    "milestones", Milestone.objects.select_related("actor__user").order_by("id")
-                ),
-                Prefetch("documents", Document.objects.defer("data", "text")),
-                "charges__payments",
-                "tasks",
-            )
+            return shipment_evidence(query)
         return query
 
     def filter_queryset(self, query):

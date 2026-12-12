@@ -124,6 +124,31 @@ export interface Rate extends Pricing {
   valid_from: string
   active: boolean
 }
+export type RateBasis = Pick<
+  Rate,
+  | "id"
+  | "version"
+  | "origin"
+  | "destination"
+  | "equipment"
+  | "carrier"
+  | "currency"
+  | "buy"
+  | "sell"
+  | "valid_until"
+>
+export interface RateOffer extends RateBasis {
+  number: string
+  transit_days: number
+  quantity: number
+  known_quantity: boolean
+  buy_total: string
+  sell_total: string
+  savings: string
+  days_saved: number
+  cheapest: boolean
+  fastest: boolean
+}
 export interface Surcharge {
   item: string
   party: string

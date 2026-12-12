@@ -3,14 +3,16 @@ import { useState, useEffect, useRef } from "react"
 import { Link } from "react-router-dom"
 import { ArrowUp, ArrowUpRight, Ship, Sparkles, ShieldCheck } from "lucide-react"
 import { useApp, useLang, type MenuRequest } from "./api"
-import { decisionPath, decisions } from "./labels"
+import { decisionPath, decisions, money, sales } from "./labels"
 import { Flag, Modal, Spinner } from "./ui"
 import { Copy } from "./panels"
+import { rateDraft } from "./editor"
 import { Followups } from "./followups"
-import type { Followup, Decision, Ref } from "./types"
+import type { Followup, Decision, Ref, RateOffer } from "./types"
 import "./assistant.css"
 
 interface Answer {
+  offers: RateOffer[]
   mode: string
   followups: Followup[]
   answer: string
@@ -35,6 +37,72 @@ function Source({ item, close }: { item: Ref | Decision; close: () => void }) {
     </Link>
   )
 }
+function RateOption({ row, close }: { row: RateOffer; close: () => void }) {
+  const { open, workspace } = useApp()
+  const { t } = useLang()
+  const label =
+    row.cheapest && row.fastest
+      ? t("最低买价 · 最快", "Lowest cost · Fastest")
+      : row.cheapest
+        ? t("最低买价", "Lowest cost")
+        : t("最快", "Fastest")
+  const draft = () => {
+    close()
+    open({
+      kind: "quotes",
+      initial: { ...rateDraft(row), quantity: row.known_quantity ? row.quantity : "" },
+    })
+  }
+  return (
+    <div className="rate-offer">
+      <div className="section-header">
+        <strong>
+          {row.carrier} · {row.transit_days}
+          {t(" 天", " days")}
+        </strong>
+        <span>{label}</span>
+      </div>
+      <small>
+        {row.origin} → {row.destination} · {row.quantity} × {row.equipment} · {t("有效至", "Until")}{" "}
+        {row.valid_until}
+      </small>
+      <div className="offer-figures">
+        <div>
+          {t("总买价", "Total buy")}
+          <b>
+            {row.currency} {money(row.buy_total)}
+          </b>
+        </div>
+        <div>
+          {t("总卖价", "Total sell")}
+          <b>
+            {row.currency} {money(row.sell_total)}
+          </b>
+        </div>
+      </div>
+      {row.fastest && !row.cheapest && (
+        <p>
+          {t(
+            "比最低买价快 " + row.days_saved + " 天，成本增加 ",
+            row.days_saved + " days faster than the lowest cost option. Additional cost ",
+          )}
+          {row.currency} {money(row.savings)}
+        </p>
+      )}
+      <div className="section-header">
+        <Link className="link" to={"/rates/" + row.id} onClick={close}>
+          {row.number} ↗
+        </Link>
+        {sales.includes(workspace.role) && (
+          <button type="button" className="btn" onClick={draft}>
+            {t("带入报价", "Prepare quote")} <ArrowUpRight size={13} />
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export function Assistant({ context, close }: { context: MenuRequest; close: () => void }) {
   const { t, lang } = useLang(),
     { workspace: ws, api } = useApp()
@@ -55,6 +123,7 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
     : [
         t("今天优先处理什么？", "What needs attention today?"),
         t("本月的预计毛利是多少？", "Margin this month by currency"),
+        t("上海到汉堡 2 × 40HQ 运价对比", "Compare rates Shanghai to Hamburg 2 × 40HQ"),
       ]
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "end" })
@@ -133,8 +202,8 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
                       "Check milestones, discrepancies and tasks, or draft a customer update.",
                     )
                   : t(
-                      "查看今天的异常和本月收支，或输入单票编号查询进度。",
-                      "See today’s exceptions and monthly margins, or enter a shipment ID.",
+                      "查看异常和毛利、比较航线运价，或输入单票编号查询进度。",
+                      "Review exceptions and margins, compare freight rates or enter a shipment ID.",
                     )}
               </p>
             </div>
@@ -160,8 +229,11 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
                     <Copy value={entry.data.answer} />
                   </div>
                   <p className="prose">{entry.data.answer}</p>
+                  {entry.data.offers.map((rate) => (
+                    <RateOption key={rate.id} row={rate} close={close} />
+                  ))}
                   <Followups items={entry.data.followups} close={close} />
-                  {entry.data.sources.length > 0 && (
+                  {entry.data.offers.length === 0 && entry.data.sources.length > 0 && (
                     <div className="sources">
                       {entry.data.sources.map((source, n) => (
                         <Source key={n} close={close} item={source} />

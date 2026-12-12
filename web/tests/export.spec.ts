@@ -608,3 +608,24 @@ test("fill only missing information from two independently reviewed similar orde
   await expect(field(dialog(p), "quantity")).toHaveValue("")
   await expect(field(dialog(p), "equipment")).toHaveValue("")
 })
+
+test("compare rate alternatives from a Chinese question and prepare a quote without saving", async ({
+  page: p,
+}) => {
+  await login(p)
+  await switchTo(p, training)
+  await button(p, "业务助手").click()
+  await button(p, "上海到汉堡 2 × 40HQ 运价对比").click()
+  const choice = dialog(p).locator(".rate-offer").filter({ hasText: "LUMEN" })
+  await expect(dialog(p).locator(".rate-offer")).toHaveCount(2)
+  await expect(choice).toContainText("最低买价")
+  await expect(choice).toContainText("4,180.00")
+  await expect(dialog(p)).toContainText("比最低买价快 3 天")
+  await button(choice, "带入报价").click()
+  await expect(field(dialog(p), "quantity")).toHaveValue("2")
+  await expect(field(dialog(p), "carrier")).toHaveValue("LUMEN")
+  await expect(field(dialog(p), "buy")).toHaveValue("2090.00")
+  await p.keyboard.press("Escape")
+  await expect(p.locator("dialog[open]")).toHaveCount(0)
+  await expect(p.locator("h1")).toContainText("运营总览")
+})
