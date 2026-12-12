@@ -1,0 +1,835 @@
+// SPDX-FileCopyrightText: 2026 yangbobo2021
+import { useState } from "react"
+import { Link, useNavigate, useParams } from "react-router-dom"
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  CircleCheck,
+  Clock3,
+  FileSearch,
+  Files,
+  History,
+  Layers,
+  Mail,
+  RotateCw,
+  Scale,
+  Sparkles,
+  ThumbsUp,
+  Undo2,
+  X,
+} from "lucide-react"
+import { useApp, useLang, useQuery } from "./api"
+import { Heading, Empty, Flag, FormFooter, Load, Modal, useSubmit, DetailList } from "./ui"
+import { Card, Copy } from "./panels"
+import { CustomerField, ReviewFields } from "./editor"
+import { fields, money, staff, states, timestamp, type T } from "./labels"
+import { nameOf, describe, fieldLabel, modeLabel, bases } from "./movement"
+import { BriefBadge } from "./studio"
+import {
+  blocks,
+  strategies,
+  origins,
+  type Brief,
+  type Choice,
+  type Offer,
+  type Performance,
+  type Strategy,
+} from "./decisions"
+
+function label(key: string, t: T, mode: string) {
+  return fieldLabel(t, mode, key) || (fields[key] ? t(...fields[key]) : key)
+}
+function fieldValue(key: string, value: string, t: T) {
+  return key === "stage" && states[value] ? t(...states[value]) : describe(t, key, value)
+}
+
+function Confidence({ value }: { value: Performance }) {
+  const { t } = useLang()
+  return (
+    <details className="performance">
+      <summary>
+        {value.risk === null
+          ? t("历史样本不足", "Limited history")
+          : t("预计延误风险 ", "Late risk ") + value.risk + "%"}{" "}
+        · n={value.n}
+      </summary>
+      <p>
+        {t(
+          "过去 365 天同运输方式、线路及承运人，按实际到达日对比最后一次计划到达日。至少 5 票时使用贝叶斯平滑估计。",
+          "Same carrier, mode and route over 365 days. Actual arrival vs last ETA. Estimate shown from five samples using Bayesian smoothing.",
+        )}
+      </p>
+      <span>
+        {value.late}/{value.n} {t("晚到", "late")} · ( {value.late} + 1 ) / ( {value.n} + 2 )
+      </span>
+      <div className="actions">
+        {value.examples.map((x) => (
+          <Link className="link" key={x.id} to={"/shipments/" + x.id}>
+            {x.number} · {x.days > 0 ? "+" : ""}
+            {x.days}d
+          </Link>
+        ))}
+      </div>
+    </details>
+  )
+}
+function ProposalEvidence({ row }: { row: Brief }) {
+  const { t } = useLang(),
+    data = row.brief
+  const facts = data.facts
+  const src = data.source
+  const target = row.kind === "job" ? "shipments" : "inbox"
+  return (
+    <div className="stack">
+      <Card
+        title={
+          <>
+            <FileSearch size={17} />
+            {t("事实依据", "Evidence")}
+          </>
+        }
+        actions={
+          src && (
+            <Link className="link" to={"/" + target + "/" + src.id}>
+              {src.number} · v{src.version}
+              <ArrowUpRight size={15} />
+            </Link>
+          )
+        }
+      >
+        {data.customer && (
+          <div className="brief-customer">
+            <Link className="link" to={"/customers/" + data.customer.id}>
+              {data.customer.name}
+            </Link>
+            <small>{data.customer.method && nameOf(t, origins, data.customer.method)}</small>
+          </div>
+        )}
+        <dl className="evidence-fields">
+          {Object.entries(facts).map(([key, value]) =>
+            value != null && value !== "" ? (
+              <div key={key}>
+                <dt>{label(key, t, facts.mode)}</dt>
+                <dd>
+                  {fieldValue(key, String(value), t)}
+                  <small>
+                    {nameOf(t, origins, data.sources?.[key] || "source")}
+                    {data.memory?.suggestions[key]?.examples.map((r) => (
+                      <Link className="link" key={r.id} to={"/inbox/" + r.id}>
+                        {" "}
+                        · {r.number}
+                      </Link>
+                    ))}
+                  </small>
+                </dd>
+              </div>
+            ) : null,
+          )}
+        </dl>
+        {data.changes && Object.keys(data.changes).length > 0 && (
+          <div className="change-summary">
+            <b>{t("核对后的变更", "Changes")}</b>
+            {Object.entries(data.changes).map(([key, [before, after]]) => (
+              <span key={key}>
+                {label(key, t, facts.mode)} · {before || "—"} → {after || "—"}
+              </span>
+            ))}
+          </div>
+        )}
+      </Card>
+      {(row.instruction || src?.excerpt) && (
+        <Card
+          title={
+            <>
+              <Files size={17} />
+              {t("原始内容", "Source")}
+            </>
+          }
+        >
+          {src?.subject && <h3>{src.subject}</h3>}
+          {src?.sender && <p className="hint">{src.sender}</p>}
+          <div className="prose source-excerpt">
+            {src?.excerpt}
+            {src?.excerpt && row.instruction ? "\n\n" : ""}
+            {row.instruction}
+          </div>
+          {data.reading && (
+            <p className="hint">
+              {t("模型解析", "Extracted by")} · {data.reading}
+            </p>
+          )}
+        </Card>
+      )}
+      <Card
+        title={
+          <>
+            <History size={17} />
+            {t("决策记录", "Trace")}
+          </>
+        }
+      >
+        <DetailList
+          items={[
+            [t("提出", "Prepared"), row.author + " · " + timestamp(row.created_at)],
+            [t("版本", "Engine"), data.engine],
+            ...(row.reviewer && row.selected_at
+              ? [
+                  [t("处理", "Reviewed"), row.reviewer + " · " + timestamp(row.selected_at)] as [
+                    string,
+                    string,
+                  ],
+                ]
+              : []),
+            ...(row.rationale ? [[t("理由", "Reason"), row.rationale] as [string, string]] : []),
+            ...(row.feedback ? [[t("反馈", "Notes"), row.feedback] as [string, string]] : []),
+          ]}
+        />
+        <div className="actions">
+          {row.previous && (
+            <Link className="link" to={"/studio/" + row.previous}>
+              {t("查看原方案", "Original")}
+            </Link>
+          )}
+          {row.replacement_id && (
+            <Link className="link" to={"/studio/" + row.replacement_id}>
+              {t("查看修订版", "Revision")}
+              <ArrowRight size={14} />
+            </Link>
+          )}
+        </div>
+      </Card>
+    </div>
+  )
+}
+function Offers({
+  row,
+  selected,
+  choose,
+  edit,
+}: {
+  row: Brief
+  selected: string
+  choose: (key: string) => void
+  edit: boolean
+}) {
+  const { t } = useLang()
+  const data = row.brief
+  const options = data.offers || []
+  const objective = data.objective!
+  const currency = [...new Set(options.map((v) => v.currency))]
+  return (
+    <>
+      <Card
+        title={
+          <>
+            <Scale size={18} />
+            {t("服务方案", "Compare options")}
+          </>
+        }
+        actions={<span className="policy-tag">{nameOf(t, strategies, objective.strategy)}</span>}
+      >
+        <div className="stack">
+          <div className="selection-logic">
+            <div>
+              {t("选择依据", "Selection")} · {nameOf(t, origins, objective.source)}{" "}
+              {objective.signals.join(" / ")}{" "}
+              {objective.source === "history" && objective.history?.examples.join(" / ")}
+            </div>
+            {data.start && (
+              <div>
+                {t("估算起点", "Plan from")} {data.start}{" "}
+                {data.deadline && (
+                  <>
+                    · {t("最迟到达", "Arrive by")} {data.deadline}
+                  </>
+                )}
+              </div>
+            )}
+            {objective.strategy === "balanced" && (
+              <small>
+                {t(
+                  "在每个币种内，选择与最低成本和最短运输时间综合差距较小的方案。",
+                  "Compare cost and transit against the best of each within a currency.",
+                )}
+              </small>
+            )}
+          </div>
+          {!!data.block && (
+            <Flag danger={!!data.conflicts?.length}>
+              {nameOf(t, blocks, data.block)}
+              {data.missing?.length ? (
+                <div className="needs">
+                  {data.missing.map((k) => (
+                    <b key={k}>{label(k, t, data.facts.mode)}</b>
+                  ))}
+                </div>
+              ) : null}
+              {data.conflicts?.length && row.enquiry ? (
+                <Link className="link" to={"/inbox/" + row.enquiry}>
+                  {" "}
+                  {t("去复核", "Review")}
+                </Link>
+              ) : null}
+              {data.block === "existing" && row.enquiry && (
+                <Link className="link" to={"/inbox/" + row.enquiry}>
+                  {" "}
+                  {t("查看委托", "Enquiry")}
+                </Link>
+              )}
+              {data.block === "rates" && (
+                <Link to="/rates" className="link">
+                  {" "}
+                  {t("运价中心", "Rates")}
+                </Link>
+              )}
+              {data.task && (
+                <Link className="link" to={"/tasks/" + data.task.id}>
+                  {" "}
+                  {data.task.number}
+                </Link>
+              )}
+            </Flag>
+          )}
+          {currency.map((code) => (
+            <div className="offer-list" key={code}>
+              <h3>
+                {code} · {t("基础运费", "Base freight")}
+              </h3>
+              {options
+                .filter((opt) => opt.currency === code)
+                .map((opt) => {
+                  const active = selected === opt.key
+                  return (
+                    <div
+                      key={opt.key}
+                      className={
+                        "offer-option" + (active ? " picked" : "") + (opt.eligible ? "" : " excluded")
+                      }
+                    >
+                      <button
+                        disabled={!opt.eligible || !edit}
+                        onClick={() => choose(opt.key)}
+                        aria-pressed={active}
+                      >
+                        <span className="offer-pick">{active && <Check size={13} />}</span>
+                        <span>
+                          <strong>{opt.carrier}</strong>
+                          <small>
+                            {opt.days} {t("天", "days")} · {opt.arrival}
+                          </small>
+                        </span>
+                        <span>
+                          <small>{t("采购成本", "Buy")}</small>
+                          <b>{money(opt.buy)}</b>
+                        </span>
+                        <span>
+                          <small>{t("拟报价", "Sell")}</small>
+                          <b>{money(opt.sell)}</b>
+                        </span>
+                        <span>
+                          <small>{t("预计毛利", "Margin")}</small>
+                          <b>{money(opt.margin)}</b>
+                        </span>
+                        <span className="offer-flag">
+                          {opt.recommended
+                            ? t("建议", "Suggested")
+                            : !opt.eligible
+                              ? t("超时", "Too late")
+                              : opt.frontier
+                                ? t("可选", "Viable")
+                                : t("备选", "Alternate")}
+                        </span>
+                      </button>
+                      {active && <OfferDetail value={opt} />}
+                    </div>
+                  )
+                })}
+            </div>
+          ))}
+          {(data.unrated || 0) > 0 && (
+            <p className="hint">
+              {t("未计入的费率", "Rates without a calculation")} · {data.unrated}{" "}
+              {data.alternatives_missing?.map((k) => label(k, t, data.facts.mode)).join(" / ")}
+            </p>
+          )}
+          {!!options.length && (
+            <p className="hint">
+              {t(
+                "按已登记费率和运输天数估算，未包含未列明的附加费。具体班次、舱位与交期须另行确认。",
+                "Based on filed rates and transit days. Other fees, capacity and actual schedules require confirmation.",
+              )}
+            </p>
+          )}
+        </div>
+      </Card>
+    </>
+  )
+}
+function OfferDetail({ value: o }: { value: Offer }) {
+  const { t } = useLang()
+  return (
+    <div className="offer-evidence">
+      <div>
+        <Link className="link" to={"/rates/" + o.rate_id}>
+          {o.number} · v{o.version} <ArrowUpRight size={13} />
+        </Link>{" "}
+        · {t("有效至", "Valid through")} {o.valid_until}
+      </div>
+      <div>
+        {nameOf(t, bases, o.basis)} × {Number(o.units)} · {o.currency} {o.unit_buy} / {o.unit_sell}
+        {o.basis === "chargeable" && (
+          <>
+            {" "}
+            · {t("折重除数", "Divisor")} {o.divisor}
+          </>
+        )}
+        {["chargeable", "kg", "wm", "cbm"].includes(o.basis) && (
+          <>
+            {" "}
+            · {t("进位", "Increment")} {Number(o.increment)}
+          </>
+        )}
+        {Number(o.minimum_buy) + Number(o.minimum_sell) > 0 && (
+          <>
+            {" "}
+            · {t("最低收费", "Minimum")} {o.minimum_buy} / {o.minimum_sell}
+          </>
+        )}
+      </div>
+      <div>
+        {t("与最低成本相差", "Above cheapest")} {o.currency} {o.extra_cost} ·{" "}
+        {t("比最快慢", "Beyond fastest")} {o.extra_days} {t("天", "days")}
+      </div>
+      <Confidence value={o.performance} />
+    </div>
+  )
+}
+
+function JobActions({
+  row,
+  selected,
+  choose,
+  edit,
+}: {
+  row: Brief
+  selected: string
+  choose: (key: string) => void
+  edit: boolean
+}) {
+  const { t, lang } = useLang()
+  const { members } = useApp()
+  const data = row.brief
+  return (
+    <>
+      <Card
+        title={
+          <>
+            <RouteSummary />
+            {t("单票评估", "Job assessment")}
+          </>
+        }
+        actions={
+          <Link className="link" to={"/shipments/" + row.shipment}>
+            {t("打开单票", "Open job")}
+            <ArrowUpRight size={14} />
+          </Link>
+        }
+      >
+        <div className="prose">{data.summary}</div>
+        {data.performance && <Confidence value={data.performance} />}
+      </Card>
+      <Card
+        title={
+          <>
+            <Layers size={17} />
+            {t("下一步", "Suggested actions")}
+          </>
+        }
+      >
+        <div className="plan-action-list">
+          {!data.actions.length && <Empty>{nameOf(t, blocks, data.block)}</Empty>}
+          {data.actions.map((choice) =>
+            choice.task ? (
+              <Link key={choice.key} className="link" to={"/tasks/" + choice.task}>
+                {choice.title && t(...choice.title)} · {t("查看已有任务", "Existing task")}
+                <ArrowUpRight size={14} />
+              </Link>
+            ) : (
+              <button
+                key={choice.key}
+                className={selected === choice.key ? "chosen" : ""}
+                aria-pressed={selected === choice.key}
+                onClick={() => choose(choice.key)}
+                disabled={!edit}
+              >
+                <span>
+                  <strong>{choice.title?.[lang === "zh" ? 0 : 1]}</strong>
+                  <small>{choice.notes}</small>
+                </span>
+                <span>
+                  {members.find((m) => m.id === choice.owner)?.name || t("执行人", "Reviewer")} ·{" "}
+                  {choice.due_on}
+                </span>
+              </button>
+            ),
+          )}
+        </div>
+      </Card>
+      {data.draft && (
+        <Card
+          title={
+            <>
+              <Mail size={16} />
+              {t("进度草稿 · 未发送", "Update · Unsent")}
+            </>
+          }
+          actions={<Copy value={data.draft} />}
+        >
+          <div className="prose">{data.draft}</div>
+        </Card>
+      )}
+    </>
+  )
+}
+
+type Review = "execute" | "decline" | "replan" | "withdraw" | "useful" | "change"
+function ReviewModal({
+  row,
+  op,
+  choice,
+  close,
+}: {
+  row: Brief
+  op: Review
+  choice?: Choice
+  close: () => void
+}) {
+  const { t, lang } = useLang()
+  const { api, refresh, notice } = useApp()
+  const navigate = useNavigate()
+  const b = row.brief
+  const [values, change] = useState(b.facts)
+  const [customer, select] = useState<number | null>(row.customer)
+  const [strategy, setPolicy] = useState<Strategy | "">(row.inputs.strategy || "")
+  const [deadline, setDue] = useState(b.deadline || "")
+  const title = {
+    execute: t("确认行动", "Confirm action"),
+    decline: t("不采纳", "Decline"),
+    withdraw: t("撤回行动", "Withdraw"),
+    replan: t("修订并重算", "Revise plan"),
+    useful: t("确认建议有效", "Mark as useful"),
+    change: t("说明改进意见", "Request changes"),
+  }[op]
+  const rating = ["change", "useful"].includes(op)
+  const submit = useSubmit(async (form, key) => {
+    const reason = String(form.get("reason") || "")
+    const delta = Object.fromEntries(Object.entries(values).filter(([k, v]) => v !== b.facts[k]))
+    const payload =
+      op === "replan"
+        ? {
+            ...row.inputs,
+            lang,
+            reason,
+            ...(row.kind === "quote"
+              ? {
+                  fields: { ...row.inputs.fields, ...delta },
+                  strategy,
+                  ...(customer !== row.customer ? { customer } : {}),
+                  ...(deadline !== (b.deadline || "") ? { deadline: deadline || null } : {}),
+                }
+              : {}),
+          }
+        : rating
+          ? { outcome: op, feedback: reason }
+          : { choice: choice?.key, reason }
+    const next = await api<Brief>("briefs/" + row.id + "/" + (rating ? "feedback" : op), {
+      data: payload,
+      key,
+      version: row.version,
+    })
+    refresh()
+    notice(t("处理结果已记录", "Recorded"))
+    close()
+    if (next.id !== row.id) navigate("/studio/" + next.id)
+  })
+  const required = op === "execute" ? !choice?.recommended : op !== "useful" && op !== "replan"
+  const offer = b.offers?.find((o) => o.key === choice?.key)
+  return (
+    <Modal title={title} close={close} size={op === "replan" ? "large" : ""} locked={submit.busy}>
+      <form onSubmit={submit.run}>
+        <div className="modal-body stack">
+          <p className="hint">
+            {row.number} · {row.title}
+          </p>
+          {op === "execute" && (
+            <>
+              <Flag>
+                {choice?.type === "quote"
+                  ? t(
+                      "核实当前委托并生成一份待审批报价，不会发送或订舱。",
+                      "Verify this enquiry and create a draft for review. No booking or delivery to the customer.",
+                    )
+                  : choice?.type === "collect"
+                    ? t(
+                        "保留来件并建立内部跟进任务。",
+                        "Save the enquiry and create an internal follow-up.",
+                      )
+                    : t(
+                        "建立一条内部任务，不会改变运输节点或发信。",
+                        "Create a follow-up. No milestone updates or outgoing mail.",
+                      )}
+              </Flag>
+              {offer && (
+                <DetailList
+                  items={[
+                    [t("承运人", "Carrier"), offer.carrier],
+                    [t("报价", "Quote"), offer.currency + " " + money(offer.sell)],
+                    [t("预计毛利", "Margin"), offer.currency + " " + money(offer.margin)],
+                    [t("运价", "Rate"), offer.number],
+                  ]}
+                />
+              )}
+              {choice?.title && <b>{t(...choice.title)}</b>}
+            </>
+          )}
+          {op === "withdraw" && (
+            <Flag danger>
+              {t(
+                "原始委托和处理历史将保留。只能作废未变更的报价草稿或关闭未变更的跟进任务。",
+                "Retain the source and history. Only an untouched draft or follow-up may be withdrawn.",
+              )}
+            </Flag>
+          )}
+          {op === "replan" && (
+            <>
+              <Flag>
+                {t(
+                  "重查最新依据并保存新版本。原方案保留供复核。",
+                  "Refresh the evidence and keep the previous version.",
+                )}
+              </Flag>
+              {row.kind === "quote" && (
+                <>
+                  <div className="form-grid">
+                    <label>
+                      {t("选择策略", "Strategy")}
+                      <select
+                        value={strategy}
+                        onChange={(e) => setPolicy(e.target.value as Strategy | "")}
+                      >
+                        <option value="">{t("按业务目标", "Infer objective")}</option>
+                        {Object.keys(strategies).map((k) => (
+                          <option value={k} key={k}>
+                            {nameOf(t, strategies, k)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      {t("最迟到达", "Arrival deadline")}
+                      <input
+                        type="date"
+                        name="deadline"
+                        value={deadline}
+                        onChange={(e) => setDue(e.target.value)}
+                      />
+                    </label>
+                  </div>
+                  <CustomerField value={customer} update={select} />
+                  <ReviewFields mail data={values} change={change} />
+                </>
+              )}
+            </>
+          )}
+          {op === "useful" && (
+            <p>
+              {t(
+                "明确选择过的偏好将用于同客户、同线路及同货类的后续排序。",
+                "Explicit preferences inform similar future enquiries for this customer.",
+              )}
+            </p>
+          )}
+          <label>
+            {required ? t("请填写理由", "Reason required") : t("补充说明（可选）", "Note (optional)")}
+            <textarea
+              name="reason"
+              required={required}
+              rows={2}
+              maxLength={op === "withdraw" ? 300 : 600}
+            />
+          </label>
+        </div>
+        <FormFooter
+          close={close}
+          busy={submit.busy}
+          error={submit.error}
+          submit={t("确认", "Confirm")}
+          danger={op === "withdraw" || op === "decline"}
+        />
+      </form>
+    </Modal>
+  )
+}
+
+function Decision({ row }: { row: Brief }) {
+  const { workspace } = useApp()
+  const { t } = useLang()
+  const [review, show] = useState<Review>()
+  const data = row.brief
+  const [selected, choose] = useState(row.action || data.actions.find((r) => r.recommended)?.key || "")
+  const choice = data.actions.find((r) => r.key === selected)
+  const can = staff.includes(workspace.role),
+    edit = row.state === "review" && can
+  const hasOutput = !!row.quote || !!row.task
+  return (
+    <>
+      <Heading
+        back="/studio"
+        title={
+          <>
+            {row.number} <BriefBadge row={row} />
+          </>
+        }
+        subtitle={row.title}
+        actions={
+          edit && (
+            <>
+              <button className="btn" onClick={() => show("decline")}>
+                <X size={15} />
+                {t("不采纳", "Decline")}
+              </button>
+              <button className="btn" onClick={() => show("replan")}>
+                <RotateCw size={15} />
+                {t("修订并重算", "Revise plan")}
+              </button>
+            </>
+          )
+        }
+      />
+      <div className="workbench brief-inspect">
+        <div className="stack">
+          <section className="plan-result">
+            <div className="plan-mark">
+              <Sparkles size={17} />
+              {row.kind === "job" ? t("运输跟进", "Follow-up") : t("委托研判", "Freight enquiry")}
+            </div>
+            <div className="plan-goal">
+              <h2>
+                {data.facts.origin || "—"} <ArrowRight size={19} /> {data.facts.destination || "—"}
+              </h2>
+              <span>
+                {modeLabel(t, { mode: data.facts.mode || "—", direction: data.facts.direction || "—" })}
+              </span>
+            </div>
+            <p>
+              {[
+                data.facts.goods,
+                data.facts.quantity && data.facts.equipment
+                  ? data.facts.quantity + " × " + data.facts.equipment
+                  : "",
+                data.facts.weight ? Number(data.facts.weight) + " kg" : "",
+                data.facts.volume ? Number(data.facts.volume) + " m³" : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          </section>
+          {hasOutput && (
+            <Card
+              title={
+                <>
+                  <CircleCheck size={18} />
+                  {t("执行结果", "Result")}
+                </>
+              }
+            >
+              <div className="stack">
+                <div className="actions">
+                  {row.enquiry && (
+                    <Link className="btn" to={"/inbox/" + row.enquiry}>
+                      {t("查看委托", "Enquiry")}
+                    </Link>
+                  )}
+                  {row.quote && (
+                    <Link className="btn primary" to={"/quotes/" + row.quote}>
+                      {row.quote_number} · {t(...states[row.quote_state])}
+                      <ArrowRight size={15} />
+                    </Link>
+                  )}
+                  {row.task && (
+                    <Link className="btn primary" to={"/tasks/" + row.task}>
+                      {row.task_number} · {row.task_complete ? t("已完成", "Done") : t("跟进中", "Open")}
+                      <ArrowRight size={15} />
+                    </Link>
+                  )}
+                </div>
+                {row.state === "done" && !row.outcome && can && (
+                  <div className="actions">
+                    <button className="btn" onClick={() => show("useful")}>
+                      <ThumbsUp size={15} />
+                      {t("建议有效", "Useful")}
+                    </button>
+                    <button className="btn" onClick={() => show("change")}>
+                      {t("需要改进", "Needs work")}
+                    </button>
+                    {(row.quote_state === "draft" || (row.task && !row.task_complete)) && (
+                      <button className="plain negative" onClick={() => show("withdraw")}>
+                        <Undo2 size={14} />
+                        {t("撤回行动", "Withdraw")}
+                      </button>
+                    )}
+                  </div>
+                )}
+                {row.outcome && (
+                  <p className="hint">
+                    {row.outcome === "useful"
+                      ? t("已标为有效", "Marked useful")
+                      : t("已记录改进意见", "Feedback noted")}
+                  </p>
+                )}
+              </div>
+            </Card>
+          )}
+          {row.kind === "quote" ? (
+            <Offers row={row} selected={selected} choose={choose} edit={edit} />
+          ) : (
+            <JobActions row={row} selected={selected} choose={choose} edit={edit} />
+          )}
+          {edit && choice && !choice.task && (
+            <div className="plan-execute">
+              <div>
+                <b>
+                  {choice.type === "quote"
+                    ? t("核实委托 → 报价草稿", "Verify → Draft quote")
+                    : t("创建内部跟进", "Create internal task")}
+                </b>
+                <small>{t("待你确认 · 不自动外发", "Review required · No automatic sending")}</small>
+              </div>
+              <button className="btn primary" onClick={() => show("execute")}>
+                {choice.type === "quote"
+                  ? t("生成待审报价", "Prepare quote")
+                  : t("建立跟进任务", "Create follow-up")}
+                <ArrowRight size={16} />
+              </button>
+            </div>
+          )}
+        </div>
+        <ProposalEvidence row={row} />
+      </div>
+      {review && <ReviewModal op={review} row={row} choice={choice} close={() => show(undefined)} />}
+    </>
+  )
+}
+function RouteSummary() {
+  return <Clock3 size={18} />
+}
+export default function BriefView() {
+  const { id } = useParams()
+  const result = useQuery<Brief>("briefs/" + id)
+  return result.data ? (
+    <Decision row={result.data} key={result.data.id + "-" + result.data.version} />
+  ) : (
+    <Load {...result} />
+  )
+}

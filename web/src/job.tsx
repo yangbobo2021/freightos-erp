@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { Prepare } from "./studio"
 import { FreightPanel } from "./freight"
 import { icons, stageName, waterMode, modeLabel } from "./movement"
 import { commercial } from "./labels"
@@ -330,6 +331,7 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
                   <Sparkles size={15} />
                   {t("分析此票", "Ask about job")}
                 </button>
+                {open && <Prepare input={{ shipment: job.id }} />}
                 {edit && <EditButton kind="shipments" row={job} />}
                 {allowed && (
                   <button className="btn primary" onClick={() => advance(next)}>

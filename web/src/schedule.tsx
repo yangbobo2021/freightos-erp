@@ -275,22 +275,31 @@ export function ScheduleHistory({ id }: { id: number }) {
 export function MessageDraft({ task }: { task: Task }) {
   const { lang, t } = useLang()
   const [chosen, select] = useState<Lang>(lang)
-  if (!task.customer_draft?.[chosen] || task.completed_at) return null
-  const message = task.customer_draft[chosen]
+  const languages = (["zh", "en"] as Lang[]).filter((k) => task.customer_draft?.[k])
+  if (!languages.length || task.completed_at) return null
+  const message = task.customer_draft[chosen] || task.customer_draft[languages[0]]!
   return (
-    <Card title={t("班期通知草稿", "Schedule notification draft")} actions={<Copy value={message} />}>
+    <Card
+      title={
+        task.source.startsWith("sailing-")
+          ? t("班期通知草稿", "Schedule notification draft")
+          : t("客户沟通草稿", "Customer draft")
+      }
+      actions={<Copy value={message} />}
+    >
       <div className="stack">
         <div className="actions">
-          {(["zh", "en"] as Lang[]).map((k) => (
-            <button
-              className={"btn tiny " + (chosen === k ? "primary" : "")}
-              type="button"
-              key={k}
-              onClick={() => select(k)}
-            >
-              {k === "en" ? "English" : "中文"}
-            </button>
-          ))}
+          {languages.length > 1 &&
+            languages.map((k) => (
+              <button
+                className={"btn tiny " + (chosen === k ? "primary" : "")}
+                type="button"
+                key={k}
+                onClick={() => select(k)}
+              >
+                {k === "en" ? "English" : "中文"}
+              </button>
+            ))}
         </div>
         <p className="raw-text">{message}</p>
         <Flag>

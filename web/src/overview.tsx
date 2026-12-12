@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { PlanningBox } from "./studio"
 import { commercial, sales } from "./labels"
 import { lazy, Suspense, useState, useEffect } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
@@ -207,6 +208,7 @@ export function Dashboard() {
         }
       />
       <div className="stack dashboard">
+        <PlanningBox compact />
         <FirstShipment />
         <div className="metrics">
           <Metric

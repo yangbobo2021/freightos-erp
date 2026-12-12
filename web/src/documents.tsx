@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { Prepare } from "./studio"
 import { commercial } from "./labels"
 import { useEffect, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
@@ -301,6 +302,7 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
                 {t("归档", "Archive")}
               </button>
             )}
+            {isMail && active && <Prepare input={{ source: row.id }} />}
             {isMail && row.source_name && (
               <DownloadButton name={row.source_name} path={path + "/original"} />
             )}

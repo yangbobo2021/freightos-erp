@@ -1,6 +1,7 @@
 id,test
 A001,ops/tests/test_movement.py::MovementTests.test_air_intake_codes_and_operational_handoffs
 A002,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_and_conversion
+A002,"web/tests/export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
 A002,"web/tests/export.spec.ts::rate an air import by chargeable weight, reconcile cold cargo and clear after arrival"
 A008,ops/tests/test_movement.py::MovementTests.test_air_intake_codes_and_operational_handoffs
 A008,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
@@ -50,10 +51,13 @@ N002,ops/tests/test_documents.py::DocumentTests.test_source_conflict_and_review_
 N003,ops/tests/test_recall.py::RecallTests.test_learn_only_from_independent_matches_and_audit_edits
 N004,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N004,ops/tests/test_decisions.py::DecisionsTests.test_missing_data_and_conflicts
+N004,"web/tests/export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
 N005,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N005,ops/tests/test_insights.py::InsightsTests.test_select_by_price_and_time_across_currencies
+N005,"web/tests/export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
 N006,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N006,ops/tests/test_insights.py::InsightsTests.test_actionable_suggestions_have_live_evidence_and_no_implicit_writes
+N006,"web/tests/export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
 N006,web/tests/export.spec.ts::turn a discrepancy into one reviewed follow-up assigned to the shipment
 N007,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N007,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
@@ -63,17 +67,21 @@ N008,ops/tests/test_recall.py::RecallTests.test_recheck_evidence_before_acceptin
 N009,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 N009,ops/tests/test_decisions.py::DecisionsTests.test_stale_proposal_replan_and_human_override
 N009,ops/tests/test_schedule.py::ScheduleTests.test_preview_effect_confirm_replay_and_replacement
+N009,"web/tests/export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
+N009,web/tests/export.spec.ts::turn a plain language request into an accountable follow-up and preserve feedback
 N010,ops/tests/test_decisions.py::DecisionsTests.test_preferences_learn_only_from_explicit_useful_feedback
 N010,ops/tests/test_decisions.py::DecisionsTests.test_stale_proposal_replan_and_human_override
 N010,ops/tests/test_recall.py::RecallTests.test_learn_only_from_independent_matches_and_audit_edits
 N011,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 N012,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 N012,ops/tests/test_insights.py::InsightsTests.test_explicit_job_overrides_context_and_limits_email_facts
+N012,web/tests/export.spec.ts::turn a plain language request into an accountable follow-up and preserve feedback
 N013,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
 N015,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
 N015,ops/tests/test_insights.py::InsightsTests.test_external_model_requires_opt_in_and_preserves_business_data
 N016,ops/tests/test_decisions.py::DecisionsTests.test_missing_data_and_conflicts
 N016,ops/tests/test_recall.py::RecallTests.test_source_scope_or_explicit_values_block_guesses
 N017,ops/tests/test_decisions.py::DecisionsTests.test_preferences_learn_only_from_explicit_useful_feedback
+N017,web/tests/export.spec.ts::turn a plain language request into an accountable follow-up and preserve feedback
 N018,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N018,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes

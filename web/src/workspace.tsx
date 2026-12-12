@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { commercial, auditors, setOfficeZone } from "./labels"
+import { lazy, Suspense } from "react"
+import { commercial, auditors, staff, setOfficeZone } from "./labels"
 import { startTransition, useState, useCallback, useEffect } from "react"
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom"
 import {
@@ -58,12 +59,15 @@ import { Assistant } from "./assistant"
 import { Aging, Remittances, RemittanceView } from "./ledger"
 import "./workspace.css"
 
+import Studio from "./studio"
+const BriefView = lazy(() => import("./brief"))
 type Navigation = [string, LucideIcon, string, number?]
 function navigation(
   t: T,
   info: Overview | undefined,
   audit: boolean,
   billing: boolean,
+  planning: boolean,
 ): [string, Navigation[]][] {
   const entry = (kind: Kind, icon: LucideIcon, count?: number): Navigation => [
     "/" + kind,
@@ -76,6 +80,7 @@ function navigation(
       "",
       [
         ["/", LayoutDashboard, t("运营总览", "Overview")],
+        ...(planning ? [["/studio", Sparkles, t("智能作业台", "AI workbench")] as Navigation] : []),
         entry("inbox", Inbox, info?.mail),
         ["/decisions", CircleAlert, t("待处理", "Action center"), info?.urgent],
       ],
@@ -188,7 +193,13 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
   const { pathname } = useLocation()
   const user = session.user!
   const billing = commercial.includes(workspace.role)
-  const groups = navigation(t, info.data, auditors.includes(workspace.role), billing)
+  const groups = navigation(
+    t,
+    info.data,
+    auditors.includes(workspace.role),
+    billing,
+    staff.includes(workspace.role),
+  )
   const accessible = (Object.keys(labels) as Kind[]).filter(
     (kind) =>
       (kind !== "audit" || auditors.includes(workspace.role)) &&
@@ -426,6 +437,22 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
             )}
             <Routes>
               <Route path="/" element={<Dashboard />} />
+              <Route
+                path="/studio"
+                element={
+                  <Suspense fallback={<Load />}>
+                    <Studio />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/studio/:id"
+                element={
+                  <Suspense fallback={<Load />}>
+                    <BriefView />
+                  </Suspense>
+                }
+              />
               <Route path="/decisions" element={<Decisions />} />
               <Route path="/map" element={<NetworkPage />} />
               {billing && (
@@ -450,7 +477,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </main>
-          {pathname !== "/" && (
+          {pathname !== "/" && !pathname.startsWith("/studio") && (
             <button
               className="floating-ai"
               type="button"
