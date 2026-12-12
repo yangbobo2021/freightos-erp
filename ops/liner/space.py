@@ -285,3 +285,25 @@ def move(board, r, v, origin, destination, proof):
     release(board, r, "rolled", proof)
     data = dict(copied(r), origin=origin, destination=destination, evidence=proof, booking=None)
     return request(board, v, data, r)
+
+
+def guard_job(booking, stage, day):
+    from ..models import Stage
+    from .tally import pending
+
+    required = {
+        Stage.DEPARTED: ("load", "请核实船代装船及离港回执。"),
+        Stage.ARRIVED: ("unload", "请先核对船代卸船理货。"),
+        Stage.DELIVERED: ("delivery", "请核对船代交接回执。"),
+        Stage.CLOSED: ("delivery", "请先处理船代交接和理货差异。"),
+    }
+    if stage not in required:
+        return
+    r = booking.allocations.filter(state__in=ACTIVE).select_related("origin", "destination").first()
+    if not r:
+        return
+    event, msg = required[stage]
+    t = r.tallies.filter(stage=event).first()
+    ensure(t and not r.recheck and not pending(r).exists(), msg)
+    at = r.origin.sailed if stage == Stage.DEPARTED else t.at
+    ensure(at and (not day or timezone.localdate(at) <= day), msg)

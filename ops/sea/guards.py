@@ -84,10 +84,12 @@ def guard_step(job, target, day):
 def verify_physical(job, r, target, day):
     from django.utils import timezone
 
+    from ..liner.space import guard_job
     from .loads import last, live_units, validate_total
     from .models import SeaClaim
     from .planning import current
 
+    guard_job(r, target, day)
     units = list(validate_total(job))
     ensure(units, "请先记录实际装载单元。")
     if target == Stage.DEPARTED and r.state == "confirmed":

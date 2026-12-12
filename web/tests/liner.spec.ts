@@ -1,9 +1,13 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { expect } from "@playwright/test"
 import { day } from "../src/labels"
-import { button, dialog, field, fill, fit, lookup, open, save, test, unique } from "./support"
+import { colleague, button, dialog, field, fill, fit, lookup, open, save, test, unique } from "./support"
 
-test("build a published rotation and confirm an optimized reefer request", async ({ page: p, add }) => {
+test("build a published rotation and confirm an optimized reefer request", async ({
+  page: p,
+  add,
+  browser,
+}) => {
   const key = unique()
   const principal = await add("customers", { name: "Ocean partner " + key })
   const customer = await add("customers", { name: "Fruit " + key })
@@ -71,5 +75,42 @@ test("build a published rotation and confirm an optimized reefer request", async
   await fit(p)
   await p.goto(lot)
   await expect(p.locator("h1 .badge")).toHaveText("已接单")
+  await fit(p)
+  await open(p, "核对货物标识", { bill: "BL-" + key, codes: "CSQU3054383", evidence: "Box tally" })
+  await save(p)
+  await expect(p.locator("main")).toContainText("CSQU3054383")
+  await p.goto(voyage)
+  await p.locator('a[href^="/work/port-calls/"]').first().click()
+  await expect(p.locator("h1 .badge")).toHaveText("待到港")
+  const port = p.url()
+  await open(p, "核对进出港舱单")
+  await field(dialog(p), "flow").selectOption("departure")
+  await button(dialog(p), "查看方案").click()
+  await expect(dialog(p)).toContainText("CSQU3054383")
+  await button(dialog(p), "核对方案").click()
+  await fill(dialog(p), { authority: "Port Authority", evidence: "Reviewed" })
+  await save(p)
+  await expect(p.locator("h1 .badge")).toHaveText("待复核")
+  const manager = await colleague(browser, add, "manager")
+  try {
+    await manager.goto(p.url())
+    await open(manager, "复核港口舱单", { evidence: "Tally verified" })
+    await field(dialog(manager), "decision").selectOption("approved")
+    await save(manager)
+    await expect(manager.locator("h1 .badge")).toHaveText("待报送")
+  } finally {
+    await manager.close()
+  }
+  await p.reload()
+  await open(p, "登记实际报送", { at: day(-1) + "T14:00", reference: "F-" + key, evidence: "Filed" })
+  await save(p)
+  await expect(p.locator("h1 .badge")).toHaveText("待回执")
+  await open(p, "登记舱单回执", { at: day(-1) + "T15:00", reference: "R-" + key, evidence: "Receipt" })
+  await field(dialog(p), "decision").selectOption("accepted")
+  await save(p)
+  await expect(p.locator("h1 .badge")).toHaveText("已接受")
+  await fit(p)
+  await p.goto(port)
+  await expect(p.locator("main")).toContainText("R-" + key)
   await fit(p)
 })

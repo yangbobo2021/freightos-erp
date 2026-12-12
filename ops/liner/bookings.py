@@ -1,7 +1,6 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 from ..access import LEADS, revise
 from ..boards.base import (
-    Board,
     command,
     external,
     group,
@@ -21,7 +20,7 @@ from ..boards.forms import Lookup, choice, count, instant, lines, pair, proof, r
 from ..boards.freight import CATEGORIES, PARTIES, digest, ensure
 from ..movement import CONTAINERS
 from ..sea.models import Booking
-from . import space
+from . import space, tally
 from .capacity import (
     KINDS,
     LOT_STATES,
@@ -265,7 +264,7 @@ class Sailings(Rotation):
                     *[(name, v.capacity[k]) for k, name in MEASURES.items()],
                 ],
             ),
-            timetable(v),
+            timetable(v, full=True),
             route_cols(cap),
             roster(cap.queue, "候补与有条件超订|Queue") if cap.queue else None,
             roster(cap.accepted, "接单与运输|Confirmed") if cap.accepted else None,
@@ -423,7 +422,7 @@ class Sailings(Rotation):
 
 
 @register
-class Lots(Board):
+class Lots(tally.Handling):
     slug = LOTS
     module = "liner"
     title = "承运订舱|Carrier bookings"
@@ -547,6 +546,12 @@ class Lots(Board):
                     *[(v, r.demand[k]) for k, v in MEASURES.items()],
                 ],
             ),
+            group(
+                "货物标识|Cargo IDs", [(tally.IDENT[k["kind"]], k["code"]) for k in r.identifiers]
+            )
+            if r.identifiers
+            else None,
+            tally.rows(r) if r.tallies.exists() else None,
             shortage(cap, xs) if xs else None,
             table(
                 "承运处理记录|Decision history",
@@ -563,7 +568,14 @@ class Lots(Board):
                 ],
             ),
             notes=notes,
-            extra=dict(state=r.state, shortage=xs, demand=r.demand, needs_review=r.recheck),
+            extra=dict(
+                state=r.state,
+                shortage=xs,
+                demand=r.demand,
+                needs_review=r.recheck,
+                identifiers=r.identifiers,
+                variance=tally.pending(r).exists(),
+            ),
         )
 
     @command(

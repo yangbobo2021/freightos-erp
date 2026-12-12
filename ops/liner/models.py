@@ -160,3 +160,120 @@ class SlotEvent(Record):
 
     class Meta:
         ordering = ["pk"]
+
+
+class VisitService(Record):
+    call = m.ForeignKey(PortCall, on_delete=P, related_name="services")
+    name = m.CharField(max_length=120)
+    vendor = m.ForeignKey(Customer, on_delete=P, related_name="port_services")
+    reference = m.CharField(max_length=100)
+    state = m.CharField(max_length=16, default="ordered")
+    started = m.DateTimeField(null=True)
+    finished = m.DateTimeField(null=True)
+    evidence = m.CharField(max_length=300)
+    receipt = m.CharField(max_length=300, blank=True)
+
+    class Meta:
+        constraints = [m.UniqueConstraint(fields=["call", "reference"], name="visit_service_ref")]
+
+
+class CallLog(Record):
+    call = m.ForeignKey(PortCall, on_delete=P, related_name="log")
+    service = m.ForeignKey(VisitService, on_delete=P, related_name="log", null=True)
+    event = m.CharField(max_length=24)
+    timing = m.CharField(max_length=16)
+    at = m.DateTimeField()
+    source = m.CharField(max_length=120)
+    evidence = m.CharField(max_length=300)
+    actor = m.ForeignKey(Membership, on_delete=P)
+
+    class Meta:
+        ordering = ["-pk"]
+        indexes = [m.Index(fields=["call", "event", "timing"])]
+
+
+class PortStay(Record):
+    call = m.ForeignKey(PortCall, on_delete=P, related_name="interruptions")
+    reason = m.CharField(max_length=160)
+    start = m.DateTimeField()
+    end = m.DateTimeField()
+    evidence = m.CharField(max_length=300)
+    actor = m.ForeignKey(Membership, on_delete=P)
+
+    class Meta:
+        ordering = ["start"]
+        constraints = [
+            m.CheckConstraint(condition=m.Q(end__gt=m.F("start")), name="interrupt_interval")
+        ]
+
+
+class Tally(Record):
+    call = m.ForeignKey(PortCall, on_delete=P, related_name="tallies")
+    lot = m.ForeignKey(SpaceRequest, on_delete=P, related_name="tallies")
+    stage = m.CharField(max_length=16)
+    at = m.DateTimeField()
+    counted = m.PositiveIntegerField()
+    damaged = m.PositiveIntegerField()
+    exceptions = m.CharField(max_length=300, blank=True)
+    receiver = m.CharField(max_length=160)
+    evidence = m.CharField(max_length=300)
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    resolution = m.CharField(max_length=300, blank=True)
+    decided_by = m.ForeignKey(Membership, on_delete=P, null=True, related_name="+")
+    decided_at = m.DateTimeField(null=True)
+
+    class Meta:
+        ordering = ["at", "pk"]
+        constraints = [
+            m.UniqueConstraint(fields=["lot", "stage"], name="carrier_tally_step"),
+            m.CheckConstraint(
+                condition=m.Q(damaged__lte=m.F("counted")), name="tally_damage_limit"
+            ),
+        ]
+
+
+class PortManifest(Numbered):
+    call = m.ForeignKey(PortCall, on_delete=P, related_name="manifests")
+    flow = m.CharField(max_length=16)
+    revision = m.PositiveIntegerField()
+    state = m.CharField(max_length=16, default="draft")
+    snapshot = m.JSONField()
+    submitted_by = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    reviewer = m.ForeignKey(Membership, on_delete=P, related_name="+", null=True)
+    authority = m.CharField(max_length=180)
+    evidence = m.CharField(max_length=300)
+    review = m.CharField(max_length=300, blank=True)
+    sent = m.DateTimeField(null=True)
+    reference = m.CharField(max_length=120, blank=True)
+    transmission = m.CharField(max_length=300, blank=True)
+    answered = m.DateTimeField(null=True)
+    answer_ref = m.CharField(max_length=120, blank=True)
+    reply = m.CharField(max_length=300, blank=True)
+    withdrawal = m.CharField(max_length=300, blank=True)
+
+    class Meta(Numbered.Meta):
+        ordering = ["-revision"]
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(fields=["call", "flow", "revision"], name="manifest_edition"),
+            m.UniqueConstraint(
+                fields=["call", "flow"],
+                condition=m.Q(state__in=["draft", "approved", "pending"]),
+                name="one_live_manifest",
+            ),
+        ]
+
+
+class PortForecast(Record):
+    call = m.ForeignKey(PortCall, on_delete=P, related_name="forecasts")
+    forecast = m.JSONField()
+    target = m.DateTimeField()
+    chosen = m.CharField(max_length=16)
+    basis = m.CharField(max_length=300)
+    actor = m.ForeignKey(Membership, on_delete=P)
+    model_error = m.IntegerField(null=True)
+    chosen_error = m.IntegerField(null=True)
+    measured = m.DateTimeField(null=True)
+
+    class Meta:
+        ordering = ["-pk"]

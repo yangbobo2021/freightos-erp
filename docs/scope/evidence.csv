@@ -107,6 +107,7 @@ F044,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_dama
 F044,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through the assigned task and reconcile the master"
 F045,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 F045,ops/tests/test_movement.py::MovementTests.test_attachments_integrity_and_handoffs
+F045,ops/tests/test_ports.py::PortTests.test_loading_transit_discharge_and_discrepancy_hold
 F045,ops/tests/test_sea_bills.py::BillTests.test_draft_refresh_before_proof_approval_is_independent
 F045,ops/tests/test_sea_units.py::ContainerTests.test_cross_house_outturn_shortage_and_damage_workflow
 F046,ops/tests/test_sea_bills.py::BillTests.test_electronic_master_transfer_and_amendment_requires_issuer_recall
@@ -123,6 +124,8 @@ F049,"web/tests/ocean.spec.ts::process an FCL loading list, verified mass, carri
 F049,"web/tests/packets.spec.ts::suggest reviewed trade files, obtain a second review and download a reconciled batch"
 F050,ops/tests/test_packets.py::DossierTests.test_special_air_import_checks_expiration_and_stale_sources
 F055,ops/tests/test_air.py::AirTests.test_master_reconciliation_and_protected_originals
+F055,ops/tests/test_ports.py::PortTests.test_cross_role_job_advancement_follows_actual_port_authority
+F055,ops/tests/test_ports.py::PortTests.test_identifiers_and_manifest_staleness_require_new_approval
 F086,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 F094,ops/tests/test_supply.py::SupplyTests.test_channel_sale_and_incremental_factory_handovers
 F094,ops/tests/test_supply.py::SupplyTests.test_qualify_products_order_changes_and_two_responses
@@ -183,6 +186,8 @@ F136,ops/tests/test_ocean.py::BookingTests.test_co_load_proposals_exclude_cutoff
 F136,ops/tests/test_ocean.py::BookingTests.test_import_full_container_for_forwarder_cancel_after_booking
 F136,ops/tests/test_ocean.py::BookingTests.test_non_containerized_specific_account_and_explicit_timing_exception
 F136,web/tests/ocean.spec.ts::combine two shipments for co-loading and record a carrier reply before booking
+F147,ops/tests/test_ports.py::PortTests.test_actual_sequence_service_negotiation_and_interruption
+F147,ops/tests/test_ports.py::PortTests.test_forecast_separates_estimate_operator_override_and_actual
 F153,ops/tests/test_allotments.py::ContractTests.test_shared_balance_guarantees_partial_release_and_consumption
 F153,web/tests/ocean.spec.ts::combine two shipments for co-loading and record a carrier reply before booking
 F153,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment
@@ -227,6 +232,7 @@ F176,ops/tests/test_supply.py::SupplyTests.test_actual_shortfall_and_delivery_ga
 F204,web/tests/export.spec.ts::admit a read-only colleague and deactivate their membership
 F220,ops/tests/test_liner.py::LinerTests.test_linked_forwarding_confirmation_and_gate
 F220,ops/tests/test_liner.py::LinerTests.test_rotation_copy_uses_local_day_and_assigns_a_new_identity
+F220,ops/tests/test_ports.py::PortTests.test_actual_sequence_service_negotiation_and_interruption
 K001,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 K001,ops/tests/test_offices.py::OfficeTests.test_currency_lock_and_role_separation
 K002,ops/tests/test_air.py::AirTests.test_waybill_ranges_issue_void_and_access
@@ -291,3 +297,13 @@ V004,ops/tests/test_liner.py::LinerTests.test_optimize_queued_lots_and_revalidat
 V004,web/tests/liner.spec.ts::build a published rotation and confirm an optimized reefer request
 V005,ops/tests/test_liner.py::LinerTests.test_break_bulk_roro_and_liquid_capacity
 V005,ops/tests/test_liner.py::LinerTests.test_linked_forwarding_confirmation_and_gate
+V005,ops/tests/test_ports.py::PortTests.test_identifiers_and_manifest_staleness_require_new_approval
+V005,web/tests/liner.spec.ts::build a published rotation and confirm an optimized reefer request
+V007,ops/tests/test_ports.py::PortTests.test_actual_sequence_service_negotiation_and_interruption
+V007,ops/tests/test_ports.py::PortTests.test_cross_role_job_advancement_follows_actual_port_authority
+V007,ops/tests/test_ports.py::PortTests.test_forecast_separates_estimate_operator_override_and_actual
+V007,ops/tests/test_ports.py::PortTests.test_loading_transit_discharge_and_discrepancy_hold
+V008,ops/tests/test_ports.py::PortTests.test_cross_role_job_advancement_follows_actual_port_authority
+V008,ops/tests/test_ports.py::PortTests.test_identifiers_and_manifest_staleness_require_new_approval
+V008,ops/tests/test_ports.py::PortTests.test_loading_transit_discharge_and_discrepancy_hold
+V008,web/tests/liner.spec.ts::build a published rotation and confirm an optimized reefer request

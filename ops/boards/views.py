@@ -10,6 +10,7 @@ from ..contracts import agreements, draws, offices, pools  # noqa: F401
 from ..dossiers import certificates, packets  # noqa: F401
 from ..dwell import assessments  # noqa: F401
 from ..liner import bookings as carrier_bookings  # noqa: F401
+from ..liner import calls  # noqa: F401
 from ..models import Role
 from ..sea import bookings as ocean_bookings  # noqa: F401
 from ..supply import catalog, dispatch, planning, programs  # noqa: F401
