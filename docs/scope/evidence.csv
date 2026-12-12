@@ -42,6 +42,8 @@ F002,ops/tests/test_ocean.py::BookingTests.test_import_full_container_for_forwar
 F002,ops/tests/test_sea_bills.py::BillTests.test_import_waybill_release_recall_on_expired_order
 F002,"web/tests/export.spec.ts::rate an air import by chargeable weight, reconcile cold cargo and clear after arrival"
 F003,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
+F004,ops/tests/test_hubs.py::TransferTests.test_consolidate_split_and_hold_one_bill
+F004,ops/tests/test_hubs.py::TransferTests.test_missed_connection_reroutes_remainder
 F004,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 F005,ops/tests/test_ocean.py::BookingTests.test_actual_application_amendment_confirmation_and_schedule_reconciliation
 F005,ops/tests/test_ocean.py::BookingTests.test_co_load_proposals_exclude_cutoff_and_full_capacity_and_recheck_versions
@@ -75,6 +77,15 @@ F013,web/tests/pricing.spec.ts::publish restricted terms with a second reviewer 
 F014,ops/tests/test_packets.py::DossierTests.test_special_air_import_checks_expiration_and_stale_sources
 F015,ops/tests/test_sea_units.py::ContainerTests.test_unreviewed_special_cargo_cannot_enter_physical_load
 F019,ops/tests/test_documents.py::DocumentTests.test_email_to_quote_to_job
+F025,ops/tests/test_hubs.py::TransferTests.test_consolidate_split_and_hold_one_bill
+F025,ops/tests/test_hubs.py::TransferTests.test_suggest_recheck_cancel_and_protect
+F025,"web/tests/hubs.spec.ts::review onward transfers, release booked space and follow the job link"
+F026,ops/tests/test_hubs.py::TransferTests.test_missed_connection_reroutes_remainder
+F026,ops/tests/test_hubs.py::TransferTests.test_suggest_recheck_cancel_and_protect
+F026,ops/tests/test_supply.py::SupplyTests.test_load_variance_must_release_hub_commitment
+F026,"web/tests/hubs.spec.ts::review onward transfers, release booked space and follow the job link"
+F027,ops/tests/test_hubs.py::TransferTests.test_consolidate_split_and_hold_one_bill
+F027,ops/tests/test_hubs.py::TransferTests.test_recount_and_cancel_downstream
 F034,ops/tests/test_handling.py::GroundTests.test_credentials_for_shipper_carrier_and_acceptance
 F035,ops/tests/test_sea_units.py::ContainerTests.test_bulk_zero_volume_has_no_mass_or_empty_return_obligation
 F035,ops/tests/test_sea_units.py::ContainerTests.test_cross_container_split_and_stale_allocation_with_cargo_rows
@@ -126,6 +137,7 @@ F050,ops/tests/test_packets.py::DossierTests.test_special_air_import_checks_expi
 F055,ops/tests/test_air.py::AirTests.test_master_reconciliation_and_protected_originals
 F055,ops/tests/test_ports.py::PortTests.test_cross_role_job_advancement_follows_actual_port_authority
 F055,ops/tests/test_ports.py::PortTests.test_identifiers_and_manifest_staleness_require_new_approval
+F063,ops/tests/test_hubs.py::TransferTests.test_consolidate_split_and_hold_one_bill
 F086,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 F094,ops/tests/test_supply.py::SupplyTests.test_channel_sale_and_incremental_factory_handovers
 F094,ops/tests/test_supply.py::SupplyTests.test_qualify_products_order_changes_and_two_responses
@@ -138,6 +150,7 @@ F096,ops/tests/test_supply.py::SupplyTests.test_combine_ready_lines_catch_change
 F096,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment
 F097,ops/tests/test_supply.py::SupplyTests.test_actual_shortfall_and_delivery_gate
 F097,ops/tests/test_supply.py::SupplyTests.test_backfilled_loads_reconcile_every_handover_and_new_deadline
+F097,ops/tests/test_supply.py::SupplyTests.test_load_variance_must_release_hub_commitment
 F097,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment
 F099,ops/tests/test_money.py::MoneyTests.test_three_place_billing_partial_payment_aging_and_reversal
 F100,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
@@ -149,6 +162,8 @@ F111,ops/tests/test_agency.py::AgencyTests.test_disbursement_controls_and_fx
 F111,"web/tests/principal.spec.ts::reconcile funds, agency fees and partial principal payments through two desks"
 F112,ops/tests/test_decisions.py::DecisionsTests.test_missing_data_and_conflicts
 F113,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
+F113,ops/tests/test_hubs.py::TransferTests.test_missed_connection_reroutes_remainder
+F113,ops/tests/test_hubs.py::TransferTests.test_recount_and_cancel_downstream
 F113,ops/tests/test_schedule.py::ScheduleTests.test_preview_effect_confirm_replay_and_replacement
 F115,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
 F115,ops/tests/test_pricing.py::PricingTests.test_approval_snapshot_duplicate_requests_and_conversion

@@ -367,6 +367,9 @@ class Dispatches(Board):
         from ..contracts.space import protect
 
         protect(job, dict(weight=gross, volume=volume))
+        from ..hubs.common import protect as hubs_protect
+
+        hubs_protect(job, dict(packages=pieces, weight=gross, volume=volume))
         revise(job, packages=pieces, weight=gross, volume=volume)
         from ..sea.guards import on_loading
 

@@ -70,6 +70,8 @@ def editable(job, cargo):
     from .air.guards import linked
 
     ensure_open(job)
+    if job.hub_plans.exclude(state="void").exists():
+        raise ValidationError("枢纽已预留该票运力，请在联运计划中管理分段。")
     if cargo and job.order_batches.exclude(state="void").exists():
         raise ValidationError("请从订单批次核对实装货物。")
     if linked(job):
@@ -210,6 +212,8 @@ class Legs(ChildRecords):
     def event(self, request, pk=None):
         leg = self.get_object()
         job = leg.shipment
+        if hasattr(leg, "passage"):
+            raise ValidationError("请在枢纽班次完成发运与分拨。")
         if leg.void_reason or job.stage != Stage.DEPARTED:
             raise ValidationError("请先登记单票启运，仅在途业务可办交接。")
         kind = serializers.ChoiceField(choices=["depart", "arrive"]).run_validation(

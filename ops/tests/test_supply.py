@@ -202,3 +202,55 @@ class SupplyTests(SupplyCase):
         self.act(b, "load", dict(at=self.when(-7), evidence="Load B"), 400)
         self.act(b, "load", dict(at=self.when(-2), evidence="Load B"))
         self.assertEqual(self.line(order)["available"], "30")
+
+    def test_load_variance_must_release_hub_commitment(self):
+        r = self.ready(100)
+        batch = self.allocate(r)
+        item = self.extra(batch)["items"][0]
+        job = self.extra(batch)["job"]
+        stations = [
+            self.add(
+                "hub-stations", dict(code=city, name=city, agent=self.vendor["id"], place=city)
+            )
+            for city in ("CNSHA", "DEHAM")
+        ]
+        run = self.add(
+            "hub-runs",
+            dict(
+                start=stations[0]["id"],
+                end=stations[1]["id"],
+                mode="ocean",
+                carrier="Liner",
+                service="A",
+                depart=self.when(76),
+                arrive=self.when(800),
+                weight=200,
+                volume=40,
+                capacity=200,
+            ),
+        )
+        plan = self.add(
+            "hub-plans",
+            dict(shipment=job, ready=self.when(73), route=[dict(run=run["id"])], evidence="PO"),
+        )
+        data = dict(
+            items=[
+                dict(
+                    entry=item["id"],
+                    actual=66,
+                    packages=7,
+                    weight="130",
+                    volume="3.25",
+                    reference="Warehouse",
+                )
+            ],
+            at=self.when(),
+            evidence="Load",
+            variance="Split",
+        )
+        self.act(batch, "load", data, 400)
+        self.assertFalse(CargoLine.objects.exists())
+        self.assertEqual(Shipment.objects.get().weight, 160)
+        self.act(plan, "void", {"evidence": "Variance"})
+        self.act(batch, "load", data)
+        self.assertEqual(Shipment.objects.get().weight, 130)

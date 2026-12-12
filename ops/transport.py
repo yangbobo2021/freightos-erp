@@ -20,6 +20,7 @@ from .freight import (
     verify_cargo,
     verify_legs,
 )
+from .hubs import common as hubs
 from .models import Consol, Container, Document, Milestone, Role, Shipment, Stage
 from .movement import CONTAINERS, LANE_FIELDS, Direction, itinerary, next_step, reached
 from .records import EditRecords, RecordSerializer, ensure_open, text_input
@@ -169,6 +170,7 @@ class ShipmentSerializer(RecordSerializer):
         sea.protect(self.instance, attrs)
         guard_job(self.instance, attrs)
         space.protect(self.instance, attrs)
+        hubs.protect(self.instance, attrs)
         previous = self.instance
         if previous:
             ensure_open(previous)
@@ -263,6 +265,7 @@ def validate_step(job, target, day=None):
     guard_step(job, target, day)
     sea.guard_step(job, target, day)
     trade_papers.guard(job, target, day)
+    hubs.guard_step(job, target, day)
     if target == Stage.CANCELLED:
         if (
             job.stage not in (Stage.DRAFT, Stage.BOOKED)

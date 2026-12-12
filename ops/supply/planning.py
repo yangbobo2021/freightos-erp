@@ -283,6 +283,9 @@ def reserve(board, r, d):
         from ..contracts.space import protect
 
         protect(job, {**info, "ready_on": d["planned"]})
+        from ..hubs.common import protect as hubs_protect
+
+        hubs_protect(job, {**info, "ready_on": d["planned"]})
         revise(job, ready_on=d["planned"], **info)
     else:
         names = ", ".join(dict.fromkeys(line.product.name for line, q in entries))
