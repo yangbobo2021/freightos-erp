@@ -71,6 +71,7 @@ export type Detail = Heading & {
   id: number
   version: number
   commands: Command[]
+  downloads: { key: string; title: Phrase; name: string }[]
   heading: string
   state?: Cell
   updated: string

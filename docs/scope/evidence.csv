@@ -67,6 +67,7 @@ F012,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_ser
 F013,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
 F013,ops/tests/test_allotments.py::ContractTests.test_calendars_reverse_lead_time_with_exceptions_and_transfer
 F013,web/tests/pricing.spec.ts::publish restricted terms with a second reviewer and carry the required service into a quote
+F014,ops/tests/test_packets.py::DossierTests.test_special_air_import_checks_expiration_and_stale_sources
 F015,ops/tests/test_sea_units.py::ContainerTests.test_unreviewed_special_cargo_cannot_enter_physical_load
 F019,ops/tests/test_documents.py::DocumentTests.test_email_to_quote_to_job
 F034,ops/tests/test_handling.py::GroundTests.test_credentials_for_shipper_carrier_and_acceptance
@@ -76,6 +77,7 @@ F035,ops/tests/test_sea_units.py::ContainerTests.test_cross_house_outturn_shorta
 F035,ops/tests/test_sea_units.py::ContainerTests.test_fcl_actual_units_match_all_promised_boxes
 F035,ops/tests/test_sea_units.py::ContainerTests.test_fcl_identifier_tare_unique_assignment_and_cancellation_gates
 F035,"web/tests/ocean.spec.ts::process an FCL loading list, verified mass, carrier and terminal receipts"
+F036,ops/tests/test_packets.py::DossierTests.test_special_air_import_checks_expiration_and_stale_sources
 F036,ops/tests/test_sea_units.py::ContainerTests.test_unreviewed_special_cargo_cannot_enter_physical_load
 F037,ops/tests/test_handling.py::GroundTests.test_pack_units_across_houses_enforce_volume_seals_and_return
 F037,ops/tests/test_sea_units.py::ContainerTests.test_cross_container_split_and_stale_allocation_with_cargo_rows
@@ -105,9 +107,16 @@ F045,ops/tests/test_sea_units.py::ContainerTests.test_cross_house_outturn_shorta
 F046,ops/tests/test_sea_bills.py::BillTests.test_electronic_master_transfer_and_amendment_requires_issuer_recall
 F046,"web/tests/ocean.spec.ts::process an FCL loading list, verified mass, carrier and terminal receipts"
 F047,ops/tests/test_sea_bills.py::BillTests.test_electronic_house_can_extend_under_control_without_releasing_another
+F048,ops/tests/test_packets.py::DossierTests.test_certificate_origin_lines_submission_correction_and_revocation
+F049,ops/tests/test_packets.py::DossierTests.test_certificate_origin_lines_submission_correction_and_revocation
+F049,ops/tests/test_packets.py::DossierTests.test_partial_returns_amend_only_unaccepted_goods_and_verify_archive
+F049,ops/tests/test_packets.py::DossierTests.test_special_air_import_checks_expiration_and_stale_sources
+F049,ops/tests/test_packets.py::DossierTests.test_wrong_owner_ambiguous_sources_and_independent_review
 F049,ops/tests/test_sea_bills.py::BillTests.test_draft_refresh_before_proof_approval_is_independent
 F049,ops/tests/test_sea_bills.py::BillTests.test_preflight_requires_correlated_history_and_rechecks_load
 F049,"web/tests/ocean.spec.ts::process an FCL loading list, verified mass, carrier and terminal receipts"
+F049,"web/tests/packets.spec.ts::suggest reviewed trade files, obtain a second review and download a reconciled batch"
+F050,ops/tests/test_packets.py::DossierTests.test_special_air_import_checks_expiration_and_stale_sources
 F055,ops/tests/test_air.py::AirTests.test_master_reconciliation_and_protected_originals
 F086,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 F094,ops/tests/test_supply.py::SupplyTests.test_channel_sale_and_incremental_factory_handovers

@@ -9,6 +9,7 @@ from .access import DESK, LEADS, OPERATIONS, record_event, require, revise
 from .air.guards import protect_master, protect_milestone, protect_shipment
 from .checks import discrepancies
 from .contracts import space
+from .dossiers import service as trade_papers
 from .finance import summarize
 from .followups import followups
 from .freight import (
@@ -173,6 +174,11 @@ class ShipmentSerializer(RecordSerializer):
             ensure_open(previous)
             fixed = set()
             if (
+                previous.dossiers.exclude(state="void").exists()
+                or previous.trade_certificates.exclude(state__in=("void", "revoked")).exists()
+            ):
+                fixed.update(("direction", "customer"))
+            if (
                 previous.stage == Stage.DRAFT
                 and previous.tasks.filter(source__startswith="sailing-", completed_at=None).exists()
             ):
@@ -256,6 +262,7 @@ def validate_step(job, target, day=None):
     protect_milestone(job, target, day)
     guard_step(job, target, day)
     sea.guard_step(job, target, day)
+    trade_papers.guard(job, target, day)
     if target == Stage.CANCELLED:
         if (
             job.stage not in (Stage.DRAFT, Stage.BOOKED)

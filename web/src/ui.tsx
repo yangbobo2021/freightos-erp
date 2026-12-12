@@ -248,7 +248,7 @@ export function ObjectDetails({ data, keys }: { data: object; keys: string[] }) 
     />
   )
 }
-export function DownloadButton({ path, name }: { path: string; name: string }) {
+export function DownloadButton({ path, name, label }: { path: string; name: string; label?: string }) {
   const { api, notice } = useApp(),
     { t } = useLang()
   const [loading, setLoading] = useState(false)
@@ -268,7 +268,7 @@ export function DownloadButton({ path, name }: { path: string; name: string }) {
       }}
     >
       {loading ? <Spinner /> : <Download size={16} />}
-      {t("下载原件", "Download")}
+      {label ?? t("下载原件", "Download")}
     </button>
   )
 }

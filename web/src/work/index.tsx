@@ -25,7 +25,7 @@ import {
 } from "lucide-react"
 import { useLang, useQuery, useDebounced, useApp } from "../api"
 import { timestamp } from "../labels"
-import { Heading, Load, Empty, Pager } from "../ui"
+import { Heading, Load, Empty, Pager, DownloadButton } from "../ui"
 import { Action } from "./action"
 import { Block, Grid, Measures, Notes, ValueView } from "./blocks"
 import { PrintCopies } from "./print"
@@ -34,6 +34,7 @@ import "./work.css"
 
 const symbols: Record<string, LucideIcon> = {
   air: Plane,
+  dossiers: FileText,
   supply: ShoppingCart,
   ocean: Ship,
   land: Truck,
@@ -324,6 +325,14 @@ function RecordView({ slug, id }: { slug: string; id: string }) {
                   {docs ? t("返回作业", "Back to file") : t("单据与打印", "Documents")}
                 </button>
               )}
+              {data.downloads?.map((file) => (
+                <DownloadButton
+                  key={file.key}
+                  path={url + "/download/" + file.key + "?version=" + data.version}
+                  label={t(...file.title)}
+                  name={file.name}
+                />
+              ))}
               {!docs && <Commands items={data.commands} select={show} />}
               <button className="icon" aria-label={t("刷新", "Refresh")} onClick={record.retry}>
                 <RefreshCw size={16} />

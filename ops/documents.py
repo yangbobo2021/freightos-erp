@@ -13,6 +13,7 @@ from rest_framework.throttling import ScopedRateThrottle
 
 from .access import DESK, next_number, record_event, revise, scoped
 from .checks import FIELDS, normalize
+from .dossiers.service import on_document
 from .extraction import MAIL_KEYS, extract, normalize_fields
 from .files import limited, parse_email, read_file
 from .models import Attachment, Audit, Customer, Document, Enquiry, Shipment
@@ -355,6 +356,8 @@ class Documents(ReadRecords):
         ensure_open(doc.shipment)
         if doc.archived_reason:
             raise ValidationError("已归档单证不可更改。")
+        if doc.certificates.filter(state__in=("received", "verified")).exists():
+            raise ValidationError("已经作为签发凭据，请先登记原证明撤销。")
         before = doc.fields
         fields = normalize_fields(request.data.get("fields"), FIELDS)
         evidence = proposal_evidence(request, doc, fields)
@@ -363,6 +366,7 @@ class Documents(ReadRecords):
             request, "note", 300, required=not fields or (doc.reviewed_by_id and fields != before)
         )
         revise(doc, fields=fields, reviewed_by=request.member, method=method)
+        on_document(request, doc)
         record_event(request, doc, "review", before=before, after=fields, note=note, **evidence)
         record_event(request, doc.shipment, "review_document", document=doc.number, note=note)
         return self.saved(doc)
@@ -373,7 +377,10 @@ class Documents(ReadRecords):
         ensure_open(doc.shipment)
         if doc.archived_reason:
             raise ValidationError("单证已归档。")
+        if doc.certificates.filter(state__in=("received", "verified")).exists():
+            raise ValidationError("已经作为签发凭据，请先登记原证明撤销。")
         revise(doc, archived_reason=text_input(request, "reason"))
+        on_document(request, doc)
         record_event(request, doc, "archive", reason=doc.archived_reason)
         record_event(
             request,

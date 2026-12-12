@@ -1,12 +1,13 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
-from django.http import Http404
+from django.http import FileResponse, Http404, HttpResponse
 from django.urls import path
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from ..access import Scoped
+from ..access import Conflict, Scoped, record_event
 from ..air import files, flights, handling, incidents, stock, units  # noqa: F401
 from ..contracts import agreements, draws, offices, pools  # noqa: F401
+from ..dossiers import certificates, packets  # noqa: F401
 from ..models import Role
 from ..sea import bookings as ocean_bookings  # noqa: F401
 from ..supply import catalog, dispatch, planning, programs  # noqa: F401
@@ -18,6 +19,7 @@ MODULES = {
     "trade": "商务与运力|Contracts & capacity",
     "supply": "采购与订单|Orders & supply",
     "ocean": "海运运营|Ocean operations",
+    "dossiers": "交单与证明|Trade documents",
     "air": "空运运营|Air operations",
 }
 
@@ -40,6 +42,30 @@ class Items(Scoped, APIView):
     def get(self, request, slug, pk=None):
         board = resolve(request, slug)
         return Response(board.detail(board.obj(pk)) if pk is not None else board.index())
+
+
+class Export(Scoped, APIView):
+    def get(self, request, slug, pk, key):
+        board = resolve(request, slug)
+        obj = board.obj(pk)
+        if obj is None or key not in (available := board.downloads(obj)):
+            raise Http404
+        if request.query_params.get("version") != str(obj.version):
+            raise Conflict("请刷新后导出当前版本。")
+        _, name = available[key]
+        payload, mime = board.download(obj, key)
+        if hasattr(payload, "read"):
+            response = FileResponse(payload, as_attachment=True, filename=name, content_type=mime)
+        else:
+            from django.utils.http import content_disposition_header
+
+            response = HttpResponse(payload, content_type=mime)
+            response["Content-Disposition"] = content_disposition_header(True, name)
+        response["Cache-Control"] = "private, no-store"
+        record_event(
+            request, obj, "export", board.headline(obj), key=key, name=name, version=obj.version
+        )
+        return response
 
 
 class Act(Scoped, APIView):
@@ -89,6 +115,7 @@ urlpatterns = [
     path("work/", Catalog.as_view()),
     path("work/<slug:slug>/", Items.as_view()),
     path("work/<slug:slug>/<int:pk>/", Items.as_view()),
+    path("work/<slug:slug>/<int:pk>/download/<slug:key>/", Export.as_view()),
     path("work/<slug:slug>/<int:pk>/<slug:action>/", Act.as_view()),
     path("work/<slug:slug>/<int:pk>/<slug:action>/<str:field>/", Act.as_view()),
 ]

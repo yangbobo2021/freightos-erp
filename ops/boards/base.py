@@ -276,6 +276,12 @@ class Board:
     def headline(self, obj):
         return getattr(obj, "number", "") or getattr(obj, "code", "") or str(obj.pk)
 
+    def downloads(self, obj):
+        return {}
+
+    def download(self, obj, key):
+        raise Http404
+
     def detail(self, obj):
         if obj is None:
             raise Http404
@@ -288,6 +294,10 @@ class Board:
             "commands": self.visible(obj),
             "updated": obj.updated_at,
             "content": self.display(obj),
+            "downloads": [
+                {"key": key, "title": pair(title), "name": name}
+                for key, (title, name) in self.downloads(obj).items()
+            ],
         }
 
     def add(self, model, prefix="", **attrs):
