@@ -11,6 +11,7 @@ from ..air import files, flights, handling, incidents, stock, units  # noqa: F40
 from ..contracts import agreements, draws, offices, pools  # noqa: F401
 from ..dossiers import certificates, packets  # noqa: F401
 from ..dwell import assessments  # noqa: F401
+from ..hubs import clearing as hub_clearing  # noqa: F401
 from ..hubs import plans as hub_plans  # noqa: F401
 from ..hubs import services as hub_services  # noqa: F401
 from ..liner import bookings as carrier_bookings  # noqa: F401

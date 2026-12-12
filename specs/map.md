@@ -51,3 +51,4 @@ meta.md       规约的规约
 | [sailings.md](packages/sailings.md) | 班轮航次与配舱 |
 | [agency.md](packages/agency.md) | 船代收支与结算 |
 | [hubs.md](packages/hubs.md) | 联运枢纽与分拨交接 |
+| [sharing.md](packages/sharing.md) | 枢纽定价与分润 |

@@ -86,6 +86,17 @@ F026,ops/tests/test_supply.py::SupplyTests.test_load_variance_must_release_hub_c
 F026,"web/tests/hubs.spec.ts::review onward transfers, release booked space and follow the job link"
 F027,ops/tests/test_hubs.py::TransferTests.test_consolidate_split_and_hold_one_bill
 F027,ops/tests/test_hubs.py::TransferTests.test_recount_and_cancel_downstream
+F028,ops/tests/test_sharing.py::SharingTests.test_cost_owners_rounding_adjustments_and_reversal
+F028,ops/tests/test_sharing.py::SharingTests.test_loss_existing_income_and_withdraw
+F028,ops/tests/test_sharing.py::SharingTests.test_require_applicable_terms_and_recheck_before_posting
+F028,web/tests/hubs.spec.ts::receive hub freight and independently approve the agent clearing
+F029,ops/tests/test_sharing.py::SharingTests.test_cost_owners_rounding_adjustments_and_reversal
+F029,ops/tests/test_sharing.py::SharingTests.test_require_applicable_terms_and_recheck_before_posting
+F030,ops/tests/test_sharing.py::SharingTests.test_cost_owners_rounding_adjustments_and_reversal
+F030,ops/tests/test_sharing.py::SharingTests.test_loss_existing_income_and_withdraw
+F030,web/tests/hubs.spec.ts::receive hub freight and independently approve the agent clearing
+F031,ops/tests/test_sharing.py::SharingTests.test_cost_owners_rounding_adjustments_and_reversal
+F031,web/tests/hubs.spec.ts::receive hub freight and independently approve the agent clearing
 F034,ops/tests/test_handling.py::GroundTests.test_credentials_for_shipper_carrier_and_acceptance
 F035,ops/tests/test_sea_units.py::ContainerTests.test_bulk_zero_volume_has_no_mass_or_empty_return_obligation
 F035,ops/tests/test_sea_units.py::ContainerTests.test_cross_container_split_and_stale_allocation_with_cargo_rows

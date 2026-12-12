@@ -8,7 +8,7 @@ from .models import Charge
 from .money import require_amount
 from .records import ensure_open
 
-JOINS = ("dwell_share__assessment",)
+JOINS = ("dwell_share__assessment", "hub_posting__clearing")
 
 
 def origin(charge):
@@ -17,6 +17,12 @@ def origin(charge):
         return dict(
             link=f"/work/container-fees/{a.pk}", number=a.number, held=a.state == "disputed"
         )
+    if row := getattr(charge, "hub_posting", None):
+        c = row.clearing
+        return dict(link=f"/work/hub-clearing/{c.pk}", number=c.number, held=False)
+    for c in charge.hub_sources.all():
+        if c.state in ("review", "issued"):
+            return dict(link=f"/work/hub-clearing/{c.pk}", number=c.number, held=False)
     return None
 
 

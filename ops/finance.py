@@ -89,7 +89,7 @@ class ChargeSerializer(AmountOutput, RecordSerializer):
 class Charges(CreateRecords):
     commercial_only = True
     queryset = Charge.objects.select_related("shipment", *JOINS).prefetch_related(
-        "payments__actor__user", "payments__remittance"
+        "payments__actor__user", "payments__remittance", "hub_sources"
     )
     serializer_class = ChargeSerializer
     write_roles = FINANCE
