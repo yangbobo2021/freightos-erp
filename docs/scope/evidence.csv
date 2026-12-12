@@ -32,11 +32,13 @@ A013,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, se
 A014,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 A014,ops/tests/test_handling.py::GroundTests.test_actual_misconnection_rebooks_only_unflown_leg
 F001,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
+F001,ops/tests/test_sea_bills.py::BillTests.test_paper_house_surrender_releases_individually_after_master_gate
 F001,ops/tests/test_sea_units.py::ContainerTests.test_bulk_zero_volume_has_no_mass_or_empty_return_obligation
 F001,ops/tests/test_transport.py::OperationsTests.test_booking_to_closure
 F001,"web/tests/export.spec.ts::record a booking, load a box, review source files, advance events and gate closing"
 F002,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 F002,ops/tests/test_ocean.py::BookingTests.test_import_full_container_for_forwarder_cancel_after_booking
+F002,ops/tests/test_sea_bills.py::BillTests.test_import_waybill_release_recall_on_expired_order
 F002,"web/tests/export.spec.ts::rate an air import by chargeable weight, reconcile cold cargo and clear after arrival"
 F003,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 F004,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
@@ -98,7 +100,14 @@ F044,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_dama
 F044,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through the assigned task and reconcile the master"
 F045,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 F045,ops/tests/test_movement.py::MovementTests.test_attachments_integrity_and_handoffs
+F045,ops/tests/test_sea_bills.py::BillTests.test_draft_refresh_before_proof_approval_is_independent
 F045,ops/tests/test_sea_units.py::ContainerTests.test_cross_house_outturn_shortage_and_damage_workflow
+F046,ops/tests/test_sea_bills.py::BillTests.test_electronic_master_transfer_and_amendment_requires_issuer_recall
+F046,"web/tests/ocean.spec.ts::process an FCL loading list, verified mass, carrier and terminal receipts"
+F047,ops/tests/test_sea_bills.py::BillTests.test_electronic_house_can_extend_under_control_without_releasing_another
+F049,ops/tests/test_sea_bills.py::BillTests.test_draft_refresh_before_proof_approval_is_independent
+F049,ops/tests/test_sea_bills.py::BillTests.test_preflight_requires_correlated_history_and_rechecks_load
+F049,"web/tests/ocean.spec.ts::process an FCL loading list, verified mass, carrier and terminal receipts"
 F055,ops/tests/test_air.py::AirTests.test_master_reconciliation_and_protected_originals
 F086,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 F094,ops/tests/test_supply.py::SupplyTests.test_channel_sale_and_incremental_factory_handovers

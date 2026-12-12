@@ -5,7 +5,6 @@ from django.utils import timezone
 
 from ..access import LEADS, OPERATIONS, record_event, revise
 from ..boards.base import (
-    Board,
     command,
     external,
     group,
@@ -42,6 +41,8 @@ from ..boards.freight import (
 from ..boards.freight import amount_text as fmt
 from ..models import Consol, Role, Stage
 from ..movement import CONTAINERS, WATER, Mode
+from . import bills  # noqa: F401
+from .instructions import ShippingPapers, paper_table
 from .loads import HANDLERS as WAREHOUSE
 from .loads import open_unit
 from .models import RELEASED, Booking
@@ -175,7 +176,7 @@ def terms(r):
 
 
 @register
-class SeaBookings(Board):
+class SeaBookings(ShippingPapers):
     slug = "ocean-bookings"
     module = "ocean"
     title = "海运订舱|Sea bookings"
@@ -286,6 +287,7 @@ class SeaBookings(Board):
         detail = page(
             main,
             unit_table(r),
+            paper_table(r),
             items,
             table(
                 "关联与交接|Shipment references",

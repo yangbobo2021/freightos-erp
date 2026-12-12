@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { expect } from "@playwright/test"
-import { test, button, field, dialog, open, fill, save, fit, lookup, unique } from "./support"
+import { test, button, field, dialog, open, fill, save, fit, lookup, unique, colleague } from "./support"
 import { day } from "../src/labels"
 
 test("combine two shipments for co-loading and record a carrier reply before booking", async ({
@@ -85,6 +85,7 @@ test("combine two shipments for co-loading and record a carrier reply before boo
 })
 test("process an FCL loading list, verified mass, carrier and terminal receipts", async ({
   page: p,
+  browser,
   add,
 }) => {
   const code = unique()
@@ -175,4 +176,39 @@ test("process an FCL loading list, verified mass, carrier and terminal receipts"
   await p.setViewportSize({ width: 390, height: 850 })
   await fit(p)
   await expect(p.locator(".work-block").filter({ hasText: "核实总重与报送记录" })).toContainText("2500")
+  await p.goto(service.link)
+  await open(p, "比对单证与实装")
+  await field(dialog(p), "scope").selectOption("master")
+  await button(dialog(p), "查看方案").click()
+  await expect(p.locator(".work-choice")).toContainText("Desks")
+  await button(dialog(p), "核对方案").click()
+  await expect(field(dialog(p), "clauses")).toHaveValue("Desks")
+  await field(dialog(p), "kind").selectOption("electronic")
+  await field(dialog(p), "freight").selectOption("prepaid")
+  await fill(dialog(p), { notify: "Notify Corp", provider: "Test eBL", evidence: "Authority" })
+  await save(p)
+  await expect(p.locator("h1 .badge")).toHaveText("待确认资料")
+  await expect(p.locator(".work-block").filter({ hasText: "实装申报底稿" })).toContainText("CSQU3054383")
+  await open(p, "核对报送或预报", { at: day(-1) + "T14:00", reference: "SI-1", evidence: "Sent" })
+  await field(dialog(p), "flow").selectOption("send")
+  await save(p)
+  await expect(p.locator("h1 .badge")).toHaveText("待核稿")
+  await fit(p)
+  const lead = await colleague(browser, add, "manager")
+  try {
+    await lead.goto(p.url())
+    await open(lead, "复核运输单据", {
+      at: day(-1) + "T15:00",
+      reference: "Proof",
+      evidence: "Receipt verified",
+    })
+    await field(dialog(lead), "decision").selectOption("approve")
+    await save(lead)
+    await expect(lead.locator("h1 .badge")).toHaveText("待签发凭据")
+    await expect(lead.locator(".work-block").filter({ hasText: "签发与流转轨迹" })).toContainText(
+      "Test eBL",
+    )
+  } finally {
+    await lead.close()
+  }
 })

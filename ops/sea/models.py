@@ -202,3 +202,69 @@ class SeaClaim(Numbered):
     closed_at = m.DateTimeField(null=True)
     outcome = m.CharField(max_length=300, blank=True)
     by = m.ForeignKey(Membership, on_delete=P, null=True)
+
+
+class OceanBill(Numbered):
+    booking = m.ForeignKey(Booking, on_delete=P, related_name="bills")
+    part = m.OneToOneField(SeaPart, on_delete=P, related_name="bill", null=True)
+    reference = m.CharField(max_length=48)
+    revision = m.PositiveIntegerField(default=0)
+    kind = m.CharField(max_length=16)
+    state = m.CharField(max_length=16, default="draft")
+    issuer = m.CharField(max_length=180)
+    provider = m.CharField(max_length=140, blank=True)
+    original_count = m.PositiveSmallIntegerField(default=0)
+    holder = m.CharField(max_length=180, blank=True)
+    recipient = m.CharField(max_length=180, blank=True)
+    delivery_order = m.CharField(max_length=120, blank=True)
+    valid_until = m.DateTimeField(null=True)
+    released_at = m.DateTimeField(null=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["booking"], condition=m.Q(part=None), name="one_sea_master_bill"
+            ),
+            m.UniqueConstraint(fields=["booking", "reference"], name="sea_bill_ref"),
+        ]
+        indexes = [m.Index(fields=["workspace", "state", "valid_until"])]
+
+
+class Instructions(Record):
+    bill = m.ForeignKey(OceanBill, on_delete=P, related_name="instructions")
+    revision = m.PositiveIntegerField()
+    author = m.ForeignKey(Membership, on_delete=P)
+    basis = m.JSONField()
+    terms = m.JSONField()
+    evidence = m.CharField(max_length=300)
+    checksum = m.CharField(max_length=64)
+
+    class Meta:
+        ordering = ["-revision"]
+        constraints = [
+            m.UniqueConstraint(fields=["bill", "revision"], name="bill_instruction_revision")
+        ]
+
+
+class BillEntry(Record):
+    bill = m.ForeignKey(OceanBill, on_delete=P, related_name="entries")
+    revision = m.PositiveIntegerField()
+    event = m.CharField(max_length=20)
+    actor = m.ForeignKey(Membership, on_delete=P)
+    at = m.DateTimeField()
+    evidence = m.CharField(max_length=300)
+    source = m.CharField(max_length=180)
+    reference = m.CharField(max_length=120)
+    detail = m.JSONField(default=dict)
+
+    class Meta:
+        ordering = ["at", "pk"]
+        constraints = [
+            m.UniqueConstraint(
+                fields=["workspace", "source", "reference"],
+                condition=m.Q(event="issue"),
+                name="issuing_receipt_once",
+            )
+        ]
+        indexes = [m.Index(fields=["bill", "at"])]

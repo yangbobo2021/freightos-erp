@@ -132,6 +132,7 @@ def open_request(board, r, d, cancel=False):
     if r.requests.filter(reply_time__gt=at).exists():
         ensure(False, "本次申请早于上一回执。")
     if cancel:
+        ensure(not r.bills.exclude(state="void").exists(), "运输单据已制单，请先处理单据。")
         ensure(not r.units.exclude(state="void").exists(), "请先处理实际装载单元。")
         ensure(
             all(p.shipment.stage in (Stage.DRAFT, Stage.BOOKED) for p in current(r)),

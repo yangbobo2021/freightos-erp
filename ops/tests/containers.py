@@ -3,6 +3,9 @@ from datetime import timedelta
 
 from django.utils import timezone
 
+from ops.models import Role
+from ops.sea.models import SeaUnit
+
 from .sea import SeaCase
 
 
@@ -96,6 +99,7 @@ class BoxCase(SeaCase):
             self.advance(j, "loaded")
             self.advance(j, "cleared")
         self.move(unit, "board", -13)
+        self.papers(unit)
         for j in jobs:
             self.advance(j, "departed")
 
@@ -118,3 +122,85 @@ class BoxCase(SeaCase):
                 evidence="CFS tally",
             ),
         )
+
+    def reviewer(self):
+        if not getattr(self, "_manager", None):
+            self._manager = self.member(Role.MANAGER)
+        self.use(self._manager, self.workspace)
+
+    def author(self):
+        self.use(self.owner, self.workspace)
+
+    def proof(self, n, **kw):
+        return dict(
+            {
+                "at": self.when(n),
+                "reference": "R-" + self.serial(),
+                "evidence": "Verified externally",
+            },
+            **kw,
+        )
+
+    def terms(self, kind="waybill", **kw):
+        return dict(
+            dict(
+                kind=kind,
+                issuer="Test Line",
+                freight="prepaid",
+                notify="Consignee",
+                provider="Provider" if kind == "electronic" else "",
+                original_count=3 if kind == "paper" else 0,
+            ),
+            **kw,
+        )
+
+    def draft(self, r, scope="master", kind="waybill", status=200, **kw):
+        return self.act(
+            r, "draft-bill", dict(self.terms(kind, **kw), scope=scope, evidence="Accurate"), status
+        )
+
+    def proofed(self, b, n=-14, flow="send"):
+        self.act(b, "send", self.proof(n, flow=flow))
+        self.reviewer()
+        self.act(b, "review", self.proof(n, decision="approve"))
+        self.author()
+
+    def issue(self, b, n=-12, code=200, **kw):
+        return self.act(
+            b,
+            "issue",
+            self.proof(
+                n, **(dict(issued_at=self.when(n), signed_by="Line agent", clause="board") | kw)
+            ),
+            code,
+        )
+
+    def order(self, b, n=-3, code=200, **kw):
+        return self.act(
+            b,
+            "release",
+            self.proof(
+                n,
+                **(
+                    dict(
+                        authority="Confirmed",
+                        order="DO-" + self.serial(),
+                        valid_until=self.when(24),
+                    )
+                    | kw
+                ),
+            ),
+            code,
+        )
+
+    def papers(self, unit):
+        obj = SeaUnit.objects.get(pk=unit["id"])
+        r = {"link": f"/work/ocean-bookings/{obj.booking_id}"}
+        docs = [self.draft(r)]
+        for p in obj.booking.parts.filter(active=True, shipment__direct=False):
+            docs.append(self.draft(r, p.pk, issuer="Logistics"))
+        for b in docs:
+            self.proofed(b)
+            self.issue(b)
+            self.order(b)
+        return docs

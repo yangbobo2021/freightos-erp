@@ -4,6 +4,8 @@
 from ..boards.freight import ensure
 from ..models import Stage
 from ..movement import LANE_FIELDS
+from .bill_control import require_papers
+from .instructions import PROTECTED
 from .models import RELEASED
 from .service import changed, notice
 
@@ -27,6 +29,8 @@ def guard_master(c, attrs):
         return
     r = on_master(c)
     if r:
+        if r.bills.filter(part=None, state__in=PROTECTED).exists():
+            ensure(attrs.get("mbl", c.mbl) == c.mbl, "已核稿，请先核对主单更正依据。")
         for k in (*LANE_FIELDS, "carrier", "vessel", "voyage", "etd", "eta", "cutoff"):
             ensure(
                 k not in attrs or attrs[k] == getattr(c, k),
@@ -53,6 +57,8 @@ def protect(job, attrs):
     ]
     if r.state not in ("draft", "change"):
         fields += ["weight", "packages", "volume", "goods", "ready_on"]
+    if r.bills.filter(part__shipment=job, state__in=PROTECTED).exists():
+        fields += ["hbl", "shipper", "consignee"]
     for k in fields:
         ensure(
             k not in attrs or attrs[k] == getattr(job, k), "海运订舱已锁定此项，请先处理订舱变更。"
@@ -113,7 +119,10 @@ def verify_physical(job, r, target, day):
         ensure(
             occurred and (not day or timezone.localdate(occurred.at) <= day), "单票日期早于箱动态。"
         )
+    if target == Stage.DEPARTED:
+        require_papers(r, job)
     if target in (Stage.DELIVERED, Stage.CLOSED):
+        require_papers(r, job, kind="job", day=day if target == Stage.DELIVERED else None)
         ensure(
             not SeaClaim.objects.filter(item__part__shipment=job, state="open").exists(),
             "请先解决点收差异。",

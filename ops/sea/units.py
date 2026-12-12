@@ -119,6 +119,9 @@ def activity(board, u, target, d):
                 "卸船前须核对单票实际启运日期。",
             )
     if target == "out":
+        from .bill_control import require_papers
+
+        require_papers(u.booking, kind="unit", at=at)
         for j in jobs:
             ensure(
                 j.milestones.filter(
@@ -410,6 +413,11 @@ class Units(weighing.Weighing):
         style="danger",
     )
     def unseal(self, u, d):
+        from .instructions import PROTECTED
+
+        ensure(
+            not u.booking.bills.filter(state__in=PROTECTED).exists(), "请先处理已核稿的运输单据。"
+        )
         ensure(not mass(u), "先撤回本次核实总重并保留更正凭证。")
         ensure(
             all(a.part.shipment.stage in (Stage.BOOKED, Stage.DRAFT) for a in active(u)),
