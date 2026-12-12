@@ -74,6 +74,7 @@ F012,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_ser
 F013,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
 F013,ops/tests/test_allotments.py::ContractTests.test_calendars_reverse_lead_time_with_exceptions_and_transfer
 F013,web/tests/pricing.spec.ts::publish restricted terms with a second reviewer and carry the required service into a quote
+F014,ops/tests/test_controls.py::TradeTests.test_air_qualification_before_acceptance_and_uplift
 F014,ops/tests/test_packets.py::DossierTests.test_special_air_import_checks_expiration_and_stale_sources
 F015,ops/tests/test_sea_units.py::ContainerTests.test_unreviewed_special_cargo_cannot_enter_physical_load
 F019,ops/tests/test_documents.py::DocumentTests.test_email_to_quote_to_job
@@ -97,6 +98,17 @@ F030,ops/tests/test_sharing.py::SharingTests.test_loss_existing_income_and_withd
 F030,web/tests/hubs.spec.ts::receive hub freight and independently approve the agent clearing
 F031,ops/tests/test_sharing.py::SharingTests.test_cost_owners_rounding_adjustments_and_reversal
 F031,web/tests/hubs.spec.ts::receive hub freight and independently approve the agent clearing
+F032,ops/tests/test_controls.py::TradeTests.test_authorities_aliases_fuzzy_and_review_gate
+F032,ops/tests/test_controls.py::TradeTests.test_escalation_requires_disposition_and_new_review
+F032,ops/tests/test_controls.py::TradeTests.test_hs_scope_unknown_expiry_and_release
+F032,ops/tests/test_controls.py::TradeTests.test_no_match_by_itself_cannot_clear_stop
+F032,ops/tests/test_controls.py::TradeTests.test_stale_name_list_and_expiry_are_rechecked
+F032,web/tests/controls.spec.ts::review an alias from an uploaded list with a second person
+F033,ops/tests/test_controls.py::TradeTests.test_authorities_aliases_fuzzy_and_review_gate
+F033,ops/tests/test_controls.py::TradeTests.test_official_download_contract_and_corrupt_response
+F033,ops/tests/test_controls.py::TradeTests.test_stale_name_list_and_expiry_are_rechecked
+F033,web/tests/controls.spec.ts::review an alias from an uploaded list with a second person
+F034,ops/tests/test_controls.py::TradeTests.test_air_qualification_before_acceptance_and_uplift
 F034,ops/tests/test_handling.py::GroundTests.test_credentials_for_shipper_carrier_and_acceptance
 F035,ops/tests/test_sea_units.py::ContainerTests.test_bulk_zero_volume_has_no_mass_or_empty_return_obligation
 F035,ops/tests/test_sea_units.py::ContainerTests.test_cross_container_split_and_stale_allocation_with_cargo_rows
@@ -104,6 +116,7 @@ F035,ops/tests/test_sea_units.py::ContainerTests.test_cross_house_outturn_shorta
 F035,ops/tests/test_sea_units.py::ContainerTests.test_fcl_actual_units_match_all_promised_boxes
 F035,ops/tests/test_sea_units.py::ContainerTests.test_fcl_identifier_tare_unique_assignment_and_cancellation_gates
 F035,"web/tests/ocean.spec.ts::process an FCL loading list, verified mass, carrier and terminal receipts"
+F036,ops/tests/test_controls.py::TradeTests.test_hs_scope_unknown_expiry_and_release
 F036,ops/tests/test_packets.py::DossierTests.test_special_air_import_checks_expiration_and_stale_sources
 F036,ops/tests/test_sea_units.py::ContainerTests.test_unreviewed_special_cargo_cannot_enter_physical_load
 F037,ops/tests/test_handling.py::GroundTests.test_pack_units_across_houses_enforce_volume_seals_and_return

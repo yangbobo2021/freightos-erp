@@ -9,6 +9,7 @@ from .access import DESK, LEADS, OPERATIONS, record_event, require, revise
 from .air.guards import protect_master, protect_milestone, protect_shipment
 from .checks import discrepancies
 from .contracts import space
+from .controls import service as controls
 from .dossiers import service as trade_papers
 from .finance import summarize
 from .followups import followups
@@ -266,6 +267,7 @@ def validate_step(job, target, day=None):
     sea.guard_step(job, target, day)
     trade_papers.guard(job, target, day)
     hubs.guard_step(job, target, day)
+    controls.guard_step(job, target, day)
     if target == Stage.CANCELLED:
         if (
             job.stage not in (Stage.DRAFT, Stage.BOOKED)

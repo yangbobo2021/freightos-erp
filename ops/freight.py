@@ -230,6 +230,9 @@ class Legs(ChildRecords):
             job.legs.filter(sequence__lt=leg.sequence, void_reason="").order_by("-sequence").first()
         )
         if kind == "depart":
+            from .controls.service import guard
+
+            guard(job, day=timezone.localdate(when))
             if leg.departed_at or (
                 previous and (not previous.arrived_at or previous.arrived_at > when)
             ):

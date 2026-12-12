@@ -466,6 +466,9 @@ class AirFiles(Board):
     def release(self, r, d):
         h = r.houses.get(pk=d["house"])
         j = h.shipment
+        from ..controls.service import guard
+
+        guard(j, recipient=d["release_to"], day=timezone.localdate(d["at"]))
         step = Stage.CLEARED if j.direction == Direction.IMPORT else Stage.ARRIVED
         demand(reached(j, step), "请先在单票中完成到达与适用的进口清关。")
         demand(not h.incidents.filter(state="open").exists(), "请先核对到货差异。")

@@ -53,3 +53,4 @@ meta.md       规约的规约
 | [hubs.md](packages/hubs.md) | 联运枢纽与分拨交接 |
 | [sharing.md](packages/sharing.md) | 枢纽定价与分润 |
 | [continuity.md](packages/continuity.md) | 部署与回归验证 |
+| [controls.md](packages/controls.md) | 受限方与贸易复核 |

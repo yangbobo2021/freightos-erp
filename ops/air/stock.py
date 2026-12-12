@@ -277,3 +277,6 @@ class Credentials(Board):
     )
     def withdraw(self, r, d):
         revise(r, state="withdrawn", withdrawn=d["evidence"])
+        from ..controls.service import reopen_affected
+
+        reopen_affected(self.req, r)

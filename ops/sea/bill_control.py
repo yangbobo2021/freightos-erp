@@ -358,6 +358,10 @@ class Control(Board):
         help="逐单查验签发方及交接回执。交接凭证不能替代海关放行。|Check each issuer and holder record. Customs clearance is separate.",
     )
     def release(self, b, d):
+        from ..controls.service import guard
+
+        for part in scope(b):
+            guard(part.shipment, recipient=d["recipient"], day=timezone.localdate(d["at"]))
         verify(b)
         ensure(d["at"] <= d["valid_until"], "提货截止时间早于指令。")
         recipient = b.recipient or frozen(b).basis["consignee"]

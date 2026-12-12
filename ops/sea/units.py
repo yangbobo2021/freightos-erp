@@ -101,6 +101,11 @@ def activity(board, u, target, d):
     rows = list(active(u))
     jobs = {x.part.shipment for x in rows}
     at = d["at"]
+    if target in ("aboard", "out"):
+        from ..controls.service import guard
+
+        for j in jobs:
+            guard(j, day=timezone.localdate(at))
     if target == "aboard":
         from ..liner.space import forwarding_guard
 

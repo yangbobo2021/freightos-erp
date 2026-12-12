@@ -9,6 +9,7 @@ from ..agency import accounts as agency_accounts  # noqa: F401
 from ..agency import statements as principal_statements  # noqa: F401
 from ..air import files, flights, handling, incidents, stock, units  # noqa: F401
 from ..contracts import agreements, draws, offices, pools  # noqa: F401
+from ..controls import cases as trade_reviews  # noqa: F401
 from ..dossiers import certificates, packets  # noqa: F401
 from ..dwell import assessments  # noqa: F401
 from ..hubs import clearing as hub_clearing  # noqa: F401
@@ -29,6 +30,7 @@ MODULES = {
     "ocean": "海运运营|Ocean operations",
     "hubs": "联运枢纽|Transfer hubs",
     "liner": "班轮与船代|Liner and agency",
+    "controls": "贸易合规|Trade compliance",
     "dossiers": "交单与证明|Trade documents",
     "air": "空运运营|Air operations",
 }

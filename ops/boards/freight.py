@@ -97,3 +97,20 @@ def money(key, title, lo="0.001", **kwargs):
 
 def priced(value, code):
     return rounded(value, master_data()["currencies"][code]["precision"])
+
+
+def canonical_digest(*values):
+    """A stable hash for JSON persisted and reloaded through both SQLite and PostgreSQL."""
+    import json
+
+    from django.core.serializers.json import DjangoJSONEncoder
+
+    payload = json.dumps(
+        values,
+        sort_keys=True,
+        ensure_ascii=False,
+        separators=(",", ":"),
+        cls=DjangoJSONEncoder,
+        allow_nan=False,
+    )
+    return sha256(payload.encode("utf-8")).hexdigest()

@@ -29,6 +29,8 @@ def missed(req, plan, run, why):
 
 
 def dispatch(board, run, d):
+    from ..controls.service import guard
+
     items = list(
         run.passages.filter(state="reserved").select_related("leg", "plan__shipment").order_by("id")
     )
@@ -38,6 +40,7 @@ def dispatch(board, run, d):
     for p in items:
         plan = p.plan
         job = plan.shipment
+        guard(job, day=timezone.localdate(now))
         ensure(
             job.stage == Stage.DEPARTED and plan.state in ("transit", "reserved"),
             f"请核对 {job.number} 启运节点和异常。",
