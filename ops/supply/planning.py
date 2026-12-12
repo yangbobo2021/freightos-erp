@@ -279,6 +279,9 @@ def reserve(board, r, d):
             all(not getattr(job, k) or getattr(job, k) == v for k, v in info.items()),
             "单票已有货量与分配合计不符。",
         )
+        from ..contracts.space import protect
+
+        protect(job, {**info, "ready_on": d["planned"]})
         revise(job, ready_on=d["planned"], **info)
     else:
         names = ", ".join(dict.fromkeys(line.product.name for line, q in entries))

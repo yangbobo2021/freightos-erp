@@ -222,6 +222,7 @@ class Rate(Pricing):
 
 
 class Quote(Pricing):
+    contract_snapshot = models.JSONField(default=dict, blank=True)
     weight = models.DecimalField(
         max_digits=13, decimal_places=3, null=True, blank=True, validators=[MinValueValidator(0)]
     )

@@ -99,6 +99,9 @@ def prepare(request, consol):
                 "days": (new - old).days if old else None,
                 "manual": bool(manual.get(key)),
             }
+    from .contracts.space import check_master
+
+    check_master(consol, departure=dates["etd"])
     if not changes:
         raise ValidationError("未发现明确的新日期，请核对原文或填写人工确认的日期。")
     if dates["eta"] < dates["etd"] or dates["cutoff"] and dates["cutoff"] > dates["etd"]:

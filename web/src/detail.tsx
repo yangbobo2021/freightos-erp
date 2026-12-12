@@ -97,7 +97,7 @@ function RateView({ row }: PanelProps<Rate>) {
         subtitle={<Lane from={row.origin} to={row.destination} />}
         actions={
           <>
-            <EditButton kind="rates" row={row} />
+            {!row.contract && <EditButton kind="rates" row={row} />}
             {sales.includes(workspace.role) && status === "active" && (
               <button
                 className="btn primary"
@@ -111,6 +111,26 @@ function RateView({ row }: PanelProps<Rate>) {
         }
       />
       <div className="stack">
+        {row.contract && (
+          <Card title={t("客户协议", "Agreement")}>
+            <DetailList
+              items={[
+                [
+                  t("协议", "Quota"),
+                  <Link className="link" to={"/work/quotas/" + row.contract.id}>
+                    {row.contract.number} · v{row.contract.revision}
+                  </Link>,
+                ],
+                [t("适用客户", "Customer"), row.contract.customer_name || t("共享", "Shared")],
+                [t("可用余额", "Remaining"), row.contract.remaining + " · " + row.contract.measure],
+                [
+                  t("约定附加费", "Included services"),
+                  row.contract.extras.map((x) => x.item).join(" · ") || "—",
+                ],
+              ]}
+            />
+          </Card>
+        )}
         <Card title={t("运价详情", "Rate details")}>
           <ObjectDetails
             data={row}

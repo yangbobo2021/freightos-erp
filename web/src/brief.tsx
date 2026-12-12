@@ -295,7 +295,10 @@ function Offers({
           {currency.map((code) => (
             <div className="offer-list" key={code}>
               <h3>
-                {code} · {t("基础运费", "Base freight")}
+                {code} ·{" "}
+                {options.some((o) => o.currency === code && o.services?.length)
+                  ? t("运费及约定服务", "Freight and required services")
+                  : t("基础运费", "Base freight")}
               </h3>
               {options
                 .filter((opt) => opt.currency === code)
@@ -318,6 +321,13 @@ function Offers({
                           <strong>{opt.carrier}</strong>
                           <small>
                             {opt.days} {t("天", "days")} · {opt.arrival}
+                            {opt.contract && (
+                              <>
+                                <br />
+                                {opt.contract.number} · {t("余", "Free")} {opt.contract.remaining} /{" "}
+                                {t("需", "Need")} {opt.contract.amount}
+                              </>
+                            )}
                           </small>
                         </span>
                         <span>
@@ -336,7 +346,11 @@ function Offers({
                           {opt.recommended
                             ? t("建议", "Suggested")
                             : !opt.eligible
-                              ? t("超时", "Too late")
+                              ? opt.contract && !opt.contract.capacity_ok
+                                ? t("余量不足", "No space")
+                                : opt.contract && !opt.contract.within
+                                  ? t("期外", "Outside window")
+                                  : t("超时", "Too late")
                               : opt.frontier
                                 ? t("可选", "Viable")
                                 : t("备选", "Alternate")}
@@ -357,8 +371,8 @@ function Offers({
           {!!options.length && (
             <p className="hint">
               {t(
-                "按已登记费率和运输天数估算，未包含未列明的附加费。具体班次、舱位与交期须另行确认。",
-                "Based on filed rates and transit days. Other fees, capacity and actual schedules require confirmation.",
+                "按已登记价表、所列附加费和班次推算。成交时复核并占用合同配额，实际舱位和交期以承运回执为准。",
+                "Includes listed services. Contract space is rechecked at conversion. Confirm actual schedules and space with the carrier.",
               )}
             </p>
           )}
@@ -400,6 +414,34 @@ function OfferDetail({ value: o }: { value: Offer }) {
         )}
       </div>
       <WeightApplied data={o.rated} currency={o.currency} />
+      {o.services?.map((s, i) => (
+        <div key={i}>
+          {s.item} × {Number(s.units)} · {o.currency} {s.buy} / {s.sell}
+        </div>
+      ))}
+      {o.contract && (
+        <>
+          <div>
+            <Link className="link" to={"/work/quotas/" + o.contract.quota}>
+              {o.contract.number} · v{o.contract.revision}
+            </Link>
+            {" · "}
+            {nameOf(t, bases, o.contract.measure)} · {t("占用后预计剩余", "Projected free")}{" "}
+            {o.contract.after}
+            {o.contract.latest && (
+              <>
+                {" · "}
+                {t("最晚备货", "Latest ready")} {o.contract.latest}
+              </>
+            )}
+          </div>
+          {o.contract.schedule.map((s, i) => (
+            <div key={i}>
+              {s.service} · {s.origin} {s.depart} → {s.destination} {s.arrive} · {s.calendar}
+            </div>
+          ))}
+        </>
+      )}
       <div>
         {t("与最低成本相差", "Above cheapest")} {o.currency} {o.extra_cost} ·{" "}
         {t("比最快慢", "Beyond fastest")} {o.extra_days} {t("天", "days")}

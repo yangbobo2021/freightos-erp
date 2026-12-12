@@ -257,16 +257,21 @@ export function ExtraEditor({ draft, items, currencies, set }: Props) {
               <button
                 type="button"
                 className="icon"
+                disabled={i < Number(draft.lockedFees || 0)}
                 aria-label={t("移除此项", "Remove line")}
                 onClick={() => set(items.filter((_, n) => n !== i))}
               >
                 <Trash2 size={14} />
               </button>
             </div>
+            {i < Number(draft.lockedFees || 0) && (
+              <small>{t("协议约定费用", "Included in agreement")}</small>
+            )}
             <div className="form-grid">
               <label>
                 {t("费用项目", "Item")}
                 <input
+                  disabled={i < Number(draft.lockedFees || 0)}
                   name={"fee-" + i + "-item"}
                   required
                   maxLength={100}
@@ -277,6 +282,7 @@ export function ExtraEditor({ draft, items, currencies, set }: Props) {
               <label>
                 {t("应付单位", "Supplier")}
                 <input
+                  disabled={i < Number(draft.lockedFees || 0)}
                   name={"fee-" + i + "-party"}
                   required={Number(line.buy) > 0}
                   maxLength={160}
@@ -287,6 +293,7 @@ export function ExtraEditor({ draft, items, currencies, set }: Props) {
               <label>
                 {t("计费方式", "Basis")}
                 <select
+                  disabled={i < Number(draft.lockedFees || 0)}
                   name={"fee-" + i + "-basis"}
                   value={line.basis}
                   onChange={(e) => update(i, "basis", e.target.value)}
@@ -299,6 +306,7 @@ export function ExtraEditor({ draft, items, currencies, set }: Props) {
               <label>
                 {t("币种", "Currency")}
                 <select
+                  disabled={i < Number(draft.lockedFees || 0)}
                   name={"fee-" + i + "-currency"}
                   value={line.currency}
                   onChange={(e) => update(i, "currency", e.target.value)}
@@ -314,6 +322,7 @@ export function ExtraEditor({ draft, items, currencies, set }: Props) {
                   <input
                     type="number"
                     required
+                    disabled={i < Number(draft.lockedFees || 0)}
                     name={"fee-" + i + "-" + key}
                     min={0}
                     max="9999999999.99"

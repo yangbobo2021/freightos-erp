@@ -618,6 +618,12 @@ function readOnly(request: FormRequest, key: string) {
 export function rateDraft(r: RateBasis): Draft {
   return {
     rate: r.id,
+    contract: r.contract?.number || "",
+    contractFees: JSON.stringify(r.contract?.extras || []),
+    lockedFees: r.contract?.extras.length || 0,
+    ...(r.contract?.customer
+      ? { customer: r.contract.customer, contractCustomer: true }
+      : { contractCustomer: false }),
     mode: r.mode || "ocean",
     direction: r.direction || "export",
     category: r.category || "general",
@@ -653,6 +659,7 @@ function MatchingRates({ draft, set }: { draft: Draft; set: (d: Draft) => void }
             mode: draft.mode,
             direction: draft.direction,
             category: draft.category,
+            customer: draft.customer || undefined,
             current: 1,
             limit: 8,
           })
@@ -667,6 +674,12 @@ function MatchingRates({ draft, set }: { draft: Draft; set: (d: Draft) => void }
           <span>
             {r.carrier} · {nameOf(t, bases, r.basis)} · {r.transit_days}
             {t(" 天", " days")}
+            {r.contract && (
+              <>
+                {" "}
+                · {r.contract.number} · {t("余量", "Remaining")} {r.contract.remaining}
+              </>
+            )}
           </span>
           <strong>
             {r.currency} {money(r.buy)} <ArrowRight size={13} /> {money(r.sell)}
@@ -687,10 +700,19 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
         ...defaults(kind),
         ...initial,
         ...edit,
+        ...(edit && "contract_snapshot" in edit && edit.contract_snapshot?.quota
+          ? {
+              contract: edit.contract_snapshot.number,
+              lockedFees: edit.contract_snapshot.extras_count || 0,
+              contractCustomer: !!edit.contract_snapshot.customer,
+            }
+          : {}),
         ...(edit && "breaks" in edit ? { band_data: JSON.stringify(edit.breaks) } : {}),
       }) as Draft,
   )
-  const [extras, setExtras] = useState<Surcharge[]>(edit && "surcharges" in edit ? edit.surcharges : [])
+  const [extras, setExtras] = useState<Surcharge[]>(
+    edit && "surcharges" in edit ? edit.surcharges : JSON.parse(String(initial?.contractFees || "[]")),
+  )
   const [fileMode, fileToggle] = useState(kind === "documents")
   const navigate = useNavigate()
   const fileInput = kind === "inbox" || kind === "documents"
@@ -841,7 +863,19 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
               <Link2 size={15} />
               <Lane from={String(draft.origin)} to={String(draft.destination)} />
               <b>{draft.carrier}</b>
-              <button type="button" className="plain link" onClick={() => update("rate", null)}>
+              {draft.contract && (
+                <small>
+                  {t("协议", "Contract")} · {draft.contract}
+                </small>
+              )}
+              <button
+                type="button"
+                className="plain link"
+                onClick={() => {
+                  setExtras((x) => x.slice(Number(draft.lockedFees || 0)))
+                  set({ ...draft, rate: null, contract: "", contractCustomer: false, lockedFees: 0 })
+                }}
+              >
                 {t("切换手动报价", "Use manual prices")}
               </button>
             </div>
@@ -868,7 +902,8 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
                     "divisor",
                     "minimum_buy",
                     "minimum_sell",
-                    ...(bands(draft).length ? ["sell"] : []),
+                    ...(bands(draft).length || draft.contract ? ["sell"] : []),
+                    ...(draft.contractCustomer ? ["customer"] : []),
                   ].includes(f.key))
               return (
                 <div key={f.key} className={f.full ? "full" : ""}>
@@ -905,7 +940,15 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
           {["quotes", "rates"].includes(kind) && ["kg", "chargeable"].includes(String(draft.basis)) && (
             <BandEditor draft={draft} set={(items) => update("band_data", JSON.stringify(items))} />
           )}
-          {kind === "quotes" && !draft.rate && <MatchingRates draft={draft} set={set} />}
+          {kind === "quotes" && !draft.rate && (
+            <MatchingRates
+              draft={draft}
+              set={(next) => {
+                set(next)
+                setExtras((x) => [...JSON.parse(String(next.contractFees || "[]")), ...x])
+              }}
+            />
+          )}
           {kind === "quotes" && (
             <ExtraEditor
               draft={draft}

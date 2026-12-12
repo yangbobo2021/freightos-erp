@@ -172,13 +172,52 @@ export interface Pricing extends Row, Tariff {
   valid_until: string
   notes: string
 }
+export interface ContractRate {
+  id: number
+  number: string
+  customer: number | null
+  customer_name: string
+  pool: string
+  reference: string
+  revision: number
+  state: string
+  measure: string
+  remaining: string
+  extras: Surcharge[]
+}
+export type QuotaBasis = {
+  quota: number
+  number: string
+  pool: string
+  customer: number | null
+  revision: number
+  measure: string
+  amount: string
+  remaining: string
+  after: string
+  departure: string
+  arrival: string
+  latest: string | null
+  within: boolean
+  capacity_ok: boolean
+  extras_count: number
+  schedule: {
+    origin: string
+    destination: string
+    service: string
+    start: string
+    depart: string
+    arrive: string
+    calendar: string
+  }[]
+}
 export interface Rate extends Pricing {
+  contract?: ContractRate | null
   transit_days: number
   valid_from: string
   active: boolean
 }
-export type RateBasis = Partial<Tariff> &
-  Pick<
+export type RateBasis = Partial<Tariff> & { contract?: ContractRate | null } & Pick<
     Rate,
     | "id"
     | "version"
@@ -213,6 +252,7 @@ export interface Surcharge {
 }
 export type QuoteTotals = Record<string, { buy: string; sell: string; margin: string }>
 export interface Quote extends Pricing {
+  contract_snapshot?: Partial<QuotaBasis>
   weight: string | null
   volume: string | null
   breakdown: {

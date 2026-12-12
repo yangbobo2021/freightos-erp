@@ -8,6 +8,7 @@ from rest_framework.exceptions import ValidationError
 from .access import DESK, LEADS, OPERATIONS, record_event, require, revise
 from .air.guards import protect_master, protect_milestone, protect_shipment
 from .checks import discrepancies
+from .contracts import space
 from .finance import summarize
 from .followups import followups
 from .freight import (
@@ -37,6 +38,7 @@ class ConsolSerializer(RecordSerializer):
     def validate(self, attrs):
         super().validate(attrs)
         protect_master(self, attrs)
+        space.check_master(self.instance, carrier=attrs.get("carrier"), departure=attrs.get("etd"))
         etd = self.value(attrs, "etd")
         cutoff = self.value(attrs, "cutoff")
         if self.value(attrs, "eta") < etd or (cutoff and cutoff > etd):
@@ -159,6 +161,7 @@ class ShipmentSerializer(RecordSerializer):
         super().validate(attrs)
         protect_shipment(self, attrs)
         guard_job(self.instance, attrs)
+        space.protect(self.instance, attrs)
         previous = self.instance
         if previous:
             ensure_open(previous)
@@ -405,6 +408,7 @@ class Shipments(EditRecords):
         )
         revise(job, stage=target)
         on_milestone(request, job, target, evidence)
+        space.milestone(request, job, target, day, evidence)
         trigger(request, job, day)
         record_event(request, job, "advance", stage=target, evidence=evidence, date=day)
         return self.saved(job)

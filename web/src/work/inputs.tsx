@@ -299,7 +299,7 @@ function LineEditor({ f, current, path, name, update }: InputProps) {
   const rows = Array.isArray(current) ? current : []
   const [keys, renew] = useState(() => rows.map(() => crypto.randomUUID()))
   return (
-    <div className="work-lines full">
+    <div className="work-lines full" role="group" aria-label={t(...f.label)}>
       <header>
         <b>
           {t(...f.label)} · {rows.length}

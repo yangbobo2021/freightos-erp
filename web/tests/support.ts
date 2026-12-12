@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { expect, test as base, type Page, type Locator } from "@playwright/test"
+import { expect, test as base, type Page, type Locator, type Browser } from "@playwright/test"
 import { randomBytes } from "node:crypto"
 
 const company = "澜桥物流验收"
@@ -31,8 +31,8 @@ export const fit = async (p: Page) => {
 }
 
 type Session = { setup: boolean; csrf: string; workspaces: { id: number; name: string }[] }
-type Reply = { id: number; number: string; version: number; link: string; code?: string }
-type Add = (url: string, data: object, version?: number) => Promise<Reply>
+type Reply = { token?: string; id: number; number: string; version: number; link: string; code?: string }
+export type Add = (url: string, data: object, version?: number) => Promise<Reply>
 async function prepare(p: Page): Promise<Add> {
   const profile: Session = await (await p.request.get("/api/session/")).json()
   const login = await p.request.post("/api/session/", {
@@ -72,3 +72,20 @@ export const test = base.extend<{ add: Add }>({
     expect(errors).toEqual([])
   },
 })
+export async function colleague(browser: Browser, add: Add, role: string) {
+  const { token } = await add("team", { action: "invite", role })
+  const peer = await browser.newPage()
+  const profile: Session = await (await peer.request.get("/api/session/")).json()
+  const result = await peer.request.post("/api/session/", {
+    headers: { "X-CSRFToken": profile.csrf },
+    data: {
+      action: "join",
+      token,
+      username: "peer." + unique().toLowerCase(),
+      name: "Reviewer · " + role,
+      password: randomBytes(24).toString("hex"),
+    },
+  })
+  expect(result.ok()).toBeTruthy()
+  return peer
+}

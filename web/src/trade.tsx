@@ -182,6 +182,15 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
               >
                 <div className="stack">
                   <QuoteFigures totals={row.totals} />
+                  {row.contract_snapshot?.quota && (
+                    <Flag>
+                      <Link className="link" to={"/work/quotas/" + row.contract_snapshot.quota}>
+                        {row.contract_snapshot.number} · v{row.contract_snapshot.revision}
+                      </Link>{" "}
+                      · {t("预计用量", "Planned draw")} {row.contract_snapshot.amount} ·{" "}
+                      {row.contract_snapshot.departure} → {row.contract_snapshot.arrival}
+                    </Flag>
+                  )}
                   <WeightApplied data={row.breakdown[0].rated} currency={row.currency} />
                   {!!row.surcharges.length && <QuoteLines row={row} />}
                   <ObjectDetails

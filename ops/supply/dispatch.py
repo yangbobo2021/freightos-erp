@@ -359,6 +359,9 @@ class Dispatches(Board):
         revise(
             r, state="loaded", loading_record=d["evidence"], variance=d["variance"], loaded=d["at"]
         )
+        from ..contracts.space import protect
+
+        protect(job, dict(weight=gross, volume=volume))
         revise(job, packages=pieces, weight=gross, volume=volume)
         record_event(
             self.req,

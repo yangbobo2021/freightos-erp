@@ -12,9 +12,11 @@ from rest_framework.renderers import JSONRenderer
 
 from ..access import DESK, SALES, STAFF, require
 from ..assistant import job_answer, job_context, notice_facts, workspace_job
+from ..contracts import space
+from ..contracts.calendar import Route
 from ..models import Quote, Rate, Shipment, Stage, Task
 from ..movement import LANE_FIELDS, TARIFF_FIELDS, UNITS, Basis, next_step
-from ..pricing import breakdown
+from ..pricing import breakdown, totals
 from .intake import extract_intake, resolve_subject, source_digest
 from .scoring import rank, reliability
 
@@ -36,6 +38,7 @@ def candidate_values(rate, facts, customer):
         **{key: getattr(rate, key) for key in (*TARIFF_FIELDS, "sell", "valid_until")},
         "quantity": int(facts["quantity"]),
         "goods": facts["goods"],
+        "surcharges": rate.agreement.extras if hasattr(rate, "agreement") else [],
         "weight": Decimal(facts["weight"]) if facts.get("weight") else None,
         "volume": Decimal(facts["volume"]) if facts.get("volume") else None,
         "ready_on": date.fromisoformat(facts["ready_on"]) if facts.get("ready_on") else None,
@@ -57,7 +60,11 @@ def compare(workspace, report):
         report["block"] = "lane"
         return
     rates = list(
-        Rate.objects.filter(
+        Rate.objects.select_related(
+            "agreement__quota__pool__delivery", "agreement__quota__customer"
+        )
+        .filter(
+            space.private_rates(report["customer"]["id"]),
             workspace=workspace,
             active=True,
             valid_from__lte=today,
@@ -65,7 +72,8 @@ def compare(workspace, report):
             buy__gt=0,
             sell__gt=0,
             **{k: fields[k] for k in (*LANE_FIELDS, "equipment", "category")},
-        ).order_by("id")[:501]
+        )
+        .order_by("id")[:501]
     )
     if len(rates) > 500:
         report["block"] = "narrow"
@@ -76,21 +84,46 @@ def compare(workspace, report):
     performance = reliability(workspace, fields, {r.carrier for r in rates})
     missing = set()
     proposals = []
+    contracts = {}
+    deadline = date.fromisoformat(report["deadline"]) if report["deadline"] else None
     for rate in rates:
-        if rate.basis in (Basis.KG, Basis.CHARGEABLE, Basis.WM) and not Decimal(
+        v = getattr(rate, "agreement", None)
+        bases = {rate.basis}
+        if v:
+            bases.add(v.quota.pool.measure)
+        if bases & {Basis.KG, Basis.CHARGEABLE, Basis.WM} and not Decimal(
             fields.get("weight") or "0"
         ):
             missing.add("weight")
-        if rate.basis in (Basis.CBM, Basis.CHARGEABLE, Basis.WM) and not fields.get("volume"):
+        if bases & {Basis.CBM, Basis.CHARGEABLE, Basis.WM} and not fields.get("volume"):
             missing.add("volume")
         try:
-            prices = breakdown(Quote(**candidate_values(rate, fields, report["customer"])))[0]
+            quote = Quote(**candidate_values(rate, fields, report["customer"]))
+            priced = breakdown(quote)
+            prices = priced[0]
+            info = None
+            if v:
+                pool = v.quota.pool
+                if pool.pk not in contracts:
+                    contracts[pool.pk] = (Route(pool), space.Balance(pool))
+                route, ledger = contracts[pool.pk]
+                info = space.commercial(
+                    rate, quote, check=False, route=route, ledger=ledger, deadline=deadline
+                )
+                if v.extras:
+                    prices = {**prices, **totals(quote)[rate.currency], "services": priced[1:]}
         except ValidationError:
             continue
         if not Decimal(prices["buy"]) or not Decimal(prices["sell"]):
             continue
-        arrival = start + timedelta(days=rate.transit_days)
-        eligible = not report["deadline"] or arrival.isoformat() <= report["deadline"]
+        arrival = (
+            date.fromisoformat(info["arrival"])
+            if info
+            else start + timedelta(days=rate.transit_days)
+        )
+        eligible = not deadline or arrival <= deadline
+        if info:
+            eligible = eligible and info["capacity_ok"] and info["within"]
         proposals.append(
             {
                 "key": "price-" + str(rate.pk),
@@ -109,7 +142,8 @@ def compare(workspace, report):
                 **prices,
                 "margin": format(Decimal(prices["sell"]) - Decimal(prices["buy"]), ".2f"),
                 "arrival": arrival,
-                "days": rate.transit_days,
+                "days": (arrival - start).days,
+                **({"contract": info} if info else {}),
                 "performance": performance[rate.carrier],
                 "eligible": eligible,
                 "recommended": False,
@@ -122,7 +156,15 @@ def compare(workspace, report):
         report["missing"] += sorted(missing)
         report["block"] = "missing" if missing else "rates"
     elif not any(r["eligible"] for r in proposals):
-        report["block"] = "deadline"
+        report["block"] = (
+            "capacity"
+            if any(
+                (p.get("contract") or {}).get("capacity_ok") is False
+                or (p.get("contract") or {}).get("within") is False
+                for p in proposals
+            )
+            else "deadline"
+        )
 
 
 def inquiry_plan(request, inputs, item, actor, priced):

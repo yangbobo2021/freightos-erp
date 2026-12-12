@@ -40,6 +40,7 @@ def compare(workspace, question, en):
         return incomplete, [], []
     today = timezone.localdate()
     rates = Rate.objects.filter(
+        agreement__isnull=True,
         workspace=workspace,
         active=True,
         valid_from__lte=today,

@@ -4,6 +4,7 @@ A001,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, se
 A002,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_and_conversion
 A002,"web/tests/export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
 A002,"web/tests/export.spec.ts::rate an air import by chargeable weight, reconcile cold cargo and clear after arrival"
+A003,ops/tests/test_allotments.py::ContractTests.test_kg_allocation_changes_and_old_quotes_blocked_by_calendar
 A003,ops/tests/test_decisions.py::DecisionsTests.test_compare_weight_breaks_persist_chosen_and_hold_billing_basis
 A003,ops/tests/test_decisions.py::DecisionsTests.test_higher_break_not_authorized_and_minimum_not_duplicated
 A003,web/tests/export.spec.ts::show each air break and print the applied sales weight without exposing purchase breaks
@@ -38,6 +39,19 @@ F002,"web/tests/export.spec.ts::rate an air import by chargeable weight, reconci
 F003,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 F004,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 F007,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_booking_lifecycle
+F009,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
+F009,ops/tests/test_allotments.py::ContractTests.test_kg_allocation_changes_and_old_quotes_blocked_by_calendar
+F009,ops/tests/test_allotments.py::ContractTests.test_shared_balance_guarantees_partial_release_and_consumption
+F009,ops/tests/test_concurrency.py::ConcurrentOperations.test_last_contract_unit_between_two_approved_quotes
+F011,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
+F011,ops/tests/test_allotments.py::ContractTests.test_contract_only_for_assigned_customer_and_versioned_independent_approval
+F011,ops/tests/test_allotments.py::ContractTests.test_shared_balance_guarantees_partial_release_and_consumption
+F011,ops/tests/test_concurrency.py::ConcurrentOperations.test_last_contract_unit_between_two_approved_quotes
+F011,web/tests/pricing.spec.ts::publish restricted terms with a second reviewer and carry the required service into a quote
+F012,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
+F013,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
+F013,ops/tests/test_allotments.py::ContractTests.test_calendars_reverse_lead_time_with_exceptions_and_transfer
+F013,web/tests/pricing.spec.ts::publish restricted terms with a second reviewer and carry the required service into a quote
 F019,ops/tests/test_documents.py::DocumentTests.test_email_to_quote_to_job
 F034,ops/tests/test_handling.py::GroundTests.test_credentials_for_shipper_carrier_and_acceptance
 F037,ops/tests/test_handling.py::GroundTests.test_pack_units_across_houses_enforce_volume_seals_and_return
@@ -71,13 +85,23 @@ F104,ops/tests/test_ledger.py::LedgerTests.test_batch_requires_same_scope_and_to
 F112,ops/tests/test_decisions.py::DecisionsTests.test_missing_data_and_conflicts
 F113,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 F113,ops/tests/test_schedule.py::ScheduleTests.test_preview_effect_confirm_replay_and_replacement
+F115,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
 F115,ops/tests/test_pricing.py::PricingTests.test_approval_snapshot_duplicate_requests_and_conversion
 F116,ops/tests/test_pricing.py::PricingTests.test_approval_snapshot_duplicate_requests_and_conversion
+F117,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
+F117,ops/tests/test_allotments.py::ContractTests.test_contract_only_for_assigned_customer_and_versioned_independent_approval
+F117,web/tests/pricing.spec.ts::publish restricted terms with a second reviewer and carry the required service into a quote
+F119,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
 F119,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 F119,ops/tests/test_insights.py::InsightsTests.test_select_by_price_and_time_across_currencies
+F120,ops/tests/test_allotments.py::ContractTests.test_contract_only_for_assigned_customer_and_versioned_independent_approval
+F120,ops/tests/test_allotments.py::ContractTests.test_kg_allocation_changes_and_old_quotes_blocked_by_calendar
 F120,ops/tests/test_imports.py::ImportTests.test_rate_rows_permissions_and_date_validation
 F121,ops/tests/test_imports.py::ImportTests.test_rate_rows_permissions_and_date_validation
+F123,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
 F123,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_and_conversion
+F123,web/tests/pricing.spec.ts::publish restricted terms with a second reviewer and carry the required service into a quote
+F125,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
 F125,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 F125,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_and_conversion
 F125,ops/tests/test_pricing.py::PricingTests.test_multi_currency_extras_and_per_job_costs

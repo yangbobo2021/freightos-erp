@@ -192,7 +192,15 @@ def rank(options, strategy):
                 order = (price, days)
             else:
                 order = (not r["frontier"], days, price)
-            return (not r["eligible"], *order, r["rate_id"])
+            # When price and time match, prefer verified availability to an unconfirmed spot price.
+            contract = r.get("contract")
+            scarcity = (
+                not contract,
+                Decimal(contract["amount"]) / Decimal(contract["remaining"])
+                if contract and Decimal(contract["remaining"])
+                else 1,
+            )
+            return (not r["eligible"], *order, *scarcity, r["rate_id"])
 
         for r in rows:
             r["frontier"] = r["eligible"] and not any(

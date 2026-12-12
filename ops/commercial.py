@@ -7,7 +7,8 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from . import pricing
-from .access import DESK, LEADS, SALES, next_number, record_event, revise
+from .access import DESK, LEADS, SALES, next_number, positive_id, record_event, revise
+from .contracts import space
 from .documents import inherit_attachments
 from .models import Charge, Customer, Quote, Rate, Shipment
 from .movement import TARIFF_FIELDS
@@ -46,11 +47,18 @@ class PriceSerializer(RecordSerializer):
 
 
 class RateSerializer(PriceSerializer):
+    contract = serializers.SerializerMethodField()
+
+    def get_contract(self, instance):
+        return space.summary(getattr(instance, "agreement", None))
+
     class Meta(RecordSerializer.Meta):
         model = Rate
 
     def validate(self, attrs):
         super().validate(attrs)
+        if self.instance and hasattr(self.instance, "agreement"):
+            raise ValidationError("协议价请在客户协议中提交新版本。")
         if self.value(attrs, "valid_from") > self.value(attrs, "valid_until"):
             raise ValidationError({"valid_until": "有效期结束日早于生效日。"})
         return attrs
@@ -60,7 +68,7 @@ class Rates(EditRecords):
     commercial_only = True
     write_roles = SALES
     prefix = "R"
-    queryset = Rate.objects.all()
+    queryset = Rate.objects.select_related("agreement__quota__pool", "agreement__quota__customer")
     serializer_class = RateSerializer
     filters = {
         "origin": "origin",
@@ -78,6 +86,12 @@ class Rates(EditRecords):
 
     def filter_queryset(self, query):
         query = super().filter_queryset(query)
+        if not self.detail:
+            client = self.request.query_params.get("customer")
+            if client:
+                query = query.filter(space.private_rates(positive_id(client)))
+            else:
+                query = query.filter(agreement__isnull=True)
         if not self.detail and self.request.query_params.get("current") == "1":
             today = timezone.localdate()
             query = query.filter(active=True, valid_from__lte=today, valid_until__gte=today)
@@ -109,6 +123,7 @@ class QuoteSerializer(PriceSerializer):
             "approval_note",
             "customer_snapshot",
             "cargo_snapshot",
+            "contract_snapshot",
             "accepted_at",
             "acceptance",
         )
@@ -163,12 +178,17 @@ class QuoteSerializer(PriceSerializer):
             for key in ("weight", "volume"):
                 if key not in attrs and enquiry.fields.get(key):
                     attrs[key] = self.fields[key].run_validation(enquiry.fields[key])
+        if rate and hasattr(rate, "agreement") and "surcharges" not in attrs and not self.instance:
+            attrs["surcharges"] = rate.agreement.extras
         provisional = Quote(
+            customer=customer,
+            ready_on=self.value(attrs, "ready_on"),
             **{
                 key: self.value(attrs, key)
                 for key in (*TARIFF_FIELDS, "quantity", "sell", "surcharges", "weight", "volume")
-            }
+            },
         )
+        attrs["contract_snapshot"] = (space.commercial(rate, provisional) if rate else None) or {}
         totals = pricing.breakdown(provisional)
         if any(totals[0][key] == "0.00" for key in ("sell", "buy")):
             raise ValidationError("实际运费收付均须大于零。")
@@ -189,6 +209,7 @@ def convert(request, quote, evidence):
     enquiry = quote.enquiry
     if enquiry and enquiry.state in ("won", "archived"):
         raise ValidationError("该委托已转单或归档。")
+    contract = space.confirm(quote)
     workspace = request.workspace
     cargo = dict(quote.cargo_snapshot)
     if quote.direction == "import":
@@ -217,6 +238,9 @@ def convert(request, quote, evidence):
         owner=request.member,
         reference=quote.number,
     )
+    if contract:
+        tariff = quote.rate.agreement
+        space.draw(request, tariff.quota, job, contract, evidence, tariff)
     record_event(request, job, "conversion", quote=quote.number)
     for line in pricing.entries(quote):
         for direction, price, party in [
@@ -293,6 +317,8 @@ class Quotes(EditRecords):
         )
         if decision == "approved" and quote.valid_until < timezone.localdate():
             raise ValidationError("报价已过期。")
+        if decision == "approved":
+            space.confirm(quote)
         note = text_input(
             request, "note", 500, required=decision == "rejected" or pricing.is_loss(quote)
         )

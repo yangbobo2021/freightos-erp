@@ -218,7 +218,9 @@ def analyze(request, kind, blob, filename):
     else:
         serializer = RateSerializer
         existing = Rate.objects.filter(
-            workspace=space, origin__in={r.get("origin", "").upper() for _, r in rows}
+            agreement__isnull=True,
+            workspace=space,
+            origin__in={r.get("origin", "").upper() for _, r in rows},
         ).values(
             "origin",
             "destination",

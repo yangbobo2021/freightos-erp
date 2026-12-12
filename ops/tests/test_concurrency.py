@@ -210,3 +210,66 @@ class ConcurrentOperations(TransactionTestCase):
         self.assertEqual(sorted(code for code, _ in results), [200, 400], results)
         self.assertEqual(AirBooking.objects.count(), 1)
         self.assertEqual(Hop.objects.count(), 1)
+
+    def test_last_contract_unit_between_two_approved_quotes(self):
+        from ops.contracts.models import Draw
+        from ops.models import Quote
+
+        from .contracts import agreement, calendar, price
+
+        start = timezone.localdate()
+        end = start + timedelta(days=60)
+
+        def send(path, data, version=1, as_peer=False):
+            result = self.post(self.peer if as_peer else self.owner, path, data, version=version)
+            self.assertIn(result.status_code, (200, 201), result.data)
+            return result.json()
+
+        customer = send("customers", {"name": "Sand"})
+        origin = send("work/calendars/0/new", calendar("SHA"))
+        dest = send("work/calendars/0/new", calendar("HAM", "DE", "Europe/Berlin"))
+        pool = send(
+            "work/allotments/0/new",
+            agreement(origin["id"], dest["id"], str(start), str(end), total=1),
+        )
+        quota = send(
+            pool["link"][1:] + "/allocate",
+            dict(customer=customer["id"], reserved=1, ceiling=1, evidence="Contract"),
+        )
+        base = quota["link"][1:]
+        send(base + "/tariff", price(str(start), str(end)))
+        send(base + "/review", dict(decision="approve", evidence="Release"), 2, True)
+        tariff = quota["id"]
+        from ops.contracts.models import Quota
+
+        rate = Quota.objects.get(pk=tariff).tariffs.get().rate
+        commands = []
+        routes = {}
+        for user in (self.owner, self.peer):
+            proposal = send(
+                "quotes",
+                dict(
+                    customer=customer["id"],
+                    rate=rate.pk,
+                    quantity=1,
+                    origin="CNSHA",
+                    destination="DEHAM",
+                    equipment="LCL",
+                    carrier="Vessel",
+                    currency="USD",
+                    buy=85,
+                    sell=99,
+                    valid_until=str(end),
+                    ready_on=str(start + timedelta(days=1)),
+                ),
+            )
+            path = f"quotes/{proposal['id']}"
+            send(path + "/review", {"decision": "approved"})
+            routes[user.pk] = path + "/accept"
+            commands.append((user, dict(evidence="Customer accepted"), None))
+        results = self.race(lambda u: routes[u.pk], commands, 2)
+        self.assertEqual(sorted(s for s, _ in results), [201, 400], results)
+        self.assertEqual(Draw.objects.get().quantity, 1)
+        self.assertEqual(Quote.objects.filter(state="approved").count(), 1)
+        self.assertEqual(Shipment.objects.count(), 1)
+        self.assertEqual(Charge.objects.count(), 2)

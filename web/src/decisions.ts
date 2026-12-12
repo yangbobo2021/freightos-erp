@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import type { Row, Lang, RatedWeight } from "./types"
+import type { Row, Lang, RatedWeight, QuotaBasis } from "./types"
 import type { Vocabulary } from "./movement"
 export type Strategy = "balanced" | "speed" | "cost" | "reliability"
 export type Performance = {
@@ -11,6 +11,8 @@ export type Performance = {
 export type Offer = {
   key: string
   rate_id: number
+  contract?: QuotaBasis
+  services?: { item: string; buy: string; sell: string; units: string }[]
   number: string
   version: number
   carrier: string
@@ -176,6 +178,10 @@ export const blocks: Vocabulary = {
   narrow: [
     "可选费率超过 500 条，请先整理适用费率。",
     "More than 500 rates matched. Review the applicable rates.",
+  ],
+  capacity: [
+    "可选方案受合同日期、剩余配额或交付期限限制。",
+    "No available offer fits the service window, remaining capacity and deadline.",
   ],
   rates: ["没有找到在计划日期可用的匹配运价。", "No matching offer valid through the planning date."],
   deadline: ["现有方案均不能满足到达期限。", "No offer meets the arrival deadline."],
