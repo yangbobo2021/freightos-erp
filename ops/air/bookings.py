@@ -1,0 +1,377 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+from django.utils import timezone
+
+from ..access import revise
+from ..boards.base import (
+    Board,
+    command,
+    external,
+    group,
+    label,
+    link,
+    note,
+    page,
+    register,
+    stamp,
+    state,
+    table,
+)
+from ..boards.forms import proof
+from ..models import Task
+from .common import BOOKING, PLANNING, SEGMENT, Amount, clock, complete, demand, lane
+from .models import AirBooking, Hop
+from .planner import (
+    ROUTE,
+    SCHEDULE,
+    SEARCH,
+    active_hops,
+    chosen,
+    feasible,
+    log_event,
+    plan,
+    start_of,
+    touch,
+)
+
+EVENTS = {
+    "change": "班期变更|Schedule change",
+    "accept": "承运确认|Confirmed",
+    "decline": "承运拒绝|Rejected",
+    "cancel": "取消|Cancelled",
+    "replace": "改配|Rebooked",
+    "check": "衔接核对|Connection checked",
+    "unpack": "撤回配载|Packing reversed",
+    "incident": "异常|Incident",
+    "short": "短装|Short shipped",
+}
+
+
+def next_hop(order):
+    return next((h for h in active_hops(order) if h.state != "completed"), None)
+
+
+def upcoming(order):
+    return order.state in ("requested", "confirmed", "travelling")
+
+
+def uncommitted(order):
+    return order.state in ("requested", "confirmed")
+
+
+def replaceable(order):
+    return upcoming(order) and any(not h.depart for h in active_hops(order))
+
+
+def ensure_unpacked(hops):
+    for hop in hops:
+        demand(
+            not hop.accepted and not hop.packing.filter(active=True).exists(),
+            "请先核对实物并撤回原配载。",
+        )
+
+
+def finish_reviews(req, order, reason):
+    for t in Task.objects.filter(
+        workspace=req.workspace, source__startswith=f"flight-{order.pk}-", completed_at=None
+    ):
+        complete(req, t, reason)
+
+
+def release_capacity(req, order, reason, status, action):
+    current = active_hops(order)
+    ensure_unpacked(current)
+    for hop in current:
+        revise(hop, active=False, retired=reason)
+    touch([h.flight for h in current])
+    log_event(req, order, action, reason, reason=reason, state=status, review=False)
+    finish_reviews(req, order, reason)
+    revise(order.file)
+
+
+def check_remaining(order, chain, minutes):
+    origin, at, done = start_of(order)
+    demand(len(done) + len(chain) <= 4, "本次订舱最多包含四段。")
+    demand(
+        not {h.flight.origin for h in done}.intersection(f.destination for f in chain),
+        "不可重复经过已飞起点。",
+    )
+    feasible(
+        chain, origin, order.file.consol.destination, Amount.of(order), minutes, True, order.pk, at
+    )
+    return done
+
+
+class BookingBoard(Board):
+    module = "air"
+    slug = "air-bookings"
+    title = "订舱与交接|Bookings & handling"
+    noun = "空运订舱|Air booking"
+    subtitle = "承运回复、航段、配载和交接记录|Commitments, sectors, build-up and custody"
+    model = AirBooking
+    write = PLANNING
+    select = ("file__consol", "file__waybill", "owner__user")
+    prefetch = ("hops__flight",)
+    search = (
+        "number",
+        "file__number",
+        "file__waybill__code",
+        "loads__house__label",
+        "request_ref",
+        "confirmation",
+        "hops__flight__code",
+    )
+    filters = {
+        "file": "file_id",
+        "shipment": "loads__house__shipment_id",
+        "flight": "hops__flight_id",
+    }
+    states = BOOKING
+    columns = (
+        "订舱|Booking",
+        "主运单|MAWB",
+        "承运航班|Flights",
+        "件重体积|Freight",
+        "进度|State",
+        "交接|Handling",
+    )
+
+    def row(self, r):
+        h = next_hop(r)
+        return [
+            link(r, self.slug, hint=r.request_ref),
+            link(r.file, "air-files", hint=r.file.waybill.code),
+            " → ".join(h.flight.code for h in active_hops(r)),
+            Amount.of(r).show(),
+            state(r.state, BOOKING),
+            label("变更待核|Review", "review")
+            if r.review
+            else state(h.state, SEGMENT)
+            if h
+            else "",
+        ]
+
+    def overview(self, query):
+        return page(
+            metrics=[
+                ("等回复|Pending", query.filter(state="requested").count()),
+                ("需核对|Changed", query.filter(review=True).count()),
+                ("待出发|Confirmed", query.filter(state="confirmed").count()),
+                ("运输中|Moving", query.filter(state="travelling").count()),
+            ]
+        )
+
+    def display(self, r):
+        segments = active_hops(r)
+        upcoming_hop = next_hop(r)
+        historical = [h for h in r.hops.all() if not h.active]
+        loads = r.loads.select_related("house__shipment")
+        notes = []
+        if r.review:
+            notes.append(
+                note(
+                    "航班发生变更，请核对原衔接或重新安排剩余航段。|Schedule changed. Confirm the existing connection or replan remaining sectors.",
+                    "warning",
+                )
+            )
+        if r.state == "requested":
+            notes.append(
+                note(
+                    "已在公司内部预占，等待承运方回复。|Held internally, pending carrier response."
+                )
+            )
+        incident = r.hops.filter(incidents__state="open").exists()
+        if incident:
+            notes.append(note("有待处理的货物差异。|Pending freight discrepancies.", "warning"))
+        return page(
+            group(
+                "订舱记录|Booking",
+                [
+                    ("档案|Air file", link(r.file, "air-files")),
+                    ("主运单|MAWB", r.file.waybill.code),
+                    ("申请凭据|Request", r.request_ref),
+                    ("承运人回执|Response", r.confirmation),
+                    ("负责同事|Owner", r.owner.user.username),
+                    ("最短衔接分钟|Minimum transfer", r.min_transfer),
+                    ("终止原因|Reason", r.reason),
+                ],
+            ),
+            table(
+                "承运航段|Itinerary",
+                [
+                    "航段|Leg",
+                    "航班|Flight",
+                    "机场|Route",
+                    "计划起飞|Scheduled departure",
+                    "计划到达|Scheduled arrival",
+                    "进度|Stage",
+                    "收运|Acceptance",
+                    "实际起飞|Lift",
+                    "实际到达|Arrival",
+                ],
+                [
+                    [
+                        h.sequence,
+                        link(h.flight, "flights", "code", h.flight.carrier),
+                        lane(h.flight.origin, h.flight.destination),
+                        clock(h.flight.depart, h.flight.origin),
+                        clock(h.flight.arrive, h.flight.destination),
+                        state(h.state, SEGMENT),
+                        stamp(h.accepted),
+                        stamp(h.depart),
+                        stamp(h.arrive),
+                    ]
+                    for h in segments
+                ],
+            ),
+            table(
+                "分单配额|Allocation",
+                [
+                    "运单|Waybill",
+                    "单票|Shipment",
+                    "件数|Pieces",
+                    "毛重 kg|Gross kg",
+                    "体积 m³|Cube",
+                    "委托复核|Review",
+                ],
+                [
+                    [
+                        p.house.label,
+                        external(p.house.shipment, "shipments"),
+                        p.pieces,
+                        str(p.weight),
+                        str(p.volume),
+                        stamp(p.house.reviewed_at),
+                    ]
+                    for p in loads
+                ],
+            ),
+            *self.handling(r, segments),
+            table(
+                "已替换航段|Superseded",
+                ["序号|Leg", "航班|Flight", "变更依据|Evidence"],
+                [[h.sequence, link(h.flight, "flights", "code"), h.retired] for h in historical],
+            )
+            if historical
+            else None,
+            table(
+                "处理记录|History",
+                ["日期|At", "经办|By", "动作|Action", "凭据|Evidence"],
+                [
+                    [stamp(e["at"]), e["actor"], label(EVENTS[e["event"]]), e["receipt"]]
+                    for e in r.history
+                ],
+            )
+            if r.history
+            else None,
+            notes=notes,
+            metrics=[
+                ("当前航班|Current", upcoming_hop.flight.code if upcoming_hop else "—"),
+                ("件数|Pieces", r.pieces),
+                ("毛重 kg|Gross kg", str(r.weight)),
+                ("体积 m³|Cube", str(r.volume)),
+            ],
+            extra={
+                "file": r.file_id,
+                "state": r.state,
+                "review": r.review,
+                "segments": [
+                    {"id": h.pk, "state": h.state, "flight": h.flight_id, "sequence": h.sequence}
+                    for h in segments
+                ],
+                "loads": [
+                    {"id": p.pk, "house": p.house_id, **Amount.of(p).payload()} for p in loads
+                ],
+            },
+        )
+
+    def handling(self, r, segments):
+        return []
+
+    @command(
+        "accept",
+        "承运确认|Confirm space",
+        [proof("承运人确认回执|Carrier confirmation")],
+        when=lambda r: r.state == "requested" and not r.review,
+        style="primary",
+    )
+    def confirm(self, r, d):
+        check_remaining(r, [s.flight for s in active_hops(r)], r.min_transfer)
+        log_event(
+            self.req, r, "accept", d["evidence"], state="confirmed", confirmation=d["evidence"]
+        )
+        revise(r.file)
+
+    @command(
+        "decline",
+        "记录拒舱|Carrier declined",
+        [proof("拒舱回执|Rejection notice")],
+        when=lambda r: r.state == "requested",
+        style="danger",
+    )
+    def decline(self, r, d):
+        release_capacity(self.req, r, d["evidence"], "rejected", "decline")
+
+    @command(
+        "cancel",
+        "取消舱位|Cancel booking",
+        [proof("取消依据|Cancellation reference")],
+        when=uncommitted,
+        style="danger",
+    )
+    def cancel(self, r, d):
+        release_capacity(self.req, r, d["evidence"], "cancelled", "cancel")
+
+    @command(
+        "check",
+        "确认原衔接|Keep itinerary",
+        [proof("更新后的承运人确认|Revised carrier evidence")],
+        when=lambda r: r.review and upcoming(r),
+        style="primary",
+    )
+    def check(self, r, d):
+        chain = [h.flight for h in active_hops(r) if not h.depart]
+        if chain:
+            check_remaining(r, chain, r.min_transfer)
+        log_event(self.req, r, "check", d["evidence"], review=False)
+        finish_reviews(self.req, r, d["evidence"])
+
+    @command(
+        "replan",
+        "重新选路|Replan",
+        [*SEARCH, *SCHEDULE],
+        when=replaceable,
+        preview=True,
+        style="ai",
+    )
+    def replan(self, r, d):
+        return plan(self.ws, r.file, d, r)
+
+    @command(
+        "replace",
+        "改配后续航段|Rebook remaining sectors",
+        [*ROUTE, *SCHEDULE, proof("改订回执|Carrier change reference")],
+        when=replaceable,
+        help="保留已飞段。需要原申请或承运方变更依据，原候选仓位一并释放。|Flown sectors are retained. Release prior space only with documented authority.",
+    )
+    def replace(self, r, d):
+        chain = chosen(d, r.pk)
+        done = check_remaining(r, chain, d["min_transfer"])
+        if not d["recorded"]:
+            demand(all(f.cutoff > timezone.now() for f in chain), "有班次已超过截止时间。")
+        old = [h for h in active_hops(r) if not h.depart]
+        ensure_unpacked(old)
+        for h in old:
+            revise(h, active=False, retired=d["evidence"])
+        for i, flight in enumerate(chain, len(done) + 1):
+            self.add(Hop, flight=flight, booking=r, sequence=i)
+        touch([*[h.flight for h in old], *chain])
+        log_event(
+            self.req, r, "replace", d["evidence"], review=False, min_transfer=d["min_transfer"]
+        )
+        finish_reviews(self.req, r, d["evidence"])
+        revise(r.file)
+
+
+@register
+class Bookings(BookingBoard):
+    pass

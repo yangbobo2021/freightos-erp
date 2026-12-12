@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+from django.apps import AppConfig
+
+
+class OpsConfig(AppConfig):
+    name = "ops"
+
+    def import_models(self):
+        super().import_models()
+        from .air import models as air_models  # noqa: F401

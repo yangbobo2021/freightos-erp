@@ -4,6 +4,7 @@ from rest_framework.routers import SimpleRouter
 
 from .airports import Airports
 from .assistant import Assistant
+from .boards.views import urlpatterns as board_urls
 from .commercial import Customers, Quotes, Rates
 from .decisions.views import Briefs, ReadInstruction, Studio
 from .documents import Documents, Inbound
@@ -35,21 +36,25 @@ router.register("quotes", Quotes)
 router.register("documents", Documents)
 router.register("inbox", Inbound)
 router.register("audit", History)
-urlpatterns = router.urls + [
-    path("studio/", Studio.as_view()),
-    path("studio/read/", ReadInstruction.as_view()),
-    path("airports/", Airports.as_view()),
-    path("offices/", Offices.as_view()),
-    path("geography/", Geography.as_view()),
-    path("schedule/", Schedule.as_view()),
-    path("schedule/preview/", SchedulePreview.as_view()),
-    path("imports/", Imports.as_view()),
-    path("imports/preview/", SheetPreview.as_view()),
-    path("aging/", Aging.as_view()),
-    path("overview/", Overview.as_view()),
-    path("decisions/", Decisions.as_view()),
-    path("ports/", Ports.as_view()),
-    path("search/", Search.as_view()),
-    path("analytics/", Analytics.as_view()),
-    path("assist/", Assistant.as_view()),
-]
+urlpatterns = (
+    router.urls
+    + board_urls
+    + [
+        path("studio/", Studio.as_view()),
+        path("studio/read/", ReadInstruction.as_view()),
+        path("airports/", Airports.as_view()),
+        path("offices/", Offices.as_view()),
+        path("geography/", Geography.as_view()),
+        path("schedule/", Schedule.as_view()),
+        path("schedule/preview/", SchedulePreview.as_view()),
+        path("imports/", Imports.as_view()),
+        path("imports/preview/", SheetPreview.as_view()),
+        path("aging/", Aging.as_view()),
+        path("overview/", Overview.as_view()),
+        path("decisions/", Decisions.as_view()),
+        path("ports/", Ports.as_view()),
+        path("search/", Search.as_view()),
+        path("analytics/", Analytics.as_view()),
+        path("assist/", Assistant.as_view()),
+    ]
+)

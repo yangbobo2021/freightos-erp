@@ -41,3 +41,4 @@ meta.md       规约的规约
 | [coverage.md](packages/coverage.md) | 能力清单与证据 |
 | [decisions.md](packages/decisions.md) | 智能作业与反馈 |
 | [aviation.md](packages/aviation.md) | 空运作业 |
+| [boards.md](packages/boards.md) | 专业业务与授权动作 |

@@ -67,7 +67,11 @@ def verify_legs(job):
 
 
 def editable(job, cargo):
+    from .air.guards import linked
+
     ensure_open(job)
+    if linked(job):
+        raise ValidationError("航空档案已核对，请在航空作业中管理配载和各段。")
     if cargo:
         if job.stage not in (Stage.DRAFT, Stage.BOOKED):
             raise ValidationError("货物资料已锁定。")

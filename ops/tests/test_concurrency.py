@@ -49,7 +49,9 @@ class ConcurrentOperations(TransactionTestCase):
             user, data, key = command
             try:
                 barrier.wait()
-                result = self.post(user, path, data, version=version, key=key)
+                result = self.post(
+                    user, path(user) if callable(path) else path, data, version=version, key=key
+                )
                 return result.status_code, result.json()
             finally:
                 connections.close_all()
@@ -117,3 +119,94 @@ class ConcurrentOperations(TransactionTestCase):
         self.assertEqual(Remittance.objects.count(), 1)
         self.assertEqual(Payment.objects.count(), 1)
         self.assertEqual(Payment.objects.get().amount, charge.amount)
+
+    def test_last_flight_space_between_two_airfiles(self):
+        from ops.air.guards import waybill_code
+        from ops.air.models import AirBooking, Hop, House
+
+        now = timezone.now()
+
+        def when(n):
+            return (now + timedelta(hours=n)).isoformat()
+
+        def create(path, data):
+            response = self.post(self.owner, path, data)
+            self.assertEqual(response.status_code, 201, response.data)
+            return response.json()
+
+        customer = create("customers", {"name": "Events"})
+        lane = {"origin": "CNPVG", "destination": "DEFRA"}
+        capacity = {"pieces": 5, "weight": "50", "volume": "0.3"}
+        flight = create(
+            "work/flights/0/new",
+            dict(
+                lane,
+                **capacity,
+                code="PN101",
+                carrier="Pine Air",
+                depart=when(10),
+                arrive=when(18),
+                cutoff=when(4),
+                aircraft="A330",
+                reference="A",
+            ),
+        )
+        paths = {}
+        commands = []
+        for i, user in enumerate([self.owner, self.peer]):
+            c = create(
+                "consols",
+                dict(
+                    lane,
+                    mode="air",
+                    carrier="Pine Air",
+                    voyage="PN101",
+                    vessel="A330",
+                    mbl=waybill_code("953", 10 + i),
+                    etd=when(10)[:10],
+                    eta=when(18)[:10],
+                ),
+            )
+            create(
+                "shipments",
+                dict(
+                    lane,
+                    mode="air",
+                    customer=customer["id"],
+                    consol=c["id"],
+                    direct=True,
+                    equipment="LOOSE",
+                    quantity=1,
+                    packages=5,
+                    weight="50",
+                    volume="0.3",
+                    goods="Books",
+                ),
+            )
+            file = create(
+                "work/air-files/0/new",
+                dict(
+                    capacity,
+                    consol=c["id"],
+                    prealert=f"P{i}",
+                    origin_agent="A",
+                    destination_agent="B",
+                ),
+            )
+            house = House.objects.get(file_id=file["id"])
+            paths[user.pk] = f"work/air-files/{file['id']}/request"
+            commands.append(
+                (
+                    user,
+                    dict(
+                        request_ref=f"R{i}",
+                        allocations=[{"house": house.pk, **capacity}],
+                        flights=[{"flight": flight["id"]}],
+                    ),
+                    None,
+                )
+            )
+        results = self.race(lambda who: paths[who.pk], commands)
+        self.assertEqual(sorted(code for code, _ in results), [200, 400], results)
+        self.assertEqual(AirBooking.objects.count(), 1)
+        self.assertEqual(Hop.objects.count(), 1)

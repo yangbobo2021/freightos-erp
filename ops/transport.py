@@ -6,6 +6,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 
 from .access import DESK, LEADS, OPERATIONS, record_event, require, revise
+from .air.guards import protect_master, protect_milestone, protect_shipment
 from .checks import discrepancies
 from .finance import summarize
 from .followups import followups
@@ -34,6 +35,7 @@ class ConsolSerializer(RecordSerializer):
 
     def validate(self, attrs):
         super().validate(attrs)
+        protect_master(self, attrs)
         etd = self.value(attrs, "etd")
         cutoff = self.value(attrs, "cutoff")
         if self.value(attrs, "eta") < etd or (cutoff and cutoff > etd):
@@ -154,6 +156,7 @@ class ShipmentSerializer(RecordSerializer):
 
     def validate(self, attrs):
         super().validate(attrs)
+        protect_shipment(self, attrs)
         previous = self.instance
         if previous:
             ensure_open(previous)
@@ -237,8 +240,9 @@ class ShipmentDetail(ShipmentSerializer):
         return sum(not doc.archived_reason for doc in obj.documents.all())
 
 
-def validate_step(job, target):
+def validate_step(job, target, day=None):
     ensure_open(job)
+    protect_milestone(job, target, day)
     if target == Stage.CANCELLED:
         if (
             job.stage not in (Stage.DRAFT, Stage.BOOKED)
@@ -379,7 +383,7 @@ class Shipments(EditRecords):
             require(request, OPERATIONS)
         day = serializers.DateField().run_validation(request.data.get("occurred_on"))
         evidence = text_input(request, "evidence", 300)
-        validate_step(job, target)
+        validate_step(job, target, day)
         if day > timezone.localdate() or any(m.occurred_on > day for m in job.milestones.all()):
             raise ValidationError("节点日期应不早于上一节点且不晚于今天。")
         if target == Stage.ARRIVED and any(
