@@ -15,6 +15,7 @@ import {
   RefreshCw,
   Search,
   Ship,
+  ShoppingCart,
   Sparkles,
   Truck,
   Users,
@@ -33,6 +34,7 @@ import "./work.css"
 
 const symbols: Record<string, LucideIcon> = {
   air: Plane,
+  supply: ShoppingCart,
   ocean: Ship,
   land: Truck,
   stock: Warehouse,

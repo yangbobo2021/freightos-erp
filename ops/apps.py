@@ -8,3 +8,4 @@ class OpsConfig(AppConfig):
     def import_models(self):
         super().import_models()
         from .air import models as air_models  # noqa: F401
+        from .supply import models as supply_models  # noqa: F401

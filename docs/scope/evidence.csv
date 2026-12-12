@@ -53,6 +53,18 @@ F045,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_dupli
 F045,ops/tests/test_movement.py::MovementTests.test_attachments_integrity_and_handoffs
 F055,ops/tests/test_air.py::AirTests.test_master_reconciliation_and_protected_originals
 F086,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
+F094,ops/tests/test_supply.py::SupplyTests.test_channel_sale_and_incremental_factory_handovers
+F094,ops/tests/test_supply.py::SupplyTests.test_qualify_products_order_changes_and_two_responses
+F094,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment
+F095,ops/tests/test_supply.py::SupplyTests.test_actual_shortfall_and_delivery_gate
+F095,ops/tests/test_supply.py::SupplyTests.test_combine_ready_lines_catch_changed_proposal_then_split
+F095,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment
+F096,ops/tests/test_supply.py::SupplyTests.test_actual_shortfall_and_delivery_gate
+F096,ops/tests/test_supply.py::SupplyTests.test_combine_ready_lines_catch_changed_proposal_then_split
+F096,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment
+F097,ops/tests/test_supply.py::SupplyTests.test_actual_shortfall_and_delivery_gate
+F097,ops/tests/test_supply.py::SupplyTests.test_backfilled_loads_reconcile_every_handover_and_new_deadline
+F097,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment
 F100,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 F103,ops/tests/test_ledger.py::LedgerTests.test_due_bands_are_disjoint_and_use_the_open_amount
 F104,ops/tests/test_ledger.py::LedgerTests.test_batch_requires_same_scope_and_total
@@ -75,6 +87,15 @@ F129,ops/tests/test_schedule.py::ScheduleTests.test_preview_effect_confirm_repla
 F130,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_and_conversion
 F130,ops/tests/test_pricing.py::PricingTests.test_approval_snapshot_duplicate_requests_and_conversion
 F135,ops/tests/test_handling.py::GroundTests.test_credentials_for_shipper_carrier_and_acceptance
+F161,ops/tests/test_supply.py::SupplyTests.test_qualify_products_order_changes_and_two_responses
+F161,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment
+F164,ops/tests/test_supply.py::SupplyTests.test_channel_sale_and_incremental_factory_handovers
+F171,ops/tests/test_supply.py::SupplyTests.test_backfilled_loads_reconcile_every_handover_and_new_deadline
+F171,ops/tests/test_supply.py::SupplyTests.test_channel_sale_and_incremental_factory_handovers
+F171,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment
+F172,ops/tests/test_supply.py::SupplyTests.test_backfilled_loads_reconcile_every_handover_and_new_deadline
+F172,ops/tests/test_supply.py::SupplyTests.test_qualify_products_order_changes_and_two_responses
+F176,ops/tests/test_supply.py::SupplyTests.test_actual_shortfall_and_delivery_gate
 F204,web/tests/export.spec.ts::admit a read-only colleague and deactivate their membership
 K001,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 K001,ops/tests/test_offices.py::OfficeTests.test_currency_lock_and_role_separation

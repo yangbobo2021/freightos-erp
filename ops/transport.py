@@ -21,6 +21,7 @@ from .freight import (
 from .models import Consol, Container, Document, Milestone, Role, Shipment, Stage
 from .movement import CONTAINERS, LANE_FIELDS, Direction, itinerary, next_step, reached
 from .records import EditRecords, RecordSerializer, ensure_open, text_input
+from .supply.dispatch import guard_job, guard_step, on_milestone
 from .workflow import trigger
 
 FINAL = (Stage.CLOSED, Stage.CANCELLED)
@@ -157,6 +158,7 @@ class ShipmentSerializer(RecordSerializer):
     def validate(self, attrs):
         super().validate(attrs)
         protect_shipment(self, attrs)
+        guard_job(self.instance, attrs)
         previous = self.instance
         if previous:
             ensure_open(previous)
@@ -243,6 +245,7 @@ class ShipmentDetail(ShipmentSerializer):
 def validate_step(job, target, day=None):
     ensure_open(job)
     protect_milestone(job, target, day)
+    guard_step(job, target, day)
     if target == Stage.CANCELLED:
         if (
             job.stage not in (Stage.DRAFT, Stage.BOOKED)
@@ -401,6 +404,7 @@ class Shipments(EditRecords):
             occurred_on=day,
         )
         revise(job, stage=target)
+        on_milestone(request, job, target, evidence)
         trigger(request, job, day)
         record_event(request, job, "advance", stage=target, evidence=evidence, date=day)
         return self.saved(job)

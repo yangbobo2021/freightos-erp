@@ -288,6 +288,7 @@ class AirFiles(Board):
                 "直单须独占主单，拼单需逐票提供唯一的分单号。",
             )
             labels.add(j.hbl)
+            demand(not j.order_batches.filter(state="reserved").exists(), "请先核对订单发运实装。")
             verify_cargo(j)
             total += Amount(j.packages, j.weight, j.volume)
         demand(Amount.of(d) == total, f"主单与单票汇总不一致。单票合计为 {total.show()}。")

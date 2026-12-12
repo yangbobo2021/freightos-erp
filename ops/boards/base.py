@@ -231,6 +231,8 @@ class Board:
                 if field.endswith("_id") or field in ("pk", "id"):
                     v = serializers.IntegerField(min_value=1, max_value=2**63 - 1).run_validation(v)
                 results = results.filter(**{field: v})
+                if "__" in field:
+                    results = results.distinct()
         if self.states and params.get("state"):
             results = results.filter(
                 state=serializers.ChoiceField(choices=list(self.states)).run_validation(

@@ -70,6 +70,8 @@ def editable(job, cargo):
     from .air.guards import linked
 
     ensure_open(job)
+    if cargo and job.order_batches.exclude(state="void").exists():
+        raise ValidationError("请从订单批次核对实装货物。")
     if linked(job):
         raise ValidationError("航空档案已核对，请在航空作业中管理配载和各段。")
     if cargo:
