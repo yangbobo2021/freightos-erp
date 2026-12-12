@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { commercial } from "./labels"
 import { Link, useSearchParams } from "react-router-dom"
 import {
   ArrowRight,
@@ -179,6 +180,7 @@ function Sailing({ job, canEdit }: { job: Job; canEdit: boolean }) {
   )
 }
 function History({ job }: { job: Job }) {
+  const { workspace } = useApp()
   const { t } = useLang()
   return (
     <Card
@@ -207,7 +209,7 @@ function History({ job }: { job: Job }) {
             {t("建立单票", "Created")}
             <small>{timestamp(job.created_at)}</small>
           </h3>
-          {job.quote && (
+          {commercial.includes(workspace.role) && job.quote && (
             <See kind="quotes" id={job.quote}>
               {t("原始报价", "Source quote")}
             </See>
@@ -249,7 +251,7 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
     ["overview", t("业务概览", "Overview")],
     ["containers", t("货柜", "Containers") + " · " + job.boxes.length + "/" + job.quantity],
     ["documents", t("单证", "Documents") + " · " + job.documents_count],
-    ["charges", t("费用", "Charges")],
+    ...(commercial.includes(role) ? [["charges", t("费用", "Charges")]] : []),
     ["tasks", t("待办", "Tasks") + " · " + job.pending_tasks],
   ]
   const current = tabs.some(([key]) => params.get("tab") === key) ? params.get("tab") : "overview"
@@ -341,7 +343,9 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
                     <DetailList
                       items={[
                         [t("负责人", "Owner"), owner],
-                        [t("来源报价", "Source"), <See kind="quotes" id={job.quote} />],
+                        commercial.includes(role)
+                          ? [t("来源报价", "Source"), <See kind="quotes" id={job.quote} />]
+                          : [t("业务编号", "Shipment"), job.number],
                       ]}
                     />
                     <ObjectDetails

@@ -14,7 +14,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from . import vision
-from .access import DESK, STAFF, Scoped, positive_id, record_event, require, scoped
+from .access import COMMERCIAL, DESK, STAFF, Scoped, positive_id, record_event, require, scoped
 from .advice import RATE_INTENT, compare
 from .checks import FIELDS
 from .extraction import MAIL_KEYS, normalize_fields
@@ -125,8 +125,8 @@ def workspace_job(workspace, **where):
     return get_object_or_404(shipment_evidence(query), **where)
 
 
-def job_context(job):
-    info = ShipmentDetail(job).data
+def job_context(job, request):
+    info = ShipmentDetail(job, context={"request": request}).data
     info["tasks"] = [
         {"number": t.number, "title": t.title, "due_on": t.due_on}
         for t in job.tasks.all()
@@ -272,7 +272,7 @@ class Assistant(Scoped, APIView):
         if purpose == "followup":
             require(request, STAFF)
             job = workspace_job(request.workspace, pk=positive_id(request.data.get("shipment")))
-            item = resolve(job, request.data.get("followup"))
+            item = resolve(job, request.data.get("followup"), request.commercial)
             language = "English" if request.data.get("lang") == "en" else "简体中文"
             fields = {"title": item["title"][language == "English"], "notes": item["notes"]}
             if remote:
@@ -348,7 +348,7 @@ class Assistant(Scoped, APIView):
                 target = workspace_job(workspace, number=codes.pop())
             else:
                 target = workspace_job(workspace, pk=positive_id(request.data["shipment"]))
-            info = job_context(target)
+            info = job_context(target, request)
             actions = info.pop("followups", [])
             links.append({"kind": "shipments", "id": target.pk, "number": target.number})
             answer = job_answer(info, question, en)
@@ -356,11 +356,16 @@ class Assistant(Scoped, APIView):
                 info = notice_facts(info)
                 instructions += " Draft only the customer-facing transport update. Use no facts besides the supplied shipment record. Do not include financial or internal information."
         elif RATE_INTENT.search(question):
+            require(request, COMMERCIAL)
             answer, offers, links = compare(workspace, question, en)
             info = {"comparison": answer, "offers": offers}
             instructions += " Report the supplied lane comparison only, separated by currency. Never combine amounts or invent capacity. If incomplete request the missing lane or box type."
         else:
-            info = overview(workspace)
+            if re.search(
+                "利润|费用|毛利|财务|营收|成本|应收|应付|margin|profit|revenue", question, re.I
+            ):
+                require(request, COMMERCIAL)
+            info = overview(workspace, request.commercial)
             answer = workspace_answer(info, question, en)
             links = info["alerts"]
         if remote:

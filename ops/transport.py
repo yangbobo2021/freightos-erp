@@ -173,7 +173,11 @@ class ShipmentDetail(ShipmentSerializer):
     followups = serializers.SerializerMethodField()
 
     def get_followups(self, obj):
-        return followups(obj)
+        return [
+            item
+            for item in followups(obj)
+            if self.context["request"].commercial or item["tab"] != "charges"
+        ]
 
     milestones = MilestoneSerializer(many=True, read_only=True)
     discrepancies = serializers.SerializerMethodField()
@@ -185,7 +189,7 @@ class ShipmentDetail(ShipmentSerializer):
         return discrepancies(obj)
 
     def get_totals(self, obj):
-        return summarize(obj.charges.all())
+        return summarize(obj.charges.all()) if self.context["request"].commercial else {}
 
     def get_pending_tasks(self, obj):
         return sum(not task.completed_at for task in obj.tasks.all())

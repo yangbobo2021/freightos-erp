@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { commercial } from "./labels"
 import { startTransition, useState, useCallback, useEffect } from "react"
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom"
 import {
@@ -58,7 +59,12 @@ import { Aging, Remittances, RemittanceView } from "./ledger"
 import "./workspace.css"
 
 type Navigation = [string, LucideIcon, string, number?]
-function navigation(t: T, info: Overview | undefined, audit: boolean): [string, Navigation[]][] {
+function navigation(
+  t: T,
+  info: Overview | undefined,
+  audit: boolean,
+  billing: boolean,
+): [string, Navigation[]][] {
   const entry = (kind: Kind, icon: LucideIcon, count?: number): Navigation => [
     "/" + kind,
     icon,
@@ -85,13 +91,17 @@ function navigation(t: T, info: Overview | undefined, audit: boolean): [string, 
       ],
     ],
     [
-      t("销售与财务", "Commercial"),
+      billing ? t("销售与财务", "Commercial") : t("客户资料", "Customers"),
       [
         entry("customers", Users),
-        entry("rates", BookOpenCheck),
-        entry("quotes", FileSpreadsheet),
-        entry("charges", ReceiptText),
-        ["/analytics", ChartNoAxesCombined, t("经营分析", "Analytics")],
+        ...(billing
+          ? ([
+              entry("rates", BookOpenCheck),
+              entry("quotes", FileSpreadsheet),
+              entry("charges", ReceiptText),
+              ["/analytics", ChartNoAxesCombined, t("经营分析", "Analytics")],
+            ] as Navigation[])
+          : []),
       ],
     ],
     [
@@ -175,7 +185,13 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const user = session.user!
-  const groups = navigation(t, info.data, leads.includes(workspace.role))
+  const billing = commercial.includes(workspace.role)
+  const groups = navigation(t, info.data, leads.includes(workspace.role), billing)
+  const accessible = (Object.keys(labels) as Kind[]).filter(
+    (kind) =>
+      (kind !== "audit" || leads.includes(workspace.role)) &&
+      (billing || !["rates", "quotes", "charges"].includes(kind)),
+  )
   const section = /^\/(aging|remittances)/.test(pathname) ? "charges" : pathname.split("/")[1]
   const current = groups.flatMap((g) => g[1]).find(([path]) => path === "/" + section)
   const title = current?.[2] || t("空间设置", "Settings")
@@ -409,15 +425,19 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
               <Route path="/" element={<Dashboard />} />
               <Route path="/decisions" element={<Decisions />} />
               <Route path="/map" element={<NetworkPage />} />
-              <Route path="/analytics" element={<Analytics />} />
-              <Route path="/aging" element={<Aging />} />
-              <Route path="/remittances" element={<Remittances />} />
-              <Route path="/remittances/:id" element={<RemittanceView />} />
+              {billing && (
+                <>
+                  <Route path="/analytics" element={<Analytics />} />
+                  <Route path="/aging" element={<Aging />} />
+                  <Route path="/remittances" element={<Remittances />} />
+                  <Route path="/remittances/:id" element={<RemittanceView />} />
+                </>
+              )}
               <Route path="/settings" element={<Settings />} />
-              {(Object.keys(labels) as Kind[]).map((kind) => (
+              {accessible.map((kind) => (
                 <Route key={kind} path={"/" + kind} element={<Collection key={kind} kind={kind} />} />
               ))}
-              {(Object.keys(labels) as Kind[]).map((kind) => (
+              {accessible.map((kind) => (
                 <Route
                   key={kind}
                   path={"/" + kind + "/:id"}

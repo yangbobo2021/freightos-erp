@@ -234,3 +234,54 @@ class InsightsTests(BusinessCase):
         self.call("post", "assist", {"question": first.number + "和" + second.number}, 400)
         self.use(self.owner, self.remote)
         self.call("post", "assist", {"question": "询问" + second.number + "的进度"}, 404)
+
+    def test_operations_and_viewer_do_not_receive_structured_commercial_data(self):
+        from ops.models import Charge, Quote
+
+        job = Shipment.objects.first()
+        quote = Quote.objects.first()
+        charge = Charge.objects.first()
+        actor = self.owner
+        for role in ("sales", "finance"):
+            self.use(self.member(role), self.workspace)
+            self.assertTrue(self.call("get", "overview")["totals"])
+            self.assertTrue(self.call("get", "charges")["count"])
+            self.assertTrue(self.call("get", f"shipments/{job.pk}")["totals"])
+        for role in ("ops", "viewer"):
+            self.use(self.member(role), self.workspace)
+            for endpoint in (
+                "rates",
+                "quotes",
+                f"quotes/{quote.pk}",
+                "charges",
+                f"charges/{charge.pk}",
+                "aging",
+                "remittances",
+                "analytics",
+            ):
+                self.call("get", endpoint, status=403)
+            self.call("get", "audit", {"resource": "charge", "target": charge.pk}, 403)
+            result = self.call("get", "overview")
+            self.assertEqual(result["totals"], {})
+            self.assertEqual(result["previous"], {})
+            shipment = self.call("get", f"shipments/{job.pk}")
+            self.assertEqual(shipment["totals"], {})
+            self.assertFalse([f for f in shipment["followups"] if f["tab"] == "charges"])
+            self.assertNotIn(
+                "毛利",
+                self.call("post", "assist", {"shipment": job.pk, "question": "本票状况"})["answer"],
+            )
+            self.call("post", "assist", {"question": "本月毛利"}, 403)
+            self.call("post", "assist", {"question": "上海到汉堡2x40HQ运价"}, 403)
+            queue = self.call("get", "decisions")
+            self.assertFalse(any(d["kind"] in ("approval", "overdue") for d in queue["results"]))
+            self.assertFalse(self.call("get", "search", {"q": charge.number}))
+            self.assertFalse(
+                [
+                    r
+                    for r in self.call("get", "search", {"q": quote.number})
+                    if r["kind"] == "quotes"
+                ]
+            )
+        self.use(actor, self.workspace)
+        self.call("get", "analytics", {"start": "9999-12-31", "end": "9999-12-31"}, 400)

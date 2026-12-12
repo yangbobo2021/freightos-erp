@@ -38,6 +38,7 @@ export const roles: Record<Role, [string, string]> = {
   viewer: ["只读", "Viewer"],
 }
 export const leads: Role[] = ["admin", "manager"]
+export const commercial: Role[] = [...leads, "sales", "finance"]
 export const sales: Role[] = [...leads, "sales"]
 export const ops: Role[] = [...leads, "ops"]
 export const desk: Role[] = [...ops, "sales"]

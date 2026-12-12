@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { commercial } from "./labels"
 import { useEffect, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { Archive, Check, FileText, Paperclip, Sparkles, ArrowRight, RotateCcw } from "lucide-react"
@@ -637,7 +638,7 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
             )}
           </Card>
         </div>
-        {isMail && (
+        {isMail && commercial.includes(workspace.role) && (
           <RelatedCard
             kind="quotes"
             filters={{ enquiry: row.id }}

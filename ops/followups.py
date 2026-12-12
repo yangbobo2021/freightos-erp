@@ -189,11 +189,11 @@ def followups(job):
     )
 
 
-def resolve(job, key):
+def resolve(job, key, commercial):
     if not isinstance(key, str) or len(key) != 64:
         raise ValidationError("请从业务页面选择建议。")
     item = next((suggestion for suggestion in followups(job) if suggestion["key"] == key), None)
-    if not item:
+    if not item or (not commercial and item["tab"] == "charges"):
         raise Conflict("业务依据已变化，请刷新并核对最新建议。")
     if item["task"]:
         raise Conflict("该建议已有未完成任务，请勿重复分派。")

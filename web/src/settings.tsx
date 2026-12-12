@@ -98,8 +98,8 @@ function TeamForm({ member, close }: { member?: Member } & Close) {
             )}
             <Flag>
               {t(
-                "成员可查看本空间业务数据，包括运价和收支。仅管理员可邀请或管理成员。",
-                "Members can read workspace data, including rates and charges. Only admins can invite or manage members.",
+                "操作和只读岗位无法查看系统运价、报价和账款。邮件、原件、备注和任务对团队可见，请勿写入受限价格。",
+                "Operations and viewers cannot open pricing or billing. Mail, documents, notes and tasks remain visible to the team. Keep restricted prices out of them.",
               )}
             </Flag>
           </div>

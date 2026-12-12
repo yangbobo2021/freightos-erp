@@ -17,13 +17,17 @@ def trigger(request, job, day):
         workspace=job.workspace, active=True, stage=job.stage
     ).select_related("owner"):
         member = rule.owner or job.owner
+        try:
+            due_on = day + timedelta(days=rule.offset_days)
+        except OverflowError as error:
+            raise ValidationError("自动任务日期超出范围。") from error
         task = Task.objects.create(
             workspace=request.workspace,
             shipment=job,
             number=next_number(request.workspace, "T"),
             title=rule.title,
             owner=member if member and member.active else None,
-            due_on=day + timedelta(days=rule.offset_days),
+            due_on=due_on,
             source=f"rule-{rule.pk}",
         )
         record_event(request, task, "auto_task", shipment=job.number, rule=rule.pk)
@@ -67,7 +71,7 @@ class TaskSerializer(RecordSerializer):
         if key is not None:
             if not job or self.instance:
                 raise ValidationError("建议仅用于建立单票任务。")
-            item = resolve(job, key)
+            item = resolve(job, key, self.context["request"].commercial)
             attrs["source"] = "issue-" + item["code"]
         return attrs
 

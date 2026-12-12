@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { commercial } from "./labels"
 import { useState } from "react"
 import { useParams } from "react-router-dom"
 import { ArrowRight, Check, Plus } from "lucide-react"
@@ -63,7 +64,9 @@ function CustomerView({ row }: PanelProps<Customer>) {
           />
         </Card>
         <RelatedCard kind="shipments" filters={filter} allow={row.active} />
-        <RelatedCard kind="quotes" filters={filter} allow={false} />
+        {commercial.includes(workspace.role) && (
+          <RelatedCard kind="quotes" filters={filter} allow={false} />
+        )}
         <RelatedCard kind="inbox" filters={filter} allow={false} />
       </div>
     </>

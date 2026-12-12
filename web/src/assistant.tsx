@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { commercial } from "./labels"
 import { useState, useEffect, useRef } from "react"
 import { Link } from "react-router-dom"
 import { ArrowUp, ArrowUpRight, Ship, Sparkles, ShieldCheck } from "lucide-react"
@@ -122,8 +123,12 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
       ]
     : [
         t("今天优先处理什么？", "What needs attention today?"),
-        t("本月的预计毛利是多少？", "Margin this month by currency"),
-        t("上海到汉堡 2 × 40HQ 运价对比", "Compare rates Shanghai to Hamburg 2 × 40HQ"),
+        ...(commercial.includes(ws.role)
+          ? [
+              t("本月的预计毛利是多少？", "Margin this month by currency"),
+              t("上海到汉堡 2 × 40HQ 运价对比", "Compare rates Shanghai to Hamburg 2 × 40HQ"),
+            ]
+          : []),
       ]
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "end" })
@@ -201,10 +206,12 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
                       "查看计划、单证差异和待办，或根据已记录的节点起草客户邮件。",
                       "Check milestones, discrepancies and tasks, or draft a customer update.",
                     )
-                  : t(
-                      "查看异常和毛利、比较航线运价，或输入单票编号查询进度。",
-                      "Review exceptions and margins, compare freight rates or enter a shipment ID.",
-                    )}
+                  : !commercial.includes(ws.role)
+                    ? t("查看异常或输入单票编号查询进度。", "Review exceptions or enter a shipment ID.")
+                    : t(
+                        "查看异常和毛利、比较航线运价，或输入单票编号查询进度。",
+                        "Review exceptions and margins, compare freight rates or enter a shipment ID.",
+                      )}
               </p>
             </div>
           )}

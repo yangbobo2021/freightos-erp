@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { commercial } from "./labels"
 import { lazy, Suspense, useState, useEffect } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import {
@@ -168,14 +169,25 @@ export function Dashboard() {
             tone="orange"
             path="/tasks?open=true"
           />
-          <Metric
-            title={t("本月预计毛利", "Monthly margin")}
-            value={(cur === "USD" ? "$" : cur === "CNY" ? "¥" : "") + count(margin)}
-            foot={t("按本月新增费用 · ", "New charges · ") + cur}
-            Icon={Wallet}
-            tone="violet"
-            path="/analytics"
-          />
+          {commercial.includes(workspace.role) ? (
+            <Metric
+              title={t("本月预计毛利", "Monthly margin")}
+              value={(cur === "USD" ? "$" : cur === "CNY" ? "¥" : "") + count(margin)}
+              foot={t("按本月新增费用 · ", "New charges · ") + cur}
+              Icon={Wallet}
+              tone="violet"
+              path="/analytics"
+            />
+          ) : (
+            <Metric
+              title={t("待复核单证", "Pending documents")}
+              value={count(data.review)}
+              foot={t("查看单证中心", "Review documents")}
+              Icon={Files}
+              tone="violet"
+              path="/documents?state=pending"
+            />
+          )}
         </div>
         <div className="board-main">
           <section className="card network">

@@ -10,7 +10,7 @@ from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .access import LEADS, Scoped, positive_id, require
+from .access import COMMERCIAL, LEADS, Scoped, positive_id, require
 from .checks import discrepancies
 from .models import (
     Audit,
@@ -48,6 +48,11 @@ class History(ReadRecords):
 
     def get_queryset(self):
         query = super().get_queryset()
+        if not self.request.commercial and self.request.query_params.get("resource") in (
+            "charge",
+            "quote",
+        ):
+            require(self.request, COMMERCIAL)
         if self.request.member.role not in LEADS:
             if not self.request.query_params.get("target") or self.request.query_params.get(
                 "resource"
@@ -97,7 +102,7 @@ def totals(workspace, start=None, end=None):
     }
 
 
-def attention(workspace, today):
+def attention(workspace, today, commercial):
     """Surface actionable exceptions using actual evidence, not model output."""
 
     def card(kind, priority, obj, due=None, **info):
@@ -134,12 +139,18 @@ def attention(workspace, today):
         issues = discrepancies(job)
         if issues:
             yield card("mismatch", 0, job, issues=issues, customer=job.customer_name)
-    for charge in Charge.objects.filter(
-        workspace=workspace, state="invoiced", due_on__lt=today
-    ).order_by("due_on", "id"):
-        yield card(
-            "overdue", 1, charge, charge.due_on, customer=charge.party, shipment=charge.shipment_id
-        )
+    if commercial:
+        for charge in Charge.objects.filter(
+            workspace=workspace, state="invoiced", due_on__lt=today
+        ).order_by("due_on", "id"):
+            yield card(
+                "overdue",
+                1,
+                charge,
+                charge.due_on,
+                customer=charge.party,
+                shipment=charge.shipment_id,
+            )
     for job in (
         Shipment.objects.filter(workspace=workspace, stage=Stage.DEPARTED, consol__eta__lt=today)
         .select_related("consol")
@@ -156,10 +167,13 @@ def attention(workspace, today):
             title=obj.title,
             shipment=obj.shipment_id,
         )
-    for quote in Quote.objects.filter(workspace=workspace, state="draft").order_by("valid_until"):
-        yield card(
-            "approval", 2, quote, quote.valid_until, customer=quote.customer_snapshot["name"]
-        )
+    if commercial:
+        for quote in Quote.objects.filter(workspace=workspace, state="draft").order_by(
+            "valid_until"
+        ):
+            yield card(
+                "approval", 2, quote, quote.valid_until, customer=quote.customer_snapshot["name"]
+            )
     for mail in (
         Enquiry.objects.filter(workspace=workspace, state="new")
         .order_by("-id")
@@ -168,11 +182,13 @@ def attention(workspace, today):
         yield card("mail", 2, mail, title=mail.subject)
 
 
-def alerts(workspace, day):
-    return sorted(attention(workspace, day), key=lambda x: (x["priority"], x["due"] or day))
+def alerts(workspace, day, commercial):
+    return sorted(
+        attention(workspace, day, commercial), key=lambda x: (x["priority"], x["due"] or day)
+    )
 
 
-def overview(workspace):
+def overview(workspace, commercial):
     today = timezone.localdate()
     month, last = month_dates(today)
     shipments = Shipment.objects.filter(workspace=workspace)
@@ -185,7 +201,7 @@ def overview(workspace):
     )
     sailings = list(lanes)
     tasks = Task.objects.filter(workspace=workspace, completed_at=None)
-    issues = alerts(workspace, today)
+    issues = alerts(workspace, today, commercial)
     return {
         "date": today,
         "active": current.count(),
@@ -207,19 +223,19 @@ def overview(workspace):
         "alerts": issues[:6],
         "attention": len(issues),
         "urgent": sum(x["priority"] == 0 for x in issues),
-        "totals": totals(workspace, month),
-        "previous": totals(workspace, last, month),
+        "totals": totals(workspace, month) if commercial else {},
+        "previous": totals(workspace, last, month) if commercial else {},
     }
 
 
 class Overview(Scoped, APIView):
     def get(self, request):
-        return Response(overview(request.workspace))
+        return Response(overview(request.workspace, request.commercial))
 
 
 class Decisions(Scoped, APIView):
     def get(self, request):
-        items = alerts(request.workspace, timezone.localdate())
+        items = alerts(request.workspace, timezone.localdate(), request.commercial)
         if priority := request.query_params.get("priority"):
             items = [row for row in items if str(row["priority"]) == priority]
         page = serializers.IntegerField(min_value=1, max_value=1000000).run_validation(
@@ -260,6 +276,8 @@ class Search(Scoped, APIView):
         }
         results = []
         for model, (kind, name, *more) in fields.items():
+            if model in (Quote, Charge) and not request.commercial:
+                continue
             criteria = Q(number__icontains=term)
             for key in (name, *more):
                 criteria |= Q(**{key + "__icontains": term})
@@ -277,6 +295,8 @@ class Search(Scoped, APIView):
 
 
 class Analytics(Scoped, APIView):
+    commercial_only = True
+
     def get(self, request):
         workspace = request.workspace
         today = timezone.localdate()
@@ -284,7 +304,7 @@ class Analytics(Scoped, APIView):
         field = serializers.DateField()
         start = field.run_validation(request.query_params.get("start", first))
         end = field.run_validation(request.query_params.get("end", today))
-        if end < start or (end - start).days > 365:
+        if end < start or (end - start).days > 365 or end.year >= 9999:
             raise serializers.ValidationError("请选择 1 至 366 天的日期范围。")
         jobs = Shipment.objects.filter(
             workspace=workspace, created_at__date__range=(start, end)

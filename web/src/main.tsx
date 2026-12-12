@@ -256,7 +256,14 @@ function App() {
     localStorage.setItem("pf-lang", lang)
     reload()
     window.addEventListener("check-session", reload)
-    return () => window.removeEventListener("check-session", reload)
+    const resume = () => {
+      if (document.visibilityState === "visible") reload()
+    }
+    document.addEventListener("visibilitychange", resume)
+    return () => {
+      window.removeEventListener("check-session", reload)
+      document.removeEventListener("visibilitychange", resume)
+    }
   }, [lang, reload])
   const logout = async () => {
     setSession(await api<Session>("session", { data: { action: "logout" } }))
@@ -281,7 +288,7 @@ function App() {
       ) : workspace ? (
         <BrowserRouter>
           <WorkspaceApp
-            key={workspace.id + "-" + session.user.id}
+            key={workspace.id + "-" + session.user.id + "-" + workspace.role}
             workspace={workspace}
             session={session}
             api={api}

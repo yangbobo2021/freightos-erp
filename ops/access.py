@@ -17,6 +17,7 @@ from .models import Audit, Membership, Receipt, Role, Workspace
 LEADS = (Role.ADMIN, Role.MANAGER)
 SALES = (*LEADS, Role.SALES)
 OPERATIONS = (*LEADS, Role.OPS)
+COMMERCIAL = (*LEADS, Role.SALES, Role.FINANCE)
 DESK = (*OPERATIONS, Role.SALES)
 FINANCE = (*LEADS, Role.FINANCE)
 STAFF = (*DESK, Role.FINANCE)
@@ -92,7 +93,9 @@ def scoped(request, model, pk):
 
 
 def fingerprint(request):
-    digest = hashlib.sha256(f"{request.method} {request.get_full_path()}".encode())
+    digest = hashlib.sha256(
+        f"{request.member.role} {request.method} {request.get_full_path()}".encode()
+    )
     if request.content_type.startswith("multipart/form-data"):
         for name in sorted(request.POST):
             digest.update(json.dumps([name, request.POST.getlist(name)]).encode())
@@ -111,6 +114,7 @@ class Scoped:
     """Resolve membership on every request, serialize writes within one workspace."""
 
     write_roles = (Role.ADMIN,)
+    commercial_only = False
     action_roles = {}
     readonly_post = False
     use_receipts = True
@@ -145,6 +149,9 @@ class Scoped:
         if not member:
             raise PermissionDenied("无权使用该工作空间。")
         request.member = member
+        request.commercial = member.role in COMMERCIAL
+        if self.commercial_only:
+            require(request, COMMERCIAL)
         if request.method not in SAFE_METHODS and not isinstance(request.data, dict):
             raise ValidationError("请提供有效的数据对象。")
         if not self.mutating:

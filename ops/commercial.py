@@ -42,6 +42,7 @@ class RateSerializer(RecordSerializer):
 
 
 class Rates(EditRecords):
+    commercial_only = True
     write_roles = SALES
     prefix = "R"
     queryset = Rate.objects.all()
@@ -206,6 +207,7 @@ def convert(request, quote, evidence):
 
 
 class Quotes(EditRecords):
+    commercial_only = True
     write_roles = SALES
     action_roles = {"review": LEADS}
     prefix = "Q"

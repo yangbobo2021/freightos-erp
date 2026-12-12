@@ -127,6 +127,7 @@ class RemittanceSerializer(RecordSerializer):
 
 
 class Remittances(ReadRecords):
+    commercial_only = True
     queryset = Remittance.objects.select_related("actor__user").prefetch_related(
         "allocations__charge"
     )
@@ -197,6 +198,8 @@ def age_band(days):
 
 
 class Aging(Scoped, APIView):
+    commercial_only = True
+
     def get(self, request):
         today = timezone.localdate()
         direction = serializers.ChoiceField(choices=DIRECTIONS).run_validation(
