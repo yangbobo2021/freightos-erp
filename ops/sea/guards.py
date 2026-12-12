@@ -71,6 +71,71 @@ def guard_step(job, target, day):
     if r.state == "confirmed":
         ensure(not changed(r), "船期或件重体积已改变，请先在海运订舱核对变更回执。")
 
+    if target in (Stage.LOADED, Stage.DEPARTED, Stage.ARRIVED, Stage.DELIVERED, Stage.CLOSED):
+        verify_physical(job, r, target, day)
+
+
+def verify_physical(job, r, target, day):
+    from django.utils import timezone
+
+    from .loads import last, live_units, validate_total
+    from .models import SeaClaim
+    from .planning import current
+
+    units = list(validate_total(job))
+    ensure(units, "请先记录实际装载单元。")
+    if target == Stage.DEPARTED and r.state == "confirmed":
+        for p in current(r):
+            validate_total(p.shipment)
+        ensure(
+            not live_units(r).exclude(state="aboard").exists(),
+            "请先在全部在用装载单元完成装船登记。",
+        )
+    for u in units:
+        status = {
+            Stage.LOADED: ("sealed", "gated", "aboard"),
+            Stage.DEPARTED: ("aboard",),
+            Stage.ARRIVED: ("landed", "out", "stripped", "returned"),
+            Stage.DELIVERED: ("out", "stripped", "returned")
+            if r.service == "fcl"
+            else ("stripped", "returned"),
+            Stage.CLOSED: ("returned",),
+        }[target]
+        ensure(u.state in status, f"{u.code} · 请先核对装箱、装卸、点收或还箱进度。")
+        stage = {
+            Stage.LOADED: "sealed",
+            Stage.DEPARTED: "aboard",
+            Stage.ARRIVED: "landed",
+            Stage.DELIVERED: "out" if r.service == "fcl" else "stripped",
+            Stage.CLOSED: "stripped" if r.service == "loose" else "returned",
+        }[target]
+        occurred = last(u, stage)
+        ensure(
+            occurred and (not day or timezone.localdate(occurred.at) <= day), "单票日期早于箱动态。"
+        )
+    if target in (Stage.DELIVERED, Stage.CLOSED):
+        ensure(
+            not SeaClaim.objects.filter(item__part__shipment=job, state="open").exists(),
+            "请先解决点收差异。",
+        )
+
+
+def protect_cargo(job):
+    ensure(
+        not job.sea_parts.filter(active=True, loads__voided="").exists(),
+        "已有海运装箱记录，请按实际作业先撤销装入。",
+    )
+
+
+def protect_container(box, ws, code=None):
+    from .models import SeaUnit
+
+    q = SeaUnit.objects.filter(workspace=ws).exclude(state__in=("void", "returned"))
+    if box:
+        ensure(not q.filter(container=box).exists(), "请在海运装拆箱记录中管理封志和还箱。")
+    if code:
+        ensure(not q.filter(code=code).exists(), "该箱号正在海运装拆业务中使用。")
+
 
 def on_schedule(req, c):
     r = on_master(c)

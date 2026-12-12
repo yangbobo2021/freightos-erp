@@ -42,6 +42,8 @@ from ..boards.freight import (
 from ..boards.freight import amount_text as fmt
 from ..models import Consol, Role, Stage
 from ..movement import CONTAINERS, WATER, Mode
+from .loads import HANDLERS as WAREHOUSE
+from .loads import open_unit
 from .models import RELEASED, Booking
 from .planning import CHOICES, attach, current, due, suggest, summary, total
 from .service import (
@@ -56,6 +58,7 @@ from .service import (
     reconcile,
     response,
 )
+from .units import unit_fields, unit_table
 
 WATER_MODES = (Mode.OCEAN, Mode.RIVER, Mode.MULTIMODAL)
 HANDLERS = (*OPERATIONS, Role.SERVICE, Role.DISPATCH)
@@ -282,6 +285,7 @@ class SeaBookings(Board):
         main = terms(r)
         detail = page(
             main,
+            unit_table(r),
             items,
             table(
                 "关联与交接|Shipment references",
@@ -494,3 +498,18 @@ class SeaBookings(Board):
 
         resolve_action(self.req, path(r), DEVIATION, d["evidence"])
         revise(r, state="cancelled", response=d["evidence"])
+
+    def unit_fields(self, r):
+        return unit_fields(r)
+
+    @command(
+        "unit",
+        "接收箱或批次|Receive container or lot",
+        "unit_fields",
+        roles=WAREHOUSE,
+        when=lambda r: r.state == "confirmed",
+        style="primary",
+        help="集装箱按实际编号及铭牌资料登记。整箱如已分配到单票，请输入同一箱号。|Use actual equipment details. For FCL, enter the container ID already assigned to the shipment if present.",
+    )
+    def unit(self, r, d):
+        return open_unit(self, r, d)

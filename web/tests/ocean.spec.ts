@@ -83,3 +83,96 @@ test("combine two shipments for co-loading and record a carrier reply before boo
   await expect(p.locator("main")).toContainText("BK" + token)
   await fit(p)
 })
+test("process an FCL loading list, verified mass, carrier and terminal receipts", async ({
+  page: p,
+  add,
+}) => {
+  const code = unique()
+  const lane = { origin: "CNSHA", destination: "DEHAM" }
+  const customer = await add("customers", { name: "Woods " + code })
+  const vessel = await add("consols", {
+    ...lane,
+    carrier: "Line",
+    vessel: "Box",
+    voyage: code,
+    etd: day(1),
+    eta: day(9),
+    mbl: "MBL-" + code,
+  })
+  const j = await add("shipments", {
+    ...lane,
+    quantity: 1,
+    equipment: "20GP",
+    customer: customer.id,
+    goods: "Desks",
+    packages: 6,
+    weight: "300",
+    volume: 6,
+    hbl: "HBL-" + code,
+    ready_on: day(-2),
+  })
+  const service = await add("work/ocean-bookings/0/new", {
+    consol: vessel.id,
+    service_ref: "Service-" + code,
+    service: "fcl",
+    equipment: "20GP",
+    max_weight: "1000",
+    max_volume: "20",
+    shipper: "Shipper",
+    consignee: "Office",
+    terms: "Order",
+  })
+  const path = service.link.slice(1)
+  await add(path + "/attach", { items: [{ shipment: j.id }], evidence: "Assigned" }, 1)
+  await add(path + "/request", { at: day(-2) + "T06:00:00+08:00", evidence: "Request" }, 2)
+  await add(
+    path + "/reply",
+    { at: day(-2) + "T07:00:00+08:00", reply: "accept", reference: "ACK-" + code, evidence: "Receipt" },
+    3,
+  )
+  await p.goto(service.link)
+  await open(p, "接收箱或批次", {
+    code: "CSQU3054383",
+    tare: "2200",
+    gross_limit: "29000",
+    cube_limit: "28",
+    at: day(-1) + "T07:00",
+    evidence: "EIR",
+  })
+  await field(dialog(p), "part").selectOption({ index: 1 })
+  await save(p)
+  await expect(p.locator("h1")).toContainText("CSQU3054383")
+  await open(p, "建议分装")
+  await button(dialog(p), "查看方案").click()
+  await expect(p.locator(".work-choice")).toContainText("6 pcs")
+  await button(dialog(p), "核对方案").click()
+  await fill(dialog(p), { at: day(-1) + "T08:00", evidence: "Loader" })
+  await save(p)
+  await open(p, "完成封装", { at: day(-1) + "T09:00", seal: "SC1", evidence: "Closed" })
+  await save(p)
+  await expect(p.locator("h1 .badge")).toHaveText("已封装")
+  await open(p, "登记核实总重", {
+    kg: "2500",
+    measured: day(-1) + "T10:00",
+    signed_by: "Signatory",
+    provider: "Reviewer A",
+    authorization: "Source",
+    evidence: "Signed VGM",
+  })
+  await field(dialog(p), "method").selectOption("sum")
+  await save(p)
+  await open(p, "核对总重回执", {
+    carrier_ref: "C1",
+    terminal_ref: "T1",
+    carrier_at: day(-1) + "T11:00",
+    terminal_at: day(-1) + "T12:00",
+  })
+  await save(p)
+  await expect(p.locator(".work-facts")).toContainText("已收回执")
+  await open(p, "登记进场", { station: "Terminal", at: day(-1) + "T13:00", evidence: "Gate receipt" })
+  await save(p)
+  await expect(p.locator("h1 .badge")).toHaveText("已进场")
+  await p.setViewportSize({ width: 390, height: 850 })
+  await fit(p)
+  await expect(p.locator(".work-block").filter({ hasText: "核实总重与报送记录" })).toContainText("2500")
+})

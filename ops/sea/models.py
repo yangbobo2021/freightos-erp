@@ -88,3 +88,117 @@ class CarrierRequest(Record):
                 fields=["booking"], condition=m.Q(reply="pending"), name="one_pending_sea_response"
             ),
         ]
+
+
+class SeaUnit(Numbered):
+    booking = m.ForeignKey(Booking, on_delete=P, related_name="units")
+    part = m.ForeignKey(SeaPart, on_delete=P, null=True, related_name="units")
+    container = m.ForeignKey("Container", on_delete=P, null=True, related_name="unit_records")
+    created_box = m.BooleanField(default=False)
+    code = m.CharField(max_length=32)
+    seal = m.CharField(max_length=40, blank=True)
+    tare = tonnes()
+    gross_limit = tonnes()
+    cube_limit = tonnes()
+    extras = tonnes(default=0)
+    state = m.CharField(max_length=16, default="open")
+    receipt = m.CharField(max_length=300)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["workspace", "code"],
+                condition=~m.Q(state__in=["returned", "void"]),
+                name="one_active_sea_unit",
+            ),
+            m.CheckConstraint(
+                condition=m.Q(tare__gte=0, gross_limit__gt=m.F("tare"), cube_limit__gt=0),
+                name="sea_unit_limits",
+            ),
+        ]
+        indexes = [m.Index(fields=["booking", "state"])]
+
+
+class Stuffing(Record):
+    unit = m.ForeignKey(SeaUnit, on_delete=P, related_name="contents")
+    part = m.ForeignKey(SeaPart, on_delete=P, related_name="loads")
+    line = m.ForeignKey("CargoLine", on_delete=P, null=True, related_name="loads")
+    packages = m.PositiveIntegerField()
+    weight = tonnes()
+    volume = tonnes()
+    marks = m.CharField(max_length=160, blank=True)
+    actor = m.ForeignKey(Membership, on_delete=P)
+    at = m.DateTimeField()
+    receipt = m.CharField(max_length=300)
+    voided = m.CharField(max_length=300, blank=True)
+    received = m.PositiveIntegerField(null=True)
+    damaged = m.PositiveIntegerField(null=True)
+    discharge = m.CharField(max_length=180, blank=True)
+
+    class Meta:
+        constraints = [
+            m.CheckConstraint(
+                condition=m.Q(packages__gt=0, weight__gt=0, volume__gte=0),
+                name="sea_content_positive",
+            )
+        ]
+        indexes = [m.Index(fields=["part", "line", "voided"])]
+
+
+class GrossMass(Record):
+    unit = m.ForeignKey(SeaUnit, on_delete=P, related_name="masses")
+    revision = m.PositiveIntegerField()
+    method = m.CharField(max_length=12)
+    kg = tonnes()
+    expected = tonnes()
+    measured = m.DateTimeField()
+    shipper = m.CharField(max_length=180)
+    signed_by = m.CharField(max_length=120)
+    provider = m.CharField(max_length=140)
+    basis = m.CharField(max_length=300)
+    authorization = m.CharField(max_length=180)
+    variance = m.CharField(max_length=300, blank=True)
+    status = m.CharField(max_length=16, default="verified")
+    by = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    reviewed = m.ForeignKey(Membership, on_delete=P, null=True, related_name="+")
+    assessment = m.CharField(max_length=300, blank=True)
+    reviewed_at = m.DateTimeField(null=True)
+    carrier_ref = m.CharField(max_length=180, blank=True)
+    terminal_ref = m.CharField(max_length=180, blank=True)
+    carrier_at = m.DateTimeField(null=True)
+    terminal_at = m.DateTimeField(null=True)
+    correction = m.CharField(max_length=300, blank=True)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(fields=["unit", "revision"], name="one_gross_version"),
+            m.UniqueConstraint(
+                fields=["unit"], condition=~m.Q(status="void"), name="one_live_gross"
+            ),
+        ]
+
+
+class SeaEvent(Record):
+    unit = m.ForeignKey(SeaUnit, on_delete=P, related_name="events")
+    stage = m.CharField(max_length=20)
+    at = m.DateTimeField()
+    station = m.CharField(max_length=120, blank=True)
+    evidence = m.CharField(max_length=300)
+    actor = m.ForeignKey(Membership, on_delete=P)
+    detail = m.JSONField(default=dict)
+
+    class Meta:
+        ordering = ["at", "pk"]
+        indexes = [m.Index(fields=["unit", "at"])]
+
+
+class SeaClaim(Numbered):
+    item = m.OneToOneField(Stuffing, on_delete=P, related_name="claim")
+    task = m.OneToOneField("Task", on_delete=P)
+    at = m.DateTimeField()
+    state = m.CharField(max_length=16, default="open")
+    recovered = m.PositiveIntegerField(default=0)
+    closed_at = m.DateTimeField(null=True)
+    outcome = m.CharField(max_length=300, blank=True)
+    by = m.ForeignKey(Membership, on_delete=P, null=True)

@@ -75,6 +75,9 @@ def editable(job, cargo):
     if linked(job):
         raise ValidationError("航空档案已核对，请在航空作业中管理配载和各段。")
     if cargo:
+        from .sea.guards import protect_cargo
+
+        protect_cargo(job)
         if job.stage not in (Stage.DRAFT, Stage.BOOKED):
             raise ValidationError("货物资料已锁定。")
     elif job.stage != Stage.DRAFT:

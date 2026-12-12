@@ -100,6 +100,7 @@ class ContainerSerializer(RecordSerializer):
 
     def validate(self, attrs):
         job = self.value(attrs, "shipment")
+        sea.protect_container(self.instance, job.workspace, self.value(attrs, "code"))
         if job.equipment not in CONTAINERS:
             raise ValidationError("仅整柜运输可登记货柜。")
         if job.stage not in (Stage.BOOKED, Stage.DRAFT):
@@ -122,6 +123,7 @@ class Containers(EditRecords):
     @action(detail=True, methods=["post"])
     def release(self, request, pk=None):
         box = self.get_object()
+        sea.protect_container(box, request.workspace)
         if box.returned or box.shipment.stage not in (Stage.DRAFT, Stage.BOOKED, Stage.DELIVERED):
             raise ValidationError("仅可在装箱前或签收后释放在用柜。")
         reason = text_input(request, "reason")

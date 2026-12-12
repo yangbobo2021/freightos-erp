@@ -80,7 +80,8 @@ test("confirm a purchase order with both parties and allocate ready goods to a n
     .locator(".affiliated")
     .getByRole("link", { name: /^PO[0-9]+/ })
     .click()
-  await expect(p.locator("h1")).toContainText("PO")
+  await expect(p.getByRole("heading", { level: 1, name: /^PO\d+/ })).toBeVisible()
+  await expect(p.locator(".work-facts")).toContainText(ref)
   await fit(p)
 })
 test("compare a supply counteroffer and re-open negotiations from the suggested week", async ({

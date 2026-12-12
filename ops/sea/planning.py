@@ -69,7 +69,7 @@ class Load:
 
 def measure(j):
     return Load(
-        j.quantity if j.equipment in CONTAINERS else 0,
+        j.quantity if getattr(j, "equipment", None) in CONTAINERS else 0,
         j.packages or 0,
         j.weight or Decimal(0),
         j.volume or Decimal(0),
