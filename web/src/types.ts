@@ -1,0 +1,290 @@
+// SPDX-FileCopyrightText: 2026 yangbobo2021
+export type Lang = "zh" | "en"
+export type Role = "admin" | "manager" | "ops" | "sales" | "finance" | "viewer"
+export type Workspace = {
+  id: number
+  name: string
+  role: Role
+  training: boolean
+  ai: boolean
+  provider: boolean
+  model: string
+}
+export type User = { id: number; username: string; name: string }
+export type Session = { user: User | null; workspaces?: Workspace[]; setup: boolean; csrf: string }
+export type Member = User & { user: number; role: Role; active: boolean }
+export type Port = { zh: string; en: string; lon: number; lat: number }
+export type Ports = Record<string, Port>
+export type Kind =
+  | "inbox"
+  | "customers"
+  | "rates"
+  | "quotes"
+  | "shipments"
+  | "consols"
+  | "containers"
+  | "documents"
+  | "tasks"
+  | "rules"
+  | "charges"
+  | "audit"
+export type Page<T> = { count: number; next?: string | null; previous?: string | null; results: T[] }
+export type Ref = { kind: Kind; id: number; number: string; label?: string }
+export type Conflict = { field: string; values: { source: string; value: string }[] }
+export type Decision = {
+  kind: "eta" | "task" | "approval" | "overdue" | "cutoff" | "mail" | "mismatch"
+  number: string
+  id: number
+  priority: number
+  due?: string
+  title?: string
+  customer?: string
+  shipment?: number
+  issues?: Conflict[]
+}
+export type RouteTotal = { origin: string; destination: string; count: number; sea: number }
+export type Balance = {
+  ar: string
+  ap: string
+  paid_ar: string
+  paid_ap: string
+  unpaid_ar: string
+  unpaid_ap: string
+  margin: string
+}
+export type Totals = Record<string, Balance>
+export type Overview = {
+  date: string
+  active: number
+  sea: number
+  boxes: number
+  tasks: number
+  due: number
+  departures: number
+  routes: RouteTotal[]
+  new: number
+  mail: number
+  review: number
+  alerts: Decision[]
+  attention: number
+  urgent: number
+  totals: Totals
+  previous: Totals
+}
+export type Analytics = {
+  start: string
+  end: string
+  totals: Totals
+  all: Totals
+  new: number
+  departed: number
+  trend: { day: string; new: number; departed: number }[]
+  routes: (RouteTotal & { boxes: number })[]
+  customers: {
+    currency: string
+    shipment__customer_name: string
+    shipment__customer_id: number
+    ar: string
+    ap: string
+  }[]
+}
+
+export interface Row {
+  id: number
+  number: string
+  version: number
+  created_at: string
+  updated_at: string
+}
+export interface Customer extends Row {
+  name: string
+  contact: string
+  email: string
+  phone: string
+  address: string
+  terms_days: number
+  notes: string
+  active: boolean
+  shipment_count: number
+}
+export interface Pricing extends Row {
+  origin: string
+  destination: string
+  carrier: string
+  equipment: string
+  currency: string
+  buy: string
+  sell: string
+  valid_until: string
+  notes: string
+}
+export interface Rate extends Pricing {
+  transit_days: number
+  valid_from: string
+  active: boolean
+}
+export interface Quote extends Pricing {
+  customer: number
+  customer_snapshot: Pick<Customer, "name" | "email" | "address" | "contact" | "terms_days">
+  enquiry: number | null
+  rate: number | null
+  quantity: number
+  goods: string
+  ready_on: string | null
+  state: string
+  approval_note: string
+  approved_by: number | null
+  approved_at: string | null
+  acceptance: string
+  shipment_id: number | null
+}
+export interface Consol extends Row {
+  origin: string
+  destination: string
+  carrier: string
+  vessel: string
+  voyage: string
+  mbl: string
+  etd: string
+  eta: string
+  cutoff: string | null
+  shipment_count: number
+  notes: string
+}
+export interface Box extends Row {
+  shipment: number
+  code: string
+  seal: string
+  returned: boolean
+  equipment: string
+  shipment_number: string
+}
+export interface Milestone extends Row {
+  stage: string
+  evidence: string
+  occurred_on: string
+  actor_name: string
+}
+export interface Shipment extends Row {
+  origin: string
+  destination: string
+  customer: number
+  customer_name: string
+  consol: number | null
+  sailing: Consol | null
+  owner: number | null
+  stage: string
+  hbl: string
+  booking: string
+  shipper: string
+  consignee: string
+  goods: string
+  reference: string
+  equipment: string
+  quantity: number
+  packages: number | null
+  weight: string | null
+  volume: string | null
+  incoterm: string
+  ready_on: string | null
+  quote: number | null
+  notes: string
+  boxes: string[]
+}
+export interface Job extends Shipment {
+  milestones: Milestone[]
+  discrepancies: Conflict[]
+  totals: Totals
+  pending_tasks: number
+  documents_count: number
+}
+export interface Payment extends Row {
+  amount: string
+  reference: string
+  paid_on: string
+  reversed_reason: string
+  actor_name: string
+}
+export interface Charge extends Row {
+  shipment: number
+  shipment_number: string
+  direction: "AR" | "AP"
+  item: string
+  party: string
+  currency: string
+  amount: string
+  paid: string
+  outstanding: string
+  state: string
+  invoice: string
+  due_on: string | null
+  void_reason: string
+  payments: Payment[]
+}
+export interface Task extends Row {
+  shipment: number | null
+  shipment_number: string
+  title: string
+  notes: string
+  owner: number | null
+  due_on: string
+  priority: string
+  completed_at: string | null
+  resolution: string
+  source: string
+}
+export interface Rule extends Row {
+  title: string
+  stage: string
+  owner: number | null
+  offset_days: number
+  active: boolean
+}
+export interface Attachment extends Row {
+  kind: string
+  filename: string
+  mime: string
+  checksum: string
+}
+export interface Mail extends Row {
+  subject: string
+  sender: string
+  body: string
+  fields: Record<string, string>
+  state: string
+  customer: number | null
+  attachments: Attachment[]
+}
+export interface Doc extends Attachment {
+  shipment: number
+  shipment_number: string
+  fields: Record<string, string>
+  method: string
+  archived_reason: string
+  reviewed_by: number | null
+  text: string
+}
+export interface EventRow extends Row {
+  actor: string
+  action: string
+  resource: string
+  target: number
+  label: string
+  changes: Record<string, unknown>
+}
+export interface Records {
+  shipments: Shipment
+  customers: Customer
+  quotes: Quote
+  consols: Consol
+  rates: Rate
+  containers: Box
+  charges: Charge
+  tasks: Task
+  rules: Rule
+  inbox: Mail
+  documents: Doc
+  audit: EventRow
+}
+export type AnyRow = Records[Kind]
+export type Draft = Record<string, string | number | boolean | null | undefined>

@@ -174,7 +174,12 @@ class Quotes(EditRecords):
     prefix = "Q"
     queryset = Quote.objects.select_related("shipment", "customer", "enquiry")
     serializer_class = QuoteSerializer
-    filters = {"state": "state", "customer": "customer_id", "enquiry": "enquiry_id"}
+    filters = {
+        "state": "state",
+        "customer": "customer_id",
+        "enquiry": "enquiry_id",
+        "rate": "rate_id",
+    }
     search_fields = ("number", "customer__name", "origin", "destination", "carrier")
 
     def perform_create(self, serializer):

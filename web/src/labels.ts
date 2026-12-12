@@ -1,0 +1,217 @@
+// SPDX-FileCopyrightText: 2026 yangbobo2021
+import type { Kind, Lang, Role, Ports, Decision } from "./types"
+export type T = (zh: string, en: string) => string
+export const labels: Record<Kind, [string, string]> = {
+  shipments: ["单票业务", "Shipments"],
+  consols: ["集运管理", "Consolidations"],
+  containers: ["集装箱", "Containers"],
+  customers: ["客户管理", "Customers"],
+  rates: ["运价中心", "Rates"],
+  quotes: ["报价管理", "Quotes"],
+  inbox: ["委托收件箱", "Inbox"],
+  documents: ["单证中心", "Documents"],
+  tasks: ["任务中心", "Tasks"],
+  charges: ["费用结算", "Billing"],
+  rules: ["流程规则", "Workflows"],
+  audit: ["审计日志", "Audit log"],
+}
+export const nouns: Record<Kind, [string, string]> = {
+  shipments: ["单票", "shipment"],
+  consols: ["集运", "consolidation"],
+  containers: ["货柜", "container"],
+  customers: ["客户", "customer"],
+  rates: ["运价", "rate"],
+  quotes: ["报价", "quote"],
+  inbox: ["委托", "enquiry"],
+  documents: ["单证", "document"],
+  tasks: ["任务", "task"],
+  charges: ["费用", "charge"],
+  rules: ["规则", "rule"],
+  audit: ["日志", "event"],
+}
+export const roles: Record<Role, [string, string]> = {
+  admin: ["管理员", "Admin"],
+  manager: ["主管", "Manager"],
+  ops: ["操作", "Operations"],
+  sales: ["销售", "Sales"],
+  finance: ["财务", "Finance"],
+  viewer: ["只读", "Viewer"],
+}
+export const leads: Role[] = ["admin", "manager"]
+export const sales: Role[] = [...leads, "sales"]
+export const ops: Role[] = [...leads, "ops"]
+export const desk: Role[] = [...ops, "sales"]
+export const finance: Role[] = [...leads, "finance"]
+const staff: Role[] = [...desk, "finance"]
+export const writers: Record<Kind, Role[]> = {
+  shipments: desk,
+  consols: ops,
+  containers: ops,
+  customers: desk,
+  rates: sales,
+  quotes: sales,
+  inbox: desk,
+  documents: desk,
+  tasks: staff,
+  rules: leads,
+  charges: finance,
+  audit: [],
+}
+export const stages: Record<string, [string, string]> = {
+  draft: ["待订舱", "Unbooked"],
+  booked: ["已订舱", "Booked"],
+  loaded: ["已装箱", "Loaded"],
+  cleared: ["已放行", "Cleared"],
+  departed: ["运输中", "In transit"],
+  arrived: ["已到港", "Arrived"],
+  delivered: ["已签收", "Delivered"],
+  closed: ["已结案", "Closed"],
+  cancelled: ["已取消", "Cancelled"],
+}
+export const states: Record<string, [string, string]> = {
+  ...stages,
+  draft: ["待审批", "In review"],
+  approved: ["已批准", "Approved"],
+  rejected: ["已退回", "Returned"],
+  won: ["已成交", "Won"],
+  void: ["已作废", "Voided"],
+  new: ["待处理", "New"],
+  reviewed: ["已核对", "Checked"],
+  quoted: ["已报价", "Quoted"],
+  archived: ["已归档", "Archived"],
+  estimated: ["预估", "Estimate"],
+  invoiced: ["待核销", "Unsettled"],
+  paid: ["已结清", "Settled"],
+  overdue: ["已逾期", "Overdue"],
+  active: ["启用中", "Active"],
+  off: ["已停用", "Disabled"],
+  pending: ["待复核", "Pending"],
+  verified: ["已复核", "Verified"],
+  returned: ["已释放", "Released"],
+  assigned: ["在用", "Assigned"],
+  expired: ["已过期", "Expired"],
+  todo: ["待办", "Open"],
+  done: ["已完成", "Done"],
+  high: ["紧急", "High"],
+}
+export const documents: Record<string, [string, string]> = {
+  invoice: ["商业发票", "Commercial invoice"],
+  packing: ["装箱单", "Packing list"],
+  hbl: ["分提单", "House B/L"],
+  mbl: ["主提单", "Master B/L"],
+  booking: ["订舱确认", "Booking"],
+  si: ["补料单", "Shipping instructions"],
+  pod: ["签收证明", "Proof of delivery"],
+  other: ["其他", "Other"],
+}
+export const fields: Record<string, [string, string]> = {
+  origin: ["起运港", "Origin"],
+  destination: ["目的港", "Destination"],
+  equipment: ["箱型", "Equipment"],
+  quantity: ["箱量", "Units"],
+  ready_on: ["货好日期", "Ready date"],
+  packages: ["件数", "Packages"],
+  weight: ["毛重 (kg)", "Weight (kg)"],
+  volume: ["体积 (m³)", "Volume (m³)"],
+  goods: ["品名", "Commodity"],
+  shipper: ["发货人", "Shipper"],
+  consignee: ["收货人", "Consignee"],
+  incoterm: ["贸易条款", "Incoterm"],
+  hbl: ["分单号", "House B/L"],
+  number: ["编号", "Reference"],
+  customer: ["客户", "Customer"],
+  carrier: ["承运人", "Carrier"],
+  currency: ["币种", "Currency"],
+  buy: ["买价 / 柜", "Buy / unit"],
+  sell: ["卖价 / 柜", "Sell / unit"],
+  valid_until: ["有效期至", "Valid until"],
+  valid_from: ["生效日期", "Effective date"],
+  transit_days: ["航程天数", "Transit days"],
+  owner: ["负责人", "Assignee"],
+  name: ["名称", "Name"],
+  email: ["电子邮箱", "Email"],
+  username: ["用户名", "Username"],
+  notes: ["备注", "Notes"],
+  reference: ["参考号", "Reference"],
+  consol: ["关联集运", "Consolidation"],
+  booking: ["订舱号", "Booking ref."],
+  shipment: ["单票", "Shipment"],
+  vessel: ["船名", "Vessel"],
+  voyage: ["航次", "Voyage"],
+  mbl: ["主单号", "Master B/L"],
+  cutoff: ["截关日期", "Cut-off"],
+  etd: ["预计离港", "ETD"],
+  eta: ["预计到港", "ETA"],
+  party: ["往来单位", "Counterparty"],
+  item: ["费用项目", "Charge"],
+  direction: ["收付", "Side"],
+  amount: ["金额", "Amount"],
+  due_on: ["到期日期", "Due date"],
+  invoice: ["账单号", "Invoice ref."],
+  code: ["箱号", "Container no."],
+  seal: ["封号", "Seal"],
+  state: ["状态", "Status"],
+  stage: ["阶段", "Stage"],
+  contact: ["联系人", "Contact"],
+  phone: ["电话", "Phone"],
+  address: ["地址", "Address"],
+  terms_days: ["账期（天）", "Payment terms (days)"],
+  title: ["标题", "Title"],
+  priority: ["优先级", "Priority"],
+  active: ["启用", "Active"],
+  offset_days: ["节点偏移天数", "Offset (days)"],
+  subject: ["主题", "Subject"],
+  sender: ["发件人", "From"],
+  body: ["正文", "Message"],
+  kind: ["单证类型", "Document type"],
+  filename: ["文件名", "Filename"],
+  evidence: ["凭据或说明", "Evidence / reference"],
+  reason: ["原因", "Reason"],
+  paid_on: ["收付日期", "Payment date"],
+  note: ["说明", "Note"],
+  resolution: ["处理结果", "Resolution"],
+  occurred_on: ["实际日期", "Event date"],
+  password: ["密码", "Password"],
+}
+export const decisions: Record<Decision["kind"], [string, string]> = {
+  cutoff: ["临近截关", "Cut-off approaching"],
+  mismatch: ["单证数据不一致", "Document mismatch"],
+  overdue: ["账单逾期", "Invoice overdue"],
+  eta: ["到港待确认", "Check arrival"],
+  task: ["任务待处理", "Open task"],
+  approval: ["报价待审批", "Review quote"],
+  mail: ["新委托待处理", "New enquiry"],
+}
+export const decisionPath = (item: Decision) =>
+  "/" +
+  {
+    overdue: "charges",
+    task: "tasks",
+    approval: "quotes",
+    mail: "inbox",
+    eta: "shipments",
+    mismatch: "shipments",
+    cutoff: "shipments",
+  }[item.kind] +
+  "/" +
+  item.id +
+  (item.kind === "mismatch" ? "?tab=documents" : "")
+export const port = (ports: Ports, lang: Lang, key: string) => ports[key]?.[lang] || key
+export const money = (n: string | number) =>
+  Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+export const count = (n: string | number) =>
+  Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 })
+export function day(offset = 0) {
+  const instant = new Date(Date.now() + offset * 86400000)
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai" }).format(instant)
+}
+export function timestamp(value: string) {
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Shanghai",
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(new Date(value))
+}
+export function dateShort(s: string | null | undefined) {
+  return s?.slice(5, 10).replace("-", "/") || "—"
+}

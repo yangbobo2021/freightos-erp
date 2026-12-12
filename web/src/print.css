@@ -1,0 +1,87 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.only-print {
+  display: none;
+}
+@media print {
+  @page {
+    margin: 17mm;
+  }
+  .rail,
+  .topbar,
+  .toast,
+  .floating-ai,
+  .noprint,
+  .btn,
+  .form-footer,
+  dialog,
+  .menu-dismiss {
+    display: none !important;
+  }
+  .shell,
+  .surface,
+  .content {
+    margin: 0 !important;
+    padding: 0 !important;
+    display: block !important;
+    max-width: 100% !important;
+  }
+  body,
+  :root {
+    background: white !important;
+    color: black;
+    print-color-adjust: exact;
+  }
+  .card {
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+  .only-print {
+    display: block;
+  }
+  .sheet {
+    color: #152c39;
+    font-size: 11pt;
+  }
+  .sheet header,
+  .sheet-amount {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .sheet header {
+    padding: 0 0 6mm;
+    border-bottom: 2px solid #007e73;
+    margin-bottom: 9mm;
+  }
+  .sheet h1 {
+    font-size: 19pt;
+  }
+  .sheet .details {
+    margin-block: 7mm;
+    gap: 6mm;
+  }
+  .sheet .details > div {
+    break-inside: avoid;
+  }
+  .sheet .details dt {
+    color: #50646f;
+  }
+  .sheet hr {
+    border: none;
+    border-top: 1px solid #ddd;
+  }
+  .sheet-amount {
+    font-size: 12pt;
+    border-block: 1px solid #007e73;
+    padding-block: 7mm;
+    margin: 10mm 0;
+  }
+  .sheet footer {
+    border-top: 1px solid #ddd;
+    font-size: 9pt;
+    padding-top: 4mm;
+    margin-top: 15mm;
+  }
+}

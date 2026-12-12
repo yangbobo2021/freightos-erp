@@ -35,6 +35,7 @@ class RuleSerializer(RecordSerializer):
 
 class Rules(EditRecords):
     queryset = Rule.objects.all()
+    filters = {"active": "active"}
     serializer_class = RuleSerializer
     write_roles = LEADS
     search_fields = ("title",)

@@ -1,0 +1,373 @@
+// SPDX-FileCopyrightText: 2026 yangbobo2021
+import { useEffect, useState } from "react"
+import { useNavigate } from "react-router-dom"
+import { Archive, Check, FileText, Paperclip, Sparkles, ArrowRight, RotateCcw } from "lucide-react"
+import { useApp, useLang, useQuery } from "./api"
+import { documents, desk, sales, fields, timestamp } from "./labels"
+import { DownloadButton, Flag, Heading, Spinner, Status, useSubmit, DetailList, Load } from "./ui"
+import { RelatedCard, Card, See, Difference, type PanelProps } from "./panels"
+import { CustomerField, ReviewFields } from "./editor"
+import type { Doc, Mail, Job } from "./types"
+
+type Values = Record<string, string>
+function OriginalImage({ path, name, mime }: { path: string; name: string; mime: string }) {
+  const { api } = useApp()
+  const [url, set] = useState("")
+  const [error, fail] = useState("")
+  useEffect(() => {
+    const ctrl = new AbortController()
+    let source = ""
+    api<Blob>(path, { signal: ctrl.signal, download: true })
+      .then((blob) => {
+        if (!ctrl.signal.aborted) {
+          source = URL.createObjectURL(blob.slice(0, blob.size, mime))
+          set(source)
+        }
+      })
+      .catch((e) => {
+        if (!ctrl.signal.aborted) fail(e.message)
+      })
+    return () => {
+      ctrl.abort()
+      if (source) URL.revokeObjectURL(source)
+    }
+  }, [api, path, mime])
+  return url ? <img className="doc-image" src={url} alt={name} /> : <Load error={error} />
+}
+
+export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
+  const { t } = useLang(),
+    { api, workspace, notice, open, refresh, members } = useApp()
+  const navigate = useNavigate()
+  const isMail = "subject" in row
+  const kind = isMail ? "inbox" : "documents"
+  const path = kind + "/" + row.id
+  const context = useQuery<Job>(isMail ? null : "shipments/" + row.shipment)
+  const [values, set] = useState<Values>(row.fields)
+  const [revision, revise] = useState(row.version)
+  const [customer, choose] = useState<number | null>(isMail ? row.customer : null)
+  const [extracting, toggle] = useState(false)
+  const [model, setModel] = useState<Values>()
+  const [failure, fail] = useState("")
+  const changed = revision !== row.version
+  const archived = isMail ? row.state === "archived" : !!row.archived_reason
+  const active =
+    !archived &&
+    (isMail
+      ? row.state !== "won"
+      : !!context.data && !["cancelled", "closed"].includes(context.data.stage))
+  const edit = active && desk.includes(workspace.role)
+  const allowModel = edit && workspace.ai && workspace.provider
+  const status = isMail ? row.state : archived ? "archived" : row.reviewed_by ? "verified" : "pending"
+  const merge = (key?: string) => {
+    if (!model) return
+    if (!key) {
+      set({ ...values, ...model })
+      setModel(undefined)
+      return
+    }
+    set({ ...values, [key]: model[key] })
+    const less = { ...model }
+    delete less[key]
+    setModel(Object.keys(less).length ? less : undefined)
+  }
+  async function extract() {
+    if (extracting) return
+    toggle(true)
+    fail("")
+    try {
+      const data = await api<{ fields: Values }>("assist", {
+        data: { id: row.id, purpose: isMail ? "inbox" : "document", mode: "openai" },
+      })
+      setModel(data.fields)
+    } catch (e) {
+      fail((e as Error).message)
+    } finally {
+      toggle(false)
+    }
+  }
+  const reset = () => {
+    revise(row.version)
+    set(row.fields)
+    choose(isMail ? row.customer : null)
+    setModel(undefined)
+  }
+  const submit = useSubmit(async (form, key) => {
+    const payload = isMail ? { fields: values, customer } : { fields: values, note: form.get("note") }
+    const result = await api<Mail | Doc>(path + "/review", { version: revision, key, data: payload })
+    revise(result.version)
+    set(result.fields)
+    setModel(undefined)
+    notice(t("已保存复核结果", "Review saved"))
+    refresh()
+    if (!isMail) navigate("/shipments/" + row.shipment + "?tab=documents")
+  })
+  const dirty =
+    Object.keys({ ...values, ...row.fields }).some(
+      (key) => (values[key] || "") !== (row.fields[key] || ""),
+    ) ||
+    (isMail && customer !== row.customer)
+  const quote = () => {
+    if (isMail)
+      open({ kind: "quotes", initial: { ...row.fields, enquiry: row.id, customer: row.customer } })
+  }
+  const canConvert = isMail && active && sales.includes(workspace.role)
+  const image = !isMail && ["image/jpeg", "image/png"].includes(row.mime)
+  const text = isMail ? row.body : row.text
+  return (
+    <>
+      <Heading
+        back={"/" + kind}
+        title={
+          <>
+            <span className="break-title">{isMail ? row.subject : row.filename}</span>
+            <Status value={status} />
+          </>
+        }
+        subtitle={
+          <>
+            {row.number} ·{" "}
+            {isMail ? (
+              row.sender || t("手动导入", "Manual import")
+            ) : (
+              <>
+                <See kind="shipments" id={row.shipment} tab="documents">
+                  {row.shipment_number}
+                </See>{" "}
+                · {t(...documents[row.kind])}
+              </>
+            )}{" "}
+            · {timestamp(row.created_at)}
+          </>
+        }
+        actions={
+          <>
+            {edit && (
+              <button
+                className="btn"
+                onClick={() =>
+                  run({
+                    title: t("归档", "Archive"),
+                    path: path + "/archive",
+                    version: row.version,
+                    inputs: [{ key: "reason", type: "area" }],
+                    danger: true,
+                    body: (
+                      <Flag>
+                        {isMail
+                          ? t(
+                              "保留原始内容，停止处理该委托。",
+                              "Keep the original and stop work on this enquiry.",
+                            )
+                          : t(
+                              "保留原件并从当前单证差异比对中排除。",
+                              "Retain the original and exclude this document from active checks.",
+                            )}
+                      </Flag>
+                    ),
+                  })
+                }
+              >
+                <Archive size={16} />
+                {t("归档", "Archive")}
+              </button>
+            )}
+            {!isMail && <DownloadButton name={row.filename} path={path + "/original"} />}
+            {canConvert && (
+              <button
+                className="btn primary"
+                disabled={dirty || changed || submit.busy || row.state === "new"}
+                onClick={quote}
+              >
+                {t("创建报价", "Create quote")}
+                <ArrowRight size={15} />
+              </button>
+            )}
+          </>
+        }
+      />
+      <div className="stack">
+        {!isMail && context.error && <Flag danger>{context.error}</Flag>}
+        {!isMail && context.data && (
+          <Difference
+            items={context.data.discrepancies.filter((c) =>
+              c.values.some((v) => v.source === row.number),
+            )}
+          />
+        )}
+        <div className="duo review-layout">
+          <div className="stack">
+            <Card
+              title={
+                <>
+                  <FileText size={17} />
+                  {isMail ? t("委托原文", "Original message") : t("单证内容", "Document content")}
+                </>
+              }
+            >
+              {image ? (
+                <OriginalImage name={row.filename} path={path + "/original"} mime={row.mime} />
+              ) : text ? (
+                <p className="raw-text">{text}</p>
+              ) : (
+                <Flag>
+                  {t(
+                    "未读取到文字。请下载原件核对。",
+                    "No text detected. Download the original for review.",
+                  )}
+                </Flag>
+              )}
+              {!isMail && <div className="file-hash">SHA-256 · {row.checksum}</div>}
+            </Card>
+            {isMail && row.attachments.length > 0 && (
+              <Card
+                title={
+                  <>
+                    <Paperclip size={16} />
+                    {t("原始附件", "Attachments")}
+                  </>
+                }
+              >
+                <div className="stack">
+                  {row.attachments.map((file) => (
+                    <div className="attachment" key={file.id}>
+                      <div>
+                        {file.filename}
+                        <small>{t(...documents[file.kind])}</small>
+                      </div>
+                      <DownloadButton name={file.filename} path={path + "/attachment?id=" + file.id} />
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            )}
+            {!isMail && row.reviewed_by && (
+              <Flag>
+                {t("复核人", "Reviewed by")} ·{" "}
+                {members.find((m) => m.id === row.reviewed_by)?.name || "—"}
+              </Flag>
+            )}
+            {!isMail && archived && (
+              <Flag>
+                {t("归档原因", "Archived")} · {row.archived_reason}
+              </Flag>
+            )}
+          </div>
+          <Card
+            title={t("识别与复核", "Extract & review")}
+            actions={
+              edit && (
+                <button className="plain link" type="button" onClick={reset}>
+                  <RotateCcw size={14} />
+                  {t("还原", "Reset")}
+                </button>
+              )
+            }
+          >
+            {edit ? (
+              <form className="stack" onSubmit={submit.run}>
+                <p className="hint">
+                  {t(
+                    "自动识别结果仅供核对。请对照原文补齐或更正，确认后再使用。",
+                    "Check extracted fields against the source and correct them before use.",
+                  )}
+                </p>
+                {changed && (
+                  <Flag danger>
+                    {t(
+                      "记录已更新。请保留你的修改并点还原以加载最新值。",
+                      "The record changed. Keep a copy of your edits, then reset to load the latest values.",
+                    )}
+                  </Flag>
+                )}
+                {allowModel && (
+                  <div className="model-box">
+                    <button type="button" className="btn ai" disabled={extracting} onClick={extract}>
+                      {extracting ? <Spinner /> : <Sparkles size={15} />}
+                      {t("请求 AI 提取", "Ask AI to extract")}
+                    </button>
+                    <small>
+                      {t(
+                        "点击将向 OpenAI 发送本次原文或图片。结果需手动采用。",
+                        "Sends this text or image to OpenAI. Review suggestions before applying.",
+                      )}
+                    </small>
+                  </div>
+                )}
+                {failure && <Flag danger>{failure}</Flag>}
+                {model && (
+                  <div className="suggestions">
+                    {Object.entries(model).map(([key, suggestion]) => (
+                      <button type="button" key={key} onClick={() => merge(key)}>
+                        <span>
+                          <small>{t(...fields[key])}</small>
+                          {suggestion}
+                        </span>
+                        <Check size={15} />
+                      </button>
+                    ))}
+                    {!Object.keys(model).length ? (
+                      <p className="muted">{t("没有可用字段。", "No suggestions.")}</p>
+                    ) : (
+                      <button type="button" className="btn ai" onClick={() => merge()}>
+                        {t("将建议填入表单", "Apply suggestions")}
+                      </button>
+                    )}
+                    <button type="button" className="plain link" onClick={() => setModel(undefined)}>
+                      {t("忽略", "Dismiss")}
+                    </button>
+                  </div>
+                )}
+                {isMail && <CustomerField value={customer} update={choose} />}
+                <ReviewFields mail={isMail} data={values} change={set} />
+                {!isMail && (
+                  <label>
+                    {t("复核说明", "Review note")}
+                    <textarea
+                      name="note"
+                      rows={2}
+                      maxLength={300}
+                      placeholder={t(
+                        "空字段复核或改动已复核结果时必填",
+                        "Required for empty or corrected reviews",
+                      )}
+                    />
+                  </label>
+                )}
+                {submit.error && <Flag danger>{submit.error}</Flag>}
+                <div className="actions">
+                  <button
+                    className="btn primary"
+                    disabled={changed || submit.busy || extracting}
+                    type="submit"
+                  >
+                    {submit.busy ? <Spinner /> : <Check size={16} />}
+                    {t("确认复核", "Confirm review")}
+                  </button>
+                  {canConvert && (dirty || row.state === "new") && (
+                    <small>{t("保存复核结果后可创建报价。", "Confirm review to quote.")}</small>
+                  )}
+                </div>
+              </form>
+            ) : (
+              <DetailList
+                items={Object.entries(row.fields).map(([key, v]) => [
+                  fields[key] ? t(...fields[key]) : key,
+                  v,
+                ])}
+              />
+            )}
+          </Card>
+        </div>
+        {isMail && (
+          <RelatedCard
+            kind="quotes"
+            filters={{ enquiry: row.id }}
+            allow={false}
+            title={t("关联报价", "Linked quotes")}
+          />
+        )}
+      </div>
+    </>
+  )
+}

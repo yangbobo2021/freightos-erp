@@ -1,0 +1,827 @@
+// SPDX-FileCopyrightText: 2026 yangbobo2021
+import { useState, useEffect, useRef, useId, type ReactNode } from "react"
+import { useNavigate } from "react-router-dom"
+import { ArrowRight, Check, ChevronDown, FileUp, Link2, Plus, Search, X } from "lucide-react"
+import { queryString, useApp, useLang, useQuery, useDebounced, type FormRequest } from "./api"
+import { day, documents, fields, money, nouns, stages, type T } from "./labels"
+import { FormFooter, Modal, Flag, Spinner, useSubmit, Lane } from "./ui"
+import type { AnyRow, Customer, Consol, Shipment, Draft, Kind, Page, Rate } from "./types"
+import "./editor.css"
+
+const equipment = ["20GP", "40GP", "40HQ", "45HQ", "20RF", "40RF"]
+const currency = ["USD", "CNY", "EUR", "GBP", "HKD", "SGD", "AUD", "CAD", "CHF", "AED"]
+const incoterm = "EXW FCA FAS FOB CFR CIF CPT CIP DAP DPU DDP".split(" ")
+type Value = Draft[string]
+type FieldType =
+  | "text"
+  | "number"
+  | "money"
+  | "decimal"
+  | "date"
+  | "email"
+  | "area"
+  | "choice"
+  | "lookup"
+  | "check"
+  | "port"
+type LookupKind = "customers" | "consols" | "shipments"
+type Field = {
+  key: string
+  type?: FieldType
+  required?: boolean
+  label?: string
+  hint?: string
+  min?: number
+  max?: number
+  choices?: [string, string][]
+  full?: boolean
+  related?: LookupKind
+  placeholder?: string
+  locked?: boolean
+}
+type Props = { field: Field; value: Value; update: (value: Value) => void; draft: Draft }
+const pairs = (items: string[]) => items.map((s) => [s, s] as [string, string])
+const choices = (items: Record<string, [string, string]>, t: T) =>
+  Object.entries(items).map(([k, s]) => [k, t(...s)] as [string, string])
+const jobLink: Field = {
+  key: "shipment",
+  type: "lookup",
+  related: "shipments",
+  required: true,
+  full: true,
+}
+const customerLink: Field = {
+  key: "customer",
+  type: "lookup",
+  related: "customers",
+  required: true,
+  full: true,
+}
+const lane: Field[] = [
+  { key: "origin", type: "port", required: true },
+  { key: "destination", type: "port", required: true },
+]
+const box: Field = { key: "equipment", type: "choice", choices: pairs(equipment), required: true }
+const units: Field = { key: "quantity", type: "number", min: 1, max: 999, required: true }
+const ccy: Field = { key: "currency", type: "choice", choices: pairs(currency), required: true }
+const notes: Field = { key: "notes", type: "area", full: true }
+const active: Field = { key: "active", type: "check" }
+const pricing: Field[] = [
+  ccy,
+  { key: "carrier", required: true },
+  { key: "buy", type: "money", required: true },
+  { key: "sell", type: "money", required: true },
+  { key: "valid_until", type: "date", required: true },
+]
+export const checks = [
+  "packages",
+  "weight",
+  "volume",
+  "shipper",
+  "consignee",
+  "hbl",
+  "origin",
+  "destination",
+]
+
+function fieldList(kind: Kind, t: T, owners: [string, string][]): Field[] {
+  const owner: Field = { key: "owner", type: "choice", choices: owners }
+  switch (kind) {
+    case "customers":
+      return [
+        { key: "name", required: true, full: true },
+        { key: "contact" },
+        { key: "phone" },
+        { key: "email", type: "email" },
+        { key: "terms_days", type: "number", max: 365 },
+        { key: "address", full: true },
+        notes,
+        active,
+      ]
+    case "rates":
+      return [
+        ...lane,
+        box,
+        { key: "transit_days", type: "number", required: true, min: 1, max: 365 },
+        ...pricing,
+        { key: "valid_from", type: "date", required: true },
+        notes,
+        active,
+      ]
+    case "quotes":
+      return [
+        customerLink,
+        ...lane,
+        box,
+        units,
+        ...pricing,
+        { key: "ready_on", type: "date" },
+        { key: "goods", full: true },
+        notes,
+      ]
+    case "shipments":
+      return [
+        customerLink,
+        ...lane,
+        box,
+        units,
+        { key: "goods" },
+        { key: "ready_on", type: "date" },
+        { key: "shipper" },
+        { key: "consignee" },
+        { key: "packages", type: "number", min: 1 },
+        { key: "weight", type: "decimal" },
+        { key: "volume", type: "decimal" },
+        { key: "incoterm", type: "choice", choices: pairs(incoterm) },
+        { key: "consol", type: "lookup", related: "consols", full: true },
+        { key: "booking" },
+        { key: "hbl" },
+        { key: "reference" },
+        owner,
+        notes,
+      ]
+    case "consols":
+      return [
+        ...lane,
+        { key: "carrier", required: true },
+        { key: "mbl" },
+        { key: "vessel", required: true },
+        { key: "voyage", required: true },
+        { key: "etd", required: true, type: "date" },
+        { key: "eta", required: true, type: "date" },
+        { key: "cutoff", type: "date" },
+        notes,
+      ]
+    case "containers":
+      return [jobLink, { key: "code", required: true, placeholder: "ABCU1234567" }, { key: "seal" }]
+    case "tasks":
+      return [
+        { key: "title", full: true, required: true },
+        { ...jobLink, required: false },
+        owner,
+        {
+          key: "priority",
+          required: true,
+          type: "choice",
+          choices: [
+            ["normal", t("普通", "Normal")],
+            ["high", t("紧急", "High")],
+          ],
+        },
+        { key: "due_on", required: true, type: "date" },
+        notes,
+      ]
+    case "rules":
+      return [
+        { key: "title", label: t("新任务标题", "Task title"), full: true, required: true },
+        { key: "stage", type: "choice", choices: choices(stages, t).slice(0, -2), required: true },
+        {
+          key: "offset_days",
+          type: "number",
+          min: -90,
+          max: 365,
+          required: true,
+          hint: t("0 为当天，负数为提前，正数为延后。", "Zero for same day, negative for earlier."),
+        },
+        { ...owner, hint: t("留空时指派给单票负责人。", "Leave blank to inherit the job owner.") },
+        active,
+      ]
+    case "charges":
+      return [
+        jobLink,
+        {
+          key: "direction",
+          type: "choice",
+          required: true,
+          choices: [
+            ["AR", t("应收", "Receivable")],
+            ["AP", t("应付", "Payable")],
+          ],
+        },
+        { key: "item", required: true },
+        { key: "party", required: true, full: true },
+        ccy,
+        { key: "amount", required: true, type: "money", min: 0.01 },
+      ]
+    case "inbox":
+      return [
+        { key: "subject", required: true, full: true },
+        { key: "sender", type: "email", full: true },
+        {
+          key: "body",
+          required: true,
+          type: "area",
+          full: true,
+          placeholder: t("粘贴客户原文、起讫港、箱量和货好时间…", "Paste customer instructions…"),
+        },
+      ]
+    case "documents":
+      return [
+        jobLink,
+        { key: "kind", required: true, type: "choice", choices: choices(documents, t), full: true },
+      ]
+    default:
+      return []
+  }
+}
+
+function referenceName(item: Customer | Consol | Shipment) {
+  if ("name" in item) return item.name + " · " + item.number
+  if ("vessel" in item) return item.number + " · " + item.vessel + " " + item.voyage + " · " + item.etd
+  return item.number + " · " + item.customer_name + " · " + item.origin + " → " + item.destination
+}
+
+export function CustomerField({
+  value,
+  update,
+}: {
+  value: number | null
+  update: (n: number | null) => void
+}) {
+  return (
+    <FinderField
+      field={{ ...customerLink, required: false }}
+      value={value}
+      update={(v) => update(v ? Number(v) : null)}
+      draft={{}}
+    />
+  )
+}
+function FinderField({ field, value, update, draft }: Props) {
+  const { t } = useLang()
+  const { workspace } = useApp()
+  const [show, setShow] = useState(false)
+  const [filter, setFilter] = useState("")
+  const [quick, setQuick] = useState(false)
+  const search = useDebounced(filter)
+  const holder = useRef<HTMLDivElement>(null)
+  const type = field.related!
+  const linked = useQuery<Customer | Consol | Shipment>(value ? type + "/" + value : null)
+  const query: Draft = { q: search, limit: 20 }
+  if (type === "consols") {
+    query.origin = draft.origin
+    query.destination = draft.destination
+  }
+  if (type === "shipments") query.open = 1
+  if (type === "customers") query.active = true
+  const options = useQuery<Page<Customer | Consol | Shipment>>(
+    show ? type + "?" + queryString(query) : null,
+  )
+  useEffect(() => {
+    if (!show) return
+    const close = (e: PointerEvent) => {
+      if (!holder.current?.contains(e.target as Node)) setShow(false)
+    }
+    document.addEventListener("pointerdown", close)
+    return () => document.removeEventListener("pointerdown", close)
+  }, [show])
+  const label = t(...fields[field.key])
+  return (
+    <div className="lookup" ref={holder}>
+      <div className="lookup-label">
+        {label}
+        {field.required && <em>*</em>}
+        {type === "customers" && !field.locked && workspace.role !== "viewer" && (
+          <button
+            type="button"
+            className="plain link"
+            onClick={() => {
+              setShow(false)
+              setQuick(true)
+            }}
+          >
+            <Plus size={13} />
+            {t("新客户", "New customer")}
+          </button>
+        )}
+      </div>
+      <div className="lookup-value">
+        <button
+          type="button"
+          aria-expanded={show}
+          aria-label={label}
+          disabled={field.locked}
+          onClick={() => setShow(!show)}
+        >
+          <span className={value ? "" : "muted"}>
+            {value
+              ? linked.data
+                ? referenceName(linked.data)
+                : linked.error || "…"
+              : t("搜索并选择", "Search and select")}
+          </span>
+          <ChevronDown size={15} />
+        </button>
+        {!field.locked && !!value && (
+          <button
+            type="button"
+            className="icon"
+            aria-label={t("清除选择", "Clear")}
+            onClick={() => update(null)}
+          >
+            <X size={14} />
+          </button>
+        )}
+      </div>
+      {show && (
+        <div
+          className="picker"
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.preventDefault()
+              setShow(false)
+            }
+            if (e.key === "Enter") e.preventDefault()
+          }}
+        >
+          <div className="search-line">
+            <Search size={15} />
+            <input
+              autoFocus
+              value={filter}
+              placeholder={t("输入名称或编号…", "Type a name or reference…")}
+              onChange={(e) => setFilter(e.target.value)}
+            />
+          </div>
+          {options.loading ? (
+            <Spinner />
+          ) : options.data?.results.length ? (
+            options.data.results.map((option) => (
+              <button
+                type="button"
+                key={option.id}
+                onClick={() => {
+                  update(option.id)
+                  setShow(false)
+                  setFilter("")
+                }}
+              >
+                {referenceName(option)}
+                {option.id === Number(value) && <Check size={15} />}
+              </button>
+            ))
+          ) : (
+            <p>{options.error || t("未找到符合条件的记录", "No matching records")}</p>
+          )}
+        </div>
+      )}
+      {quick && (
+        <Editor
+          request={{ kind: "customers", stay: true, onSave: (row) => update(row.id) }}
+          close={() => setQuick(false)}
+        />
+      )}
+    </div>
+  )
+}
+
+function Control(props: Props) {
+  const { field: f, value, update } = props
+  const { t, lang } = useLang(),
+    { ports } = useApp()
+  const listId = useId()
+  const label = f.label || (fields[f.key] ? t(...fields[f.key]) : f.key)
+  if (f.type === "lookup") return <FinderField {...props} />
+  if (f.type === "check")
+    return (
+      <label className="check">
+        <input type="checkbox" checked={!!value} onChange={(e) => update(e.target.checked)} />
+        {label}
+      </label>
+    )
+  const common = {
+    required: f.required,
+    disabled: f.locked,
+    name: f.key,
+    value: value == null ? "" : String(value),
+    placeholder: f.placeholder,
+  }
+  const number = ["number", "decimal", "money"].includes(f.type || "")
+  return (
+    <label>
+      <span>
+        {label}
+        {f.required && <em>*</em>}
+      </span>
+      {f.type === "choice" ? (
+        <select {...common} onChange={(e) => update(e.target.value)}>
+          <option value="">{t("请选择", "Select")}</option>
+          {f.choices?.map(([key, name]) => (
+            <option value={key} key={key}>
+              {name}
+            </option>
+          ))}
+        </select>
+      ) : f.type === "area" ? (
+        <textarea {...common} rows={f.key === "body" ? 7 : 3} onChange={(e) => update(e.target.value)} />
+      ) : f.type === "port" ? (
+        <>
+          <input
+            {...common}
+            list={listId}
+            placeholder={t("港口代码，如 CNSHA", "Port code e.g. CNSHA")}
+            pattern="[A-Za-z]{2}[A-Za-z2-9]{3}"
+            maxLength={5}
+            onChange={(e) => update(e.target.value.toUpperCase())}
+          />
+          <datalist id={listId}>
+            {Object.entries(ports).map(([code, p]) => (
+              <option value={code} key={code}>
+                {p[lang]} · {p.en}
+              </option>
+            ))}
+          </datalist>
+          {ports[String(value)] && <small>{ports[String(value)][lang]}</small>}
+        </>
+      ) : (
+        <input
+          {...common}
+          type={number ? "number" : f.type || "text"}
+          min={number ? (f.min ?? 0) : undefined}
+          max={f.max}
+          step={f.type === "money" ? 0.01 : f.type === "decimal" ? 0.001 : undefined}
+          onChange={(e) => update(e.target.value)}
+        />
+      )}
+      {f.hint && <small>{f.hint}</small>}
+    </label>
+  )
+}
+export function ReviewFields({
+  mail,
+  data,
+  change,
+}: {
+  mail: boolean
+  data: Record<string, string>
+  change: (data: Record<string, string>) => void
+}) {
+  const keys = mail ? [...checks, "quantity", "equipment", "goods", "ready_on", "incoterm"] : checks
+  return (
+    <div className="form-grid">
+      {keys.map((key) => {
+        const f: Field = { key }
+        if (key === "origin" || key === "destination") f.type = "port"
+        if (key === "equipment") Object.assign(f, box)
+        if (key === "ready_on") f.type = "date"
+        return (
+          <Control
+            key={key}
+            field={f}
+            value={data[key]}
+            draft={data}
+            update={(v) => change({ ...data, [key]: String(v || "") })}
+          />
+        )
+      })}
+    </div>
+  )
+}
+function defaults(kind: Kind) {
+  const base: Draft = {
+    valid_from: day(),
+    valid_until: day(14),
+    currency: "USD",
+    quantity: 1,
+    equipment: "40HQ",
+    active: true,
+    priority: "normal",
+    due_on: day(),
+    stage: "booked",
+    offset_days: 0,
+    terms_days: 30,
+    direction: "AR",
+    kind: "packing",
+  }
+  if (kind === "documents") base.kind = "packing"
+  return base
+}
+function readOnly(request: FormRequest, key: string) {
+  const { kind, edit, initial } = request
+  if (initial?.shipment && key === "shipment" && request.stay) return true
+  if (!edit) return false
+  if (key === "shipment") return true
+  if (kind !== "shipments") return false
+  const job = edit as Shipment
+  const stage = Object.keys(stages).indexOf(job.stage)
+  if (stage >= 1 && ["consol", "booking"].includes(key)) return true
+  if (stage >= 2 && ["packages", "volume", "weight"].includes(key)) return true
+  if (stage >= 4 && key === "hbl") return true
+  return (
+    !!(stage || job.quote) &&
+    ["customer", "origin", "destination", "quantity", "equipment"].includes(key)
+  )
+}
+
+export function rateDraft(r: Rate): Draft {
+  return {
+    rate: r.id,
+    origin: r.origin,
+    destination: r.destination,
+    equipment: r.equipment,
+    carrier: r.carrier,
+    currency: r.currency,
+    buy: r.buy,
+    sell: r.sell,
+    valid_until: r.valid_until,
+  }
+}
+function MatchingRates({ draft, set }: { draft: Draft; set: (d: Draft) => void }) {
+  const { t } = useLang()
+  const response = useQuery<Page<Rate>>(
+    draft.origin &&
+      draft.destination &&
+      String(draft.origin).length === 5 &&
+      String(draft.destination).length === 5
+      ? "rates?" +
+          queryString({
+            origin: draft.origin,
+            destination: draft.destination,
+            equipment: draft.equipment,
+            current: 1,
+            limit: 8,
+          })
+      : null,
+  )
+  if (!response.data?.count) return null
+  return (
+    <div className="rate-list">
+      <h3>{t("可用运价", "Available rates")}</h3>
+      {response.data.results.map((r) => (
+        <button type="button" key={r.id} onClick={() => set({ ...draft, ...rateDraft(r) })}>
+          <span>
+            {r.carrier} · {r.transit_days}
+            {t(" 天", " days")}
+          </span>
+          <strong>
+            {r.currency} {money(r.buy)} <ArrowRight size={13} /> {money(r.sell)}
+          </strong>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function Editor({ request, close }: { request: FormRequest; close: () => void }) {
+  const { api, notice, refresh, members } = useApp(),
+    { t } = useLang()
+  const { kind, edit, initial } = request
+  const [draft, set] = useState<Draft>(() => ({ ...defaults(kind), ...initial, ...edit }) as Draft)
+  const [fileMode, fileToggle] = useState(kind === "documents")
+  const navigate = useNavigate()
+  const fileInput = kind === "inbox" || kind === "documents"
+  const controls = fieldList(
+    kind,
+    t,
+    members.filter((m) => m.active).map((m) => [String(m.id), m.name]),
+  )
+  if (kind === "documents" && !fileMode)
+    controls.push(
+      { key: "filename", full: true },
+      {
+        key: "text",
+        label: t("原始单证内容", "Original text"),
+        type: "area",
+        required: true,
+        full: true,
+      },
+    )
+  const list = kind === "inbox" && fileMode ? [] : controls
+  const submit = useSubmit(async (form, key) => {
+    const body: Draft = {}
+    for (const field of list) {
+      const value = draft[field.key]
+      if (field.required && (value === null || value === undefined || value === ""))
+        throw Error(t("请填写", "Required · ") + t(...fields[field.key]))
+      if (readOnly(request, field.key) && edit) continue
+      body[field.key] =
+        value == null || value === ""
+          ? ["date", "number", "decimal", "lookup"].includes(field.type || "") || field.key === "owner"
+            ? null
+            : ""
+          : value
+    }
+    if (kind === "quotes") {
+      body.rate = draft.rate || null
+      if (!edit && initial?.enquiry) body.enquiry = initial.enquiry
+    }
+    let payload: Draft | FormData = body
+    if (fileInput && fileMode) {
+      const file = form.get("file")
+      if (!(file instanceof File) || file.size === 0 || file.size > 8 * 1024 * 1024)
+        throw Error(t("请选择 8 MB 以内的文件。", "Select a file up to 8 MB."))
+      payload = new FormData()
+      Object.entries(body).forEach(([k, v]) => {
+        if (v != null) (payload as FormData).append(k, String(v))
+      })
+      payload.append("file", file)
+    }
+    const row = await api<AnyRow>(kind + (edit ? "/" + edit.id : ""), {
+      data: payload,
+      key,
+      method: edit ? "PATCH" : "POST",
+      version: edit?.version,
+    })
+    notice(t("已保存", "Saved"))
+    refresh()
+    close()
+    request.onSave?.(row)
+    if (!request.stay && !edit) navigate("/" + kind + "/" + row.id)
+  })
+  const update = (key: string, value: Value) =>
+    set((prev) => {
+      const next = { ...prev, [key]: value }
+      if (key === "origin" || key === "destination") next.consol = null
+      return next
+    })
+  const title = edit
+    ? t("编辑", "Edit ") + t(...nouns[kind])
+    : fileInput
+      ? kind === "documents"
+        ? t("上传单证", "Upload document")
+        : t("导入委托", "Import enquiry")
+      : t("新建", "New ") + t(...nouns[kind])
+  return (
+    <Modal
+      title={title}
+      close={close}
+      locked={submit.busy}
+      size={kind === "shipments" || kind === "quotes" ? "large" : ""}
+    >
+      <form
+        onSubmit={(e) => {
+          e.stopPropagation()
+          void submit.run(e)
+        }}
+      >
+        <div className="modal-body stack">
+          {fileInput && (
+            <div className="switcher">
+              {[false, true].map((mode) => (
+                <button
+                  key={String(mode)}
+                  className={fileMode === mode ? "chosen" : ""}
+                  type="button"
+                  onClick={() => fileToggle(mode)}
+                >
+                  {mode
+                    ? kind === "inbox"
+                      ? t("导入 .eml", "Import .eml")
+                      : t("上传文件", "Upload file")
+                    : t("粘贴文本", "Paste text")}
+                </button>
+              ))}
+            </div>
+          )}
+          {kind === "quotes" && !!draft.rate && (
+            <div className="linked-rate">
+              <Link2 size={15} />
+              <Lane from={String(draft.origin)} to={String(draft.destination)} />
+              <b>{draft.carrier}</b>
+              <button type="button" className="plain link" onClick={() => update("rate", null)}>
+                {t("切换手动报价", "Use manual prices")}
+              </button>
+            </div>
+          )}
+          <div className="form-grid">
+            {list.map((f) => {
+              const locked =
+                readOnly(request, f.key) ||
+                (kind === "quotes" &&
+                  !!draft.rate &&
+                  ["carrier", "origin", "destination", "currency", "equipment", "buy"].includes(f.key))
+              return (
+                <div key={f.key} className={f.full ? "full" : ""}>
+                  <Control
+                    field={{ ...f, locked }}
+                    value={draft[f.key]}
+                    update={(value) => update(f.key, value)}
+                    draft={draft}
+                  />
+                </div>
+              )
+            })}
+          </div>
+          {fileInput && fileMode && (
+            <label className="upload">
+              <FileUp size={20} />
+              {kind === "documents"
+                ? t("支持 PDF、XLSX、TXT、CSV、PNG、JPEG", "PDF, XLSX, TXT, CSV, PNG, JPEG")
+                : t("邮件与具名附件", "Email and named attachments")}{" "}
+              · 8 MB
+              <input
+                required
+                type="file"
+                name="file"
+                accept={kind === "inbox" ? ".eml" : ".pdf,.xlsx,.txt,.csv,.png,.jpg,.jpeg"}
+              />
+            </label>
+          )}
+          {kind === "quotes" && !draft.rate && <MatchingRates draft={draft} set={set} />}
+          {kind === "quotes" && !!draft.sell && !!draft.buy && (
+            <div className="quote-summary">
+              <span>
+                {t("销售总价", "Total")}
+                <b>
+                  {draft.currency} {money(Number(draft.sell) * Number(draft.quantity))}
+                </b>
+              </span>
+              <span>
+                {t("预计毛利", "Margin")}
+                <b className={Number(draft.sell) < Number(draft.buy) ? "negative" : "accent"}>
+                  {money((Number(draft.sell) - Number(draft.buy)) * Number(draft.quantity))}
+                </b>
+              </span>
+            </div>
+          )}
+          {kind === "charges" && (
+            <Flag>
+              {t(
+                "费用将作为预估记录保存。登记账单后可核销。",
+                "Saved as an estimate. Record an invoice before settlement.",
+              )}
+            </Flag>
+          )}
+        </div>
+        <FormFooter busy={submit.busy} close={close} error={submit.error} />
+      </form>
+    </Modal>
+  )
+}
+
+export interface Input {
+  key: string
+  label?: string
+  type?: "text" | "date" | "number" | "area" | "password"
+  hint?: string
+  optional?: boolean
+  initial?: string
+  min?: number
+  max?: number | string
+}
+export interface Operation {
+  title: string
+  path: string
+  version?: number
+  inputs?: Input[]
+  values?: Draft
+  body?: ReactNode
+  danger?: boolean
+  submit?: string
+  onSuccess?: (row: AnyRow) => void
+}
+export function ActionForm({ action, close }: { action: Operation; close: () => void }) {
+  const { t } = useLang(),
+    { api, refresh, notice } = useApp()
+  const submit = useSubmit(async (form, key) => {
+    const row = await api<AnyRow>(action.path, {
+      version: action.version,
+      key,
+      data: { ...action.values, ...Object.fromEntries(form) },
+    })
+    refresh()
+    notice(t("操作已完成", "Done"))
+    close()
+    action.onSuccess?.(row)
+  })
+  return (
+    <Modal title={action.title} size="compact" close={close} locked={submit.busy}>
+      <form onSubmit={submit.run}>
+        <div className="modal-body stack">
+          {action.body}
+          {action.inputs?.map((input) => (
+            <label key={input.key}>
+              {input.label || t(...fields[input.key])}
+              {input.type === "area" ? (
+                <textarea
+                  name={input.key}
+                  required={!input.optional}
+                  maxLength={300}
+                  defaultValue={input.initial}
+                />
+              ) : (
+                <input
+                  name={input.key}
+                  required={!input.optional}
+                  type={input.type || "text"}
+                  defaultValue={input.initial}
+                  min={input.min}
+                  max={input.max}
+                  step={input.type === "number" ? 0.01 : undefined}
+                />
+              )}
+              {input.hint && <small>{input.hint}</small>}
+            </label>
+          ))}
+        </div>
+        <FormFooter
+          busy={submit.busy}
+          close={close}
+          error={submit.error}
+          danger={action.danger}
+          submit={action.submit || t("确认", "Confirm")}
+        />
+      </form>
+    </Modal>
+  )
+}

@@ -1,0 +1,410 @@
+// SPDX-FileCopyrightText: 2026 yangbobo2021
+import { useState } from "react"
+import { Users, UserPlus, Settings2, KeyRound, Sparkles, ShieldCheck } from "lucide-react"
+import { useApp, useLang, useQuery } from "./api"
+import { roles, timestamp } from "./labels"
+import { Flag, FormFooter, Heading, Modal, Status, useSubmit, Load } from "./ui"
+import { Card, Copy } from "./panels"
+import { ActionForm, type Operation } from "./editor"
+import type { Member, Role } from "./types"
+interface Invite {
+  id: number
+  role: Role
+  expires_at: string
+}
+type Close = { close: () => void }
+
+function RolePicker({ role }: { role: Role }) {
+  const { t } = useLang()
+  return (
+    <label>
+      {t("岗位权限", "Role")}
+      <select name="role" defaultValue={role}>
+        {Object.entries(roles).map(([key, text]) => (
+          <option key={key} value={key}>
+            {t(...text)}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+function TeamForm({ member, close }: { member?: Member } & Close) {
+  const { t } = useLang(),
+    { api, refresh, notice } = useApp()
+  const [link, save] = useState("")
+  const submit = useSubmit(async (form) => {
+    const role = form.get("role")
+    if (member) {
+      await api("team", { data: { action: "member", role, active: form.has("active"), id: member.id } })
+      notice(t("权限已更新", "Permissions updated"))
+      refresh()
+      close()
+    } else {
+      const { token } = await api<{ token: string }>("team", { data: { action: "invite", role } })
+      save(window.location.origin + "/#invite=" + token)
+      refresh()
+    }
+  })
+  return (
+    <Modal
+      title={member ? t("调整成员权限", "Edit member") : t("邀请成员", "Invite member")}
+      close={close}
+      locked={submit.busy}
+      size="compact"
+    >
+      {link ? (
+        <div className="modal-body stack">
+          <Flag>
+            {t(
+              "该链接只展示一次，24 小时内可使用一次。请通过可信渠道交给受邀人。",
+              "Shown once, valid for 24 hours and one use. Share it privately with the invited person.",
+            )}
+          </Flag>
+          <label>
+            {t("邀请链接", "Invitation link")}
+            <input value={link} readOnly onFocus={(e) => e.target.select()} />
+          </label>
+          {["localhost", "127.0.0.1"].includes(window.location.hostname) && (
+            <small>
+              {t(
+                "当前服务仅供本机访问，需在这台电脑的独立浏览器会话中打开。",
+                "This local link works only in a separate session on this computer.",
+              )}
+            </small>
+          )}
+          <div className="actions">
+            <Copy value={link} label={t("复制链接", "Copy link")} />
+            <button className="btn primary" onClick={close}>
+              {t("完成", "Done")}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <form onSubmit={submit.run}>
+          <div className="modal-body stack">
+            {member && (
+              <h3>
+                {member.name} · @{member.username}
+              </h3>
+            )}
+            <RolePicker role={member?.role || "viewer"} />
+            {member && (
+              <label className="check">
+                <input type="checkbox" name="active" defaultChecked={member.active} />
+                {t("允许访问当前空间", "Allow access to this workspace")}
+              </label>
+            )}
+            <Flag>
+              {t(
+                "成员可查看本空间业务数据，包括运价和收支。仅管理员可邀请或管理成员。",
+                "Members can read workspace data, including rates and charges. Only admins can invite or manage members.",
+              )}
+            </Flag>
+          </div>
+          <FormFooter
+            busy={submit.busy}
+            error={submit.error}
+            submit={member ? t("保存", "Save") : t("生成邀请链接", "Create link")}
+            close={close}
+          />
+        </form>
+      )}
+    </Modal>
+  )
+}
+function Password({ close }: Close) {
+  const { t } = useLang(),
+    { api, reloadSession, notice } = useApp()
+  const submit = useSubmit(async (form) => {
+    if (form.get("password") !== form.get("repeat"))
+      throw Error(t("两次输入的密码不一致。", "The passwords do not match."))
+    await api("session", {
+      data: { action: "password", old: form.get("old"), password: form.get("password") },
+    })
+    notice(t("密码已更新", "Password changed"))
+    reloadSession()
+    close()
+  })
+  return (
+    <Modal title={t("修改密码", "Change password")} close={close} size="compact" locked={submit.busy}>
+      <form onSubmit={submit.run}>
+        <div className="modal-body stack">
+          <label>
+            {t("原密码", "Current password")}
+            <input name="old" type="password" autoComplete="current-password" required />
+          </label>
+          <label>
+            {t("新密码", "New password")}
+            <input
+              name="password"
+              type="password"
+              autoComplete="new-password"
+              required
+              minLength={10}
+              maxLength={256}
+            />
+          </label>
+          <label>
+            {t("确认新密码", "Confirm password")}
+            <input
+              name="repeat"
+              type="password"
+              autoComplete="new-password"
+              required
+              minLength={10}
+              maxLength={256}
+            />
+          </label>
+        </div>
+        <FormFooter busy={submit.busy} error={submit.error} close={close} />
+      </form>
+    </Modal>
+  )
+}
+export function Settings() {
+  const { t } = useLang(),
+    { workspace: ws, user, members, reloadSession } = useApp()
+  const admin = ws.role === "admin"
+  const invites = useQuery<Invite[]>(admin ? "invitations" : null)
+  const [modal, set] = useState<Member | "invite" | "password">()
+  const [action, run] = useState<Operation>()
+  const close = () => set(undefined)
+  return (
+    <>
+      <Heading
+        title={t("团队与设置", "Team & settings")}
+        subtitle={ws.name + " · " + t(...roles[ws.role]) + " · UTC+8"}
+        actions={
+          <button className="btn" onClick={() => set("password")}>
+            <KeyRound size={15} />
+            {t("修改密码", "Change password")}
+          </button>
+        }
+      />
+      <div className="stack">
+        {ws.training && (
+          <Flag>
+            {t(
+              "当前为独立培训空间，包含虚构的业务示例。可从左上角切换到正式空间。",
+              "This training workspace has fictional cases. Change workspace at the top left to use your own data.",
+            )}
+          </Flag>
+        )}
+        <div className="duo">
+          <Card
+            title={
+              <>
+                <Sparkles size={17} />
+                {t("业务助手", "Assistant")}
+              </>
+            }
+            actions={<Status value={ws.ai ? "active" : "off"} />}
+          >
+            <div className="stack">
+              <div>
+                <h3>{t("本地规则引擎", "Local rules")}</h3>
+                <p className="hint">
+                  {t(
+                    "字段提取、异常核对、进度草稿和金额汇总均可在本地运行。",
+                    "Local extraction, checks, status drafts and financial summaries are always available.",
+                  )}
+                </p>
+              </div>
+              <div>
+                <h3>{ws.provider ? ws.model : t("外部 AI 未配置", "External AI not configured")}</h3>
+                <p className="hint">
+                  {ws.provider
+                    ? t(
+                        "启用后，非只读成员可以逐次请求模型分析选中的业务资料。",
+                        "Once enabled, non-viewers can request analysis of selected records.",
+                      )
+                    : t(
+                        "由实例维护者在服务端配置 PORTFOLD_OPENAI_API_KEY。",
+                        "The server operator can set PORTFOLD_OPENAI_API_KEY.",
+                      )}
+                </p>
+              </div>
+              {admin && ws.provider && (
+                <div>
+                  <button
+                    className="btn"
+                    onClick={() =>
+                      run({
+                        title: ws.ai
+                          ? t("关闭外部模型", "Disable external AI")
+                          : t("启用外部模型", "Enable external AI"),
+                        path: "team",
+                        values: { action: "ai", active: !ws.ai },
+                        body: (
+                          <Flag>
+                            {ws.ai
+                              ? t("保留本地规则功能。", "Local rules stay available.")
+                              : t(
+                                  "外部分析会向 OpenAI 发送用户所选业务上下文、原文或图片，可能产生 API 费用。请确认你有权共享这些内容。",
+                                  "Selected context, text or images are sent to OpenAI on request. Check sharing permissions and possible API costs.",
+                                )}
+                          </Flag>
+                        ),
+                        onSuccess: reloadSession,
+                      })
+                    }
+                  >
+                    {ws.ai
+                      ? t("关闭外部模型", "Disable external AI")
+                      : t("启用外部模型", "Enable external AI")}
+                  </button>
+                </div>
+              )}
+            </div>
+          </Card>
+          <Card
+            title={
+              <>
+                <ShieldCheck size={17} />
+                {t("处理方式", "How work is handled")}
+              </>
+            }
+          >
+            <div className="stack">
+              <div>
+                <h3>{t("邮件与单证", "Emails & documents")}</h3>
+                <p className="hint">
+                  {t(
+                    "支持导入文件或粘贴原文。草稿需自行核对并发送。",
+                    "Import files or paste source text. Review and send drafts yourself.",
+                  )}
+                </p>
+              </div>
+              <div>
+                <h3>{t("订舱、放行与跟踪", "Booking, clearance & tracking")}</h3>
+                <p className="hint">
+                  {t(
+                    "依据承运人或代理反馈登记实际节点。地图反映计划航线。",
+                    "Record events from carrier or agent feedback. Maps show planned routes.",
+                  )}
+                </p>
+              </div>
+              <div>
+                <h3>{t("费用与结算", "Billing")}</h3>
+                <p className="hint">
+                  {t(
+                    "在系统登记账单与核销流水。资金划转通过原有银行渠道完成。",
+                    "Record invoices and settlements here. Transfer funds via your bank.",
+                  )}
+                </p>
+              </div>
+            </div>
+          </Card>
+        </div>
+        <Card
+          title={
+            <>
+              <Users size={17} />
+              {t("团队成员", "Members")} · {members.length}
+            </>
+          }
+          actions={
+            admin && (
+              <button className="btn primary" onClick={() => set("invite")}>
+                <UserPlus size={16} />
+                {t("邀请成员", "Invite member")}
+              </button>
+            )
+          }
+          flush
+        >
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>{t("姓名", "Name")}</th>
+                  <th>{t("用户名", "Username")}</th>
+                  <th>{t("岗位", "Role")}</th>
+                  <th>{t("状态", "Status")}</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {members.map((m) => (
+                  <tr key={m.id}>
+                    <td>
+                      {m.name}
+                      {m.user === user.id && <small> · {t("我", "Me")}</small>}
+                    </td>
+                    <td>@{m.username}</td>
+                    <td>{t(...roles[m.role])}</td>
+                    <td>
+                      <Status value={m.active ? "active" : "off"} />
+                    </td>
+                    <td>
+                      {admin && m.user !== user.id && (
+                        <button className="btn tiny" onClick={() => set(m)}>
+                          <Settings2 size={14} />
+                          {t("调整权限", "Edit permissions")}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+        {admin &&
+          (!invites.data ? (
+            <Load {...invites} />
+          ) : invites.data.length > 0 ? (
+            <Card title={t("生效中的邀请", "Pending invitations")} flush>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>{t("岗位", "Role")}</th>
+                      <th>{t("过期时间", "Expires")}</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {invites.data.map((i) => (
+                      <tr key={i.id}>
+                        <td>{t(...roles[i.role])}</td>
+                        <td>{timestamp(i.expires_at)}</td>
+                        <td>
+                          <button
+                            className="btn tiny negative"
+                            onClick={() =>
+                              run({
+                                title: t("撤销邀请", "Revoke invitation"),
+                                path: "team",
+                                values: { action: "revoke", id: i.id },
+                                danger: true,
+                                body: (
+                                  <p>
+                                    {t(...roles[i.role])} · {timestamp(i.expires_at)}
+                                  </p>
+                                ),
+                              })
+                            }
+                          >
+                            {t("撤销", "Revoke")}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          ) : null)}
+      </div>
+      {modal === "password" ? (
+        <Password close={close} />
+      ) : (
+        modal && <TeamForm close={close} member={modal === "invite" ? undefined : modal} />
+      )}
+      {action && <ActionForm action={action} close={() => run(undefined)} />}
+    </>
+  )
+}

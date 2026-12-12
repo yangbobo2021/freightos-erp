@@ -1,0 +1,464 @@
+// SPDX-FileCopyrightText: 2026 yangbobo2021
+import { Link, useSearchParams } from "react-router-dom"
+import {
+  ArrowRight,
+  Check,
+  Plus,
+  Ship,
+  Anchor,
+  Boxes,
+  Sparkles,
+  Clock3,
+  ArrowUpRight,
+  FileCheck2,
+} from "lucide-react"
+import { useApp, useLang } from "./api"
+import { day, ops, leads, stages, desk, port, timestamp, type T } from "./labels"
+import { Heading, Lane, DetailList, ObjectDetails, Status, Flag } from "./ui"
+import {
+  Card,
+  EditButton,
+  See,
+  Difference,
+  RelatedCard,
+  Sheet,
+  PrintButton,
+  type PanelProps,
+} from "./panels"
+import { BalanceTable } from "./overview"
+import { Related } from "./collection"
+import type { Job } from "./types"
+
+const sequence = Object.keys(stages).slice(0, -1)
+function steps(t: T) {
+  return {
+    booked: [
+      t("确认订舱", "Confirm booking"),
+      t(
+        "先关联集运，再登记承运人给出的订舱确认号。",
+        "Link a consolidation and record the carrier booking reference.",
+      ),
+    ],
+    loaded: [
+      t("登记装箱", "Record loading"),
+      t("核对品名、件数、毛重和在用柜数。", "Check commodity, packages, weight and active containers."),
+    ],
+    cleared: [
+      t("登记放行", "Record clearance"),
+      t(
+        "核对已收到的放行凭据。此操作只登记结果。",
+        "Check the release notice. This step only records the outcome.",
+      ),
+    ],
+    departed: [
+      t("确认开船", "Record departure"),
+      t(
+        "检查集运主单号及本票分单号，核实实际离港日期。",
+        "Verify master and house B/L numbers and departure date.",
+      ),
+    ],
+    arrived: [
+      t("确认到港", "Record arrival"),
+      t("请以实际到港通知为准。", "Confirm the actual date against the arrival notice."),
+    ],
+    delivered: [
+      t("登记签收", "Confirm delivery"),
+      t("核对签收日期和收货凭据。", "Check delivery date and proof of receipt."),
+    ],
+    closed: [
+      t("结案", "Close shipment"),
+      t(
+        "确认已还柜、完成任务、复核单证与核销费用。结案后将锁定这票业务。",
+        "Release containers, resolve tasks, verify documents and settle charges. Closing locks this job.",
+      ),
+    ],
+    cancelled: [
+      t("取消业务", "Cancel shipment"),
+      t(
+        "会作废预估费用、释放在用柜并结束相关任务。请填写原因。",
+        "Estimates will be voided, containers released and tasks closed. Enter a reason.",
+      ),
+    ],
+  } as Record<string, string[]>
+}
+
+function Progress({ job }: { job: Job }) {
+  const { t } = useLang()
+  const current = sequence.indexOf(job.stage)
+  if (job.stage === "cancelled")
+    return (
+      <Flag danger>
+        {t("已取消", "Cancelled")} · {job.milestones.at(-1)?.evidence}
+      </Flag>
+    )
+  return (
+    <ol className="job-progress">
+      {sequence.map((stage, index) => {
+        const milestone = job.milestones.find((m) => m.stage === stage)
+        return (
+          <li
+            className={index === current ? "now" : index < current ? "past" : ""}
+            key={stage}
+            aria-current={index === current ? "step" : undefined}
+          >
+            <i>{index <= current ? <Check size={13} /> : index + 1}</i>
+            <span>{t(...stages[stage])}</span>
+            <small>
+              {index === 0 ? timestamp(job.created_at).slice(0, 10) : milestone?.occurred_on}
+            </small>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+function Sailing({ job, canEdit }: { job: Job; canEdit: boolean }) {
+  const { t, lang } = useLang(),
+    { open, ports } = useApp()
+  const s = job.sailing
+  const start = () =>
+    open({
+      kind: "consols",
+      initial: { origin: job.origin, destination: job.destination },
+      stay: true,
+      onSave: (row) => open({ kind: "shipments", edit: { ...job, consol: row.id }, stay: true }),
+    })
+  return (
+    <Card
+      title={
+        <>
+          <Ship size={18} />
+          {t("运输安排", "Transport plan")}
+        </>
+      }
+      actions={
+        s ? (
+          <See kind="consols" id={s.id}>
+            {s.number}
+          </See>
+        ) : (
+          canEdit && (
+            <button className="plain link" onClick={start}>
+              <Plus size={15} />
+              {t("新建集运", "Create consolidation")}
+            </button>
+          )
+        )
+      }
+    >
+      <div className="voyage-line">
+        {[
+          [job.origin, s?.etd, "ETD"],
+          [job.destination, s?.eta, "ETA"],
+        ].map(([code, date, label]) => (
+          <div key={label}>
+            <small>{code}</small>
+            <b>{port(ports, lang, code!)}</b>
+            <span>
+              {label} · {date || "—"}
+            </span>
+          </div>
+        ))}
+        <div className="voyage-icon">
+          <Anchor size={18} />
+        </div>
+      </div>
+      {s ? (
+        <ObjectDetails data={s} keys={["carrier", "cutoff", "vessel", "voyage", "mbl"]} />
+      ) : (
+        <p className="hint">
+          {t(
+            "尚未关联集运。编辑单票即可选用相同航线的集运。",
+            "Select a matching consolidation when editing this shipment.",
+          )}
+        </p>
+      )}
+    </Card>
+  )
+}
+function History({ job }: { job: Job }) {
+  const { t } = useLang()
+  return (
+    <Card
+      title={
+        <>
+          <Clock3 size={17} />
+          {t("节点记录", "Milestones")}
+        </>
+      }
+    >
+      <div className="timeline">
+        {[...job.milestones].reverse().map((m) => (
+          <div key={m.id}>
+            <h3>
+              {t(...stages[m.stage])}
+              <small>{m.occurred_on}</small>
+            </h3>
+            <p>{m.evidence}</p>
+            <small>
+              {m.actor_name} · {timestamp(m.created_at)}
+            </small>
+          </div>
+        ))}
+        <div>
+          <h3>
+            {t("建立单票", "Created")}
+            <small>{timestamp(job.created_at)}</small>
+          </h3>
+          {job.quote && (
+            <See kind="quotes" id={job.quote}>
+              {t("原始报价", "Source quote")}
+            </See>
+          )}
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+export function JobView({ row: job, run }: PanelProps<Job>) {
+  const { t } = useLang(),
+    {
+      members,
+      workspace: { role },
+      ask,
+    } = useApp()
+  const [params, setParams] = useSearchParams()
+  const next = sequence[sequence.indexOf(job.stage) + 1]
+  const options = steps(t)
+  const open = !["closed", "cancelled"].includes(job.stage)
+  const edit = open && ops.includes(role),
+    manager = leads.includes(role)
+  const link = { shipment: job.id }
+  const advance = (stage: string) =>
+    run({
+      title: options[stage][0],
+      path: "shipments/" + job.id + "/advance",
+      version: job.version,
+      values: { stage },
+      danger: stage === "cancelled",
+      inputs: [
+        { key: "occurred_on", type: "date", initial: day(), max: day() },
+        { key: "evidence", type: "area" },
+      ],
+      body: <Flag danger={stage === "cancelled"}>{options[stage][1]}</Flag>,
+    })
+  const tabs = [
+    ["overview", t("业务概览", "Overview")],
+    ["containers", t("货柜", "Containers") + " · " + job.boxes.length + "/" + job.quantity],
+    ["documents", t("单证", "Documents") + " · " + job.documents_count],
+    ["charges", t("费用", "Charges")],
+    ["tasks", t("待办", "Tasks") + " · " + job.pending_tasks],
+  ]
+  const current = tabs.some(([key]) => params.get("tab") === key) ? params.get("tab") : "overview"
+  const change = (tab: string) => setParams({ tab })
+  const owner = members.find((m) => m.id === job.owner)?.name
+  return (
+    <>
+      <div className="stack noprint">
+        <div className="job-head">
+          <Heading
+            title={
+              <>
+                {job.number}
+                <Status value={job.stage} stage />
+              </>
+            }
+            back="/shipments"
+            subtitle={
+              <>
+                <See kind="customers" id={job.customer}>
+                  {job.customer_name}
+                </See>
+                <span>·</span>
+                <Lane from={job.origin} to={job.destination} />
+                <span>·</span>
+                {job.quantity} × {job.equipment}
+              </>
+            }
+            actions={
+              <>
+                <button className="btn ai" onClick={() => ask({ shipment: job.id, number: job.number })}>
+                  <Sparkles size={15} />
+                  {t("分析此票", "Ask about job")}
+                </button>
+                {edit && <EditButton kind="shipments" row={job} />}
+                {edit && (next !== "closed" || manager) && (
+                  <button className="btn primary" onClick={() => advance(next)}>
+                    {options[next][0]}
+                    <ArrowRight size={16} />
+                  </button>
+                )}
+              </>
+            }
+          />
+        </div>
+        <section className="card">
+          <Progress job={job} />
+          {open && (
+            <div className="guidance">
+              <span>
+                <FileCheck2 size={16} />
+                {options[next][1]}
+              </span>
+              {job.discrepancies.length > 0 && (
+                <button className="plain negative" onClick={() => change("documents")}>
+                  {t("单证差异", "Discrepancies")} · {job.discrepancies.length}
+                  <ArrowUpRight size={15} />
+                </button>
+              )}
+            </div>
+          )}
+        </section>
+        <div className="job-tabs">
+          {tabs.map(([key, title]) => (
+            <button
+              key={key}
+              onClick={() => change(key)}
+              aria-current={key === current ? "page" : undefined}
+            >
+              {title}
+              {key === "documents" && job.discrepancies.length > 0 && <i />}
+            </button>
+          ))}
+        </div>
+        {current === "overview" && (
+          <>
+            <div className="duo">
+              <div className="stack">
+                <Card
+                  title={
+                    <>
+                      <Boxes size={18} />
+                      {t("货物与委托", "Cargo & instructions")}
+                    </>
+                  }
+                  actions={<PrintButton text={t("打印托运草单", "Print instructions")} />}
+                >
+                  <div className="stack">
+                    <DetailList
+                      items={[
+                        [t("负责人", "Owner"), owner],
+                        [t("来源报价", "Source"), <See kind="quotes" id={job.quote} />],
+                      ]}
+                    />
+                    <ObjectDetails
+                      data={job}
+                      keys={[
+                        "booking",
+                        "hbl",
+                        "shipper",
+                        "consignee",
+                        "goods",
+                        "incoterm",
+                        "packages",
+                        "weight",
+                        "volume",
+                        "ready_on",
+                        "reference",
+                        "notes",
+                      ]}
+                    />
+                  </div>
+                </Card>
+                <Card
+                  title={t("尚未完成的任务", "Open tasks")}
+                  actions={
+                    <Link className="link" to="?tab=tasks">
+                      {t("管理任务", "Manage tasks")}
+                    </Link>
+                  }
+                  flush
+                >
+                  <Related kind="tasks" filters={{ ...link, open: true }} limit={5} />
+                </Card>
+              </div>
+              <div className="stack">
+                <Sailing job={job} canEdit={edit} />
+                <History job={job} />
+              </div>
+            </div>
+            <div className="section-header">
+              <small>
+                {t("最后更新", "Updated")} · {timestamp(job.updated_at)} · v{job.version}
+              </small>
+              {manager && ["draft", "booked"].includes(job.stage) && (
+                <button className="plain negative" onClick={() => advance("cancelled")}>
+                  {options.cancelled[0]}
+                </button>
+              )}
+            </div>
+          </>
+        )}
+        {current === "containers" && (
+          <RelatedCard
+            kind="containers"
+            filters={link}
+            allow={edit && ["draft", "booked"].includes(job.stage) && job.boxes.length < job.quantity}
+          />
+        )}
+        {current === "documents" && (
+          <>
+            <Difference items={job.discrepancies} />
+            <RelatedCard kind="documents" filters={link} allow={open && desk.includes(role)} />
+          </>
+        )}
+        {current === "tasks" && (
+          <RelatedCard
+            kind="tasks"
+            filters={link}
+            initial={{ ...link, owner: job.owner }}
+            allow={open}
+          />
+        )}
+        {current === "charges" && (
+          <>
+            <Card title={t("预计收支", "Expected P&L")} flush>
+              <BalanceTable totals={job.totals} />
+            </Card>
+            <RelatedCard
+              kind="charges"
+              filters={link}
+              initial={{ ...link, party: job.customer_name }}
+              allow={open}
+            />
+          </>
+        )}
+      </div>
+      <Sheet title={t("托运指示 · 核对稿", "Shipping instructions · For review")} row={job}>
+        <DetailList
+          items={[
+            [t("客户", "Customer"), job.customer_name],
+            [t("箱量 / 箱型", "Equipment"), job.quantity + " × " + job.equipment],
+          ]}
+        />
+        <ObjectDetails
+          data={job}
+          keys={[
+            "origin",
+            "destination",
+            "shipper",
+            "consignee",
+            "booking",
+            "hbl",
+            "goods",
+            "incoterm",
+            "packages",
+            "weight",
+            "volume",
+            "ready_on",
+          ]}
+        />
+        {job.sailing && <ObjectDetails data={job.sailing} keys={["vessel", "voyage", "etd", "eta"]} />}
+        <DetailList items={[[t("在用箱号", "Active containers"), job.boxes.join(", ")]]} />
+        <p>
+          {t(
+            "供双方核对托运资料使用。请另行确认正本和订舱结果。",
+            "For checking shipment particulars only. Confirm official documents and booking separately.",
+          )}
+        </p>
+      </Sheet>
+    </>
+  )
+}

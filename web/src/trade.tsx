@@ -1,0 +1,522 @@
+// SPDX-FileCopyrightText: 2026 yangbobo2021
+import { useNavigate } from "react-router-dom"
+import { Check, ArrowRight, FileText, Mail, Undo2 } from "lucide-react"
+import { useApp, useLang } from "./api"
+import { day, leads, sales, finance, money, timestamp } from "./labels"
+import { Heading, Lane, DetailList, ObjectDetails, Flag, Status, Empty } from "./ui"
+import { EditButton, Card, See, Copy, PrintButton, Sheet, type PanelProps } from "./panels"
+import type { Quote, Charge } from "./types"
+
+export function QuoteView({ row, run }: PanelProps<Quote>) {
+  const { members, workspace } = useApp(),
+    { t } = useLang(),
+    navigate = useNavigate()
+  const route = "quotes/" + row.id + "/"
+  const customer = row.customer_snapshot
+  const lead = leads.includes(workspace.role),
+    seller = sales.includes(workspace.role)
+  const edit = row.state === "draft" || row.state === "rejected"
+  const approved = row.state === "approved" || row.state === "won"
+  const expired = row.valid_until < day()
+  const cost = Number(row.buy) * row.quantity,
+    total = Number(row.sell) * row.quantity
+  const format = (n: string | number) => row.currency + " " + money(n)
+  const review = (accept: boolean) =>
+    run({
+      title: accept ? t("批准报价", "Approve quote") : t("退回报价", "Return quote"),
+      path: route + "review",
+      version: row.version,
+      values: { decision: accept ? "approved" : "rejected" },
+      danger: !accept,
+      inputs: [
+        {
+          key: "note",
+          type: "area",
+          label: accept ? t("审批意见", "Review note") : t("退回原因", "Reason"),
+          optional: accept && total >= cost,
+        },
+      ],
+      body: (
+        <>
+          <DetailList
+            items={[
+              [t("销售总额", "Total"), format(total)],
+              [t("预计毛利", "Margin"), format(total - cost)],
+            ]}
+          />
+          {accept && total < cost && (
+            <Flag danger>
+              {t("当前报价低于成本，请说明原因。", "Below cost. Include the reason for approval.")}
+            </Flag>
+          )}
+        </>
+      ),
+    })
+  const draft = [
+    t(
+      (customer.contact || customer.name) + "，您好！",
+      "Hello " + (customer.contact || customer.name) + ",",
+    ),
+    t("请查收海运报价 ", "Please find our ocean freight quote ") + row.number,
+    row.origin + " → " + row.destination + "  ·  " + row.carrier,
+    row.quantity + " × " + row.equipment + "  ·  " + format(row.sell) + t(" / 柜", " / unit"),
+    t("海运费合计 ", "Total ocean freight ") + format(total),
+    t("报价有效期至 ", "Valid through ") + row.valid_until,
+    t(
+      "请回复确认。舱位和船期以承运人确认为准。",
+      "Please reply to confirm. Schedule and space are subject to carrier confirmation.",
+    ),
+    workspace.name,
+  ].join("\n")
+  const actions = (
+    <>
+      {seller && !["won", "void"].includes(row.state) && (
+        <button
+          className="btn negative"
+          onClick={() =>
+            run({
+              path: route + "void",
+              version: row.version,
+              title: t("作废报价", "Void quote"),
+              danger: true,
+              inputs: [{ key: "reason", type: "area" }],
+            })
+          }
+        >
+          {t("作废", "Void")}
+        </button>
+      )}
+      {edit && <EditButton kind="quotes" row={row} />}
+      {lead && row.state === "draft" && (
+        <>
+          <button className="btn" onClick={() => review(false)}>
+            <Undo2 size={15} />
+            {t("退回", "Return")}
+          </button>
+          {!expired && (
+            <button className="btn primary" onClick={() => review(true)}>
+              <Check size={16} />
+              {t("批准报价", "Approve quote")}
+            </button>
+          )}
+        </>
+      )}
+      {approved && <PrintButton text={t("打印客户报价", "Print quote")} />}
+      {seller && row.state === "approved" && !expired && (
+        <button
+          className="btn primary"
+          onClick={() =>
+            run({
+              title: t("确认成交并转单", "Confirm & convert"),
+              path: route + "accept",
+              version: row.version,
+              inputs: [
+                { key: "evidence", type: "area", label: t("客户确认凭据", "Customer confirmation") },
+              ],
+              body: (
+                <Flag>
+                  {t(
+                    "将创建单票及应收、应付预估，带入委托附件并作废同一委托的其他报价。",
+                    "Create the shipment, estimates and documents. Other quotes for the enquiry will be voided.",
+                  )}
+                </Flag>
+              ),
+              onSuccess: (job) => navigate("/shipments/" + job.id),
+            })
+          }
+        >
+          {t("确认成交并转单", "Confirm & convert")}
+          <ArrowRight size={15} />
+        </button>
+      )}
+      {row.shipment_id && <See kind="shipments" id={row.shipment_id} />}
+    </>
+  )
+  return (
+    <>
+      <div className="noprint">
+        <Heading
+          back="/quotes"
+          title={
+            <>
+              {row.number}
+              <Status value={row.state} />
+            </>
+          }
+          subtitle={
+            <>
+              <See kind="customers" id={row.customer}>
+                {customer.name}
+              </See>{" "}
+              · <Lane from={row.origin} to={row.destination} />
+            </>
+          }
+          actions={actions}
+        />
+        <div className="stack">
+          {!["won", "void"].includes(row.state) && expired && (
+            <Flag danger>{t("报价已到期，不能转单。", "This quote has expired.")}</Flag>
+          )}
+          <div className="duo">
+            <div className="stack">
+              <Card
+                title={
+                  <>
+                    <FileText size={17} />
+                    {t("报价明细", "Quote details")}
+                  </>
+                }
+              >
+                <div className="stack">
+                  <div className="figures">
+                    <div>
+                      <small>{t("销售总额", "Sell total")}</small>
+                      <strong>{format(total)}</strong>
+                    </div>
+                    <div>
+                      <small>{t("预计成本", "Cost")}</small>
+                      <strong>{format(cost)}</strong>
+                    </div>
+                    <div>
+                      <small>{t("预计毛利", "Margin")}</small>
+                      <strong className={total < cost ? "negative" : "accent"}>
+                        {format(total - cost)}
+                      </strong>
+                    </div>
+                  </div>
+                  <ObjectDetails
+                    data={row}
+                    keys={[
+                      "origin",
+                      "destination",
+                      "carrier",
+                      "valid_until",
+                      "equipment",
+                      "quantity",
+                      "buy",
+                      "sell",
+                      "goods",
+                      "ready_on",
+                    ]}
+                  />
+                  <DetailList
+                    items={[
+                      [t("来源委托", "Enquiry"), <See kind="inbox" id={row.enquiry} />],
+                      [
+                        t("运价", "Rate"),
+                        row.rate ? <See kind="rates" id={row.rate} /> : t("手动报价", "Manual"),
+                      ],
+                      [t("内部备注", "Internal notes"), row.notes],
+                    ]}
+                  />
+                </div>
+              </Card>
+              <Card title={t("审批与成交", "Review & conversion")}>
+                <DetailList
+                  items={[
+                    [t("审批人", "Reviewer"), members.find((m) => m.id === row.approved_by)?.name],
+                    [t("审批时间", "Reviewed"), row.approved_at && timestamp(row.approved_at)],
+                    [t("审批意见", "Note"), row.approval_note],
+                    [t("客户确认", "Confirmation"), row.acceptance],
+                  ]}
+                />
+              </Card>
+            </div>
+            <div className="stack">
+              <Card title={t("报价时的客户信息", "Customer at quote time")}>
+                <ObjectDetails
+                  data={customer}
+                  keys={["name", "contact", "email", "address", "terms_days"]}
+                />
+              </Card>
+              {approved ? (
+                <Card
+                  title={
+                    <>
+                      <Mail size={17} />
+                      {t("客户邮件草稿", "Customer email draft")}
+                    </>
+                  }
+                  actions={<Copy value={draft} />}
+                >
+                  <p className="prose">{draft}</p>
+                </Card>
+              ) : edit ? (
+                <Flag>
+                  {t(
+                    "批准后可打印客户报价并复制邮件草稿。对外版本会隐藏成本和内部备注。",
+                    "Approval unlocks the customer copy and email draft. Costs and internal notes stay private.",
+                  )}
+                </Flag>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      </div>
+      {approved && (
+        <Sheet row={row} title={t("海运报价单", "Ocean freight quotation")}>
+          <ObjectDetails data={customer} keys={["name", "contact", "email", "address"]} />
+          <hr />
+          <ObjectDetails
+            data={row}
+            keys={[
+              "origin",
+              "destination",
+              "carrier",
+              "valid_until",
+              "goods",
+              "ready_on",
+              "equipment",
+              "quantity",
+            ]}
+          />
+          <div className="sheet-amount">
+            <div>
+              {format(row.sell)} × {row.quantity}
+            </div>
+            <b>
+              {t("海运费合计", "Total freight")}　{format(total)}
+            </b>
+          </div>
+          <p>
+            {t(
+              "此报价仅包含所列费用，舱位和船期以承运人确认为准。",
+              "Only listed fees are included. Space and schedule are subject to carrier confirmation.",
+            )}
+          </p>
+        </Sheet>
+      )}
+      {!approved && (
+        <p className="only-print">{t("此报价尚未批准或已作废。", "Quote unapproved or void.")}</p>
+      )}
+    </>
+  )
+}
+
+export function ChargeView({ row, run }: PanelProps<Charge>) {
+  const { t } = useLang(),
+    {
+      workspace: { role },
+    } = useApp()
+  const base = "charges/" + row.id + "/"
+  const lead = leads.includes(role),
+    canPay = finance.includes(role)
+  const ar = row.direction === "AR",
+    pay = ar ? t("登记收款", "Record receipt") : t("登记付款", "Record payment")
+  const format = (n: string) => row.currency + " " + money(n)
+  const due = row.state === "invoiced" && row.due_on && row.due_on < day()
+  const summary = (
+    <DetailList
+      items={[
+        [t("往来单位", "Counterparty"), row.party],
+        [t("金额", "Amount"), format(row.amount)],
+      ]}
+    />
+  )
+  return (
+    <>
+      <div className="noprint">
+        <Heading
+          title={
+            <>
+              {row.number}
+              <Status value={due ? "overdue" : row.state} />
+            </>
+          }
+          back="/charges"
+          subtitle={
+            <>
+              <See kind="shipments" id={row.shipment} tab="charges">
+                {row.shipment_number}
+              </See>{" "}
+              · {ar ? t("应收", "Receivable") : t("应付", "Payable")} · {row.item}
+            </>
+          }
+          actions={
+            <>
+              {lead && row.state !== "void" && !Number(row.paid) && (
+                <button
+                  className="btn negative"
+                  onClick={() =>
+                    run({
+                      title: t("作废费用", "Void charge"),
+                      path: base + "void",
+                      version: row.version,
+                      body: summary,
+                      inputs: [{ key: "reason", type: "area" }],
+                      danger: true,
+                    })
+                  }
+                >
+                  {t("作废", "Void")}
+                </button>
+              )}
+              {["invoiced", "paid"].includes(row.state) && (
+                <PrintButton text={t("打印对账单", "Print statement")} />
+              )}
+              {canPay && row.state === "estimated" && (
+                <button
+                  className="btn primary"
+                  onClick={() =>
+                    run({
+                      title: t("登记账单", "Record invoice"),
+                      path: base + "invoice",
+                      version: row.version,
+                      body: summary,
+                      inputs: [{ key: "invoice" }, { key: "due_on", type: "date" }],
+                    })
+                  }
+                >
+                  {t("登记账单", "Record invoice")}
+                </button>
+              )}
+              {canPay && row.state === "invoiced" && (
+                <button
+                  className="btn primary"
+                  onClick={() =>
+                    run({
+                      title: pay,
+                      path: base + "pay",
+                      version: row.version,
+                      body: (
+                        <Flag>
+                          {t(
+                            "仅登记已发生的收付款，可部分核销。",
+                            "Record a completed transaction, including a partial payment.",
+                          )}
+                        </Flag>
+                      ),
+                      inputs: [
+                        {
+                          key: "amount",
+                          type: "number",
+                          label: t("本次金额", "Amount") + " · " + row.currency,
+                          min: 0.01,
+                          max: row.outstanding,
+                          initial: row.outstanding,
+                        },
+                        { key: "reference", label: t("流水参考号", "Transaction reference") },
+                        { key: "paid_on", type: "date", initial: day(), max: day() },
+                      ],
+                    })
+                  }
+                >
+                  {pay}
+                </button>
+              )}
+            </>
+          }
+        />
+        <div className="stack">
+          <Card title={row.party}>
+            <div className="stack">
+              <div className="figures">
+                <div>
+                  <small>{t("原始金额", "Original")}</small>
+                  <strong>{format(row.amount)}</strong>
+                </div>
+                <div>
+                  <small>{t("已核销", "Settled")}</small>
+                  <strong>{format(row.paid)}</strong>
+                </div>
+                <div>
+                  <small>{t("待核销余额", "Outstanding")}</small>
+                  <strong className={due ? "negative" : "accent"}>
+                    {row.state === "estimated" ? "—" : format(row.outstanding)}
+                  </strong>
+                </div>
+              </div>
+              <ObjectDetails data={row} keys={["invoice", "due_on"]} />
+              {row.void_reason && <Flag danger>{row.void_reason}</Flag>}
+            </div>
+          </Card>
+          <Card title={t("核销流水", "Settlements")} flush>
+            {row.payments.length ? (
+              <div className="table-wrap">
+                <table className="records">
+                  <thead>
+                    <tr>
+                      {[
+                        t("日期", "Date"),
+                        t("流水参考号", "Reference"),
+                        t("金额", "Amount"),
+                        t("登记人", "User"),
+                        t("冲销原因", "Reversal reason"),
+                        "",
+                      ].map((s) => (
+                        <th key={s}>{s}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {row.payments.map((p) => (
+                      <tr key={p.id}>
+                        <td>{p.paid_on}</td>
+                        <td>{p.reference}</td>
+                        <td>{p.reversed_reason ? <s>{format(p.amount)}</s> : format(p.amount)}</td>
+                        <td>{p.actor_name}</td>
+                        <td title={p.reversed_reason}>{p.reversed_reason || "—"}</td>
+                        <td>
+                          {lead && !p.reversed_reason && (
+                            <button
+                              className="btn tiny negative"
+                              onClick={() =>
+                                run({
+                                  title: t("冲销流水", "Reverse payment"),
+                                  version: row.version,
+                                  path: base + "reverse",
+                                  values: { payment: p.id },
+                                  danger: true,
+                                  inputs: [{ key: "reason", type: "area" }],
+                                  body: (
+                                    <Flag danger>
+                                      {p.reference} · {format(p.amount)}
+                                    </Flag>
+                                  ),
+                                })
+                              }
+                            >
+                              {t("冲销", "Reverse")}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <Empty>{t("还没有核销记录", "No payments yet")}</Empty>
+            )}
+          </Card>
+        </div>
+      </div>
+      {["invoiced", "paid"].includes(row.state) && (
+        <Sheet title={t("费用对账单", "Statement")} row={row}>
+          <DetailList
+            items={[
+              [t("单票", "Job"), row.shipment_number],
+              [t("方向", "Side"), ar ? t("应收", "Receivable") : t("应付", "Payable")],
+            ]}
+          />
+          <ObjectDetails data={row} keys={["invoice", "party", "item", "due_on"]} />
+          <div className="sheet-amount">
+            <span>
+              {t("原始金额", "Original")}　{format(row.amount)}
+            </span>
+            <b>
+              {t("待核销", "Outstanding")}　{format(row.outstanding)}
+            </b>
+          </div>
+          {row.payments
+            .filter((p) => !p.reversed_reason)
+            .map((p) => (
+              <p key={p.id}>
+                {p.paid_on}　{p.reference}　{format(p.amount)}
+              </p>
+            ))}
+        </Sheet>
+      )}
+    </>
+  )
+}

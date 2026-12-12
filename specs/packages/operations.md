@@ -131,6 +131,22 @@
 
 当用户按日期查看经营统计时，系统应以新建业务、实际登记的开船节点和新建费用各自对应的日期汇总。
 
+### operations-41
+
+当操作员进入单票时，工作台应提供航次、节点及其凭据、货柜、单证、收支和任务的联查与下一步提示。
+
+### operations-42
+
+当用户打印已批准或已成交的客户报价时，输出应仅列示面向客户的信息并排除内部买价、毛利、审批信息及内部备注。
+
+### operations-43
+
+当成员切换中文或英文时，工作台应保留所在业务记录和操作上下文。
+
+### operations-44
+
+当成员导出业务清单时，系统应遵循当前工作空间、角色及筛选条件输出数据。
+
 ## 验证
 
 ### operations-12
@@ -168,3 +184,7 @@
 ### operations-40
 
 给定两个空间，集成测试应验证培训隔离 [[operations-36](#operations-36)]、外部模型启用条件 [[operations-37](#operations-37)]、失败后的原始数据 [[operations-38](#operations-38)] 和日期分析 [[operations-39](#operations-39)]。
+
+### operations-45
+
+给定已成交的出口记录，系统测试应核对单票联查 [[operations-41](#operations-41)]、报价打印内容 [[operations-42](#operations-42)]、界面语言切换 [[operations-43](#operations-43)] 和导出范围 [[operations-44](#operations-44)]。

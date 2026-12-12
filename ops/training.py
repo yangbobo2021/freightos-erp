@@ -173,7 +173,7 @@ def populate(space, user):
         booking = f"BK{660033 + i}"
         hbl = f"PFH{508100 + i}"
         index = len(stages) - i
-        age = max(6 - departure, 0) if step >= 4 else 1 + i % 5
+        age = max(6 - departure, 2 + i % 5) if step else 2 + i % 5
         group = None
         if step:
             group = stamp(

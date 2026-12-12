@@ -1,0 +1,453 @@
+// SPDX-FileCopyrightText: 2026 yangbobo2021
+import { useState, useCallback, useEffect } from "react"
+import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom"
+import {
+  ArrowRight,
+  Bell,
+  BookOpenCheck,
+  Boxes,
+  Building2,
+  Check,
+  ChevronDown,
+  ChevronsUpDown,
+  CircleAlert,
+  ClipboardList,
+  Container,
+  FileCheck2,
+  FileSpreadsheet,
+  Globe2,
+  Inbox,
+  LayoutDashboard,
+  LogOut,
+  Map,
+  Menu,
+  Network,
+  PanelLeft,
+  ReceiptText,
+  Search,
+  Settings2,
+  Ship,
+  Sparkles,
+  Users,
+  Workflow,
+  X,
+  ChartNoAxesCombined,
+  type LucideIcon,
+} from "lucide-react"
+import {
+  AppState,
+  useDebounced,
+  useLang,
+  useQuery,
+  useResource,
+  type Client,
+  type FormRequest,
+  type MenuRequest,
+  type Notice,
+} from "./api"
+import type { Session, Workspace, Overview, Ports, Member, Ref, Kind } from "./types"
+import { labels, leads, roles, type T } from "./labels"
+import { Brand, Empty, Load, Modal } from "./ui"
+import { Dashboard, Decisions, Analytics, NetworkPage } from "./overview"
+import { Collection } from "./collection"
+import { Details } from "./detail"
+import { Editor } from "./editor"
+import { Settings } from "./settings"
+import { Assistant } from "./assistant"
+import "./workspace.css"
+
+type Navigation = [string, LucideIcon, string, number?]
+function navigation(t: T, info: Overview | undefined, audit: boolean): [string, Navigation[]][] {
+  const entry = (kind: Kind, icon: LucideIcon, count?: number): Navigation => [
+    "/" + kind,
+    icon,
+    t(...labels[kind]),
+    count,
+  ]
+  return [
+    [
+      "",
+      [
+        ["/", LayoutDashboard, t("运营总览", "Overview")],
+        entry("inbox", Inbox, info?.mail),
+        ["/decisions", CircleAlert, t("待处理", "Action center"), info?.urgent],
+      ],
+    ],
+    [
+      t("业务管理", "Operations"),
+      [
+        entry("shipments", Ship),
+        entry("consols", Boxes),
+        entry("containers", Container),
+        entry("documents", FileCheck2),
+        ["/map", Map, t("航线地图", "Route map")],
+      ],
+    ],
+    [
+      t("销售与财务", "Commercial"),
+      [
+        entry("customers", Users),
+        entry("rates", BookOpenCheck),
+        entry("quotes", FileSpreadsheet),
+        entry("charges", ReceiptText),
+        ["/analytics", ChartNoAxesCombined, t("经营分析", "Analytics")],
+      ],
+    ],
+    [
+      t("团队协作", "Team"),
+      [
+        entry("tasks", ClipboardList),
+        entry("rules", Workflow),
+        ...(audit ? [entry("audit", Network)] : []),
+      ],
+    ],
+  ]
+}
+
+function Finder({ close }: { close: () => void }) {
+  const [input, set] = useState("")
+  const { t } = useLang()
+  const term = useDebounced(input)
+  const result = useQuery<Ref[]>(term.trim() ? "search?q=" + encodeURIComponent(term) : null)
+  return (
+    <Modal size="finder" title={t("全局搜索", "Search workspace")} close={close}>
+      <div className="search-line">
+        <Search size={20} />
+        <input
+          autoFocus
+          placeholder={t("输入箱号、提单号、公司或业务编号", "Container, B/L, company or reference")}
+          value={input}
+          onChange={(e) => set(e.target.value)}
+        />
+      </div>
+      <div className="hits">
+        {result.error || result.loading ? (
+          <Load {...result} />
+        ) : result.data?.length ? (
+          result.data.map((row) => (
+            <Link key={row.kind + row.id} to={"/" + row.kind + "/" + row.id} onClick={close}>
+              <span className="hint">{t(...labels[row.kind])}</span>
+              <b>{row.number}</b>
+              <span>{row.label}</span>
+              <ArrowRight size={15} />
+            </Link>
+          ))
+        ) : (
+          <Empty>
+            {term
+              ? t("没有匹配结果", "No matches")
+              : t(
+                  "在当前空间内搜索单票、客户、报价和单证",
+                  "Search shipments, customers, quotes and documents",
+                )}
+          </Empty>
+        )}
+      </div>
+    </Modal>
+  )
+}
+
+interface Props {
+  session: Session
+  api: Client
+  workspace: Workspace
+  choose: (id: number) => void
+  logout: () => Promise<void>
+  reloadSession: () => void
+}
+export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSession }: Props) {
+  const { t, lang, toggle } = useLang()
+  const [revision, bump] = useState(0)
+  const refresh = useCallback(() => bump((n) => n + 1), [])
+  const [fold, setFold] = useState(localStorage.getItem("pf-fold") === "1")
+  const [mobile, setMobile] = useState(false)
+  const [search, setSearch] = useState(false)
+  const [menu, setMenu] = useState<"profile" | "spaces" | null>(null)
+  const [editor, open] = useState<FormRequest>()
+  const [assistant, setAssistant] = useState<MenuRequest>()
+  const ask = (item?: MenuRequest) => setAssistant(item || {})
+  const [toast, setToast] = useState<Notice>()
+  const notice = useCallback((text: string, error = false) => setToast({ text, error }), [])
+  const ports = useResource<Ports>(api, "ports")
+  const members = useResource<Member[]>(api, "team", revision)
+  const info = useResource<Overview>(api, "overview", revision)
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const user = session.user!
+  const groups = navigation(t, info.data, leads.includes(workspace.role))
+  const current = groups.flatMap((g) => g[1]).find(([path]) => path === "/" + pathname.split("/")[1])
+  const title = current?.[2] || t("空间设置", "Settings")
+  useEffect(() => {
+    setMobile(false)
+    setMenu(null)
+    setSearch(false)
+    window.scrollTo(0, 0)
+    document.title = title + " · Portfold"
+  }, [pathname, title])
+  useEffect(() => {
+    if (toast) {
+      const timer = setTimeout(() => setToast(undefined), toast.error ? 6500 : 3000)
+      return () => clearTimeout(timer)
+    }
+  }, [toast])
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        e.key.toLowerCase() === "k" &&
+        !document.querySelector("dialog[open]")
+      ) {
+        e.preventDefault()
+        setSearch(true)
+      }
+      if (e.key === "Escape") {
+        setMenu(null)
+        setMobile(false)
+      }
+    }
+    const foreground = () => {
+      if (!document.hidden) {
+        reloadSession()
+        refresh()
+      }
+    }
+    window.addEventListener("keydown", key)
+    document.addEventListener("visibilitychange", foreground)
+    return () => {
+      window.removeEventListener("keydown", key)
+      document.removeEventListener("visibilitychange", foreground)
+    }
+  }, [reloadSession, refresh])
+  const failure = members.error || info.error || ports.error
+  const onLogout = () => logout().catch((e) => notice(e.message, true))
+  return (
+    <AppState.Provider
+      value={{
+        workspace,
+        session,
+        user,
+        api,
+        revision,
+        refresh,
+        notice,
+        open,
+        ask,
+        members: members.data || [],
+        ports: ports.data || {},
+        overview: info.data,
+        reloadSession,
+      }}
+    >
+      <div className={"shell " + (fold ? "fold " : "") + (mobile ? "mobile-open" : "")}>
+        {mobile && (
+          <button
+            aria-label={t("关闭菜单", "Close menu")}
+            className="scrim mobile-only"
+            onClick={() => setMobile(false)}
+          />
+        )}
+        <aside className="rail">
+          <Link className="brand-link" to="/" aria-label="Portfold">
+            <Brand />
+          </Link>
+          <nav>
+            {groups.map(([label, items]) => (
+              <div className="nav-set" key={label}>
+                {label && <div className="group-label">{label}</div>}
+                {items.map(([path, Icon, text, count]) => (
+                  <NavLink
+                    title={text}
+                    key={path}
+                    to={path}
+                    end={path === "/"}
+                    onClick={() => setMobile(false)}
+                  >
+                    <Icon size={18} />
+                    <span>{text}</span>
+                    {!!count && <b className={path === "/decisions" ? "hot" : ""}>{count}</b>}
+                  </NavLink>
+                ))}
+              </div>
+            ))}
+          </nav>
+          <div className="rail-bottom">
+            <NavLink to="/settings" title={t("空间设置", "Settings")}>
+              <Settings2 size={18} />
+              <span>{t("空间设置", "Settings")}</span>
+            </NavLink>
+          </div>
+        </aside>
+        <div className="surface">
+          <header className="topbar">
+            <button
+              aria-label={t("折叠导航", "Toggle sidebar")}
+              className="icon desktop-only"
+              onClick={() => {
+                setFold(!fold)
+                localStorage.setItem("pf-fold", fold ? "0" : "1")
+              }}
+            >
+              <PanelLeft />
+            </button>
+            <button
+              aria-label={t("打开菜单", "Menu")}
+              className="icon mobile-only"
+              onClick={() => setMobile(true)}
+            >
+              <Menu />
+            </button>
+            <span className="divider" />
+            <div className="relative space-select">
+              <button
+                className="plain workspace-button"
+                onClick={() => setMenu(menu === "spaces" ? null : "spaces")}
+              >
+                <Building2 size={17} />
+                <span>{workspace.name}</span>
+                <ChevronsUpDown size={14} />
+              </button>
+              {menu === "spaces" && (
+                <div className="popover">
+                  <h4>{t("切换工作空间", "Workspaces")}</h4>
+                  {session.workspaces?.map((w) => (
+                    <button
+                      key={w.id}
+                      onClick={() => {
+                        setMenu(null)
+                        navigate("/")
+                        choose(w.id)
+                      }}
+                    >
+                      <Building2 size={16} />
+                      <span>{w.name}</span>
+                      {w.id === workspace.id && <Check size={16} />}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="right-tools">
+              <button
+                className="search-trigger"
+                onClick={() => setSearch(true)}
+                aria-label={t("全局搜索", "Search")}
+              >
+                <Search size={16} />
+                <span>{t("搜索业务、客户、单号", "Search records")}</span>
+                <kbd>⌘ K</kbd>
+              </button>
+              <button className="icon lang" title={t("English", "简体中文")} onClick={toggle}>
+                <Globe2 />
+                <span>{lang === "zh" ? "EN" : "中"}</span>
+              </button>
+              <Link to="/decisions" className="icon notify" aria-label={t("通知", "Notifications")}>
+                <Bell />
+                {!!info.data?.urgent && <i />}
+              </Link>
+              <span className="divider" />
+              <div className="relative">
+                <button
+                  className="profile"
+                  onClick={() => setMenu(menu === "profile" ? null : "profile")}
+                  aria-label={t("个人菜单", "Account")}
+                >
+                  <span className="avatar">{user.name.slice(0, 1).toUpperCase()}</span>
+                  <ChevronDown size={14} />
+                </button>
+                {menu === "profile" && (
+                  <div className="popover right">
+                    <h4>
+                      {user.name} · {t(...roles[workspace.role])}
+                    </h4>
+                    <Link to="/settings" onClick={() => setMenu(null)}>
+                      <Settings2 />
+                      {t("账号与团队", "Account and team")}
+                    </Link>
+                    <button
+                      onClick={() => {
+                        setMenu(null)
+                        toggle()
+                      }}
+                    >
+                      <Globe2 />
+                      {lang === "zh" ? "English" : "简体中文"}
+                    </button>
+                    <button onClick={onLogout}>
+                      <LogOut />
+                      {t("退出登录", "Sign out")}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </header>
+          {menu && (
+            <button
+              aria-label={t("收起", "Dismiss")}
+              className="menu-dismiss"
+              onClick={() => setMenu(null)}
+            />
+          )}
+          <main className="content">
+            {failure && (
+              <button
+                className="inline-error"
+                onClick={() => {
+                  info.retry()
+                  members.retry()
+                  ports.retry()
+                }}
+              >
+                {failure} · {t("点击重试", "Retry")}
+              </button>
+            )}
+            <Routes>
+              <Route path="/" element={<Dashboard />} />
+              <Route path="/decisions" element={<Decisions />} />
+              <Route path="/map" element={<NetworkPage />} />
+              <Route path="/analytics" element={<Analytics />} />
+              <Route path="/settings" element={<Settings />} />
+              {(Object.keys(labels) as Kind[]).map((kind) => (
+                <Route key={kind} path={"/" + kind} element={<Collection key={kind} kind={kind} />} />
+              ))}
+              {(Object.keys(labels) as Kind[]).map((kind) => (
+                <Route
+                  key={kind}
+                  path={"/" + kind + "/:id"}
+                  element={<Details key={pathname} kind={kind} />}
+                />
+              ))}
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </main>
+          {pathname !== "/" && (
+            <button
+              className="floating-ai"
+              type="button"
+              aria-label={t("打开助手", "Assistant")}
+              onClick={() => ask()}
+            >
+              <Sparkles size={19} />
+            </button>
+          )}
+        </div>
+        {search && <Finder close={() => setSearch(false)} />}
+        {editor && <Editor request={editor} close={() => open(undefined)} />}
+        {assistant && <Assistant context={assistant} close={() => setAssistant(undefined)} />}
+        {toast && (
+          <div className={"toast " + (toast.error ? "bad" : "")} role="status">
+            {toast.error ? <CircleAlert size={17} /> : <Check size={17} />}
+            <span>{toast.text}</span>
+            <button
+              className="plain"
+              aria-label={t("关闭", "Dismiss")}
+              onClick={() => setToast(undefined)}
+            >
+              <X size={16} />
+            </button>
+          </div>
+        )}
+      </div>
+    </AppState.Provider>
+  )
+}

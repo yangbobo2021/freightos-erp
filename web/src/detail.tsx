@@ -1,0 +1,479 @@
+// SPDX-FileCopyrightText: 2026 yangbobo2021
+import { useState } from "react"
+import { useParams } from "react-router-dom"
+import { ArrowRight, Check, Plus } from "lucide-react"
+import { useApp, useLang, useQuery } from "./api"
+import { day, labels, leads, sales, ops, desk, stages, timestamp } from "./labels"
+import { Heading, Lane, DetailList, ObjectDetails, Status, Flag, Load, Add } from "./ui"
+import { ActionForm, rateDraft, type Operation } from "./editor"
+import { Card, See, EditButton, RelatedCard, type PanelProps } from "./panels"
+import { JobView } from "./job"
+import { QuoteView, ChargeView } from "./trade"
+import { ReviewView } from "./documents"
+import type {
+  AnyRow,
+  Kind,
+  Customer,
+  Quote,
+  Rate,
+  Job,
+  Charge,
+  Consol,
+  Box,
+  Doc,
+  Mail,
+  Rule,
+  Task,
+  EventRow,
+} from "./types"
+import "./detail.css"
+
+function CustomerView({ row }: PanelProps<Customer>) {
+  const { open, workspace } = useApp(),
+    { t } = useLang()
+  const filter = { customer: row.id }
+  return (
+    <>
+      <Heading
+        back="/customers"
+        title={
+          <>
+            {row.name}
+            <Status value={row.active ? "active" : "off"} />
+          </>
+        }
+        subtitle={row.number}
+        actions={
+          <>
+            <EditButton kind="customers" row={row} />
+            {row.active && sales.includes(workspace.role) && (
+              <Add onClick={() => open({ kind: "quotes", initial: filter })}>
+                {t("新建报价", "New quote")}
+              </Add>
+            )}
+          </>
+        }
+      />
+      <div className="stack">
+        <Card title={t("客户资料", "Customer information")}>
+          <ObjectDetails
+            data={row}
+            keys={["contact", "email", "phone", "terms_days", "address", "notes"]}
+          />
+        </Card>
+        <RelatedCard kind="shipments" filters={filter} allow={row.active} />
+        <RelatedCard kind="quotes" filters={filter} allow={false} />
+        <RelatedCard kind="inbox" filters={filter} allow={false} />
+      </div>
+    </>
+  )
+}
+function RateView({ row }: PanelProps<Rate>) {
+  const { open, workspace } = useApp(),
+    { t } = useLang()
+  const status = !row.active
+    ? "off"
+    : row.valid_until < day()
+      ? "expired"
+      : row.valid_from > day()
+        ? "pending"
+        : "active"
+  return (
+    <>
+      <Heading
+        back="/rates"
+        title={
+          <>
+            {row.number}
+            <Status value={status} />
+          </>
+        }
+        subtitle={<Lane from={row.origin} to={row.destination} />}
+        actions={
+          <>
+            <EditButton kind="rates" row={row} />
+            {sales.includes(workspace.role) && status === "active" && (
+              <button
+                className="btn primary"
+                onClick={() => open({ kind: "quotes", initial: rateDraft(row) })}
+              >
+                {t("按此运价报价", "Quote this rate")}
+                <ArrowRight size={16} />
+              </button>
+            )}
+          </>
+        }
+      />
+      <div className="stack">
+        <Card title={t("运价详情", "Rate details")}>
+          <ObjectDetails
+            data={row}
+            keys={[
+              "origin",
+              "destination",
+              "carrier",
+              "equipment",
+              "currency",
+              "transit_days",
+              "buy",
+              "sell",
+              "valid_from",
+              "valid_until",
+              "notes",
+            ]}
+          />
+        </Card>
+        <RelatedCard
+          title={t("引用该运价的报价", "Quotes using this rate")}
+          kind="quotes"
+          filters={{ rate: row.id }}
+          allow={false}
+        />
+      </div>
+    </>
+  )
+}
+function ConsolView({ row }: PanelProps<Consol>) {
+  const {
+      open,
+      workspace: { role },
+    } = useApp(),
+    { t } = useLang()
+  return (
+    <>
+      <Heading
+        back="/consols"
+        title={row.vessel + " " + row.voyage}
+        subtitle={
+          <>
+            {row.number} · <Lane from={row.origin} to={row.destination} />
+          </>
+        }
+        actions={
+          <>
+            <EditButton kind="consols" row={row} />
+            {desk.includes(role) && (
+              <button
+                className="btn primary"
+                onClick={() =>
+                  open({
+                    kind: "shipments",
+                    initial: { consol: row.id, origin: row.origin, destination: row.destination },
+                  })
+                }
+              >
+                <Plus size={16} />
+                {t("新建关联单票", "Create linked shipment")}
+              </button>
+            )}
+          </>
+        }
+      />
+      <div className="stack">
+        <Card title={t("航次资料", "Sailing information")}>
+          <ObjectDetails
+            data={row}
+            keys={[
+              "origin",
+              "destination",
+              "carrier",
+              "mbl",
+              "vessel",
+              "voyage",
+              "etd",
+              "eta",
+              "cutoff",
+              "notes",
+            ]}
+          />
+        </Card>
+        <RelatedCard
+          kind="shipments"
+          filters={{ consol: row.id }}
+          allow={false}
+          title={t("已关联单票", "Linked shipments")}
+        />
+      </div>
+    </>
+  )
+}
+function ContainerView({ row, run }: PanelProps<Box>) {
+  const { t } = useLang(),
+    {
+      workspace: { role },
+    } = useApp()
+  const job = useQuery<Job>("shipments/" + row.shipment)
+  const early = !!job.data && ["booked", "draft"].includes(job.data.stage)
+  const release = early || job.data?.stage === "delivered"
+  return (
+    <>
+      <Heading
+        back="/containers"
+        title={
+          <>
+            {row.code}
+            <Status value={row.returned ? "returned" : "assigned"} />
+          </>
+        }
+        subtitle={
+          <See kind="shipments" id={row.shipment} tab="containers">
+            {row.shipment_number}
+          </See>
+        }
+        actions={
+          !row.returned &&
+          ops.includes(role) && (
+            <>
+              {early && <EditButton kind="containers" row={row} />}
+              {release && (
+                <button
+                  className="btn primary"
+                  onClick={() =>
+                    run({
+                      title: t("释放货柜", "Release container"),
+                      path: "containers/" + row.id + "/release",
+                      version: row.version,
+                      inputs: [
+                        {
+                          key: "reason",
+                          label: t("还柜凭据或释放说明", "Return reference or reason"),
+                          type: "area",
+                        },
+                      ],
+                    })
+                  }
+                >
+                  {t("释放货柜", "Release container")}
+                </button>
+              )}
+            </>
+          )
+        }
+      />
+      <Card title={t("集装箱详情", "Container details")}>
+        <div className="stack">
+          <ObjectDetails data={row} keys={["code", "equipment", "seal"]} />
+          {job.data && !release && !row.returned && (
+            <Flag>
+              {t("签收后即可登记还柜。", "Release the container after delivery is confirmed.")}
+            </Flag>
+          )}
+        </div>
+      </Card>
+    </>
+  )
+}
+function WorkView({ row, run }: PanelProps<Task | Rule>) {
+  const { t } = useLang(),
+    { workspace, members } = useApp()
+  const task = "source" in row,
+    kind = task ? "tasks" : "rules"
+  const status = task
+    ? row.completed_at
+      ? "done"
+      : row.due_on < day()
+        ? "overdue"
+        : "todo"
+    : row.active
+      ? "active"
+      : "off"
+  const owner = members.find((m) => m.id === row.owner)?.name
+  const automatic = task && row.source.startsWith("rule-")
+  return (
+    <>
+      <Heading
+        back={"/" + kind}
+        title={
+          <>
+            {row.title}
+            <Status value={status} />
+          </>
+        }
+        subtitle={task ? row.number : t("节点触发规则", "Milestone rule")}
+        actions={
+          <>
+            {(!task || !row.completed_at) && <EditButton kind={kind} row={row} />}
+            {task && !row.completed_at && workspace.role !== "viewer" && (
+              <button
+                className="btn primary"
+                onClick={() =>
+                  run({
+                    title: t("完成任务", "Complete task"),
+                    path: "tasks/" + row.id + "/complete",
+                    version: row.version,
+                    inputs: [{ key: "resolution", type: "area" }],
+                  })
+                }
+              >
+                <Check size={16} />
+                {t("完成任务", "Complete task")}
+              </button>
+            )}
+          </>
+        }
+      />
+      <Card title={t(...labels[kind])}>
+        {task ? (
+          <DetailList
+            items={[
+              [t("负责人", "Assignee"), owner],
+              [t("到期日", "Due date"), row.due_on],
+              [
+                t("优先级", "Priority"),
+                row.priority === "high" ? t("紧急", "High") : t("普通", "Normal"),
+              ],
+              [
+                t("关联单票", "Shipment"),
+                <See id={row.shipment} kind="shipments" tab="tasks">
+                  {row.shipment_number}
+                </See>,
+              ],
+              [
+                t("来源", "Source"),
+                automatic ? (
+                  <See id={Number(row.source.split("-")[1])} kind="rules" />
+                ) : (
+                  t("手动", "Manual")
+                ),
+              ],
+              [t("备注", "Notes"), row.notes],
+              [t("完成时间", "Completed"), row.completed_at && timestamp(row.completed_at)],
+              [t("处理结果", "Resolution"), row.resolution],
+            ]}
+          />
+        ) : (
+          <div className="stack">
+            <DetailList
+              items={[
+                [t("触发节点", "Milestone"), t(...stages[row.stage])],
+                [t("负责人", "Assignee"), owner || t("单票负责人", "Shipment owner")],
+                [t("偏移天数", "Offset (days)"), row.offset_days],
+              ]}
+            />
+            <Flag>
+              {t(
+                "规则启用后，新进入该节点的业务会自动创建待办。偏移量以实际节点日期为准。",
+                "When enabled, new milestone entries create tasks based on the recorded event date.",
+              )}
+            </Flag>
+          </div>
+        )}
+      </Card>
+    </>
+  )
+}
+function AuditView({ row }: PanelProps<EventRow>) {
+  const { t } = useLang()
+  const kinds: Record<string, Kind> = {
+    shipment: "shipments",
+    quote: "quotes",
+    enquiry: "inbox",
+    rate: "rates",
+    document: "documents",
+    customer: "customers",
+    task: "tasks",
+    rule: "rules",
+    container: "containers",
+    charge: "charges",
+    consol: "consols",
+  }
+  const kind = kinds[row.resource]
+  return (
+    <>
+      <Heading back="/audit" title={row.action} subtitle={timestamp(row.created_at)} />
+      <div className="stack">
+        <Card title={t("操作详情", "Event details")}>
+          <DetailList
+            items={[
+              [t("操作人", "Actor"), row.actor],
+              [
+                t("记录", "Record"),
+                kind ? (
+                  <See kind={kind} id={row.target}>
+                    {row.label || row.resource + " #" + row.target}
+                  </See>
+                ) : (
+                  row.label || row.resource
+                ),
+              ],
+              [t("对象", "Object"), row.resource],
+              [t("事件", "Event"), row.action],
+            ]}
+          />
+        </Card>
+        <Card title={t("事件数据", "Event data")}>
+          <pre className="raw-text">{JSON.stringify(row.changes, null, 2)}</pre>
+        </Card>
+      </div>
+    </>
+  )
+}
+function RecordView({ kind, row, run }: PanelProps<AnyRow> & { kind: Kind }) {
+  switch (kind) {
+    case "shipments":
+      return <JobView row={row as Job} run={run} />
+    case "quotes":
+      return <QuoteView row={row as Quote} run={run} />
+    case "charges":
+      return <ChargeView row={row as Charge} run={run} />
+    case "consols":
+      return <ConsolView row={row as Consol} run={run} />
+    case "containers":
+      return <ContainerView row={row as Box} run={run} />
+    case "customers":
+      return <CustomerView row={row as Customer} run={run} />
+    case "rates":
+      return <RateView row={row as Rate} run={run} />
+    case "tasks":
+    case "rules":
+      return <WorkView row={row as Rule | Task} run={run} />
+    case "documents":
+    case "inbox":
+      return <ReviewView row={row as Doc | Mail} run={run} />
+    case "audit":
+      return <AuditView row={row as EventRow} run={run} />
+  }
+}
+export function Details({ kind }: { kind: Kind }) {
+  const { id } = useParams(),
+    { t } = useLang(),
+    { workspace } = useApp()
+  const result = useQuery<AnyRow>(kind + "/" + id)
+  const [action, run] = useState<Operation>()
+  if (!result.data)
+    return (
+      <>
+        <Heading title={t(...labels[kind])} back={"/" + kind} />
+        <Load {...result} />
+      </>
+    )
+  const resources: Partial<Record<Kind, string>> = {
+    shipments: "shipment",
+    quotes: "quote",
+    charges: "charge",
+    inbox: "enquiry",
+    consols: "consol",
+    documents: "document",
+    tasks: "task",
+    customers: "customer",
+    rates: "rate",
+    rules: "rule",
+    containers: "container",
+  }
+  return (
+    <>
+      <RecordView kind={kind} row={result.data} run={run} />
+      {leads.includes(workspace.role) && kind !== "audit" && (
+        <details className="log-box noprint">
+          <summary>{t("操作日志", "Activity history")}</summary>
+          <RelatedCard
+            kind="audit"
+            filters={{ resource: resources[kind], target: result.data.id }}
+            allow={false}
+          />
+        </details>
+      )}
+      {action && <ActionForm action={action} close={() => run(undefined)} />}
+    </>
+  )
+}
