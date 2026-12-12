@@ -26,6 +26,8 @@ def trace(board, n, kind, evidence):
     )
     url = route(NOTICES, n.pk)
     resolve_action(board.req, url, "tax-bill", evidence)
+    if n.state in ("void", "rejected"):
+        resolve_action(board.req, url, "tax-filing", evidence)
     if n.state in ("draft", "active") or n.disputed:
         title = "税单异议" if n.disputed else "税单复核" if n.state == "draft" else "税单收付"
         request_action(

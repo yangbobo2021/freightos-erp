@@ -12,7 +12,6 @@ from ..boards.base import (
     note,
     option,
     page,
-    register,
     stamp,
     state,
     suggestions,
@@ -359,8 +358,3 @@ class FilingWork(CustomsBoard):
     )
     def abandon(self, f, d):
         handoff.discard(self.req, f, d["evidence"])
-
-
-@register
-class Filings(FilingWork):
-    pass

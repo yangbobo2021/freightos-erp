@@ -35,6 +35,7 @@ class Entry(Numbered):
     change_reason = m.CharField(max_length=300, blank=True)
     authority_ref = m.CharField(max_length=120, blank=True)
     released_at = m.DateTimeField(null=True)
+    cleared_at = m.DateTimeField(null=True)
 
     class Meta(Numbered.Meta):
         indexes = [

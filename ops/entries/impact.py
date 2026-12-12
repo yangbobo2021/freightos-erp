@@ -26,6 +26,10 @@ def flag(req, condition, reference):
     ids = EntryItem.objects.filter(
         condition, workspace=req.workspace, invoice__void_reason=""
     ).values("invoice__entry_id")
+    affected(req, ids, reference)
+
+
+def affected(req, ids, reference):
     for e in (
         Entry.objects.filter(pk__in=ids, workspace=req.workspace)
         .exclude(state="void")
@@ -47,6 +51,33 @@ def flag(req, condition, reference):
 def on_document(req, doc):
     if doc.kind == "invoice":
         flag(req, Q(invoice__document=doc), doc.number)
+    else:
+        ids = doc.filing_sources.filter(
+            filing__state__in=(
+                "sent",
+                "registered",
+                "accepted",
+                "held",
+                "query",
+                "released",
+                "cleared",
+            )
+        ).values("filing__entry_id")
+        affected(req, ids, doc.number)
+
+    messages = doc.customs_events.filter(
+        status__in=("approved", "recorded"),
+        filing__state__in=(
+            "sent",
+            "registered",
+            "accepted",
+            "held",
+            "query",
+            "released",
+            "cleared",
+        ),
+    ).values("filing__entry_id")
+    affected(req, messages, doc.number)
 
 
 def on_certificate(req, cert):

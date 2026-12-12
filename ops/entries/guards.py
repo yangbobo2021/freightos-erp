@@ -31,6 +31,21 @@ def released(e, at=None):
         v and v.status == "released" and v.digest == canonical_digest(v.payload),
         "请核对申报版本和实际放行依据。",
     )
+    from ..borders.decisions import verify_release
+
+    filing = (
+        v.filings.filter(state__in=("released", "cleared"))
+        .select_related("profile", "entry", "revision")
+        .first()
+    )
+    ensure(
+        filing
+        and filing.authority_ref == e.authority_ref
+        and filing.released_at == e.released_at
+        and filing.cleared_at == e.cleared_at,
+        "请核实本版的交接及放行结果。",
+    )
+    verify_release(filing)
     # Historical filings retain the actual classification and schedule in force on submission.
     ensure(v.payload["shipment"] == shipment_snapshot(e), "单票和已放行记录不一致，请核实更正。")
     return v.payload
@@ -75,3 +90,9 @@ def guard_step(job, target, day):
         guard(job, "export", day)
     elif target in (Stage.RELEASED, Stage.DELIVERED, Stage.CLOSED):
         guard(job, at=day)
+        if target == Stage.CLOSED:
+            for e in live(job):
+                ensure(
+                    e.cleared_at and timezone.localdate(e.cleared_at) <= day,
+                    e.number + " · 结案前请核实最终清关回执。",
+                )

@@ -90,3 +90,38 @@ class FilingSource(Record):
         constraints = [
             m.UniqueConstraint(fields=["filing", "document"], name="filing_source_unique")
         ]
+
+
+class FilingEvent(Record):
+    filing = m.ForeignKey(Filing, on_delete=P, related_name="events")
+    kind = m.CharField(max_length=24)
+    previous = m.CharField(max_length=20)
+    result = m.CharField(max_length=20)
+    at = m.DateTimeField()
+    message_id = m.CharField(max_length=120)
+    authority_ref = m.CharField(max_length=120, blank=True)
+    channel = m.CharField(max_length=20, default="manual")
+    code = m.CharField(max_length=40, blank=True)
+    source_digest = m.CharField(max_length=64, blank=True)
+    document = m.ForeignKey(Document, on_delete=P, null=True, related_name="customs_events")
+    file_version = m.PositiveIntegerField(null=True)
+    evidence = m.CharField(max_length=300)
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    status = m.CharField(max_length=16, default="recorded")
+    reviewer = m.ForeignKey(Membership, on_delete=P, null=True, related_name="+")
+    reviewed_at = m.DateTimeField(null=True)
+    decision = m.CharField(max_length=300, blank=True)
+    fingerprint = m.CharField(max_length=64)
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            m.UniqueConstraint(
+                fields=["filing", "message_id"],
+                condition=~m.Q(status="declined"),
+                name="one_message_per_filing",
+            ),
+            m.UniqueConstraint(
+                fields=["filing"], condition=m.Q(status="review"), name="one_pending_decision"
+            ),
+        ]

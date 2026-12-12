@@ -46,3 +46,22 @@ class BorderCase(EntryCase):
         self.review(f)
         self.assertEqual(self.extra(f)["state"], "approved")
         return f
+
+    def send(self, f, identifier="RECEIPT-1", code=200, **changes):
+        return self.act(f, "submit", dict(message_id=identifier, **changes, **self.note), code)
+
+    def notify(self, f, kind, identifier, reference="AUTH-42", code=200, **changes):
+        return self.act(
+            f,
+            "notify",
+            dict(kind=kind, message_id=identifier, authority_ref=reference, **changes, **self.note),
+            code,
+        )
+
+    def verified(self, f, code=200, result="accept"):
+        return self.review(f, code, result, "verify")
+
+    def dispatch(self, e=None, p=None, identifier="RECEIPT-1"):
+        f = self.approved_filing(e, p)
+        self.send(f, identifier)
+        return f

@@ -169,8 +169,15 @@ F052,ops/tests/test_entries.py::DeclarationTests.test_invoice_match_extracts_row
 F052,ops/tests/test_entries.py::DeclarationTests.test_invoice_split_balances_and_replacement_preserves_prior_evidence
 F052,ops/tests/test_entries.py::DeclarationTests.test_partial_claims_conflicts_and_lot_ties
 F052,ops/tests/test_entries.py::DeclarationTests.test_preferential_certificate_scope_and_revocation_reopen_evidence
+F052,ops/tests/test_receipts.py::ReceiptTests.test_broker_ack_hold_and_distinct_release_and_clearance
+F052,ops/tests/test_receipts.py::ReceiptTests.test_packet_constrains_recipient_data_and_revalidates_files
+F052,ops/tests/test_receipts.py::ReceiptTests.test_refusal_amendment_preserves_prior_reference_and_requires_new_review
+F052,"web/tests/borders.spec.ts::localize an air import, hand off the frozen package and separate two release outcomes"
 F052,"web/tests/entries.spec.ts::prepare, reconcile, return and approve a versioned customs invoice"
 F053,ops/tests/test_borders.py::FilingTests.test_approved_fields_tied_to_frozen_goods_and_open_tasks
+F053,ops/tests/test_receipts.py::ReceiptTests.test_broker_ack_hold_and_distinct_release_and_clearance
+F053,ops/tests/test_receipts.py::ReceiptTests.test_packet_constrains_recipient_data_and_revalidates_files
+F053,"web/tests/borders.spec.ts::localize an air import, hand off the frozen package and separate two release outcomes"
 F055,ops/tests/test_air.py::AirTests.test_master_reconciliation_and_protected_originals
 F055,ops/tests/test_ports.py::PortTests.test_cross_role_job_advancement_follows_actual_port_authority
 F055,ops/tests/test_ports.py::PortTests.test_identifiers_and_manifest_staleness_require_new_approval

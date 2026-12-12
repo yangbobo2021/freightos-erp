@@ -60,6 +60,7 @@ def headline(e):
             ("更正或退回|Reason", e.change_reason),
             ("外部受理号|Official reference", e.authority_ref),
             ("放行时间|Release", stamp(e.released_at)),
+            ("清关时间|Clearance", stamp(e.cleared_at)),
         ],
     )
 
