@@ -678,3 +678,36 @@ test("preview a carrier revision, confirm, then supersede the pending update and
   await save(p, "确认")
   await expect(p.locator("h1 .badge")).toContainText("已完成")
 })
+
+test("create an independent foreign company, register a local terminal and switch back", async ({
+  page: p,
+}) => {
+  await login(p)
+  await link(p, "空间设置").click()
+  await button(p, "新增公司").click()
+  await fill(dialog(p), { name: "Pacific Cargo West", code: "LAX" })
+  await field(dialog(p), "country").selectOption("US")
+  await expect(field(dialog(p), "base_currency")).toHaveValue("USD")
+  await expect(field(dialog(p), "time_zone")).toHaveValue("America/New_York")
+  await field(dialog(p), "time_zone").selectOption("America/Los_Angeles")
+  await save(p)
+  await expect(p.getByRole("row").filter({ hasText: "Pacific Cargo West" })).toBeVisible()
+  await switchTo(p, "Pacific Cargo West")
+  await expect(p.locator(".first-job")).toContainText("0 / 3")
+  await link(p, "空间设置").click()
+  await expect(p.locator(".subtitle")).toContainText("America/Los_Angeles")
+  await button(p, "新增地点").click()
+  await field(dialog(p), "kind").selectOption("depot")
+  await fill(dialog(p), {
+    code: "USQZX",
+    zh: "美国西岸堆场",
+    en: "West Yard",
+    lon: "-118.33",
+    lat: "34.03",
+  })
+  await save(p)
+  await expect(p.getByText(/USQZX · 美国西岸堆场/)).toBeVisible()
+  await switchTo(p, company)
+  await link(p, "空间设置").click()
+  await expect(p.getByText(/USQZX · 美国西岸堆场/)).toHaveCount(0)
+})

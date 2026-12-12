@@ -58,7 +58,7 @@ function Account({
         <img src={cover} alt="" />
         <Brand />
         <div className="caption">
-          <span>{t("海运出口", "OCEAN EXPORT")}</span>
+          <span>{t("全球物流", "GLOBAL LOGISTICS")}</span>
           <h2>{t("港序", "Portfold")}</h2>
         </div>
       </div>
@@ -74,7 +74,7 @@ function Account({
               <i />
               <i />
             </span>
-            {t("港序 · 海运出口", "Portfold · Ocean Export")}
+            {t("港序 · 全球物流", "Portfold · Global Logistics")}
           </div>
           <h1>
             {setup
@@ -288,7 +288,7 @@ function App() {
       ) : workspace ? (
         <BrowserRouter>
           <WorkspaceApp
-            key={workspace.id + "-" + session.user.id + "-" + workspace.role}
+            key={workspace.id + "-" + session.user.id + "-" + workspace.role + "-" + workspace.version}
             workspace={workspace}
             session={session}
             api={api}

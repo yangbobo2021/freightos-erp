@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react"
 import type {
   Lang,
+  Geography,
   Session,
   Workspace,
   User,
@@ -119,6 +120,7 @@ export interface Root {
   refresh: () => void
   revision: number
   members: Member[]
+  geography?: Geography
   ports: Ports
   overview?: Overview
   notice: (message: string, error?: boolean) => void

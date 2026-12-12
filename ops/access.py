@@ -2,6 +2,7 @@
 import hashlib
 import json
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
@@ -15,12 +16,12 @@ from rest_framework.views import exception_handler as drf_exception_handler
 from .models import Audit, Membership, Receipt, Role, Workspace
 
 LEADS = (Role.ADMIN, Role.MANAGER)
-SALES = (*LEADS, Role.SALES)
+SALES = (*LEADS, Role.SALES, Role.PRICING)
 OPERATIONS = (*LEADS, Role.OPS)
-COMMERCIAL = (*LEADS, Role.SALES, Role.FINANCE)
-DESK = (*OPERATIONS, Role.SALES)
-FINANCE = (*LEADS, Role.FINANCE)
-STAFF = (*DESK, Role.FINANCE)
+COMMERCIAL = (*SALES, Role.FINANCE, Role.ACCOUNTANT, Role.AUDITOR)
+DESK = (*OPERATIONS, Role.SALES, Role.PRICING, Role.SERVICE)
+FINANCE = (*LEADS, Role.FINANCE, Role.ACCOUNTANT)
+STAFF = (*DESK, Role.FINANCE, Role.ACCOUNTANT, Role.WAREHOUSE, Role.DISPATCH, Role.CUSTOMS)
 
 
 class Conflict(APIException):
@@ -120,6 +121,10 @@ class Scoped:
     use_receipts = True
 
     def dispatch(self, request, *args, **kwargs):
+        with timezone.override(None):
+            return self._dispatch(request, *args, **kwargs)
+
+    def _dispatch(self, request, *args, **kwargs):
         self.mutating = request.method not in SAFE_METHODS and not self.readonly_post
         if not self.mutating:
             return super().dispatch(request, *args, **kwargs)
@@ -149,6 +154,7 @@ class Scoped:
         if not member:
             raise PermissionDenied("无权使用该工作空间。")
         request.member = member
+        timezone.activate(ZoneInfo(member.workspace.time_zone))
         request.commercial = member.role in COMMERCIAL
         if self.commercial_only:
             require(request, COMMERCIAL)

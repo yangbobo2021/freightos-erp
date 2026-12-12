@@ -4,6 +4,7 @@ import { Users, UserPlus, Settings2, KeyRound, Sparkles, ShieldCheck } from "luc
 import { useApp, useLang, useQuery } from "./api"
 import { roles, timestamp } from "./labels"
 import { Flag, FormFooter, Heading, Modal, Status, useSubmit, Load } from "./ui"
+import { OfficePanel } from "./offices"
 import { Card, Copy } from "./panels"
 import { ActionForm, type Operation } from "./editor"
 import type { Member, Role } from "./types"
@@ -175,7 +176,7 @@ export function Settings() {
     <>
       <Heading
         title={t("团队与设置", "Team & settings")}
-        subtitle={ws.name + " · " + t(...roles[ws.role]) + " · UTC+8"}
+        subtitle={ws.name + " · " + t(...roles[ws.role]) + " · " + ws.time_zone}
         actions={
           <button className="btn" onClick={() => set("password")}>
             <KeyRound size={15} />
@@ -298,6 +299,7 @@ export function Settings() {
             </div>
           </Card>
         </div>
+        <OfficePanel />
         <Card
           title={
             <>

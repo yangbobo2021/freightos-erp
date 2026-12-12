@@ -286,7 +286,7 @@ class Original(DocumentSerializer):
 
 
 class Documents(ReadRecords):
-    write_roles = DESK
+    write_roles = (*DESK, "warehouse", "dispatch", "customs")
     queryset = Document.objects.select_related("shipment").defer("data")
     serializer_class = DocumentSerializer
     search_fields = ("number", "filename", "shipment__number", "shipment__customer_name")

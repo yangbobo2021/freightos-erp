@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { Archive, Check, FileText, Paperclip, Sparkles, ArrowRight, RotateCcw } from "lucide-react"
 import { useApp, useLang, useQuery } from "./api"
-import { documents, desk, sales, fields, timestamp } from "./labels"
+import { documents, writers, sales, fields, timestamp } from "./labels"
 import { DownloadButton, Flag, Heading, Spinner, Status, useSubmit, DetailList, Load } from "./ui"
 import { RelatedCard, Card, See, Difference, type PanelProps } from "./panels"
 import { CustomerField, ReviewFields } from "./editor"
@@ -150,7 +150,7 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
     (isMail
       ? row.state !== "won"
       : !!context.data && !["cancelled", "closed"].includes(context.data.stage))
-  const edit = active && desk.includes(workspace.role)
+  const edit = active && writers[kind].includes(workspace.role)
   const allowModel = edit && workspace.ai && workspace.provider
   const status = isMail ? row.state : archived ? "archived" : row.reviewed_by ? "verified" : "pending"
   const merge = (key?: string) => {

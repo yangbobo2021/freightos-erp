@@ -85,6 +85,13 @@ def session_data(request):
                 {
                     "id": m.workspace_id,
                     "name": m.workspace.name,
+                    "parent": m.workspace.parent_id,
+                    "code": m.workspace.code,
+                    "country": m.workspace.country,
+                    "entity_type": m.workspace.entity_type,
+                    "time_zone": m.workspace.time_zone,
+                    "base_currency": m.workspace.base_currency,
+                    "version": m.workspace.version,
                     "role": m.role,
                     "training": m.workspace.training,
                     "vision": vision.enabled(),

@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { staff } from "./labels"
 import { commercial } from "./labels"
 import { useState, useEffect, useRef } from "react"
 import { Link } from "react-router-dom"
@@ -115,7 +116,7 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
   const [job, setJob] = useState(context.shipment ? context : undefined)
   const controller = useRef<AbortController | null>(null)
   const form = useRef<HTMLFormElement>(null)
-  const enabled = ws.ai && ws.role !== "viewer"
+  const enabled = ws.ai && staff.includes(ws.role)
   const prompts = job
     ? [
         t("这票还有哪些待办和风险？", "Review this job and its risks"),

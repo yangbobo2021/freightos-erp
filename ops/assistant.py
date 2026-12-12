@@ -291,7 +291,7 @@ class Assistant(Scoped, APIView):
                 )
             return Response({"fields": fields, "mode": "openai" if remote else "local"})
         if request.data.get("mode") == "vision":
-            require(request, DESK)
+            require(request, (*DESK, "warehouse", "dispatch", "customs"))
             if purpose != "document":
                 raise ValidationError("本机识别需要单证。")
             source = scoped(request, Document, request.data.get("id"))

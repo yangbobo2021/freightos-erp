@@ -6,13 +6,33 @@ from django.core.validators import MaxValueValidator, MinValueValidator, RegexVa
 from django.db import models
 from django.db.models.functions import Lower
 
+from .regions import currencies
+
 
 class Workspace(models.Model):
     name = models.CharField(max_length=100)
+    parent = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="units"
+    )
+    entity_type = models.CharField(max_length=12, default="company")
+    code = models.CharField(max_length=24, blank=True)
+    country = models.CharField(max_length=2, default="CN")
+    time_zone = models.CharField(max_length=64, default="Asia/Shanghai")
+    base_currency = models.CharField(max_length=3, default="CNY")
+    tax_number = models.CharField(max_length=90, blank=True)
+    address = models.CharField(max_length=400, blank=True)
+    version = models.PositiveIntegerField(default=1)
     training = models.BooleanField(default=False)
     ai_enabled = models.BooleanField(default=False)
     sequence = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["parent", "code"], condition=~models.Q(code=""), name="office_unique_code"
+            )
+        ]
 
 
 class Role(models.TextChoices):
@@ -22,6 +42,14 @@ class Role(models.TextChoices):
     SALES = "sales", "销售"
     FINANCE = "finance", "财务"
     VIEWER = "viewer", "只读"
+    PRICING = "pricing", "定价"
+    SERVICE = "service", "客服"
+    CUSTOMS = "customs", "关务"
+    WAREHOUSE = "warehouse", "仓储"
+    DISPATCH = "dispatch", "运输调度"
+    ACCOUNTANT = "accountant", "会计"
+    AUDITOR = "auditor", "审计"
+    HR = "hr", "人事"
 
 
 class Membership(models.Model):
@@ -99,7 +127,7 @@ class Invitation(models.Model):
     used_at = models.DateTimeField(null=True)
 
 
-CURRENCIES = [(code, code) for code in "USD CNY EUR GBP HKD SGD AUD CAD CHF AED".split()]
+CURRENCIES = currencies()
 EQUIPMENT = [(code, code) for code in "20GP 40GP 40HQ 45HQ 20RF 40RF".split()]
 PORT = RegexValidator(r"^[A-Z]{2}[A-Z2-9]{3}$", "请填写 5 位港口代码，如 CNSHA。")
 
@@ -155,7 +183,7 @@ class Lane(Numbered):
 class Pricing(Lane):
     equipment = models.CharField(max_length=8, choices=EQUIPMENT)
     carrier = models.CharField(max_length=100)
-    currency = models.CharField(max_length=3, choices=CURRENCIES)
+    currency = models.CharField(max_length=3, choices=currencies)
     buy = models.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(0)])
     sell = models.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(0)])
     valid_until = models.DateField()
@@ -306,7 +334,7 @@ class Charge(Numbered):
     direction = models.CharField(max_length=2, choices=[("AR", "应收"), ("AP", "应付")])
     item = models.CharField(max_length=100)
     party = models.CharField(max_length=160)
-    currency = models.CharField(max_length=3, choices=CURRENCIES)
+    currency = models.CharField(max_length=3, choices=currencies)
     amount = models.DecimalField(
         max_digits=16, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))]
     )
@@ -325,7 +353,7 @@ class Charge(Numbered):
 class Remittance(Numbered):
     party = models.CharField(max_length=160)
     direction = models.CharField(max_length=2, choices=[("AR", "应收"), ("AP", "应付")])
-    currency = models.CharField(max_length=3, choices=CURRENCIES)
+    currency = models.CharField(max_length=3, choices=currencies)
     paid_on = models.DateField()
     amount = models.DecimalField(max_digits=18, decimal_places=2)
     reference = models.CharField(max_length=100)
@@ -432,3 +460,39 @@ class Attachment(Record):
     checksum = models.CharField(max_length=64)
     text = models.TextField(blank=True)
     kind = models.CharField(max_length=20, default="other")
+
+
+class Location(Record):
+    code = models.CharField(max_length=5, validators=[PORT])
+    country = models.CharField(max_length=2)
+    zh = models.CharField(max_length=110)
+    en = models.CharField(max_length=110)
+    kind = models.CharField(
+        max_length=15,
+        choices=[
+            (k, k)
+            for k in (
+                "port",
+                "airport",
+                "rail",
+                "depot",
+                "road",
+                "inland",
+                "warehouse",
+                "terminal",
+                "other",
+            )
+        ],
+    )
+    time_zone = models.CharField(max_length=64)
+    lon = models.DecimalField(
+        max_digits=9, decimal_places=6, validators=[MinValueValidator(-180), MaxValueValidator(180)]
+    )
+    lat = models.DecimalField(
+        max_digits=8, decimal_places=6, validators=[MinValueValidator(-90), MaxValueValidator(90)]
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["workspace", "code"], name="workspace_location")
+        ]

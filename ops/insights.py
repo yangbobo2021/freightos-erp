@@ -23,11 +23,12 @@ from .models import (
     Milestone,
     Payment,
     Quote,
+    Role,
     Shipment,
     Stage,
     Task,
 )
-from .ports import PORTS
+from .offices import location_map
 from .records import ReadRecords
 from .transport import FINAL
 
@@ -53,7 +54,7 @@ class History(ReadRecords):
             "quote",
         ):
             require(self.request, COMMERCIAL)
-        if self.request.member.role not in LEADS:
+        if self.request.member.role not in (*LEADS, Role.AUDITOR):
             if not self.request.query_params.get("target") or self.request.query_params.get(
                 "resource"
             ) not in ("shipment", "charge", "quote", "document", "task", "consol"):
@@ -254,7 +255,7 @@ class Decisions(Scoped, APIView):
 
 class Ports(Scoped, APIView):
     def get(self, request):
-        return Response(PORTS)
+        return Response(location_map(request.workspace))
 
 
 class Search(Scoped, APIView):

@@ -1,7 +1,33 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 export type Lang = "zh" | "en"
-export type Role = "admin" | "manager" | "ops" | "sales" | "finance" | "viewer"
+export type Role =
+  | "admin"
+  | "manager"
+  | "ops"
+  | "sales"
+  | "finance"
+  | "viewer"
+  | "customs"
+  | "warehouse"
+  | "dispatch"
+  | "accountant"
+  | "auditor"
+  | "service"
+  | "pricing"
+  | "hr"
+export type Geography = {
+  countries: Record<string, { zh: string; en: string; currency: string | null; zones: string[] }>
+  zones: string[]
+  currencies: Record<string, { zh: string; en: string; precision: number }>
+}
 export type Workspace = {
+  code: string
+  parent: number | null
+  version: number
+  country: string
+  base_currency: string
+  time_zone: string
+  entity_type: "company" | "branch"
   id: number
   name: string
   role: Role

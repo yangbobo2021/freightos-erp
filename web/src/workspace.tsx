@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { commercial } from "./labels"
+import { commercial, auditors, setOfficeZone } from "./labels"
 import { startTransition, useState, useCallback, useEffect } from "react"
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom"
 import {
@@ -47,7 +47,7 @@ import {
   type Notice,
 } from "./api"
 import type { Session, Workspace, Overview, Ports, Member, Ref, Kind } from "./types"
-import { labels, leads, roles, type T } from "./labels"
+import { labels, roles, type T } from "./labels"
 import { Brand, Empty, Load, Modal } from "./ui"
 import { Dashboard, Decisions, Analytics, NetworkPage } from "./overview"
 import { Collection } from "./collection"
@@ -179,17 +179,19 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
   const ask = (item?: MenuRequest) => setAssistant(item || {})
   const [toast, setToast] = useState<Notice>()
   const notice = useCallback((text: string, error = false) => setToast({ text, error }), [])
-  const ports = useResource<Ports>(api, "ports")
+  setOfficeZone(workspace.time_zone)
+  const geography = useResource<import("./types").Geography>(api, "geography")
+  const ports = useResource<Ports>(api, "ports", revision)
   const members = useResource<Member[]>(api, "team", revision)
   const info = useResource<Overview>(api, "overview", revision)
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const user = session.user!
   const billing = commercial.includes(workspace.role)
-  const groups = navigation(t, info.data, leads.includes(workspace.role), billing)
+  const groups = navigation(t, info.data, auditors.includes(workspace.role), billing)
   const accessible = (Object.keys(labels) as Kind[]).filter(
     (kind) =>
-      (kind !== "audit" || leads.includes(workspace.role)) &&
+      (kind !== "audit" || auditors.includes(workspace.role)) &&
       (billing || !["rates", "quotes", "charges"].includes(kind)),
   )
   const section = /^\/(aging|remittances)/.test(pathname) ? "charges" : pathname.split("/")[1]
@@ -251,6 +253,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
         open,
         ask,
         members: members.data || [],
+        geography: geography.data,
         ports: ports.data || {},
         overview: info.data,
         reloadSession,

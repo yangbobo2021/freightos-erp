@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { staff } from "./labels"
 import { useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { ClipboardPlus, ListChecks, Sparkles, ArrowUpRight } from "lucide-react"
@@ -18,7 +19,7 @@ function Suggestion({ item, close }: { item: Followup; close?: () => void }) {
   const [busy, toggle] = useState(false)
   const [error, fail] = useState("")
   const navigate = useNavigate()
-  const editable = workspace.role !== "viewer"
+  const editable = staff.includes(workspace.role)
   const target = "/shipments/" + item.shipment + "?tab=" + item.tab
   const draft = async (remote: boolean) => {
     toggle(true)

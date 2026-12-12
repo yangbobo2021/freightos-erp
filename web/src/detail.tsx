@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { staff, auditors } from "./labels"
 import { commercial } from "./labels"
 import { useState } from "react"
 import { useParams } from "react-router-dom"
 import { ArrowRight, Check, Plus } from "lucide-react"
 import { useApp, useLang, useQuery } from "./api"
-import { day, labels, leads, sales, ops, desk, stages, timestamp } from "./labels"
+import { day, labels, sales, ops, desk, stages, timestamp } from "./labels"
 import { Heading, Lane, DetailList, ObjectDetails, Status, Flag, Load, Add } from "./ui"
 import { ActionForm, rateDraft, type Operation } from "./editor"
 import { Card, See, EditButton, RelatedCard, type PanelProps } from "./panels"
@@ -299,7 +300,7 @@ function WorkView({ row, run }: PanelProps<Task | Rule>) {
         actions={
           <>
             {(!task || !row.completed_at) && <EditButton kind={kind} row={row} />}
-            {task && !row.completed_at && workspace.role !== "viewer" && (
+            {task && !row.completed_at && staff.includes(workspace.role) && (
               <button
                 className="btn primary"
                 onClick={() =>
@@ -479,7 +480,7 @@ export function Details({ kind }: { kind: Kind }) {
   return (
     <>
       <RecordView kind={kind} row={result.data} run={run} />
-      {leads.includes(workspace.role) && kind !== "audit" && (
+      {auditors.includes(workspace.role) && kind !== "audit" && (
         <details className="log-box noprint" onToggle={(e) => expand(e.currentTarget.open)}>
           <summary>{t("操作日志", "Activity history")}</summary>
           {expanded && (

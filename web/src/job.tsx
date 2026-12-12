@@ -14,7 +14,7 @@ import {
   FileCheck2,
 } from "lucide-react"
 import { useApp, useLang } from "./api"
-import { day, ops, leads, stages, desk, port, timestamp, type T } from "./labels"
+import { day, ops, leads, stages, writers, port, timestamp, type T } from "./labels"
 import { Heading, Lane, DetailList, ObjectDetails, Status, Flag } from "./ui"
 import {
   Card,
@@ -407,7 +407,11 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
         {current === "documents" && (
           <>
             <Difference items={job.discrepancies} />
-            <RelatedCard kind="documents" filters={link} allow={open && desk.includes(role)} />
+            <RelatedCard
+              kind="documents"
+              filters={link}
+              allow={open && writers.documents.includes(role)}
+            />
           </>
         )}
         {current === "tasks" && (

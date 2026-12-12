@@ -380,7 +380,7 @@ function FinderField({ field, value, update, draft }: Props) {
 function Control(props: Props) {
   const { field: f, value, update } = props
   const { t, lang } = useLang(),
-    { ports } = useApp()
+    { ports, geography } = useApp()
   const listId = useId()
   const label = f.label || (fields[f.key] ? t(...fields[f.key]) : f.key)
   if (f.type === "lookup") return <FinderField {...props} />
@@ -408,7 +408,10 @@ function Control(props: Props) {
       {f.type === "choice" ? (
         <select {...common} onChange={(e) => update(e.target.value)}>
           <option value="">{t("请选择", "Select")}</option>
-          {f.choices?.map(([key, name]) => (
+          {(f.key === "currency" && geography
+            ? pairs(Object.keys(geography.currencies))
+            : f.choices
+          )?.map(([key, name]) => (
             <option value={key} key={key}>
               {name}
             </option>
@@ -572,7 +575,7 @@ function MatchingRates({ draft, set }: { draft: Draft; set: (d: Draft) => void }
 }
 
 export function Editor({ request, close }: { request: FormRequest; close: () => void }) {
-  const { api, notice, refresh, members } = useApp(),
+  const { api, notice, refresh, members, geography } = useApp(),
     { t } = useLang()
   const { kind, edit, initial } = request
   const [draft, set] = useState<Draft>(() => ({ ...defaults(kind), ...initial, ...edit }) as Draft)
@@ -751,7 +754,12 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
           )}
           {kind === "quotes" && !draft.rate && <MatchingRates draft={draft} set={set} />}
           {kind === "quotes" && (
-            <ExtraEditor draft={draft} currencies={currency} items={extras} set={setExtras} />
+            <ExtraEditor
+              draft={draft}
+              currencies={geography ? Object.keys(geography.currencies) : currency}
+              items={extras}
+              set={setExtras}
+            />
           )}
           {kind === "charges" && (
             <Flag>

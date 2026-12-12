@@ -36,3 +36,4 @@ meta.md       规约的规约
 | [git.md](packages/git.md) | 提交信息格式和 AI 共同作者 trailers |
 | [licensing.md](packages/licensing.md) | SPDX 头要求与验证检查 |
 | [operations.md](packages/operations.md) | 海运出口协作与结算 |
+| [network.md](packages/network.md) | 跨国组织与岗位 |

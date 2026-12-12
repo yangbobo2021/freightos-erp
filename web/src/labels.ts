@@ -36,14 +36,23 @@ export const roles: Record<Role, [string, string]> = {
   sales: ["销售", "Sales"],
   finance: ["财务", "Finance"],
   viewer: ["只读", "Viewer"],
+  service: ["客服", "Customer service"],
+  pricing: ["定价", "Pricing"],
+  customs: ["关务", "Customs"],
+  warehouse: ["仓储", "Warehouse"],
+  dispatch: ["运输调度", "Dispatch"],
+  accountant: ["会计", "Accounting"],
+  auditor: ["审计", "Audit"],
+  hr: ["人事", "People"],
 }
 export const leads: Role[] = ["admin", "manager"]
-export const commercial: Role[] = [...leads, "sales", "finance"]
-export const sales: Role[] = [...leads, "sales"]
+export const commercial: Role[] = [...leads, "sales", "finance", "accountant", "auditor", "pricing"]
+export const sales: Role[] = [...leads, "sales", "pricing"]
 export const ops: Role[] = [...leads, "ops"]
-export const desk: Role[] = [...ops, "sales"]
-export const finance: Role[] = [...leads, "finance"]
-const staff: Role[] = [...desk, "finance"]
+export const desk: Role[] = [...ops, "sales", "service", "pricing"]
+export const finance: Role[] = [...leads, "finance", "accountant"]
+export const staff: Role[] = [...desk, "finance", "accountant", "warehouse", "dispatch", "customs"]
+export const auditors: Role[] = [...leads, "auditor"]
 export const writers: Record<Kind, Role[]> = {
   shipments: desk,
   consols: ops,
@@ -52,7 +61,7 @@ export const writers: Record<Kind, Role[]> = {
   rates: sales,
   quotes: sales,
   inbox: desk,
-  documents: desk,
+  documents: [...desk, "warehouse", "dispatch", "customs"],
   tasks: staff,
   rules: leads,
   charges: finance,
@@ -213,13 +222,22 @@ export function money(n: string | number) {
 }
 export const count = (n: string | number) =>
   Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 })
+let officeZone = "Asia/Shanghai"
+export function setOfficeZone(zone: string) {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: zone })
+    officeZone = zone
+  } catch {
+    officeZone = "UTC"
+  }
+}
 export function day(offset = 0) {
-  const instant = new Date(Date.now() + offset * 86400000)
-  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai" }).format(instant)
+  const local = new Intl.DateTimeFormat("sv-SE", { timeZone: officeZone }).format(new Date())
+  return new Date(Date.parse(local + "T00:00:00Z") + offset * 86400000).toISOString().slice(0, 10)
 }
 export function timestamp(value: string) {
   return new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "Asia/Shanghai",
+    timeZone: officeZone,
     dateStyle: "short",
     timeStyle: "short",
   }).format(new Date(value))

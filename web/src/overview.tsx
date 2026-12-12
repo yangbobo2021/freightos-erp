@@ -187,8 +187,8 @@ export function Dashboard() {
               month: "long",
               day: "numeric",
               weekday: "long",
-              timeZone: "Asia/Shanghai",
-            }).format(new Date(data.date + "T12:00:00+08:00"))}
+              timeZone: "UTC",
+            }).format(new Date(data.date + "T12:00:00Z"))}
             <button className="sync" title={t("刷新数据", "Refresh")} onClick={refresh}>
               <RefreshCw size={13} />
             </button>
@@ -523,8 +523,8 @@ export function Analytics() {
       <Heading
         title={t("经营分析", "Analytics")}
         subtitle={t(
-          "按上海日期统计建单、出运与新增费用。",
-          "Bookings, departures and charges by Shanghai date.",
+          "按当前机构的本地日期统计建单、出运与新增费用。",
+          "Bookings, departures and charges by office date.",
         )}
         actions={
           <div className="date-filter">
