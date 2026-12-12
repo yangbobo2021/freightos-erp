@@ -20,6 +20,7 @@ from ..liner import calls  # noqa: F401
 from ..models import Role
 from ..sea import bookings as ocean_bookings  # noqa: F401
 from ..supply import catalog, dispatch, planning, programs  # noqa: F401
+from ..tariff import cases as tariff_cases  # noqa: F401
 from .base import BOARDS, resolve
 from .forms import pair
 from .related import Related
@@ -30,6 +31,7 @@ MODULES = {
     "ocean": "海运运营|Ocean operations",
     "hubs": "联运枢纽|Transfer hubs",
     "liner": "班轮与船代|Liner and agency",
+    "customs": "报关与归类|Customs & tariff",
     "controls": "贸易合规|Trade compliance",
     "dossiers": "交单与证明|Trade documents",
     "air": "空运运营|Air operations",

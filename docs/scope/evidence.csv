@@ -119,6 +119,7 @@ F035,"web/tests/ocean.spec.ts::process an FCL loading list, verified mass, carri
 F036,ops/tests/test_controls.py::TradeTests.test_hs_scope_unknown_expiry_and_release
 F036,ops/tests/test_packets.py::DossierTests.test_special_air_import_checks_expiration_and_stale_sources
 F036,ops/tests/test_sea_units.py::ContainerTests.test_unreviewed_special_cargo_cannot_enter_physical_load
+F036,ops/tests/test_tariff.py::TariffTests.test_jurisdiction_suffix_direction_and_special_permits
 F037,ops/tests/test_handling.py::GroundTests.test_pack_units_across_houses_enforce_volume_seals_and_return
 F037,ops/tests/test_sea_units.py::ContainerTests.test_cross_container_split_and_stale_allocation_with_cargo_rows
 F037,ops/tests/test_sea_units.py::ContainerTests.test_cross_house_outturn_shortage_and_damage_workflow
@@ -161,6 +162,12 @@ F050,ops/tests/test_packets.py::DossierTests.test_special_air_import_checks_expi
 F055,ops/tests/test_air.py::AirTests.test_master_reconciliation_and_protected_originals
 F055,ops/tests/test_ports.py::PortTests.test_cross_role_job_advancement_follows_actual_port_authority
 F055,ops/tests/test_ports.py::PortTests.test_identifiers_and_manifest_staleness_require_new_approval
+F059,ops/tests/test_tariff.py::TariffTests.test_corrected_candidate_is_scoped_approved_and_learned
+F059,web/tests/tariff.spec.ts::rank a jurisdiction schedule and confirm the classification independently
+F060,ops/tests/test_tariff.py::TariffTests.test_jurisdiction_suffix_direction_and_special_permits
+F060,ops/tests/test_tariff.py::TariffTests.test_official_response_formats_explicit_sources_and_failures
+F062,ops/tests/test_tariff.py::TariffTests.test_official_response_formats_explicit_sources_and_failures
+F062,ops/tests/test_tariff.py::TariffTests.test_schedule_review_integrity_and_edition_order
 F063,ops/tests/test_hubs.py::TransferTests.test_consolidate_split_and_hold_one_bill
 F086,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 F094,ops/tests/test_supply.py::SupplyTests.test_channel_sale_and_incremental_factory_handovers
