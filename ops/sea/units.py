@@ -101,6 +101,12 @@ def activity(board, u, target, d):
     rows = list(active(u))
     jobs = {x.part.shipment for x in rows}
     at = d["at"]
+    if target in ("aboard", "landed", "out"):
+        from ..advance.guards import guard as advance
+
+        checked = set()
+        for j in jobs:
+            advance(j, "load" if target == "aboard" else "arrive", at, checked)
     if target in ("aboard", "out"):
         from ..controls.service import guard
 

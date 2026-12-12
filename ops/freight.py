@@ -229,6 +229,10 @@ class Legs(ChildRecords):
         previous = (
             job.legs.filter(sequence__lt=leg.sequence, void_reason="").order_by("-sequence").first()
         )
+        from .advance.guards import guard as advance
+
+        if kind == "depart" or leg.destination == job.destination:
+            advance(job, kind, when)
         if kind == "depart":
             from .controls.service import guard
 

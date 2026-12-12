@@ -90,7 +90,10 @@ def mark_unviable(req, order, hop):
             )
 
 
-def verify_load(hop, at):
+def verify_load(hop, at, point="load"):
+    from ..advance.guards import guard as advance
+
+    checked = set()
     demand(hop.flight.state == "scheduled", "航班不可用。")
     from ..controls.service import guard
     from ..entries.guards import guard as customs_release
@@ -101,6 +104,7 @@ def verify_load(hop, at):
         demand(h.reviewed_at, f"请先在航空档案中复核运单 {h.label}。")
         guard(h.shipment, day=timezone.localdate(at))
         customs_release(h.shipment, "export", at)
+        advance(h.shipment, point, at, checked)
         verify_party(h, timezone.localdate(at))
         verify_cargo(h.shipment)
         demand(Amount.total(parts.filter(load=load)) == Amount.of(load), "请先完成本段配载核对。")
@@ -286,7 +290,7 @@ class Bookings(BookingBoard):
     def depart(self, r, d):
         hop = next_hop(r)
         demand(hop.accepted <= d["at"] <= timezone.now(), "起飞时刻不能早于收运或晚于当前。")
-        verify_load(hop, d["at"])
+        verify_load(hop, d["at"], "depart")
         demand(
             not hop.packing.filter(active=True, unit__isnull=False)
             .exclude(unit__state="sealed")
@@ -319,6 +323,13 @@ class Bookings(BookingBoard):
         hop = next_hop(r)
         demand(hop.depart < d["at"] <= timezone.now(), "到达须在起飞之后且不晚于当前。")
         expected = open_loads(hop)
+        from ..advance.guards import guard as advance
+
+        checked = set()
+        for load in expected.values():
+            j = load.house.shipment
+            if hop.flight.destination == j.destination:
+                advance(j, "arrive", d["at"], checked)
         rows = []
         for row in d["tallies"]:
             load = expected.pop(row["load"], None)

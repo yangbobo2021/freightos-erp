@@ -61,3 +61,4 @@ meta.md       规约的规约
 | [excise.md](packages/excise.md) | 消费税运输及申报 |
 | [borders.md](packages/borders.md) | 区域关务与申报交接 |
 | [cds.md](packages/cds.md) | 英国关务接口 |
+| [advance.md](packages/advance.md) | 预报与舱单 |

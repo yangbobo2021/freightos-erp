@@ -364,6 +364,9 @@ class Control(Board):
         for part in scope(b):
             guard(part.shipment, recipient=d["recipient"], day=timezone.localdate(d["at"]))
             customs_release(part.shipment, at=d["at"])
+            from ..advance.guards import guard as advance
+
+            advance(part.shipment, "arrive", d["at"])
         verify(b)
         ensure(d["at"] <= d["valid_until"], "提货截止时间早于指令。")
         recipient = b.recipient or frozen(b).basis["consignee"]

@@ -471,6 +471,9 @@ class AirFiles(Board):
 
         guard(j, recipient=d["release_to"], day=timezone.localdate(d["at"]))
         customs_release(j, at=d["at"])
+        from ..advance.guards import guard as advance
+
+        advance(j, "arrive", d["at"])
         step = Stage.CLEARED if j.direction == Direction.IMPORT else Stage.ARRIVED
         demand(reached(j, step), "请先在单票中完成到达与适用的进口清关。")
         demand(not h.incidents.filter(state="open").exists(), "请先核对到货差异。")

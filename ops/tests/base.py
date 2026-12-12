@@ -1,5 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 from django.contrib.auth.models import User
+from django.core.cache import caches
+from django.core.cache.backends.locmem import LocMemCache
 from django.test import TestCase
 from rest_framework.test import APIClient
 
@@ -15,6 +17,11 @@ class BusinessCase(TestCase):
         cls.remote = initialize("South", cls.owner)
 
     def setUp(self):
+        # TestCase rolls back the user sequence, not DRF's per-user counters.
+        # Keep the production throttle intact within each independent scenario.
+        local_cache = caches["default"]
+        if isinstance(local_cache, LocMemCache):
+            local_cache.clear()
         self.client = APIClient()
         self.use(self.owner, self.workspace)
 

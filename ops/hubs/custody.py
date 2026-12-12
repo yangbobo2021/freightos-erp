@@ -29,7 +29,10 @@ def missed(req, plan, run, why):
 
 
 def dispatch(board, run, d):
+    from ..advance.guards import guard as advance
     from ..controls.service import guard
+
+    checked = set()
 
     items = list(
         run.passages.filter(state="reserved").select_related("leg", "plan__shipment").order_by("id")
@@ -41,6 +44,7 @@ def dispatch(board, run, d):
         plan = p.plan
         job = plan.shipment
         guard(job, day=timezone.localdate(now))
+        advance(job, "depart", now, checked)
         ensure(
             job.stage == Stage.DEPARTED and plan.state in ("transit", "reserved"),
             f"请核对 {job.number} 启运节点和异常。",
@@ -139,6 +143,10 @@ def close(board, run, d):
     plan = p.plan
     job = plan.shipment
     planned = expected(p)
+    if p.leg.destination == job.destination:
+        from ..advance.guards import guard as advance
+
+        advance(job, "arrive", at)
     revise(p.leg, arrived_at=at, arrival_evidence=d["evidence"], arrived_by=board.req.member)
     if planned != count or damaged:
         reason = f"{run.number} · 应到 {planned} 件 · 实收 {count} 件 · 货损 {damaged} 件"
