@@ -18,8 +18,18 @@ A007,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, se
 A008,ops/tests/test_air.py::AirTests.test_master_reconciliation_and_protected_originals
 A008,ops/tests/test_movement.py::MovementTests.test_air_intake_codes_and_operational_handoffs
 A008,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
+A009,ops/tests/test_handling.py::GroundTests.test_pack_units_across_houses_enforce_volume_seals_and_return
+A009,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through the assigned task and reconcile the master"
+A010,ops/tests/test_handling.py::GroundTests.test_actual_misconnection_rebooks_only_unflown_leg
+A010,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_damage_and_release
+A011,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_damage_and_release
+A011,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through the assigned task and reconcile the master"
+A012,ops/tests/test_handling.py::GroundTests.test_short_shipped_rebook_and_trace_recovery
+A012,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_damage_and_release
+A012,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through the assigned task and reconcile the master"
 A013,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 A014,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
+A014,ops/tests/test_handling.py::GroundTests.test_actual_misconnection_rebooks_only_unflown_leg
 F001,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 F001,ops/tests/test_transport.py::OperationsTests.test_booking_to_closure
 F001,"web/tests/export.spec.ts::record a booking, load a box, review source files, advance events and gate closing"
@@ -29,12 +39,16 @@ F003,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and
 F004,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 F007,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_booking_lifecycle
 F019,ops/tests/test_documents.py::DocumentTests.test_email_to_quote_to_job
+F034,ops/tests/test_handling.py::GroundTests.test_credentials_for_shipper_carrier_and_acceptance
+F037,ops/tests/test_handling.py::GroundTests.test_pack_units_across_houses_enforce_volume_seals_and_return
 F040,ops/tests/test_transport.py::OperationsTests.test_booking_to_closure
 F041,ops/tests/test_decisions.py::DecisionsTests.test_stale_proposal_replan_and_human_override
 F041,ops/tests/test_insights.py::InsightsTests.test_actionable_suggestions_have_live_evidence_and_no_implicit_writes
 F042,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
 F042,ops/tests/test_insights.py::InsightsTests.test_external_model_requires_opt_in_and_preserves_business_data
 F044,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
+F044,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_damage_and_release
+F044,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through the assigned task and reconcile the master"
 F045,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 F045,ops/tests/test_movement.py::MovementTests.test_attachments_integrity_and_handoffs
 F055,ops/tests/test_air.py::AirTests.test_master_reconciliation_and_protected_originals
@@ -60,6 +74,7 @@ F129,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_r
 F129,ops/tests/test_schedule.py::ScheduleTests.test_preview_effect_confirm_replay_and_replacement
 F130,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_and_conversion
 F130,ops/tests/test_pricing.py::PricingTests.test_approval_snapshot_duplicate_requests_and_conversion
+F135,ops/tests/test_handling.py::GroundTests.test_credentials_for_shipper_carrier_and_acceptance
 F204,web/tests/export.spec.ts::admit a read-only colleague and deactivate their membership
 K001,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 K001,ops/tests/test_offices.py::OfficeTests.test_currency_lock_and_role_separation

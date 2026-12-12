@@ -56,6 +56,8 @@ class TaskSerializer(RecordSerializer):
             "resolution",
             "source",
             "customer_draft",
+            "managed",
+            "work_link",
         )
 
     def validate(self, attrs):
@@ -117,6 +119,8 @@ class Tasks(EditRecords):
         task = self.get_object()
         if task.completed_at:
             raise ValidationError("任务已完成。")
+        if task.managed or task.source.startswith(("flight-", "air-incident-")):
+            raise ValidationError("请在关联的业务记录中完成核对。")
         revise(task, completed_at=timezone.now(), resolution=text_input(request, "resolution"))
         record_event(request, task, "complete", resolution=task.resolution)
         return self.saved(task)

@@ -329,7 +329,12 @@ function WorkView({ row, run }: PanelProps<Task | Rule>) {
         actions={
           <>
             {(!task || !row.completed_at) && <EditButton kind={kind} row={row} />}
-            {task && !row.completed_at && staff.includes(workspace.role) && (
+            {task && row.work_link && (
+              <Link className="btn primary" to={row.work_link}>
+                {t("处理关联业务", "Review linked work")} <ArrowRight size={15} />
+              </Link>
+            )}
+            {task && !row.managed && !row.completed_at && staff.includes(workspace.role) && (
               <button
                 className="btn primary"
                 onClick={() =>
@@ -368,7 +373,11 @@ function WorkView({ row, run }: PanelProps<Task | Rule>) {
                 ],
                 [
                   t("来源", "Source"),
-                  automatic ? (
+                  row.work_link ? (
+                    <Link className="link" to={row.work_link}>
+                      {t("关联业务", "Linked workflow")}
+                    </Link>
+                  ) : automatic ? (
                     <See id={Number(row.source.split("-")[1])} kind="rules" />
                   ) : row.source.startsWith("sailing-") ? (
                     <See kind="consols" id={Number(row.source.split("-")[1])}>

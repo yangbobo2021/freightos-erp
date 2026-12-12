@@ -11,7 +11,6 @@ from ..boards.base import (
     link,
     note,
     page,
-    register,
     stamp,
     state,
     table,
@@ -370,8 +369,3 @@ class BookingBoard(Board):
         )
         finish_reviews(self.req, r, d["evidence"])
         revise(r.file)
-
-
-@register
-class Bookings(BookingBoard):
-    pass

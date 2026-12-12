@@ -2,7 +2,7 @@
 """Reproducible flight-path planning with freight constraints and capacity accounting."""
 
 from collections import defaultdict
-from datetime import timedelta
+from datetime import datetime, timedelta
 from hashlib import sha256
 
 from django.db.models import Prefetch
@@ -57,7 +57,6 @@ SEARCH = (
         default="arrival",
     ),
 )
-MASTER_FIELDS = ("min_transfer", "recorded")
 
 
 def loads(house):
@@ -135,7 +134,18 @@ def start_of(order):
     if not flown:
         return order.file.consol.origin, None, flown
     last = flown[-1]
-    return last.flight.destination, last.arrive or last.flight.arrive, flown
+    available = last.arrive or last.flight.arrive
+    if last.arrive:
+        available = clear_time(last)
+    return last.flight.destination, available, flown
+
+
+def clear_time(hop):
+    times = [hop.arrive]
+    for i in hop.incidents.exclude(kind="offload"):
+        if i.history:
+            times.append(datetime.fromisoformat(i.history[-1]["at"]))
+    return max(times)
 
 
 def hash_values(*items):

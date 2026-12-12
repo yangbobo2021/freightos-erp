@@ -390,6 +390,8 @@ export interface Charge extends Row {
   payments: Payment[]
 }
 export interface Task extends Row {
+  work_link: string
+  managed: boolean
   customer_draft: Partial<Record<Lang, string>>
   shipment: number | null
   shipment_number: string

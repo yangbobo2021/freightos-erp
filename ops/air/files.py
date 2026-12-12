@@ -1,4 +1,6 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
+from datetime import datetime
+
 from django.utils import timezone
 
 from ..access import LEADS, record_event, revise
@@ -346,12 +348,18 @@ class AirFiles(Board):
     @command("review", "复核运单|Review waybill", "review_fields", roles=CONTROL, when=file_status)
     def review_house(self, r, d):
         h = r.houses.get(pk=d["house"])
-        demand(
-            not h.loads.filter(
-                booking__hops__depart__isnull=False, booking__hops__active=True
-            ).exists(),
-            "实际启运后不允许覆盖复核凭据。",
-        )
+        demand(not h.credential_id or d["credential"], "已引用资质，续期时须选择新的有效资质。")
+        if h.reviewed_at:
+            record_event(
+                self.req,
+                h,
+                "previous_review",
+                h.label,
+                at=h.reviewed_at,
+                review=h.review,
+                credential=h.credential_id,
+                ack=h.shared_receipt,
+            )
         h.credential = d["credential"]
         verify_party(h, timezone.localdate())
         demand(not d["shared_receipt"] or h.credential_id, "请先选择传递的资质。")
@@ -427,6 +435,11 @@ class AirFiles(Board):
                 "请核对每个分单的航段到货和差异处理。",
             )
             demand(not house.incidents.filter(state="open").exists(), "仍有未结航空差异。")
+            for event in house.incidents.filter(state="closed"):
+                demand(
+                    datetime.fromisoformat(event.history[-1]["at"]) <= d["received"],
+                    "拆单早于差异核实时间。",
+                )
         demand(
             not r.bookings.filter(hops__active=True, hops__arrive__gt=d["received"]).exists(),
             "拆单早于最后一批到达。",
@@ -483,4 +496,10 @@ class AirFiles(Board):
     )
     def cancel(self, r, d):
         demand(not r.bookings.filter(state__in=ACTIVE).exists(), "请先处置已登记的舱位。")
+        from .common import complete
+        from .models import AirIncident
+
+        for case in AirIncident.objects.filter(house__file=r, state="open"):
+            revise(case, state="abandoned", resolution=d["evidence"])
+            complete(self.req, case.task, d["evidence"])
         revise(r, state="cancelled", evidence=d["evidence"])

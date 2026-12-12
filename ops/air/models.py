@@ -142,6 +142,7 @@ class Hop(Record):
     lift = m.CharField(max_length=300, blank=True)
     arrive = m.DateTimeField(null=True)
     receipt = m.CharField(max_length=300, blank=True)
+    tallies = m.JSONField(default=list)
     resolution = m.CharField(max_length=300, blank=True)
     retired = m.CharField(max_length=300, blank=True)
 
@@ -192,6 +193,8 @@ class AirIncident(Numbered):
     task = m.ForeignKey(Task, on_delete=P)
     state = m.CharField(max_length=16, default="open")
     recovered = m.PositiveIntegerField(default=0)
+    recovery = m.ForeignKey(AirBooking, on_delete=P, null=True, related_name="recoveries")
+    missing = m.JSONField(default=dict)
     history = m.JSONField(default=list)
     resolution = m.CharField(max_length=300, blank=True)
 

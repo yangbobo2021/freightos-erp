@@ -5,7 +5,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from ..access import Scoped
-from ..air import bookings, files, flights, stock  # noqa: F401
+from ..air import files, flights, handling, incidents, stock, units  # noqa: F401
 from ..models import Role
 from .base import BOARDS, resolve
 from .forms import pair

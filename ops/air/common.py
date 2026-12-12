@@ -140,6 +140,10 @@ def task(req, job, title, notes, source):
         priority="high",
         due_on=timezone.localdate(),
         source=source,
+        managed=True,
+        work_link="/work/air-bookings/" + source.split("-")[1]
+        if source.startswith("flight-")
+        else "",
     )
     record_event(req, event, "assign", shipment=job.number, source=source, owner=owner.pk)
     return event

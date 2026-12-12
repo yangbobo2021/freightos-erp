@@ -120,7 +120,7 @@ def protect_milestone(job, target, day=None):
     demand(target != Stage.CANCELLED, "请先处理航空档案及关联订舱。")
     if target in (Stage.BOOKED, Stage.LOADED, Stage.DEPARTED, Stage.ARRIVED):
         orders = list(
-            house.loads.filter(booking__state__in=CONFIRMED)
+            house.loads.filter(booking__state__in=CONFIRMED, pieces__gt=0)
             .select_related("booking")
             .prefetch_related("booking__hops")
         )
