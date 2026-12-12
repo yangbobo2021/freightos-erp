@@ -103,6 +103,18 @@
 
 当主管冲销未结案业务的核销流水时，系统应保留原流水与冲销原因，并按冲销金额恢复账单余额。
 
+### operations-32
+
+当用户导入 EML 时，收件箱应保留正文及支持格式的具名附件，按内容去重并随成交转入单票。
+
+### operations-33
+
+当用户上传文本、表格、PDF 或图片时，单证库应保留原件并将识别字段与人工复核结果分开追溯。
+
+### operations-34
+
+当单证归档时，系统应保留归档原因及原件，并将该单证排除在活动差异之外。
+
 ## 验证
 
 ### operations-12
@@ -132,3 +144,7 @@
 ### operations-31
 
 在完整出口路径中，集成测试应检验规则触发 [[operations-26](#operations-26)]、取消后的资源状态 [[operations-27](#operations-27)]、结案条件 [[operations-28](#operations-28)]、分币种利润 [[operations-29](#operations-29)] 和冲销余额 [[operations-30](#operations-30)]。
+
+### operations-35
+
+给定带装箱单的邮件，系统测试应验证附件继承 [[operations-32](#operations-32)]、原件下载及复核差异 [[operations-33](#operations-33)] 和归档状态 [[operations-34](#operations-34)]。

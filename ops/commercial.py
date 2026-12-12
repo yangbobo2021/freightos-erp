@@ -7,6 +7,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from .access import DESK, LEADS, SALES, next_number, record_event, revise
+from .documents import inherit_attachments
 from .models import Charge, Customer, Quote, Rate, Shipment
 from .records import EditRecords, RecordSerializer, text_input
 from .workflow import trigger
@@ -157,6 +158,7 @@ def convert(request, quote, evidence):
     revise(quote, state="won", acceptance=evidence, accepted_at=timezone.now())
     record_event(request, quote, "accept", shipment=job.number, evidence=evidence)
     if enquiry:
+        inherit_attachments(request, enquiry, job)
         revise(enquiry, state="won")
         record_event(request, enquiry, "won", shipment=job.number)
         for other in enquiry.quotes.exclude(pk=quote.pk).exclude(state="void"):

@@ -386,3 +386,13 @@ class Rule(Record):
     )
     owner = models.ForeignKey(Membership, on_delete=models.PROTECT, null=True, blank=True)
     active = models.BooleanField(default=True)
+
+
+class Attachment(Record):
+    enquiry = models.ForeignKey(Enquiry, on_delete=models.PROTECT, related_name="attachments")
+    filename = models.CharField(max_length=200)
+    mime = models.CharField(max_length=80)
+    data = models.BinaryField()
+    checksum = models.CharField(max_length=64)
+    text = models.TextField(blank=True)
+    kind = models.CharField(max_length=20, default="other")

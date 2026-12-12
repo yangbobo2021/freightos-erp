@@ -93,7 +93,7 @@ def scoped(request, model, pk):
 
 def fingerprint(request):
     digest = hashlib.sha256(f"{request.method} {request.get_full_path()}".encode())
-    if request.content_type == "multipart/form-data":
+    if request.content_type.startswith("multipart/form-data"):
         for name in sorted(request.POST):
             digest.update(json.dumps([name, request.POST.getlist(name)]).encode())
         for name, files in request.FILES.lists():
