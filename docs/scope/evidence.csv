@@ -150,6 +150,7 @@ F043,"web/tests/ocean.spec.ts::process an FCL loading list, verified mass, carri
 F044,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 F044,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_damage_and_release
 F044,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through the assigned task and reconcile the master"
+F045,ops/tests/test_cartage.py::CartageTests.test_partial_capacity_and_linked_handoffs_protect_the_shipment
 F045,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 F045,ops/tests/test_movement.py::MovementTests.test_attachments_integrity_and_handoffs
 F045,ops/tests/test_ports.py::PortTests.test_loading_transit_discharge_and_discrepancy_hold
@@ -455,6 +456,8 @@ K004,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, se
 K007,"web/tests/00-export.spec.ts::initialize once, inspect training routes, trace discrepancies and switch languages"
 L001,ops/tests/test_fleet.py::FleetTests.test_owned_and_contract_carriers_validate_distinct_resources
 L001,ops/tests/test_fleet.py::FleetTests.test_two_defects_remain_blocked_until_each_has_independent_release
+L002,ops/tests/test_cartage.py::CartageTests.test_calendar_uses_elapsed_minutes_for_clock_changes_and_closures
+L002,ops/tests/test_cartage.py::CartageTests.test_cross_zone_booking_and_retime_keep_the_original_window
 L007,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 N001,ops/tests/test_documents.py::DocumentTests.test_email_to_quote_to_job
 N002,ops/tests/test_documents.py::DocumentTests.test_source_conflict_and_review_snapshot_survive_inbox_edits
@@ -516,6 +519,14 @@ T005,ops/tests/test_shifts.py::DutyTests.test_two_drivers_must_confirm_separatel
 T006,ops/tests/test_shifts.py::DutyTests.test_outside_work_changes_upcoming_shift_and_prevents_release
 T006,ops/tests/test_shifts.py::DutyTests.test_overrun_recorded_then_future_duties_need_independent_review
 T006,ops/tests/test_shifts.py::DutyTests.test_reverse_insertion_relief_rest_and_rolling_window
+T007,ops/tests/test_cartage.py::CartageTests.test_calendar_uses_elapsed_minutes_for_clock_changes_and_closures
+T007,ops/tests/test_cartage.py::CartageTests.test_cross_zone_booking_and_retime_keep_the_original_window
+T007,web/tests/cartage.spec.ts::book pickup and delivery across sites and keep the prior window on rescheduling
+T008,ops/tests/test_cartage.py::CartageTests.test_empty_and_loaded_boxes_do_not_consume_same_cargo_or_release_early
+T008,ops/tests/test_cartage.py::CartageTests.test_partial_capacity_and_linked_handoffs_protect_the_shipment
+T008,ops/tests/test_cartage.py::CartageWarehouse.test_released_warehouse_assignment_uses_actual_cartons_and_blocks_duplicate_delivery
+T009,ops/tests/test_cartage.py::CartageTests.test_chassis_and_special_goods_require_matching_actuals
+T009,ops/tests/test_cartage.py::CartageTests.test_empty_and_loaded_boxes_do_not_consume_same_cargo_or_release_early
 T014,ops/tests/test_shifts.py::DutyTests.test_two_drivers_must_confirm_separately_and_not_submit_for_each_other
 T014,"web/tests/shifts.spec.ts::accept the assigned duty on mobile, inspect a vehicle and record driving time"
 T024,ops/tests/test_fleet.py::FleetTests.test_meter_history_fuel_and_planned_maintenance_block_only_relevant_intervals

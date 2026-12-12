@@ -259,3 +259,123 @@ class DutyEvent(Record):
 
     class Meta:
         indexes = [m.Index(fields=["shift", "at"])]
+
+
+class RoadPlace(Numbered):
+    code = m.CharField(max_length=40)
+    name = m.CharField(max_length=160)
+    kind = m.CharField(max_length=20)
+    place = m.CharField(max_length=5)
+    address = m.CharField(max_length=400)
+    zone = m.CharField(max_length=64)
+    warehouse = m.ForeignKey("ops.Warehouse", on_delete=P, null=True, related_name="destinations")
+    contact = m.CharField(max_length=150, blank=True)
+    instructions = m.CharField(max_length=400, blank=True)
+    lat = m.DecimalField(max_digits=8, decimal_places=6)
+    lon = m.DecimalField(max_digits=9, decimal_places=6)
+    radius = m.PositiveIntegerField()
+    clearance = units(null=True)
+    gross = units(null=True)
+    classes = m.JSONField()
+    appointment = m.BooleanField(default=False)
+    hours = m.JSONField(default=list)
+    state = m.CharField(max_length=12, default="active")
+    evidence = m.CharField(max_length=300)
+    reason = m.CharField(max_length=300, blank=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(fields=["workspace", "code"], name="road_place_code"),
+        ]
+
+
+class RoadClosure(Record):
+    place = m.ForeignKey(RoadPlace, on_delete=P, related_name="closures")
+    start = m.DateField()
+    end = m.DateField()
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    evidence = m.CharField(max_length=300)
+    reason = m.CharField(max_length=300, blank=True)
+
+
+class RoadOrder(Numbered):
+    customer = m.ForeignKey(Customer, on_delete=P, related_name="cartage")
+    reference = m.CharField(max_length=120)
+    kind = m.CharField(max_length=16)
+    purpose = m.CharField(max_length=16)
+    shipment = m.ForeignKey("ops.Shipment", on_delete=P, null=True, related_name="cartage")
+    container = m.ForeignKey("ops.Container", on_delete=P, null=True, related_name="cartage")
+    outbound = m.ForeignKey("ops.Fulfilment", on_delete=P, null=True, related_name="cartage")
+    chassis = m.ForeignKey(RoadAsset, on_delete=P, null=True, related_name="chassis_orders")
+    previous = m.ForeignKey("self", on_delete=P, null=True, related_name="onward")
+    loading = m.ForeignKey(RoadPlace, on_delete=P, related_name="pickups")
+    unloading = m.ForeignKey(RoadPlace, on_delete=P, related_name="drops")
+    ready = m.DateTimeField()
+    collect_by = m.DateTimeField()
+    due_from = m.DateTimeField()
+    due = m.DateTimeField()
+    load_time = m.PositiveIntegerField()
+    unload_time = m.PositiveIntegerField()
+    pickup_ref = m.CharField(max_length=90, blank=True)
+    delivery_ref = m.CharField(max_length=90, blank=True)
+    priority = m.PositiveSmallIntegerField()
+    exclusive = m.BooleanField(default=False)
+    goods = m.CharField(max_length=200)
+    category = m.CharField(max_length=16)
+    packages = m.PositiveIntegerField()
+    weight = units()
+    volume = units()
+    pallets = m.PositiveIntegerField()
+    length = units(null=True)
+    width = units(null=True)
+    height = units(null=True)
+    low = m.DecimalField(max_digits=6, decimal_places=2, null=True)
+    high = m.DecimalField(max_digits=6, decimal_places=2, null=True)
+    equipment = m.CharField(max_length=20, blank=True)
+    tare = units(default=0)
+    configuration = m.CharField(max_length=24, blank=True)
+    clearances = m.CharField(max_length=300, blank=True)
+    instructions = m.CharField(max_length=500, blank=True)
+    author = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    state = m.CharField(max_length=16, default="open")
+    evidence = m.CharField(max_length=300)
+    reason = m.CharField(max_length=300, blank=True)
+    collected = m.DateTimeField(null=True)
+    completed = m.DateTimeField(null=True)
+    accepted = m.PositiveIntegerField(default=0)
+    disposition = m.CharField(max_length=20, blank=True)
+    source = m.JSONField(default=dict)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                "customer",
+                Lower("reference"),
+                condition=~m.Q(state="void"),
+                name="cartage_reference",
+            ),
+            m.UniqueConstraint(
+                fields=["outbound"], condition=~m.Q(state="void"), name="cartage_outbound"
+            ),
+            m.UniqueConstraint(
+                fields=["previous"], condition=~m.Q(state="void"), name="cartage_next"
+            ),
+        ]
+        indexes = [
+            m.Index(fields=["workspace", "state", "ready"]),
+            m.Index(fields=["shipment", "purpose"]),
+        ]
+
+    @property
+    def gross(self):
+        return self.weight + self.tare
+
+
+class CartageChange(Record):
+    order = m.ForeignKey(RoadOrder, on_delete=P, related_name="revisions")
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    change = m.CharField(max_length=20)
+    before = m.JSONField()
+    evidence = m.CharField(max_length=300)

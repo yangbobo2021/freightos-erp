@@ -125,6 +125,9 @@ def review(board, r, d):
 
 
 def revoke(board, r, d):
+    from ..road.cartage import guard_outbound
+
+    guard_outbound(r)
     ensure(not packing.boxes(r).filter(state="loaded").exists(), "请先逐箱撤载。")
     chronological(d["at"], max([r.checked_at, *packing.boxes(r).values_list("last_at", flat=True)]))
     packing.track(board.req, r, "revoke", d["at"], d["evidence"], r.vehicle)
@@ -186,6 +189,9 @@ def dispatch(board, r, d):
 
 
 def deliver(req, r, day, signer, evidence, job=None):
+    from ..road.cartage import guard_outbound
+
+    guard_outbound(r, delivery=True)
     ensure(
         r.state == "sent" and r.shipment_id == getattr(job, "pk", None),
         "交付来源不符，关联单票须按实际节点签收。",

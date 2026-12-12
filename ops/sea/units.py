@@ -149,6 +149,9 @@ def activity(board, u, target, d):
             "请先解决未复核的点收差异。",
         )
         if u.container_id:
+            from ..road.cartage import protect_box
+
+            protect_box(u.container)
             revise(u.container, returned=True)
             record_event(
                 board.req, u.container, "release", u.code, reason=d["evidence"], unit=u.number
@@ -510,6 +513,9 @@ class Units(weighing.Weighing):
     )
     def void(self, u, d):
         if u.container_id and u.created_box:
+            from ..road.cartage import protect_box
+
+            protect_box(u.container)
             revise(u.container, returned=True)
             record_event(self.req, u.container, "release", u.code, reason=d["evidence"])
         event(self, u, "void", timezone.now(), d["evidence"])

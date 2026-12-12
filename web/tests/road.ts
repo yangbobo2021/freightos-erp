@@ -104,3 +104,44 @@ export async function roster(add: Add, review: Add) {
     })
   return { ...built, rule, assign }
 }
+export async function points(add: Add, id = unique()) {
+  const site = (code: string, name: string, lat: number, lon: number, options: object = {}) =>
+    add("work/road-places/0/new", {
+      code: code + id,
+      name: name + " " + id,
+      kind: "warehouse",
+      place: "GBLHR",
+      zone: "Europe/London",
+      address: code + " warehouse " + id,
+      lat: String(lat),
+      lon: String(lon),
+      always: true,
+      ...fileEvidence,
+      ...options,
+    })
+  const first = await site("A", "West", 51.477, -0.45)
+  const last = await site("B", "East", 51.491, -0.33)
+  const customer = await add("customers", { name: "Book Club " + id })
+  const order = (ref: string, extra: object = {}) =>
+    add("work/road-orders/0/new", {
+      customer: customer.id,
+      reference: ref,
+      kind: "ltl",
+      purpose: "main",
+      loading: first.id,
+      unloading: last.id,
+      ready: inMinutes(-120),
+      collect_by: inMinutes(80),
+      due_from: inMinutes(-60),
+      due: inMinutes(270),
+      load_time: 10,
+      unload_time: 10,
+      goods: "Books",
+      packages: 4,
+      weight: 320,
+      volume: "1.1",
+      ...fileEvidence,
+      ...extra,
+    })
+  return { id, customer, site, first, last, order }
+}
