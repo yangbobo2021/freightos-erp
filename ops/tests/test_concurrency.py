@@ -306,3 +306,48 @@ class ConcurrentOperations(TransactionTestCase):
         self.assertEqual(sorted(x[0] for x in result), [200, 400], result)
         self.assertEqual(TransitMovement.objects.filter(state="approved").count(), 1)
         self.assertEqual(str(GuaranteeEntry.objects.get().available), "299.900")
+
+    def test_bonded_shipments_compete_for_site_exposure(self):
+        from ops.bonded.models import BondLot
+
+        from .bonded import admission_data, product_data, site_data
+        from .transit import job_input
+
+        def create(path, data):
+            out = self.post(self.owner, path, data)
+            self.assertEqual(out.status_code, 201, out.data)
+            return out.json()
+
+        party = create("customers", {"name": "Library"})
+        site = create("work/bond-sites/0/new", site_data())
+        out = self.post(
+            self.peer, site["link"][1:] + "/review", dict(decision="accept", evidence="Verified")
+        )
+        self.assertEqual(out.status_code, 200, out.data)
+        prod = create("work/products/0/new", product_data(party["id"]))
+        choices = []
+        for user in [self.owner, self.peer]:
+            job = create("shipments", job_input(party["id"]))
+            line = create(
+                "cargo",
+                dict(
+                    shipment=job["id"],
+                    goods="Books",
+                    sku="REF",
+                    country="CN",
+                    packages=10,
+                    package_type="PCS",
+                    weight=50,
+                    volume=2,
+                ),
+            )
+            choices.append(
+                (
+                    user,
+                    admission_data(site["id"], line["id"], prod["id"], reference=job["number"]),
+                    None,
+                )
+            )
+        result = self.race("work/bond-lots/0/new", choices)
+        self.assertEqual(sorted(s for s, _ in result), [201, 400], result)
+        self.assertEqual(str(BondLot.objects.get().duty), "100.010")

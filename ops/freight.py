@@ -80,6 +80,10 @@ def editable(job, cargo):
         from .sea.guards import protect_cargo
 
         protect_cargo(job)
+        from .bonded.service import originals
+
+        if originals(job).exists():
+            raise ValidationError("货项已有监管入区记录。")
         if job.stage not in (Stage.DRAFT, Stage.BOOKED):
             raise ValidationError("货物资料已锁定。")
     elif job.stage != Stage.DRAFT:

@@ -9,6 +9,7 @@ from ..advance import reports as advance_reports  # noqa: F401
 from ..agency import accounts as agency_accounts  # noqa: F401
 from ..agency import statements as principal_statements  # noqa: F401
 from ..air import files, flights, handling, incidents, stock, units  # noqa: F401
+from ..bonded import boards as bonded_stock  # noqa: F401
 from ..borders import profiles as border_profiles  # noqa: F401
 from ..borders import receipts as customs_filings  # noqa: F401
 from ..cds import board as cds_transmissions  # noqa: F401

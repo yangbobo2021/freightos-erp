@@ -170,6 +170,9 @@ class ShipmentSerializer(RecordSerializer):
         protect_shipment(self, attrs)
         sea.protect(self.instance, attrs)
         guard_job(self.instance, attrs)
+        from .bonded import service as bonded
+
+        bonded.guard_job(self.instance, attrs)
         space.protect(self.instance, attrs)
         hubs.protect(self.instance, attrs)
         previous = self.instance
@@ -273,6 +276,9 @@ def validate_step(job, target, day=None):
     from .entries import guards as declarations
 
     declarations.guard_step(job, target, day)
+    from .bonded import service as bonded
+
+    bonded.guard_step(job, target)
     from .transit import process as transit
 
     transit.guard_step(job, target, day)
