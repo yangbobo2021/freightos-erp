@@ -83,6 +83,26 @@
 
 当成员引用运价时，系统应按有效期、航线、承运人、箱型、币种和买价核验引用的一致性。
 
+### operations-26
+
+当单票进入已配置的运输阶段时，工作流应按启用的每条规则及节点日期偏移量生成一项关联任务。
+
+### operations-27
+
+当主管取消装箱前未登记账单的业务时，系统应保留原因、释放在用柜、作废预估费用并结束关联任务。
+
+### operations-28
+
+当主管结案时，系统应要求已签收、已还柜、全部任务已处理、账单结清或作废且单证复核通过。
+
+### operations-29
+
+当财务查看业务收支时，系统应分币种显示非作废应收减应付的预计毛利与已登记账单的未结余额。
+
+### operations-30
+
+当主管冲销未结案业务的核销流水时，系统应保留原流水与冲销原因，并按冲销金额恢复账单余额。
+
 ## 验证
 
 ### operations-12
@@ -108,3 +128,7 @@
 ### operations-25
 
 给定两名协作者，报价集成测试应断言幂等重放 [[operations-21](#operations-21)]、旧版本冲突 [[operations-22](#operations-22)]、亏损审核要求 [[operations-23](#operations-23)] 和运价核对 [[operations-24](#operations-24)]。
+
+### operations-31
+
+在完整出口路径中，集成测试应检验规则触发 [[operations-26](#operations-26)]、取消后的资源状态 [[operations-27](#operations-27)]、结案条件 [[operations-28](#operations-28)]、分币种利润 [[operations-29](#operations-29)] 和冲销余额 [[operations-30](#operations-30)]。

@@ -103,7 +103,7 @@ def fingerprint(request):
                     digest.update(chunk)
                 upload.seek(0)
     else:
-        digest.update(request.body)
+        digest.update(json.dumps(request.data, sort_keys=True, separators=(",", ":")).encode())
     return digest.hexdigest()
 
 
@@ -145,6 +145,8 @@ class Scoped:
         if not member:
             raise PermissionDenied("无权使用该工作空间。")
         request.member = member
+        if request.method not in SAFE_METHODS and not isinstance(request.data, dict):
+            raise ValidationError("请提供有效的数据对象。")
         if not self.mutating:
             request.workspace = member.workspace
             return

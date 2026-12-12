@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from .access import DESK, LEADS, SALES, next_number, record_event, revise
 from .models import Charge, Customer, Quote, Rate, Shipment
 from .records import EditRecords, RecordSerializer, text_input
+from .workflow import trigger
 
 
 class CustomerSerializer(RecordSerializer):
@@ -161,6 +162,7 @@ def convert(request, quote, evidence):
         for other in enquiry.quotes.exclude(pk=quote.pk).exclude(state="void"):
             revise(other, state="void")
             record_event(request, other, "void", reason="同一委托已有成交报价")
+    trigger(request, job, timezone.localdate())
     return job
 
 

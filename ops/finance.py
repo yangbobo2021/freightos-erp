@@ -1,0 +1,177 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+from collections import defaultdict
+from decimal import Decimal
+
+from django.utils import timezone
+from rest_framework import serializers
+from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
+
+from .access import FINANCE, LEADS, record_event, revise, scoped
+from .models import Charge, Payment
+from .records import CreateRecords, RecordSerializer, ensure_open, text_input
+
+
+def received(charge):
+    return sum((p.amount for p in charge.payments.all() if not p.reversed_reason), Decimal("0.00"))
+
+
+def summarize(charges):
+    """Keep original currencies. An estimate is not an outstanding invoice."""
+    totals = defaultdict(
+        lambda: {
+            key: Decimal("0.00")
+            for key in ("ar", "ap", "margin", "unpaid_ar", "unpaid_ap", "paid_ar", "paid_ap")
+        }
+    )
+    for charge in charges:
+        if charge.state == "void":
+            continue
+        row = totals[charge.currency]
+        side = charge.direction.lower()
+        row[side] += charge.amount
+        row["margin"] = row["ar"] - row["ap"]
+        if charge.state != "estimated":
+            paid = received(charge)
+            row["paid_" + side] += paid
+            row["unpaid_" + side] += charge.amount - paid
+    return {key: {k: str(v) for k, v in values.items()} for key, values in sorted(totals.items())}
+
+
+class PaymentSerializer(RecordSerializer):
+    actor_name = serializers.CharField(source="actor.user.username", read_only=True)
+
+    class Meta(RecordSerializer.Meta):
+        model = Payment
+
+
+class ChargeSerializer(RecordSerializer):
+    payments = PaymentSerializer(many=True, read_only=True)
+    shipment_number = serializers.CharField(source="shipment.number", read_only=True)
+    paid = serializers.SerializerMethodField()
+    outstanding = serializers.SerializerMethodField()
+
+    class Meta(RecordSerializer.Meta):
+        model = Charge
+        read_only_fields = RecordSerializer.Meta.read_only_fields + (
+            "state",
+            "invoice",
+            "due_on",
+            "void_reason",
+        )
+
+    def get_paid(self, obj):
+        return str(received(obj))
+
+    def get_outstanding(self, obj):
+        return str(obj.amount - received(obj)) if obj.state == "invoiced" else "0.00"
+
+    def validate_shipment(self, obj):
+        ensure_open(obj)
+        return obj
+
+
+class Charges(CreateRecords):
+    queryset = Charge.objects.select_related("shipment").prefetch_related("payments__actor__user")
+    serializer_class = ChargeSerializer
+    write_roles = FINANCE
+    action_roles = {"void": LEADS, "reverse": LEADS}
+    search_fields = (
+        "item",
+        "number",
+        "party",
+        "invoice",
+        "shipment__number",
+        "shipment__customer_name",
+    )
+    filters = {
+        "shipment": "shipment_id",
+        "direction": "direction",
+        "state": "state",
+        "currency": "currency",
+    }
+
+    def perform_create(self, serializer):
+        self.prefix = serializer.validated_data["direction"]
+        super().perform_create(serializer)
+        job = serializer.instance.shipment
+        record_event(self.request, job, "charge", charge=serializer.instance.number)
+
+    def filter_queryset(self, query):
+        query = super().filter_queryset(query)
+        if not self.detail and self.request.query_params.get("overdue") == "1":
+            query = query.filter(state="invoiced", due_on__lt=timezone.localdate())
+        return query
+
+    @action(detail=True, methods=["post"])
+    def invoice(self, request, pk=None):
+        charge = self.get_object()
+        ensure_open(charge.shipment)
+        if charge.state != "estimated":
+            raise ValidationError("仅预估费用可登记账单。")
+        invoice = text_input(request, "invoice", 100)
+        due = serializers.DateField().run_validation(request.data.get("due_on"))
+        revise(charge, state="invoiced", invoice=invoice, due_on=due)
+        record_event(request, charge, "invoice", invoice=invoice, due=due, amount=charge.amount)
+        return self.saved(charge)
+
+    @action(detail=True, methods=["post"])
+    def pay(self, request, pk=None):
+        charge = self.get_object()
+        ensure_open(charge.shipment)
+        if charge.state != "invoiced":
+            raise ValidationError("请先登记尚未结清的账单。")
+        amount = serializers.DecimalField(16, 2, min_value=Decimal("0.01")).run_validation(
+            request.data.get("amount")
+        )
+        paid_on = serializers.DateField().run_validation(request.data.get("paid_on"))
+        reference = text_input(request, "reference", 100)
+        remaining = charge.amount - received(charge)
+        if amount > remaining:
+            raise ValidationError("核销金额超过未结余额。")
+        if paid_on > timezone.localdate():
+            raise ValidationError("收付款日期不能晚于今天。")
+        payment = Payment.objects.create(
+            workspace=request.workspace,
+            charge=charge,
+            amount=amount,
+            paid_on=paid_on,
+            reference=reference,
+            actor=request.member,
+        )
+        revise(charge, state="paid" if amount == remaining else "invoiced")
+        record_event(
+            request,
+            charge,
+            "settle",
+            payment=payment.pk,
+            amount=amount,
+            currency=charge.currency,
+            reference=reference,
+        )
+        return self.saved(charge)
+
+    @action(detail=True, methods=["post"])
+    def reverse(self, request, pk=None):
+        charge = self.get_object()
+        ensure_open(charge.shipment)
+        payment = scoped(request, Payment, request.data.get("payment"))
+        if payment.charge_id != charge.pk or payment.reversed_reason:
+            raise ValidationError("核销流水不属于本账单或已冲销。")
+        reason = text_input(request, "reason")
+        revise(payment, reversed_reason=reason)
+        revise(charge, state="invoiced")
+        record_event(
+            request, charge, "reverse", payment=payment.pk, reason=reason, amount=payment.amount
+        )
+        return self.saved(charge)
+
+    @action(detail=True, methods=["post"])
+    def void(self, request, pk=None):
+        charge = self.get_object()
+        ensure_open(charge.shipment)
+        if charge.state == "void" or received(charge):
+            raise ValidationError("账单已作废或有未冲销流水。")
+        revise(charge, state="void", void_reason=text_input(request, "reason"))
+        record_event(request, charge, "void", reason=charge.void_reason)
+        return self.saved(charge)

@@ -373,3 +373,16 @@ class Document(Numbered):
                 name="active_document",
             ),
         ]
+
+
+class Rule(Record):
+    title = models.CharField(max_length=150)
+    stage = models.CharField(
+        max_length=16,
+        choices=[(s.value, s.label) for s in Stage if s not in (Stage.CLOSED, Stage.CANCELLED)],
+    )
+    offset_days = models.SmallIntegerField(
+        default=0, validators=[MinValueValidator(-90), MaxValueValidator(365)]
+    )
+    owner = models.ForeignKey(Membership, on_delete=models.PROTECT, null=True, blank=True)
+    active = models.BooleanField(default=True)
