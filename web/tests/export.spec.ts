@@ -1,0 +1,361 @@
+// SPDX-FileCopyrightText: 2026 yangbobo2021
+import { test, expect, type Page, type Locator } from "@playwright/test"
+import { randomBytes } from "node:crypto"
+import { readFileSync } from "node:fs"
+import { execFileSync } from "node:child_process"
+import { day } from "../src/labels"
+
+const company = "澜桥物流验收"
+const password = randomBytes(16).toString("hex")
+const contact = "lin.test"
+const training = "港序 · 培训空间"
+const button = (p: Page | Locator, name: string) => p.getByRole("button", { name, exact: true })
+const link = (p: Page | Locator, name: string) => p.getByRole("link", { name, exact: true })
+const field = (p: Page | Locator, key: string) => p.locator('[name="' + key + '"]')
+const dialog = (p: Page) => p.getByRole("dialog").last()
+const save = async (p: Page, name = "保存") => {
+  const modal = dialog(p)
+  await button(modal, name).click()
+  await expect(p.locator("dialog[open]")).toHaveCount(0)
+}
+const fill = async (p: Page | Locator, values: Record<string, string>) => {
+  for (const [k, v] of Object.entries(values)) await field(p, k).fill(v)
+}
+const login = async (p: Page) => {
+  await p.goto("/")
+  await fill(p, { username: contact, password })
+  await button(p, "登录").click()
+  await expect(p.locator(".workspace-button")).toHaveText(company)
+}
+const switchTo = async (p: Page, name: string) => {
+  await p.locator(".workspace-button").click()
+  await button(p.locator(".popover"), name).click()
+  await expect(p.locator(".workspace-button")).toHaveText(name)
+}
+const stage = async (p: Page, name: string, state: string) => {
+  await button(p, name).click()
+  await fill(dialog(p), { evidence: name + " · EV-20" })
+  await save(p, "确认")
+  await expect(p.locator("h1 .badge")).toHaveText(state)
+}
+const noOverflow = async (p: Page) => {
+  await expect
+    .poll(() => p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth))
+    .toBeLessThanOrEqual(1)
+}
+const errors: string[] = []
+test.beforeEach(async ({ page }) => {
+  errors.length = 0
+  page.on("pageerror", (e) => errors.push(e.message))
+  page.on("response", (r) => {
+    if (r.status() >= 500) errors.push(r.url() + " " + r.status())
+  })
+})
+test.afterEach(() => {
+  expect(errors).toEqual([])
+})
+test.describe.configure({ mode: "serial" })
+
+test("initialize once, inspect training routes, trace discrepancies and switch languages", async ({
+  page: p,
+}) => {
+  await p.goto("/")
+  await fill(p, { company, name: "林远", username: contact, password })
+  await button(p, "创建并进入").click()
+  await expect(p.locator(".workspace-button")).toHaveText(training)
+  await expect(p.locator(".metric").first().locator("strong")).toHaveText("34")
+  await expect(p.locator(".map-view path.hit-route").first()).toBeAttached()
+  await button(p, "业务助手").click()
+  await button(p, "今天优先处理什么？").click()
+  await expect(dialog(p).locator(".answer")).toContainText("34 票活跃业务")
+  await p.keyboard.press("Escape")
+  await p.locator("a.attention").filter({ hasText: "单证数据不一致" }).click()
+  await expect(p.locator(".issue-table")).toContainText("1228")
+  await expect(p.locator(".issue-table")).toContainText("1300")
+  await p.locator(".lang").click()
+  await expect(p.locator(".issue-table")).toContainText("Packages")
+  await expect(p).toHaveURL(/shipments\/\d+\?tab=documents/)
+  await p.locator(".lang").click()
+  await button(p, "分析此票").click()
+  await button(p, "草拟客户进度邮件").click()
+  await expect(dialog(p).locator(".answer")).toContainText("运输进度更新")
+  await expect(dialog(p).locator(".answer")).not.toContainText("毛利")
+  await p.keyboard.press("Escape")
+  await switchTo(p, company)
+  await expect(p.locator(".metric").first().locator("strong")).toHaveText("0")
+  await p.reload()
+  await expect(p.locator(".workspace-button")).toHaveText(company)
+  await expect(p.locator(".account")).toHaveCount(0)
+})
+
+test("route an incoming message through a rate, review, client copy and conversion", async ({
+  page: p,
+}, info) => {
+  await login(p)
+  await link(p, "运价中心").click()
+  await button(p, "新建运价").click()
+  await fill(dialog(p), {
+    origin: "CNSHA",
+    destination: "NLRTM",
+    carrier: "Port Test Ocean",
+    transit_days: "30",
+    buy: "1251.30",
+    sell: "1620.50",
+  })
+  await save(p)
+  await expect(p.locator("h1")).toContainText("启用中")
+  await link(p, "流程规则").click()
+  await button(p, "新建规则").click()
+  await fill(dialog(p), { title: "安排码头提柜" })
+  await save(p)
+  await link(p, "委托收件箱").click()
+  await button(p, "导入委托").click()
+  await fill(dialog(p), {
+    subject: "本月一票出口委托",
+    sender: "ops@example.org",
+    body: [
+      "POL: Shanghai",
+      "POD: Rotterdam",
+      "1 x 40HQ FOB",
+      "Commodity: Lamps",
+      "Packages: 42",
+      "Gross weight: 1234.50 KG",
+      "Volume: 36 CBM",
+      "Ready: " + day(),
+    ].join("\n"),
+  })
+  await save(p)
+  await expect(field(p, "origin")).toHaveValue("CNSHA")
+  await expect(field(p, "destination")).toHaveValue("NLRTM")
+  await expect(field(p, "packages")).toHaveValue("42")
+  await button(p, "新客户").click()
+  await fill(dialog(p), { name: "青枫灯具", contact: "林先生", email: "ops@example.org" })
+  await save(p)
+  await expect(button(p, "客户")).toContainText("青枫灯具")
+  await button(p, "确认复核").click()
+  await expect(button(p, "创建报价")).toBeEnabled()
+  await button(p, "创建报价").click()
+  await expect(field(dialog(p), "goods")).toHaveValue("Lamps")
+  await dialog(p).locator(".rate-list button").filter({ hasText: "Port Test Ocean" }).click()
+  await expect(field(dialog(p), "buy")).toHaveValue("1251.30")
+  await fill(dialog(p), { notes: "INTERNAL-ONLY" })
+  await save(p)
+  await expect(p.locator("h1 .badge")).toHaveText("待审批")
+  await button(p, "批准报价").click()
+  await fill(dialog(p), { note: "REVIEW-PRIVATE" })
+  await save(p, "确认")
+  await expect(p.locator("h1 .badge")).toHaveText("已批准")
+  await expect(p.locator(".prose")).toContainText("1,620.50")
+  const file = info.outputPath("client-copy.pdf")
+  await p.pdf({ path: file, format: "A4", printBackground: true })
+  const printed = execFileSync(
+    "../.venv/bin/python",
+    [
+      "-c",
+      "import sys, pypdf; print(' '.join(p.extract_text() for p in pypdf.PdfReader(sys.argv[1]).pages))",
+      file,
+    ],
+    { encoding: "utf-8" },
+  )
+  expect(printed).toContain("1,620.50")
+  expect(printed).not.toMatch(/INTERNAL-ONLY|REVIEW-PRIVATE|1,251|369\.20/)
+  await button(p, "确认成交并转单").click()
+  await fill(dialog(p), { evidence: "PO-601" })
+  await save(p, "确认")
+  await expect(p.locator("h1 .badge")).toHaveText("待订舱")
+  await p.reload()
+  await expect(p.locator("h1 .badge")).toHaveText("待订舱")
+  await button(p, "费用").click()
+  await expect(p.locator("table").first()).toContainText("369.20")
+  await expect(p.locator(".card").filter({ hasText: "费用结算" }).locator("tbody tr")).toHaveCount(2)
+})
+
+const jobFromHome = async (p: Page) => {
+  await p.locator(".latest tbody a").first().click()
+  await expect(p.locator(".job-head")).toBeVisible()
+}
+test("record a booking, load a box, review source files, advance events and gate closing", async ({
+  page: p,
+}) => {
+  await login(p)
+  await jobFromHome(p)
+  await button(p, "确认订舱").click()
+  await fill(dialog(p), { evidence: "Missing booking" })
+  await button(dialog(p), "确认").click()
+  await expect(dialog(p).getByRole("alert")).toContainText("关联集运")
+  await button(dialog(p), "取消").click()
+  await button(p, "新建集运").click()
+  await fill(dialog(p), {
+    carrier: "Port Test Ocean",
+    mbl: "MBL-TEST",
+    vessel: "PORT TEST",
+    voyage: "018W",
+    etd: day(),
+    eta: day(30),
+    cutoff: day(-2),
+  })
+  await button(dialog(p), "保存").click()
+  await expect(dialog(p).getByText("编辑单票")).toBeVisible()
+  await expect(button(dialog(p), "关联集运")).toContainText("PORT TEST")
+  await fill(dialog(p), {
+    booking: "BK-001",
+    hbl: "HB-01",
+    packages: "42",
+    weight: "1234.5",
+    volume: "36",
+    consignee: "North Lamp Co.",
+  })
+  await save(p)
+  await expect(p.locator(".card").getByText("BK-001")).toBeVisible()
+  await stage(p, "确认订舱", "已订舱")
+  await p.locator(".job-tabs button").filter({ hasText: "待办" }).click()
+  await link(p, "安排码头提柜").click()
+  await button(p, "完成任务").click()
+  await fill(dialog(p), { resolution: "已通知堆场" })
+  await save(p, "确认")
+  await expect(p.locator("h1")).toContainText("已完成")
+  await p.locator(".details a[href*='/shipments/']").click()
+  await p.locator(".job-tabs button").filter({ hasText: "货柜" }).click()
+  await button(p, "新增货柜").click()
+  await fill(dialog(p), { code: "PFDU2000020", seal: "SEAL-01" })
+  await save(p)
+  await expect(link(p, "PFDU2000020")).toBeVisible()
+  await stage(p, "登记装箱", "已装箱")
+  await p.locator(".job-tabs button").filter({ hasText: "单证" }).click()
+  await button(p, "上传单证").click()
+  const source = Buffer.from("Packages: 24\nGross weight: 1234.50 KG\nVolume: 36 CBM")
+  await field(dialog(p), "file").setInputFiles({
+    name: "packing.txt",
+    mimeType: "text/plain",
+    buffer: source,
+  })
+  await save(p)
+  await expect(p.locator(".issue-row")).toContainText("24")
+  await link(p, "packing.txt").click()
+  const downloading = p.waitForEvent("download")
+  await button(p, "下载原件").click()
+  const downloaded = await downloading
+  expect(readFileSync(await downloaded.path())).toEqual(source)
+  await fill(p, { packages: "42", note: "订正录入，依据委托方确认" })
+  await button(p, "确认复核").click()
+  await expect(p.locator(".job-tabs")).toBeVisible()
+  await expect(p.locator(".issue-row")).toHaveCount(0)
+  await expect(p.getByRole("table")).toContainText("已复核")
+  await stage(p, "登记放行", "已放行")
+  await stage(p, "确认开船", "运输中")
+  await stage(p, "确认到港", "已到港")
+  await stage(p, "登记签收", "已签收")
+  await button(p, "结案").click()
+  await fill(dialog(p), { evidence: "Check gate" })
+  await button(dialog(p), "确认").click()
+  await expect(dialog(p).getByRole("alert")).toContainText("未核销")
+  await button(dialog(p), "取消").click()
+  await p.locator(".job-tabs button").filter({ hasText: "货柜" }).click()
+  await link(p, "PFDU2000020").click()
+  await button(p, "释放货柜").click()
+  await fill(dialog(p), { reason: "EIR-0007" })
+  await save(p, "确认")
+  await expect(p.locator("h1 .badge")).toHaveText("已释放")
+})
+
+test("apply partial receipts, reverse with evidence, settle, close, filter and export", async ({
+  page: p,
+}) => {
+  await login(p)
+  await link(p, "费用结算").click()
+  for (const ar of [true, false]) {
+    const side = ar ? "应收" : "应付",
+      action = ar ? "登记收款" : "登记付款"
+    await p.locator("tbody tr").filter({ hasText: side }).getByRole("link").click()
+    await button(p, "登记账单").click()
+    await fill(dialog(p), { invoice: ar ? "AR-411" : "AP-422", due_on: day(7) })
+    await save(p, "确认")
+    if (ar) {
+      await button(p, action).click()
+      await fill(dialog(p), { amount: "200.50", reference: "RECEIVED-PART" })
+      await save(p, "确认")
+      await expect(p.locator(".figures")).toContainText("1,420.00")
+      await button(p, "冲销").click()
+      await fill(dialog(p), { reason: "付款人核对后冲销" })
+      await save(p, "确认")
+      await expect(p.getByRole("table")).toContainText("付款人核对后冲销")
+      await expect(p.locator(".figures")).toContainText("1,620.50")
+    }
+    await button(p, action).click()
+    await fill(dialog(p), { reference: ar ? "RECEIVED-FULL" : "PAID-FULL" })
+    await save(p, "确认")
+    await expect(p.locator("h1 .badge")).toHaveText("已结清")
+    await link(p, "费用结算").click()
+  }
+  await p.getByLabel("收付", { exact: true }).selectOption("AR")
+  await expect(p.locator(".records tbody tr")).toHaveCount(1)
+  const downloading = p.waitForEvent("download")
+  await button(p, "导出 CSV").click()
+  const csv = readFileSync(await (await downloading).path(), "utf8")
+  expect(csv).toContain("青枫灯具")
+  expect(csv).not.toContain("Port Test Ocean")
+  await link(p, "运营总览").click()
+  await jobFromHome(p)
+  await stage(p, "结案", "已结案")
+  await expect(button(p, "编辑")).toHaveCount(0)
+  await p.locator("summary").click()
+  await expect(p.locator(".log-box")).toContainText("advance")
+  await p.reload()
+  await expect(p.locator("h1 .badge")).toHaveText("已结案")
+})
+
+test("admit a read-only colleague and deactivate their membership", async ({ page: p, browser }) => {
+  await login(p)
+  await link(p, "空间设置").click()
+  await button(p, "邀请成员").click()
+  await button(dialog(p), "生成邀请链接").click()
+  const url = await dialog(p).getByLabel("邀请链接").inputValue()
+  await button(dialog(p), "完成").click()
+  const other = await browser.newPage()
+  try {
+    await other.goto(url)
+    await fill(other, {
+      username: "other.qa",
+      name: "只读同事",
+      password: randomBytes(15).toString("hex"),
+    })
+    await button(other, "接受邀请").click()
+    await expect(other.locator(".workspace-button")).toHaveText(company)
+    await expect(button(other, "新建单票")).toHaveCount(0)
+    await link(other, "客户管理").click()
+    await expect(link(other, "青枫灯具")).toBeVisible()
+    await expect(button(other, "新建客户")).toHaveCount(0)
+    await p.reload()
+    await button(p, "调整权限").click()
+    await field(dialog(p), "active").uncheck()
+    await save(p)
+    await expect(p.locator("tbody")).toContainText("已停用")
+    await other.reload()
+    await expect(other.getByText("当前账号暂无可访问的工作空间。")).toBeVisible()
+  } finally {
+    await other.close()
+  }
+})
+test("fit narrow screens and provide mobile access to records and navigation", async ({ page: p }) => {
+  await p.setViewportSize({ width: 375, height: 812 })
+  await login(p)
+  await noOverflow(p)
+  await switchTo(p, training)
+  await expect(p.locator(".map-view")).toBeVisible()
+  await noOverflow(p)
+  await button(p, "打开菜单").click()
+  await link(p, "单票业务").click()
+  await expect(p.locator(".records tbody tr")).toHaveCount(30)
+  await noOverflow(p)
+  await p.locator(".records tbody a").first().click()
+  await expect(p.locator(".job-tabs")).toBeVisible()
+  await noOverflow(p)
+  await button(p, "分析此票").click()
+  await expect(dialog(p)).toBeVisible()
+  await noOverflow(p)
+  await p.keyboard.press("Escape")
+  await button(p, "打开菜单").click()
+  await link(p, "经营分析").click()
+  await expect(p.locator(".trend")).toBeVisible()
+  await noOverflow(p)
+})

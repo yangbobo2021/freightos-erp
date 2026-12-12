@@ -440,6 +440,7 @@ export function Details({ kind }: { kind: Kind }) {
     { workspace } = useApp()
   const result = useQuery<AnyRow>(kind + "/" + id)
   const [action, run] = useState<Operation>()
+  const [expanded, expand] = useState(false)
   if (!result.data)
     return (
       <>
@@ -464,13 +465,15 @@ export function Details({ kind }: { kind: Kind }) {
     <>
       <RecordView kind={kind} row={result.data} run={run} />
       {leads.includes(workspace.role) && kind !== "audit" && (
-        <details className="log-box noprint">
+        <details className="log-box noprint" onToggle={(e) => expand(e.currentTarget.open)}>
           <summary>{t("操作日志", "Activity history")}</summary>
-          <RelatedCard
-            kind="audit"
-            filters={{ resource: resources[kind], target: result.data.id }}
-            allow={false}
-          />
+          {expanded && (
+            <RelatedCard
+              kind="audit"
+              filters={{ resource: resources[kind], target: result.data.id }}
+              allow={false}
+            />
+          )}
         </details>
       )}
       {action && <ActionForm action={action} close={() => run(undefined)} />}

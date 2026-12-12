@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { useState, useCallback, useEffect } from "react"
+import { startTransition, useState, useCallback, useEffect } from "react"
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom"
 import {
   ArrowRight,
@@ -314,8 +314,10 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                       key={w.id}
                       onClick={() => {
                         setMenu(null)
-                        navigate("/")
-                        choose(w.id)
+                        startTransition(() => {
+                          navigate("/")
+                          choose(w.id)
+                        })
                       }}
                     >
                       <Building2 size={16} />
@@ -432,7 +434,13 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
           )}
         </div>
         {search && <Finder close={() => setSearch(false)} />}
-        {editor && <Editor request={editor} close={() => open(undefined)} />}
+        {editor && (
+          <Editor
+            key={editor.kind + "-" + (editor.edit?.id || "new")}
+            request={editor}
+            close={() => open(undefined)}
+          />
+        )}
         {assistant && <Assistant context={assistant} close={() => setAssistant(undefined)} />}
         {toast && (
           <div className={"toast " + (toast.error ? "bad" : "")} role="status">
