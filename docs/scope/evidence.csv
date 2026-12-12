@@ -252,6 +252,11 @@ F065,ops/tests/test_waves.py::Waves.test_picking_partial_scans_stock_totes_and_d
 F065,"web/tests/cartons.spec.ts::reserve a release, scan a wave and rotate its carton layout"
 F067,ops/tests/test_restock.py::CrossTests.test_cross_dock_rechecks_existing_stock_rotation_and_order_version
 F067,ops/tests/test_restock.py::CrossTests.test_priorities_partial_direct_transfer_and_remainder_storage
+F069,ops/tests/test_counts.py::CountTests.test_changed_stock_lock_and_void
+F069,ops/tests/test_counts.py::CountTests.test_positive_adjustment_needs_space_and_independent_review
+F069,ops/tests/test_counts.py::CountTests.test_restricted_station_blind_rounds_and_release
+F069,ops/tests/test_counts.py::CountTests.test_unlisted_stock_requires_separate_physical_intake
+F069,web/tests/counts.spec.ts::assign a blind counter and approve only after the physical submission
 F070,ops/tests/test_outbound.py::Releases.test_constrained_demand_first_cases_and_life_by_delivery
 F070,ops/tests/test_receiving.py::ReceivingTests.test_human_override_becomes_new_evidence_without_autoposting
 F070,ops/tests/test_restock.py::Replenishment.test_demand_signal_from_confirmed_picks_only
@@ -407,8 +412,10 @@ F229,ops/tests/test_concurrency.py::ConcurrentOperations.test_bonded_shipments_c
 F229,ops/tests/test_custody.py::SupervisedTransfers.test_transfer_requires_customs_receipt_and_cannot_double_book_child
 F229,ops/tests/test_receiving.py::BondReceivingTests.test_physical_bond_requires_authorization_and_prevents_double_receipt
 F231,ops/tests/test_inventory.py::InventoryTests.test_replay_detects_drift_without_touching_business_records
+K001,ops/tests/test_counts.py::CountTests.test_restricted_station_blind_rounds_and_release
 K001,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 K001,ops/tests/test_offices.py::OfficeTests.test_currency_lock_and_role_separation
+K001,web/tests/counts.spec.ts::assign a blind counter and approve only after the physical submission
 K002,ops/tests/test_air.py::AirTests.test_waybill_ranges_issue_void_and_access
 K002,ops/tests/test_concurrency.py::ConcurrentOperations.test_last_flight_space_between_two_airfiles
 K002,ops/tests/test_pricing.py::PricingTests.test_approval_snapshot_duplicate_requests_and_conversion
@@ -492,6 +499,7 @@ W001,ops/tests/test_inventory.py::InventoryTests.test_serial_batch_expiry_temper
 W001,ops/tests/test_outbound.py::Releases.test_serial_number_is_unique_and_held_lot_is_excluded
 W001,ops/tests/test_stockflow.py::StockFlowTests.test_handling_unit_moves_as_one_or_rolls_back_overload
 W002,ops/tests/test_concurrency.py::ConcurrentOperations.test_last_stock_between_outbound_orders
+W002,ops/tests/test_counts.py::CountTests.test_positive_adjustment_needs_space_and_independent_review
 W002,ops/tests/test_inventory.py::InventoryTests.test_replay_detects_drift_without_touching_business_records
 W002,ops/tests/test_outbound.py::Releases.test_constrained_demand_first_cases_and_life_by_delivery
 W002,ops/tests/test_waves.py::Waves.test_reverse_physical_scans_releases_untouched_and_partial
@@ -529,6 +537,8 @@ W011,ops/tests/test_relay.py::RelayTests.test_road_to_air_partial_loading_split_
 W011,ops/tests/test_waves.py::Waves.test_picking_partial_scans_stock_totes_and_duplicate
 W011,ops/tests/test_waves.py::Waves.test_reverse_physical_scans_releases_untouched_and_partial
 W011,"web/tests/cartons.spec.ts::reserve a release, scan a wave and rotate its carton layout"
+W012,ops/tests/test_counts.py::CountTests.test_changed_stock_lock_and_void
+W012,ops/tests/test_counts.py::CountTests.test_restricted_station_blind_rounds_and_release
 W013,ops/tests/test_restock.py::Replenishment.test_demand_signal_from_confirmed_picks_only
 W013,ops/tests/test_restock.py::Replenishment.test_trigger_scan_adjustment_reserved_stock_and_clearing
 W017,ops/tests/test_outbound.py::Releases.test_warehouse_choices_and_sales_channel_availability

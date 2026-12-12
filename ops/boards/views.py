@@ -37,6 +37,7 @@ from ..sea import bookings as ocean_bookings  # noqa: F401
 from ..supply import catalog, dispatch, planning, programs  # noqa: F401
 from ..tariff import cases as tariff_cases  # noqa: F401
 from ..transit import board as transit_movements  # noqa: F401
+from ..warehouse import count_board as cycle_counts  # noqa: F401
 from ..warehouse import openings as inventory_openings  # noqa: F401
 from ..warehouse import receiving as inbound_notices  # noqa: F401
 from ..warehouse import relay_board as warehouse_relay  # noqa: F401
@@ -64,13 +65,17 @@ MODULES = {
 
 
 class Catalog(Scoped, APIView):
+    station_access = True
+
     def get(self, request):
         modules = []
         for key, title in MODULES.items():
             resources = [
                 b.info()
                 for b in BOARDS.values()
-                if b.module == key and request.member.role in b.read
+                if b.module == key
+                and request.member.role in b.read
+                and (request.member.role != Role.COUNTER or b.slug == "stock-counts")
             ]
             if resources:
                 modules.append({"key": key, "title": pair(title), "boards": resources})
@@ -78,6 +83,8 @@ class Catalog(Scoped, APIView):
 
 
 class Items(Scoped, APIView):
+    station_access = True
+
     def get(self, request, slug, pk=None):
         board = resolve(request, slug)
         return Response(board.detail(board.obj(pk)) if pk is not None else board.index())
@@ -108,6 +115,7 @@ class Export(Scoped, APIView):
 
 
 class Act(Scoped, APIView):
+    station_access = True
     write_roles = tuple(Role)
 
     def dispatch(self, request, *args, **kwargs):

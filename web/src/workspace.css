@@ -503,3 +503,31 @@ kbd {
     max-width: 100%;
   }
 }
+
+.station-view {
+  --gutter: clamp(14px, 3vw, 42px);
+  min-height: 100dvh;
+}
+.station-view .topbar {
+  justify-content: space-between;
+  gap: 10px;
+}
+.station-view .topbar select {
+  margin-left: auto;
+  min-width: 0;
+  width: auto;
+  max-width: 42vw;
+}
+.station-view .content {
+  margin-inline: auto;
+  max-width: 1100px;
+}
+@media (max-width: 560px) {
+  .station-view .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  .station-view .topbar {
+    padding-inline: 12px;
+  }
+}

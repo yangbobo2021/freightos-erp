@@ -119,6 +119,7 @@ class Scoped:
     action_roles = {}
     readonly_post = False
     use_receipts = True
+    station_access = False
 
     def dispatch(self, request, *args, **kwargs):
         with timezone.override(None):
@@ -154,6 +155,10 @@ class Scoped:
         if not member:
             raise PermissionDenied("无权使用该工作空间。")
         request.member = member
+        if member.role == Role.COUNTER and (
+            not self.station_access or kwargs.get("slug") not in (None, "stock-counts")
+        ):
+            raise PermissionDenied("专职盘点员仅可访问分派的盘点任务。")
         timezone.activate(ZoneInfo(member.workspace.time_zone))
         request.commercial = member.role in COMMERCIAL
         if self.commercial_only:

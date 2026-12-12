@@ -24,6 +24,9 @@ class OpenBoard(c.StockBoard):
 
     @command("block", "停用|Block", [proof()], roles=LEADS, when=active, style="danger")
     def block(self, r, d):
+        ensure(not getattr(r, "counting", False), "请先完成盘点。")
+        if isinstance(r, Warehouse):
+            ensure(not r.bins.filter(counting=True).exists(), "存在盘点中的货位。")
         revise(r, state="blocked", reason=d["evidence"])
 
     @command(

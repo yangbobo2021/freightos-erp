@@ -50,6 +50,7 @@ def load(q):
 
 
 def capacity(b, product, quantity, current):
+    ensure(not b.counting, "该货位正在盘点。")
     ensure(b.state == "open", b.code + " · 货位已停用。")
     ensure(
         (not b.owner_id or b.owner_id == product.owner_id)
@@ -240,7 +241,7 @@ def post(board, event, pos, amount=ZERO, reservation=ZERO, *, locked=False):
             event.kind in ("inspect", "hold", "dispose", "receive", "arrive", "return"),
             "批次仍有未解除的库存冻结。",
         )
-    ensure(not pos.locked or locked, "货位库存正在盘点或冻结。")
+    ensure((not pos.bin.counting and not pos.locked) or locked, "货位库存正在盘点或冻结。")
     ensure(amount or reservation, "出入库及占用变化不可同时为零。")
     if amount:
         chronological(event.at, max(lot.last_at, pos.last_at))

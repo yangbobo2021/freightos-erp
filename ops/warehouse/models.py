@@ -61,6 +61,7 @@ class StorageContract(Numbered):
 
 
 class Bin(Numbered):
+    counting = m.BooleanField(default=False)
     warehouse = m.ForeignKey(Warehouse, on_delete=P, related_name="bins")
     code = m.CharField(max_length=60)
     zone = m.CharField(max_length=60)
@@ -474,3 +475,55 @@ class RestockMove(Record):
     scan = m.CharField(max_length=250)
     quantity = units()
     reason = m.CharField(max_length=300, blank=True)
+
+
+class CountBook(Numbered):
+    notice = m.OneToOneField(InboundNotice, on_delete=P, null=True)
+    contract = m.ForeignKey(StorageContract, on_delete=P, related_name="counts")
+    author = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    worker = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    due = m.DateField()
+    evidence = m.CharField(max_length=300)
+    scores = m.JSONField()
+    state = m.CharField(max_length=12, default="open")
+    reviewer = m.ForeignKey(Membership, on_delete=P, related_name="+", null=True)
+    review = m.CharField(max_length=300, blank=True)
+    reviewed = m.DateTimeField(null=True)
+    event = m.OneToOneField(StockEvent, on_delete=P, null=True)
+
+    class Meta(Numbered.Meta):
+        indexes = [m.Index(fields=["workspace", "worker", "state"])]
+
+
+class CountSlot(Record):
+    book = m.ForeignKey(CountBook, on_delete=P, related_name="slots")
+    bin = m.ForeignKey(Bin, on_delete=P, related_name="count_slots")
+    live = m.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(fields=["bin"], condition=m.Q(live=True), name="slot_count_lock")
+        ]
+
+
+class CountEntry(Record):
+    book = m.ForeignKey(CountBook, on_delete=P, related_name="entries")
+    position = m.ForeignKey(StockPosition, on_delete=P, related_name="counts")
+    expected = units()
+    actual = units(null=True)
+
+    class Meta:
+        constraints = [m.UniqueConstraint(fields=["book", "position"], name="one_count_entry")]
+
+
+class CountRound(Record):
+    book = m.ForeignKey(CountBook, on_delete=P, related_name="rounds")
+    operator = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    seq = m.PositiveIntegerField()
+    at = m.DateTimeField()
+    values = m.JSONField()
+    found = m.JSONField()
+    evidence = m.CharField(max_length=300)
+
+    class Meta:
+        constraints = [m.UniqueConstraint(fields=["book", "seq"], name="one_round_seq")]

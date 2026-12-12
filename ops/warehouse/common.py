@@ -139,6 +139,7 @@ def usable(pos, at=None, *, pick=True, allow_reserved=False, supervised=False):
         not in_scope(c, at)
         or pos.state != "active"
         or pos.bin.state != "open"
+        or pos.bin.counting
         or pos.locked
         or (not allow_reserved and pos.available <= 0)
     ):
