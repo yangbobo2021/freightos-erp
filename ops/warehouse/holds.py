@@ -75,6 +75,7 @@ def screen(lots):
 
 
 def apply(board, lot, d):
+    board.face_products = {lot.product_id}
     scope = d["scope"]
     related = StockLot.objects.filter(product=lot.product)
     if scope == "batch":
@@ -316,6 +317,7 @@ class Restrictions(c.StockBoard):
     )
     def clear(self, r, d):
         independent(self, r)
+        self.face_products = {r.product_id}
         revise(
             r,
             state="cleared",

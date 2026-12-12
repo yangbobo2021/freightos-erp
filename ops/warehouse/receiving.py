@@ -28,8 +28,8 @@ from ..supply.catalog import PRODUCTS
 from ..supply.dispatch import against
 from ..supply.models import Allocation
 from . import common as c
+from . import crossdock, slotting
 from . import incoming as serve
-from . import slotting
 from .models import GoodsReceipt, InboundNotice, NoticeLine
 from .openings import BOND
 from .stock import list_positions
@@ -58,7 +58,7 @@ RECEIPT_COLUMNS = [
     "实收|Actual",
     "接收|Accepted",
     "拒收|Rejected",
-    "上架|Stowed",
+    "上架及越库|Stowed or transferred",
     "差异|Issues",
     "进度|Status",
 ]
@@ -226,7 +226,7 @@ class Notices(c.StockBoard):
                     "差异|Delta",
                     "接收|Accepted",
                     "拒收|Rejected",
-                    "上架|Stowed",
+                    "上架及越库|Stowed or transferred",
                     "单位|Unit",
                     "发运|Dispatch",
                 ],
@@ -424,7 +424,7 @@ def stow(r):
 
 
 @register
-class Receipts(c.StockBoard):
+class Receipts(crossdock.CrossActions):
     model = GoodsReceipt
     slug = RECEIVE
     title = "质检与上架|Quality & putaway"
@@ -501,6 +501,7 @@ class Receipts(c.StockBoard):
                     ("质检依据|Result", r.result),
                 ],
             ),
+            crossdock.history(r),
             list_positions(r.lot.positions.filter(state="active").select_related(*c.ACTIVE)[:100]),
             table(
                 "上架决定|Putaway decisions",
@@ -538,7 +539,7 @@ class Receipts(c.StockBoard):
                 ("实收|Received", num(r.quantity)),
                 ("合格|Accepted", num(r.accepted)),
                 ("隔离|Rejected", num(r.rejected)),
-                ("实际上架|Stowed", num(r.stowed)),
+                ("上架及越库|Stowed or cross-docked", num(r.stowed)),
             ],
             extra={
                 **attrs(

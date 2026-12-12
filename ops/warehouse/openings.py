@@ -348,6 +348,7 @@ def post_opening(board, r, items):
     from .holds import screen
 
     screen(lots)
+    board.face_bins = {x["bin"].pk for x in items if x["bin"].usage == "pick"}
     return event
 
 

@@ -427,3 +427,50 @@ class RelayEvent(Record):
 
     class Meta:
         ordering = ["pk"]
+
+
+class CrossDock(Record):
+    receipt = m.ForeignKey(GoodsReceipt, on_delete=P, related_name="crossings")
+    demand = m.ForeignKey("ops.Demand", on_delete=P, related_name="crossings")
+    event = m.OneToOneField(StockEvent, on_delete=P, related_name="+")
+    position = m.ForeignKey(StockPosition, on_delete=P, related_name="+")
+    claim = m.OneToOneField("ops.StockClaim", on_delete=P, related_name="crossing")
+    scan = m.CharField(max_length=250)
+    quantity = units()
+
+
+class PickFace(Numbered):
+    contract = m.ForeignKey(StorageContract, on_delete=P, related_name="faces")
+    product = m.ForeignKey(Product, on_delete=P, related_name="faces")
+    bin = m.ForeignKey(Bin, on_delete=P, related_name="faces")
+    minimum = units()
+    target = units()
+    cover = m.PositiveSmallIntegerField()
+    cases = m.BooleanField()
+    state = m.CharField(max_length=16, default="active")
+    evidence = m.CharField(max_length=300)
+    reason = m.CharField(max_length=300, blank=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["contract", "product", "bin"],
+                condition=m.Q(state="active"),
+                name="active_pick_face",
+            ),
+            m.CheckConstraint(
+                condition=m.Q(target__gt=m.F("minimum"), minimum__gte=0), name="face_bounds"
+            ),
+        ]
+
+
+class RestockMove(Record):
+    face = m.ForeignKey(PickFace, on_delete=P, related_name="moves")
+    event = m.OneToOneField(StockEvent, on_delete=P)
+    proposed = m.JSONField()
+    origin = m.ForeignKey(StockPosition, on_delete=P, related_name="+")
+    destination = m.ForeignKey(StockPosition, on_delete=P, related_name="+")
+    scan = m.CharField(max_length=250)
+    quantity = units()
+    reason = m.CharField(max_length=300, blank=True)

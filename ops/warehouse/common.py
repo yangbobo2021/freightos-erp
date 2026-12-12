@@ -104,6 +104,14 @@ class StockBoard(Board):
     read = INSPECT
     write = STORE
 
+    def perform(self, cmd, obj):
+        from .replenish import flush
+
+        result = super().perform(cmd, obj)
+        if not cmd.preview:
+            flush(self)
+        return result
+
 
 def today(house, at=None):
     return timezone.localdate(at, timezone=ZoneInfo(house.zone))

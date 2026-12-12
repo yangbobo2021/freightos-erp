@@ -258,6 +258,9 @@ def post(board, event, pos, amount=ZERO, reservation=ZERO, *, locked=False):
         state="active" if after else "empty",
         last_at=event.at if amount else pos.last_at,
     )
+    if pos.bin.usage == "pick":
+        board.face_bins = getattr(board, "face_bins", set())
+        board.face_bins.add(pos.bin_id)
     board.add(
         StockPosting,
         event=event,

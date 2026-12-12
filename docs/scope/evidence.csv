@@ -243,14 +243,19 @@ F063,ops/tests/test_relay.py::RelayTests.test_two_ways_one_staged_container_and_
 F064,ops/tests/test_receiving.py::ReceivingTests.test_damage_overage_independent_partial_acceptance_and_quarantine
 F064,ops/tests/test_receiving.py::ReceivingTests.test_human_override_becomes_new_evidence_without_autoposting
 F064,ops/tests/test_receiving.py::ReceivingTests.test_partial_receipt_quality_putaway_and_short_close
+F064,ops/tests/test_restock.py::CrossTests.test_priorities_partial_direct_transfer_and_remainder_storage
 F064,web/tests/receiving.spec.ts::receive split quantities and review a two-bin putaway with a warehouse operator
 F065,ops/tests/test_outward.py::Shipping.test_independent_review_load_unload_and_final_ship
 F065,ops/tests/test_outward.py::Shipping.test_pack_scan_check_weight_unstage_and_unpack
 F065,ops/tests/test_waves.py::Waves.test_capacity_split_concurrency_and_assignments
 F065,ops/tests/test_waves.py::Waves.test_picking_partial_scans_stock_totes_and_duplicate
 F065,"web/tests/cartons.spec.ts::reserve a release, scan a wave and rotate its carton layout"
+F067,ops/tests/test_restock.py::CrossTests.test_cross_dock_rechecks_existing_stock_rotation_and_order_version
+F067,ops/tests/test_restock.py::CrossTests.test_priorities_partial_direct_transfer_and_remainder_storage
 F070,ops/tests/test_outbound.py::Releases.test_constrained_demand_first_cases_and_life_by_delivery
 F070,ops/tests/test_receiving.py::ReceivingTests.test_human_override_becomes_new_evidence_without_autoposting
+F070,ops/tests/test_restock.py::Replenishment.test_demand_signal_from_confirmed_picks_only
+F070,ops/tests/test_restock.py::Replenishment.test_trigger_scan_adjustment_reserved_stock_and_clearing
 F070,ops/tests/test_waves.py::Waves.test_tour_cost_zone_eligibility_and_pick_sequence
 F073,ops/tests/test_inventory.py::InventoryTests.test_large_conversion_review_and_exact_inventory
 F073,ops/tests/test_inventory.py::InventoryTests.test_serial_batch_expiry_temperature_quotas_and_plate_checks
@@ -509,6 +514,7 @@ W008,ops/tests/test_relay.py::RelayTests.test_road_to_air_partial_loading_split_
 W008,ops/tests/test_relay.py::RelayTests.test_two_ways_one_staged_container_and_whole_run_rollback
 W009,ops/tests/test_concurrency.py::ConcurrentOperations.test_last_stock_between_outbound_orders
 W009,ops/tests/test_outbound.py::Releases.test_stale_plan_after_competing_claim_backorder_and_void
+W009,ops/tests/test_restock.py::CrossTests.test_cross_dock_rechecks_existing_stock_rotation_and_order_version
 W009,ops/tests/test_waves.py::Waves.test_capacity_split_concurrency_and_assignments
 W009,ops/tests/test_waves.py::Waves.test_short_pick_hold_release_replan_and_supervised_decision
 W009,ops/tests/test_waves.py::Waves.test_tour_cost_zone_eligibility_and_pick_sequence
@@ -523,4 +529,6 @@ W011,ops/tests/test_relay.py::RelayTests.test_road_to_air_partial_loading_split_
 W011,ops/tests/test_waves.py::Waves.test_picking_partial_scans_stock_totes_and_duplicate
 W011,ops/tests/test_waves.py::Waves.test_reverse_physical_scans_releases_untouched_and_partial
 W011,"web/tests/cartons.spec.ts::reserve a release, scan a wave and rotate its carton layout"
+W013,ops/tests/test_restock.py::Replenishment.test_demand_signal_from_confirmed_picks_only
+W013,ops/tests/test_restock.py::Replenishment.test_trigger_scan_adjustment_reserved_stock_and_clearing
 W017,ops/tests/test_outbound.py::Releases.test_warehouse_choices_and_sales_channel_availability
