@@ -6,6 +6,7 @@ from .assistant import Assistant
 from .commercial import Customers, Quotes, Rates
 from .documents import Documents, Inbound
 from .finance import Charges
+from .imports import Imports, SheetPreview
 from .insights import Analytics, Decisions, History, Overview, Ports, Search
 from .transport import Consols, Containers, Shipments
 from .workflow import Rules, Tasks
@@ -24,6 +25,8 @@ router.register("documents", Documents)
 router.register("inbox", Inbound)
 router.register("audit", History)
 urlpatterns = router.urls + [
+    path("imports/", Imports.as_view()),
+    path("imports/preview/", SheetPreview.as_view()),
     path("overview/", Overview.as_view()),
     path("decisions/", Decisions.as_view()),
     path("ports/", Ports.as_view()),

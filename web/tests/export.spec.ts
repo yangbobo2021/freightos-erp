@@ -502,3 +502,25 @@ test("sell additional services in separate currencies without disclosing the sup
   expect(printed).toContain("449.10")
   expect(printed).not.toMatch(/PRIVATE|INTERNAL|360\.22|85\.30|EUR/)
 })
+
+test("review imported customer rows, fix the file, then commit once", async ({ page: p }) => {
+  await login(p)
+  await link(p, "客户管理").click()
+  await button(p, "批量导入").click()
+  const pick = async (csv: string) =>
+    field(dialog(p), "file").setInputFiles({
+      name: "accounts.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(csv),
+    })
+  await pick("名称,电子邮箱\n松岭纺织,ops@example.org\n青枫灯具,admin@example.org")
+  await button(p, "校验并预览").click()
+  await expect(dialog(p).getByRole("alert")).toContainText("未写入任何数据")
+  await expect(dialog(p)).toContainText("第 3 行")
+  await pick("名称,电子邮箱\n松岭纺织,ops@example.org\n栖石贸易,desk@example.org")
+  await button(p, "校验并预览").click()
+  await expect(dialog(p)).toContainText("已校验 2 行")
+  await save(p, "确认导入 2 条")
+  await expect(link(p, "栖石贸易")).toBeVisible()
+  await expect(link(p, "松岭纺织")).toBeVisible()
+})

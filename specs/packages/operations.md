@@ -203,6 +203,18 @@
 
 当用户生成客户报价稿时，系统应排除零售价的成本项目与应付单位信息。
 
+### operations-63
+
+当成员导入客户或运价清单时，系统应提供列模板并对 CSV 或 XLSX 数据执行不落库的逐行校验。
+
+### operations-64
+
+当成员确认导入时，系统应在当前工作空间权限内复核预览凭据与重复项，并仅在全批次有效时新增全部记录。
+
+### operations-65
+
+当主管审查批量导入时，操作日志应关联文件摘要、批次和新建记录。
+
 ## 验证
 
 ### operations-12
@@ -256,3 +268,7 @@
 ### operations-62
 
 给定一票多柜、含多个币种及纯成本项目的业务，系统测试应验证计量 [[operations-58](#operations-58)]、亏损审批 [[operations-59](#operations-59)]、转单金额 [[operations-60](#operations-60)] 及客户输出范围 [[operations-61](#operations-61)]。
+
+### operations-66
+
+给定含重复项与格式错误的清单，系统测试应核对模板及预览 [[operations-63](#operations-63)]、整批提交或回滚 [[operations-64](#operations-64)] 与审计线索 [[operations-65](#operations-65)]。

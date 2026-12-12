@@ -36,6 +36,7 @@ import type {
   EventRow,
 } from "./types"
 import { totalText } from "./prices"
+import { ImportButton } from "./imports"
 import "./collection.css"
 
 type Cell = string | number | null | undefined | [ReactNode, string]
@@ -589,6 +590,9 @@ export function Collection({ kind }: { kind: Kind }) {
         subtitle={t(...subtitles[kind])}
         actions={
           <>
+            {(kind === "customers" || kind === "rates") && writers[kind].includes(workspace.role) && (
+              <ImportButton kind={kind} />
+            )}
             <Export kind={kind} filters={Object.fromEntries(params)} />
             {writers[kind].includes(workspace.role) && (
               <Add onClick={() => open({ kind })}>{action}</Add>

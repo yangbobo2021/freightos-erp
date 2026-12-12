@@ -176,3 +176,16 @@ tbody tr + tr td {
     gap: 4px;
   }
 }
+
+.sheet-errors {
+  max-height: 180px;
+  overflow: auto;
+  background: #fff6ee;
+  color: #923a21;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 13px;
+}
+.sheet-errors p + p {
+  padding-top: 6px;
+}

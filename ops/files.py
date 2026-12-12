@@ -30,7 +30,7 @@ def limited(upload):
     return upload.read()
 
 
-def spreadsheet(data):
+def open_sheet(data, *, data_only=True):
     from openpyxl import load_workbook
 
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
@@ -39,7 +39,11 @@ def spreadsheet(data):
             or sum(i.file_size for i in archive.infolist()) > 30 * 1024 * 1024
         ):
             raise ValidationError("表格展开后过大。")
-    book = load_workbook(io.BytesIO(data), read_only=True, data_only=True, keep_links=False)
+    return load_workbook(io.BytesIO(data), read_only=True, data_only=data_only, keep_links=False)
+
+
+def spreadsheet(data):
+    book = open_sheet(data)
     results = []
     total = 0
     try:
