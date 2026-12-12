@@ -1,0 +1,228 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+from django.db.models import Count
+from django.utils import timezone
+from rest_framework import serializers
+from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
+from rest_framework.response import Response
+
+from .access import DESK, LEADS, SALES, next_number, record_event, revise
+from .models import Charge, Customer, Quote, Rate, Shipment
+from .records import EditRecords, RecordSerializer, text_input
+
+
+class CustomerSerializer(RecordSerializer):
+    shipment_count = serializers.IntegerField(read_only=True, default=0)
+
+    class Meta(RecordSerializer.Meta):
+        model = Customer
+
+
+class Customers(EditRecords):
+    write_roles = DESK
+    prefix = "C"
+    queryset = Customer.objects.annotate(shipment_count=Count("shipments"))
+    serializer_class = CustomerSerializer
+    search_fields = ("number", "name", "contact", "email", "phone")
+    filters = {"active": "active"}
+
+
+class RateSerializer(RecordSerializer):
+    class Meta(RecordSerializer.Meta):
+        model = Rate
+
+    def validate(self, attrs):
+        super().validate(attrs)
+        if self.value(attrs, "valid_from") > self.value(attrs, "valid_until"):
+            raise ValidationError({"valid_until": "有效期结束日早于生效日。"})
+        return attrs
+
+
+class Rates(EditRecords):
+    write_roles = SALES
+    prefix = "R"
+    queryset = Rate.objects.all()
+    serializer_class = RateSerializer
+    filters = {
+        "origin": "origin",
+        "destination": "destination",
+        "equipment": "equipment",
+        "currency": "currency",
+        "active": "active",
+    }
+    search_fields = ("origin", "destination", "carrier", "number")
+    order = ("currency", "buy", "id")
+
+    def filter_queryset(self, query):
+        query = super().filter_queryset(query)
+        if not self.detail and self.request.query_params.get("current") == "1":
+            today = timezone.localdate()
+            query = query.filter(active=True, valid_from__lte=today, valid_until__gte=today)
+        return query
+
+
+class QuoteSerializer(RecordSerializer):
+    shipment_id = serializers.IntegerField(source="shipment.pk", read_only=True, default=None)
+
+    class Meta(RecordSerializer.Meta):
+        model = Quote
+        read_only_fields = RecordSerializer.Meta.read_only_fields + (
+            "state",
+            "approved_at",
+            "approved_by",
+            "approval_note",
+            "customer_snapshot",
+            "accepted_at",
+            "acceptance",
+        )
+
+    def validate(self, attrs):
+        super().validate(attrs)
+        if self.instance and self.instance.state not in ("draft", "rejected"):
+            raise ValidationError("已批准或终止的报价不能直接改价。")
+        customer = self.value(attrs, "customer")
+        if not customer.active:
+            raise ValidationError({"customer": "该客户已停用。"})
+        enquiry = self.value(attrs, "enquiry")
+        if enquiry and (
+            enquiry.state in ("archived", "won")
+            or (enquiry.customer_id and enquiry.customer_id != customer.pk)
+        ):
+            raise ValidationError({"enquiry": "委托已关闭或客户不符。"})
+        today = timezone.localdate()
+        if self.value(attrs, "valid_until") < today:
+            raise ValidationError({"valid_until": "报价已过期。"})
+        if not self.value(attrs, "sell") or not self.value(attrs, "buy"):
+            raise ValidationError("买价与卖价需大于零。")
+        rate = self.value(attrs, "rate")
+        if rate:
+            if not rate.active or not rate.valid_from <= today <= rate.valid_until:
+                raise ValidationError({"rate": "运价尚未生效或已过期。"})
+            for key in ("origin", "destination", "equipment", "currency", "carrier", "buy"):
+                if self.value(attrs, key) != getattr(rate, key):
+                    raise ValidationError({"rate": "运价已变更或航线不匹配，请重新选择。"})
+            if self.value(attrs, "valid_until") > rate.valid_until:
+                raise ValidationError({"valid_until": "报价须在运价有效期内。"})
+        attrs["customer_snapshot"] = {
+            k: getattr(customer, k) for k in ("name", "contact", "email", "address", "terms_days")
+        }
+        attrs.update(state="draft", approval_note="", approved_by=None, approved_at=None)
+        if self.instance and "enquiry" in attrs and self.instance.enquiry != attrs["enquiry"]:
+            raise ValidationError("不能更改来源委托。")
+        return attrs
+
+
+def convert(request, quote, evidence):
+    if quote.state != "approved" or quote.valid_until < timezone.localdate():
+        raise ValidationError("请使用已批准且未过期的报价。")
+    if not quote.customer.active:
+        raise ValidationError("客户已停用。")
+    enquiry = quote.enquiry
+    if enquiry and enquiry.state in ("won", "archived"):
+        raise ValidationError("该委托已转单或归档。")
+    workspace = request.workspace
+    job = Shipment.objects.create(
+        workspace=workspace,
+        number=next_number(workspace, "S"),
+        quote=quote,
+        customer=quote.customer,
+        customer_name=quote.customer_snapshot["name"],
+        shipper=quote.customer_snapshot["name"],
+        origin=quote.origin,
+        destination=quote.destination,
+        equipment=quote.equipment,
+        quantity=quote.quantity,
+        goods=quote.goods,
+        ready_on=quote.ready_on,
+        owner=request.member,
+        reference=quote.number,
+    )
+    record_event(request, job, "conversion", quote=quote.number)
+    for direction, price, party in [
+        ("AR", quote.sell, job.customer_name),
+        ("AP", quote.buy, quote.carrier),
+    ]:
+        charge = Charge.objects.create(
+            workspace=workspace,
+            number=next_number(workspace, direction),
+            shipment=job,
+            direction=direction,
+            party=party,
+            item="Ocean freight",
+            currency=quote.currency,
+            amount=price * quote.quantity,
+        )
+        record_event(request, charge, "estimate", shipment=job.number, amount=charge.amount)
+    revise(quote, state="won", acceptance=evidence, accepted_at=timezone.now())
+    record_event(request, quote, "accept", shipment=job.number, evidence=evidence)
+    if enquiry:
+        revise(enquiry, state="won")
+        record_event(request, enquiry, "won", shipment=job.number)
+        for other in enquiry.quotes.exclude(pk=quote.pk).exclude(state="void"):
+            revise(other, state="void")
+            record_event(request, other, "void", reason="同一委托已有成交报价")
+    return job
+
+
+class Quotes(EditRecords):
+    write_roles = SALES
+    action_roles = {"review": LEADS}
+    prefix = "Q"
+    queryset = Quote.objects.select_related("shipment", "customer", "enquiry")
+    serializer_class = QuoteSerializer
+    filters = {"state": "state", "customer": "customer_id", "enquiry": "enquiry_id"}
+    search_fields = ("number", "customer__name", "origin", "destination", "carrier")
+
+    def perform_create(self, serializer):
+        super().perform_create(serializer)
+        quote = serializer.instance
+        if quote.enquiry:
+            revise(quote.enquiry, state="quoted", customer=quote.customer)
+            record_event(self.request, quote.enquiry, "quote", quote=quote.number)
+
+    @action(detail=True, methods=["post"])
+    def review(self, request, pk=None):
+        quote = self.get_object()
+        if quote.state != "draft":
+            raise ValidationError("仅草稿可审批。")
+        decision = serializers.ChoiceField(choices=["approved", "rejected"]).run_validation(
+            request.data.get("decision")
+        )
+        if decision == "approved" and quote.valid_until < timezone.localdate():
+            raise ValidationError("报价已过期。")
+        note = text_input(
+            request, "note", 500, required=decision == "rejected" or quote.sell < quote.buy
+        )
+        revise(
+            quote,
+            state=decision,
+            approved_by=request.member,
+            approved_at=timezone.now(),
+            approval_note=note,
+        )
+        record_event(
+            request,
+            quote,
+            decision,
+            note=note,
+            sell=quote.sell,
+            buy=quote.buy,
+            currency=quote.currency,
+        )
+        return self.saved(quote)
+
+    @action(detail=True, methods=["post"])
+    def accept(self, request, pk=None):
+        quote = self.get_object()
+        job = convert(request, quote, text_input(request, "evidence"))
+        return Response({"id": job.pk, "number": job.number}, status=201)
+
+    @action(detail=True, methods=["post"])
+    def void(self, request, pk=None):
+        quote = self.get_object()
+        if quote.state in ("won", "void"):
+            raise ValidationError("报价已结束。")
+        note = text_input(request, "reason")
+        revise(quote, state="void")
+        record_event(request, quote, "void", reason=note)
+        return self.saved(quote)

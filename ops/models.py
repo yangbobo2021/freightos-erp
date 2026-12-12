@@ -1,6 +1,10 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
+from decimal import Decimal
+
 from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
+from django.db.models.functions import Lower
 
 
 class Workspace(models.Model):
@@ -93,3 +97,279 @@ class Invitation(models.Model):
     digest = models.CharField(max_length=64, unique=True)
     expires_at = models.DateTimeField()
     used_at = models.DateTimeField(null=True)
+
+
+CURRENCIES = [(code, code) for code in "USD CNY EUR GBP HKD SGD AUD CAD CHF AED".split()]
+EQUIPMENT = [(code, code) for code in "20GP 40GP 40HQ 45HQ 20RF 40RF".split()]
+PORT = RegexValidator(r"^[A-Z]{2}[A-Z2-9]{3}$", "请填写 5 位港口代码，如 CNSHA。")
+
+
+class Customer(Numbered):
+    name = models.CharField(max_length=160)
+    contact = models.CharField(max_length=80, blank=True)
+    email = models.EmailField(blank=True)
+    phone = models.CharField(max_length=48, blank=True)
+    address = models.CharField(max_length=300, blank=True)
+    terms_days = models.PositiveSmallIntegerField(default=30, validators=[MaxValueValidator(365)])
+    notes = models.TextField(max_length=2000, blank=True)
+    active = models.BooleanField(default=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            models.UniqueConstraint(Lower("name"), "workspace", name="customer_name"),
+        ]
+
+
+class Enquiry(Numbered):
+    subject = models.CharField(max_length=250)
+    sender = models.EmailField(blank=True)
+    body = models.TextField(max_length=60000)
+    fields = models.JSONField(default=dict)
+    state = models.CharField(max_length=16, default="new")
+    customer = models.ForeignKey(Customer, on_delete=models.PROTECT, null=True, blank=True)
+    source_hash = models.CharField(max_length=64)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            models.UniqueConstraint(fields=["workspace", "source_hash"], name="unique_enquiry"),
+        ]
+
+
+class Lane(Numbered):
+    origin = models.CharField(max_length=5, validators=[PORT])
+    destination = models.CharField(max_length=5, validators=[PORT])
+
+    class Meta(Numbered.Meta):
+        abstract = True
+
+
+class Pricing(Lane):
+    equipment = models.CharField(max_length=8, choices=EQUIPMENT)
+    carrier = models.CharField(max_length=100)
+    currency = models.CharField(max_length=3, choices=CURRENCIES)
+    buy = models.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(0)])
+    sell = models.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(0)])
+    valid_until = models.DateField()
+    notes = models.TextField(max_length=3000, blank=True)
+
+    class Meta(Lane.Meta):
+        abstract = True
+
+
+class Rate(Pricing):
+    valid_from = models.DateField()
+    transit_days = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(365)]
+    )
+    active = models.BooleanField(default=True)
+
+
+class Quote(Pricing):
+    customer = models.ForeignKey(Customer, on_delete=models.PROTECT)
+    customer_snapshot = models.JSONField(default=dict)
+    rate = models.ForeignKey(Rate, on_delete=models.PROTECT, null=True, blank=True)
+    enquiry = models.ForeignKey(
+        Enquiry, on_delete=models.PROTECT, null=True, blank=True, related_name="quotes"
+    )
+    quantity = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(999)]
+    )
+    goods = models.CharField(max_length=200, blank=True)
+    ready_on = models.DateField(null=True, blank=True)
+    state = models.CharField(max_length=16, default="draft")
+    approval_note = models.CharField(max_length=500, blank=True)
+    approved_by = models.ForeignKey(Membership, on_delete=models.PROTECT, null=True)
+    approved_at = models.DateTimeField(null=True)
+    acceptance = models.CharField(max_length=300, blank=True)
+    accepted_at = models.DateTimeField(null=True)
+
+
+class Consol(Lane):
+    carrier = models.CharField(max_length=100)
+    vessel = models.CharField(max_length=100)
+    voyage = models.CharField(max_length=40)
+    mbl = models.CharField(max_length=48, blank=True)
+    etd = models.DateField()
+    eta = models.DateField()
+    cutoff = models.DateField(null=True, blank=True)
+    notes = models.TextField(max_length=1000, blank=True)
+
+    class Meta(Lane.Meta):
+        constraints = [
+            *Lane.Meta.constraints,
+            models.UniqueConstraint(
+                fields=["workspace", "mbl"], condition=~models.Q(mbl=""), name="mbl_per_workspace"
+            ),
+        ]
+
+
+class Stage(models.TextChoices):
+    DRAFT = "draft", "待订舱"
+    BOOKED = "booked", "已订舱"
+    LOADED = "loaded", "已装箱"
+    CLEARED = "cleared", "已放行"
+    DEPARTED = "departed", "运输中"
+    ARRIVED = "arrived", "已到港"
+    DELIVERED = "delivered", "已签收"
+    CLOSED = "closed", "已结案"
+    CANCELLED = "cancelled", "已取消"
+
+
+class Shipment(Lane):
+    quote = models.OneToOneField(
+        Quote, on_delete=models.PROTECT, null=True, blank=True, related_name="shipment"
+    )
+    customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name="shipments")
+    customer_name = models.CharField(max_length=160)
+    consol = models.ForeignKey(
+        Consol, on_delete=models.PROTECT, null=True, blank=True, related_name="shipments"
+    )
+    owner = models.ForeignKey(Membership, on_delete=models.PROTECT, null=True, blank=True)
+    stage = models.CharField(max_length=16, choices=Stage.choices, default=Stage.DRAFT)
+    hbl = models.CharField(max_length=48, blank=True)
+    reference = models.CharField(max_length=120, blank=True)
+    booking = models.CharField(max_length=80, blank=True)
+    shipper = models.CharField(max_length=180, blank=True)
+    consignee = models.CharField(max_length=180, blank=True)
+    goods = models.CharField(max_length=200, blank=True)
+    equipment = models.CharField(max_length=8, choices=EQUIPMENT)
+    quantity = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(999)]
+    )
+    packages = models.PositiveIntegerField(null=True, blank=True, validators=[MinValueValidator(1)])
+    weight = models.DecimalField(
+        max_digits=13, decimal_places=3, null=True, blank=True, validators=[MinValueValidator(0)]
+    )
+    volume = models.DecimalField(
+        max_digits=11, decimal_places=3, null=True, blank=True, validators=[MinValueValidator(0)]
+    )
+    ready_on = models.DateField(null=True, blank=True)
+    incoterm = models.CharField(
+        max_length=3,
+        blank=True,
+        choices=[(t, t) for t in "EXW FCA FAS FOB CFR CIF CPT CIP DAP DPU DDP".split()],
+    )
+    notes = models.TextField(max_length=4000, blank=True)
+
+    class Meta(Lane.Meta):
+        constraints = [
+            *Lane.Meta.constraints,
+            models.UniqueConstraint(
+                fields=["workspace", "hbl"], condition=~models.Q(hbl=""), name="hbl_per_workspace"
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["workspace", "stage"]),
+            models.Index(fields=["workspace", "-updated_at"]),
+        ]
+
+
+class Milestone(Record):
+    shipment = models.ForeignKey(Shipment, on_delete=models.PROTECT, related_name="milestones")
+    stage = models.CharField(max_length=16, choices=Stage.choices)
+    evidence = models.CharField(max_length=400)
+    occurred_on = models.DateField()
+    actor = models.ForeignKey(Membership, on_delete=models.PROTECT)
+
+
+class Container(Record):
+    shipment = models.ForeignKey(Shipment, on_delete=models.PROTECT, related_name="containers")
+    code = models.CharField(
+        max_length=11, validators=[RegexValidator(r"^[A-Z]{3}U[0-9]{7}$", "格式示例 MSCU1234567")]
+    )
+    seal = models.CharField(max_length=40, blank=True)
+    returned = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["workspace", "code"],
+                condition=models.Q(returned=False),
+                name="unique_assigned_box",
+            )
+        ]
+
+
+class Charge(Numbered):
+    shipment = models.ForeignKey(Shipment, on_delete=models.PROTECT, related_name="charges")
+    direction = models.CharField(max_length=2, choices=[("AR", "应收"), ("AP", "应付")])
+    item = models.CharField(max_length=100)
+    party = models.CharField(max_length=160)
+    currency = models.CharField(max_length=3, choices=CURRENCIES)
+    amount = models.DecimalField(
+        max_digits=16, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))]
+    )
+    state = models.CharField(max_length=12, default="estimated")
+    invoice = models.CharField(max_length=100, blank=True)
+    due_on = models.DateField(null=True, blank=True)
+    void_reason = models.CharField(max_length=300, blank=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            models.CheckConstraint(condition=models.Q(amount__gt=0), name="positive_charge"),
+        ]
+
+
+class Payment(Record):
+    charge = models.ForeignKey(Charge, on_delete=models.PROTECT, related_name="payments")
+    amount = models.DecimalField(max_digits=16, decimal_places=2)
+    reference = models.CharField(max_length=100)
+    paid_on = models.DateField()
+    reversed_reason = models.CharField(max_length=300, blank=True)
+    actor = models.ForeignKey(Membership, on_delete=models.PROTECT)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["charge", "reference"], name="unique_payment_reference"
+            ),
+            models.CheckConstraint(condition=models.Q(amount__gt=0), name="positive_payment"),
+        ]
+
+
+class Task(Numbered):
+    shipment = models.ForeignKey(
+        Shipment, on_delete=models.PROTECT, null=True, blank=True, related_name="tasks"
+    )
+    title = models.CharField(max_length=150)
+    notes = models.TextField(max_length=1000, blank=True)
+    owner = models.ForeignKey(Membership, on_delete=models.PROTECT, null=True, blank=True)
+    due_on = models.DateField()
+    priority = models.CharField(
+        max_length=10, default="normal", choices=[("high", "紧急"), ("normal", "普通")]
+    )
+    completed_at = models.DateTimeField(null=True)
+    resolution = models.CharField(max_length=300, blank=True)
+    source = models.CharField(max_length=50, blank=True)
+
+
+class Document(Numbered):
+    shipment = models.ForeignKey(Shipment, on_delete=models.PROTECT, related_name="documents")
+    kind = models.CharField(
+        max_length=20,
+        choices=[
+            (k, k) for k in ["invoice", "packing", "hbl", "mbl", "booking", "si", "pod", "other"]
+        ],
+    )
+    filename = models.CharField(max_length=200)
+    mime = models.CharField(max_length=80)
+    checksum = models.CharField(max_length=64)
+    data = models.BinaryField()
+    text = models.TextField(blank=True)
+    fields = models.JSONField(default=dict)
+    method = models.CharField(max_length=16, default="local")
+    archived_reason = models.CharField(max_length=300, blank=True)
+    reviewed_by = models.ForeignKey(Membership, on_delete=models.PROTECT, null=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            models.UniqueConstraint(
+                fields=["shipment", "kind", "checksum"],
+                condition=models.Q(archived_reason=""),
+                name="active_document",
+            ),
+        ]

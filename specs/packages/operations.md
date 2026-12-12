@@ -67,6 +67,22 @@
 
 当登录失败时，系统应在同一来源和账号连续失败八次后限制登录十分钟。
 
+### operations-21
+
+给定同一有效成员，当成员使用同一幂等标识重试业务写入时，系统应向相同请求重放成功结果，对内容不同的请求返回冲突。
+
+### operations-22
+
+当成员修改带版本的记录时，系统应拒绝与当前版本不一致的写入。
+
+### operations-23
+
+当主管或管理员审批草稿报价时，系统应在批准前检查有效期及亏损说明，拒绝时要求填写原因。
+
+### operations-24
+
+当成员引用运价时，系统应按有效期、航线、承运人、箱型、币种和买价核验引用的一致性。
+
 ## 验证
 
 ### operations-12
@@ -88,3 +104,7 @@
 ### operations-20
 
 给定新实例，系统测试应验证本机首次初始化的唯一性 [[operations-16](#operations-16)]、单次邀请 [[operations-17](#operations-17)]、角色停用的时效 [[operations-18](#operations-18)] 以及失败登录限制 [[operations-19](#operations-19)]。
+
+### operations-25
+
+给定两名协作者，报价集成测试应断言幂等重放 [[operations-21](#operations-21)]、旧版本冲突 [[operations-22](#operations-22)]、亏损审核要求 [[operations-23](#operations-23)] 和运价核对 [[operations-24](#operations-24)]。
