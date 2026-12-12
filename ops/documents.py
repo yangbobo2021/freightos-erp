@@ -14,6 +14,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from .access import DESK, next_number, record_event, revise, scoped
 from .checks import FIELDS, normalize
 from .dossiers.service import on_document
+from .entries import impact as declaration_impact
 from .extraction import MAIL_KEYS, extract, normalize_fields
 from .files import limited, parse_email, read_file
 from .models import Attachment, Audit, Customer, Document, Enquiry, Shipment
@@ -367,6 +368,7 @@ class Documents(ReadRecords):
         )
         revise(doc, fields=fields, reviewed_by=request.member, method=method)
         on_document(request, doc)
+        declaration_impact.on_document(request, doc)
         record_event(request, doc, "review", before=before, after=fields, note=note, **evidence)
         record_event(request, doc.shipment, "review_document", document=doc.number, note=note)
         return self.saved(doc)
@@ -381,6 +383,7 @@ class Documents(ReadRecords):
             raise ValidationError("已经作为签发凭据，请先登记原证明撤销。")
         revise(doc, archived_reason=text_input(request, "reason"))
         on_document(request, doc)
+        declaration_impact.on_document(request, doc)
         record_event(request, doc, "archive", reason=doc.archived_reason)
         record_event(
             request,

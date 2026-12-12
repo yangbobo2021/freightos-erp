@@ -44,7 +44,14 @@ async function prepare(p: Page): Promise<Add> {
     },
   })
   expect(login.ok()).toBeTruthy()
-  const session: Session = await login.json()
+  return sessionAccess(p, await login.json())
+}
+
+export async function peerAccess(page: Page): Promise<Add> {
+  return sessionAccess(page, await (await page.request.get("/api/session/")).json())
+}
+
+function sessionAccess(p: Page, session: Session): Add {
   const ws = session.workspaces.find((w) => w.name === company)!
   return async (url, data, version) => {
     const r = await p.request.post("/api/" + url + "/", {

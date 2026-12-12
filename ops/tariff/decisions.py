@@ -108,6 +108,8 @@ def approve(board, c, d):
 
 
 def withdraw(req, c, status, reason):
+    from ..entries.impact import on_binding
+
     revise(c, state=status, reason=reason)
     record_event(req, c, "retire", reason=reason, status=status)
     for x in (
@@ -115,6 +117,7 @@ def withdraw(req, c, status, reason):
         .exclude(cargo__shipment__stage__in=(Stage.CLOSED, Stage.CANCELLED))
         .select_related("cargo__shipment")
     ):
+        on_binding(req, x)
         j = x.cargo.shipment
         request_action(
             req,
@@ -153,7 +156,10 @@ def pair_key(cargo, c):
 def detach(req, x, reason):
     ensure_open(x.cargo.shipment)
     ensure(not x.superseded, "此关联已终止。")
+    from ..entries.impact import on_binding
+
     revise(x, superseded=reason)
+    on_binding(req, x)
     resolve_action(req, path(x.classification), ticket(x), reason)
     record_event(req, x, "end_binding", x.classification.number, reason=reason)
 

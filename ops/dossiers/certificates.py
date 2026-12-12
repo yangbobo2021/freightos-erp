@@ -555,7 +555,10 @@ class Certificates(Board):
         if v:
             revise(v, withdrawal=d["evidence"])
         transition(self, c, "revoked" if c.document_id else "void", d["evidence"])
+        from ..entries.impact import on_certificate
         from .service import invalidate
+
+        on_certificate(self.req, c)
 
         for packet in {
             x.dossier

@@ -93,12 +93,14 @@ def mark_unviable(req, order, hop):
 def verify_load(hop, at):
     demand(hop.flight.state == "scheduled", "航班不可用。")
     from ..controls.service import guard
+    from ..entries.guards import guard as customs_release
 
     parts = hop.packing.filter(active=True)
     for load in open_loads(hop).values():
         h = load.house
         demand(h.reviewed_at, f"请先在航空档案中复核运单 {h.label}。")
         guard(h.shipment, day=timezone.localdate(at))
+        customs_release(h.shipment, "export", at)
         verify_party(h, timezone.localdate(at))
         verify_cargo(h.shipment)
         demand(Amount.total(parts.filter(load=load)) == Amount.of(load), "请先完成本段配载核对。")

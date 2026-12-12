@@ -359,9 +359,11 @@ class Control(Board):
     )
     def release(self, b, d):
         from ..controls.service import guard
+        from ..entries.guards import guard as customs_release
 
         for part in scope(b):
             guard(part.shipment, recipient=d["recipient"], day=timezone.localdate(d["at"]))
+            customs_release(part.shipment, at=d["at"])
         verify(b)
         ensure(d["at"] <= d["valid_until"], "提货截止时间早于指令。")
         recipient = b.recipient or frozen(b).basis["consignee"]

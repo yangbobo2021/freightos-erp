@@ -176,6 +176,8 @@ class ShipmentSerializer(RecordSerializer):
         if previous:
             ensure_open(previous)
             fixed = set()
+            if previous.entries.exclude(state="void").exists():
+                fixed.update(("customer", *LANE_FIELDS))
             if (
                 previous.dossiers.exclude(state="void").exists()
                 or previous.trade_certificates.exclude(state__in=("void", "revoked")).exists()
@@ -268,6 +270,9 @@ def validate_step(job, target, day=None):
     trade_papers.guard(job, target, day)
     hubs.guard_step(job, target, day)
     controls.guard_step(job, target, day)
+    from .entries import guards as declarations
+
+    declarations.guard_step(job, target, day)
     if target == Stage.CANCELLED:
         if (
             job.stage not in (Stage.DRAFT, Stage.BOOKED)
