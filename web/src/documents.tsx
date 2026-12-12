@@ -48,6 +48,13 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
   const [customer, choose] = useState<number | null>(isMail ? row.customer : null)
   const [extracting, toggle] = useState(false)
   const [model, setModel] = useState<Values>()
+  const [proposal, setProposal] = useState<number>()
+  const [scan, setScan] = useState<{
+    scanned: number
+    pages: number
+    text: string
+    truncated: boolean
+  }>()
   const [failure, fail] = useState("")
   const changed = revision !== row.version
   const archived = isMail ? row.state === "archived" : !!row.archived_reason
@@ -71,15 +78,24 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
     delete less[key]
     setModel(Object.keys(less).length ? less : undefined)
   }
-  async function extract() {
+  async function extract(mode: "vision" | "openai") {
     if (extracting) return
     toggle(true)
     fail("")
     try {
-      const data = await api<{ fields: Values }>("assist", {
-        data: { id: row.id, purpose: isMail ? "inbox" : "document", mode: "openai" },
+      const data = await api<{
+        fields: Values
+        proposal: number
+        scanned: number
+        pages: number
+        text: string
+        truncated: boolean
+      }>("assist", {
+        data: { id: row.id, purpose: isMail ? "inbox" : "document", mode },
       })
       setModel(data.fields)
+      setProposal(data.proposal)
+      setScan(mode === "vision" ? data : undefined)
     } catch (e) {
       fail((e as Error).message)
     } finally {
@@ -88,14 +104,21 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
   }
   const reset = () => {
     revise(row.version)
+    setProposal(undefined)
+    setScan(undefined)
     set(row.fields)
     choose(isMail ? row.customer : null)
     setModel(undefined)
   }
   const submit = useSubmit(async (form, key) => {
     const payload = isMail ? { fields: values, customer } : { fields: values, note: form.get("note") }
-    const result = await api<Mail | Doc>(path + "/review", { version: revision, key, data: payload })
+    const result = await api<Mail | Doc>(path + "/review", {
+      version: revision,
+      key,
+      data: { ...payload, proposal },
+    })
     revise(result.version)
+    setProposal(undefined)
     set(result.fields)
     setModel(undefined)
     notice(t("已保存复核结果", "Review saved"))
@@ -219,6 +242,16 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
               )}
               {!isMail && <div className="file-hash">SHA-256 · {row.checksum}</div>}
             </Card>
+            {scan && (
+              <Card title={t("本机识别文本", "Local OCR") + " · " + scan.scanned + " / " + scan.pages}>
+                {scan.truncated && (
+                  <Flag danger>
+                    {t("仅读取部分内容，请核对原件。", "Partial result. Check the original.")}
+                  </Flag>
+                )}
+                <p className="raw-text">{scan.text}</p>
+              </Card>
+            )}
             {isMail && row.attachments.length > 0 && (
               <Card
                 title={
@@ -280,9 +313,33 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
                     )}
                   </Flag>
                 )}
+                {!isMail && workspace.vision && (image || row.mime === "application/pdf") && (
+                  <div className="model-box">
+                    <button
+                      type="button"
+                      className="btn ai"
+                      onClick={() => extract("vision")}
+                      disabled={extracting}
+                    >
+                      {extracting ? <Spinner /> : <FileText size={15} />}
+                      {t("本机识别文字", "Read text locally")}
+                    </button>
+                    <small>
+                      {t(
+                        "在这台 Mac 上识别，PDF 最多处理前五页。",
+                        "Read on this Mac. Up to five PDF pages.",
+                      )}
+                    </small>
+                  </div>
+                )}
                 {allowModel && (
                   <div className="model-box">
-                    <button type="button" className="btn ai" disabled={extracting} onClick={extract}>
+                    <button
+                      type="button"
+                      className="btn ai"
+                      disabled={extracting}
+                      onClick={() => extract("openai")}
+                    >
                       {extracting ? <Spinner /> : <Sparkles size={15} />}
                       {t("请求 AI 提取", "Ask AI to extract")}
                     </button>

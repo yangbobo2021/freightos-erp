@@ -13,8 +13,29 @@ from .access import DESK, next_number, record_event, revise, scoped
 from .checks import FIELDS
 from .extraction import MAIL_KEYS, extract, normalize_fields
 from .files import limited, parse_email, read_file
-from .models import Attachment, Customer, Document, Enquiry, Shipment
+from .models import Attachment, Audit, Customer, Document, Enquiry, Shipment
 from .records import ReadRecords, RecordSerializer, ensure_open, text_input
+
+
+def proposal_evidence(request, record, fields):
+    event_id = request.data.get("proposal")
+    if not event_id:
+        return {}
+    event = scoped(request, Audit, event_id)
+    if (
+        event.user_id != request.user.pk
+        or event.resource != record._meta.model_name
+        or event.target != record.pk
+        or event.action not in ("vision_extract", "model_extract")
+        or event.changes.get("version") != record.version
+    ):
+        raise ValidationError("请对当前版本重新识别，或还原后人工复核。")
+    proposed = event.changes["fields"]
+    return {
+        "proposal": event.pk,
+        "matched": [k for k, v in proposed.items() if fields.get(k) == v],
+        "adjusted": [k for k, v in proposed.items() if fields.get(k) != v],
+    }
 
 
 def download(file):
@@ -90,7 +111,11 @@ class Inbound(ReadRecords):
             customer = scoped(request, Customer, request.data["customer"])
             if item.quotes.exclude(customer=customer).exists():
                 raise ValidationError("委托已关联其他客户报价。")
-        changes = {"before": item.fields, "after": fields}
+        changes = {
+            "before": item.fields,
+            "after": fields,
+            **proposal_evidence(request, item, fields),
+        }
         revise(
             item,
             fields=fields,
@@ -227,12 +252,13 @@ class Documents(ReadRecords):
             raise ValidationError("已归档单证不可更改。")
         before = doc.fields
         fields = normalize_fields(request.data.get("fields"), FIELDS)
+        evidence = proposal_evidence(request, doc, fields)
         method = "review"
         note = text_input(
             request, "note", 300, required=not fields or (doc.reviewed_by_id and fields != before)
         )
         revise(doc, fields=fields, reviewed_by=request.member, method=method)
-        record_event(request, doc, "review", before=before, after=fields, note=note)
+        record_event(request, doc, "review", before=before, after=fields, note=note, **evidence)
         record_event(request, doc.shipment, "review_document", document=doc.number, note=note)
         return self.saved(doc)
 

@@ -111,3 +111,29 @@ class DocumentTests(BusinessCase):
         self.call("post", endpoint + "/archive", {"reason": "Corrected version arrived"}, 200, 2)
         self.assertEqual(self.client.get("/api/documents/?state=archived").json()["count"], 1)
         self.assertEqual(self.client.get("/api/documents/?state=pending").json()["count"], 0)
+
+    def test_local_vision_suggestions_are_opt_in_and_reviewable(self):
+        from unittest.mock import patch
+
+        from ops.models import Audit
+
+        job = self.create("shipments", self.lane)
+        doc = self.create(
+            "documents", {"shipment": job["id"], "kind": "packing", "text": "Packages: 7"}
+        )
+        proposal = {"purpose": "document", "mode": "vision", "id": doc["id"]}
+        self.call("post", "assist", proposal, 400)
+        with patch(
+            "ops.vision.recognize",
+            return_value={"fields": {"packages": "8", "volume": "2.5"}, "scanned": 1},
+        ):
+            result = self.call("post", "assist", proposal)
+        self.assertEqual(result["fields"]["packages"], "8")
+        self.assertEqual(Document.objects.get().fields, {"packages": "7"})
+        data = {"proposal": result["proposal"], "fields": {"packages": "8", "volume": "2.45"}}
+        endpoint = f"documents/{doc['id']}/review"
+        self.call("post", endpoint, data, 200, 1)
+        audit = Audit.objects.get(action="review")
+        self.assertEqual(audit.changes["matched"], ["packages"])
+        self.assertEqual(audit.changes["adjusted"], ["volume"])
+        self.call("post", endpoint, data, 400, 2)

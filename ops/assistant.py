@@ -12,7 +12,8 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from .access import STAFF, Scoped, record_event, require, scoped
+from . import vision
+from .access import DESK, STAFF, Scoped, record_event, require, scoped
 from .checks import FIELDS
 from .extraction import MAIL_KEYS, normalize_fields
 from .insights import overview
@@ -85,7 +86,17 @@ def model_response(instructions, context, *, keys=(), image=None):
         if not answer.strip():
             raise ProviderError()
         if keys:
-            return normalize_fields(json.loads(answer), keys)
+            values = json.loads(answer)
+            if (
+                not isinstance(values, dict)
+                or set(values) != set(keys)
+                or any(not isinstance(v, str) for v in values.values())
+            ):
+                raise ProviderError()
+            try:
+                return normalize_fields(values, keys)
+            except ValidationError as error:
+                raise ProviderError() from error
         return answer.strip()
     except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as error:
         raise ProviderError() from error
@@ -221,6 +232,21 @@ class Assistant(Scoped, APIView):
             if not request.workspace.ai_enabled or not settings.OPENAI_API_KEY:
                 raise PermissionDenied("请先在工作空间启用模型。")
         purpose = request.data.get("purpose", "answer")
+        if request.data.get("mode") == "vision":
+            require(request, DESK)
+            if purpose != "document":
+                raise ValidationError("本机识别需要单证。")
+            source = scoped(request, Document, request.data.get("id"))
+            result = vision.recognize(source)
+            event = record_event(
+                request,
+                source,
+                "vision_extract",
+                fields=result["fields"],
+                version=source.version,
+                scanned=result["scanned"],
+            )
+            return Response({**result, "mode": "vision", "proposal": event.pk})
         if purpose in ("document", "inbox"):
             keys = FIELDS if purpose == "document" else MAIL_KEYS
             model = Document if purpose == "document" else Enquiry
@@ -236,9 +262,16 @@ class Assistant(Scoped, APIView):
                 text = source.subject + "\n" + source.body
             if not image and not text:
                 raise ValidationError("没有可读取的文本，请上传图片或使用文本型 PDF。")
-            record_event(request, source, "model_extract", model=settings.OPENAI_MODEL)
             values = model_response(EXTRACT, {"text": text}, keys=keys, image=image)
-            return Response({"fields": values, "mode": "openai"})
+            event = record_event(
+                request,
+                source,
+                "model_extract",
+                model=settings.OPENAI_MODEL,
+                fields=values,
+                version=source.version,
+            )
+            return Response({"fields": values, "mode": "openai", "proposal": event.pk})
         question = text_input(request, "question", 1500)
         en = request.data.get("lang") == "en"
         workspace = request.workspace

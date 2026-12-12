@@ -29,6 +29,7 @@ ALLOWED_HOSTS = os.environ.get("PORTFOLD_HOSTS", "localhost,127.0.0.1,[::1]").sp
 ALLOW_SETUP = not PRODUCTION
 OPENAI_API_KEY = os.environ.get("PORTFOLD_OPENAI_API_KEY", "")
 OPENAI_MODEL = os.environ.get("PORTFOLD_MODEL", "gpt-6.3-astra")
+VISION_READER = LOCAL_DIR / "portfold-reader"
 INSTALLED_APPS = [
     "django.contrib.auth",
     "django.contrib.contenttypes",

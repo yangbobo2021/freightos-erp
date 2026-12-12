@@ -147,6 +147,30 @@
 
 当成员导出业务清单时，系统应遵循当前工作空间、角色及筛选条件输出数据。
 
+### operations-46
+
+当收件箱导入具名 EML 时，系统应保存可下载的邮件原件及其校验值。
+
+### operations-47
+
+当收件人核对委托时，界面应标示原文和附件中相互冲突的候选字段及来源，并要求对差异作显式决定。
+
+### operations-48
+
+当销售从委托创建报价时，系统应在委托完成复核后将已确认的货物资料冻结为该报价的快照。
+
+### operations-49
+
+当客户确认报价转单时，单票应继承成交时指定的航线、报价及该报价保存的已复核货物快照。
+
+### operations-50
+
+当用户请求对支持的原件执行本机图文识别时，系统应在可用设备上本地运行并在人工采纳前保持业务记录不变。
+
+### operations-51
+
+当收件人查看客户建议时，系统应仅按发件邮箱匹配当前空间的有效客户，并由收件人确认关联。
+
 ## 验证
 
 ### operations-12
@@ -188,3 +212,7 @@
 ### operations-45
 
 给定已成交的出口记录，系统测试应核对单票联查 [[operations-41](#operations-41)]、报价打印内容 [[operations-42](#operations-42)]、界面语言切换 [[operations-43](#operations-43)] 和导出范围 [[operations-44](#operations-44)]。
+
+### operations-52
+
+给定带冲突装箱单的邮件，集成测试应验证原件复现 [[operations-46](#operations-46)]、差异确认 [[operations-47](#operations-47)]、报价快照 [[operations-48](#operations-48)]、转单继承 [[operations-49](#operations-49)]、识别草稿 [[operations-50](#operations-50)] 和客户建议范围 [[operations-51](#operations-51)]。

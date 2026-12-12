@@ -20,6 +20,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from . import vision
 from .access import Scoped, record_event, require, scoped
 from .models import Audit, Invitation, LoginAttempt, Membership, Role, Workspace
 
@@ -86,6 +87,7 @@ def session_data(request):
                     "name": m.workspace.name,
                     "role": m.role,
                     "training": m.workspace.training,
+                    "vision": vision.enabled(),
                     "ai": bool(m.workspace.ai_enabled and settings.OPENAI_API_KEY),
                     "provider": bool(settings.OPENAI_API_KEY),
                     "model": settings.OPENAI_MODEL if settings.OPENAI_API_KEY else "",

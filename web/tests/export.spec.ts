@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { test, expect, type Page, type Locator } from "@playwright/test"
 import { randomBytes } from "node:crypto"
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { execFileSync } from "node:child_process"
 import { day } from "../src/labels"
 
@@ -241,6 +241,29 @@ test("record a booking, load a box, review source files, advance events and gate
   await expect(p.locator(".job-tabs")).toBeVisible()
   await expect(p.locator(".issue-row")).toHaveCount(0)
   await expect(p.getByRole("table")).toContainText("已复核")
+  if (process.platform === "darwin" && existsSync("../.local/portfold-reader")) {
+    const canvas = await p
+      .context()
+      .browser()!
+      .newPage({ viewport: { width: 1000, height: 560 } })
+    await canvas.setContent(
+      '<main style="padding:64px;font:32px/1.7 Helvetica"><h2>PACKING LIST</h2><div>Packages: 42 CTNS</div><div>Gross Weight: 1,234.50 KG</div><div>Volume: 36 CBM</div></main>',
+    )
+    const buffer = await canvas.screenshot()
+    await canvas.close()
+    await button(p, "上传单证").click()
+    await field(dialog(p), "file").setInputFiles({ name: "original.png", mimeType: "image/png", buffer })
+    await save(p)
+    await link(p, "original.png").click()
+    await button(p, "本机识别文字").click()
+    await expect(p.locator(".suggestions")).toContainText("1234.50", { timeout: 30000 })
+    await expect(field(p, "weight")).toHaveValue("")
+    await button(p, "将建议填入表单").click()
+    await expect(field(p, "packages")).toHaveValue("42")
+    await expect(field(p, "weight")).toHaveValue("1234.50")
+    await button(p, "确认复核").click()
+    await expect(p.getByRole("table").locator("tbody tr").filter({ hasText: "已复核" })).toHaveCount(2)
+  }
   await stage(p, "登记放行", "已放行")
   await stage(p, "确认开船", "运输中")
   await stage(p, "确认到港", "已到港")

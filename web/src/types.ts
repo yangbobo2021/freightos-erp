@@ -7,6 +7,7 @@ export type Workspace = {
   role: Role
   training: boolean
   ai: boolean
+  vision: boolean
   provider: boolean
   model: string
 }
