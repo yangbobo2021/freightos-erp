@@ -6,6 +6,7 @@ from decimal import Decimal, InvalidOperation
 from rest_framework.exceptions import ValidationError
 
 from .checks import FIELDS, NUMERIC
+from .models import EQUIPMENT
 from .ports import PORTS
 
 MAIL_KEYS = (
@@ -66,9 +67,23 @@ def normalize_fields(raw, allowed):
             number = Decimal(text.replace(",", ""))
             if key in ("packages", "quantity") and (number % 1 or number <= 0):
                 raise ValidationError({key: "请输入正整数。"})
-            if number > 9999999999:
+            limit = {"packages": 2147483647, "quantity": 999, "volume": 99999999}.get(
+                key, 9999999999
+            )
+            if number > limit:
                 raise ValidationError({key: "数值超出范围。"})
-            text = format(number, "f")
+            text = str(int(number)) if key in ("packages", "quantity") else format(number, "f")
+        if key in ("shipper", "consignee", "goods", "hbl"):
+            if len(text) > {"hbl": 48, "goods": 200}.get(key, 180):
+                raise ValidationError({key: "内容过长，请核实。"})
+        if key == "equipment":
+            text = text.upper()
+            if text not in dict(EQUIPMENT):
+                raise ValidationError({key: "请核实箱型。"})
+        if key == "incoterm":
+            text = text.upper()
+            if text not in "EXW FCA FAS FOB CFR CIF CPT CIP DAP DPU DDP".split():
+                raise ValidationError({key: "请核实贸易条款。"})
         if key in ("origin", "destination"):
             text = text.upper()
             if not re.fullmatch("[A-Z]{2}[A-Z2-9]{3}", text):

@@ -129,6 +129,11 @@ class Enquiry(Numbered):
     state = models.CharField(max_length=16, default="new")
     customer = models.ForeignKey(Customer, on_delete=models.PROTECT, null=True, blank=True)
     source_hash = models.CharField(max_length=64)
+    source_name = models.CharField(max_length=200, blank=True)
+    original = models.BinaryField(null=True)
+    candidates = models.JSONField(default=dict)
+    reviewed_by = models.ForeignKey(Membership, on_delete=models.PROTECT, null=True)
+    reviewed_at = models.DateTimeField(null=True)
 
     class Meta(Numbered.Meta):
         constraints = [
@@ -169,6 +174,7 @@ class Rate(Pricing):
 class Quote(Pricing):
     customer = models.ForeignKey(Customer, on_delete=models.PROTECT)
     customer_snapshot = models.JSONField(default=dict)
+    cargo_snapshot = models.JSONField(default=dict)
     rate = models.ForeignKey(Rate, on_delete=models.PROTECT, null=True, blank=True)
     enquiry = models.ForeignKey(
         Enquiry, on_delete=models.PROTECT, null=True, blank=True, related_name="quotes"

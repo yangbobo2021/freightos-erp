@@ -48,6 +48,7 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
   const [customer, choose] = useState<number | null>(isMail ? row.customer : null)
   const [extracting, toggle] = useState(false)
   const [model, setModel] = useState<Values>()
+  const [confirmed, confirm] = useState<Values>(isMail && row.reviewed_by ? row.fields : {})
   const [proposal, setProposal] = useState<number>()
   const [scan, setScan] = useState<{
     scanned: number
@@ -108,10 +109,16 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
     setScan(undefined)
     set(row.fields)
     choose(isMail ? row.customer : null)
+    confirm(isMail && row.reviewed_by ? row.fields : {})
     setModel(undefined)
   }
   const submit = useSubmit(async (form, key) => {
-    const payload = isMail ? { fields: values, customer } : { fields: values, note: form.get("note") }
+    const checked = isMail ? row.conflicts.filter((k) => confirmed[k] && confirmed[k] === values[k]) : []
+    if (isMail && checked.length !== row.conflicts.length)
+      throw Error(t("请逐项核实不同来源的差异值。", "Resolve each source mismatch first."))
+    const payload = isMail
+      ? { fields: values, customer, confirmed: checked }
+      : { fields: values, note: form.get("note") }
     const result = await api<Mail | Doc>(path + "/review", {
       version: revision,
       key,
@@ -120,6 +127,7 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
     revise(result.version)
     setProposal(undefined)
     set(result.fields)
+    confirm(result.fields)
     setModel(undefined)
     notice(t("已保存复核结果", "Review saved"))
     refresh()
@@ -132,7 +140,15 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
     (isMail && customer !== row.customer)
   const quote = () => {
     if (isMail)
-      open({ kind: "quotes", initial: { ...row.fields, enquiry: row.id, customer: row.customer } })
+      open({
+        kind: "quotes",
+        initial: {
+          ...row.fields,
+          enquiry: row.id,
+          enquiry_version: row.version,
+          customer: row.customer,
+        },
+      })
   }
   const canConvert = isMail && active && sales.includes(workspace.role)
   const image = !isMail && ["image/jpeg", "image/png"].includes(row.mime)
@@ -195,6 +211,9 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
                 {t("归档", "Archive")}
               </button>
             )}
+            {isMail && row.source_name && (
+              <DownloadButton name={row.source_name} path={path + "/original"} />
+            )}
             {!isMail && <DownloadButton name={row.filename} path={path + "/original"} />}
             {canConvert && (
               <button
@@ -240,6 +259,7 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
                   )}
                 </Flag>
               )}
+              {isMail && row.source_name && <div className="file-hash">SHA-256 · {row.source_hash}</div>}
               {!isMail && <div className="file-hash">SHA-256 · {row.checksum}</div>}
             </Card>
             {scan && (
@@ -274,7 +294,34 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
                 </div>
               </Card>
             )}
-            {!isMail && row.reviewed_by && (
+            {isMail && !!Object.keys(row.candidates).length && (
+              <Card title={t("识别依据", "Sources")}>
+                <div className="sources-list">
+                  {Object.entries(row.candidates).map(([key, items]) => (
+                    <div key={key}>
+                      <small>{t(...fields[key])}</small>
+                      <div>
+                        {items.map((v, i) => (
+                          <p key={i}>
+                            {v.value}{" "}
+                            <span>
+                              {v.source === "body"
+                                ? t("正文", "Message")
+                                : v.source === "subject"
+                                  ? t("主题", "Subject")
+                                  : v.source === "mail"
+                                    ? t("邮件", "Email")
+                                    : v.source}
+                            </span>
+                          </p>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            )}
+            {!!row.reviewed_by && (
               <Flag>
                 {t("复核人", "Reviewed by")} ·{" "}
                 {members.find((m) => m.id === row.reviewed_by)?.name || "—"}
@@ -376,6 +423,67 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
                   </div>
                 )}
                 {isMail && <CustomerField value={customer} update={choose} />}
+                {isMail && !customer && row.customer_matches.length > 0 && (
+                  <div className="suggestions">
+                    <small>
+                      {t("发件邮箱匹配到的客户，点击关联", "Matching email. Select a customer to link.")}
+                    </small>
+                    {row.customer_matches.map((c) => (
+                      <button type="button" key={c.id} onClick={() => choose(c.id)}>
+                        {c.name} · {c.number}
+                        <ArrowRight size={16} />
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {isMail && row.conflicts.length > 0 && (
+                  <div className="review-conflicts">
+                    <h3>{t("请核对来源差异", "Resolve source differences")}</h3>
+                    {row.conflicts.map((key) => {
+                      const selected = values[key] && values[key] === confirmed[key]
+                      return (
+                        <div key={key}>
+                          <h3>
+                            {t(...fields[key])}{" "}
+                            {selected && <span className="accent">✓ {values[key]}</span>}
+                          </h3>
+                          <div className="actions">
+                            {row.candidates[key].map((v, i) => (
+                              <button
+                                type="button"
+                                key={i}
+                                className={
+                                  "btn tiny " + (selected && v.value === values[key] ? "primary" : "")
+                                }
+                                onClick={() => {
+                                  set({ ...values, [key]: v.value })
+                                  confirm({ ...confirmed, [key]: v.value })
+                                }}
+                              >
+                                {v.source === "body"
+                                  ? t("正文", "Body")
+                                  : v.source === "subject"
+                                    ? t("主题", "Subject")
+                                    : v.source}{" "}
+                                · {v.value}
+                              </button>
+                            ))}
+                            {values[key] &&
+                              !row.candidates[key].some((v) => v.value === values[key]) && (
+                                <button
+                                  type="button"
+                                  className="btn tiny"
+                                  onClick={() => confirm({ ...confirmed, [key]: values[key] })}
+                                >
+                                  {t("采用输入值", "Keep input")} · {values[key]}
+                                </button>
+                              )}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
                 <ReviewFields mail={isMail} data={values} change={set} />
                 {!isMail && (
                   <label>

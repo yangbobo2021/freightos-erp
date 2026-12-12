@@ -223,6 +223,11 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
               </Card>
             </div>
             <div className="stack">
+              {!!Object.keys(row.cargo_snapshot).length && (
+                <Card title={t("随成交转入的货物资料", "Reviewed cargo on conversion")}>
+                  <ObjectDetails data={row.cargo_snapshot} keys={Object.keys(row.cargo_snapshot)} />
+                </Card>
+              )}
               <Card title={t("报价时的客户信息", "Customer at quote time")}>
                 <ObjectDetails
                   data={customer}

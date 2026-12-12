@@ -603,7 +603,10 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
     }
     if (kind === "quotes") {
       body.rate = draft.rate || null
-      if (!edit && initial?.enquiry) body.enquiry = initial.enquiry
+      if (!edit && initial?.enquiry) {
+        body.enquiry = initial.enquiry
+        body.enquiry_version = initial.enquiry_version
+      }
     }
     let payload: Draft | FormData = body
     if (fileInput && fileMode) {

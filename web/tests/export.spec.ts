@@ -197,6 +197,9 @@ test("record a booking, load a box, review source files, advance events and gate
   await button(dialog(p), "保存").click()
   await expect(dialog(p).getByText("编辑单票")).toBeVisible()
   await expect(button(dialog(p), "关联集运")).toContainText("PORT TEST")
+  await expect(field(dialog(p), "packages")).toHaveValue("42")
+  await expect(field(dialog(p), "weight")).toHaveValue("1234.500")
+  await expect(field(dialog(p), "incoterm")).toHaveValue("FOB")
   await fill(dialog(p), {
     booking: "BK-001",
     hbl: "HB-01",
@@ -381,4 +384,52 @@ test("fit narrow screens and provide mobile access to records and navigation", a
   await link(p, "经营分析").click()
   await expect(p.locator(".trend")).toBeVisible()
   await noOverflow(p)
+})
+
+test("inspect an EML, choose conflicting evidence and match its customer", async ({ page: p }) => {
+  await login(p)
+  await p.goto("/inbox")
+  await button(p, "导入委托").click()
+  await button(p, "导入 .eml").click()
+  const original = Buffer.from(
+    [
+      "From: ops@example.org",
+      "Subject: Shanghai to Rotterdam",
+      "MIME-Version: 1.0",
+      'Content-Type: multipart/mixed; boundary="test-boundary"',
+      "",
+      "--test-boundary",
+      "Content-Type: text/plain; charset=utf-8",
+      "",
+      "1 x 40HQ FOB",
+      "Packages: 100",
+      "--test-boundary",
+      "Content-Type: text/plain",
+      'Content-Disposition: attachment; filename="packing.txt"',
+      "",
+      "Packages: 110",
+      "Gross Weight: 1440 KG",
+      "--test-boundary--",
+      "",
+    ].join("\r\n"),
+  )
+  await field(dialog(p), "file").setInputFiles({
+    name: "ocean.eml",
+    mimeType: "message/rfc822",
+    buffer: original,
+  })
+  await save(p)
+  const downloading = p.waitForEvent("download")
+  await button(p.locator(".heading"), "下载原件").click()
+  expect(readFileSync(await (await downloading).path())).toEqual(original)
+  await p.locator(".suggestions button").filter({ hasText: "青枫灯具" }).click()
+  await button(p, "确认复核").click()
+  await expect(p.getByRole("alert")).toContainText("逐项核实")
+  await button(p, "packing.txt · 110").click()
+  await expect(field(p, "packages")).toHaveValue("110")
+  await button(p, "确认复核").click()
+  await expect(button(p, "创建报价")).toBeEnabled()
+  await p.reload()
+  await expect(field(p, "packages")).toHaveValue("110")
+  await expect(button(p, "客户")).toContainText("青枫灯具")
 })

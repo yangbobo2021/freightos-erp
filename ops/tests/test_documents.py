@@ -58,6 +58,15 @@ class DocumentTests(BusinessCase):
                 "weight": "12000",
             },
         )
+        receipt = self.client.get(f"/api/inbox/{item['id']}/original/")
+        self.assertEqual(b"".join(receipt.streaming_content), mail.as_bytes())
+        self.call(
+            "post",
+            f"inbox/{item['id']}/review",
+            {"fields": item["fields"], "customer": self.customer["id"]},
+            200,
+            1,
+        )
         quote = self.create(
             "quotes",
             dict(
@@ -73,6 +82,9 @@ class DocumentTests(BusinessCase):
         url = f"quotes/{quote['id']}"
         self.call("post", url + "/review", {"decision": "approved"}, 200, 1)
         job = self.create(url + "/accept", {"evidence": "Approved by email"}, version=2)
+        converted = self.call("get", f"shipments/{job['id']}")
+        self.assertEqual(converted["packages"], 1280)
+        self.assertEqual(converted["weight"], "12000.000")
         document = Document.objects.get()
         self.assertEqual(document.shipment_id, job["id"])
         self.assertEqual(document.kind, "packing")
@@ -137,3 +149,67 @@ class DocumentTests(BusinessCase):
         self.assertEqual(audit.changes["matched"], ["packages"])
         self.assertEqual(audit.changes["adjusted"], ["volume"])
         self.call("post", endpoint, data, 400, 2)
+
+    def test_source_conflict_and_review_snapshot_survive_inbox_edits(self):
+        from ops.models import Customer
+
+        for space, active, name in (
+            (self.workspace, True, "First"),
+            (self.remote, True, "Outside"),
+            (self.workspace, False, "Inactive"),
+        ):
+            Customer.objects.create(
+                workspace=space,
+                active=active,
+                number="T-" + name,
+                name=name,
+                email="team@example.org",
+            )
+        mail = EmailMessage()
+        mail["From"] = "team@example.org"
+        mail["Subject"] = "Shanghai to Hamburg"
+        mail.set_content("Packages: 100\nShipper: EAST STAR\n1 x 40HQ FOB")
+        mail.add_attachment(
+            b"Packages: 110\nVolume: 36.5 CBM",
+            maintype="text",
+            subtype="plain",
+            filename="Packing.txt",
+        )
+        response = self.client.post(
+            "/api/inbox/",
+            {"file": SimpleUploadedFile("sample.eml", mail.as_bytes())},
+            format="multipart",
+        )
+        self.assertEqual(response.status_code, 201)
+        path = "inbox/" + str(response.json()["id"])
+        item = self.call("get", path)
+        self.assertEqual([c["name"] for c in item["customer_matches"]], ["First"])
+        self.assertEqual(item["conflicts"], ["packages"])
+        self.assertEqual(item["candidates"]["packages"][1]["source"], "Packing.txt")
+        quote = dict(
+            self.lane,
+            quantity=1,
+            enquiry=item["id"],
+            buy="1020",
+            sell="1200",
+            currency="USD",
+            carrier="Test",
+            valid_until=str(timezone.localdate()),
+        )
+        self.call("post", "quotes", quote, 400)
+        data = {"fields": {**item["fields"], "packages": "110"}}
+        self.call("post", path + "/review", data, 400, 1)
+        data["confirmed"] = ["packages"]
+        self.call("post", path + "/review", data, 200, 1)
+        result = self.create("quotes", quote)
+        self.assertEqual(result["cargo_snapshot"]["packages"], "110")
+        data["fields"]["packages"] = "115"
+        self.call("post", path + "/review", data, 200, 3)
+        url = "quotes/" + str(result["id"])
+        self.call("post", url + "/review", {"decision": "approved"}, 200, 1)
+        job = self.create(url + "/accept", {"evidence": "Confirmed"}, version=2)
+        record = self.call("get", "shipments/" + str(job["id"]))
+        self.assertEqual(record["packages"], 110)
+        self.assertEqual(record["shipper"], "EAST STAR")
+        self.assertEqual(record["volume"], "36.500")
+        self.assertEqual(record["incoterm"], "FOB")

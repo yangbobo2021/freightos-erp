@@ -402,3 +402,51 @@
     max-height: 42vh;
   }
 }
+
+.review-conflicts {
+  border: 1px solid #f5dcc3;
+  background: #fff8f1;
+  padding: 14px;
+  border-radius: 9px;
+  color: #94472f;
+  display: grid;
+  gap: 12px;
+}
+.review-conflicts .actions {
+  gap: 6px;
+  margin-top: 6px;
+}
+.review-conflicts button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: left;
+}
+.sources-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 9px 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.sources-list > div + div {
+  border-top: 1px solid var(--line);
+}
+.sources-list > div > div {
+  text-align: right;
+}
+.sources-list small {
+  flex-shrink: 0;
+}
+.sources-list span {
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--canvas);
+  border-radius: 5px;
+  padding: 3px 6px;
+  margin-left: 5px;
+}
+.sources-list p + p {
+  margin-top: 8px;
+}

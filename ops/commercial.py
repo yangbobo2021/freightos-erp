@@ -74,6 +74,7 @@ class QuoteSerializer(RecordSerializer):
             "approved_by",
             "approval_note",
             "customer_snapshot",
+            "cargo_snapshot",
             "accepted_at",
             "acceptance",
         )
@@ -91,6 +92,18 @@ class QuoteSerializer(RecordSerializer):
             or (enquiry.customer_id and enquiry.customer_id != customer.pk)
         ):
             raise ValidationError({"enquiry": "委托已关闭或客户不符。"})
+        if enquiry:
+            if not enquiry.reviewed_by_id:
+                raise ValidationError({"enquiry": "请先复核原始委托。"})
+            if not self.instance:
+                prior = self.initial_data.get("enquiry_version")
+                if prior is not None and str(prior) != str(enquiry.version):
+                    raise ValidationError({"enquiry": "客户委托已更新，请重新核对后报价。"})
+                attrs["cargo_snapshot"] = {
+                    k: enquiry.fields[k]
+                    for k in ("shipper", "consignee", "packages", "volume", "weight", "incoterm")
+                    if enquiry.fields.get(k)
+                }
         today = timezone.localdate()
         if self.value(attrs, "valid_until") < today:
             raise ValidationError({"valid_until": "报价已过期。"})
@@ -123,13 +136,15 @@ def convert(request, quote, evidence):
     if enquiry and enquiry.state in ("won", "archived"):
         raise ValidationError("该委托已转单或归档。")
     workspace = request.workspace
+    cargo = dict(quote.cargo_snapshot)
+    cargo.setdefault("shipper", quote.customer_snapshot["name"])
     job = Shipment.objects.create(
         workspace=workspace,
         number=next_number(workspace, "S"),
         quote=quote,
         customer=quote.customer,
         customer_name=quote.customer_snapshot["name"],
-        shipper=quote.customer_snapshot["name"],
+        **cargo,
         origin=quote.origin,
         destination=quote.destination,
         equipment=quote.equipment,
@@ -172,7 +187,9 @@ class Quotes(EditRecords):
     write_roles = SALES
     action_roles = {"review": LEADS}
     prefix = "Q"
-    queryset = Quote.objects.select_related("shipment", "customer", "enquiry")
+    queryset = Quote.objects.select_related("shipment", "customer", "enquiry").defer(
+        "enquiry__original"
+    )
     serializer_class = QuoteSerializer
     filters = {
         "state": "state",

@@ -126,6 +126,7 @@ export interface Rate extends Pricing {
 }
 export interface Quote extends Pricing {
   customer: number
+  cargo_snapshot: Record<string, string>
   customer_snapshot: Pick<Customer, "name" | "email" | "address" | "contact" | "terms_days">
   enquiry: number | null
   rate: number | null
@@ -255,6 +256,13 @@ export interface Mail extends Row {
   state: string
   customer: number | null
   attachments: Attachment[]
+  source_name: string
+  source_hash: string
+  reviewed_by: number | null
+  reviewed_at: string | null
+  candidates: Record<string, { source: string; value: string }[]>
+  conflicts: string[]
+  customer_matches: { id: number; name: string; number: string }[]
 }
 export interface Doc extends Attachment {
   shipment: number

@@ -2,7 +2,9 @@
 import hashlib
 import io
 
+from django.db.models import Prefetch
 from django.http import FileResponse
+from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -10,7 +12,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 
 from .access import DESK, next_number, record_event, revise, scoped
-from .checks import FIELDS
+from .checks import FIELDS, normalize
 from .extraction import MAIL_KEYS, extract, normalize_fields
 from .files import limited, parse_email, read_file
 from .models import Attachment, Audit, Customer, Document, Enquiry, Shipment
@@ -58,16 +60,91 @@ class MailSerializer(RecordSerializer):
 
     class Meta(RecordSerializer.Meta):
         model = Enquiry
-        exclude = ("workspace", "source_hash")
-        read_only_fields = RecordSerializer.Meta.read_only_fields + ("state", "fields")
+        exclude = ("workspace", "original")
+        read_only_fields = RecordSerializer.Meta.read_only_fields + (
+            "state",
+            "fields",
+            "source_name",
+            "source_hash",
+            "candidates",
+            "reviewed_by",
+            "reviewed_at",
+            "customer",
+        )
+
+
+def conflicts(item):
+    return [
+        key
+        for key, options in item.candidates.items()
+        if len({normalize(key, option["value"]) for option in options}) > 1
+    ]
+
+
+class MailDetail(MailSerializer):
+    conflicts = serializers.SerializerMethodField()
+    customer_matches = serializers.SerializerMethodField()
+
+    def get_conflicts(self, obj):
+        return conflicts(obj)
+
+    def get_customer_matches(self, obj):
+        if not obj.sender:
+            return []
+        return list(
+            Customer.objects.filter(
+                workspace_id=obj.workspace_id, email__iexact=obj.sender, active=True
+            )
+            .values("id", "number", "name")
+            .order_by("name")[:8]
+        )
+
+
+def collect_fields(subject, body, attachments):
+    fields = {}
+    candidates = {}
+
+    def add(source, text):
+        for k, v in extract(text, MAIL_KEYS).items():
+            fields.setdefault(k, v)
+            candidates.setdefault(k, []).append({"source": source, "value": v})
+
+    add("subject", subject)
+    add("body", body)
+    # Two route endpoints can be split between the subject and body.
+    joined = extract(subject + "\n" + body, MAIL_KEYS)
+    for key, value in joined.items():
+        if key not in fields:
+            fields[key] = value
+            candidates[key] = [{"source": "mail", "value": value}]
+    for file in attachments:
+        add(file["filename"], file["text"])
+    return fields, candidates
 
 
 class Inbound(ReadRecords):
     write_roles = DESK
-    queryset = Enquiry.objects.prefetch_related("attachments")
+    queryset = Enquiry.objects.defer("original").prefetch_related(
+        Prefetch("attachments", Attachment.objects.defer("data", "text").order_by("id"))
+    )
     serializer_class = MailSerializer
     filters = {"state": "state", "customer": "customer_id"}
     search_fields = ("subject", "number", "body", "sender")
+
+    def get_serializer_class(self):
+        return MailDetail if self.action in ("retrieve", "review") else MailSerializer
+
+    @action(detail=True)
+    def original(self, request, pk=None):
+        item = self.get_object()
+        if not item.source_name or not item.original:
+            raise ValidationError("此委托没有原始 EML 文件。")
+        return FileResponse(
+            io.BytesIO(bytes(item.original)),
+            filename=item.source_name,
+            as_attachment=True,
+            content_type="application/octet-stream",
+        )
 
     def create(self, request):
         attachments = []
@@ -85,14 +162,16 @@ class Inbound(ReadRecords):
         serializer = self.get_serializer(data=payload)
         serializer.is_valid(raise_exception=True)
         info = serializer.validated_data
-        fields = extract(info["subject"] + "\n" + info["body"], MAIL_KEYS)
-        for attachment in attachments:
-            for key, value in extract(attachment["text"], MAIL_KEYS).items():
-                fields.setdefault(key, value)
+        fields, candidates = collect_fields(info["subject"], info["body"], attachments)
         item = serializer.save(
             workspace=request.workspace,
             number=next_number(request.workspace, "E"),
             source_hash=hashlib.sha256(fingerprint).hexdigest(),
+            source_name=(upload.name[:196] + ".eml" if len(upload.name) > 200 else upload.name)
+            if upload
+            else "",
+            original=fingerprint if upload else None,
+            candidates=candidates,
             fields=fields,
         )
         for file in attachments:
@@ -106,12 +185,27 @@ class Inbound(ReadRecords):
         if item.state in ("won", "archived"):
             raise ValidationError("该委托已结束。")
         fields = normalize_fields(request.data.get("fields"), MAIL_KEYS)
+        required = conflicts(item)
+        confirmed = request.data.get("confirmed", [])
+        if not isinstance(confirmed, list) or any(
+            key not in confirmed or key not in fields for key in required
+        ):
+            raise ValidationError("请逐项确认原文与附件间存在差异的字段。")
         customer = item.customer
         if request.data.get("customer"):
             customer = scoped(request, Customer, request.data["customer"])
+            if not customer.active:
+                raise ValidationError("客户已停用。")
             if item.quotes.exclude(customer=customer).exists():
                 raise ValidationError("委托已关联其他客户报价。")
+        elif "customer" in request.data:
+            if item.quotes.exists():
+                raise ValidationError("不能清除已报价委托的客户。")
+            customer = None
         changes = {
+            "customer_before": item.customer_id,
+            "customer_after": customer.pk if customer else None,
+            "confirmed": required,
             "before": item.fields,
             "after": fields,
             **proposal_evidence(request, item, fields),
@@ -120,6 +214,8 @@ class Inbound(ReadRecords):
             item,
             fields=fields,
             customer=customer,
+            reviewed_by=request.member,
+            reviewed_at=timezone.now(),
             state="reviewed" if item.state == "new" else item.state,
         )
         record_event(request, item, "review", **changes)
