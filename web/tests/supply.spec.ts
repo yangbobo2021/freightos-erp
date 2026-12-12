@@ -77,3 +77,74 @@ test("confirm a purchase order with both parties and allocate ready goods to a n
   await expect(p.locator(".job-tabs")).toContainText("货物明细 · 1")
   await fit(p)
 })
+test("compare a supply counteroffer and re-open negotiations from the suggested week", async ({
+  page: p,
+  add,
+}) => {
+  const key = unique()
+  const owner = await add("customers", { name: "Retail " + key })
+  const vendor = await add("customers", { name: "Source " + key })
+  const product = await add("work/products/0/new", {
+    sku: "CAB-" + key,
+    owner: owner.id,
+    name: "Cabin bag",
+    country: "CN",
+    weight: "1.5",
+    volume: "0.05",
+    multiple: 10,
+  })
+  const agreement = await add("work/replenishment/0/new", {
+    product: product.id,
+    seller: vendor.id,
+    channel: key,
+    origin: "CNSHA",
+    destination: "DEHAM",
+    lead: 3,
+    horizon: 4,
+    minimum: 15,
+    maximum: 60,
+    capacity: 80,
+    evidence: "Agreement on file",
+  })
+  const report = await add(
+    agreement.link.slice(1) + "/signals",
+    { items: [0, -7, -14, -21].map((n) => ({ end: day(n), sold: 30, source: "Receipt " + n })) },
+    agreement.version,
+  )
+  await p.goto(report.link)
+  await open(p, "更新渠道库存", {
+    stock: "50",
+    day: day(),
+    held: "5",
+    external: "5",
+    evidence: "Inventory record",
+  })
+  await save(p)
+  await expect(p.locator(".work-block").filter({ hasText: "预测依据" })).toContainText("4 / 16")
+  async function calculate(last = false) {
+    await open(p, "推演补货")
+    await button(dialog(p), "查看方案").click()
+    await expect(p.locator(".work-choice")).toHaveCount(last ? 2 : 1)
+    await button(dialog(p), "核对方案").last().click()
+    await expect(field(dialog(p), "items-0-supply")).toHaveValue(last ? "40" : "50")
+    await fill(dialog(p), { evidence: last ? "Use supplier proposal" : "Initial" })
+    await save(p)
+    await expect(p.locator("h1 .badge")).toHaveText("协商中")
+  }
+  await calculate()
+  await open(p, "登记预测回执", { evidence: "Supplier revised" })
+  await field(dialog(p), "side").selectOption("seller")
+  await field(dialog(p), "decision").selectOption("counter")
+  await dialog(p)
+    .getByRole("button", { name: /增加|添加|新增/ })
+    .click()
+  await field(dialog(p), "items-0-due").selectOption(day(7))
+  await fill(dialog(p), { "items-0-amount": "40" })
+  await save(p)
+  await expect(p.locator("h1 .badge")).toHaveText("有分歧")
+  await calculate(true)
+  await expect(p.locator(".work-block").filter({ hasText: "计划版本与回执" })).toContainText(
+    "Supplier revised",
+  )
+  await fit(p)
+})

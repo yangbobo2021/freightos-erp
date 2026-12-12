@@ -131,7 +131,10 @@ class Field:
                 max_value=Decimal(str(self.hi)) if self.hi is not None else None,
             )
         elif self.kind == "date":
-            field = s.DateField()
+            value = s.DateField().run_validation(raw)
+            if not 1900 <= value.year <= 9998:
+                raise ValidationError("日期超出范围。")
+            return value
         elif self.kind == "instant":
             try:
                 instant = parse_datetime(raw) if isinstance(raw, str) else None

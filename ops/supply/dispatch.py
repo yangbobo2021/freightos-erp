@@ -23,6 +23,7 @@ from ..boards.freight import ensure, lane, qty
 from ..models import CargoLine, Role, Stage
 from ..movement import REVIEWED
 from ..records import ensure_open
+from .attention import changed_order
 from .catalog import check_units
 from .models import Dispatch
 from .planning import freight
@@ -83,6 +84,8 @@ def verify_handover(line, actual, at):
 def update_orders(req, batch):
     for order in orders(batch):
         refresh(order)
+        if batch.state == "delivered":
+            changed_order(req, order)
         record_event(req, order, "dispatch_status", batch=batch.number, progress=batch.state)
 
 

@@ -171,3 +171,90 @@ class Allocation(Record):
                 name="loaded_within_requested",
             ),
         ]
+
+
+class SupplyPlan(Numbered):
+    product = m.ForeignKey(Product, on_delete=P, related_name="programs")
+    seller = m.ForeignKey(Customer, on_delete=P, related_name="programs")
+    channel = m.CharField(max_length=60)
+    origin = m.CharField(max_length=5)
+    destination = m.CharField(max_length=5)
+    horizon = m.PositiveSmallIntegerField()
+    lead = m.PositiveSmallIntegerField()
+    minimum = units()
+    maximum = units()
+    capacity = units()
+    state = m.CharField(max_length=16, default="collect")
+    revision = m.PositiveIntegerField(default=0)
+    terms = m.CharField(max_length=300)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["product", "channel"],
+                condition=~m.Q(state="closed"),
+                name="single_supply_channel",
+            ),
+            m.CheckConstraint(
+                condition=m.Q(maximum__gt=m.F("minimum")), name="supply_limits_ordered"
+            ),
+        ]
+        indexes = [m.Index(fields=["workspace", "state", "channel"])]
+
+
+class SalesObservation(Record):
+    plan = m.ForeignKey(SupplyPlan, on_delete=P, related_name="signals")
+    end = m.DateField()
+    sold = units()
+    source = m.CharField(max_length=160)
+    actor = m.ForeignKey(Membership, on_delete=P)
+    current = m.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(
+                fields=["plan", "end"], condition=m.Q(current=True), name="sales_week_unique"
+            )
+        ]
+
+
+class InventoryReading(Record):
+    plan = m.ForeignKey(SupplyPlan, on_delete=P, related_name="readings")
+    day = m.DateField()
+    stock = units()
+    external = units()
+    held = units()
+    source = m.CharField(max_length=300)
+    actor = m.ForeignKey(Membership, on_delete=P)
+
+    class Meta:
+        indexes = [m.Index(fields=["plan", "-day", "-id"])]
+
+
+class Forecast(Record):
+    plan = m.ForeignKey(SupplyPlan, on_delete=P, related_name="forecasts")
+    seq = m.PositiveIntegerField()
+    state = m.CharField(max_length=16, default="proposed")
+    by = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    reason = m.CharField(max_length=300)
+    digest = m.CharField(max_length=64)
+    basis = m.JSONField()
+    periods = m.JSONField()
+    channel_ack = m.JSONField(default=dict)
+    seller_ack = m.JSONField(default=dict)
+    approval = m.JSONField(default=dict)
+    signed = m.ForeignKey(Membership, on_delete=P, null=True, related_name="+")
+
+    class Meta:
+        constraints = [m.UniqueConstraint(fields=["plan", "seq"], name="one_forecast_revision")]
+
+
+class ForecastRelease(Record):
+    forecast = m.ForeignKey(Forecast, on_delete=P, related_name="releases")
+    order = m.OneToOneField(TradeOrder, on_delete=P, related_name="release")
+    due = m.DateField()
+    quantity = units()
+
+    class Meta:
+        constraints = [m.UniqueConstraint(fields=["forecast", "due"], name="single_period_release")]

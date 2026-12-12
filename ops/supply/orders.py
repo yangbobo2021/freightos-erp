@@ -31,6 +31,7 @@ from ..boards.forms import (
 )
 from ..boards.freight import INCOTERMS, PARTIES, currency, ensure, lane, qty
 from ..boards.freight import amount_text as amount
+from .attention import changed_order
 from .catalog import PRODUCTS, WRITERS, check_units
 from .models import Production, TradeOrder
 from .service import (
@@ -507,3 +508,4 @@ class OrderBoard(Board):
         for pending in r.revisions.filter(state="pending"):
             revise(pending, state="withdrawn")
         revise(r, state="cancelled", closed=d["evidence"])
+        changed_order(self.req, r)

@@ -89,12 +89,41 @@ F130,ops/tests/test_pricing.py::PricingTests.test_approval_snapshot_duplicate_re
 F135,ops/tests/test_handling.py::GroundTests.test_credentials_for_shipper_carrier_and_acceptance
 F161,ops/tests/test_supply.py::SupplyTests.test_qualify_products_order_changes_and_two_responses
 F161,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment
+F162,ops/tests/test_replenishment.py::ReplenishmentTests.test_counter_offer_recompute_independent_signoff_and_atomic_orders
+F162,web/tests/supply.spec.ts::compare a supply counteroffer and re-open negotiations from the suggested week
+F163,ops/tests/test_replenishment.py::ReplenishmentTests.test_confirmed_sales_reduce_atp_purchase_covers_usage_and_stale_input_blocks
+F163,ops/tests/test_replenishment.py::ReplenishmentTests.test_counter_offer_recompute_independent_signoff_and_atomic_orders
+F164,ops/tests/test_replenishment.py::ReplenishmentTests.test_confirmed_sales_reduce_atp_purchase_covers_usage_and_stale_input_blocks
+F164,ops/tests/test_replenishment.py::ReplenishmentTests.test_only_one_channel_pool_and_full_history_for_missing_weeks
 F164,ops/tests/test_supply.py::SupplyTests.test_channel_sale_and_incremental_factory_handovers
+F165,ops/tests/test_replenishment.py::ReplenishmentTests.test_counter_offer_recompute_independent_signoff_and_atomic_orders
+F165,ops/tests/test_replenishment.py::ReplenishmentTests.test_only_one_channel_pool_and_full_history_for_missing_weeks
+F165,web/tests/supply.spec.ts::compare a supply counteroffer and re-open negotiations from the suggested week
+F166,ops/tests/test_replenishment.py::ReplenishmentTests.test_confirmed_sales_reduce_atp_purchase_covers_usage_and_stale_input_blocks
+F166,ops/tests/test_replenishment.py::ReplenishmentTests.test_only_one_channel_pool_and_full_history_for_missing_weeks
+F167,ops/tests/test_replenishment.py::ReplenishmentTests.test_only_one_channel_pool_and_full_history_for_missing_weeks
+F168,ops/tests/test_replenishment.py::ReplenishmentTests.test_confirmed_sales_reduce_atp_purchase_covers_usage_and_stale_input_blocks
+F168,ops/tests/test_replenishment.py::ReplenishmentTests.test_counter_offer_recompute_independent_signoff_and_atomic_orders
+F168,web/tests/supply.spec.ts::compare a supply counteroffer and re-open negotiations from the suggested week
+F169,ops/tests/test_replenishment.py::ReplenishmentTests.test_confirmed_sales_reduce_atp_purchase_covers_usage_and_stale_input_blocks
+F169,ops/tests/test_replenishment.py::ReplenishmentTests.test_lead_time_limits_expired_readings_and_zero_sales
+F169,ops/tests/test_replenishment.py::ReplenishmentTests.test_only_one_channel_pool_and_full_history_for_missing_weeks
+F170,ops/tests/test_replenishment.py::ReplenishmentTests.test_counter_offer_recompute_independent_signoff_and_atomic_orders
+F170,web/tests/supply.spec.ts::compare a supply counteroffer and re-open negotiations from the suggested week
 F171,ops/tests/test_supply.py::SupplyTests.test_backfilled_loads_reconcile_every_handover_and_new_deadline
 F171,ops/tests/test_supply.py::SupplyTests.test_channel_sale_and_incremental_factory_handovers
 F171,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment
 F172,ops/tests/test_supply.py::SupplyTests.test_backfilled_loads_reconcile_every_handover_and_new_deadline
 F172,ops/tests/test_supply.py::SupplyTests.test_qualify_products_order_changes_and_two_responses
+F173,ops/tests/test_replenishment.py::ReplenishmentTests.test_counter_offer_recompute_independent_signoff_and_atomic_orders
+F173,ops/tests/test_replenishment.py::ReplenishmentTests.test_only_one_channel_pool_and_full_history_for_missing_weeks
+F173,web/tests/supply.spec.ts::compare a supply counteroffer and re-open negotiations from the suggested week
+F174,ops/tests/test_replenishment.py::ReplenishmentTests.test_confirmed_sales_reduce_atp_purchase_covers_usage_and_stale_input_blocks
+F174,ops/tests/test_replenishment.py::ReplenishmentTests.test_counter_offer_recompute_independent_signoff_and_atomic_orders
+F174,ops/tests/test_replenishment.py::ReplenishmentTests.test_lead_time_limits_expired_readings_and_zero_sales
+F174,web/tests/supply.spec.ts::compare a supply counteroffer and re-open negotiations from the suggested week
+F175,ops/tests/test_replenishment.py::ReplenishmentTests.test_counter_offer_recompute_independent_signoff_and_atomic_orders
+F175,ops/tests/test_replenishment.py::ReplenishmentTests.test_lead_time_limits_expired_readings_and_zero_sales
 F176,ops/tests/test_supply.py::SupplyTests.test_actual_shortfall_and_delivery_gate
 F204,web/tests/export.spec.ts::admit a read-only colleague and deactivate their membership
 K001,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes

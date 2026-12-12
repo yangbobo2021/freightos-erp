@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from ..access import record_event, revise
 from ..boards.freight import ensure, priced
+from .attention import changed_order
 from .catalog import check_units
 from .models import Dispatch, OrderLine, OrderRevision
 
@@ -122,6 +123,7 @@ def proposal(req, order, values, reason):
     record_event(
         req, revision, "propose", order.number, seq=seq, ready=revision.ready, due=revision.due
     )
+    changed_order(req, order, revision.items)
     return revision
 
 

@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 from ..access import Scoped
 from ..air import files, flights, handling, incidents, stock, units  # noqa: F401
 from ..models import Role
-from ..supply import catalog, dispatch, planning  # noqa: F401
+from ..supply import catalog, dispatch, planning, programs  # noqa: F401
 from .base import BOARDS, resolve
 from .forms import pair
 
