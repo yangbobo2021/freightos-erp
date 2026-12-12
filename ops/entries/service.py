@@ -161,7 +161,10 @@ def review(board, e, d):
 
 
 def recall(board, e, reason, cancel=False):
+    from ..borders.policy import RETIRED
+
     ensure_open(e.shipment)
+    ensure(not e.filings.exclude(state__in=RETIRED).exists(), "请先处理本版的申报交接。")
     if cancel:
         impact.finish(board.req, e, reason)
         ensure(not e.authority_ref, "已有外部受理号，请按原渠道核对撤单结果。")

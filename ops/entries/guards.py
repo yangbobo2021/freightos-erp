@@ -47,6 +47,9 @@ def guard(job, flow=None, at=None):
         for x in snapshot["cargo"]:
             ensure(x["pk"] not in terms, "申报出现重复货项。")
             terms[x["pk"]] = x
+    from ..borders.policy import require_coverage
+
+    require_coverage(job, scopes, flow, at)
     if not scopes:
         return
     lines = {x.pk: x for x in job.cargo_lines.filter(void_reason="")}

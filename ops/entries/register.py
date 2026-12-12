@@ -557,4 +557,7 @@ class Preparation(CustomsBoard):
 
 @register
 class Declarations(Preparation):
-    pass
+    def more(self, e):
+        from ..borders.filings import related
+
+        return related(e)

@@ -162,12 +162,15 @@ F049,ops/tests/test_sea_bills.py::BillTests.test_preflight_requires_correlated_h
 F049,"web/tests/ocean.spec.ts::process an FCL loading list, verified mass, carrier and terminal receipts"
 F049,"web/tests/packets.spec.ts::suggest reviewed trade files, obtain a second review and download a reconciled batch"
 F050,ops/tests/test_packets.py::DossierTests.test_special_air_import_checks_expiration_and_stale_sources
+F052,ops/tests/test_borders.py::MarketTests.test_all_markets_support_both_direction_proposals_and_valid_forms
+F052,ops/tests/test_borders.py::MarketTests.test_edition_review_and_non_bypass_when_no_entry
 F052,ops/tests/test_entries.py::DeclarationTests.test_export_is_separate_from_import_and_requires_current_evidence
 F052,ops/tests/test_entries.py::DeclarationTests.test_invoice_match_extracts_rows_freezes_approval_and_export
 F052,ops/tests/test_entries.py::DeclarationTests.test_invoice_split_balances_and_replacement_preserves_prior_evidence
 F052,ops/tests/test_entries.py::DeclarationTests.test_partial_claims_conflicts_and_lot_ties
 F052,ops/tests/test_entries.py::DeclarationTests.test_preferential_certificate_scope_and_revocation_reopen_evidence
 F052,"web/tests/entries.spec.ts::prepare, reconcile, return and approve a versioned customs invoice"
+F053,ops/tests/test_borders.py::FilingTests.test_approved_fields_tied_to_frozen_goods_and_open_tasks
 F055,ops/tests/test_air.py::AirTests.test_master_reconciliation_and_protected_originals
 F055,ops/tests/test_ports.py::PortTests.test_cross_role_job_advancement_follows_actual_port_authority
 F055,ops/tests/test_ports.py::PortTests.test_identifiers_and_manifest_staleness_require_new_approval
