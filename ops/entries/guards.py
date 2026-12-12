@@ -55,6 +55,9 @@ def released(e, at=None):
 
 
 def guard(job, flow=None, at=None):
+    from ..lowvalue.service import guard as parcel_gate
+
+    parcel_gate(job, flow, at)
     q = live(job)
     if flow:
         q = q.filter(flow=flow)
@@ -86,6 +89,9 @@ def guard(job, flow=None, at=None):
 
 def guard_step(job, target, day):
     if target == Stage.CANCELLED:
+        from ..lowvalue.service import guard as parcel_gate
+
+        parcel_gate(job, cancel=True)
         ensure(not live(job).exists(), "请先核实并结束申报。")
     elif target == Stage.CLEARED:
         guard(job, "import" if job.direction == Direction.IMPORT else "export", day)

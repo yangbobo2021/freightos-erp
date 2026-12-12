@@ -188,6 +188,10 @@ F053,ops/tests/test_borders.py::FilingTests.test_approved_fields_tied_to_frozen_
 F053,ops/tests/test_receipts.py::ReceiptTests.test_broker_ack_hold_and_distinct_release_and_clearance
 F053,ops/tests/test_receipts.py::ReceiptTests.test_packet_constrains_recipient_data_and_revalidates_files
 F053,"web/tests/borders.spec.ts::localize an air import, hand off the frozen package and separate two release outcomes"
+F054,ops/tests/test_lowvalue.py::LowValueTests.test_five_thousand_parcels_whole_file_rollback
+F054,ops/tests/test_lowvalue.py::LowValueTests.test_mixed_currency_grouping_controls_and_rounding
+F054,ops/tests/test_lowvalue.py::LowValueTests.test_priority_uses_verified_local_evidence_and_is_internal
+F054,web/tests/lowvalue.spec.ts::split an ecommerce file and route an exception from a parcel
 F055,ops/tests/test_advance.py::OceanReportTests.test_ocean_reporting_contact_and_consignment_changes
 F055,ops/tests/test_advance.py::ReportsTest.test_air_match_assignment_correction_and_version
 F055,ops/tests/test_advance.py::ReportsTest.test_air_multi_filing_scope_event_history_and_correction
@@ -336,6 +340,12 @@ F220,ops/tests/test_liner.py::LinerTests.test_linked_forwarding_confirmation_and
 F220,ops/tests/test_liner.py::LinerTests.test_rotation_copy_uses_local_day_and_assigns_a_new_identity
 F220,ops/tests/test_ports.py::PortTests.test_actual_sequence_service_negotiation_and_interruption
 F220,"web/tests/principal.spec.ts::reconcile funds, agency fees and partial principal payments through two desks"
+F222,ops/tests/test_lowvalue.py::LowValueTests.test_atomic_mixed_receipts_hold_and_recheck
+F222,ops/tests/test_lowvalue.py::LowValueTests.test_five_thousand_parcels_whole_file_rollback
+F222,ops/tests/test_lowvalue.py::LowValueTests.test_mixed_currency_grouping_controls_and_rounding
+F222,ops/tests/test_lowvalue.py::LowValueTests.test_priority_uses_verified_local_evidence_and_is_internal
+F222,ops/tests/test_lowvalue.py::LowValueTests.test_program_terms_and_full_only
+F222,web/tests/lowvalue.spec.ts::split an ecommerce file and route an exception from a parcel
 F224,ops/tests/test_duty.py::DutyTests.test_cascading_duty_excise_recovery_and_landed_cost
 F224,ops/tests/test_duty.py::DutyTests.test_multi_line_remainder_preserved_and_specific_max_ceiling
 F224,ops/tests/test_notices.py::AssessmentTests.test_original_conflict_direct_customer_payment_and_actual_landed

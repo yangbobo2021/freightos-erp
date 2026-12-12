@@ -27,6 +27,7 @@ from ..hubs import plans as hub_plans  # noqa: F401
 from ..hubs import services as hub_services  # noqa: F401
 from ..liner import bookings as carrier_bookings  # noqa: F401
 from ..liner import calls  # noqa: F401
+from ..lowvalue import boards as parcel_clearance  # noqa: F401
 from ..models import Role
 from ..sea import bookings as ocean_bookings  # noqa: F401
 from ..supply import catalog, dispatch, planning, programs  # noqa: F401

@@ -22,6 +22,7 @@ class OpsConfig(AppConfig):
         from .excise import models as excise_models  # noqa: F401
         from .hubs import models as hub_models  # noqa: F401
         from .liner import models as liner_models  # noqa: F401
+        from .lowvalue import models as lowvalue_models  # noqa: F401
         from .sea import models as sea_models  # noqa: F401
         from .supply import models as supply_models  # noqa: F401
         from .tariff import models as tariff_models  # noqa: F401
