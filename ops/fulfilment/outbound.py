@@ -155,13 +155,13 @@ class Outbound(PlanActions):
             state(r.state, self.states),
         ]
 
-    def return_fields(self, r):
+    def request_return_fields(self, r):
         return rma.request_fields(r)
 
     @command(
         "return",
         "申请退换|Request return",
-        "return_fields",
+        "request_return_fields",
         roles=rma.REQUEST,
         when=lambda r: r.state in ("sent", "delivered"),
     )
