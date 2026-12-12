@@ -5,6 +5,7 @@ from rest_framework.routers import SimpleRouter
 from .airports import Airports
 from .assistant import Assistant
 from .commercial import Customers, Quotes, Rates
+from .decisions.views import Briefs, ReadInstruction, Studio
 from .documents import Documents, Inbound
 from .finance import Charges
 from .freight import Cargo, Legs
@@ -17,6 +18,7 @@ from .transport import Consols, Containers, Shipments
 from .workflow import Rules, Tasks
 
 router = SimpleRouter()
+router.register("briefs", Briefs)
 router.register("shipments", Shipments)
 router.register("cargo", Cargo)
 router.register("legs", Legs)
@@ -34,6 +36,8 @@ router.register("documents", Documents)
 router.register("inbox", Inbound)
 router.register("audit", History)
 urlpatterns = router.urls + [
+    path("studio/", Studio.as_view()),
+    path("studio/read/", ReadInstruction.as_view()),
     path("airports/", Airports.as_view()),
     path("offices/", Offices.as_view()),
     path("geography/", Geography.as_view()),

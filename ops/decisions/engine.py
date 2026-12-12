@@ -1,0 +1,276 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+"""A bounded decision engine. Alternatives carry evidence, effects and non-negotiable gates."""
+
+import hashlib
+import json
+from datetime import date, timedelta
+from decimal import Decimal
+
+from django.utils import timezone
+from rest_framework.exceptions import ValidationError
+from rest_framework.renderers import JSONRenderer
+
+from ..access import DESK, SALES, STAFF, require
+from ..assistant import job_answer, job_context, notice_facts, workspace_job
+from ..models import Quote, Rate, Shipment, Stage, Task
+from ..movement import LANE_FIELDS, TARIFF_FIELDS, UNITS, Basis, next_step
+from ..pricing import breakdown
+from .intake import extract_intake, resolve_subject, source_digest
+from .scoring import rank, reliability
+
+ENGINE = "portfold/decision-1"
+
+
+def native(data):
+    return json.loads(JSONRenderer().render(data))
+
+
+def digest(data):
+    return hashlib.sha256(
+        json.dumps(native(data), sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+
+
+def candidate_values(rate, facts, customer):
+    return {
+        **{key: getattr(rate, key) for key in (*TARIFF_FIELDS, "sell", "valid_until")},
+        "quantity": int(facts["quantity"]),
+        "goods": facts["goods"],
+        "weight": Decimal(facts["weight"]) if facts.get("weight") else None,
+        "volume": Decimal(facts["volume"]) if facts.get("volume") else None,
+        "ready_on": date.fromisoformat(facts["ready_on"]) if facts.get("ready_on") else None,
+        "customer_id": customer["id"],
+    }
+
+
+def compare(workspace, report):
+    fields = report["facts"]
+    today = timezone.localdate()
+    start = max(today, date.fromisoformat(fields["ready_on"])) if fields.get("ready_on") else today
+    report["start"] = start
+    if start.year >= 9999:
+        raise ValidationError("请核对出运日期。")
+    if (
+        fields["origin"] == fields["destination"]
+        or fields["equipment"] not in UNITS[fields["mode"]]
+    ):
+        report["block"] = "lane"
+        return
+    rates = list(
+        Rate.objects.filter(
+            workspace=workspace,
+            active=True,
+            valid_from__lte=today,
+            valid_until__gte=start,
+            buy__gt=0,
+            sell__gt=0,
+            **{k: fields[k] for k in (*LANE_FIELDS, "equipment", "category")},
+        ).order_by("id")[:501]
+    )
+    if len(rates) > 500:
+        report["block"] = "narrow"
+        return
+    if not rates:
+        report["block"] = "rates"
+        return
+    performance = reliability(workspace, fields, {r.carrier for r in rates})
+    missing = set()
+    proposals = []
+    for rate in rates:
+        if rate.basis in (Basis.KG, Basis.CHARGEABLE, Basis.WM) and not Decimal(
+            fields.get("weight") or "0"
+        ):
+            missing.add("weight")
+        if rate.basis in (Basis.CBM, Basis.CHARGEABLE, Basis.WM) and not fields.get("volume"):
+            missing.add("volume")
+        try:
+            prices = breakdown(Quote(**candidate_values(rate, fields, report["customer"])))[0]
+        except ValidationError:
+            continue
+        if not Decimal(prices["buy"]) or not Decimal(prices["sell"]):
+            continue
+        arrival = start + timedelta(days=rate.transit_days)
+        eligible = not report["deadline"] or arrival.isoformat() <= report["deadline"]
+        proposals.append(
+            {
+                "key": "price-" + str(rate.pk),
+                "rate_id": rate.pk,
+                "number": rate.number,
+                "version": rate.version,
+                "carrier": rate.carrier,
+                "basis": rate.basis,
+                "increment": str(rate.increment),
+                "divisor": rate.divisor,
+                "unit_buy": str(rate.buy),
+                "unit_sell": str(rate.sell),
+                "valid_until": rate.valid_until,
+                "minimum_buy": str(rate.minimum_buy),
+                "minimum_sell": str(rate.minimum_sell),
+                **prices,
+                "margin": format(Decimal(prices["sell"]) - Decimal(prices["buy"]), ".2f"),
+                "arrival": arrival,
+                "days": rate.transit_days,
+                "performance": performance[rate.carrier],
+                "eligible": eligible,
+                "recommended": False,
+            }
+        )
+    report["unrated"] = len(rates) - len(proposals)
+    report["offers"] = rank(proposals, report["objective"]["strategy"])
+    report["alternatives_missing"] = sorted(missing)
+    if not proposals:
+        report["missing"] += sorted(missing)
+        report["block"] = "missing" if missing else "rates"
+    elif not any(r["eligible"] for r in proposals):
+        report["block"] = "deadline"
+
+
+def inquiry_plan(request, inputs, item, actor, priced):
+    require(request, DESK)
+    data = extract_intake(request, inputs, item, actor)
+    data.update(offers=[], actions=[], block="", unrated=0)
+    if data["conflicts"]:
+        data["block"] = "conflict"
+    elif item and item.quotes.exclude(state="void").exists():
+        data["block"] = "existing"
+    elif data["missing"]:
+        data["block"] = "missing"
+    elif not priced:
+        data["block"] = "desk"
+    else:
+        compare(request.workspace, data)
+    if data["offers"]:
+        data["actions"] = [
+            {
+                "key": o["key"],
+                "type": "quote",
+                "reference": o["number"],
+                "recommended": o["recommended"],
+            }
+            for o in data["offers"]
+            if o["eligible"]
+        ]
+    source = (
+        "brief-"
+        + digest([item.source_hash if item else source_digest(inputs["text"]), "collect"])[:36]
+    )
+    if data["block"] and data["block"] not in ("existing", "conflict"):
+        current = Task.objects.filter(
+            workspace=request.workspace, source=source, completed_at=None
+        ).first()
+        if current:
+            data["task"] = {"id": current.pk, "number": current.number}
+        else:
+            data["actions"] = [
+                {
+                    "key": "collect",
+                    "type": "collect",
+                    "source": source,
+                    "due_on": timezone.localdate(),
+                    "recommended": True,
+                }
+            ]
+    facts = data["facts"]
+    lane = (facts.get("origin") or "—") + " → " + (facts.get("destination") or "—")
+    title = (
+        (
+            (data["customer"] or {}).get("name")
+            or (item.subject if item else inputs["text"].splitlines()[0][:70])
+        )
+        + " · "
+        + lane
+    )
+    return title[:240], data
+
+
+def job_plan(request, inputs, item, priced):
+    require(request, STAFF)
+    job = workspace_job(request.workspace, pk=item.pk)
+    info = job_context(job, request)
+    actions = []
+    if job.stage not in (Stage.CLOSED, Stage.CANCELLED):
+        for candidate in info["followups"]:
+            if candidate["tab"] == "charges" and not priced:
+                continue
+            actions.append({**candidate, "type": "followup", "recommended": False})
+    available = next((row for row in actions if not row["task"]), None)
+    if available:
+        available["recommended"] = True
+    risk = None
+    if job.consol_id:
+        risk = reliability(request.workspace, info, {job.consol.carrier})[job.consol.carrier]
+    if not priced:
+        info["totals"] = {}
+    if job.owner and not job.owner.active:
+        owner = None
+    else:
+        owner = job.owner_id
+    return job.number + " · " + job.customer_name, {
+        "facts": {
+            k: info[k]
+            for k in (
+                "mode",
+                "direction",
+                "origin",
+                "destination",
+                "category",
+                "equipment",
+                "quantity",
+                "goods",
+                "weight",
+                "volume",
+                "stage",
+                "hbl",
+                "packages",
+            )
+        },
+        "source": {
+            "id": job.pk,
+            "number": job.number,
+            "version": job.version,
+            "owner": owner,
+            "consol_version": job.consol.version if job.consol_id else None,
+        },
+        "customer": {"id": job.customer_id, "name": job.customer_name},
+        "performance": risk,
+        "actions": actions,
+        "next": next_step(job),
+        "discrepancies": info["discrepancies"],
+        "summary": job_answer(info, "", inputs["lang"] == "en"),
+        "draft": job_answer(notice_facts(info), "draft", inputs["lang"] == "en"),
+        "open_tasks": info["tasks"],
+        "scheduled": notice_facts(info).get("sailing"),
+        "block": "" if available else "clear",
+        "versions": [[d.pk, d.version] for d in job.documents.all()],
+    }
+
+
+def build(request, inputs, actor, priced=None):
+    item = resolve_subject(request, inputs)
+    if isinstance(item, Shipment):
+        kind = "job"
+        if priced is None:
+            priced = request.commercial
+        title, data = job_plan(request, inputs, item, priced)
+    else:
+        kind = "quote"
+        if priced is None:
+            priced = request.member.role in SALES
+        title, data = inquiry_plan(request, inputs, item, actor, priced)
+    data.update(day=timezone.localdate(), engine=ENGINE)
+    data = native(data)
+    signature = digest(
+        [request.workspace.pk, request.workspace.version, inputs, kind, priced, title, data]
+    )
+    return {
+        "kind": kind,
+        "title": title[:240],
+        "priced": priced,
+        "customer_id": (data["customer"] or {}).get("id"),
+        "enquiry": item if kind == "quote" else None,
+        "shipment": item if kind == "job" else None,
+        "instruction": inputs["text"],
+        "inputs": inputs,
+        "brief": data,
+        "signature": signature,
+    }

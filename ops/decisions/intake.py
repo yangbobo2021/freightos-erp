@@ -1,0 +1,215 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+"""Normalize supported objectives and keep field evidence separate from a model's proposal."""
+
+import hashlib
+import re
+from datetime import date
+
+from django.db.models import CharField, F, Q, Value
+from rest_framework import serializers
+from rest_framework.exceptions import ValidationError
+
+from ..access import scoped
+from ..airports import airport_code
+from ..documents import conflicts
+from ..extraction import MAIL_KEYS, extract, normalize_fields
+from ..models import Audit, Customer, Enquiry, Shipment
+from ..recall import recommend
+from .scoring import POLICIES, identify
+
+NUMBER = re.compile(r"(?<![A-Z0-9])([SE]\d{7,20})(?![A-Z0-9])", re.I)
+EMAIL = re.compile(r"(?<![\w.])([A-Za-z0-9_+.-]{1,64}@[A-Za-z0-9.-]+\.[A-Za-z]{2,})(?![a-zA-Z])")
+DUE = re.compile(
+    r"(?:最迟|不晚于|到达期限|最晚|交付日|arriv(?:e|al) by|deliver(?:y)? by|due|deadline)\s*[:：]?\s*(20\d\d-\d{2}-\d{2})",
+    re.I,
+)
+REQUIRED = (
+    "mode",
+    "direction",
+    "origin",
+    "destination",
+    "category",
+    "equipment",
+    "quantity",
+    "goods",
+)
+
+
+def validate_payload(payload):
+    class Prompt(serializers.Serializer):
+        text = serializers.CharField(max_length=12000, allow_blank=True, default="")
+        source = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
+        shipment = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
+        customer = serializers.IntegerField(
+            min_value=1, max_value=2**63 - 1, required=False, allow_null=True
+        )
+        fields = serializers.DictField(
+            child=serializers.CharField(allow_blank=True, max_length=220), default=dict
+        )
+        strategy = serializers.ChoiceField(choices=POLICIES, allow_blank=True, default="")
+        deadline = serializers.DateField(allow_null=True, required=False)
+        reading = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
+        lang = serializers.ChoiceField(choices=("zh", "en"), default="zh")
+
+    form = Prompt(data=payload)
+    form.is_valid(raise_exception=True)
+    values = dict(form.data)
+    # A missing key permits inference. Explicit null clears a proposed value.
+    for key in ("source", "shipment", "deadline", "reading", "customer"):
+        if key not in payload:
+            values.pop(key, None)
+    if not (values["text"] or values.get("source") or values.get("shipment")):
+        raise ValidationError("请粘贴委托、选择来件或单票。")
+    if values.get("shipment") and values.get("source"):
+        raise ValidationError("请将来件和独立单票分开处理。")
+    if set(values["fields"]) - set(MAIL_KEYS):
+        raise ValidationError("存在不支持的委托字段。")
+    return values
+
+
+def resolve_subject(request, inputs):
+    if inputs.get("source"):
+        return scoped(request, Enquiry, inputs["source"])
+    if inputs.get("shipment"):
+        return scoped(request, Shipment, inputs["shipment"])
+    codes = set(NUMBER.findall(inputs["text"].upper()))
+    if len(codes) > 1:
+        raise ValidationError("请一次核实一个业务编号。")
+    if codes:
+        code = codes.pop()
+        cls = Shipment if code.startswith("S") else Enquiry
+        item = cls.objects.filter(workspace=request.workspace, number=code).first()
+        if not item:
+            raise ValidationError("本公司未找到所指业务记录。")
+        return item
+    return Enquiry.objects.filter(
+        workspace=request.workspace, source_hash=source_digest(inputs["text"])
+    ).first()
+
+
+def source_digest(text):
+    return hashlib.sha256(("workbench\n" + text.strip()).encode()).hexdigest()
+
+
+def customer_link(request, inputs, subject, text):
+    firm = None
+    method = ""
+    if subject and subject.customer_id:
+        if "customer" in inputs and inputs["customer"] != subject.customer_id:
+            raise ValidationError("客户与委托记录不一致，请先核对来件。")
+        firm = subject.customer
+        method = "source"
+    elif "customer" in inputs:
+        if inputs["customer"]:
+            firm = scoped(request, Customer, inputs["customer"])
+        method = "user"
+    else:
+        emails = [subject.sender] if subject and subject.sender else EMAIL.findall(text)[:5]
+        query = Q(text__icontains=F("name"))
+        for email in emails:
+            query |= Q(email__iexact=email)
+        options = list(
+            Customer.objects.filter(workspace=request.workspace, active=True)
+            .annotate(text=Value(text, output_field=CharField()))
+            .filter(query)
+            .order_by("id")[:2]
+        )
+        if len(options) == 1:
+            firm = options[0]
+            method = "match"
+    if firm and not firm.active:
+        raise ValidationError("所选客户已停用。")
+    return firm, method
+
+
+def source_text(inputs, subject):
+    return (subject.subject + "\n" + subject.body) if subject else inputs["text"]
+
+
+def extract_intake(request, inputs, subject, actor):
+    if subject and subject.state in ("won", "archived"):
+        raise ValidationError("来件已转单或已归档。")
+    text = source_text(inputs, subject)
+    facts = dict(subject.fields) if subject else extract(text, MAIL_KEYS)
+    origins = {k: "source" if subject else "text" for k in facts}
+    firm, method = customer_link(request, inputs, subject, text)
+    proposals = {}
+    provider = None
+    if inputs.get("reading"):
+        reading = scoped(request, Audit, inputs["reading"])
+        if (
+            reading.user_id != actor.user_id
+            or reading.action != "brief_extract"
+            or reading.changes.get("input") != source_digest(text)
+        ):
+            raise ValidationError("识别结果与当前原文或操作人不符。")
+        provider = reading.changes["model"]
+        proposals = reading.changes["fields"]
+        for key, value in proposals.items():
+            if not facts.get(key):
+                origins[key] = "model"
+                facts[key] = value
+    memory = recommend(subject) if subject else None
+    if memory and firm and memory["customer"]["id"] == firm.pk:
+        for key, detail in memory["suggestions"].items():
+            if not facts.get(key):
+                origins[key] = "memory"
+                facts[key] = detail["value"]
+    else:
+        memory = None
+    raw = {**facts, **inputs["fields"]}
+    if raw.get("mode") == "air":
+        for key in ("origin", "destination"):
+            if raw.get(key):
+                raw[key] = airport_code(raw[key].upper())
+    corrected = normalize_fields(raw, MAIL_KEYS)
+    changes = {}
+    for key in inputs["fields"]:
+        if corrected.get(key) != facts.get(key):
+            changes[key] = [facts.get(key), corrected.get(key)]
+            origins[key] = "user"
+    unresolved = conflicts(subject) if subject and not subject.reviewed_by_id else []
+    missing = [k for k in REQUIRED if not corrected.get(k)]
+    if not firm:
+        missing.append("customer")
+    due = inputs.get("deadline")
+    if "deadline" not in inputs:
+        dates = set(DUE.findall(text + "\n" + inputs["text"]))
+        if len(dates) == 1:
+            try:
+                due = date.fromisoformat(dates.pop()).isoformat()
+            except ValueError:
+                due = None
+    target = identify(inputs["text"] or text, inputs.get("strategy"), firm, corrected)
+    return {
+        "facts": corrected,
+        "sources": origins,
+        "changes": changes,
+        "reading": provider,
+        "hints": proposals,
+        "memory": memory,
+        "customer": {
+            "id": firm.pk,
+            "number": firm.number,
+            "name": firm.name,
+            "version": firm.version,
+            "method": method,
+        }
+        if firm
+        else None,
+        "source": {
+            "id": subject.pk,
+            "number": subject.number,
+            "version": subject.version,
+            "state": subject.state,
+            "subject": subject.subject,
+            "sender": subject.sender,
+            "excerpt": subject.body[:800],
+        }
+        if subject
+        else None,
+        "missing": missing,
+        "conflicts": unresolved,
+        "objective": target,
+        "deadline": due,
+    }

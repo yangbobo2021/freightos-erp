@@ -1,0 +1,237 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+"""Company-scoped decision, review, re-planning and feedback endpoints."""
+
+from django.conf import settings
+from django.db.models import Q
+from django.utils import timezone
+from rest_framework import serializers
+from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.views import APIView
+
+from .. import assistant
+from ..access import DESK, LEADS, STAFF, Scoped, record_event, require, revise
+from ..extraction import MAIL_KEYS
+from ..insights import alerts
+from ..models import Brief, Enquiry, Role, Shipment
+from ..records import ReadRecords, text_input
+from .actions import execute, propose, withdraw
+from .intake import resolve_subject, source_digest, source_text, validate_payload
+
+
+class BriefSummary(serializers.ModelSerializer):
+    author = serializers.CharField(source="actor.user.username")
+    reviewer = serializers.CharField(source="selected_by.user.username", default="")
+    quote_state = serializers.CharField(source="quote.state", default="")
+    task_complete = serializers.SerializerMethodField()
+    task_number = serializers.CharField(source="task.number", default="")
+    quote_number = serializers.CharField(source="quote.number", default="")
+
+    class Meta:
+        model = Brief
+        exclude = (
+            "workspace",
+            "inputs",
+            "instruction",
+            "signature",
+            "brief",
+            "rationale",
+            "feedback",
+        )
+
+    def get_task_complete(self, obj):
+        return bool(obj.task_id and obj.task.completed_at)
+
+
+class BriefDetail(BriefSummary):
+    replacement_id = serializers.IntegerField(source="replacement.pk", default=None)
+
+    class Meta(BriefSummary.Meta):
+        exclude = ("workspace", "signature")
+
+
+def visible(request):
+    rows = Brief.objects.filter(workspace=request.workspace)
+    if request.member.role not in (*LEADS, Role.AUDITOR):
+        rows = rows.filter(Q(actor=request.member) | Q(selected_by=request.member))
+    if not request.commercial:
+        rows = rows.filter(priced=False)
+    return rows
+
+
+class Briefs(ReadRecords):
+    queryset = Brief.objects.select_related(
+        "actor__user", "quote", "task", "replacement", "selected_by__user", "enquiry", "shipment"
+    )
+    serializer_class = BriefDetail
+    write_roles = STAFF
+    action_roles = {"withdraw": STAFF}
+    search_fields = (
+        "number",
+        "title",
+        "quote__number",
+        "shipment__number",
+        "enquiry__number",
+        "task__number",
+    )
+    filters = {
+        "state": "state",
+        "kind": "kind",
+        "shipment": "shipment_id",
+        "enquiry": "enquiry_id",
+        "customer": "customer_id",
+    }
+
+    def get_queryset(self):
+        return super().get_queryset().filter(pk__in=visible(self.request).values("pk"))
+
+    def get_serializer_class(self):
+        return BriefSummary if self.action == "list" else BriefDetail
+
+    def create(self, request):
+        plan = propose(request)
+        return Response(self.get_serializer(plan).data, status=201)
+
+    @action(detail=True, methods=["post"])
+    def execute(self, request, pk=None):
+        plan = self.get_object()
+        execute(
+            request,
+            plan,
+            text_input(request, "choice", 80),
+            text_input(request, "reason", 600, required=False),
+        )
+        return self.saved(plan)
+
+    @action(detail=True, methods=["post"])
+    def replan(self, request, pk=None):
+        plan = self.get_object()
+        if plan.state != "review":
+            raise ValidationError("只能修订待确认方案。")
+        new = propose(request, plan)
+        return Response(self.get_serializer(new).data, status=201)
+
+    @action(detail=True, methods=["post"])
+    def decline(self, request, pk=None):
+        plan = self.get_object()
+        if plan.state != "review":
+            raise ValidationError("这条建议已处理。")
+        reason = text_input(request, "reason", 600)
+        revise(
+            plan,
+            state="declined",
+            rationale=reason,
+            selected_by=request.member,
+            selected_at=timezone.now(),
+        )
+        record_event(request, plan, "decline", reason=reason)
+        return self.saved(plan)
+
+    @action(detail=True, methods=["post"])
+    def withdraw(self, request, pk=None):
+        plan = self.get_object()
+        withdraw(request, plan, text_input(request, "reason"))
+        return self.saved(plan)
+
+    @action(detail=True, methods=["post"])
+    def feedback(self, request, pk=None):
+        plan = self.get_object()
+        if plan.state != "done" or plan.outcome:
+            raise ValidationError("仅可对已执行的建议评价一次。")
+        helpful = serializers.ChoiceField(choices=["useful", "change"]).run_validation(
+            request.data.get("outcome")
+        )
+        note = text_input(request, "feedback", 600, required=helpful == "change")
+        revise(
+            plan,
+            outcome=helpful,
+            feedback=note,
+            settled_at=timezone.now(),
+            settled_by=request.member,
+        )
+        record_event(request, plan, "feedback", outcome=helpful, feedback=note)
+        return self.saved(plan)
+
+
+class ReadInstruction(Scoped, APIView):
+    """Explicitly opted-in structured extraction, outside the company mutation lock."""
+
+    readonly_post = True
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "ai"
+
+    def post(self, request):
+        require(request, DESK)
+        if request.data.get("use_model") is not True or not (
+            request.workspace.ai_enabled and settings.OPENAI_API_KEY
+        ):
+            raise PermissionDenied("须启用模型并明确同意本次解析。")
+        inputs = validate_payload(request.data)
+        source = resolve_subject(request, inputs)
+        if isinstance(source, Shipment):
+            raise ValidationError("在单票作业中请直接核实实际证据。")
+        text = source_text(inputs, source)
+        if len(text) > 12000:
+            raise ValidationError("请将本次模型输入控制在 12000 字以内。")
+        result = assistant.model_response(assistant.EXTRACT, {"source": text}, keys=MAIL_KEYS)
+        proof = record_event(
+            request,
+            source or request.workspace,
+            "brief_extract",
+            model=settings.OPENAI_MODEL,
+            input=source_digest(text),
+            fields=result,
+        )
+        return Response({"reading": proof.pk, "provider": settings.OPENAI_MODEL, "fields": result})
+
+
+class Studio(Scoped, APIView):
+    def get(self, request):
+        plans = visible(request)
+        pending = plans.filter(state="review")
+        totals = plans.filter(state="done")
+        activity = {
+            "pending": pending.count(),
+            "done": totals.count(),
+            "useful": totals.filter(outcome="useful").count(),
+            "changed": totals.filter(outcome="change").count(),
+            "withdrawn": plans.filter(state="withdrawn").count(),
+            "declined": plans.filter(state="declined").count(),
+            "revised": plans.filter(state="superseded").count(),
+            "won": totals.filter(quote__state="won").count(),
+            "completed": totals.filter(task__completed_at__isnull=False).count(),
+        }
+        queue = []
+        if request.member.role in STAFF:
+            cases = alerts(request.workspace, timezone.localdate(), request.commercial)
+            for value in cases:
+                if value["kind"] in ("cutoff", "eta", "mismatch"):
+                    queue.append(
+                        {
+                            "type": "shipment",
+                            "id": value["id"],
+                            "number": value["number"],
+                            "label": value["customer"],
+                            "kind": value["kind"],
+                            "due": value.get("due"),
+                        }
+                    )
+                if len(queue) >= 10:
+                    break
+        if request.member.role in DESK:
+            messages = Enquiry.objects.filter(
+                workspace=request.workspace, state__in=["new", "reviewed"]
+            ).order_by("-id")
+            queue += [
+                {
+                    "type": "source",
+                    "id": obj.pk,
+                    "number": obj.number,
+                    "label": obj.subject,
+                    "kind": "mail",
+                }
+                for obj in messages.only("number", "subject")[:10]
+            ]
+        return Response({"activity": activity, "queue": queue})

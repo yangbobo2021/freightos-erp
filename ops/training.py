@@ -124,6 +124,30 @@ def populate(space, user):
         valid_from=day(-7),
         valid_until=day(21),
     )
+    for i, (airline, cost, days) in enumerate(
+        [("Meridian Air", "2.20", 4), ("Lumen Cargo", "2.70", 2), ("Orbit Freight", "3.50", 1)]
+    ):
+        Rate.objects.create(
+            workspace=space,
+            number=number("R", 91 + i),
+            equipment="LOOSE",
+            category="electronics",
+            mode="air",
+            direction="export",
+            origin="CNPVG",
+            destination="DEFRA",
+            carrier=airline,
+            basis="chargeable",
+            increment=Decimal("0.5"),
+            divisor=6000,
+            buy=Decimal(cost),
+            sell=Decimal(cost) + Decimal("0.65"),
+            transit_days=days,
+            currency="USD",
+            valid_from=day(-8),
+            valid_until=day(45),
+            notes="培训资料 · Illustrative rate",
+        )
     stages = [
         1,
         4,
@@ -348,11 +372,15 @@ def populate(space, user):
         )
     for i, route in enumerate(["上海 → 汉堡", "宁波 → 洛杉矶", "盐田 → 杰贝阿里"]):
         sender = customers[i].email
-        body = f"您好，\n\n请协助安排 {route} 的海运出口，{i + 2} × 40HQ 。\n品名：{CUSTOMERS[i][2]}\n货好时间：{day(8 + i)}\n贸易条款：FOB\n\n烦请提供可用船期和报价，谢谢。\n{customers[i].contact}"
+        body = f"您好，\n\n请协助安排 {route} 的海运出口，普货 {i + 2} × 40HQ 。\n品名：{CUSTOMERS[i][2]}\n货好时间：{day(8 + i)}\n贸易条款：FOB\n\n烦请提供可用船期和报价，谢谢。\n{customers[i].contact}"
+        subject = f"海运询价 | {route} · {i + 2}×40HQ"
+        if i == 2:
+            subject = "空运出口询价 | PVG → FRA · 电子产品"
+            body = f"您好，上海至法兰克福的空运出口，请比较时效和成本。\nPVG → FRA，电子产品，1 × LOOSE\n品名：工业显示模块\n毛重：180 kg，体积：1.501 CBM，件数：12\n货好日期：{day(1)}。最迟 {day(4)} 到。\n请提供方案，谢谢。"
         Enquiry.objects.create(
             workspace=space,
             number=number("E", 3 - i),
-            subject=f"海运询价 | {route} · {i + 2}×40HQ",
+            subject=subject,
             sender=sender,
             customer=customers[i],
             body=body,

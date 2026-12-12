@@ -613,3 +613,47 @@ class Leg(Record):
             )
         ]
         ordering = ["sequence", "id"]
+
+
+class Brief(Numbered):
+    """A versioned, human-readable decision with source data and a reversible local result."""
+
+    kind = models.CharField(max_length=30)
+    state = models.CharField(max_length=20, default="review")
+    actor = models.ForeignKey(Membership, on_delete=models.PROTECT, related_name="briefs")
+    priced = models.BooleanField(default=False)
+    previous = models.OneToOneField(
+        "self", on_delete=models.PROTECT, null=True, related_name="replacement"
+    )
+    customer = models.ForeignKey(Customer, on_delete=models.PROTECT, null=True)
+    enquiry = models.ForeignKey(Enquiry, on_delete=models.PROTECT, null=True)
+    shipment = models.ForeignKey(Shipment, on_delete=models.PROTECT, null=True)
+    title = models.CharField(max_length=240)
+    instruction = models.TextField(max_length=12000, blank=True)
+    inputs = models.JSONField(default=dict)
+    brief = models.JSONField(default=dict)
+    signature = models.CharField(max_length=64)
+    action = models.CharField(max_length=80, blank=True)
+    selected_by = models.ForeignKey(
+        Membership, on_delete=models.PROTECT, null=True, related_name="decisions"
+    )
+    selected_at = models.DateTimeField(null=True)
+    rationale = models.CharField(max_length=600, blank=True)
+    quote = models.OneToOneField(
+        Quote, on_delete=models.PROTECT, null=True, related_name="originating_brief"
+    )
+    task = models.OneToOneField(
+        Task, on_delete=models.PROTECT, null=True, related_name="originating_brief"
+    )
+    outcome = models.CharField(max_length=16, blank=True)
+    feedback = models.CharField(max_length=600, blank=True)
+    settled_by = models.ForeignKey(
+        Membership, on_delete=models.PROTECT, null=True, related_name="+"
+    )
+    settled_at = models.DateTimeField(null=True)
+
+    class Meta(Numbered.Meta):
+        indexes = [
+            models.Index(fields=["workspace", "kind", "state", "-id"]),
+            models.Index(fields=["workspace", "customer", "-id"]),
+        ]
