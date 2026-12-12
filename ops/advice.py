@@ -47,6 +47,12 @@ def compare(workspace, question, en):
         origin=origin,
         destination=destination,
         equipment=equipment,
+        mode="ocean",
+        direction="export",
+        basis="unit",
+        category="general",
+        minimum_buy=0,
+        minimum_sell=0,
         buy__gt=0,
         sell__gt=0,
     )

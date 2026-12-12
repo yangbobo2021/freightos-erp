@@ -5,11 +5,15 @@ from decimal import Decimal, InvalidOperation
 
 from rest_framework.exceptions import ValidationError
 
+from .airports import airport_code
 from .checks import FIELDS, NUMERIC
-from .models import EQUIPMENT
+from .movement import EQUIPMENT, Category, Direction, Mode
 from .ports import PORTS
 
 MAIL_KEYS = (
+    "mode",
+    "direction",
+    "category",
     "origin",
     "destination",
     "equipment",
@@ -76,6 +80,10 @@ def normalize_fields(raw, allowed):
         if key in ("shipper", "consignee", "goods", "hbl"):
             if len(text) > {"hbl": 48, "goods": 200}.get(key, 180):
                 raise ValidationError({key: "内容过长，请核实。"})
+        if key in ("mode", "direction", "category"):
+            text = text.lower()
+            if text not in {"mode": Mode, "direction": Direction, "category": Category}[key].values:
+                raise ValidationError({key: "请核实运输方式、方向或货类。"})
         if key == "equipment":
             text = text.upper()
             if text not in dict(EQUIPMENT):
@@ -86,6 +94,8 @@ def normalize_fields(raw, allowed):
                 raise ValidationError({key: "请核实贸易条款。"})
         if key in ("origin", "destination"):
             text = text.upper()
+            if raw.get("mode") == "air" and len(text) == 3:
+                text = airport_code(text)
             if not re.fullmatch("[A-Z]{2}[A-Z2-9]{3}", text):
                 raise ValidationError({key: "请使用五位港口代码。"})
         if key == "ready_on":
@@ -127,6 +137,7 @@ def extract(text, keys=FIELDS):
         raw["packages"] = match[1]
     if "volume" not in raw and (match := re.search(r"([\d.]+)\s*(?:cbm|m³|立方米)", text, re.I)):
         raw["volume"] = match[1]
+    profiles(text, raw)
     hits = []
     for match in PORT_PATTERN.finditer(text):
         code = PORT_NAMES[match[0].lower()]
@@ -139,6 +150,16 @@ def extract(text, keys=FIELDS):
             raw["destination"] = code
     if len(hits) == 2 and "origin" not in raw and "destination" not in raw:
         raw.update(origin=hits[0], destination=hits[1])
+    if raw.get("mode") == "air":
+        pair = re.search(
+            r"(?<![A-Za-z])([A-Z]{3})\s*(?:→|->|[-/–—]|至|到|\bto\b)\s*([A-Z]{3})(?![A-Za-z])",
+            text,
+            re.I,
+        )
+        if pair:
+            a, b = [airport_code(code.upper()) for code in pair.groups()]
+            if len(a) == 5 and len(b) == 5:
+                raw.update(origin=a, destination=b)
     equipment = re.search(
         r"(?<!\d)(\d{1,3})\s*(?:[X×*]|个|台)\s*(20|40|45)\s*['’]?\s*(GP|HC|HQ|RF|DC)", text, re.I
     )
@@ -163,3 +184,47 @@ def extract(text, keys=FIELDS):
         except (ValidationError, InvalidOperation):
             continue
     return fields
+
+
+def profiles(text, raw):
+    rules = {
+        "mode": {
+            "ocean": r"海运|\bocean|\bsea freight",
+            "air": r"空运|航空货运|\bair\s*(?:freight|cargo|shipment)|\b(?:MAWB|HAWB)\b",
+            "road": r"公路|卡车|\b(?:ftl|ltl|trucking|road freight)\b",
+            "rail": r"铁路|班列|\brail freight",
+            "river": r"内河|驳船|\bbarge\b",
+            "multimodal": r"多式联运|海空联运|\b(?:multimodal|intermodal)\b",
+            "parcel": r"快递|包裹|\b(?:parcel|courier)\b",
+        },
+        "direction": {
+            "import": r"进口|\bimport\b",
+            "export": r"出口|\bexport\b",
+            "domestic": r"境内运输|国内运输|\bdomestic\b",
+            "cross_trade": r"第三国|\bcross[- ]trade\b",
+            "transit": r"过境|\btransit cargo\b",
+        },
+        "category": {
+            "cold": r"温控|冷链|\bcold chain\b",
+            "electronics": r"电子产品|\belectronics\b",
+            "medical": r"医药|\bpharma\b",
+            "project": r"大件工程|超限|\boversized\b",
+            "hazardous": r"危险品|\bdangerous goods\b",
+            "general": r"普货|\bgeneral cargo\b",
+        },
+    }
+    for key, mappings in rules.items():
+        matches = [code for code, pattern in mappings.items() if re.search(pattern, text, re.I)]
+        if len(matches) == 1:
+            raw[key] = matches[0]
+    item = re.search(
+        r"(?<!\d)(\d{1,3})\s*(?:[X×*]|个|台)\s*(ULD|PALLET|PIECE|LOOSE|LTL|FTL|WAGON|BAG|LCL|BULK)(?![A-Za-z])",
+        text,
+        re.I,
+    )
+    if item:
+        raw.update(quantity=item[1], equipment=item[2].upper())
+    if "weight" not in raw and (
+        match := re.search(r"(?<![\d.])([\d,.]+)\s*(?:kgs?\b|公斤|千克)", text, re.I)
+    ):
+        raw["weight"] = match[1]

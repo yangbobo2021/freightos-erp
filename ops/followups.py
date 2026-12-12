@@ -11,8 +11,7 @@ from rest_framework.exceptions import ValidationError
 from .access import Conflict
 from .checks import discrepancies
 from .models import Stage
-
-STAGES = Stage.values
+from .movement import CONTAINERS, next_step
 
 
 def followups(job):
@@ -50,7 +49,8 @@ def followups(job):
 
     issues = discrepancies(job)
     docs = [d for d in job.documents.all() if not d.archived_reason and not d.reviewed_by_id]
-    stage = STAGES.index(job.stage)
+    stage = job.stage
+    upcoming = next_step(job)
     voyage = job.consol
     cutoff = voyage.cutoff if voyage else None
     if issues:
@@ -68,7 +68,12 @@ def followups(job):
             detail,
             urgent=True,
         )
-    if stage in (1, 2) and cutoff and cutoff <= today + timedelta(days=2):
+    if (
+        stage in (Stage.BOOKED, Stage.LOADED)
+        and job.direction != "import"
+        and cutoff
+        and cutoff <= today + timedelta(days=2)
+    ):
         add(
             "cutoff",
             "确认截关前的装箱和放行安排",
@@ -77,15 +82,19 @@ def followups(job):
             f"{voyage.number} · {voyage.vessel} {voyage.voyage} · Cut-off {cutoff}",
             due=cutoff,
         )
-    if stage == 0:
+    if stage == Stage.DRAFT:
         detail = (
             job.origin + " → " + job.destination + " · " + str(job.quantity) + " × " + job.equipment
         )
         if not voyage or not job.booking:
             add(
                 "booking",
-                "落实舱位，补充航次和订舱确认号",
-                "Secure space, link a sailing and record the booking",
+                "核对进口预报和主运单"
+                if job.direction == "import"
+                else "落实舱位，补充班次和订舱确认号",
+                "Verify pre-alert and master"
+                if job.direction == "import"
+                else "Secure space, link the service and record the booking",
                 "overview",
                 detail,
                 due=job.ready_on,
@@ -99,7 +108,7 @@ def followups(job):
                 detail + " · " + job.booking,
             )
     active = [box for box in job.containers.all() if not box.returned]
-    if stage == 1 and len(active) != job.quantity:
+    if stage == Stage.BOOKED and job.equipment in CONTAINERS and len(active) != job.quantity:
         add(
             "equipment",
             "补齐在用货柜信息",
@@ -108,7 +117,7 @@ def followups(job):
             f"{len(active)} / {job.quantity} × {job.equipment}",
             due=cutoff,
         )
-    if stage in (0, 1) and not (job.packages and job.weight and job.goods):
+    if stage in (Stage.DRAFT, Stage.BOOKED) and not (job.packages and job.weight and job.goods):
         missing = ", ".join(
             field for field in ("goods", "packages", "weight") if not getattr(job, field)
         )
@@ -120,7 +129,9 @@ def followups(job):
             missing,
             due=cutoff,
         )
-    if stage in (2, 3) and not (job.hbl and voyage and voyage.mbl):
+    if (stage == Stage.LOADED or upcoming == Stage.DEPARTED) and not (
+        (job.hbl or job.direct) and voyage and voyage.mbl
+    ):
         add(
             "bills",
             "核对分单和主单号",
@@ -129,16 +140,24 @@ def followups(job):
             f"HBL {job.hbl or '—'} · MBL {(voyage.mbl if voyage else '') or '—'}",
             due=voyage.etd if voyage else None,
         )
-    if stage == 4 and voyage and voyage.eta <= today + timedelta(days=2):
+    if stage == Stage.DEPARTED and voyage and voyage.eta <= today + timedelta(days=2):
         add(
             "arrival",
-            "向目的港代理确认到港状态",
+            "向目的地代理确认到达状态",
             "Confirm arrival with destination agent",
             "overview",
             f"{voyage.vessel} {voyage.voyage} · ETA {voyage.eta}",
             due=voyage.eta,
         )
-    if stage == 5:
+    if upcoming in (Stage.CLEARED, Stage.RELEASED) and stage == Stage.ARRIVED:
+        add(
+            "release",
+            "核对目的地放行凭据",
+            "Verify destination release",
+            "documents",
+            f"{job.destination} · {job.hbl or job.booking}",
+        )
+    if upcoming == Stage.DELIVERED:
         add(
             "pod",
             "跟进签收凭证",
@@ -146,7 +165,7 @@ def followups(job):
             "documents",
             f"{job.destination} · {job.hbl}",
         )
-    if stage == 6 and active:
+    if stage == Stage.DELIVERED and active:
         add(
             "return",
             "确认还柜及设备交接单",
@@ -174,7 +193,7 @@ def followups(job):
             ", ".join(f"{c.number} · {c.due_on}" for c in overdue),
             urgent=True,
         )
-    if stage == 6:
+    if stage == Stage.DELIVERED:
         estimates = [c.number for c in job.charges.all() if c.state == "estimated"]
         if estimates:
             add(

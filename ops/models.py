@@ -6,6 +6,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator, RegexVa
 from django.db import models
 from django.db.models.functions import Lower
 
+from .movement import EQUIPMENT, Basis, Category, Direction, Mode
 from .regions import currencies
 
 
@@ -128,8 +129,7 @@ class Invitation(models.Model):
 
 
 CURRENCIES = currencies()
-EQUIPMENT = [(code, code) for code in "20GP 40GP 40HQ 45HQ 20RF 40RF".split()]
-PORT = RegexValidator(r"^[A-Z]{2}[A-Z2-9]{3}$", "请填写 5 位港口代码，如 CNSHA。")
+PORT = RegexValidator(r"^[A-Z]{2}[A-Z2-9]{3}$", "请填写 5 位地点代码，如 CNSHA。")
 
 
 class Customer(Numbered):
@@ -173,6 +173,8 @@ class Enquiry(Numbered):
 
 
 class Lane(Numbered):
+    mode = models.CharField(max_length=12, choices=Mode, default=Mode.OCEAN)
+    direction = models.CharField(max_length=12, choices=Direction, default=Direction.EXPORT)
     origin = models.CharField(max_length=5, validators=[PORT])
     destination = models.CharField(max_length=5, validators=[PORT])
 
@@ -181,6 +183,23 @@ class Lane(Numbered):
 
 
 class Pricing(Lane):
+    category = models.CharField(max_length=16, choices=Category, default=Category.GENERAL)
+    basis = models.CharField(max_length=12, choices=Basis, default=Basis.UNIT)
+    divisor = models.PositiveIntegerField(
+        default=6000, validators=[MinValueValidator(1), MaxValueValidator(1000000)]
+    )
+    increment = models.DecimalField(
+        max_digits=7,
+        decimal_places=3,
+        default=Decimal("1"),
+        validators=[MinValueValidator(Decimal("0.001"))],
+    )
+    minimum_buy = models.DecimalField(
+        max_digits=12, decimal_places=2, default=0, validators=[MinValueValidator(0)]
+    )
+    minimum_sell = models.DecimalField(
+        max_digits=12, decimal_places=2, default=0, validators=[MinValueValidator(0)]
+    )
     equipment = models.CharField(max_length=8, choices=EQUIPMENT)
     carrier = models.CharField(max_length=100)
     currency = models.CharField(max_length=3, choices=currencies)
@@ -202,6 +221,12 @@ class Rate(Pricing):
 
 
 class Quote(Pricing):
+    weight = models.DecimalField(
+        max_digits=13, decimal_places=3, null=True, blank=True, validators=[MinValueValidator(0)]
+    )
+    volume = models.DecimalField(
+        max_digits=11, decimal_places=3, null=True, blank=True, validators=[MinValueValidator(0)]
+    )
     surcharges = models.JSONField(default=list, blank=True)
     customer = models.ForeignKey(Customer, on_delete=models.PROTECT)
     customer_snapshot = models.JSONField(default=dict)
@@ -249,12 +274,15 @@ class Stage(models.TextChoices):
     CLEARED = "cleared", "已放行"
     DEPARTED = "departed", "运输中"
     ARRIVED = "arrived", "已到港"
+    RELEASED = "released", "目的地已放行"
     DELIVERED = "delivered", "已签收"
     CLOSED = "closed", "已结案"
     CANCELLED = "cancelled", "已取消"
 
 
 class Shipment(Lane):
+    direct = models.BooleanField(default=False)
+    category = models.CharField(max_length=16, choices=Category, default=Category.GENERAL)
     quote = models.OneToOneField(
         Quote, on_delete=models.PROTECT, null=True, blank=True, related_name="shipment"
     )
@@ -496,3 +524,92 @@ class Location(Record):
         constraints = [
             models.UniqueConstraint(fields=["workspace", "code"], name="workspace_location")
         ]
+
+
+class CargoLine(Record):
+    shipment = models.ForeignKey(Shipment, on_delete=models.PROTECT, related_name="cargo_lines")
+    goods = models.CharField(max_length=200)
+    category = models.CharField(max_length=16, choices=Category, default=Category.GENERAL)
+    sku = models.CharField(max_length=80, blank=True)
+    hs_code = models.CharField(
+        max_length=16,
+        blank=True,
+        validators=[RegexValidator(r"^[A-Z0-9.-]{4,16}$", "请核对归类资料。")],
+    )
+    country = models.CharField(max_length=2)
+    packages = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    package_type = models.CharField(max_length=24)
+    weight = models.DecimalField(
+        max_digits=13, decimal_places=3, validators=[MinValueValidator(Decimal("0.001"))]
+    )
+    volume = models.DecimalField(
+        max_digits=11, decimal_places=3, validators=[MinValueValidator(0)], blank=True
+    )
+    length_cm = models.DecimalField(
+        max_digits=8,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+    width_cm = models.DecimalField(
+        max_digits=8,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+    height_cm = models.DecimalField(
+        max_digits=8,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+    lot = models.CharField(max_length=80, blank=True)
+    serial = models.CharField(max_length=120, blank=True)
+    currency = models.CharField(max_length=3, choices=currencies, blank=True)
+    value = models.DecimalField(
+        max_digits=16, decimal_places=3, null=True, blank=True, validators=[MinValueValidator(0)]
+    )
+    temp_min = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
+    temp_max = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
+    clearance_ref = models.CharField(max_length=180, blank=True)
+    notes = models.CharField(max_length=500, blank=True)
+    void_reason = models.CharField(max_length=300, blank=True)
+
+
+class Leg(Record):
+    shipment = models.ForeignKey(Shipment, on_delete=models.PROTECT, related_name="legs")
+    sequence = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(100)]
+    )
+    mode = models.CharField(max_length=12, choices=Mode)
+    carrier = models.CharField(max_length=100)
+    service = models.CharField(max_length=120)
+    reference = models.CharField(max_length=120, blank=True)
+    origin = models.CharField(max_length=5, validators=[PORT])
+    destination = models.CharField(max_length=5, validators=[PORT])
+    depart_at = models.DateTimeField()
+    arrive_at = models.DateTimeField()
+    departed_at = models.DateTimeField(null=True)
+    arrived_at = models.DateTimeField(null=True)
+    dispatch_evidence = models.CharField(max_length=300, blank=True)
+    arrival_evidence = models.CharField(max_length=300, blank=True)
+    departed_by = models.ForeignKey(
+        Membership, on_delete=models.PROTECT, null=True, related_name="+"
+    )
+    arrived_by = models.ForeignKey(
+        Membership, on_delete=models.PROTECT, null=True, related_name="+"
+    )
+    void_reason = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["shipment", "sequence"],
+                condition=models.Q(void_reason=""),
+                name="active_leg_position",
+            )
+        ]
+        ordering = ["sequence", "id"]

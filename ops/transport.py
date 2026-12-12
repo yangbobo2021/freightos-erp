@@ -9,12 +9,21 @@ from .access import DESK, LEADS, OPERATIONS, record_event, require, revise
 from .checks import discrepancies
 from .finance import summarize
 from .followups import followups
-from .models import Consol, Container, Document, Milestone, Shipment, Stage
+from .freight import (
+    CargoSerializer,
+    LegSerializer,
+    active,
+    cargo_summary,
+    verify_cargo,
+    verify_legs,
+)
+from .models import Consol, Container, Document, Milestone, Role, Shipment, Stage
+from .movement import CONTAINERS, LANE_FIELDS, Direction, itinerary, next_step, reached
 from .records import EditRecords, RecordSerializer, ensure_open, text_input
 from .workflow import trigger
 
 FINAL = (Stage.CLOSED, Stage.CANCELLED)
-STEPS = Stage.values[:-1]
+STEPS = itinerary(Direction.EXPORT)
 
 
 class ConsolSerializer(RecordSerializer):
@@ -34,8 +43,7 @@ class ConsolSerializer(RecordSerializer):
             if jobs.filter(stage=Stage.CLOSED).exists():
                 raise ValidationError("关联业务已结案，集运只读。")
             if jobs.exists() and any(
-                k in attrs and attrs[k] != getattr(self.instance, k)
-                for k in ("origin", "destination")
+                k in attrs and attrs[k] != getattr(self.instance, k) for k in LANE_FIELDS
             ):
                 raise ValidationError("已有业务关联，无法修改航线。")
             if jobs.exists() and any(
@@ -54,8 +62,11 @@ class ConsolSerializer(RecordSerializer):
                 ).exists()
             ):
                 raise ValidationError("请先处理未完成的改期通知，再调整船名或航次。")
-            if jobs.filter(stage__in=STEPS[4:]).exists() and not self.value(attrs, "mbl"):
-                raise ValidationError("已开船的集运需要保留主单号。")
+            if (
+                jobs.filter(milestones__stage=Stage.DEPARTED).exists()
+                and self.value(attrs, "mbl") != self.instance.mbl
+            ):
+                raise ValidationError("已启运的集运需要保留主单号。")
         return attrs
 
 
@@ -67,7 +78,7 @@ class Consols(EditRecords):
     )
     serializer_class = ConsolSerializer
     search_fields = ("number", "vessel", "voyage", "carrier", "mbl", "origin", "destination")
-    filters = {"origin": "origin", "destination": "destination"}
+    filters = {k: k for k in LANE_FIELDS}
     order = ("-etd", "-id")
 
 
@@ -81,6 +92,8 @@ class ContainerSerializer(RecordSerializer):
 
     def validate(self, attrs):
         job = self.value(attrs, "shipment")
+        if job.equipment not in CONTAINERS:
+            raise ValidationError("仅整柜运输可登记货柜。")
         if job.stage not in (Stage.BOOKED, Stage.DRAFT):
             raise ValidationError("请在装箱前登记货柜。")
         if self.instance:
@@ -119,6 +132,14 @@ class MilestoneSerializer(RecordSerializer):
 class ShipmentSerializer(RecordSerializer):
     sailing = ConsolSerializer(source="consol", read_only=True)
     boxes = serializers.SerializerMethodField()
+    itinerary = serializers.SerializerMethodField()
+    requires_boxes = serializers.SerializerMethodField()
+
+    def get_itinerary(self, obj):
+        return itinerary(obj.direction)
+
+    def get_requires_boxes(self, obj):
+        return obj.equipment in CONTAINERS
 
     class Meta(RecordSerializer.Meta):
         model = Shipment
@@ -143,16 +164,20 @@ class ShipmentSerializer(RecordSerializer):
             ):
                 fixed.update(("consol", "customer", "origin", "destination"))
             if previous.quote_id or previous.stage != Stage.DRAFT:
-                fixed.update(("customer", "origin", "destination", "equipment", "quantity"))
+                fixed.update(("customer", *LANE_FIELDS, "equipment", "quantity", "category"))
             if previous.stage != Stage.DRAFT:
-                fixed.update(("consol", "booking"))
-            if previous.stage in STEPS[2:]:
-                fixed.update(("packages", "weight", "volume"))
-            if previous.stage in STEPS[4:]:
+                fixed.update(("consol", "booking", "direct"))
+            if previous.stage not in (Stage.BOOKED, Stage.DRAFT):
+                fixed.update(("packages", "weight", "volume", "goods"))
+            if reached(previous, Stage.DEPARTED):
                 fixed.add("hbl")
             for key in fixed:
                 if key in attrs and attrs[key] != getattr(previous, key):
                     raise ValidationError({key: "已成交或已推进业务，请保留原始字段。"})
+            if previous.containers.filter(
+                returned=False
+            ).exists() and previous.equipment != self.value(attrs, "equipment"):
+                raise ValidationError("请先释放当前分配的货柜才能更改装载单元。")
             if previous.containers.filter(returned=False).count() > self.value(attrs, "quantity"):
                 raise ValidationError("计划箱量不能少于已分配的货柜数。")
         customer = self.value(attrs, "customer")
@@ -161,15 +186,29 @@ class ShipmentSerializer(RecordSerializer):
                 raise ValidationError({"customer": "客户已停用。"})
             attrs["customer_name"] = customer.name
         consol = self.value(attrs, "consol")
-        if consol and (
-            consol.origin != self.value(attrs, "origin")
-            or consol.destination != self.value(attrs, "destination")
-        ):
-            raise ValidationError({"consol": "集运航线与单票不符。"})
+        if consol and any(getattr(consol, k) != self.value(attrs, k) for k in LANE_FIELDS):
+            raise ValidationError({"consol": "集运与单票的地点、方式或方向不符。"})
+        if consol:
+            others = consol.shipments.exclude(stage=Stage.CANCELLED)
+            if previous:
+                others = others.exclude(pk=previous.pk)
+            if others.filter(direct=True).exists() or (
+                self.value(attrs, "direct") and others.exists()
+            ):
+                raise ValidationError({"consol": "直单必须独占主运单。"})
+        if self.value(attrs, "direct") and self.value(attrs, "hbl"):
+            raise ValidationError({"hbl": "直单不使用分单号。"})
         return attrs
 
 
 class ShipmentDetail(ShipmentSerializer):
+    cargo_lines = CargoSerializer(many=True, read_only=True)
+    legs = LegSerializer(many=True, read_only=True)
+    cargo_summary = serializers.SerializerMethodField()
+
+    def get_cargo_summary(self, obj):
+        return cargo_summary(obj.cargo_lines.all())
+
     followups = serializers.SerializerMethodField()
 
     def get_followups(self, obj):
@@ -207,17 +246,25 @@ def validate_step(job, target):
         ):
             raise ValidationError("仅装箱前且没有已登记账单时可以取消。")
         return
-    if target != STEPS[STEPS.index(job.stage) + 1]:
+    if target != next_step(job):
         raise ValidationError("请按下一运输节点推进。")
-    if target == Stage.BOOKED and not (job.consol_id and job.booking):
-        raise ValidationError("请先关联集运并登记订舱确认号。")
-    if target == Stage.LOADED:
-        if len([c for c in job.containers.all() if not c.returned]) != job.quantity:
+    if target == Stage.BOOKED:
+        if not (job.consol_id and job.booking):
+            raise ValidationError("请先关联主运单并登记订舱或预报凭据。")
+        verify_legs(job)
+    if target == Stage.LOADED or (job.direction == Direction.IMPORT and target == Stage.DEPARTED):
+        if (
+            job.equipment in CONTAINERS
+            and len([c for c in job.containers.all() if not c.returned]) != job.quantity
+        ):
             raise ValidationError("在用货柜数量须与计划箱量一致。")
         if not job.packages or not job.weight or not job.goods:
             raise ValidationError("请先补齐品名、件数和毛重。")
-    if target == Stage.DEPARTED and not (job.hbl and job.consol.mbl):
-        raise ValidationError("开船前请补齐分单号和主单号。")
+        verify_cargo(job)
+    if target == Stage.DEPARTED and not ((job.direct or job.hbl) and job.consol.mbl):
+        raise ValidationError("启运前请补齐主单号和适用的分单号。")
+    if target == Stage.ARRIVED and any(not leg.arrived_at for leg in active(job.legs.all())):
+        raise ValidationError("请完成各运输段交接再登记全程到达。")
     if target == Stage.CLOSED:
         if job.charges.exclude(state__in=["paid", "void"]).exists():
             raise ValidationError("仍有未核销费用。")
@@ -249,13 +296,18 @@ def shipment_evidence(query):
         Prefetch("milestones", Milestone.objects.select_related("actor__user").order_by("id")),
         Prefetch("documents", Document.objects.defer("data", "text").order_by("id")),
         "charges__payments",
+        "legs",
+        "cargo_lines",
         "tasks",
     )
 
 
 class Shipments(EditRecords):
     write_roles = OPERATIONS
-    action_roles = {"create": DESK}
+    action_roles = {
+        "create": DESK,
+        "advance": (*OPERATIONS, Role.WAREHOUSE, Role.CUSTOMS, Role.DISPATCH),
+    }
     prefix = "S"
     queryset = Shipment.objects.select_related("customer", "consol").prefetch_related("containers")
     serializer_class = ShipmentSerializer
@@ -278,6 +330,10 @@ class Shipments(EditRecords):
         "consol": "consol_id",
         "stage": "stage",
         "owner": "owner_id",
+        "mode": "mode",
+        "direction": "direction",
+        "category": "category",
+        "equipment": "equipment",
         "origin": "origin",
         "destination": "destination",
     }
@@ -313,11 +369,23 @@ class Shipments(EditRecords):
         )
         if target in FINAL:
             require(request, LEADS)
+        elif target in (Stage.CLEARED, Stage.RELEASED):
+            require(request, (*OPERATIONS, Role.CUSTOMS))
+        elif target == Stage.LOADED:
+            require(request, (*OPERATIONS, Role.WAREHOUSE, Role.DISPATCH))
+        elif target in (Stage.DEPARTED, Stage.ARRIVED, Stage.DELIVERED):
+            require(request, (*OPERATIONS, Role.DISPATCH))
+        else:
+            require(request, OPERATIONS)
         day = serializers.DateField().run_validation(request.data.get("occurred_on"))
         evidence = text_input(request, "evidence", 300)
         validate_step(job, target)
         if day > timezone.localdate() or any(m.occurred_on > day for m in job.milestones.all()):
             raise ValidationError("节点日期应不早于上一节点且不晚于今天。")
+        if target == Stage.ARRIVED and any(
+            timezone.localdate(leg.arrived_at) > day for leg in active(job.legs.all())
+        ):
+            raise ValidationError("到达日期不能早于末段到达。")
         if target == Stage.CANCELLED:
             cancel_related(request, job, evidence)
         Milestone.objects.create(

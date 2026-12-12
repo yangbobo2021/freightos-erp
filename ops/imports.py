@@ -49,6 +49,16 @@ COLUMNS = {
     },
 }
 REQUIRED = {"customers": {"name"}, "rates": set(COLUMNS["rates"]) - {"notes", "active"}}
+COLUMNS["rates"].update(
+    mode="运输方式",
+    direction="业务方向",
+    category="货类",
+    basis="计费方式",
+    divisor="折重除数",
+    increment="计费增量",
+    minimum_buy="最低买价",
+    minimum_sell="最低卖价",
+)
 
 
 def category(request, kind):
@@ -177,12 +187,16 @@ def identity(kind, data):
     if kind == "customers":
         return (data["name"].casefold(),)
     return tuple(
-        str(data[k]).casefold()
+        str(data.get(k, Rate._meta.get_field(k).get_default())).casefold()
         for k in (
             "origin",
             "destination",
             "carrier",
             "equipment",
+            "mode",
+            "direction",
+            "category",
+            "basis",
             "currency",
             "valid_from",
             "valid_until",
@@ -206,7 +220,17 @@ def analyze(request, kind, blob, filename):
         existing = Rate.objects.filter(
             workspace=space, origin__in={r.get("origin", "").upper() for _, r in rows}
         ).values(
-            "origin", "destination", "carrier", "equipment", "currency", "valid_from", "valid_until"
+            "origin",
+            "destination",
+            "carrier",
+            "equipment",
+            "mode",
+            "direction",
+            "category",
+            "basis",
+            "currency",
+            "valid_from",
+            "valid_until",
         )
     seen = {identity(kind, row) for row in existing}
     clean = []

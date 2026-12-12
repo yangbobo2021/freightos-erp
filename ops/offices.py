@@ -137,8 +137,22 @@ class Locations(EditRecords):
     order = ("code",)
 
 
-def location_map(workspace):
+def location_map(workspace, commercial=False):
+    from .airports import airports
+    from .models import Consol, Quote, Rate, Shipment
+
     result = PORTS.copy()
+    # Only add airports in actual use, keeping the initial desktop payload small.
+    for model in (Shipment, Consol, Rate, Quote) if commercial else (Shipment, Consol):
+        for origin, destination in (
+            model.objects.filter(workspace=workspace, mode="air")
+            .values_list("origin", "destination")
+            .distinct()
+        ):
+            for code in (origin, destination):
+                candidate = airports().get(code[-3:])
+                if candidate and candidate["code"] == code:
+                    result.setdefault(code, candidate)
     for loc in Location.objects.filter(workspace=workspace).iterator():
         result[loc.code] = {
             "zh": loc.zh,

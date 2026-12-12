@@ -2,10 +2,12 @@
 from django.urls import path
 from rest_framework.routers import SimpleRouter
 
+from .airports import Airports
 from .assistant import Assistant
 from .commercial import Customers, Quotes, Rates
 from .documents import Documents, Inbound
 from .finance import Charges
+from .freight import Cargo, Legs
 from .imports import Imports, SheetPreview
 from .insights import Analytics, Decisions, History, Overview, Ports, Search
 from .ledger import Aging, Remittances
@@ -16,6 +18,8 @@ from .workflow import Rules, Tasks
 
 router = SimpleRouter()
 router.register("shipments", Shipments)
+router.register("cargo", Cargo)
+router.register("legs", Legs)
 router.register("consols", Consols)
 router.register("containers", Containers)
 router.register("tasks", Tasks)
@@ -30,6 +34,7 @@ router.register("documents", Documents)
 router.register("inbox", Inbound)
 router.register("audit", History)
 urlpatterns = router.urls + [
+    path("airports/", Airports.as_view()),
     path("offices/", Offices.as_view()),
     path("geography/", Geography.as_view()),
     path("schedule/", Schedule.as_view()),

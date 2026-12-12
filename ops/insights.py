@@ -116,11 +116,15 @@ def attention(workspace, today, commercial):
             **info,
         }
 
-    waiting = Shipment.objects.filter(
-        workspace=workspace,
-        stage__in=[Stage.BOOKED, Stage.LOADED],
-        consol__cutoff__lte=today + timedelta(days=2),
-    ).select_related("consol")
+    waiting = (
+        Shipment.objects.filter(
+            workspace=workspace,
+            stage__in=[Stage.BOOKED, Stage.LOADED],
+            consol__cutoff__lte=today + timedelta(days=2),
+        )
+        .exclude(direction="import")
+        .select_related("consol")
+    )
     for job in waiting.order_by("consol__cutoff", "id"):
         yield card(
             "cutoff",
@@ -222,7 +226,9 @@ def overview(workspace, commercial):
         "due": tasks.filter(due_on__lte=today).count(),
         "departures": current.filter(
             consol__etd=today, stage__in=[Stage.BOOKED, Stage.LOADED, Stage.CLEARED]
-        ).count(),
+        )
+        .exclude(direction="import", stage=Stage.CLEARED)
+        .count(),
         "routes": sailings,
         "new": shipments.filter(created_at__date__gte=month).count(),
         "mail": Enquiry.objects.filter(workspace=workspace, state="new").count(),
@@ -255,7 +261,7 @@ class Decisions(Scoped, APIView):
 
 class Ports(Scoped, APIView):
     def get(self, request):
-        return Response(location_map(request.workspace))
+        return Response(location_map(request.workspace, request.commercial))
 
 
 class Search(Scoped, APIView):

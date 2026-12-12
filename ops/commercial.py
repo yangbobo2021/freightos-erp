@@ -10,6 +10,7 @@ from . import pricing
 from .access import DESK, LEADS, SALES, next_number, record_event, revise
 from .documents import inherit_attachments
 from .models import Charge, Customer, Quote, Rate, Shipment
+from .movement import TARIFF_FIELDS
 from .records import EditRecords, RecordSerializer, text_input
 from .workflow import trigger
 
@@ -49,6 +50,10 @@ class Rates(EditRecords):
     serializer_class = RateSerializer
     filters = {
         "origin": "origin",
+        "mode": "mode",
+        "direction": "direction",
+        "category": "category",
+        "basis": "basis",
         "destination": "destination",
         "equipment": "equipment",
         "currency": "currency",
@@ -66,6 +71,11 @@ class Rates(EditRecords):
 
 
 class QuoteSerializer(RecordSerializer):
+    breakdown = serializers.SerializerMethodField()
+
+    def get_breakdown(self, instance):
+        return pricing.breakdown(instance)
+
     totals = serializers.SerializerMethodField()
 
     def get_totals(self, instance):
@@ -126,11 +136,24 @@ class QuoteSerializer(RecordSerializer):
                 raise ValidationError({"rate": "该运价已更新，请重新选择后再报价。"})
             if not rate.active or not rate.valid_from <= today <= rate.valid_until:
                 raise ValidationError({"rate": "运价尚未生效或已过期。"})
-            for key in ("origin", "destination", "equipment", "currency", "carrier", "buy"):
+            for key in TARIFF_FIELDS:
                 if self.value(attrs, key) != getattr(rate, key):
                     raise ValidationError({"rate": "运价已变更或航线不匹配，请重新选择。"})
             if self.value(attrs, "valid_until") > rate.valid_until:
                 raise ValidationError({"valid_until": "报价须在运价有效期内。"})
+        if not self.instance and enquiry:
+            for key in ("weight", "volume"):
+                if key not in attrs and enquiry.fields.get(key):
+                    attrs[key] = self.fields[key].run_validation(enquiry.fields[key])
+        provisional = Quote(
+            **{
+                key: self.value(attrs, key)
+                for key in (*TARIFF_FIELDS, "quantity", "sell", "surcharges", "weight", "volume")
+            }
+        )
+        totals = pricing.breakdown(provisional)
+        if any(totals[0][key] == "0.00" for key in ("sell", "buy")):
+            raise ValidationError("实际运费收付均须大于零。")
         attrs["customer_snapshot"] = {
             k: getattr(customer, k) for k in ("name", "contact", "email", "address", "terms_days")
         }
@@ -150,7 +173,13 @@ def convert(request, quote, evidence):
         raise ValidationError("该委托已转单或归档。")
     workspace = request.workspace
     cargo = dict(quote.cargo_snapshot)
-    cargo.setdefault("shipper", quote.customer_snapshot["name"])
+    if quote.direction == "import":
+        cargo.setdefault("consignee", quote.customer_snapshot["name"])
+    elif quote.direction in ("export", "domestic"):
+        cargo.setdefault("shipper", quote.customer_snapshot["name"])
+    for k in ("weight", "volume"):
+        if getattr(quote, k) is not None:
+            cargo[k] = getattr(quote, k)
     job = Shipment.objects.create(
         workspace=workspace,
         number=next_number(workspace, "S"),
@@ -159,6 +188,9 @@ def convert(request, quote, evidence):
         customer_name=quote.customer_snapshot["name"],
         **cargo,
         origin=quote.origin,
+        mode=quote.mode,
+        direction=quote.direction,
+        category=quote.category,
         destination=quote.destination,
         equipment=quote.equipment,
         quantity=quote.quantity,
@@ -217,6 +249,9 @@ class Quotes(EditRecords):
     serializer_class = QuoteSerializer
     filters = {
         "state": "state",
+        "mode": "mode",
+        "direction": "direction",
+        "category": "category",
         "customer": "customer_id",
         "enquiry": "enquiry_id",
         "rate": "rate_id",

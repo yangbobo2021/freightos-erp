@@ -21,7 +21,18 @@ from .access import Conflict
 from .checks import normalize
 from .models import Customer, Enquiry
 
-STABLE = ("origin", "destination", "equipment", "incoterm", "goods", "shipper", "consignee")
+STABLE = (
+    "mode",
+    "direction",
+    "category",
+    "origin",
+    "destination",
+    "equipment",
+    "incoterm",
+    "goods",
+    "shipper",
+    "consignee",
+)
 
 
 def tokens(mail):
@@ -97,7 +108,7 @@ def recommend(item):
             not item.fields.get(key)
             or not record.fields.get(key)
             or record.fields[key] == item.fields[key]
-            for key in ("origin", "destination", "equipment")
+            for key in ("mode", "direction", "category", "origin", "destination", "equipment")
         )
     ]
     if len(related) < 2:

@@ -71,10 +71,14 @@ def customer_message(job, consol, changes):
     )
     route = f"{job.origin} → {job.destination}"
     sailing = f"{consol.vessel} {consol.voyage}"
-    return {
+    message = {
         "zh": f"主题：{job.number} 船期调整通知\n\n您好，\n\n您委托的 {route} 货物（{job.number}）计划船期发生调整。\n船名航次：{sailing}\n{combined}\n\n以上为当前计划，实际时间以承运人确认为准。若影响您的交付安排，请与我们联系。\n\n顺祝商祺",
         "en": f"Subject: Schedule update for {job.number}\n\nHello,\n\nThe planned schedule has changed for shipment {job.number} ({route}).\nVessel and voyage: {sailing}\n{combined}\n\nThese dates are estimates subject to carrier confirmation. Please let us know if this affects your delivery arrangements.\n\nBest regards",
     }
+    if consol.mode not in ("ocean", "river"):
+        message["zh"] = message["zh"].replace("船期", "班期").replace("船名航次", "承运班次")
+        message["en"] = message["en"].replace("Vessel and voyage", "Service")
+    return message
 
 
 def prepare(request, consol):
@@ -108,7 +112,9 @@ def prepare(request, consol):
     if not jobs:
         raise ValidationError("当前无关联业务，可直接编辑集运。")
     stages = {job.stage for job in jobs}
-    if stages & {Stage.CLOSED, Stage.ARRIVED, Stage.DELIVERED}:
+    if stages & {Stage.CLOSED, Stage.ARRIVED, Stage.DELIVERED, Stage.RELEASED} or (
+        consol.direction == "import" and Stage.CLEARED in stages
+    ):
         raise ValidationError("已有到港、签收或结案业务，不能更改历史船期。")
     if Stage.DEPARTED in stages:
         if "etd" in changes or "cutoff" in changes:
@@ -227,7 +233,7 @@ class Schedule(Scoped, APIView):
                 number=next_number(request.workspace, "T"),
                 priority="high",
                 due_on=timezone.localdate(),
-                title=f"确认船期调整并通知客户 · {job.number}",
+                title=f"确认{'船期' if consol.mode in ('ocean', 'river') else '班期'}调整并通知客户 · {job.number}",
                 notes=f"{consol.number} · {note}",
                 customer_draft=impact["draft"],
                 source=f"sailing-{consol.pk}-{consol.version}",

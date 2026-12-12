@@ -5,7 +5,10 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.pagination import PageNumberPagination
 
 from .access import Scoped, check_version, next_number, positive_id, record_event
+from .airports import airport_code
 from .models import Membership, Record, Stage
+from .movement import UNITS
+from .regions import COUNTRY_CODES
 
 
 def text_input(request, key, limit=300, required=True):
@@ -52,9 +55,15 @@ class RecordSerializer(serializers.ModelSerializer):
                 "currency",
                 "equipment",
                 "incoterm",
+                "country",
+                "hs_code",
             ):
                 if isinstance(data.get(key), str):
                     data[key] = data[key].strip().upper()
+            if data.get("mode", getattr(self.instance, "mode", None)) == "air":
+                for key in ("origin", "destination"):
+                    if isinstance(data.get(key), str) and len(data[key]) == 3:
+                        data[key] = airport_code(data[key])
         return super().to_internal_value(data)
 
     def validate(self, attrs):
@@ -62,11 +71,30 @@ class RecordSerializer(serializers.ModelSerializer):
         if hasattr(fields, "origin") and self.value(attrs, "origin") == self.value(
             attrs, "destination"
         ):
-            raise ValidationError({"destination": "起运港和目的港必须不同。"})
+            raise ValidationError({"destination": "起运地和目的地必须不同。"})
+        if hasattr(fields, "origin"):
+            start, end = self.value(attrs, "origin"), self.value(attrs, "destination")
+            for key, value in (("origin", start), ("destination", end)):
+                if value[:2] not in COUNTRY_CODES:
+                    raise ValidationError({key: "地点代码前两位应为有效国家或地区代码。"})
+            if (
+                hasattr(fields, "direction")
+                and self.value(attrs, "direction") == "domestic"
+                and start[:2] != end[:2]
+            ):
+                raise ValidationError({"destination": "境内业务请使用同一国家或地区的地点。"})
+        if hasattr(fields, "mode") and hasattr(fields, "equipment"):
+            if self.value(attrs, "equipment") not in UNITS[self.value(attrs, "mode")]:
+                raise ValidationError({"equipment": "运输方式与装载单元不匹配。"})
         return attrs
 
     def value(self, attrs, key):
-        return attrs.get(key, getattr(self.instance, key, None))
+        if key in attrs:
+            return attrs[key]
+        if self.instance is not None:
+            return getattr(self.instance, key, None)
+        field = self.Meta.model._meta.get_field(key)
+        return field.get_default() if field.has_default() else None
 
 
 class Pagination(PageNumberPagination):
