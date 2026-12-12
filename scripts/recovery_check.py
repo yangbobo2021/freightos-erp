@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+"""System check. Only creates named, disposable databases and synthetic records."""
+
+import argparse
+import hashlib
+import os
+import secrets
+import sqlite3
+import subprocess
+import sys
+import tempfile
+from contextlib import closing
+from pathlib import Path
+
+import psycopg
+from psycopg import sql
+
+ROOT = Path(__file__).resolve().parents[1]
+LOCAL = ROOT / ".local"
+SEED = """
+from django.contrib.auth.models import User
+from django.contrib.sessions.models import Session
+from django.utils import timezone
+from ops.accounts import initialize
+from ops.models import Invitation, Enquiry, Attachment
+import hashlib
+from ops.training import populate
+u=User.objects.create_user('drill')
+ws=initialize('Testing only',u,training=True)
+populate(ws,u)
+raw = b"Subject: Freight inquiry\\n\\nHello"
+blob = b"13 pallets"
+e=Enquiry.objects.create(workspace=ws,number="IN00001",source_name="mail.eml",original=raw,source_hash=hashlib.sha256(raw).hexdigest(),body="Hello",subject="Freight inquiry")
+Attachment.objects.create(workspace=ws,enquiry=e,filename="packing.txt",mime="text/plain",data=blob,checksum=hashlib.sha256(blob).hexdigest())
+Session.objects.create(session_key='test',session_data='',expire_date=timezone.now())
+Invitation.objects.create(workspace=ws,role='sales',digest='test',expires_at=timezone.now())
+"""
+PRODUCTION_CHECK = """
+from django.test import Client
+from django.conf import settings
+import re
+client=Client(HTTP_HOST='erp.example.test')
+assert not settings.DEBUG and not settings.ALLOW_SETUP
+assert client.get('/api/health/').status_code==301
+assert client.get('/api/health/',secure=True).json()=={'ok':True}
+session=client.get('/api/session/',HTTP_X_FORWARDED_PROTO='https')
+assert session.status_code==200 and not session.json()['setup']
+assert session.cookies['portfold_csrf']['secure'] and 'no-store' in session['Cache-Control']
+assert client.post('/api/session/',{'action':'setup'},content_type='application/json',secure=True).status_code==403
+index=client.get('/',secure=True)
+assert index.status_code==200
+assets=re.findall(r'"/assets/([^"]+)"',b''.join(index.streaming_content).decode())
+assert len(assets)>=2
+for name in assets:
+    response=client.get('/assets/'+name,secure=True)
+    assert response.status_code==200
+    response.close()
+"""
+
+
+def fingerprints(name, postgres):
+    conn = (
+        psycopg.connect(dbname=name)
+        if postgres
+        else sqlite3.connect(f"file:{name}?mode=ro", uri=True)
+    )
+    with closing(conn):
+        result = {}
+        for table in (
+            "workspace",
+            "shipment",
+            "customer",
+            "charge",
+            "payment",
+            "remittance",
+            "audit",
+            "enquiry",
+            "document",
+            "attachment",
+            "task",
+        ):
+            h = hashlib.sha256()
+            n = 0
+            for row in conn.execute(f"SELECT * FROM ops_{table} ORDER BY id"):
+                h.update(
+                    repr(tuple(bytes(v) if isinstance(v, memoryview) else v for v in row)).encode()
+                )
+                n += 1
+            result[table] = (n, h.hexdigest())
+        for data, checksum in conn.execute(
+            "SELECT data,checksum FROM ops_document UNION ALL SELECT data,checksum FROM ops_attachment"
+        ):
+            assert hashlib.sha256(data).hexdigest() == checksum
+        transient = [
+            conn.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
+            for t in ("django_session", "ops_invitation")
+        ]
+        return result, transient
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--postgres",
+        action="store_true",
+        help="Use an isolated PostgreSQL test cluster selected by PGHOST/PORT/USER.",
+    )
+    pg = parser.parse_args().postgres
+    if pg and not os.environ.get("PGHOST"):
+        raise RuntimeError("Set PGHOST explicitly to the test cluster.")
+    LOCAL.mkdir(mode=0o700, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=LOCAL, prefix="drill-") as tmp:
+        path = Path(tmp)
+        source = "portfoldqa_" + secrets.token_hex(8) if pg else str(path / "source.sqlite3")
+        target = source + "_restored"
+        backup = str(path / "backup")
+        tracked = []
+        env = dict(
+            os.environ,
+            PORTFOLD_ENV="test",
+            PORTFOLD_OPENAI_API_KEY="",
+            PORTFOLD_DEBUG="0",
+            PORTFOLD_DATABASE_URL=("postgresql:///" if pg else "sqlite:///") + source,
+        )
+
+        def run(*args, reject="", **extra):
+            command = [sys.executable, "manage.py", *args]
+            check = subprocess.run(
+                command, cwd=ROOT, env={**env, **extra}, text=True, capture_output=True
+            )
+            if reject:
+                if not check.returncode or reject not in check.stderr:
+                    raise AssertionError(
+                        f"Expected {reject!r} from {args[0]}\n{check.stderr[-600:]}"
+                    )
+            elif check.returncode:
+                raise AssertionError(f"Command {args[0]} failed\n{check.stderr[-1600:]}")
+            return check.stdout.strip()
+
+        if pg:
+            admin = psycopg.connect(dbname="postgres", autocommit=True)
+            admin.execute(
+                sql.SQL("CREATE DATABASE {} TEMPLATE template0").format(sql.Identifier(source))
+            )
+            tracked.append(source)
+            env.update(
+                PORTFOLD_ENV="production",
+                PORTFOLD_SECRET_KEY=secrets.token_urlsafe(56),
+                PORTFOLD_HOSTS="erp.example.test",
+                PORTFOLD_TRUST_PROXY="1",
+                PORTFOLD_HSTS_PRELOAD="1",
+                PORTFOLD_HSTS_SUBDOMAINS="1",
+            )
+        try:
+            run("migrate", "--noinput")
+            if pg:
+                run("check", reject="PORTFOLD_SECRET_KEY", PORTFOLD_SECRET_KEY="")
+                run("check", reject="PORTFOLD_HOSTS", PORTFOLD_HOSTS="*")
+                run("check", reject="Use PostgreSQL", PORTFOLD_DATABASE_URL="sqlite:///:memory:")
+                run("check", "--deploy", "--fail-level", "WARNING")
+                run("collectstatic", "--noinput", "-v", "0", PORTFOLD_STATIC_ROOT=tmp + "/assets")
+                run("shell", "-c", PRODUCTION_CHECK, PORTFOLD_STATIC_ROOT=tmp + "/assets")
+            run("shell", "-c", SEED)
+            records, transient = fingerprints(source, pg)
+            assert transient == [1, 1]
+            assert min(records[t][0] for t in ("document", "charge", "payment", "audit")) > 0
+            run("snapshot", "backup", "--output", backup)
+            run("snapshot", "verify", backup)
+            run("snapshot", "backup", "--output", backup, reject="already exists")
+            run("snapshot", "restore", backup, "--to", source, reject="already exists")
+            run("snapshot", "restore", backup, "--to", target)
+            tracked.append(target)
+            assert fingerprints(target, pg) == (records, [0, 0])
+            assert fingerprints(source, pg) == (records, transient)
+            with open(backup, "r+b") as out:
+                out.seek(-1, 2)
+                last = out.read(1)[0]
+                out.seek(-1, 2)
+                out.write(bytes([last ^ 1]))
+            run("snapshot", "restore", backup, "--to", target + "2", reject="checksum mismatch")
+            print(
+                "PASS",
+                ("PostgreSQL + production" if pg else "SQLite"),
+                "restore, original bytes, audit, settlement, no overwrite, no session reuse, damaged file rejected.",
+                {k: v[0] for k, v in records.items()},
+            )
+        finally:
+            if pg:
+                for name in reversed(tracked):
+                    admin.execute(sql.SQL("DROP DATABASE {}").format(sql.Identifier(name)))
+                admin.close()
+
+
+if __name__ == "__main__":
+    main()

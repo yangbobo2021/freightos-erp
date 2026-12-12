@@ -231,6 +231,18 @@
 
 当财务打印往来对账单时，输出应仅包含所选往来单位、方向和币种的未结项目及其合计。
 
+### operations-72
+
+当实例维护者执行备份时，维护工具应从当前数据库生成一致的快照与校验摘要，包含原件、业务数据和审计记录。
+
+### operations-73
+
+当维护者恢复到独立目标时，工具应校验快照并拒绝已存在的目标，同时保留原业务库。
+
+### operations-74
+
+当实例处于生产模式时，应用应要求 PostgreSQL、显式配置的域名和独立密钥，并只经受信任代理或加密连接提供工作空间。
+
 ## 验证
 
 ### operations-12
@@ -292,3 +304,7 @@
 ### operations-71
 
 给定含部分核销和逾期的多币种账单，集成测试应验证账龄分组 [[operations-67](#operations-67)]、跨单核销的一致性 [[operations-68](#operations-68)]、流水追溯 [[operations-69](#operations-69)] 与对账单范围 [[operations-70](#operations-70)]。
+
+### operations-75
+
+给定带有原件的业务库，系统测试应检验备份校验 [[operations-72](#operations-72)]、恢复等价及防覆盖 [[operations-73](#operations-73)]，并在独立 PostgreSQL 实例复核生产约束 [[operations-74](#operations-74)]。

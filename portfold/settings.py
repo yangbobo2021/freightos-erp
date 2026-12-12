@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 import os
 import secrets
+import tempfile
 from pathlib import Path
 
 import dj_database_url
@@ -12,20 +13,38 @@ LOCAL_DIR.mkdir(mode=0o700, exist_ok=True)
 PRODUCTION = os.environ.get("PORTFOLD_ENV") == "production"
 DEBUG = os.environ.get("PORTFOLD_DEBUG") == "1" and not PRODUCTION
 SECRET_KEY = os.environ.get("PORTFOLD_SECRET_KEY")
+if PRODUCTION and (
+    not SECRET_KEY
+    or len(SECRET_KEY) < 50
+    or len(set(SECRET_KEY)) < 5
+    or SECRET_KEY.startswith("django-insecure-")
+):
+    raise ImproperlyConfigured("Set an independent random PORTFOLD_SECRET_KEY for production")
 if not SECRET_KEY:
-    if PRODUCTION:
-        raise ImproperlyConfigured("Set PORTFOLD_SECRET_KEY for production")
     keyfile = LOCAL_DIR / "django.key"
     if not keyfile.exists():
-        try:
-            with keyfile.open("x") as handle:
-                keyfile.chmod(0o600)
-                handle.write(secrets.token_urlsafe(56))
-        except FileExistsError:
-            pass
+        with tempfile.NamedTemporaryFile(dir=LOCAL_DIR, mode="w") as candidate:
+            candidate.write(secrets.token_urlsafe(56))
+            candidate.flush()
+            try:
+                os.link(candidate.name, keyfile)
+            except FileExistsError:
+                pass
     SECRET_KEY = keyfile.read_text().strip()
+    if not SECRET_KEY:
+        raise ImproperlyConfigured("Empty local key file")
 
-ALLOWED_HOSTS = os.environ.get("PORTFOLD_HOSTS", "localhost,127.0.0.1,[::1]").split(",")
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        "PORTFOLD_HOSTS", "" if PRODUCTION else "localhost,127.0.0.1,[::1]"
+    ).split(",")
+    if host.strip()
+]
+if PRODUCTION and (
+    not ALLOWED_HOSTS or any("*" in host or host.startswith(".") for host in ALLOWED_HOSTS)
+):
+    raise ImproperlyConfigured("Set explicit PORTFOLD_HOSTS in production")
 ALLOW_SETUP = not PRODUCTION
 OPENAI_API_KEY = os.environ.get("PORTFOLD_OPENAI_API_KEY", "")
 OPENAI_MODEL = os.environ.get("PORTFOLD_MODEL", "gpt-6.3-astra")
@@ -70,7 +89,7 @@ LANGUAGE_CODE = "zh-hans"
 STATIC_URL = "/assets/"
 ASSETS = BASE_DIR / "web/dist/assets"
 STATICFILES_DIRS = [ASSETS] if ASSETS.exists() else []
-STATIC_ROOT = BASE_DIR / "staticfiles"
+STATIC_ROOT = Path(os.environ.get("PORTFOLD_STATIC_ROOT", BASE_DIR / "staticfiles"))
 if not PRODUCTION:
     STATIC_ROOT.mkdir(exist_ok=True)
 WHITENOISE_USE_FINDERS = not PRODUCTION
@@ -84,8 +103,10 @@ SESSION_COOKIE_SECURE = PRODUCTION
 CSRF_COOKIE_SECURE = PRODUCTION
 SECURE_SSL_REDIRECT = PRODUCTION
 SECURE_HSTS_SECONDS = 31536000 if PRODUCTION else 0
-SECURE_HSTS_INCLUDE_SUBDOMAINS = PRODUCTION
-SECURE_HSTS_PRELOAD = PRODUCTION
+SECURE_HSTS_INCLUDE_SUBDOMAINS = PRODUCTION and os.environ.get("PORTFOLD_HSTS_SUBDOMAINS") == "1"
+SECURE_HSTS_PRELOAD = (
+    SECURE_HSTS_INCLUDE_SUBDOMAINS and os.environ.get("PORTFOLD_HSTS_PRELOAD") == "1"
+)
 if os.environ.get("PORTFOLD_TRUST_PROXY") == "1":
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
