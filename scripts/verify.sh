@@ -10,6 +10,7 @@ export PORTFOLD_TEST_DISK=1
 export PORTFOLD_HOSTS="127.0.0.1,localhost"
 .venv/bin/ruff check ops portfold manage.py scripts
 .venv/bin/ruff format --check ops portfold manage.py scripts
+.venv/bin/python scripts/reference_scope.py
 .venv/bin/python manage.py makemigrations --dry-run --check
 .venv/bin/python manage.py test
 .venv/bin/python scripts/recovery_check.py

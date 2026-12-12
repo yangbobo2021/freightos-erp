@@ -37,3 +37,5 @@ meta.md       规约的规约
 | [licensing.md](packages/licensing.md) | SPDX 头要求与验证检查 |
 | [operations.md](packages/operations.md) | 海运出口协作与结算 |
 | [network.md](packages/network.md) | 跨国组织与岗位 |
+| [movement.md](packages/movement.md) | 多式联运与货物明细 |
+| [coverage.md](packages/coverage.md) | 能力清单与证据 |

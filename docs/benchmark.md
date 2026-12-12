@@ -22,3 +22,22 @@
 - 可交换数据与已联通伙伴分别登记。同一接口的测试回执不能代表其他承运人、其他国家或正式生产网络。
 - 国别可选不代表当地法规已适配。费用和申报的例子仅用于程序验收，税率、分类依据与规则由所属组织审核。
 - 仓库版本、测试记录与外部接入清单共同决定可宣称的交付范围。缺少原件或实地证据的项保持未验证。
+
+## 从实际目标开始核查
+
+[交付核对表](capabilities.md) 的前缀 N 和 A 分别对应智能作业与航空场景。按 [航空业务](https://www.cargowise.com/solutions/cargowise-forwarding/air/) 和 [承运网络](https://www.cargowise.com/solutions/cargowise-carrier/carrier-connectivity/) 的公开范围，航空应分别跟踪计费重、航班、配载、主分运单、分批中转和异常。联网、运单格式及各机场的验收单列。E、K、L 补充客户履约、企业和陆侧结果。
+
+标记 F 的行用 [货代](https://www.cargowise.com/cargowise-value-pack/features-and-modules-freight-forwarding/)、[关务](https://www.cargowise.com/cargowise-value-pack/features-and-modules-customs-clearance-pack/)、[合同仓](https://www.cargowise.com/cargowise-value-pack/features-and-modules-contract-warehouse-pack/) 和 [陆运](https://www.cargowise.com/cargowise-value-pack/features-and-modules-land-transport-pack/) 的公开范围查漏。保留来源表格号、数据行序号与规范化文本摘要，归并重复行和脚注差异。来源写明服务面向哪些对象时，变动也会在复核时提示。培训、托管、付费数据和服务目标需要独立评价。清单只作核查依据，产品中的交互围绕当下需要做的决定设计。
+
+- 在 [业务结果表](scope/outcomes.csv) 中为每项结果指定负责岗位，登记场景或判据。公开清单缺少的用户问题另立编号。
+- 每次修改后运行 `python scripts/reference_scope.py --render`。CI 只使用随代码提交的范围，验证行数、映射、独立项、测试引用和页面一致性。通过检查说明索引有效。
+- 发布复查时运行 `python scripts/reference_scope.py --compare`。只向四个公开页面发出读取请求，不上传业务数据。遇到变化先查明实际含义和影响，更新映射与场景，不自动跳过。
+- [场景索引](scope/evidence.csv) 每条指向代码里的一个可执行场景，可能只涉及目标的某个环节。用相同提交下的业务测试结果判断该环节。跨组织、跨境和外部生产场景还需要真实的双方证据。
+- 全量交付核验使用 `python scripts/reference_scope.py --release --confirmations /path/to/review.csv`。独立复核记录保存在仓库外，包含 `id,revision,outcome,reviewer,evidence`。分别列明目标、完整提交号、核验结论、责任人和受控证据位置。仅接受 `verified`。该命令检查记录完整性，原件和资质仍由责任方查验。
+- 公开资料以外的产品细节、当地开通范围与授权信息可能变化。任何一个业务场景跑通都不推导为全部国家或承运人的正式接入。
+
+## 操作原则
+
+每项智能作业从业务目标出发。新邮件、变更回执或仓内差异都是可核实的事件。系统应先找出受影响的订单、已做出的承诺和阻止下一步的条件，比较可行方案，向合适岗位列出证据、预计影响和待补资料。审批时重查权限、业务版本和约束。动作执行后须能回到实际业务单据，新的事实会改变建议。人工纠正只能在授权企业、客户及适用条件内使用。
+
+核对时将常规作业、拒绝、重复提交、更正、并发和未授权访问列为不同情境。按角色、货物、国家和进出口方向交叉测试，对重要业务组合保留端到端路径。涉及申报、承运、资金和通知时，区分草稿、人工登记凭据、已验证回执与实际外部确认。
