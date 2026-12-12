@@ -459,6 +459,9 @@ class Shipments(EditRecords):
         )
         revise(job, stage=target)
         on_milestone(request, job, target, evidence)
+        from .fulfilment.shipping import milestone as warehouse_milestone
+
+        warehouse_milestone(request, job, target, day, evidence)
         space.milestone(request, job, target, day, evidence)
         ocean_progress(request, job, target)
         trigger(request, job, day)

@@ -1,7 +1,19 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { expect } from "@playwright/test"
 import { day } from "../src/labels"
-import { test, open, fill, save, lookup, button, dialog, fit, colleague, peerAccess } from "./support"
+import {
+  test,
+  open,
+  field,
+  fill,
+  save,
+  lookup,
+  button,
+  dialog,
+  fit,
+  colleague,
+  peerAccess,
+} from "./support"
 import { setupSite } from "./warehouse"
 
 test("reserve a release, scan a wave and rotate its carton layout", async ({
@@ -11,6 +23,7 @@ test("reserve a release, scan a wave and rotate its carton layout", async ({
 }) => {
   const { id, product, contract, pick, bin } = await setupSite(add)
   await bin("pack", "K")
+  await bin("stage", "G")
   const at = (h: number) => day(-1) + "T" + h + ":00"
   const instruction = { evidence: "Warehouse inspection" }
   const receipt = await add("work/stock-opening/0/new", {
@@ -119,6 +132,48 @@ test("reserve a release, scan a wave and rotate its carton layout", async ({
     await fit(p)
     if (process.env.PORTFOLD_SCREENSHOTS)
       await p.screenshot({ path: "../.local/packing-small.jpg", quality: 80 })
+    const carton = (await p.locator("h1").innerText()).match(/CTN\d+/)![0]
+    const seal = "SEAL-" + id
+    await open(p, "扫码装箱", {
+      carton,
+      tote: "T" + id,
+      scan: id,
+      quantity: "4",
+      station: "K" + id,
+      at: at(14),
+      ...instruction,
+    })
+    await lookup(p, "item", id)
+    await fit(p)
+    await save(p)
+    await expect(p.locator(".packing-legend")).toContainText("4 / 4")
+    await open(p, "称重封箱", { carton, seal, actual: "5", at: at(15), ...instruction })
+    await save(p)
+    await open(p, "整箱集货", {
+      carton,
+      seal,
+      source: "K" + id,
+      target: "G" + id,
+      at: at(16),
+      ...instruction,
+    })
+    await lookup(p, "stage", "G" + id)
+    await save(p)
+    const vehicle = "Van-" + id
+    await manager.goto(orderLink)
+    await open(manager, "出货复核", { vehicle, at: at(17), packages: "1", weight: "5", ...instruction })
+    await field(dialog(manager), "decision").selectOption("approve")
+    await save(manager)
+    await p.reload()
+    await open(p, "装载核对", { vehicle, carton, seal, source: "G" + id, at: at(18), ...instruction })
+    await save(p)
+    await p.goto(orderLink)
+    await open(p, "交运出库", { vehicle, handover: id, at: at(19), ...instruction })
+    await save(p)
+    await open(p, "登记签收", { day: day(), signer: "Main shop", ...instruction })
+    await save(p)
+    await expect(p.locator("h1 .badge")).toHaveText("已交付")
+    await fit(p)
   } finally {
     await manager.close()
   }

@@ -98,6 +98,14 @@ def claims(r):
 def guard_job(job, attrs):
     if job and any(
         k in attrs and attrs[k] != getattr(job, k)
+        for k in ("weight", "volume", "packages", "goods")
+    ):
+        ensure(
+            not job.releases.filter(state__in=("ready", "sent", "delivered")).exists(),
+            "仓库已完成放行，不能直接改动货量。",
+        )
+    if job and any(
+        k in attrs and attrs[k] != getattr(job, k)
         for k in ("customer", "origin", "destination", "mode", "direction", "category")
     ):
         ensure(

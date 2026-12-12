@@ -244,8 +244,11 @@ F064,ops/tests/test_receiving.py::ReceivingTests.test_damage_overage_independent
 F064,ops/tests/test_receiving.py::ReceivingTests.test_human_override_becomes_new_evidence_without_autoposting
 F064,ops/tests/test_receiving.py::ReceivingTests.test_partial_receipt_quality_putaway_and_short_close
 F064,web/tests/receiving.spec.ts::receive split quantities and review a two-bin putaway with a warehouse operator
+F065,ops/tests/test_outward.py::Shipping.test_independent_review_load_unload_and_final_ship
+F065,ops/tests/test_outward.py::Shipping.test_pack_scan_check_weight_unstage_and_unpack
 F065,ops/tests/test_waves.py::Waves.test_capacity_split_concurrency_and_assignments
 F065,ops/tests/test_waves.py::Waves.test_picking_partial_scans_stock_totes_and_duplicate
+F065,"web/tests/cartons.spec.ts::reserve a release, scan a wave and rotate its carton layout"
 F070,ops/tests/test_outbound.py::Releases.test_constrained_demand_first_cases_and_life_by_delivery
 F070,ops/tests/test_receiving.py::ReceivingTests.test_human_override_becomes_new_evidence_without_autoposting
 F070,ops/tests/test_waves.py::Waves.test_tour_cost_zone_eligibility_and_pick_sequence
@@ -266,6 +269,8 @@ F095,web/tests/supply.spec.ts::confirm a purchase order with both parties and al
 F096,ops/tests/test_supply.py::SupplyTests.test_actual_shortfall_and_delivery_gate
 F096,ops/tests/test_supply.py::SupplyTests.test_combine_ready_lines_catch_changed_proposal_then_split
 F096,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment
+F097,ops/tests/test_outward.py::Shipping.test_linked_shipment_carries_carton_totals_and_final_pod
+F097,ops/tests/test_outward.py::Shipping.test_sales_order_from_warehouse_through_signature
 F097,ops/tests/test_supply.py::SupplyTests.test_actual_shortfall_and_delivery_gate
 F097,ops/tests/test_supply.py::SupplyTests.test_backfilled_loads_reconcile_every_handover_and_new_deadline
 F097,ops/tests/test_supply.py::SupplyTests.test_load_variance_must_release_hub_commitment
@@ -334,6 +339,7 @@ F162,web/tests/supply.spec.ts::compare a supply counteroffer and re-open negotia
 F163,ops/tests/test_replenishment.py::ReplenishmentTests.test_confirmed_sales_reduce_atp_purchase_covers_usage_and_stale_input_blocks
 F163,ops/tests/test_replenishment.py::ReplenishmentTests.test_counter_offer_recompute_independent_signoff_and_atomic_orders
 F164,ops/tests/test_outbound.py::SaleToWarehouse.test_sale_prefill_and_commitment_between_factory_and_warehouse
+F164,ops/tests/test_outward.py::Shipping.test_sales_order_from_warehouse_through_signature
 F164,ops/tests/test_replenishment.py::ReplenishmentTests.test_confirmed_sales_reduce_atp_purchase_covers_usage_and_stale_input_blocks
 F164,ops/tests/test_replenishment.py::ReplenishmentTests.test_only_one_channel_pool_and_full_history_for_missing_weeks
 F164,ops/tests/test_supply.py::SupplyTests.test_channel_sale_and_incremental_factory_handovers
@@ -388,6 +394,7 @@ F225,ops/tests/test_receiving.py::DispatchNoticeTests.test_import_actual_remaini
 F225,ops/tests/test_receiving.py::ReceivingTests.test_partial_receipt_quality_putaway_and_short_close
 F225,web/tests/receiving.spec.ts::receive split quantities and review a two-bin putaway with a warehouse operator
 F227,ops/tests/test_cartons.py::PlanTests.test_warehouse_rules_rotation_gross_and_capacity
+F227,ops/tests/test_outward.py::Shipping.test_pack_scan_check_weight_unstage_and_unpack
 F229,ops/tests/test_bonded.py::BondReleaseTests.test_limit_by_released_import_invoice_items
 F229,ops/tests/test_bonded.py::BondTests.test_shortage_freezes_and_requires_approved_loss_and_independent_recount
 F229,ops/tests/test_bonded.py::BondTests.test_two_sided_transfer_temporary_return_and_target_limit
@@ -485,8 +492,10 @@ W002,ops/tests/test_outbound.py::Releases.test_constrained_demand_first_cases_an
 W002,ops/tests/test_waves.py::Waves.test_reverse_physical_scans_releases_untouched_and_partial
 W003,ops/tests/test_cartons.py::PlanTests.test_recall_before_acceptance_and_mixed_ownership
 W003,ops/tests/test_outbound.py::Releases.test_serial_number_is_unique_and_held_lot_is_excluded
+W003,ops/tests/test_outward.py::Shipping.test_hold_introduced_between_load_and_dispatch
 W003,ops/tests/test_stockflow.py::StockFlowTests.test_recall_occupies_existing_and_new_batches_until_all_holds_clear
 W003,ops/tests/test_waves.py::Waves.test_short_pick_hold_release_replan_and_supervised_decision
+W004,ops/tests/test_outward.py::Shipping.test_pack_scan_check_weight_unstage_and_unpack
 W004,ops/tests/test_stockflow.py::StockFlowTests.test_scan_codes_for_lot_expiry_serial_and_sscc
 W004,ops/tests/test_waves.py::Waves.test_picking_partial_scans_stock_totes_and_duplicate
 W005,ops/tests/test_receiving.py::ReceivingTests.test_human_override_becomes_new_evidence_without_autoposting
@@ -508,7 +517,10 @@ W010,ops/tests/test_cartons.py::GridTests.test_seeded_geometry_volume_and_no_ove
 W010,ops/tests/test_cartons.py::PlanTests.test_rotation_required_and_revised_plan_rejected
 W010,ops/tests/test_cartons.py::PlanTests.test_warehouse_rules_rotation_gross_and_capacity
 W010,"web/tests/cartons.spec.ts::reserve a release, scan a wave and rotate its carton layout"
+W011,ops/tests/test_outward.py::Shipping.test_independent_review_load_unload_and_final_ship
+W011,ops/tests/test_outward.py::Shipping.test_pack_scan_check_weight_unstage_and_unpack
 W011,ops/tests/test_relay.py::RelayTests.test_road_to_air_partial_loading_split_and_balances
 W011,ops/tests/test_waves.py::Waves.test_picking_partial_scans_stock_totes_and_duplicate
 W011,ops/tests/test_waves.py::Waves.test_reverse_physical_scans_releases_untouched_and_partial
+W011,"web/tests/cartons.spec.ts::reserve a release, scan a wave and rotate its carton layout"
 W017,ops/tests/test_outbound.py::Releases.test_warehouse_choices_and_sales_channel_availability

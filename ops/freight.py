@@ -72,6 +72,8 @@ def editable(job, cargo):
     ensure_open(job)
     if job.hub_plans.exclude(state="void").exists():
         raise ValidationError("枢纽已预留该票运力，请在联运计划中管理分段。")
+    if cargo and job.releases.filter(state__in=("ready", "sent", "delivered")).exists():
+        raise ValidationError("仓库已复核放行，货物资料不能直接修改。")
     if cargo and job.order_batches.exclude(state="void").exists():
         raise ValidationError("请从订单批次核对实装货物。")
     if linked(job):

@@ -30,6 +30,14 @@ class Fulfilment(Numbered):
     closure = m.CharField(max_length=300, blank=True)
     dispatched_at = m.DateTimeField(null=True)
     delivered_on = m.DateField(null=True)
+    vehicle = m.CharField(max_length=100, blank=True)
+    handover = m.CharField(max_length=120, blank=True)
+    recipient_signer = m.CharField(max_length=150, blank=True)
+    reviewer = m.ForeignKey(Membership, on_delete=P, null=True, related_name="+")
+    checked_at = m.DateTimeField(null=True)
+    review = m.CharField(max_length=300, blank=True)
+    special = m.CharField(max_length=300, blank=True)
+    dispatch_event = m.OneToOneField(StockEvent, on_delete=P, related_name="+", null=True)
 
     class Meta(Numbered.Meta):
         constraints = [
@@ -248,6 +256,13 @@ class Carton(Numbered):
     box = m.ForeignKey(BoxType, on_delete=P, related_name="cartons")
     seq = m.PositiveIntegerField()
     weight = m.DecimalField(max_digits=22, decimal_places=9)
+    actual = units(null=True)
+    station = m.ForeignKey("ops.Bin", null=True, on_delete=P, related_name="+")
+    staged = m.ForeignKey("ops.Bin", null=True, on_delete=P, related_name="+")
+    seal = m.CharField(max_length=100, blank=True)
+    last_at = m.DateTimeField(null=True)
+    gap = m.CharField(max_length=300, blank=True)
+    sealed_by = m.ForeignKey(Membership, on_delete=P, related_name="+", null=True)
     state = m.CharField(max_length=12, default="open")
 
     class Meta(Numbered.Meta):
@@ -264,6 +279,7 @@ class CartonLine(Record):
     quantity = units()
     packed = units(default=0)
     placement = m.JSONField()
+    position = m.ForeignKey(StockPosition, on_delete=P, related_name="+", null=True)
 
     class Meta:
         constraints = [
@@ -273,3 +289,26 @@ class CartonLine(Record):
             ),
             m.UniqueConstraint(fields=["carton", "scan"], name="scan_per_carton"),
         ]
+
+
+class CaseScan(Record):
+    line = m.ForeignKey(CartonLine, on_delete=P, related_name="fills")
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    event = m.OneToOneField(StockEvent, on_delete=P, related_name="+")
+    scan = m.CharField(max_length=250)
+    quantity = units()
+    voided = m.ForeignKey(StockEvent, on_delete=P, related_name="+", null=True)
+
+
+class DeliveryAction(Record):
+    order = m.ForeignKey(Fulfilment, on_delete=P, related_name="shipping")
+    carton = m.ForeignKey(Carton, on_delete=P, related_name="shipping", null=True)
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    at = m.DateTimeField()
+    action = m.CharField(max_length=24)
+    evidence = m.CharField(max_length=300)
+    event = m.ForeignKey(StockEvent, on_delete=P, null=True, related_name="+")
+    reference = m.CharField(max_length=300, blank=True)
+
+    class Meta:
+        indexes = [m.Index(fields=["workspace", "order", "action", "at"])]

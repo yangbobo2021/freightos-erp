@@ -23,6 +23,7 @@ from . import allocation
 from . import service as f
 from .cartons import PlanActions, carton_table
 from .models import Fulfilment
+from .stations import document, history, summary
 from .waves import wave_history
 
 WRITERS = (*c.STORE, Role.OPS, Role.SERVICE)
@@ -153,6 +154,8 @@ class Outbound(PlanActions):
         items = list(f.demands(r))
         claims = list(f.claims(r))
         plans = list(r.plans.order_by("-pk").select_related("event", "actor__user"))
+        manifest = carton_table(r)
+        totals = summary(r)
         warnings = []
         if r.state == "partial":
             warnings.append(
@@ -259,7 +262,9 @@ class Outbound(PlanActions):
                 ],
             ),
             wave_history(r),
-            carton_table(r),
+            totals,
+            manifest,
+            history(r.shipping),
             allocation.report(plans[0].details) if plans and r.state in f.RESERVABLE else None,
             table(
                 "分配历史|Allocation history",
@@ -296,6 +301,8 @@ class Outbound(PlanActions):
             extra=dict(
                 state=r.state,
                 contract=cn.pk,
+                shipment=r.shipment_id,
+                delivered=r.delivered_on,
                 items=[
                     dict(
                         id=x.pk,
@@ -313,6 +320,7 @@ class Outbound(PlanActions):
                 latest=plans[0].details if plans else None,
             ),
             notes=warnings,
+            prints=document(r, totals, carton_table(r, True)) if totals else [],
         )
 
     @command(

@@ -8,7 +8,7 @@ from . import carton_fit
 from . import carton_plan as plan
 from . import service as f
 from .models import BoxType, Carton
-from .waves import Reverse
+from .stations import CaseActions, OrderActions, history
 
 BOX = ref(
     "box",
@@ -27,8 +27,10 @@ def picked(r):
     return r.state == "picked"
 
 
-def carton_table(order):
+def carton_table(order, live=False):
     boxes = order.cartons.select_related("box").order_by("-plan_id", "seq")
+    if live:
+        boxes = boxes.filter(plan__state="active")
     if not boxes:
         return None
     return table(
@@ -39,6 +41,8 @@ def carton_table(order):
             "规格|Type",
             "外尺寸 mm|Outer mm",
             "预计 kg|Estimated kg",
+            "实测 kg|Actual kg",
+            "封识|Seal",
             "状态|State",
         ],
         [
@@ -48,6 +52,8 @@ def carton_table(order):
                 b.box.code,
                 plan.dimensions(b.box.outer),
                 num(b.weight),
+                num(b.actual),
+                b.seal,
                 state(b.state, plan.STATES),
             ]
             for b in boxes
@@ -55,7 +61,7 @@ def carton_table(order):
     )
 
 
-class PlanActions(Reverse):
+class PlanActions(OrderActions):
     @command("cartonize", "智能分箱|Plan cartons", [BOX], when=picked, preview=True, style="ai")
     def cartonize(self, r, d):
         return plan.preview(r, d)
@@ -113,7 +119,7 @@ def layout(r, rows):
 
 
 @register
-class Cartons(c.StockBoard):
+class Cartons(CaseActions):
     title = "装箱作业|Cartons"
     subtitle = "按周转箱复核来源和摆放尺寸，逐箱追踪出货。|Trace tote contents, placement and shipping status."
     slug = plan.CARTONS
@@ -176,6 +182,11 @@ class Cartons(c.StockBoard):
                 ("皮重 kg|Tare kg", num(r.box.tare)),
                 ("预计毛重 kg|Estimated gross kg", num(r.weight)),
                 ("限重 kg|Limit kg", num(r.box.limit)),
+                ("实重 kg|Measured kg", num(r.actual)),
+                ("差异说明|Variance", r.gap),
+                ("包装位|Pack bin", c.at_bin(r.station) if r.station_id else ""),
+                ("待发位|Staging", c.at_bin(r.staged) if r.staged_id else ""),
+                ("封识|Seal", r.seal),
                 ("指令|Instruction", r.plan.evidence),
             ],
         )
@@ -222,7 +233,14 @@ class Cartons(c.StockBoard):
             overview,
             products,
             placements,
-            extra=dict(state=r.state, layout=layout(r, rows)),
+            history(r.shipping),
+            extra=dict(
+                state=r.state,
+                layout=layout(r, rows),
+                actual=num(r.actual),
+                expected=num(r.weight),
+                seal=r.seal,
+            ),
             prints=[
                 dict(
                     title=["装箱清单", "Packing list"],

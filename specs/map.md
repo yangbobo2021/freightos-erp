@@ -74,3 +74,4 @@ meta.md       规约的规约
 | [outbound.md](packages/outbound.md) | 出货指令与可承诺库存 |
 | [waves.md](packages/waves.md) | 波次拣选与扫码复核 |
 | [cartons.md](packages/cartons.md) | 尺寸约束与分箱建议 |
+| [outward.md](packages/outward.md) | 包装实绩、放行与出库 |

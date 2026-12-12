@@ -1,0 +1,190 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+from datetime import timedelta
+from decimal import Decimal
+
+from ops.fulfilment.models import CaseScan, DeliveryAction
+from ops.warehouse.audit import audit
+from ops.warehouse.models import StockEvent
+
+from .outbound import outward
+from .outward import ShippingCase
+from .warehouse import ago
+
+
+class Shipping(ShippingCase):
+    def test_pack_scan_check_weight_unstage_and_unpack(self):
+        r, boxes = self.planned()
+        b = boxes[0]
+        data = self.fill_data(b)
+        for error in [
+            dict(tote="ERR"),
+            dict(carton="ERR"),
+            dict(scan="ERR"),
+            dict(quantity=5),
+            dict(station="D1"),
+        ]:
+            self.act(b, "fill", dict(data, **error), 400)
+        self.act(b, "fill", dict(data, quantity=2))
+        self.act(b, "seal", self.seal_data(b), 400)
+        self.act(b, "fill", data, 400)
+        self.act(b, "fill", dict(data, quantity=2, at=ago(17)))
+        self.act(r, "discard-pack", self.proof, 400)
+        seal = self.seal_data(b)
+        self.act(b, "seal", dict(seal, actual=7, gap="5kg"), 400)
+        self.act(b, "seal", dict(seal, actual="5.3"), 400)
+        self.act(b, "seal", dict(seal, actual="5.3", gap="Cushion"))
+        self.act(b, "stage", dict(self.stage_data(b), seal="bad"), 400)
+        self.act(b, "stage", self.stage_data(b))
+        self.assertEqual(self.positions().get().bin.code, "D1")
+        self.act(
+            b,
+            "unstage",
+            dict(
+                carton=b["number"],
+                seal=seal["seal"],
+                source="D1",
+                target="P1",
+                at=ago(13),
+                **self.proof,
+            ),
+        )
+        self.act(b, "open", dict(carton=b["number"], seal=seal["seal"], at=ago(12), **self.proof))
+        row = dict(item=data["item"], bin="P1", quantity=4, tote=data["tote"], scan=data["scan"])
+        self.act(b, "empty", dict(carton=b["number"], items=[row], at=ago(10), **self.proof))
+        self.act(r, "discard-pack", self.proof)
+        self.assertEqual(self.positions().get().condition, "picked")
+        self.assertEqual(CaseScan.objects.filter(voided__isnull=False).count(), 2)
+        self.assertEqual(audit(self.workspace)["errors"], 0)
+
+    def test_independent_review_load_unload_and_final_ship(self):
+        r, boxes = self.staged(5)
+        data = self.review_data(boxes)
+        self.act(r, "review", data, 400)
+        self.use(self.supervisor, self.workspace)
+        self.act(r, "review", dict(data, weight="1"), 400)
+        self.act(r, "review", dict(data, packages=4), 400)
+        self.use(self.owner, self.workspace)
+        self.release_boxes(r, boxes)
+        self.assertEqual(self.extra(r)["state"], "ready")
+        b = boxes[0]
+        self.act(b, "load", self.loading(b, vehicle="BAD"), 400)
+        self.act(b, "load", self.loading(b))
+        self.act(r, "revoke", dict(at=ago(8), **self.proof), 400)
+        self.act(r, "ship", self.truck, 400)
+        self.act(b, "unload", self.loading(b, at=ago(8)))
+        self.act(r, "revoke", dict(at=ago(7), **self.proof))
+        self.use(self.supervisor, self.workspace)
+        self.act(r, "review", data, 400)
+        self.act(r, "review", dict(data, at=ago(6)))
+        self.use(self.keeper, self.workspace)
+        for x in boxes:
+            self.act(x, "load", self.loading(x, at=ago(5)))
+        self.assertEqual(sum(x.quantity for x in self.positions()), 5)
+        self.act(r, "ship", dict(self.truck, at=ago(10)), 400)
+        self.act(r, "ship", self.truck)
+        self.assertEqual(self.positions().count(), 0)
+        self.assertEqual(StockEvent.objects.filter(kind="ship").count(), 1)
+        self.act(r, "ship", self.truck, 400)
+        self.assertEqual(len(self.view(r)["content"]["prints"]), 1)
+        self.act(r, "pod", dict(self.pod, day=str(self.today - timedelta(days=2))), 400)
+        self.act(r, "pod", self.pod)
+        self.act(r, "pod", self.pod, 400)
+        self.assertEqual(self.extra(r)["state"], "delivered")
+        self.assertEqual(DeliveryAction.objects.filter(action="deliver").count(), 1)
+        self.assertEqual(audit(self.workspace)["errors"], 0)
+
+    def test_hold_introduced_between_load_and_dispatch(self):
+        r, boxes = self.staged()
+        self.release_boxes(r, boxes)
+        self.act(boxes[0], "load", self.loading(boxes[0]))
+        pos = self.positions().get()
+        self.act(
+            dict(link=f"/work/stock-lots/{pos.lot_id}"),
+            "hold",
+            dict(scope="lot", reference="STOP", **self.proof),
+        )
+        self.act(r, "ship", self.truck, 400)
+        self.assertFalse(StockEvent.objects.filter(kind="ship").exists())
+        self.assertEqual(self.positions().get().quantity, 4)
+        self.act(boxes[0], "unload", self.loading(boxes[0], at=ago(6)))
+
+    def test_sales_order_from_warehouse_through_signature(self):
+        buyer = self.create("customers", dict(name="Paris Shop"))
+        r = self.add(
+            "orders",
+            dict(
+                buyer=buyer["id"],
+                seller=self.customer["id"],
+                kind="sale",
+                origin="GBLHR",
+                destination="FRPAR",
+                currency="EUR",
+                reference="S10",
+                incoterm="DAP",
+                channel="Web",
+                placed=self.date,
+                ready=self.date,
+                due=self.expiry,
+                items=[dict(product=self.prod["id"], quantity=4, line="L1", price="9")],
+                **self.proof,
+            ),
+        )
+        for party in ["buyer", "seller"]:
+            self.act(
+                r,
+                "respond",
+                dict(party=party, decision="accepted", evidence="Confirmed by " + party),
+            )
+        self.box()
+        self.rule()
+        self.opening(self.row(4))
+        order = self.act(r, "outbound", outward(self.contract, self.prod, 4))
+        self.reserve(order)
+        self.scan(self.wave(), 4)
+        boxes = self.accept_plan(order)
+        self.stage_boxes(boxes)
+        self.ship(order, boxes)
+        line = self.extra(r)["lines"][0]
+        self.assertEqual((line["loaded"], line["delivered"]), ("4", "0"))
+        self.act(order, "pod", self.pod)
+        self.assertEqual(self.extra(r)["lines"][0]["delivered"], "4")
+
+    def test_linked_shipment_carries_carton_totals_and_final_pod(self):
+        r, boxes = self.staged(destination="GBMAN")
+        lane = dict(direction="domestic", mode="road")
+        self.act(r, "shipment", dict(**lane, equipment="LTL", **self.proof))
+        key = self.extra(r)["shipment"]
+        path = f"shipments/{key}"
+        job = self.call("get", path)
+        self.assertEqual(job["packages"], 1)
+        self.assertEqual(Decimal(job["weight"]), 5)
+        group = self.create(
+            "consols",
+            dict(
+                **lane,
+                origin="GBLHR",
+                destination="GBMAN",
+                vessel="Vehicle",
+                voyage="01",
+                carrier="Line",
+                mbl="Road-001",
+                etd=self.date,
+                eta=self.date,
+            ),
+        )
+        self.call(
+            "patch", path, dict(consol=group["id"], booking="B", hbl="H"), version=job["version"]
+        )
+        self.ship(r, boxes)
+        self.act(r, "pod", self.pod, 400)
+        self.call("patch", path, dict(weight="10"), 400, self.call("get", path)["version"])
+        for stage in ("booked", "loaded", "departed", "arrived", "delivered"):
+            self.call(
+                "post",
+                path + "/advance",
+                dict(stage=stage, evidence="OK", occurred_on=self.date),
+                200,
+                self.call("get", path)["version"],
+            )
+        self.assertEqual(self.extra(r)["state"], "delivered")
+        self.assertEqual(self.extra(r)["delivered"], self.date)
