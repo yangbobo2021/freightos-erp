@@ -16,6 +16,7 @@ from .checks import FIELDS, normalize
 from .extraction import MAIL_KEYS, extract, normalize_fields
 from .files import limited, parse_email, read_file
 from .models import Attachment, Audit, Customer, Document, Enquiry, Shipment
+from .recall import recommend, validate_recall
 from .records import ReadRecords, RecordSerializer, ensure_open, text_input
 
 
@@ -60,7 +61,7 @@ class MailSerializer(RecordSerializer):
 
     class Meta(RecordSerializer.Meta):
         model = Enquiry
-        exclude = ("workspace", "original")
+        exclude = ("workspace", "original", "recalled")
         read_only_fields = RecordSerializer.Meta.read_only_fields + (
             "state",
             "fields",
@@ -82,6 +83,11 @@ def conflicts(item):
 
 
 class MailDetail(MailSerializer):
+    recall = serializers.SerializerMethodField()
+
+    def get_recall(self, obj):
+        return recommend(obj)
+
     conflicts = serializers.SerializerMethodField()
     customer_matches = serializers.SerializerMethodField()
 
@@ -202,7 +208,9 @@ class Inbound(ReadRecords):
             if item.quotes.exists():
                 raise ValidationError("不能清除已报价委托的客户。")
             customer = None
+        recalled, evidence = validate_recall(request.data.get("recall"), item, customer, fields)
         changes = {
+            **evidence,
             "customer_before": item.customer_id,
             "customer_after": customer.pk if customer else None,
             "confirmed": required,
@@ -212,6 +220,7 @@ class Inbound(ReadRecords):
         }
         revise(
             item,
+            recalled=recalled,
             fields=fields,
             customer=customer,
             reviewed_by=request.member,

@@ -134,8 +134,10 @@ class Enquiry(Numbered):
     candidates = models.JSONField(default=dict)
     reviewed_by = models.ForeignKey(Membership, on_delete=models.PROTECT, null=True)
     reviewed_at = models.DateTimeField(null=True)
+    recalled = models.JSONField(default=dict, blank=True)
 
     class Meta(Numbered.Meta):
+        indexes = [models.Index(fields=["workspace", "customer", "-reviewed_at"])]
         constraints = [
             *Numbered.Meta.constraints,
             models.UniqueConstraint(fields=["workspace", "source_hash"], name="unique_enquiry"),

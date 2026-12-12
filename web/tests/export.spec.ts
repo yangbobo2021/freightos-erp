@@ -564,3 +564,47 @@ test("print one AR statement and reconcile three invoices to one reference", asy
   await link(p, "返回列表").click()
   await expect(p.locator("table")).toContainText("BATCH-987")
 })
+
+test("fill only missing information from two independently reviewed similar orders", async ({
+  page: p,
+}) => {
+  await login(p)
+  for (const batch of ["201", "202", "203"]) {
+    await p.goto("/inbox")
+    await button(p, "导入委托").click()
+    await fill(dialog(p), {
+      subject: "季节性灯具委托 第" + batch + "批",
+      sender: "desk@example.org",
+      body: "每周常规补货，麻烦安排港口提箱并核对最新船期，仍按之前要求备货。批次 " + batch,
+    })
+    await save(p)
+    await expect(button(p, "确认复核")).toBeVisible()
+    if (batch !== "203") {
+      await p.locator(".suggestions button").filter({ hasText: "栖石贸易" }).click()
+      await fill(p, { origin: "CNSHA", destination: "NLRTM", goods: "LED lamp", packages: "47" })
+      await button(p, "确认复核").click()
+      await expect(button(p, "创建报价")).toBeEnabled()
+    }
+  }
+  const panel = p.locator(".recall-panel")
+  await expect(panel).toContainText("相似委托建议")
+  await expect(panel.locator(".recall-row").filter({ hasText: "LED lamp" }).locator("a")).toHaveCount(2)
+  await expect(field(p, "goods")).toHaveValue("")
+  await panel.getByRole("button", { name: /关联客户并补全/ }).click()
+  await expect(field(p, "goods")).toHaveValue("LED lamp")
+  await expect(field(p, "packages")).toHaveValue("")
+  await button(p, "还原").click()
+  await expect(field(p, "goods")).toHaveValue("")
+  await fill(p, { goods: "Reading lamp" })
+  await panel.getByRole("button", { name: /关联客户并补全/ }).click()
+  await expect(field(p, "origin")).toHaveValue("CNSHA")
+  await expect(field(p, "goods")).toHaveValue("Reading lamp")
+  await button(p, "确认复核").click()
+  await expect(button(p, "创建报价")).toBeEnabled()
+  await p.reload()
+  await expect(field(p, "goods")).toHaveValue("Reading lamp")
+  await expect(panel).toHaveCount(0)
+  await button(p, "创建报价").click()
+  await expect(field(dialog(p), "quantity")).toHaveValue("")
+  await expect(field(dialog(p), "equipment")).toHaveValue("")
+})

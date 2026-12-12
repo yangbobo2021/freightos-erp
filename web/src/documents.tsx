@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { useEffect, useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import { Archive, Check, FileText, Paperclip, Sparkles, ArrowRight, RotateCcw } from "lucide-react"
 import { useApp, useLang, useQuery } from "./api"
 import { documents, desk, sales, fields, timestamp } from "./labels"
 import { DownloadButton, Flag, Heading, Spinner, Status, useSubmit, DetailList, Load } from "./ui"
 import { RelatedCard, Card, See, Difference, type PanelProps } from "./panels"
 import { CustomerField, ReviewFields } from "./editor"
-import type { Doc, Mail, Job } from "./types"
+import type { Doc, Mail, Job, Recall } from "./types"
 
 type Values = Record<string, string>
 function OriginalImage({ path, name, mime }: { path: string; name: string; mime: string }) {
@@ -35,6 +35,80 @@ function OriginalImage({ path, name, mime }: { path: string; name: string; mime:
   return url ? <img className="doc-image" src={url} alt={name} /> : <Load error={error} />
 }
 
+function HistoryHints({
+  memory,
+  values,
+  apply,
+  chosen,
+}: {
+  memory: Recall
+  values: Values
+  apply: (keys: string[]) => void
+  chosen: string[]
+}) {
+  const { t } = useLang()
+  const rows = Object.entries(memory.suggestions)
+  const available = rows.filter(([k]) => !values[k]?.trim()).map(([k]) => k)
+  return (
+    <section className="recall-panel">
+      <h3>
+        <Sparkles size={15} />
+        {t("相似委托建议", "From similar enquiries")}
+      </h3>
+      <p>
+        {memory.customer.name} ·{" "}
+        {t(
+          "仅参考同一发件人近一年内已复核的委托。请先核实本票要求。",
+          "Based on reviewed mail from this sender over the last year. Confirm these details first.",
+        )}
+      </p>
+      {rows.map(([key, row]) => (
+        <div className="recall-row" key={key}>
+          <div>
+            <small>{t(...fields[key])}</small>
+            <strong>{row.value}</strong>
+            <div>
+              {row.examples.map((item) => (
+                <Link
+                  className="link"
+                  to={"/inbox/" + item.id}
+                  key={item.id}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={t("文本相似度 ", "Text similarity ") + item.similarity + "%"}
+                >
+                  {item.number} ↗
+                </Link>
+              ))}
+            </div>
+          </div>
+          {values[key]?.trim() ? (
+            <small>
+              {chosen.includes(key) && values[key] === row.value
+                ? t("待复核", "To review")
+                : t("已填写", "Entered")}
+            </small>
+          ) : (
+            <button type="button" className="btn tiny" onClick={() => apply([key])}>
+              {t("填入", "Apply")}
+            </button>
+          )}
+        </div>
+      ))}
+      {available.length > 0 && (
+        <button type="button" className="btn ai" onClick={() => apply(available)}>
+          {t("关联客户并补全空白", "Link customer & fill blanks")} · {available.length}
+        </button>
+      )}
+      {chosen.length > 0 && (
+        <small>
+          {t("已填入草稿，确认复核后才会保存。", "Draft only. Save your review to confirm.")}
+        </small>
+      )}
+    </section>
+  )
+}
+
 export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
   const { t } = useLang(),
     { api, workspace, notice, open, refresh, members } = useApp()
@@ -46,6 +120,17 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
   const [values, set] = useState<Values>(row.fields)
   const [revision, revise] = useState(row.version)
   const [customer, choose] = useState<number | null>(isMail ? row.customer : null)
+  const [recall, setRecall] = useState<{ signature: string; keys: string[] }>()
+  function applyHistory(keys: string[]) {
+    if (!isMail || !row.recall) return
+    const memory = row.recall
+    const filled = keys.filter((k) => memory.suggestions[k] && !values[k]?.trim())
+    if (!filled.length) return
+    const additions = Object.fromEntries(filled.map((k) => [k, memory.suggestions[k].value]))
+    set({ ...values, ...additions })
+    choose(memory.customer.id)
+    setRecall({ signature: memory.signature, keys: [...new Set([...(recall?.keys || []), ...filled])] })
+  }
   const [extracting, toggle] = useState(false)
   const [model, setModel] = useState<Values>()
   const [confirmed, confirm] = useState<Values>(isMail && row.reviewed_by ? row.fields : {})
@@ -106,6 +191,7 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
   const reset = () => {
     revise(row.version)
     setProposal(undefined)
+    setRecall(undefined)
     setScan(undefined)
     set(row.fields)
     choose(isMail ? row.customer : null)
@@ -117,7 +203,7 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
     if (isMail && checked.length !== row.conflicts.length)
       throw Error(t("请逐项核实不同来源的差异值。", "Resolve each source mismatch first."))
     const payload = isMail
-      ? { fields: values, customer, confirmed: checked }
+      ? { fields: values, customer, confirmed: checked, recall }
       : { fields: values, note: form.get("note") }
     const result = await api<Mail | Doc>(path + "/review", {
       version: revision,
@@ -126,6 +212,7 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
     })
     revise(result.version)
     setProposal(undefined)
+    setRecall(undefined)
     set(result.fields)
     confirm(result.fields)
     setModel(undefined)
@@ -143,6 +230,8 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
       open({
         kind: "quotes",
         initial: {
+          quantity: "",
+          equipment: "",
           ...row.fields,
           enquiry: row.id,
           enquiry_version: row.version,
@@ -436,6 +525,25 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
                     ))}
                   </div>
                 )}
+                {isMail &&
+                  row.recall &&
+                  !changed &&
+                  (!customer || row.recall.customer.id === customer) && (
+                    <HistoryHints
+                      memory={row.recall}
+                      values={values}
+                      apply={applyHistory}
+                      chosen={recall?.keys ?? []}
+                    />
+                  )}
+                {isMail && recall && row.recall?.customer.id !== customer && (
+                  <Flag danger>
+                    {t(
+                      "客户已变更。请还原后重新填写，避免沿用其他客户资料。",
+                      "Customer changed. Reset before using another customer’s details.",
+                    )}
+                  </Flag>
+                )}
                 {isMail && row.conflicts.length > 0 && (
                   <div className="review-conflicts">
                     <h3>{t("请核对来源差异", "Resolve source differences")}</h3>
@@ -503,7 +611,12 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
                 <div className="actions">
                   <button
                     className="btn primary"
-                    disabled={changed || submit.busy || extracting}
+                    disabled={
+                      changed ||
+                      submit.busy ||
+                      extracting ||
+                      !!(isMail && recall && row.recall?.customer.id !== customer)
+                    }
                     type="submit"
                   >
                     {submit.busy ? <Spinner /> : <Check size={16} />}

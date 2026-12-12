@@ -275,7 +275,16 @@ export interface Attachment extends Row {
   mime: string
   checksum: string
 }
+export interface Recall {
+  customer: { id: number; name: string }
+  signature: string
+  suggestions: Record<
+    string,
+    { value: string; examples: { number: string; id: number; version: number; similarity: number }[] }
+  >
+}
 export interface Mail extends Row {
+  recall: Recall | null
   subject: string
   sender: string
   body: string

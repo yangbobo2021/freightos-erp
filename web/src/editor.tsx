@@ -464,7 +464,7 @@ export function ReviewFields({
       {keys.map((key) => {
         const f: Field = { key }
         if (key === "origin" || key === "destination") f.type = "port"
-        if (key === "equipment") Object.assign(f, box)
+        if (key === "equipment") Object.assign(f, box, { required: false })
         if (key === "ready_on") f.type = "date"
         return (
           <Control
