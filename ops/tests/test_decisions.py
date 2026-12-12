@@ -263,3 +263,70 @@ class DecisionsTests(BusinessCase):
         self.assertEqual(safe["brief"]["offers"], [])
         self.assertFalse(safe["priced"])
         self.assertEqual(Brief.objects.count(), 2)
+
+    def test_compare_weight_breaks_persist_chosen_and_hold_billing_basis(self):
+        rate_path = f"rates/{self.fast['id']}"
+        base = {"threshold": "100", "buy": "2.80", "sell": "3.15"}
+        tier = {"threshold": "300", "buy": "1.60", "sell": "3.00", "higher": True}
+        for scales in [
+            [tier, base],
+            [tier, tier],
+            [{**tier, "buy": "-2"}],
+            ["broken"],
+            [base] * 41,
+        ]:
+            self.call("patch", rate_path, {"breaks": scales}, 400, 1)
+        self.call("patch", rate_path, {"breaks": [base, tier], "basis": "wm"}, 400, 1)
+        rate = self.call("patch", rate_path, {"breaks": [base, tier]}, version=1)
+        plan = self.plan(strategy="cost")
+        first = plan["brief"]["offers"][0]
+        self.assertEqual(first["carrier"], "Alto")
+        self.assertEqual(first["units"], "250.500")
+        self.assertEqual(first["buy"], "480.00")
+        self.assertEqual(first["sell"], "789.08")
+        self.assertEqual(first["rated"]["buy"]["units"], "300.000")
+        self.assertTrue(first["rated"]["buy"]["higher"])
+        self.assertFalse(first["rated"]["sell"]["higher"])
+        done = self.execute(plan)
+        url = f"quotes/{done['quote']}"
+        quote = self.call("get", url)
+        self.assertEqual(quote["breaks"], rate["breaks"])
+        self.assertEqual(quote["breakdown"][0]["rated"], first["rated"])
+        self.call("patch", url, {"sell": "4"}, 400, 1)
+        self.call("patch", url, {"breaks": []}, 400, 1)
+        extra = {
+            "item": "compliance",
+            "basis": "freight",
+            "currency": "USD",
+            "buy": "0",
+            "sell": "1.00",
+        }
+        quote = self.call("patch", url, {"surcharges": [extra]}, version=1)
+        self.assertEqual(quote["totals"]["USD"]["sell"], "1039.58")
+        self.call("patch", rate_path, {"breaks": []}, version=2)
+        self.call("post", url + "/review", {"decision": "approved"}, version=2)
+        job = self.create(url + "/accept", {"evidence": "agreed by phone"}, version=3)
+        from ops.models import Charge
+
+        charge = Charge.objects.get(shipment_id=job["id"], direction="AP")
+        self.assertEqual(str(charge.amount), "480.00")
+        self.assertEqual(self.call("get", url)["breaks"], rate["breaks"])
+
+    def test_higher_break_not_authorized_and_minimum_not_duplicated(self):
+        url = f"rates/{self.fast['id']}"
+        row = {"threshold": "300", "buy": "1.00", "sell": "2.00", "higher": False}
+        self.call("patch", url, {"breaks": [row]}, version=1)
+        offer = self.plan(strategy="speed")["brief"]["offers"][0]
+        self.assertEqual(offer["buy"], "726.45")
+        self.call(
+            "patch",
+            url,
+            {"breaks": [{**row, "higher": True}], "minimum_sell": "700", "minimum_buy": "750"},
+            version=2,
+        )
+        offer = self.plan(strategy="speed")["brief"]["offers"][0]
+        self.assertEqual(offer["sell"], "700.00")
+        self.assertEqual(offer["buy"], "750.00")
+        self.assertTrue(offer["rated"]["sell"]["floor"])
+        self.assertFalse(offer["rated"]["buy"]["higher"])
+        self.assertTrue(offer["rated"]["sell"]["higher"])

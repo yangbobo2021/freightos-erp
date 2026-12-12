@@ -6,7 +6,7 @@ import { modeLabel, nameOf, modes } from "./movement"
 import { day, leads, sales, finance, money, timestamp } from "./labels"
 import { Heading, Lane, DetailList, ObjectDetails, Flag, Status, Empty } from "./ui"
 import { EditButton, Card, See, Copy, PrintButton, Sheet, type PanelProps } from "./panels"
-import { QuoteFigures, QuoteLines, clientLines, totalText } from "./prices"
+import { WeightApplied, QuoteFigures, QuoteLines, clientLines, totalText } from "./prices"
 import type { Quote, Charge } from "./types"
 
 export function QuoteView({ row, run }: PanelProps<Quote>) {
@@ -182,6 +182,7 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
               >
                 <div className="stack">
                   <QuoteFigures totals={row.totals} />
+                  <WeightApplied data={row.breakdown[0].rated} currency={row.currency} />
                   {!!row.surcharges.length && <QuoteLines row={row} />}
                   <ObjectDetails
                     data={row}

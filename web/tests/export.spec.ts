@@ -849,3 +849,37 @@ test("turn a plain language request into an accountable follow-up and preserve f
   await p.locator('a[href^="/tasks/"].primary').click()
   await expect(p.locator("h1")).toBeVisible()
 })
+
+test("show each air break and print the applied sales weight without exposing purchase breaks", async ({
+  page: p,
+}) => {
+  await login(p)
+  await link(p, "客户管理").click()
+  await link(p, "青枫灯具").click()
+  await button(p, "新建报价").click()
+  const form = dialog(p)
+  await field(form, "mode").selectOption("air")
+  await fill(form, {
+    origin: "CNPVG",
+    destination: "USJFK",
+    carrier: "River Air",
+    goods: "简装灯具",
+    weight: "92",
+    volume: "0.420",
+    buy: "5.62",
+    sell: "7.41",
+  })
+  await button(form, "添加重量档").click()
+  await fill(form, { "break-0-threshold": "100", "break-0-buy": "5.50", "break-0-sell": "6.10" })
+  await expect(form.locator(".price-totals")).toContainText("610.00")
+  await expect(form.locator(".price-totals")).toContainText("517.04")
+  await save(p)
+  await expect(p.locator(".weight-applied")).toContainText("进档 +100")
+  await button(p, "批准报价").click()
+  await save(p, "确认")
+  const client = p.locator(".prose")
+  await expect(client).toContainText("6.10 × 100")
+  await expect(client).not.toContainText("517.04")
+  await expect(client).not.toContainText("5.62")
+  await noOverflow(p)
+})

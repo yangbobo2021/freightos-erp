@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { BandList } from "./prices"
 import { staff, auditors } from "./labels"
 import { commercial } from "./labels"
 import { useState } from "react"
@@ -136,6 +137,11 @@ function RateView({ row }: PanelProps<Rate>) {
             ]}
           />
         </Card>
+        {!!row.breaks.length && (
+          <Card title={t("重量档", "Weight breaks")}>
+            <BandList bands={row.breaks} currency={row.currency} />
+          </Card>
+        )}
         <RelatedCard
           title={t("引用该运价的报价", "Quotes using this rate")}
           kind="quotes"

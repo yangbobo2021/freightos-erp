@@ -194,6 +194,7 @@ class Pricing(Lane):
         default=Decimal("1"),
         validators=[MinValueValidator(Decimal("0.001"))],
     )
+    breaks = models.JSONField(default=list, blank=True)
     minimum_buy = models.DecimalField(
         max_digits=12, decimal_places=2, default=0, validators=[MinValueValidator(0)]
     )

@@ -31,7 +31,21 @@ class Customers(EditRecords):
     filters = {"active": "active"}
 
 
-class RateSerializer(RecordSerializer):
+class PriceSerializer(RecordSerializer):
+    def validate_breaks(self, value):
+        return pricing.normalize_breaks(value)
+
+    def validate(self, attrs):
+        super().validate(attrs)
+        if self.value(attrs, "breaks"):
+            if self.value(attrs, "basis") not in ("kg", "chargeable"):
+                raise ValidationError({"breaks": "重量档适用于毛重或计费重量。"})
+            if not self.value(attrs, "buy") or not self.value(attrs, "sell"):
+                raise ValidationError({"breaks": "请提供正数基础价。"})
+        return attrs
+
+
+class RateSerializer(PriceSerializer):
     class Meta(RecordSerializer.Meta):
         model = Rate
 
@@ -70,7 +84,7 @@ class Rates(EditRecords):
         return query
 
 
-class QuoteSerializer(RecordSerializer):
+class QuoteSerializer(PriceSerializer):
     breakdown = serializers.SerializerMethodField()
 
     def get_breakdown(self, instance):
@@ -136,6 +150,10 @@ class QuoteSerializer(RecordSerializer):
                 raise ValidationError({"rate": "该运价已更新，请重新选择后再报价。"})
             if not rate.active or not rate.valid_from <= today <= rate.valid_until:
                 raise ValidationError({"rate": "运价尚未生效或已过期。"})
+            if rate.breaks and self.value(attrs, "sell") != rate.sell:
+                raise ValidationError({"sell": "分档运价请整体引用，需要调整时请改为手动报价。"})
+            if "breaks" not in attrs and (not self.instance or rate != self.instance.rate):
+                attrs["breaks"] = rate.breaks
             for key in TARIFF_FIELDS:
                 if self.value(attrs, key) != getattr(rate, key):
                     raise ValidationError({"rate": "运价已变更或航线不匹配，请重新选择。"})

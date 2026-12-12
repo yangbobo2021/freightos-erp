@@ -8,7 +8,7 @@ import { FormFooter, Modal, Flag, Spinner, useSubmit, Lane } from "./ui"
 import type { AnyRow, Customer, Consol, Shipment, Draft, Kind, Page, Rate, RateBasis } from "./types"
 import { bases, modes, directions, categories, fieldLabel, nameOf, unitOptions } from "./movement"
 import type { Airport } from "./types"
-import { ExtraEditor } from "./prices"
+import { ExtraEditor, BandEditor, bands } from "./prices"
 import type { Surcharge } from "./types"
 import "./editor.css"
 
@@ -624,6 +624,7 @@ export function rateDraft(r: RateBasis): Draft {
     basis: r.basis || "unit",
     increment: r.increment || "1",
     divisor: r.divisor || 6000,
+    band_data: JSON.stringify(r.breaks || []),
     minimum_buy: r.minimum_buy || "0",
     minimum_sell: r.minimum_sell || "0",
     rate_version: r.version,
@@ -680,7 +681,15 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
   const { api, notice, refresh, members, geography } = useApp(),
     { t } = useLang()
   const { kind, edit, initial } = request
-  const [draft, set] = useState<Draft>(() => ({ ...defaults(kind), ...initial, ...edit }) as Draft)
+  const [draft, set] = useState<Draft>(
+    () =>
+      ({
+        ...defaults(kind),
+        ...initial,
+        ...edit,
+        ...(edit && "breaks" in edit ? { band_data: JSON.stringify(edit.breaks) } : {}),
+      }) as Draft,
+  )
   const [extras, setExtras] = useState<Surcharge[]>(edit && "surcharges" in edit ? edit.surcharges : [])
   const [fileMode, fileToggle] = useState(kind === "documents")
   const navigate = useNavigate()
@@ -727,6 +736,7 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
       }
     }
     let payload: object | FormData = kind === "quotes" ? { ...body, surcharges: extras } : body
+    if (kind === "quotes" || kind === "rates") payload = { ...payload, breaks: bands(draft) }
     if (fileInput && fileMode) {
       const file = form.get("file")
       if (!(file instanceof File) || file.size === 0 || file.size > 8 * 1024 * 1024)
@@ -858,6 +868,7 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
                     "divisor",
                     "minimum_buy",
                     "minimum_sell",
+                    ...(bands(draft).length ? ["sell"] : []),
                   ].includes(f.key))
               return (
                 <div key={f.key} className={f.full ? "full" : ""}>
@@ -890,6 +901,9 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
                 accept={kind === "inbox" ? ".eml" : ".pdf,.xlsx,.txt,.csv,.png,.jpg,.jpeg"}
               />
             </label>
+          )}
+          {["quotes", "rates"].includes(kind) && ["kg", "chargeable"].includes(String(draft.basis)) && (
+            <BandEditor draft={draft} set={(items) => update("band_data", JSON.stringify(items))} />
           )}
           {kind === "quotes" && !draft.rate && <MatchingRates draft={draft} set={set} />}
           {kind === "quotes" && (

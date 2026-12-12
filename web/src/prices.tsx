@@ -2,7 +2,7 @@
 import { Plus, Trash2 } from "lucide-react"
 import { useLang } from "./api"
 import { money, type T } from "./labels"
-import type { Draft, Quote, Surcharge, QuoteTotals } from "./types"
+import type { Draft, Quote, Surcharge, QuoteTotals, WeightBand, RatedWeight } from "./types"
 import "./prices.css"
 import { bases, modes, nameOf } from "./movement"
 
@@ -46,6 +46,23 @@ function extended(rate: string, units: bigint, min?: Draft[string]) {
   const lower = cents(String(min))
   return lower > round ? lower : round
 }
+export function bands(d: Draft): WeightBand[] {
+  if (!["kg", "chargeable"].includes(String(d.basis)) || typeof d.band_data !== "string") return []
+  return JSON.parse(d.band_data)
+}
+function bandValue(d: Draft, side: "buy" | "sell", base: bigint) {
+  const floor = d["minimum_" + side]
+  let current = extended(String(d[side]), base, floor)
+  for (const tier of bands(d)) {
+    const start = milli(tier.threshold)
+    if (start <= base) current = extended(tier[side], base, floor)
+    else if (tier.higher) {
+      const next = extended(tier[side], start, floor)
+      if (next < current) current = next
+    }
+  }
+  return current
+}
 function preview(draft: Draft, extras: Surcharge[]): QuoteTotals {
   const data: Record<string, { buy: bigint; sell: bigint }> = {}
   const units = Number(draft.quantity) || 0
@@ -62,8 +79,8 @@ function preview(draft: Draft, extras: Surcharge[]): QuoteTotals {
     const row = (data[line.currency] ??= { buy: 0n, sell: 0n })
     const qty =
       line.basis === "unit" ? BigInt(units) * 1000n : line.basis === "freight" ? factor(draft) : 1000n
-    row.sell += extended(line.sell, qty, i === 0 ? draft.minimum_sell : 0)
-    row.buy += extended(line.buy, qty, i === 0 ? draft.minimum_buy : 0)
+    row.sell += i ? extended(line.sell, qty) : bandValue(draft, "sell", qty)
+    row.buy += i ? extended(line.buy, qty) : bandValue(draft, "buy", qty)
   }
   return Object.fromEntries(
     Object.entries(data).map(([k, r]) => [
@@ -119,13 +136,14 @@ export function clientLines(row: Quote, t: T) {
       : row.mode === "ocean"
         ? t("海运费", "Ocean freight")
         : nameOf(t, modes, row.mode) + t("运费", " freight")
-    const floor = !i && extended(row.sell, milli(line.units)) < cents(row.minimum_sell)
+    const floor =
+      line.rated?.sell.floor ?? (!i && extended(row.sell, milli(line.units)) < cents(row.minimum_sell))
     return [
       {
         title: label,
         basis: nameOf(t, bases, s.basis === "freight" ? row.basis : s.basis),
-        quantity: String(Number(line.units)),
-        price: s.currency + " " + money(s.sell),
+        quantity: String(Number(line.rated?.sell.units || line.units)),
+        price: s.currency + " " + money(line.rated?.sell.unit || s.sell),
         total: s.currency + " " + money(line.sell),
         floor: floor ? t("最低收费", "Minimum charge") : "",
       },
@@ -319,5 +337,122 @@ export function ExtraEditor({ draft, items, currencies, set }: Props) {
         </>
       )}
     </>
+  )
+}
+
+export function WeightApplied({ data, currency }: { data?: RatedWeight; currency: string }) {
+  const { t } = useLang()
+  if (!data) return null
+  return (
+    <div className="weight-applied">
+      {(["buy", "sell"] as const).map((side) => {
+        const r = data[side]
+        return (
+          <div key={side}>
+            <b>{side === "buy" ? t("采购计费", "Buy basis") : t("销售计费", "Sell basis")}</b>
+            <span>
+              {Number(r.units)} kg × {currency} {money(r.unit)}
+            </span>
+            {!!Number(r.threshold) && (
+              <span>
+                {r.higher ? t("进档", "As-weight") : t("适用档", "Break")} +{Number(r.threshold)}
+              </span>
+            )}
+            {r.floor && <span>{t("按最低收费", "Minimum")}</span>}
+            <strong>{money(r.total)}</strong>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+export function BandList({ bands, currency }: { bands: WeightBand[]; currency: string }) {
+  const { t } = useLang()
+  return (
+    <div className="weight-applied">
+      {bands.map((b) => (
+        <div key={b.threshold}>
+          <b>+{Number(b.threshold)} kg</b>
+          <span>
+            {currency} · {t("买价", "Buy")} {money(b.buy)} / {t("卖价", "Sell")} {money(b.sell)}
+          </span>
+          <span>{b.higher ? t("允许进档", "As-weight allowed") : t("按实档", "Actual bands only")}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+export function BandEditor({ draft, set }: { draft: Draft; set: (rows: WeightBand[]) => void }) {
+  const { t } = useLang(),
+    rows = bands(draft)
+  if (draft.rate) return rows.length ? <BandList bands={rows} currency={String(draft.currency)} /> : null
+  return (
+    <section className="band-editor">
+      <div className="actions">
+        <b>
+          {t("重量档", "Weight breaks")} · {rows.length}
+        </b>
+        <button
+          className="btn tiny"
+          type="button"
+          disabled={rows.length >= 40}
+          onClick={() => set([...rows, { threshold: "", buy: "", sell: "", higher: true }])}
+        >
+          <Plus size={14} />
+          {t("添加重量档", "Add weight break")}
+        </button>
+      </div>
+      {!!rows.length && (
+        <p className="hint">
+          {t(
+            "按起算公斤升序填写。低于首档时使用基础价，勾选允许进档后可按更高重量档计价，收付分别取低。附加费沿用原计费量。",
+            "Enter breaks in ascending order. Base prices apply below the first tier. Compare opted-in higher breaks independently on each side. Surcharges retain original units.",
+          )}
+        </p>
+      )}
+      {rows.map((r, i) => {
+        const update = (patch: Partial<WeightBand>) =>
+          set(rows.map((item, index) => (index === i ? { ...item, ...patch } : item)))
+        return (
+          <div className="band-row" key={i}>
+            {(["threshold", "buy", "sell"] as const).map((key) => (
+              <label key={key}>
+                {key === "threshold"
+                  ? t("起算 kg", "From kg")
+                  : key === "buy"
+                    ? t("买价", "Buy")
+                    : t("卖价", "Sell")}
+                <input
+                  type="number"
+                  name={"break-" + i + "-" + key}
+                  step={key === "threshold" ? ".001" : ".01"}
+                  min={key === "threshold" ? ".001" : ".01"}
+                  max="9999999999"
+                  required
+                  value={r[key]}
+                  onChange={(e) => update({ [key]: e.target.value })}
+                />
+              </label>
+            ))}
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={r.higher}
+                onChange={(e) => update({ higher: e.target.checked })}
+              />
+              {t("允许进档", "As-weight")}
+            </label>
+            <button
+              type="button"
+              className="icon"
+              aria-label={t("删除重量档", "Remove break")}
+              onClick={() => set(rows.filter((_, index) => index !== i))}
+            >
+              <Trash2 size={15} />
+            </button>
+          </div>
+        )
+      })}
+    </section>
   )
 }

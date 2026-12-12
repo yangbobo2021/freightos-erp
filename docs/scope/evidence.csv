@@ -3,6 +3,9 @@ A001,ops/tests/test_movement.py::MovementTests.test_air_intake_codes_and_operati
 A002,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_and_conversion
 A002,"web/tests/export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
 A002,"web/tests/export.spec.ts::rate an air import by chargeable weight, reconcile cold cargo and clear after arrival"
+A003,ops/tests/test_decisions.py::DecisionsTests.test_compare_weight_breaks_persist_chosen_and_hold_billing_basis
+A003,ops/tests/test_decisions.py::DecisionsTests.test_higher_break_not_authorized_and_minimum_not_duplicated
+A003,web/tests/export.spec.ts::show each air break and print the applied sales weight without exposing purchase breaks
 A008,ops/tests/test_movement.py::MovementTests.test_air_intake_codes_and_operational_handoffs
 A008,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 F001,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
@@ -52,6 +55,7 @@ N003,ops/tests/test_recall.py::RecallTests.test_learn_only_from_independent_matc
 N004,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N004,ops/tests/test_decisions.py::DecisionsTests.test_missing_data_and_conflicts
 N004,"web/tests/export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
+N005,ops/tests/test_decisions.py::DecisionsTests.test_compare_weight_breaks_persist_chosen_and_hold_billing_basis
 N005,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N005,ops/tests/test_insights.py::InsightsTests.test_select_by_price_and_time_across_currencies
 N005,"web/tests/export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"

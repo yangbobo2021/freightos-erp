@@ -40,3 +40,4 @@ meta.md       规约的规约
 | [movement.md](packages/movement.md) | 多式联运与货物明细 |
 | [coverage.md](packages/coverage.md) | 能力清单与证据 |
 | [decisions.md](packages/decisions.md) | 智能作业与反馈 |
+| [aviation.md](packages/aviation.md) | 空运作业 |

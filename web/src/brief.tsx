@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { WeightApplied } from "./prices"
 import { useState } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import {
@@ -377,7 +378,8 @@ function OfferDetail({ value: o }: { value: Offer }) {
         · {t("有效至", "Valid through")} {o.valid_until}
       </div>
       <div>
-        {nameOf(t, bases, o.basis)} × {Number(o.units)} · {o.currency} {o.unit_buy} / {o.unit_sell}
+        {nameOf(t, bases, o.basis)} × {Number(o.units)} · {o.rated && t("基础价", "Base")} {o.currency}{" "}
+        {o.unit_buy} / {o.unit_sell}
         {o.basis === "chargeable" && (
           <>
             {" "}
@@ -397,6 +399,7 @@ function OfferDetail({ value: o }: { value: Offer }) {
           </>
         )}
       </div>
+      <WeightApplied data={o.rated} currency={o.currency} />
       <div>
         {t("与最低成本相差", "Above cheapest")} {o.currency} {o.extra_cost} ·{" "}
         {t("比最快慢", "Beyond fastest")} {o.extra_days} {t("天", "days")}

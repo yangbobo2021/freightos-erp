@@ -95,6 +95,7 @@ TARIFF_FIELDS = (
     "basis",
     "divisor",
     "increment",
+    "breaks",
     "minimum_buy",
     "minimum_sell",
 )

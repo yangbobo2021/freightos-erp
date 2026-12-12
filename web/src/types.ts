@@ -147,11 +147,17 @@ export interface FreightProfile {
   mode: string
   direction: string
 }
+export type WeightBand = { threshold: string; buy: string; sell: string; higher: boolean }
+export type RatedWeight = Record<
+  "buy" | "sell",
+  { units: string; unit: string; threshold: string; higher: boolean; floor: boolean; total: string }
+>
 export interface Tariff extends FreightProfile {
   category: string
   basis: string
   divisor: number
   increment: string
+  breaks: WeightBand[]
   minimum_buy: string
   minimum_sell: string
 }
@@ -209,7 +215,14 @@ export type QuoteTotals = Record<string, { buy: string; sell: string; margin: st
 export interface Quote extends Pricing {
   weight: string | null
   volume: string | null
-  breakdown: { item: string; currency: string; units: string; buy: string; sell: string }[]
+  breakdown: {
+    item: string
+    currency: string
+    units: string
+    buy: string
+    sell: string
+    rated?: RatedWeight
+  }[]
   surcharges: Surcharge[]
   totals: QuoteTotals
   customer: number

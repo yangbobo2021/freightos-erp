@@ -32,6 +32,32 @@ def normalize_lines(raw):
     return list(serializer.data)
 
 
+class WeightBreak(serializers.Serializer):
+    threshold = serializers.DecimalField(
+        max_digits=13, decimal_places=3, min_value=Decimal("0.001")
+    )
+    buy = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0.01"))
+    sell = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0.01"))
+    higher = serializers.BooleanField(default=True)
+
+
+def normalize_breaks(value):
+    if not isinstance(value, list) or len(value) > 40:
+        raise serializers.ValidationError("请提供不超过 40 档的重量价表。")
+    normalized = []
+    minimum = 0
+    for i, raw in enumerate(value, 1):
+        tier = WeightBreak(data=raw)
+        if not tier.is_valid():
+            raise serializers.ValidationError(f"第 {i} 档需有正数起算公斤和买卖单价。")
+        threshold = tier.validated_data["threshold"]
+        if threshold <= minimum:
+            raise serializers.ValidationError(f"第 {i} 档起算公斤必须大于上一档。")
+        normalized.append(dict(tier.data))
+        minimum = threshold
+    return normalized
+
+
 def quantity(quote):
     if quote.basis == Basis.JOB:
         return Decimal(1)
@@ -64,6 +90,38 @@ def extended(rate, units, minimum=0):
     return total
 
 
+def rated(quote, base, side):
+    """Choose each side separately. Surcharges retain the physical billing basis."""
+    minimum = getattr(quote, "minimum_" + side)
+    current = (base, Decimal(getattr(quote, side)), Decimal(0))
+    alternatives = []
+    for tier in quote.breaks:
+        threshold = Decimal(tier["threshold"])
+        unit = Decimal(tier[side])
+        if threshold <= base:
+            current = (base, unit, threshold)
+        elif tier["higher"]:
+            alternatives.append((threshold, unit, threshold))
+
+    # A very distant break may exceed the ledger range even though the winner fits.
+    def key(item):
+        units, unit, _ = item
+        value = max(units * unit, Decimal(minimum)).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+        return value, units
+
+    units, unit, threshold = min([current, *alternatives], key=key)
+    return {
+        "units": format(units, "f"),
+        "unit": format(unit, ".2f"),
+        "threshold": format(threshold, "f"),
+        "higher": units > base,
+        "floor": units * unit < minimum,
+        "total": format(extended(unit, units, minimum), ".2f"),
+    }
+
+
 def entries(quote):
     base = quantity(quote)
     lines = [
@@ -79,12 +137,20 @@ def entries(quote):
     ]
     for i, line in enumerate(lines):
         units = {"job": 1, "unit": quote.quantity, "freight": base}[line["basis"]]
+        scales = {}
+        if i == 0 and quote.breaks:
+            scales = {k: rated(quote, base, k) for k in ("buy", "sell")}
         yield {
+            "rated": scales,
             "item": line["item"],
             "party": line["party"],
             "currency": line["currency"],
-            "buy": extended(line["buy"], units, quote.minimum_buy if not i else 0),
-            "sell": extended(line["sell"], units, quote.minimum_sell if not i else 0),
+            "buy": Decimal(scales["buy"]["total"])
+            if scales
+            else extended(line["buy"], units, quote.minimum_buy if not i else 0),
+            "sell": Decimal(scales["sell"]["total"])
+            if scales
+            else extended(line["sell"], units, quote.minimum_sell if not i else 0),
             "units": units,
         }
 
@@ -94,6 +160,7 @@ def breakdown(quote):
         {
             "item": r["item"],
             "currency": r["currency"],
+            **({"rated": r["rated"]} if r["rated"] else {}),
             "units": format(r["units"], "f"),
             "sell": format(r["sell"], ".2f"),
             "buy": format(r["buy"], ".2f"),

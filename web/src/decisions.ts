@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import type { Row, Lang } from "./types"
+import type { Row, Lang, RatedWeight } from "./types"
 import type { Vocabulary } from "./movement"
 export type Strategy = "balanced" | "speed" | "cost" | "reliability"
 export type Performance = {
@@ -24,6 +24,7 @@ export type Offer = {
   minimum_sell: string
   item: string
   currency: string
+  rated?: RatedWeight
   units: string
   sell: string
   buy: string
