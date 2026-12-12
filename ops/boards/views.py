@@ -15,6 +15,8 @@ from ..duty import estimates, notices, plans  # noqa: F401
 from ..dwell import assessments  # noqa: F401
 from ..entries import register as customs_entries  # noqa: F401
 from ..exchange import boards as exchange_boards  # noqa: F401
+from ..excise import moves as excise_movements  # noqa: F401
+from ..excise import returns as excise_returns  # noqa: F401
 from ..hubs import clearing as hub_clearing  # noqa: F401
 from ..hubs import plans as hub_plans  # noqa: F401
 from ..hubs import services as hub_services  # noqa: F401

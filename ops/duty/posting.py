@@ -164,12 +164,20 @@ def dispute(board, n, d, held):
     ensure_open(job(n))
     if not held:
         valid(n)
+    else:
+        ensure(
+            not n.moves.exclude(state__in=("void", "rejected")).exists(),
+            "已关联监管运输，请先核实关联的完税依据。",
+        )
     revise(n, disputed=held, dispute=d["evidence"] if held else "")
     trace(board, n, "dispute" if held else "resolve", d["evidence"])
 
 
 def void(board, n, d):
     ensure_open(job(n))
+    ensure(
+        not n.moves.exclude(state__in=("void", "rejected")).exists(), "该税单已作为消费税运输依据。"
+    )
     if n.payable_id:
         withdraw(board, n, n.payable, d["evidence"])
         withdraw(board, n, n.recovery, d["evidence"])

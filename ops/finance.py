@@ -152,6 +152,9 @@ class Charges(CreateRecords):
     def reverse(self, request, pk=None):
         charge = self.get_object()
         ensure_open(charge.shipment)
+        if charge.pass_through and (notice := getattr(charge, "duty_payable", None)):
+            if notice.moves.exclude(state__in=("void", "rejected")).exists():
+                raise ValidationError("该付款已进入消费税运输，请先核对关联依据。")
         if charge.agency_movements.filter(voided="").exists():
             raise ValidationError("该核销已进入船代收支，须先核实原归集凭证。")
         payment = scoped(request, Payment, request.data.get("payment"))

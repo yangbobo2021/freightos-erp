@@ -16,6 +16,7 @@ class OpsConfig(AppConfig):
         from .dwell import models as dwell_models  # noqa: F401
         from .entries import models as customs_entries  # noqa: F401
         from .exchange import models as exchange_models  # noqa: F401
+        from .excise import models as excise_models  # noqa: F401
         from .hubs import models as hub_models  # noqa: F401
         from .liner import models as liner_models  # noqa: F401
         from .sea import models as sea_models  # noqa: F401

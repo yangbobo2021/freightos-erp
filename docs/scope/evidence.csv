@@ -171,6 +171,10 @@ F052,"web/tests/entries.spec.ts::prepare, reconcile, return and approve a versio
 F055,ops/tests/test_air.py::AirTests.test_master_reconciliation_and_protected_originals
 F055,ops/tests/test_ports.py::PortTests.test_cross_role_job_advancement_follows_actual_port_authority
 F055,ops/tests/test_ports.py::PortTests.test_identifiers_and_manifest_staleness_require_new_approval
+F057,ops/tests/test_excise.py::ExciseTests.test_late_discharge_supersedes_preview_and_nil_review_needs_reason
+F057,ops/tests/test_excise.py::ExciseTests.test_paid_excise_existing_notice_credit_cannot_be_reversed
+F057,ops/tests/test_excise.py::ExciseTests.test_return_resubmission_payment_and_credit_amendment
+F057,ops/tests/test_excise.py::ExciseTests.test_validation_short_receipt_diversion_and_discharge
 F058,ops/tests/test_duty.py::DutyTests.test_cascading_duty_excise_recovery_and_landed_cost
 F058,ops/tests/test_duty.py::DutyTests.test_multi_line_remainder_preserved_and_specific_max_ceiling
 F058,ops/tests/test_exchange.py::RatesTests.test_cross_rate_direction_precision_and_distribution

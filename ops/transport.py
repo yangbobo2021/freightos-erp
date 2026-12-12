@@ -273,6 +273,9 @@ def validate_step(job, target, day=None):
     from .entries import guards as declarations
 
     declarations.guard_step(job, target, day)
+    from .excise import service as excise
+
+    excise.guard_step(job, target, day)
     if target == Stage.CANCELLED:
         if (
             job.stage not in (Stage.DRAFT, Stage.BOOKED)
