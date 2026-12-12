@@ -1,9 +1,12 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
+from django.urls import path
 from rest_framework.routers import SimpleRouter
 
+from .assistant import Assistant
 from .commercial import Customers, Quotes, Rates
 from .documents import Documents, Inbound
 from .finance import Charges
+from .insights import Analytics, Decisions, History, Overview, Ports, Search
 from .transport import Consols, Containers, Shipments
 from .workflow import Rules, Tasks
 
@@ -19,4 +22,12 @@ router.register("rates", Rates)
 router.register("quotes", Quotes)
 router.register("documents", Documents)
 router.register("inbox", Inbound)
-urlpatterns = router.urls
+router.register("audit", History)
+urlpatterns = router.urls + [
+    path("overview/", Overview.as_view()),
+    path("decisions/", Decisions.as_view()),
+    path("ports/", Ports.as_view()),
+    path("search/", Search.as_view()),
+    path("analytics/", Analytics.as_view()),
+    path("assist/", Assistant.as_view()),
+]

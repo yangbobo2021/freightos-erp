@@ -166,6 +166,10 @@ class Session(APIView):
         company = serializers.CharField(max_length=100).run_validation(request.data.get("company"))
         owner = account(request.data)
         initialize(company, owner)
+        if request.data.get("training") is True:
+            from .training import populate
+
+            populate(initialize("港序 · 培训空间", owner, training=True), owner)
         login(request, owner)
 
     @transaction.atomic

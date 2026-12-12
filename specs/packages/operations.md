@@ -115,6 +115,22 @@
 
 当单证归档时，系统应保留归档原因及原件，并将该单证排除在活动差异之外。
 
+### operations-36
+
+当用户初始化时选择培训数据，系统应在独立空间写入虚构案例，并使正式空间保持空白。
+
+### operations-37
+
+当成员开启外部分析请求时，服务端应要求模型已配置、管理员已启用且用户具备非只读权限。
+
+### operations-38
+
+当提供商失败或模型输出不完整时，服务端应返回可辨识的失败状态并保留业务原值。
+
+### operations-39
+
+当用户按日期查看经营统计时，系统应以新建业务、实际登记的开船节点和新建费用各自对应的日期汇总。
+
 ## 验证
 
 ### operations-12
@@ -148,3 +164,7 @@
 ### operations-35
 
 给定带装箱单的邮件，系统测试应验证附件继承 [[operations-32](#operations-32)]、原件下载及复核差异 [[operations-33](#operations-33)] 和归档状态 [[operations-34](#operations-34)]。
+
+### operations-40
+
+给定两个空间，集成测试应验证培训隔离 [[operations-36](#operations-36)]、外部模型启用条件 [[operations-37](#operations-37)]、失败后的原始数据 [[operations-38](#operations-38)] 和日期分析 [[operations-39](#operations-39)]。
