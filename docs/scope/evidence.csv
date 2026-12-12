@@ -405,6 +405,11 @@ F225,ops/tests/test_receiving.py::ReceivingTests.test_partial_receipt_quality_pu
 F225,web/tests/receiving.spec.ts::receive split quantities and review a two-bin putaway with a warehouse operator
 F227,ops/tests/test_cartons.py::PlanTests.test_warehouse_rules_rotation_gross_and_capacity
 F227,ops/tests/test_outward.py::Shipping.test_pack_scan_check_weight_unstage_and_unpack
+F228,ops/tests/test_kitting.py::KittingTests.test_bill_revision_authority_and_indirect_cycle
+F228,ops/tests/test_kitting.py::KittingTests.test_issue_reverse_and_service_lineage
+F228,ops/tests/test_kitting.py::KittingTests.test_multi_generation_recall_across_assembly_split_and_transfer
+F228,ops/tests/test_kitting.py::KittingTests.test_station_capacity_shortage_and_stale_reservation
+F228,ops/tests/test_kitting.py::KittingTests.test_yield_expiry_inspection_and_quarantine
 F229,ops/tests/test_bonded.py::BondReleaseTests.test_limit_by_released_import_invoice_items
 F229,ops/tests/test_bonded.py::BondTests.test_shortage_freezes_and_requires_approved_loss_and_independent_recount
 F229,ops/tests/test_bonded.py::BondTests.test_two_sided_transfer_temporary_return_and_target_limit
@@ -504,6 +509,7 @@ W002,ops/tests/test_inventory.py::InventoryTests.test_replay_detects_drift_witho
 W002,ops/tests/test_outbound.py::Releases.test_constrained_demand_first_cases_and_life_by_delivery
 W002,ops/tests/test_waves.py::Waves.test_reverse_physical_scans_releases_untouched_and_partial
 W003,ops/tests/test_cartons.py::PlanTests.test_recall_before_acceptance_and_mixed_ownership
+W003,ops/tests/test_kitting.py::KittingTests.test_multi_generation_recall_across_assembly_split_and_transfer
 W003,ops/tests/test_outbound.py::Releases.test_serial_number_is_unique_and_held_lot_is_excluded
 W003,ops/tests/test_outward.py::Shipping.test_hold_introduced_between_load_and_dispatch
 W003,ops/tests/test_stockflow.py::StockFlowTests.test_recall_occupies_existing_and_new_batches_until_all_holds_clear
@@ -541,4 +547,7 @@ W012,ops/tests/test_counts.py::CountTests.test_changed_stock_lock_and_void
 W012,ops/tests/test_counts.py::CountTests.test_restricted_station_blind_rounds_and_release
 W013,ops/tests/test_restock.py::Replenishment.test_demand_signal_from_confirmed_picks_only
 W013,ops/tests/test_restock.py::Replenishment.test_trigger_scan_adjustment_reserved_stock_and_clearing
+W014,ops/tests/test_kitting.py::KittingTests.test_bill_revision_authority_and_indirect_cycle
+W014,ops/tests/test_kitting.py::KittingTests.test_issue_reverse_and_service_lineage
+W014,ops/tests/test_kitting.py::KittingTests.test_multi_generation_recall_across_assembly_split_and_transfer
 W017,ops/tests/test_outbound.py::Releases.test_warehouse_choices_and_sales_channel_availability

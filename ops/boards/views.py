@@ -38,6 +38,7 @@ from ..supply import catalog, dispatch, planning, programs  # noqa: F401
 from ..tariff import cases as tariff_cases  # noqa: F401
 from ..transit import board as transit_movements  # noqa: F401
 from ..warehouse import count_board as cycle_counts  # noqa: F401
+from ..warehouse import kit_board as assembly  # noqa: F401
 from ..warehouse import openings as inventory_openings  # noqa: F401
 from ..warehouse import receiving as inbound_notices  # noqa: F401
 from ..warehouse import relay_board as warehouse_relay  # noqa: F401

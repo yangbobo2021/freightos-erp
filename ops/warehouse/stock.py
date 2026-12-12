@@ -24,7 +24,7 @@ from ..boards.base import (
 from ..boards.freight import amount_text as num
 from ..entries.validation import attrs
 from . import common as c
-from . import holds
+from . import holds, lineage
 from .models import StockEvent, StockLot, StockPosition, StockPosting
 from .relocate import MovementCommands
 
@@ -287,6 +287,7 @@ class Lots(holds.TraceCommands):
                 ],
             ),
             holds.history(r),
+            lineage.trace(r),
             list_positions(q[:100]),
             movements(records[:100]),
             metrics=[

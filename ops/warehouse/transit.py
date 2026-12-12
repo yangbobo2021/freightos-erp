@@ -314,6 +314,9 @@ def receipt(board, r, d):
             "bond": child,
         }
         result = incoming.receive(board, notice, intake, transfer=r)
+        from .lineage import connect
+
+        connect(board, SLUG, r, [old], [result[1].lot])
         record_event(board.req, notice, "received_transfer", source=r.number, scan=d["scan"])
     revise(line, received=line.received + n)
     finish(board, r, at)

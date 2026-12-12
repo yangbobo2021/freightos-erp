@@ -77,3 +77,4 @@ meta.md       规约的规约
 | [outward.md](packages/outward.md) | 包装实绩、放行与出库 |
 | [restock.md](packages/restock.md) | 越库直转与拣选位补货 |
 | [counts.md](packages/counts.md) | 循环盘点与独立审核 |
+| [kitting.md](packages/kitting.md) | 物料清单、仓内加工与衍生召回 |

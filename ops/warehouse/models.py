@@ -527,3 +527,89 @@ class CountRound(Record):
 
     class Meta:
         constraints = [m.UniqueConstraint(fields=["book", "seq"], name="one_round_seq")]
+
+
+class MaterialBill(Reviewed):
+    product = m.ForeignKey(Product, on_delete=P, related_name="recipes")
+    code = m.CharField(max_length=64)
+    edition = m.CharField(max_length=32)
+    kind = m.CharField(max_length=16)
+    quantity = units()
+    reversible = m.BooleanField()
+    instructions = m.CharField(max_length=1000)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(fields=["product", "code", "edition"], name="bom_revision"),
+            m.UniqueConstraint(
+                fields=["product", "code"], condition=m.Q(state="active"), name="bom_active"
+            ),
+        ]
+
+
+class MaterialPart(Record):
+    recipe = m.ForeignKey(MaterialBill, on_delete=P, related_name="parts")
+    product = m.ForeignKey(Product, on_delete=P, related_name="components")
+    quantity = units()
+
+    class Meta:
+        constraints = [m.UniqueConstraint(fields=["recipe", "product"], name="recipe_input")]
+
+
+class KitOrder(Reviewed):
+    contract = m.ForeignKey(StorageContract, on_delete=P, related_name="assembly_orders")
+    recipe = m.ForeignKey(MaterialBill, on_delete=P, related_name="orders")
+    operation = m.CharField(max_length=12)
+    station = m.ForeignKey(Bin, on_delete=P, related_name="+")
+    reference = m.CharField(max_length=120)
+    runs = m.PositiveIntegerField()
+    due = m.DateField()
+    inputs = m.JSONField()
+    started = m.DateTimeField(null=True)
+    completed = m.DateTimeField(null=True)
+    released = m.DateTimeField(null=True)
+    operator = m.ForeignKey(Membership, on_delete=P, null=True, related_name="+")
+    finisher = m.ForeignKey(Membership, on_delete=P, null=True, related_name="+")
+    notes = m.CharField(max_length=300, blank=True)
+    loss = m.CharField(max_length=300, blank=True)
+    minutes = m.PositiveIntegerField(default=0)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["contract", "reference"], condition=~m.Q(state="void"), name="kit_order_ref"
+            ),
+        ]
+
+
+class KitInput(Record):
+    order = m.ForeignKey(KitOrder, on_delete=P, related_name="materials")
+    position = m.ForeignKey(StockPosition, on_delete=P, related_name="kit_inputs")
+    work = m.ForeignKey(StockPosition, on_delete=P, null=True, related_name="+")
+    quantity = units()
+    scan = m.CharField(max_length=250, blank=True)
+
+
+class KitOutput(Record):
+    order = m.ForeignKey(KitOrder, on_delete=P, related_name="results")
+    lot = m.OneToOneField(StockLot, on_delete=P, related_name="kit_output")
+    position = m.ForeignKey(StockPosition, on_delete=P, related_name="+")
+    quantity = units()
+    outcome = m.CharField(max_length=12, blank=True)
+    target = m.ForeignKey(StockPosition, on_delete=P, null=True, related_name="+")
+
+
+class LotLink(Record):
+    origin = m.ForeignKey(StockLot, on_delete=P, related_name="descendants")
+    result = m.ForeignKey(StockLot, on_delete=P, related_name="ancestors")
+    source = m.CharField(max_length=64)
+    related = m.PositiveBigIntegerField()
+    reference = m.CharField(max_length=64)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(fields=["origin", "result"], name="lot_relation"),
+            m.CheckConstraint(condition=~m.Q(origin=m.F("result")), name="separate_lots"),
+        ]

@@ -94,7 +94,11 @@ def apply(board, lot, d):
         state="active",
         **d,
     )
-    attach(record, list(related))
+    from .lineage import descendants
+
+    lots = list(descendants(board.ws, related.values_list("pk", flat=True)))
+    board.face_products.update(x.product_id for x in lots)
+    attach(record, lots)
     request_action(
         board.req, route(HOLDS, record.pk), "recall", record.number + " · 核实冻结范围与去向"
     )
@@ -192,6 +196,7 @@ class Restrictions(c.StockBoard):
                     "dispose",
                     "transfer",
                     "arrive",
+                    "service",
                     "assemble",
                     "split",
                     "bond-exit",
@@ -204,7 +209,7 @@ class Restrictions(c.StockBoard):
 
     def display(self, r):
         stock = StockLot.objects.filter(restrictions_applied__restriction=r).select_related(
-            "contract__warehouse"
+            "contract__warehouse", "product"
         )
         shipped = self.departures(r)
         return page(
@@ -228,6 +233,7 @@ class Restrictions(c.StockBoard):
                 "受影响批次|Affected lots",
                 [
                     "批次|Lot",
+                    "商品|SKU",
                     "仓库|Site",
                     "生产批号|Batch",
                     "序列|Serial",
@@ -237,6 +243,7 @@ class Restrictions(c.StockBoard):
                 [
                     (
                         c.lot_label(x),
+                        x.product.sku,
                         c.at_site(x.contract.warehouse),
                         x.batch,
                         x.serial,
@@ -274,7 +281,7 @@ class Restrictions(c.StockBoard):
     def download(self, r, key):
         import json
 
-        lots = r.affected.select_related("lot__contract__warehouse")
+        lots = r.affected.select_related("lot__contract__warehouse", "lot__product")
         return json.dumps(
             dict(
                 reference=r.reference,
@@ -283,6 +290,7 @@ class Restrictions(c.StockBoard):
                 lots=[
                     dict(
                         lot=x.lot.number,
+                        sku=x.lot.product.sku,
                         warehouse=x.lot.contract.warehouse.code,
                         batch=x.lot.batch,
                         serial=x.lot.serial,
@@ -317,7 +325,7 @@ class Restrictions(c.StockBoard):
     )
     def clear(self, r, d):
         independent(self, r)
-        self.face_products = {r.product_id}
+        self.face_products = set(r.affected.values_list("lot__product_id", flat=True))
         revise(
             r,
             state="cleared",
