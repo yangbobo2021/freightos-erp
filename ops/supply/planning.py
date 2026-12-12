@@ -143,7 +143,7 @@ def proposals(board, r, d):
     validate_terms(r, d)
     goods = (
         compatible(OrderLine.objects.filter(workspace=board.ws), board.req, r)
-        .prefetch_related("allocations__dispatch")
+        .prefetch_related("allocations__dispatch", "demands__order")
         .order_by("order__due", "order_id", "id")
     )
     if not d["merge"]:
@@ -265,6 +265,7 @@ def reserve(board, r, d):
     info = ticket(entries, d)
     job = d["shipment"]
     if job:
+        ensure(not job.releases.exclude(state="void").exists(), "单票已有仓库出货指令。")
         for key in ("mode", "direction", "equipment"):
             ensure(getattr(job, key) == d[key], "现有单票与所选运输方式、方向或装载单元不一致。")
         ensure(

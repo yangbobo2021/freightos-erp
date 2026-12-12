@@ -90,7 +90,7 @@ def open_lines(r, asof):
             state="active",
         )
         .select_related("order")
-        .prefetch_related("allocations__dispatch__shipment__milestones")
+        .prefetch_related("allocations__dispatch__shipment__milestones", "demands__order")
         .order_by("order__due", "pk")
     )
     commitments = []
@@ -101,6 +101,9 @@ def open_lines(r, asof):
                 receipts = part.dispatch.shipment.milestones.all()
                 if any(m.stage == "delivered" and m.occurred_on <= asof for m in receipts):
                     outstanding -= part.actual
+        for demand in line.demands.all():
+            if demand.order.delivered_on and demand.order.delivered_on <= asof:
+                outstanding -= demand.quantity
         if outstanding <= 0:
             continue
         order = line.order

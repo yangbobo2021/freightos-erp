@@ -35,7 +35,7 @@ REVISION = {
 }
 
 
-def balance(line):
+def factory(line):
     reserved = delivered = loaded = Decimal(0)
     for entry in line.allocations.all():
         status = entry.dispatch.state
@@ -50,16 +50,41 @@ def balance(line):
     return reserved, loaded, delivered
 
 
-def available(line):
+def balance(line):
+    reserved, loaded, delivered = factory(line)
+    for demand in line.demands.all():
+        status = demand.order.state
+        if status == "void":
+            continue
+        if status in ("sent", "delivered"):
+            loaded += demand.quantity
+            if status == "delivered":
+                delivered += demand.quantity
+        else:
+            reserved += demand.quantity
+    return reserved, loaded, delivered
+
+
+def uncommitted(line):
     reserved, loaded, _ = balance(line)
-    return max(Decimal(0), line.ready - reserved - loaded)
+    return max(Decimal(0), line.quantity - reserved - loaded)
+
+
+def available(line):
+    reserved, loaded, _ = factory(line)
+    return min(uncommitted(line), max(Decimal(0), line.ready - reserved - loaded))
+
+
+def committed(line):
+    reserved, loaded, _ = balance(line)
+    return max(line.produced, reserved + loaded)
 
 
 def items(order):
     return (
         order.items.filter(state="active")
         .select_related("product")
-        .prefetch_related("allocations__dispatch")
+        .prefetch_related("allocations__dispatch", "demands__order")
         .order_by("id")
     )
 
@@ -84,6 +109,16 @@ def ensure_ready(order):
 
 def proposal(req, order, values, reason):
     ensure(order.placed <= values["ready"] <= values["due"], "请核对下单、备货和交付日期顺序。")
+    if order.kind == "sale" and values["due"] < order.due:
+        from ..warehouse.common import today
+
+        for pending in order.releases.exclude(
+            state__in=("sent", "delivered", "void")
+        ).select_related("contract__warehouse"):
+            ensure(
+                today(pending.contract.warehouse, pending.due) <= values["due"],
+                "新交期早于在办出货安排，请先核对出货指令。",
+            )
     prior = {line.line: line for line in order.items.all()}
     rows = {}
     for item in values["items"]:
@@ -94,7 +129,7 @@ def proposal(req, order, values, reason):
         before = prior.pop(item["line"], None)
         if before:
             ensure(before.product_id == product.pk, "原行号不能换货品，请另设行号。")
-            ensure(before.produced <= item["quantity"], "数量低于已生产或履约数量。")
+            ensure(committed(before) <= item["quantity"], "数量低于已生产或履约数量。")
             if any(balance(before)):
                 ensure(before.price == item["price"], "已分配行不可直接调整单价。")
         total = priced(item["price"] * item["quantity"], order.currency)
@@ -108,7 +143,7 @@ def proposal(req, order, values, reason):
             "price": str(item["price"]),
             "value": str(total),
         }
-    ensure(not any(r.produced for r in prior.values()), "已生产或履约的行不能删除。")
+    ensure(not any(committed(r) for r in prior.values()), "已生产或履约的行不能删除。")
     seq = order.revisions.count() + 1
     revision = OrderRevision.objects.create(
         workspace=req.workspace,
@@ -137,14 +172,14 @@ def accept(req, order, revision):
             quantity=Decimal(row["quantity"]), price=Decimal(row["price"]), state="active"
         )
         if prior:
-            ensure(prior.produced <= fields["quantity"], "生产进度发生变化，请核对行数量。")
+            ensure(committed(prior) <= fields["quantity"], "生产进度发生变化，请核对行数量。")
             revise(prior, **fields)
         else:
             OrderLine.objects.create(
                 workspace=req.workspace, order=order, line=row["line"], product=product, **fields
             )
     for removed in previous.values():
-        ensure(not removed.produced, "存在已履约订单行。")
+        ensure(not committed(removed), "存在已履约订单行。")
         revise(removed, state="removed")
     order.ready = revision.ready
     order.due = revision.due

@@ -292,6 +292,10 @@ class Contracts(c.StockBoard):
             "存在在途或待发调拨。",
         )
         ensure(not r.notices.exclude(state__in=("closed", "void")).exists(), "存在待处理进仓单。")
+        ensure(
+            not r.releases.exclude(state__in=("sent", "delivered", "void")).exists(),
+            "存在待处理出货指令。",
+        )
         revise(r, state="closed", reason=d["evidence"])
 
 

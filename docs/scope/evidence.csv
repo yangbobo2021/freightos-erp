@@ -33,6 +33,7 @@ A012,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through th
 A013,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 A014,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 A014,ops/tests/test_handling.py::GroundTests.test_actual_misconnection_rebooks_only_unflown_leg
+E002,ops/tests/test_outbound.py::Releases.test_warehouse_choices_and_sales_channel_availability
 F001,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 F001,ops/tests/test_sea_bills.py::BillTests.test_paper_house_surrender_releases_individually_after_master_gate
 F001,ops/tests/test_sea_units.py::ContainerTests.test_bulk_zero_volume_has_no_mass_or_empty_return_obligation
@@ -243,6 +244,7 @@ F064,ops/tests/test_receiving.py::ReceivingTests.test_damage_overage_independent
 F064,ops/tests/test_receiving.py::ReceivingTests.test_human_override_becomes_new_evidence_without_autoposting
 F064,ops/tests/test_receiving.py::ReceivingTests.test_partial_receipt_quality_putaway_and_short_close
 F064,web/tests/receiving.spec.ts::receive split quantities and review a two-bin putaway with a warehouse operator
+F070,ops/tests/test_outbound.py::Releases.test_constrained_demand_first_cases_and_life_by_delivery
 F070,ops/tests/test_receiving.py::ReceivingTests.test_human_override_becomes_new_evidence_without_autoposting
 F073,ops/tests/test_inventory.py::InventoryTests.test_large_conversion_review_and_exact_inventory
 F073,ops/tests/test_inventory.py::InventoryTests.test_serial_batch_expiry_temperature_quotas_and_plate_checks
@@ -252,6 +254,9 @@ F086,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, se
 F094,ops/tests/test_supply.py::SupplyTests.test_channel_sale_and_incremental_factory_handovers
 F094,ops/tests/test_supply.py::SupplyTests.test_qualify_products_order_changes_and_two_responses
 F094,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment
+F095,ops/tests/test_outbound.py::Releases.test_stale_plan_after_competing_claim_backorder_and_void
+F095,ops/tests/test_outbound.py::SaleToWarehouse.test_sale_prefill_and_commitment_between_factory_and_warehouse
+F095,ops/tests/test_outbound.py::SaleToWarehouse.test_warehouse_counts_even_before_production_or_revision
 F095,ops/tests/test_supply.py::SupplyTests.test_actual_shortfall_and_delivery_gate
 F095,ops/tests/test_supply.py::SupplyTests.test_combine_ready_lines_catch_changed_proposal_then_split
 F095,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment
@@ -325,12 +330,15 @@ F162,ops/tests/test_replenishment.py::ReplenishmentTests.test_counter_offer_reco
 F162,web/tests/supply.spec.ts::compare a supply counteroffer and re-open negotiations from the suggested week
 F163,ops/tests/test_replenishment.py::ReplenishmentTests.test_confirmed_sales_reduce_atp_purchase_covers_usage_and_stale_input_blocks
 F163,ops/tests/test_replenishment.py::ReplenishmentTests.test_counter_offer_recompute_independent_signoff_and_atomic_orders
+F164,ops/tests/test_outbound.py::SaleToWarehouse.test_sale_prefill_and_commitment_between_factory_and_warehouse
 F164,ops/tests/test_replenishment.py::ReplenishmentTests.test_confirmed_sales_reduce_atp_purchase_covers_usage_and_stale_input_blocks
 F164,ops/tests/test_replenishment.py::ReplenishmentTests.test_only_one_channel_pool_and_full_history_for_missing_weeks
 F164,ops/tests/test_supply.py::SupplyTests.test_channel_sale_and_incremental_factory_handovers
 F165,ops/tests/test_replenishment.py::ReplenishmentTests.test_counter_offer_recompute_independent_signoff_and_atomic_orders
 F165,ops/tests/test_replenishment.py::ReplenishmentTests.test_only_one_channel_pool_and_full_history_for_missing_weeks
 F165,web/tests/supply.spec.ts::compare a supply counteroffer and re-open negotiations from the suggested week
+F166,ops/tests/test_outbound.py::Releases.test_warehouse_choices_and_sales_channel_availability
+F166,ops/tests/test_outbound.py::SaleToWarehouse.test_warehouse_counts_even_before_production_or_revision
 F166,ops/tests/test_replenishment.py::ReplenishmentTests.test_confirmed_sales_reduce_atp_purchase_covers_usage_and_stale_input_blocks
 F166,ops/tests/test_replenishment.py::ReplenishmentTests.test_only_one_channel_pool_and_full_history_for_missing_weeks
 F167,ops/tests/test_replenishment.py::ReplenishmentTests.test_only_one_channel_pool_and_full_history_for_missing_weeks
@@ -465,8 +473,12 @@ V010,ops/tests/test_agency.py::AgencyTests.test_voyage_costs_service_and_bill_co
 V011,ops/tests/test_agency.py::AgencyTests.test_multi_voyage_statement_exclusivity_and_transfer_reversal
 V011,"web/tests/principal.spec.ts::reconcile funds, agency fees and partial principal payments through two desks"
 W001,ops/tests/test_inventory.py::InventoryTests.test_serial_batch_expiry_temperature_quotas_and_plate_checks
+W001,ops/tests/test_outbound.py::Releases.test_serial_number_is_unique_and_held_lot_is_excluded
 W001,ops/tests/test_stockflow.py::StockFlowTests.test_handling_unit_moves_as_one_or_rolls_back_overload
+W002,ops/tests/test_concurrency.py::ConcurrentOperations.test_last_stock_between_outbound_orders
 W002,ops/tests/test_inventory.py::InventoryTests.test_replay_detects_drift_without_touching_business_records
+W002,ops/tests/test_outbound.py::Releases.test_constrained_demand_first_cases_and_life_by_delivery
+W003,ops/tests/test_outbound.py::Releases.test_serial_number_is_unique_and_held_lot_is_excluded
 W003,ops/tests/test_stockflow.py::StockFlowTests.test_recall_occupies_existing_and_new_batches_until_all_holds_clear
 W004,ops/tests/test_stockflow.py::StockFlowTests.test_scan_codes_for_lot_expiry_serial_and_sscc
 W005,ops/tests/test_receiving.py::ReceivingTests.test_human_override_becomes_new_evidence_without_autoposting
@@ -478,4 +490,7 @@ W007,ops/tests/test_custody.py::CustodyTests.test_reserved_quantities_dispatch_s
 W008,ops/tests/test_relay.py::RelayTests.test_hold_requires_second_actor_and_rerouting_invalidates_load
 W008,ops/tests/test_relay.py::RelayTests.test_road_to_air_partial_loading_split_and_balances
 W008,ops/tests/test_relay.py::RelayTests.test_two_ways_one_staged_container_and_whole_run_rollback
+W009,ops/tests/test_concurrency.py::ConcurrentOperations.test_last_stock_between_outbound_orders
+W009,ops/tests/test_outbound.py::Releases.test_stale_plan_after_competing_claim_backorder_and_void
 W011,ops/tests/test_relay.py::RelayTests.test_road_to_air_partial_loading_split_and_balances
+W017,ops/tests/test_outbound.py::Releases.test_warehouse_choices_and_sales_channel_availability

@@ -351,3 +351,51 @@ class ConcurrentOperations(TransactionTestCase):
         result = self.race("work/bond-lots/0/new", choices)
         self.assertEqual(sorted(s for s, _ in result), [201, 400], result)
         self.assertEqual(str(BondLot.objects.get().duty), "100.010")
+
+    def test_last_stock_between_outbound_orders(self):
+        from ops.warehouse.audit import audit
+        from ops.warehouse.models import StockPosition
+
+        from .bonded import product_data
+        from .outbound import outward
+        from .warehouse import ago, bin_data, house_data, terms_data
+
+        def create(path, data):
+            out = self.post(self.owner, path, data)
+            self.assertEqual(out.status_code, 201, out.data)
+            return out.json()
+
+        owner = create("customers", dict(name="Lot owner"))
+        product = create("work/products/0/new", product_data(owner["id"]))
+        site = create("work/warehouses/0/new", house_data())
+        cn = create("work/storage-contracts/0/new", terms_data(site, owner))
+        b = create("work/bins/0/new", bin_data(site))
+        draft = create(
+            "work/stock-opening/0/new",
+            dict(
+                contract=cn["id"],
+                reference="Open",
+                at=ago(60),
+                evidence="Count",
+                items=[dict(bin=b["id"], product=product["id"], quantity=10)],
+            ),
+        )
+        review = self.post(
+            self.peer, draft["link"][1:] + "/review", dict(decision="accept", evidence="OK")
+        )
+        self.assertEqual(review.status_code, 200, review.data)
+        paths = {}
+        commands = []
+        for u in (self.owner, self.peer):
+            order = create("work/outbound/0/new", outward(cn, product, reference=u.username))
+            path = order["link"][1:]
+            plan = self.post(u, path + "/plan", {})
+            self.assertEqual(plan.status_code, 200, plan.data)
+            paths[u.pk] = path + "/reserve"
+            commands.append(
+                (u, dict(plan.json()["preview"]["options"][0]["values"], evidence="Approve"), None)
+            )
+        result = self.race(lambda u: paths[u.pk], commands)
+        self.assertEqual(sorted(status for status, _ in result), [200, 409], result)
+        self.assertEqual(StockPosition.objects.get().reserved, 10)
+        self.assertEqual(audit(self.space)["errors"], 0)

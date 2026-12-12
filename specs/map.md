@@ -71,3 +71,4 @@ meta.md       规约的规约
 | [stockflow.md](packages/stockflow.md) | 库内移位、冻结与召回 |
 | [custody.md](packages/custody.md) | 仓间调拨和监管交接 |
 | [relay.md](packages/relay.md) | 中转仓与渐进装载 |
+| [outbound.md](packages/outbound.md) | 出货指令与可承诺库存 |

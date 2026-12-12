@@ -31,6 +31,7 @@ from ..boards.forms import (
 )
 from ..boards.freight import INCOTERMS, PARTIES, currency, ensure, lane, qty
 from ..boards.freight import amount_text as amount
+from ..models import Role
 from .attention import changed_order
 from .catalog import PRODUCTS, WRITERS, check_units
 from .models import Production, TradeOrder
@@ -122,7 +123,7 @@ class OrderBoard(Board):
         "owner": "owner_id",
         "channel": "channel",
         "kind": "kind",
-        "shipment": "items__allocations__dispatch__shipment_id",
+        "shipment": ("items__allocations__dispatch__shipment_id", "releases__shipment_id"),
     }
     order = ("due", "-id")
 
@@ -283,6 +284,16 @@ class OrderBoard(Board):
             summary,
             price_sheet(latest),
             table(
+                "仓库出货|Warehouse releases",
+                ["指令|Order", "仓库|Warehouse", "交期|Due", "状态|State"],
+                [
+                    [link(x, "outbound"), x.contract.warehouse.code, stamp(x.due), x.state]
+                    for x in r.releases.select_related("contract__warehouse")
+                ],
+            )
+            if r.kind == "sale" and r.releases.exists()
+            else None,
+            table(
                 "生效订单履约|Effective fulfilment",
                 [
                     "行|Line",
@@ -405,6 +416,23 @@ class OrderBoard(Board):
         )
         proposal(self.req, order, d, d["evidence"])
         return order
+
+    def release_fields(self, r):
+        from ..fulfilment.outbound import new_fields
+
+        return new_fields(r)
+
+    @command(
+        "outbound",
+        "从仓库出货|Fulfil from warehouse",
+        "release_fields",
+        roles=(*LEADS, Role.OPS, Role.WAREHOUSE, Role.SERVICE),
+        when=lambda r: r.kind == "sale" and active(r),
+    )
+    def from_warehouse(self, r, d):
+        from ..fulfilment import service
+
+        return service.OUT, service.create(self, d, r)
 
     def response_fields(self, r):
         rev = r.revisions.get(state="pending")
