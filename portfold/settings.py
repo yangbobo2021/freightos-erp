@@ -76,6 +76,8 @@ DATABASES = {
 }
 if DATABASES["default"]["ENGINE"].endswith("sqlite3"):
     DATABASES["default"]["OPTIONS"] = {"timeout": 20, "transaction_mode": "IMMEDIATE"}
+    if os.environ.get("PORTFOLD_TEST_DISK") == "1":
+        DATABASES["default"]["TEST"] = {"NAME": str(LOCAL_DIR / f"test-{os.getpid()}.sqlite3")}
 elif "postgresql" not in DATABASES["default"]["ENGINE"]:
     raise ImproperlyConfigured("Use a PostgreSQL or SQLite database")
 if PRODUCTION and "postgresql" not in DATABASES["default"]["ENGINE"]:
