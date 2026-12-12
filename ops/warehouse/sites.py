@@ -131,6 +131,12 @@ class Houses(OpenBoard):
     def new(self, r, d):
         if d["gln"]:
             identifier(d["gln"], 13, "GLN")
+        if d["kind"] == "station":
+            ensure(
+                d["station"]
+                and not self.query().filter(station=d["station"], kind="station").exists(),
+                "请指定尚未启用中转仓的联运场站。",
+            )
         if d["station"]:
             ensure(d["station"].place == d["place"], "所选场站的地点不一致。")
         ensure(
@@ -355,6 +361,11 @@ class Bins(OpenBoard):
 
         q = r.positions.filter(quantity__gt=0).select_related(*c.ACTIVE)
         current = load(q)
+        from .relay import occupancy
+        from .relay_board import stored
+
+        if r.usage in ("relay", "relay_stage"):
+            current.weight, current.volume, _, _ = occupancy(r)
         return page(
             group(
                 "货位条件|Bin restrictions",
@@ -382,7 +393,9 @@ class Bins(OpenBoard):
                     ("依据|Reason", r.reason),
                 ],
             ),
-            list_positions(q.order_by("-pk")[:100]),
+            stored(r)
+            if r.usage in ("relay", "relay_stage")
+            else list_positions(q.order_by("-pk")[:100]),
             metrics=[
                 ("占用 / 承重 kg|Used / max kg", num(current.weight) + " / " + num(r.weight)),
                 ("占用 / 容积 m³|Used / max m³", num(current.volume) + " / " + num(r.volume)),
@@ -392,6 +405,10 @@ class Bins(OpenBoard):
         )
 
     def add_bin(self, house, row, categories):
+        ensure(
+            row["usage"] not in ("relay", "relay_stage") or house.kind == "station",
+            "中转专用位须在场站中转仓设置。",
+        )
         ensure(
             (row["low"] is None and row["high"] is None)
             or (row["low"] is not None and row["high"] is not None and row["low"] <= row["high"]),

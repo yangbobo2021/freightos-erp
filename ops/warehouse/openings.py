@@ -202,6 +202,15 @@ def validate_rows(contract, at, items):
             "plate", "bin_id", "lot__contract_id"
         )
     }
+    from .models import RelayPiece
+    from .relay import ACTIVE as LIVE_PIECES
+
+    for tag, group_tag in RelayPiece.objects.filter(
+        workspace=contract.workspace, state__in=LIVE_PIECES
+    ).values_list("tag", "group"):
+        plates[tag] = (None, None)
+        if group_tag:
+            plates[group_tag] = (None, None)
     serials = set(
         StockLot.objects.filter(contract__owner=contract.owner)
         .exclude(serial="")

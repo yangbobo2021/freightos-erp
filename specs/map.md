@@ -70,3 +70,4 @@ meta.md       规约的规约
 | [receiving.md](packages/receiving.md) | 进仓预报、实收与智能上架 |
 | [stockflow.md](packages/stockflow.md) | 库内移位、冻结与召回 |
 | [custody.md](packages/custody.md) | 仓间调拨和监管交接 |
+| [relay.md](packages/relay.md) | 中转仓与渐进装载 |

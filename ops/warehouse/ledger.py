@@ -162,6 +162,17 @@ def target_bin(contract, b, product, quantity, state, plate, *, exclude=None):
         )
     if plate:
         check_plate(plate)
+        from django.db.models import Q
+
+        from .models import RelayPiece
+        from .relay import ACTIVE as RELAY_ACTIVE
+
+        ensure(
+            not RelayPiece.objects.filter(
+                Q(tag=plate) | Q(group=plate), workspace=contract.workspace, state__in=RELAY_ACTIVE
+            ).exists(),
+            "此标签正在中转仓使用。",
+        )
         elsewhere = StockPosition.objects.filter(
             workspace=contract.workspace, plate=plate, quantity__gt=0
         ).exclude(pk=exclude)

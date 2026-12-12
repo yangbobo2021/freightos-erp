@@ -56,6 +56,10 @@ def dispatch(board, run, d):
         seq = p.leg.sequence
         prev = current(plan)[seq - 2] if seq > 1 else None
         ensure(not prev or prev.state == "done", f"{job.number} 上一段交接未完成。")
+        if prev:
+            from ..warehouse.relay import hand_over
+
+            hand_over(board, prev, p, now, d["evidence"])
         ready = ready_at(prev) if prev else plan.ready
         ensure(now >= max(ready, plan.ready), f"{job.number} 尚未满足备货或换装时间。")
         ensure(
@@ -115,6 +119,9 @@ def complete(board, run, p, at, pieces, reason):
     remaining = rows[p.leg.sequence :]
     revise(plan, state="transit" if remaining else "done")
     if remaining:
+        from ..warehouse.relay import onboard
+
+        onboard(board, p)
         first = remaining[0].run
         if any(s.run.state == "cancelled" for s in remaining) or first.depart < ready_at(p):
             missed(req, plan, first, "后续班次已撤销或可用换装时间不足。")

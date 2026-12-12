@@ -43,6 +43,8 @@ USES = {
     "value": "加工|Assembly",
     "hold": "隔离|Quarantine",
     "transit": "在途|Transfer",
+    "relay": "中转位|Transit warehouse",
+    "relay_stage": "中转装载位|Transit staging",
 }
 POLICIES = {
     "fefo": "先到期先出|First expiry first out",

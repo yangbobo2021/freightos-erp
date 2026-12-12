@@ -365,3 +365,65 @@ class TransferItem(Record):
                 name="transfer_capacity",
             ),
         ]
+
+
+class Relay(Numbered):
+    warehouse = m.ForeignKey(Warehouse, on_delete=P, related_name="relays")
+    passage = m.OneToOneField("ops.Passage", on_delete=P, related_name="relay")
+    state = m.CharField(max_length=16, default="expected")
+    last_at = m.DateTimeField()
+    tally = m.CharField(max_length=300, blank=True)
+    forward = m.ForeignKey("ops.Passage", on_delete=P, related_name="received_relays", null=True)
+    completed = m.DateTimeField(null=True)
+
+    class Meta(Numbered.Meta):
+        indexes = [m.Index(fields=["workspace", "state", "last_at"])]
+
+
+class RelayPiece(Numbered):
+    relay = m.ForeignKey(Relay, on_delete=P, related_name="pieces")
+    mark = m.ForeignKey("ops.HandOff", on_delete=P, related_name="labels")
+    origin = m.ForeignKey("self", null=True, on_delete=P, related_name="children")
+    tag = m.CharField(max_length=80)
+    group = m.CharField(max_length=80, blank=True)
+    bin = m.ForeignKey(Bin, on_delete=P, related_name="relayed")
+    packages = m.PositiveIntegerField()
+    weight = units()
+    volume = units()
+    condition = m.CharField(max_length=300, blank=True)
+    reported_by = m.ForeignKey(Membership, null=True, on_delete=P, related_name="+")
+    last_at = m.DateTimeField()
+    state = m.CharField(max_length=16, default="stored")
+    outbound = m.ForeignKey("ops.Passage", null=True, on_delete=P, related_name="relay_loads")
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["workspace", "tag"],
+                condition=~m.Q(state__in=["split", "sent", "void"]),
+                name="relay_live_label",
+            ),
+            m.UniqueConstraint(
+                fields=["relay", "tag"], condition=~m.Q(state="void"), name="relay_label"
+            ),
+        ]
+        indexes = [
+            m.Index(fields=["workspace", "group", "state"]),
+            m.Index(fields=["bin", "state"]),
+        ]
+
+
+class RelayEvent(Record):
+    piece = m.ForeignKey(RelayPiece, on_delete=P, related_name="events")
+    kind = m.CharField(max_length=20)
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    at = m.DateTimeField()
+    bin = m.ForeignKey(Bin, on_delete=P)
+    tag = m.CharField(max_length=80)
+    group = m.CharField(max_length=80, blank=True)
+    outbound = m.ForeignKey("ops.Passage", null=True, on_delete=P)
+    evidence = m.CharField(max_length=300)
+
+    class Meta:
+        ordering = ["pk"]

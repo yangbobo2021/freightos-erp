@@ -236,6 +236,9 @@ F062,ops/tests/test_advance.py::ReportsTest.test_regional_policies_and_access
 F062,ops/tests/test_tariff.py::TariffTests.test_official_response_formats_explicit_sources_and_failures
 F062,ops/tests/test_tariff.py::TariffTests.test_schedule_review_integrity_and_edition_order
 F063,ops/tests/test_hubs.py::TransferTests.test_consolidate_split_and_hold_one_bill
+F063,ops/tests/test_relay.py::RelayTests.test_hold_requires_second_actor_and_rerouting_invalidates_load
+F063,ops/tests/test_relay.py::RelayTests.test_road_to_air_partial_loading_split_and_balances
+F063,ops/tests/test_relay.py::RelayTests.test_two_ways_one_staged_container_and_whole_run_rollback
 F064,ops/tests/test_receiving.py::ReceivingTests.test_damage_overage_independent_partial_acceptance_and_quarantine
 F064,ops/tests/test_receiving.py::ReceivingTests.test_human_override_becomes_new_evidence_without_autoposting
 F064,ops/tests/test_receiving.py::ReceivingTests.test_partial_receipt_quality_putaway_and_short_close
@@ -472,3 +475,7 @@ W006,ops/tests/test_custody.py::SupervisedTransfers.test_temporary_removal_stays
 W006,ops/tests/test_custody.py::SupervisedTransfers.test_transfer_requires_customs_receipt_and_cannot_double_book_child
 W007,ops/tests/test_custody.py::CustodyTests.test_partial_arrival_and_independent_loss_after_signed_handover
 W007,ops/tests/test_custody.py::CustodyTests.test_reserved_quantities_dispatch_scans_and_cancel
+W008,ops/tests/test_relay.py::RelayTests.test_hold_requires_second_actor_and_rerouting_invalidates_load
+W008,ops/tests/test_relay.py::RelayTests.test_road_to_air_partial_loading_split_and_balances
+W008,ops/tests/test_relay.py::RelayTests.test_two_ways_one_staged_container_and_whole_run_rollback
+W011,ops/tests/test_relay.py::RelayTests.test_road_to_air_partial_loading_split_and_balances
