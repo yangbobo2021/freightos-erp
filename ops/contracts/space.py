@@ -5,7 +5,7 @@ from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
 
-from django.db.models import Q, Sum
+from django.db.models import Q
 from django.utils import timezone
 
 from ..access import Conflict, next_number, record_event, revise
@@ -32,10 +32,9 @@ def used(pool, excluding=None):
     q = Draw.objects.filter(quota__pool=pool).exclude(state="released")
     if excluding:
         q = q.exclude(pk=excluding.pk)
-    return {
-        row["quota_id"]: row["amount"]
-        for row in q.values("quota_id").annotate(amount=Sum("quantity"))
-    }
+    from ..totals import fixed_totals
+
+    return {k: x[0] for k, x in fixed_totals(q, "quota_id", "quantity").items()}
 
 
 class Balance:

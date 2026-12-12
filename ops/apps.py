@@ -26,3 +26,4 @@ class OpsConfig(AppConfig):
         from .sea import models as sea_models  # noqa: F401
         from .supply import models as supply_models  # noqa: F401
         from .tariff import models as tariff_models  # noqa: F401
+        from .transit import models as transit_models  # noqa: F401

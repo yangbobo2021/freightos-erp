@@ -58,6 +58,10 @@ def guard(job, flow=None, at=None):
     from ..lowvalue.service import guard as parcel_gate
 
     parcel_gate(job, flow, at)
+    if flow is None:
+        from ..transit.process import guard as transit_gate
+
+        transit_gate(job, "release", at)
     q = live(job)
     if flow:
         q = q.filter(flow=flow)

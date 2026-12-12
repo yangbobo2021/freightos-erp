@@ -1,7 +1,6 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 from datetime import timedelta
 
-from django.db.models import Sum
 from django.utils import timezone
 
 from ..access import OPERATIONS, record_event, revise
@@ -125,16 +124,11 @@ def committed(runs, exclude=None):
     q = Passage.objects.filter(run__in=runs).exclude(state="void")
     if exclude is not None:
         q = q.exclude(plan=exclude)
-    return {
-        x[0]: x[1:]
-        for x in q.values("run_id")
-        .annotate(
-            units=Sum("plan__shipment__packages"),
-            gross=Sum("plan__shipment__weight"),
-            space=Sum("plan__shipment__volume"),
-        )
-        .values_list("run_id", "units", "gross", "space")
-    }
+    from ..totals import fixed_totals
+
+    return fixed_totals(
+        q, "run_id", "plan__shipment__packages", "plan__shipment__weight", "plan__shipment__volume"
+    )
 
 
 def residual(run, used):

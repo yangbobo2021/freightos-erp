@@ -45,6 +45,9 @@ def dispatch(board, run, d):
         job = plan.shipment
         guard(job, day=timezone.localdate(now))
         advance(job, "depart", now, checked)
+        from ..transit.process import guard as transit_gate
+
+        transit_gate(job, "depart", now)
         ensure(
             job.stage == Stage.DEPARTED and plan.state in ("transit", "reserved"),
             f"请核对 {job.number} 启运节点和异常。",
@@ -147,6 +150,9 @@ def close(board, run, d):
         from ..advance.guards import guard as advance
 
         advance(job, "arrive", at)
+        from ..transit.process import guard as transit_gate
+
+        transit_gate(job, "arrive", at)
     revise(p.leg, arrived_at=at, arrival_evidence=d["evidence"], arrived_by=board.req.member)
     if planned != count or damaged:
         reason = f"{run.number} · 应到 {planned} 件 · 实收 {count} 件 · 货损 {damaged} 件"

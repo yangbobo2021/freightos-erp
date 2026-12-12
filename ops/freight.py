@@ -233,6 +233,9 @@ class Legs(ChildRecords):
 
         if kind == "depart" or leg.destination == job.destination:
             advance(job, kind, when)
+            from .transit.process import guard as transit_gate
+
+            transit_gate(job, kind, when)
         if kind == "depart":
             from .controls.service import guard
 

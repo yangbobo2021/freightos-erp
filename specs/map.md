@@ -63,3 +63,4 @@ meta.md       规约的规约
 | [cds.md](packages/cds.md) | 英国关务接口 |
 | [advance.md](packages/advance.md) | 预报与舱单 |
 | [lowvalue.md](packages/lowvalue.md) | 电商低值批量申报 |
+| [transit.md](packages/transit.md) | 转关过境与担保核销 |

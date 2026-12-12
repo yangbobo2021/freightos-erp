@@ -286,15 +286,18 @@ def allocated(result, amount):
 
 
 def snapshot(a):
-    from django.db.models import Sum
 
     conditions(a.unit, a.tariff, a.party, a.price_date, a.regime)
     x = calculate(a)
     ensure(x and x["actual"], "计费前请先取得完整的实际交接凭据。")
     ensure(x["end"] <= str(today(a)), "尚未到达结束日。")
-    relief = a.disputes.filter(answered__isnull=False).aggregate(value=Sum("reduction"))[
-        "value"
-    ] or Decimal(0)
+    relief = sum(
+        (
+            v or Decimal(0)
+            for v in a.disputes.filter(answered__isnull=False).values_list("reduction", flat=True)
+        ),
+        Decimal(0),
+    )
     net = Decimal(x["total"]) - relief
     ensure(net >= 0, "累计减免已超过原值，请核查免计期间。")
     return dict(

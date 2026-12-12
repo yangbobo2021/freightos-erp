@@ -105,6 +105,10 @@ def verify_load(hop, at, point="load"):
         guard(h.shipment, day=timezone.localdate(at))
         customs_release(h.shipment, "export", at)
         advance(h.shipment, point, at, checked)
+        if point == "depart":
+            from ..transit.process import guard as transit_gate
+
+            transit_gate(h.shipment, "depart", at)
         verify_party(h, timezone.localdate(at))
         verify_cargo(h.shipment)
         demand(Amount.total(parts.filter(load=load)) == Amount.of(load), "请先完成本段配载核对。")

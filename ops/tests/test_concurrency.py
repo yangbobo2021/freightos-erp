@@ -273,3 +273,36 @@ class ConcurrentOperations(TransactionTestCase):
         self.assertEqual(Quote.objects.filter(state="approved").count(), 1)
         self.assertEqual(Shipment.objects.count(), 1)
         self.assertEqual(Charge.objects.count(), 2)
+
+    def test_last_guarantee_capacity_between_transit_movements(self):
+        from ops.transit.models import GuaranteeEntry, TransitMovement
+
+        from .transit import guarantee_input, job_input, transit_input
+
+        now = timezone.now()
+
+        def create(user, path, data):
+            out = self.post(user, path, data)
+            self.assertEqual(out.status_code, 201, out.data)
+            return out.json()
+
+        customer = create(self.owner, "customers", {"name": "Receiver"})
+        guarantee = create(self.owner, "work/transit-guarantees/0/new", guarantee_input(now))
+        approval = dict(decision="accept", evidence="Original checked")
+        self.assertEqual(
+            self.post(self.peer, guarantee["link"][1:] + "/review", approval).status_code, 200
+        )
+        paths = {}
+        # Each supervisor reviews a different file prepared by the other.
+        for user, other in [(self.owner, self.peer), (self.peer, self.owner)]:
+            j = create(user, "shipments", job_input(customer["id"]))
+            r = create(
+                user,
+                "work/transit-movements/0/new",
+                transit_input(now, guarantee, [j], "L" + str(user.pk)),
+            )
+            paths[other] = r["link"][1:] + "/review"
+        result = self.race(lambda u: paths[u], [(u, approval, None) for u in paths])
+        self.assertEqual(sorted(x[0] for x in result), [200, 400], result)
+        self.assertEqual(TransitMovement.objects.filter(state="approved").count(), 1)
+        self.assertEqual(str(GuaranteeEntry.objects.get().available), "299.900")

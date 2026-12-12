@@ -32,6 +32,7 @@ from ..models import Role
 from ..sea import bookings as ocean_bookings  # noqa: F401
 from ..supply import catalog, dispatch, planning, programs  # noqa: F401
 from ..tariff import cases as tariff_cases  # noqa: F401
+from ..transit import board as transit_movements  # noqa: F401
 from .base import BOARDS, resolve
 from .forms import pair
 from .related import Related
