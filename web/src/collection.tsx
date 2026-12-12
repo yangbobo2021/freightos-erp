@@ -35,6 +35,7 @@ import type {
   Doc,
   EventRow,
 } from "./types"
+import { totalText } from "./prices"
 import "./collection.css"
 
 type Cell = string | number | null | undefined | [ReactNode, string]
@@ -165,8 +166,8 @@ function grid(kind: Kind, data: AnyRow[], t: T, members: Member[], compact: bool
           lane(r),
           r.carrier,
           r.quantity + " × " + r.equipment,
-          r.currency + " " + money(Number(r.sell) * r.quantity),
-          money((Number(r.sell) - Number(r.buy)) * r.quantity),
+          totalText(r.totals, "sell"),
+          totalText(r.totals, "margin"),
           r.valid_until,
           status(r.state),
         ],

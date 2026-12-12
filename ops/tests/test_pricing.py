@@ -87,3 +87,57 @@ class PricingTests(BusinessCase):
         self.call("post", url, {"decision": "rejected", "note": "please reprice"}, 200, 1)
         correction = self.call("patch", f"quotes/{q['id']}", {"sell": "2500"}, version=2)
         self.assertEqual(correction["state"], "draft")
+
+    def test_multi_currency_extras_and_per_job_costs(self):
+        handling = {
+            "item": "Handling",
+            "party": "Terminal",
+            "currency": "CNY",
+            "basis": "unit",
+            "buy": "23.10",
+            "sell": "31.25",
+        }
+        files = {
+            "item": "Documentation",
+            "currency": "CNY",
+            "basis": "job",
+            "buy": "0",
+            "sell": "100",
+        }
+        inspection = {
+            "item": "Internal QA",
+            "currency": "EUR",
+            "basis": "job",
+            "party": "Inspector",
+            "buy": "85.30",
+            "sell": "0",
+        }
+        for invalid in [
+            {**handling, "buy": "-1"},
+            {**handling, "sell": "123.455"},
+            {**files, "sell": 0},
+            {**inspection, "party": ""},
+            {**files, "basis": "whatever"},
+        ]:
+            self.call("post", "quotes", dict(self.data, surcharges=[invalid]), 400)
+        quote = self.create("quotes", dict(self.data, surcharges=[handling, files, inspection]))
+        self.assertEqual(
+            quote["totals"],
+            {
+                "USD": {"buy": "4800.02", "sell": "5780.04", "margin": "980.02"},
+                "CNY": {"buy": "46.20", "sell": "162.50", "margin": "116.30"},
+                "EUR": {"buy": "85.30", "sell": "0.00", "margin": "-85.30"},
+            },
+        )
+        endpoint = f"quotes/{quote['id']}"
+        self.call("post", endpoint + "/review", {"decision": "approved"}, 400, 1)
+        self.call(
+            "post", endpoint + "/review", {"decision": "approved", "note": "Absorb QA cost"}, 200, 1
+        )
+        job = self.create(endpoint + "/accept", {"evidence": "Client PO"}, version=2)
+        self.assertEqual(Charge.objects.count(), 6)
+        self.assertEqual(Charge.objects.get(party="Inspector").amount, Decimal("85.30"))
+        self.assertEqual(Charge.objects.get(item="Documentation").amount, Decimal("100.00"))
+        result = self.call("get", f"shipments/{job['id']}")
+        self.assertEqual(result["totals"]["CNY"]["margin"], "116.30")
+        self.assertEqual(result["totals"]["EUR"]["margin"], "-85.30")

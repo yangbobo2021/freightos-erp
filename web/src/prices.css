@@ -1,0 +1,91 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.price-totals {
+  display: grid;
+  gap: 5px;
+}
+.price-totals .figures > div {
+  flex: 1;
+}
+.price-totals .figures {
+  border-radius: 9px;
+  gap: 10px;
+}
+.price-totals .figures strong {
+  font-size: 15px;
+  white-space: nowrap;
+}
+.fee-fields {
+  padding: 6px 14px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-top: 12px;
+}
+.fee-fields .section-header,
+.extras > .section-header {
+  margin-bottom: 6px;
+}
+.fee-fields .form-grid {
+  gap: 10px;
+}
+.fee-line {
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 10px;
+  border-top: 1px solid var(--line);
+  gap: 14px;
+}
+.fee-line > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fee-line > div:last-child {
+  text-align: right;
+  flex-shrink: 0;
+}
+.fee-line small {
+  display: block;
+  margin-top: 5px;
+}
+.bill-print table {
+  white-space: normal;
+  font-size: 10pt;
+  table-layout: auto;
+}
+.bill-print tr {
+  break-inside: avoid;
+}
+.bill-print td,
+.bill-print th {
+  height: auto;
+  max-width: none;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  padding: 3mm 2mm;
+}
+.bill-print th {
+  min-width: 17mm;
+}
+.bill-print td:first-child {
+  max-width: 60mm;
+}
+.bill-print td:nth-last-child(-n + 2) {
+  white-space: nowrap;
+}
+.bill-print + .sheet-amount {
+  display: flex;
+  gap: 7px;
+  flex-direction: column;
+  align-items: end;
+  text-align: right;
+  break-inside: avoid;
+}
+@media (max-width: 550px) {
+  .price-totals .figures strong {
+    font-size: 13px;
+  }
+  .price-totals .figures {
+    padding: 10px;
+  }
+}

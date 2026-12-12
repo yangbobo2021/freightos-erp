@@ -172,6 +172,7 @@ class Rate(Pricing):
 
 
 class Quote(Pricing):
+    surcharges = models.JSONField(default=list, blank=True)
     customer = models.ForeignKey(Customer, on_delete=models.PROTECT)
     customer_snapshot = models.JSONField(default=dict)
     cargo_snapshot = models.JSONField(default=dict)

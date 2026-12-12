@@ -197,8 +197,19 @@ export const decisionPath = (item: Decision) =>
   item.id +
   (item.kind === "mismatch" ? "?tab=documents" : "")
 export const port = (ports: Ports, lang: Lang, key: string) => ports[key]?.[lang] || key
-export const money = (n: string | number) =>
-  Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+export function money(n: string | number) {
+  if (typeof n === "string" && /^-?\d+(\.\d{1,2})?$/.test(n)) {
+    const [whole, decimal = ""] = n.split(".")
+    return (
+      BigInt(whole)
+        .toLocaleString("en-US")
+        .replace(/^0$/, n.startsWith("-") ? "-0" : "0") +
+      "." +
+      decimal.padEnd(2, "0")
+    )
+  }
+  return Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
 export const count = (n: string | number) =>
   Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 })
 export function day(offset = 0) {

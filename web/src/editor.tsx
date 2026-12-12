@@ -6,6 +6,8 @@ import { queryString, useApp, useLang, useQuery, useDebounced, type FormRequest 
 import { day, documents, fields, money, nouns, stages, type T } from "./labels"
 import { FormFooter, Modal, Flag, Spinner, useSubmit, Lane } from "./ui"
 import type { AnyRow, Customer, Consol, Shipment, Draft, Kind, Page, Rate } from "./types"
+import { ExtraEditor } from "./prices"
+import type { Surcharge } from "./types"
 import "./editor.css"
 
 const equipment = ["20GP", "40GP", "40HQ", "45HQ", "20RF", "40RF"]
@@ -567,6 +569,7 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
     { t } = useLang()
   const { kind, edit, initial } = request
   const [draft, set] = useState<Draft>(() => ({ ...defaults(kind), ...initial, ...edit }) as Draft)
+  const [extras, setExtras] = useState<Surcharge[]>(edit && "surcharges" in edit ? edit.surcharges : [])
   const [fileMode, fileToggle] = useState(kind === "documents")
   const navigate = useNavigate()
   const fileInput = kind === "inbox" || kind === "documents"
@@ -609,16 +612,17 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
         body.enquiry_version = initial.enquiry_version
       }
     }
-    let payload: Draft | FormData = body
+    let payload: object | FormData = kind === "quotes" ? { ...body, surcharges: extras } : body
     if (fileInput && fileMode) {
       const file = form.get("file")
       if (!(file instanceof File) || file.size === 0 || file.size > 8 * 1024 * 1024)
         throw Error(t("请选择 8 MB 以内的文件。", "Select a file up to 8 MB."))
-      payload = new FormData()
+      const data = new FormData()
       Object.entries(body).forEach(([k, v]) => {
-        if (v != null) (payload as FormData).append(k, String(v))
+        if (v != null) data.append(k, String(v))
       })
-      payload.append("file", file)
+      data.append("file", file)
+      payload = data
     }
     const row = await api<AnyRow>(kind + (edit ? "/" + edit.id : ""), {
       data: payload,
@@ -730,21 +734,8 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
             </label>
           )}
           {kind === "quotes" && !draft.rate && <MatchingRates draft={draft} set={set} />}
-          {kind === "quotes" && !!draft.sell && !!draft.buy && (
-            <div className="quote-summary">
-              <span>
-                {t("销售总价", "Total")}
-                <b>
-                  {draft.currency} {money(Number(draft.sell) * Number(draft.quantity))}
-                </b>
-              </span>
-              <span>
-                {t("预计毛利", "Margin")}
-                <b className={Number(draft.sell) < Number(draft.buy) ? "negative" : "accent"}>
-                  {money((Number(draft.sell) - Number(draft.buy)) * Number(draft.quantity))}
-                </b>
-              </span>
-            </div>
+          {kind === "quotes" && (
+            <ExtraEditor draft={draft} currencies={currency} items={extras} set={setExtras} />
           )}
           {kind === "charges" && (
             <Flag>

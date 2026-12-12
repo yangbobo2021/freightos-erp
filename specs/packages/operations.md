@@ -187,6 +187,22 @@
 
 当有外部模型权限的成员请求润色跟进建议时，系统应只发送该建议所需的摘要并返回供用户修改的文本草案。
 
+### operations-58
+
+当成员编制报价时，系统应允许在每柜海运费以外登记按票或按柜计量的多币种附加费及往来方。
+
+### operations-59
+
+当主管审批报价时，系统应分币种计算海运费与附加费的收支，任一币种汇总亏损时要求审批说明。
+
+### operations-60
+
+当报价成交时，系统应为各项目非零收支分别生成对应原币预估费用。
+
+### operations-61
+
+当用户生成客户报价稿时，系统应排除零售价的成本项目与应付单位信息。
+
 ## 验证
 
 ### operations-12
@@ -236,3 +252,7 @@
 ### operations-57
 
 对于含差异业务，系统测试应验证建议与上下文 [[operations-53](#operations-53)]、确认前无任务写入 [[operations-54](#operations-54)]、并发重复与过期建议防护 [[operations-55](#operations-55)] 和模型草稿的适用范围 [[operations-56](#operations-56)]。
+
+### operations-62
+
+给定一票多柜、含多个币种及纯成本项目的业务，系统测试应验证计量 [[operations-58](#operations-58)]、亏损审批 [[operations-59](#operations-59)]、转单金额 [[operations-60](#operations-60)] 及客户输出范围 [[operations-61](#operations-61)]。

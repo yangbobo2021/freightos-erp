@@ -451,3 +451,54 @@ test("turn a discrepancy into one reviewed follow-up assigned to the shipment", 
   await expect(p.locator(".heading h1")).toContainText("回电确认装箱单差额")
   await expect(p.locator(".details")).toContainText("单票跟进建议")
 })
+
+test("sell additional services in separate currencies without disclosing the supplier or cost-only lines", async ({
+  page: p,
+}, info) => {
+  await login(p)
+  await link(p, "客户管理").click()
+  await link(p, "青枫灯具").click()
+  await button(p, "新建报价").click()
+  await fill(dialog(p), { origin: "CNSHA", destination: "NLRTM", quantity: "2" })
+  await dialog(p).locator(".rate-list button").filter({ hasText: "Port Test Ocean" }).click()
+  await button(p, "加一项费用").click()
+  await fill(dialog(p), {
+    "fee-0-item": "THC",
+    "fee-0-party": "BUYER-PRIVATE-001",
+    "fee-0-sell": "224.55",
+    "fee-0-buy": "180.11",
+  })
+  await field(dialog(p), "fee-0-currency").selectOption("CNY")
+  await field(dialog(p), "fee-0-basis").selectOption("unit")
+  await button(p, "加一项费用").click()
+  await fill(dialog(p), {
+    "fee-1-item": "PRIVATE-INSPECTION",
+    "fee-1-party": "BUYER-PRIVATE-002",
+    "fee-1-sell": "0",
+    "fee-1-buy": "85.30",
+  })
+  await field(dialog(p), "fee-1-currency").selectOption("EUR")
+  await expect(dialog(p).locator(".price-totals")).toContainText("449.10")
+  await save(p)
+  await button(p, "批准报价").click()
+  await expect(dialog(p).getByRole("alert")).toContainText("低于成本")
+  await fill(dialog(p), { note: "AGREED-INTERNAL" })
+  await save(p, "确认")
+  const letter = p.locator(".prose")
+  await expect(letter).toContainText("CNY 449.10")
+  await expect(letter).not.toContainText("PRIVATE")
+  const file = info.outputPath("multiple-currencies.pdf")
+  await p.pdf({ path: file, format: "A4", printBackground: true })
+  const printed = execFileSync(
+    "../.venv/bin/python",
+    [
+      "-c",
+      "import sys,pypdf;print(' '.join(p.extract_text() for p in pypdf.PdfReader(sys.argv[1]).pages))",
+      file,
+    ],
+    { encoding: "utf-8" },
+  )
+  expect(printed).toContain("3,241.00")
+  expect(printed).toContain("449.10")
+  expect(printed).not.toMatch(/PRIVATE|INTERNAL|360\.22|85\.30|EUR/)
+})

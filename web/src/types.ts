@@ -124,7 +124,18 @@ export interface Rate extends Pricing {
   valid_from: string
   active: boolean
 }
+export interface Surcharge {
+  item: string
+  party: string
+  currency: string
+  basis: "unit" | "job"
+  buy: string
+  sell: string
+}
+export type QuoteTotals = Record<string, { buy: string; sell: string; margin: string }>
 export interface Quote extends Pricing {
+  surcharges: Surcharge[]
+  totals: QuoteTotals
   customer: number
   cargo_snapshot: Record<string, string>
   customer_snapshot: Pick<Customer, "name" | "email" | "address" | "contact" | "terms_days">

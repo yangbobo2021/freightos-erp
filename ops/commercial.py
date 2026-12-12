@@ -6,6 +6,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
+from . import pricing
 from .access import DESK, LEADS, SALES, next_number, record_event, revise
 from .documents import inherit_attachments
 from .models import Charge, Customer, Quote, Rate, Shipment
@@ -64,6 +65,14 @@ class Rates(EditRecords):
 
 
 class QuoteSerializer(RecordSerializer):
+    totals = serializers.SerializerMethodField()
+
+    def get_totals(self, instance):
+        return pricing.totals(instance)
+
+    def validate_surcharges(self, value):
+        return pricing.normalize_lines(value)
+
     shipment_id = serializers.IntegerField(source="shipment.pk", read_only=True, default=None)
 
     class Meta(RecordSerializer.Meta):
@@ -155,21 +164,31 @@ def convert(request, quote, evidence):
         reference=quote.number,
     )
     record_event(request, job, "conversion", quote=quote.number)
-    for direction, price, party in [
-        ("AR", quote.sell, job.customer_name),
-        ("AP", quote.buy, quote.carrier),
-    ]:
-        charge = Charge.objects.create(
-            workspace=workspace,
-            number=next_number(workspace, direction),
-            shipment=job,
-            direction=direction,
-            party=party,
-            item="Ocean freight",
-            currency=quote.currency,
-            amount=price * quote.quantity,
-        )
-        record_event(request, charge, "estimate", shipment=job.number, amount=charge.amount)
+    for line in pricing.entries(quote):
+        for direction, price, party in [
+            ("AR", line["sell"], job.customer_name),
+            ("AP", line["buy"], line["party"]),
+        ]:
+            if not price:
+                continue
+            charge = Charge.objects.create(
+                workspace=workspace,
+                number=next_number(workspace, direction),
+                shipment=job,
+                direction=direction,
+                party=party,
+                item=line["item"],
+                currency=line["currency"],
+                amount=price,
+            )
+            record_event(
+                request,
+                charge,
+                "estimate",
+                shipment=job.number,
+                amount=charge.amount,
+                quote=quote.number,
+            )
     revise(quote, state="won", acceptance=evidence, accepted_at=timezone.now())
     record_event(request, quote, "accept", shipment=job.number, evidence=evidence)
     if enquiry:
@@ -217,7 +236,7 @@ class Quotes(EditRecords):
         if decision == "approved" and quote.valid_until < timezone.localdate():
             raise ValidationError("报价已过期。")
         note = text_input(
-            request, "note", 500, required=decision == "rejected" or quote.sell < quote.buy
+            request, "note", 500, required=decision == "rejected" or pricing.is_loss(quote)
         )
         revise(
             quote,
@@ -234,6 +253,7 @@ class Quotes(EditRecords):
             sell=quote.sell,
             buy=quote.buy,
             currency=quote.currency,
+            totals=pricing.totals(quote),
         )
         return self.saved(quote)
 

@@ -5,6 +5,7 @@ import { useApp, useLang } from "./api"
 import { day, leads, sales, finance, money, timestamp } from "./labels"
 import { Heading, Lane, DetailList, ObjectDetails, Flag, Status, Empty } from "./ui"
 import { EditButton, Card, See, Copy, PrintButton, Sheet, type PanelProps } from "./panels"
+import { QuoteFigures, QuoteLines, clientLines, totalText } from "./prices"
 import type { Quote, Charge } from "./types"
 
 export function QuoteView({ row, run }: PanelProps<Quote>) {
@@ -18,9 +19,7 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
   const edit = row.state === "draft" || row.state === "rejected"
   const approved = row.state === "approved" || row.state === "won"
   const expired = row.valid_until < day()
-  const cost = Number(row.buy) * row.quantity,
-    total = Number(row.sell) * row.quantity
-  const format = (n: string | number) => row.currency + " " + money(n)
+  const loss = Object.values(row.totals).some((item) => Number(item.margin) < 0)
   const review = (accept: boolean) =>
     run({
       title: accept ? t("批准报价", "Approve quote") : t("退回报价", "Return quote"),
@@ -33,18 +32,18 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
           key: "note",
           type: "area",
           label: accept ? t("审批意见", "Review note") : t("退回原因", "Reason"),
-          optional: accept && total >= cost,
+          optional: accept && !loss,
         },
       ],
       body: (
         <>
           <DetailList
             items={[
-              [t("销售总额", "Total"), format(total)],
-              [t("预计毛利", "Margin"), format(total - cost)],
+              [t("销售总额", "Total"), totalText(row.totals, "sell")],
+              [t("预计毛利", "Margin"), totalText(row.totals, "margin")],
             ]}
           />
-          {accept && total < cost && (
+          {accept && loss && (
             <Flag danger>
               {t("当前报价低于成本，请说明原因。", "Below cost. Include the reason for approval.")}
             </Flag>
@@ -59,8 +58,11 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
     ),
     t("请查收海运报价 ", "Please find our ocean freight quote ") + row.number,
     row.origin + " → " + row.destination + "  ·  " + row.carrier,
-    row.quantity + " × " + row.equipment + "  ·  " + format(row.sell) + t(" / 柜", " / unit"),
-    t("海运费合计 ", "Total ocean freight ") + format(total),
+    row.quantity + " × " + row.equipment,
+    ...clientLines(row, t).map(
+      (line) => line.title + " · " + line.price + " × " + line.quantity + " = " + line.total,
+    ),
+    t("报价合计 ", "Quoted total ") + totalText(row.totals, "sell", true),
     t("报价有效期至 ", "Valid through ") + row.valid_until,
     t(
       "请回复确认。舱位和船期以承运人确认为准。",
@@ -168,22 +170,8 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
                 }
               >
                 <div className="stack">
-                  <div className="figures">
-                    <div>
-                      <small>{t("销售总额", "Sell total")}</small>
-                      <strong>{format(total)}</strong>
-                    </div>
-                    <div>
-                      <small>{t("预计成本", "Cost")}</small>
-                      <strong>{format(cost)}</strong>
-                    </div>
-                    <div>
-                      <small>{t("预计毛利", "Margin")}</small>
-                      <strong className={total < cost ? "negative" : "accent"}>
-                        {format(total - cost)}
-                      </strong>
-                    </div>
-                  </div>
+                  <QuoteFigures totals={row.totals} />
+                  {!!row.surcharges.length && <QuoteLines row={row} />}
                   <ObjectDetails
                     data={row}
                     keys={[
@@ -275,13 +263,15 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
               "quantity",
             ]}
           />
+          <QuoteLines row={row} client />
           <div className="sheet-amount">
-            <div>
-              {format(row.sell)} × {row.quantity}
-            </div>
-            <b>
-              {t("海运费合计", "Total freight")}　{format(total)}
-            </b>
+            {Object.entries(row.totals)
+              .filter(([, r]) => Number(r.sell) > 0)
+              .map(([code, r]) => (
+                <b key={code}>
+                  {t("报价合计", "Total")}　{code} {money(r.sell)}
+                </b>
+              ))}
           </div>
           <p>
             {t(
