@@ -52,3 +52,4 @@ meta.md       规约的规约
 | [agency.md](packages/agency.md) | 船代收支与结算 |
 | [hubs.md](packages/hubs.md) | 联运枢纽与分拨交接 |
 | [sharing.md](packages/sharing.md) | 枢纽定价与分润 |
+| [continuity.md](packages/continuity.md) | 部署与回归验证 |

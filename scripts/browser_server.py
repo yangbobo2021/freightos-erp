@@ -32,7 +32,14 @@ def main():
             PORTFOLD_DEBUG="0",
         )
         django.setup()
-        call_command("migrate", interactive=False, verbosity=0)
+        # Only the disposable browser server can use current models directly.
+        quick = os.environ.get("PORTFOLD_BROWSER_QUICK") == "1"
+        if quick:
+            from django.apps import apps
+            from django.conf import settings
+
+            settings.MIGRATION_MODULES = {a.label: None for a in apps.get_app_configs()}
+        call_command("migrate", interactive=False, verbosity=0, run_syncdb=quick)
         logging.disable(logging.INFO)
         call_command("runserver", "127.0.0.1:18467", use_reloader=False, verbosity=0)
 

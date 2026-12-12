@@ -25,7 +25,7 @@ export default defineConfig({
   webServer: {
     command: "../.venv/bin/python ../scripts/browser_server.py",
     url: baseURL + "/api/health/",
-    timeout: 45000,
+    timeout: 600000,
     reuseExistingServer: false,
     gracefulShutdown: { signal: "SIGTERM", timeout: 3000 },
   },

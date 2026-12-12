@@ -5,6 +5,7 @@
 import argparse
 import hashlib
 import os
+import re
 import secrets
 import sqlite3
 import subprocess
@@ -23,12 +24,21 @@ from django.contrib.auth.models import User
 from django.contrib.sessions.models import Session
 from django.utils import timezone
 from ops.accounts import initialize
-from ops.models import Invitation, Enquiry, Attachment
+from ops.models import Invitation, Enquiry, Attachment, Customer
+from ops.hubs.models import Station, ServiceRun
 import hashlib
 from ops.training import populate
 u=User.objects.create_user('drill')
 ws=initialize('Testing only',u,training=True)
 populate(ws,u)
+stations = [
+    Station.objects.create(workspace=ws, number="ST"+str(n), code="OFF"+str(n),
+        name="Station "+str(n), agent=Customer.objects.filter(workspace=ws).order_by("pk")[n], place=city, transfer=60)
+    for n, city in enumerate(("CNSHA", "CNSZX"))
+]
+ServiceRun.objects.create(workspace=ws, number="HUB5", start=stations[0], end=stations[1],
+    mode="road", carrier="Road", service="Night route", depart=timezone.now(),
+    arrive=timezone.now()+timezone.timedelta(hours=9), capacity=25, weight=1200, volume=10)
 raw = b"Subject: Freight inquiry\\n\\nHello"
 blob = b"13 pallets"
 e=Enquiry.objects.create(workspace=ws,number="IN00001",source_name="mail.eml",original=raw,source_hash=hashlib.sha256(raw).hexdigest(),body="Hello",subject="Freight inquiry")
@@ -67,19 +77,17 @@ def fingerprints(name, postgres):
     )
     with closing(conn):
         result = {}
-        for table in (
-            "workspace",
-            "shipment",
-            "customer",
-            "charge",
-            "payment",
-            "remittance",
-            "audit",
-            "enquiry",
-            "document",
-            "attachment",
-            "task",
-        ):
+        tables = (
+            "SELECT tablename FROM pg_tables WHERE schemaname = current_schema()"
+            if postgres
+            else "SELECT name FROM sqlite_schema WHERE type = 'table'"
+        )
+        persisted = [
+            v[0][4:]
+            for v in conn.execute(tables)
+            if re.fullmatch(r"ops_[a-z0-9_]+", v[0]) and v[0] != "ops_invitation"
+        ]
+        for table in sorted(persisted):
             h = hashlib.sha256()
             n = 0
             for row in conn.execute(f"SELECT * FROM ops_{table} ORDER BY id"):
@@ -164,7 +172,13 @@ def main():
             run("shell", "-c", SEED)
             records, transient = fingerprints(source, pg)
             assert transient == [1, 1]
-            assert min(records[t][0] for t in ("document", "charge", "payment", "audit")) > 0
+            assert (
+                min(
+                    records[t][0]
+                    for t in ("document", "charge", "payment", "audit", "station", "servicerun")
+                )
+                > 0
+            )
             run("snapshot", "backup", "--output", backup)
             run("snapshot", "verify", backup)
             run("snapshot", "backup", "--output", backup, reject="already exists")
@@ -183,7 +197,7 @@ def main():
                 "PASS",
                 ("PostgreSQL + production" if pg else "SQLite"),
                 "restore, original bytes, audit, settlement, no overwrite, no session reuse, damaged file rejected.",
-                {k: v[0] for k, v in records.items()},
+                f"{len(records)} persistent tables, {sum(v[0] for v in records.values())} rows.",
             )
         finally:
             if pg:

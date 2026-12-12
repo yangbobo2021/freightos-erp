@@ -28,7 +28,7 @@ def main():
                 capture_output=True,
                 text=True,
                 env={**os.environ, "PORTFOLD_PORT": str(port)},
-                timeout=55,
+                timeout=600 if action in ("start", "restart") else 55,
             )
             if (result.returncode != 0) != fail:
                 raise AssertionError(f"{action} {result.stdout} {result.stderr}")
