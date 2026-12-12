@@ -226,6 +226,8 @@ export interface Job extends Shipment {
   documents_count: number
 }
 export interface Payment extends Row {
+  remittance: number | null
+  remittance_number: string
   amount: string
   reference: string
   paid_on: string

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { useNavigate } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import { Check, ArrowRight, FileText, Mail, Undo2 } from "lucide-react"
 import { useApp, useLang } from "./api"
 import { day, leads, sales, finance, money, timestamp } from "./labels"
@@ -447,7 +447,15 @@ export function ChargeView({ row, run }: PanelProps<Charge>) {
                     {row.payments.map((p) => (
                       <tr key={p.id}>
                         <td>{p.paid_on}</td>
-                        <td>{p.reference}</td>
+                        <td>
+                          {p.remittance ? (
+                            <Link className="link" to={"/remittances/" + p.remittance}>
+                              {p.reference}
+                            </Link>
+                          ) : (
+                            p.reference
+                          )}
+                        </td>
                         <td>{p.reversed_reason ? <s>{format(p.amount)}</s> : format(p.amount)}</td>
                         <td>{p.actor_name}</td>
                         <td title={p.reversed_reason}>{p.reversed_reason || "—"}</td>

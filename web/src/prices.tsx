@@ -6,11 +6,11 @@ import type { Draft, Quote, Surcharge, QuoteTotals } from "./types"
 import "./prices.css"
 
 // Preview amounts in minor units. Stored approvals and invoices use server-side Decimal values.
-function cents(value: string) {
+export function cents(value: string) {
   const match = /^(\d+)(?:\.(\d{0,2}))?$/.exec(value)
   return match ? BigInt(match[1]) * 100n + BigInt((match[2] || "").padEnd(2, "0")) : 0n
 }
-function amount(n: bigint) {
+export function amount(n: bigint) {
   const a = n < 0n ? -n : n
   return (n < 0n ? "-" : "") + String(a / 100n) + "." + String(a % 100n).padStart(2, "0")
 }

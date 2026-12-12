@@ -37,6 +37,7 @@ import type {
 } from "./types"
 import { totalText } from "./prices"
 import { ImportButton } from "./imports"
+import { LedgerNav } from "./ledger"
 import "./collection.css"
 
 type Cell = string | number | null | undefined | [ReactNode, string]
@@ -600,6 +601,7 @@ export function Collection({ kind }: { kind: Kind }) {
           </>
         }
       />
+      {kind === "charges" && <LedgerNav />}
       <section className="card">
         <div className="filters">
           <label className="find">

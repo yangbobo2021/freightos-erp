@@ -1,0 +1,87 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.ledger-tabs {
+  margin-bottom: 18px;
+}
+.ledger-tabs a {
+  font-size: 14px;
+  white-space: nowrap;
+  font-weight: 500;
+  padding: 0 0 13px;
+  border-bottom: 2px solid transparent;
+}
+.ledger-tabs a.active {
+  font-weight: 600;
+  color: var(--teal);
+  border-color: var(--teal);
+}
+.aggregate td {
+  background: #eff8f6;
+  color: #146c62;
+  font-weight: 550;
+}
+.settle-items {
+  max-height: 38vh;
+  overflow: auto;
+}
+.settle-items label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(115px, 30%);
+  padding: 10px 3px;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.settle-items small {
+  display: block;
+  font-weight: 400;
+}
+.settle-items label + label {
+  border-top: 1px solid var(--line);
+}
+@media print {
+  .statement {
+    border: 0 !important;
+    break-inside: auto !important;
+  }
+  .statement .table-wrap {
+    overflow: visible;
+  }
+  .statement .only-print {
+    margin-bottom: 10mm;
+  }
+  .statement .only-print h1 {
+    margin-block: 7mm;
+  }
+  .statement .card-header {
+    padding: 4mm 0;
+  }
+  .statement table {
+    font-size: 9pt;
+    white-space: normal;
+    table-layout: auto;
+  }
+  .statement .link,
+  .statement th {
+    font-size: 9pt;
+    color: black;
+  }
+  .statement tr {
+    break-inside: avoid;
+  }
+  .statement th,
+  .statement td {
+    max-width: none;
+    height: auto;
+    padding: 3mm 1.5mm;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    overflow: visible;
+  }
+  .statement td:nth-last-child(-n + 3) {
+    white-space: nowrap;
+  }
+  .statement td:first-of-type,
+  .statement td:nth-of-type(2),
+  .statement td:nth-of-type(4) {
+    max-width: 34mm;
+  }
+}

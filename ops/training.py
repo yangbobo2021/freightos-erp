@@ -24,6 +24,7 @@ from .models import (
     Payment,
     Quote,
     Rate,
+    Remittance,
     Rule,
     Shipment,
     Stage,
@@ -263,8 +264,20 @@ def populate(space, user):
                 age,
             )
             if settled:
+                link = Remittance.objects.create(
+                    workspace=space,
+                    number=number("TX", 2 * index + (side == "AP")),
+                    party=charge.party,
+                    direction=side,
+                    currency=charge.currency,
+                    paid_on=day(-1),
+                    amount=charge.amount,
+                    reference=f"TR-{side}-{i}",
+                    actor=member,
+                )
                 Payment.objects.create(
                     workspace=space,
+                    remittance=link,
                     charge=charge,
                     actor=member,
                     amount=charge.amount,

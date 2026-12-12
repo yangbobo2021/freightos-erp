@@ -8,6 +8,7 @@ from .documents import Documents, Inbound
 from .finance import Charges
 from .imports import Imports, SheetPreview
 from .insights import Analytics, Decisions, History, Overview, Ports, Search
+from .ledger import Aging, Remittances
 from .transport import Consols, Containers, Shipments
 from .workflow import Rules, Tasks
 
@@ -18,6 +19,7 @@ router.register("containers", Containers)
 router.register("tasks", Tasks)
 router.register("rules", Rules)
 router.register("charges", Charges)
+router.register("remittances", Remittances)
 router.register("customers", Customers)
 router.register("rates", Rates)
 router.register("quotes", Quotes)
@@ -27,6 +29,7 @@ router.register("audit", History)
 urlpatterns = router.urls + [
     path("imports/", Imports.as_view()),
     path("imports/preview/", SheetPreview.as_view()),
+    path("aging/", Aging.as_view()),
     path("overview/", Overview.as_view()),
     path("decisions/", Decisions.as_view()),
     path("ports/", Ports.as_view()),

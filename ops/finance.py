@@ -8,12 +8,9 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 
 from .access import FINANCE, LEADS, record_event, revise, scoped
+from .ledger import received, settle
 from .models import Charge, Payment
 from .records import CreateRecords, RecordSerializer, ensure_open, text_input
-
-
-def received(charge):
-    return sum((p.amount for p in charge.payments.all() if not p.reversed_reason), Decimal("0.00"))
 
 
 def summarize(charges):
@@ -39,6 +36,9 @@ def summarize(charges):
 
 
 class PaymentSerializer(RecordSerializer):
+    remittance_number = serializers.CharField(
+        source="remittance.number", read_only=True, default=""
+    )
     actor_name = serializers.CharField(source="actor.user.username", read_only=True)
 
     class Meta(RecordSerializer.Meta):
@@ -72,7 +72,9 @@ class ChargeSerializer(RecordSerializer):
 
 
 class Charges(CreateRecords):
-    queryset = Charge.objects.select_related("shipment").prefetch_related("payments__actor__user")
+    queryset = Charge.objects.select_related("shipment").prefetch_related(
+        "payments__actor__user", "payments__remittance"
+    )
     serializer_class = ChargeSerializer
     write_roles = FINANCE
     action_roles = {"void": LEADS, "reverse": LEADS}
@@ -126,29 +128,7 @@ class Charges(CreateRecords):
         )
         paid_on = serializers.DateField().run_validation(request.data.get("paid_on"))
         reference = text_input(request, "reference", 100)
-        remaining = charge.amount - received(charge)
-        if amount > remaining:
-            raise ValidationError("核销金额超过未结余额。")
-        if paid_on > timezone.localdate():
-            raise ValidationError("收付款日期不能晚于今天。")
-        payment = Payment.objects.create(
-            workspace=request.workspace,
-            charge=charge,
-            amount=amount,
-            paid_on=paid_on,
-            reference=reference,
-            actor=request.member,
-        )
-        revise(charge, state="paid" if amount == remaining else "invoiced")
-        record_event(
-            request,
-            charge,
-            "settle",
-            payment=payment.pk,
-            amount=amount,
-            currency=charge.currency,
-            reference=reference,
-        )
+        settle(request, [(charge, amount)], paid_on, reference, amount)
         return self.saved(charge)
 
     @action(detail=True, methods=["post"])
@@ -160,6 +140,15 @@ class Charges(CreateRecords):
             raise ValidationError("核销流水不属于本账单或已冲销。")
         reason = text_input(request, "reason")
         revise(payment, reversed_reason=reason)
+        if payment.remittance_id:
+            record_event(
+                request,
+                payment.remittance,
+                "reverse",
+                amount=payment.amount,
+                charge=charge.number,
+                reason=reason,
+            )
         revise(charge, state="invoiced")
         record_event(
             request, charge, "reverse", payment=payment.pk, reason=reason, amount=payment.amount

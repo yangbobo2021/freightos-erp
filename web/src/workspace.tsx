@@ -54,6 +54,7 @@ import { Details } from "./detail"
 import { Editor } from "./editor"
 import { Settings } from "./settings"
 import { Assistant } from "./assistant"
+import { Aging, Remittances, RemittanceView } from "./ledger"
 import "./workspace.css"
 
 type Navigation = [string, LucideIcon, string, number?]
@@ -175,7 +176,8 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
   const { pathname } = useLocation()
   const user = session.user!
   const groups = navigation(t, info.data, leads.includes(workspace.role))
-  const current = groups.flatMap((g) => g[1]).find(([path]) => path === "/" + pathname.split("/")[1])
+  const section = /^\/(aging|remittances)/.test(pathname) ? "charges" : pathname.split("/")[1]
+  const current = groups.flatMap((g) => g[1]).find(([path]) => path === "/" + section)
   const title = current?.[2] || t("空间设置", "Settings")
   useEffect(() => {
     setMobile(false)
@@ -408,6 +410,9 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
               <Route path="/decisions" element={<Decisions />} />
               <Route path="/map" element={<NetworkPage />} />
               <Route path="/analytics" element={<Analytics />} />
+              <Route path="/aging" element={<Aging />} />
+              <Route path="/remittances" element={<Remittances />} />
+              <Route path="/remittances/:id" element={<RemittanceView />} />
               <Route path="/settings" element={<Settings />} />
               {(Object.keys(labels) as Kind[]).map((kind) => (
                 <Route key={kind} path={"/" + kind} element={<Collection key={kind} kind={kind} />} />

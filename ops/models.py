@@ -320,7 +320,33 @@ class Charge(Numbered):
         ]
 
 
+class Remittance(Numbered):
+    party = models.CharField(max_length=160)
+    direction = models.CharField(max_length=2, choices=[("AR", "应收"), ("AP", "应付")])
+    currency = models.CharField(max_length=3, choices=CURRENCIES)
+    paid_on = models.DateField()
+    amount = models.DecimalField(max_digits=18, decimal_places=2)
+    reference = models.CharField(max_length=100)
+    actor = models.ForeignKey(Membership, on_delete=models.PROTECT)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            models.CheckConstraint(
+                condition=models.Q(amount__gt=0), name="positive_receipt_amount"
+            ),
+            models.UniqueConstraint(
+                fields=["workspace", "direction", "currency", "party", "reference"],
+                name="unique_bank_reference",
+            ),
+        ]
+
+
 class Payment(Record):
+    remittance = models.ForeignKey(
+        Remittance, related_name="allocations", on_delete=models.PROTECT, null=True
+    )
+
     charge = models.ForeignKey(Charge, on_delete=models.PROTECT, related_name="payments")
     amount = models.DecimalField(max_digits=16, decimal_places=2)
     reference = models.CharField(max_length=100)

@@ -524,3 +524,43 @@ test("review imported customer rows, fix the file, then commit once", async ({ p
   await expect(link(p, "栖石贸易")).toBeVisible()
   await expect(link(p, "松岭纺织")).toBeVisible()
 })
+
+test("print one AR statement and reconcile three invoices to one reference", async ({
+  page: p,
+}, info) => {
+  await login(p)
+  await switchTo(p, training)
+  await link(p, "费用结算").click()
+  await link(p, "账龄与对账").click()
+  await link(p, "远枝纺织").click()
+  await expect(p.locator(".statement tbody tr")).toHaveCount(3)
+  await expect(p.locator(".statement")).toContainText("22,671.00")
+  const file = info.outputPath("ar-statement.pdf")
+  await p.pdf({ path: file, format: "A4", printBackground: true })
+  const printed = execFileSync(
+    "../.venv/bin/python",
+    [
+      "-c",
+      "import sys,pypdf;print(' '.join(p.extract_text() for p in pypdf.PdfReader(sys.argv[1]).pages))",
+      file,
+    ],
+    { encoding: "utf-8" },
+  )
+  expect(printed).toContain("22,671.00")
+  expect(printed).toContain("IN-AR")
+  expect(printed).not.toContain("IN-AP")
+  await p.getByLabel("全选", { exact: true }).check()
+  await button(p, "合并核销 · 3").click()
+  await fill(dialog(p), { reference: "BATCH-987", amount: "1.00" })
+  await button(p, "确认核销").click()
+  await expect(dialog(p).getByRole("alert")).toContainText("不符")
+  await fill(dialog(p), { amount: "22671.00" })
+  await save(p, "确认核销")
+  await expect(p).toHaveURL(/remittances\/\d+$/)
+  await expect(p.locator(".details")).toContainText("BATCH-987")
+  await expect(p.locator("tbody tr")).toHaveCount(3)
+  await p.reload()
+  await expect(p.locator(".details")).toContainText("22,671.00")
+  await link(p, "返回列表").click()
+  await expect(p.locator("table")).toContainText("BATCH-987")
+})
