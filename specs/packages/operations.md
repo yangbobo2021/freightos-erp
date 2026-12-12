@@ -1,0 +1,70 @@
+<!-- SPDX-FileCopyrightText: 2026 yangbobo2021 -->
+# operations: 海运出口
+
+## 意图
+
+让同一工作空间的货代团队从收件推进到结算，并可在业务记录上复核每项决策。
+
+## 外部行为
+
+### operations-1
+
+当用户访问业务资源时，系统应按当前有效成员身份限定可读写的工作空间及角色权限。
+
+### operations-2
+
+当用户提交业务变更时，系统应原子地保存业务结果和包含时间、操作人、对象及动作的审计记录。
+
+### operations-3
+
+当操作人员导入委托时，收件箱应保留原文并提供可复核的货物和航线字段草案。
+
+### operations-4
+
+当操作人员选用运价时，报价应保留成本、销售价、币种、箱型、数量、有效期及客户快照。
+
+### operations-5
+
+当团队登记批准报价的客户确认凭据时，系统应将同一报价转换为唯一一票业务并继承报价收支。
+
+### operations-6
+
+当操作人员安排装运时，系统应将同航线单票与集运、货柜及订舱凭据关联。
+
+### operations-7
+
+当操作人员推进运输节点时，系统应按顺序核查前置证据并记录进度。
+
+### operations-8
+
+当单证与业务数据存在差异时，工作台应显示差异字段和可追溯的来源值供人工复核。
+
+### operations-9
+
+当财务人员登记核销时，系统应按币种及收付方向核验剩余金额并保留凭据。
+
+### operations-10
+
+当成员请求辅助处理时，助手应仅对授权范围内的数据给出分析或待确认草稿。
+
+### operations-11
+
+当成员查看运营总览时，系统应按工作空间汇总计划航线、任务和业务指标。
+
+## 验证
+
+### operations-12
+
+给定两个工作空间和多个角色，集成测试应断言操作受成员权限限定 [[operations-1](#operations-1)]，且成功变更具有对应审计记录 [[operations-2](#operations-2)]。
+
+### operations-13
+
+给定一份委托，系统测试应验证原文提取 [[operations-3](#operations-3)]、报价快照 [[operations-4](#operations-4)] 和确认转单唯一性 [[operations-5](#operations-5)]。
+
+### operations-14
+
+给定出口业务，集成测试应验证集运和货柜关联 [[operations-6](#operations-6)]、节点顺序 [[operations-7](#operations-7)]、差异来源 [[operations-8](#operations-8)] 及核销金额 [[operations-9](#operations-9)]。
+
+### operations-15
+
+给定可访问的业务，系统测试应验证助手范围 [[operations-10](#operations-10)] 与总览指标 [[operations-11](#operations-11)]。
