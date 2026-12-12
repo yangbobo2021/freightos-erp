@@ -85,7 +85,15 @@ class Field:
         }
         if self.scanner:
             data["scanner"] = True
-        if self.scanner or self.kind in ("text", "area", "airport", "location", "csv", "xml"):
+        if self.scanner or self.kind in (
+            "text",
+            "area",
+            "airport",
+            "location",
+            "csv",
+            "xml",
+            "sheet",
+        ):
             data["maxLength"] = self.limit
         if self.kind in ("int", "decimal", "lines"):
             data.update(min=self.lo, max=self.hi, places=self.places)
@@ -108,8 +116,10 @@ class Field:
                 if self.kind in ("text", "area", "select", "airport", "location", "code")
                 else None
             )
-        if self.kind in ("csv", "xml"):
+        if self.kind in ("csv", "xml", "sheet"):
             if not isinstance(raw, str) or len(raw.encode("utf-8")) > self.limit:
+                if self.kind == "sheet":
+                    raise ValidationError("文件过大，请缩小批次。")
                 raise ValidationError(
                     f"请使用不大于 {self.limit} 字节的 UTF-8 {self.kind.upper()}。"
                 )
@@ -276,3 +286,7 @@ def csvfile(key, label, limit=2_000_000, **kw):
 
 def xmlfile(key, label, limit=4_000_000, **kw):
     return Field(key, label, "xml", limit=limit, **kw)
+
+
+def sheetfile(key, label, limit=2_000_000, **kw):
+    return Field(key, label, "sheet", limit=limit, **kw)

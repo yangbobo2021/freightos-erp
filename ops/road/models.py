@@ -346,6 +346,9 @@ class RoadOrder(Numbered):
     accepted = m.PositiveIntegerField(default=0)
     disposition = m.CharField(max_length=20, blank=True)
     source = m.JSONField(default=dict)
+    mail = m.ForeignKey("ops.Enquiry", on_delete=P, null=True, related_name="cartage")
+    batch = m.ForeignKey("ops.RoadBatch", on_delete=P, null=True, related_name="orders")
+    fingerprint = m.CharField(max_length=64, blank=True)
 
     class Meta(Numbered.Meta):
         constraints = [
@@ -355,6 +358,14 @@ class RoadOrder(Numbered):
                 Lower("reference"),
                 condition=~m.Q(state="void"),
                 name="cartage_reference",
+            ),
+            m.UniqueConstraint(
+                fields=["workspace", "fingerprint"],
+                condition=~m.Q(state="void") & ~m.Q(fingerprint=""),
+                name="road_origin_digest",
+            ),
+            m.UniqueConstraint(
+                fields=["mail"], condition=~m.Q(state="void"), name="road_unique_mail"
             ),
             m.UniqueConstraint(
                 fields=["outbound"], condition=~m.Q(state="void"), name="cartage_outbound"
@@ -379,3 +390,54 @@ class CartageChange(Record):
     change = m.CharField(max_length=20)
     before = m.JSONField()
     evidence = m.CharField(max_length=300)
+
+
+class RoadAlias(Numbered):
+    customer = m.ForeignKey(Customer, on_delete=P, related_name="+")
+    order = m.ForeignKey(RoadOrder, on_delete=P, related_name="aliases")
+    direction = m.CharField(max_length=12)
+    alias = m.CharField(max_length=200)
+    normalized = m.CharField(max_length=200)
+    place = m.ForeignKey(RoadPlace, on_delete=P, related_name="aliases")
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    evidence = m.CharField(max_length=300)
+    state = m.CharField(max_length=12, default="active")
+    reason = m.CharField(max_length=300, blank=True)
+    withdrawn_by = m.ForeignKey(Membership, on_delete=P, related_name="+", null=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["customer", "direction", "normalized"],
+                condition=m.Q(state="active"),
+                name="active_place_match",
+            ),
+        ]
+
+
+class RoadBatch(Numbered):
+    customer = m.ForeignKey(Customer, on_delete=P, related_name="road_imports")
+    reference = m.CharField(max_length=120)
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    digest = m.CharField(max_length=64)
+    evidence = m.CharField(max_length=300)
+    columns = m.JSONField()
+    count = m.PositiveIntegerField()
+    state = m.CharField(max_length=12, default="created")
+    reason = m.CharField(max_length=300, blank=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["customer", "digest"],
+                condition=m.Q(state="created"),
+                name="active_road_import",
+            ),
+            m.UniqueConstraint(
+                fields=["customer", "reference"],
+                condition=m.Q(state="created"),
+                name="active_import_ref",
+            ),
+        ]

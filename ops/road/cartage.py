@@ -399,6 +399,8 @@ def update(board, r, d, cancel=False):
     }
     if cancel:
         revise(r, state="void", reason=d["evidence"])
+        for x in r.aliases.filter(state="active"):
+            revise(x, state="withdrawn", reason=d["evidence"], withdrawn_by=board.req.member)
     else:
         values = {k: d[k] for k in OPTIONS}
         ensure(values["collect_by"] > timezone.now(), "提货时段已过期。")

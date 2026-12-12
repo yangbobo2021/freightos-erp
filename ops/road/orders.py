@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 from rest_framework.exceptions import ValidationError
 
+from ..access import LEADS
 from ..boards.base import (
     command,
     external,
@@ -22,7 +23,7 @@ from ..models import Container, Role
 from ..movement import CONTAINERS
 from . import cartage as action
 from . import common as c
-from . import places
+from . import intake, places
 from .models import RoadOrder
 
 CONTAINER = Lookup(
@@ -242,6 +243,7 @@ class Orders(c.RoadBoard):
         "shipment": "shipment_id",
         "consol": "shipment__consol_id",
         "outbound": "outbound_id",
+        "batch": "batch_id",
         "site": ("loading_id", "unloading_id"),
         "kind": "kind",
         "purpose": "purpose",
@@ -291,6 +293,7 @@ class Orders(c.RoadBoard):
                 ],
             ),
             latest(r),
+            *intake.audit_source(self, r, FORM),
             notes=gaps(r),
             metrics=[
                 ("件数|Packages", r.packages),
@@ -315,6 +318,54 @@ class Orders(c.RoadBoard):
     @command("new", "新建提送委托|Create road order", FORM, create=True, style="primary")
     def new(self, r, d):
         return action.create(self, d)
+
+    @command(
+        "interpret",
+        "识别提送要求|Read instructions",
+        intake.INPUT,
+        roles=c.MOVES,
+        preview=True,
+        create=True,
+        style="ai",
+    )
+    def interpret(self, r, d):
+        return intake.preview(self, d, FORM)
+
+    @command(
+        "adopt",
+        "核准并建提送委托|Confirm road order",
+        [
+            *intake.READ_ONLY,
+            *FORM,
+            area(
+                "resolution",
+                "差异和未识别内容核定记录|Resolution for conflicts and unread documents",
+                500,
+            ),
+            flag("confirmed", "已逐项核对委托与原件|I verified the fields with the source"),
+        ],
+        create=True,
+        roles=c.MOVES,
+        style="hidden",
+    )
+    def adopt(self, r, d):
+        return intake.adopt(self, d, FORM)
+
+    @command(
+        "teach",
+        "核准地点记忆|Approve site alias",
+        [
+            choice("direction", "取送方向|Role", intake.ADDRESSES),
+            text("alias", "地点原文|Exact original location", 200),
+            text("code", "核准场所代码|Approved site code", 40),
+            proof("客户地址核准依据|Authority for alias"),
+        ],
+        roles=LEADS,
+        when=lambda r: r.state != "void" and bool(r.source.get("addresses")),
+        help="仅作用于同客户和同方向。原始委托撤销后不再使用。|Applies to the same customer and direction. Cancelling the source retires this match.",
+    )
+    def teach(self, r, d):
+        return intake.teach(self, r, d)
 
     def time_fields(self, r):
         from dataclasses import replace

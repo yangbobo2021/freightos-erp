@@ -84,3 +84,4 @@ meta.md       规约的规约
 | [fleet.md](packages/fleet.md) | 公路车队、资质与维保 |
 | [shifts.md](packages/shifts.md) | 司机排班与工时 |
 | [cartage.md](packages/cartage.md) | 陆侧委托、地点与交接 |
+| [roadintake.md](packages/roadintake.md) | 智能取送受理与批量导入 |

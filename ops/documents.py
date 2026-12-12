@@ -210,6 +210,8 @@ class Inbound(ReadRecords):
             if item.quotes.exists():
                 raise ValidationError("不能清除已报价委托的客户。")
             customer = None
+        if item.cartage.exclude(state="void").exclude(customer=customer).exists():
+            raise ValidationError("已生成提送委托，请核对对应客户。")
         recalled, evidence = validate_recall(request.data.get("recall"), item, customer, fields)
         changes = {
             **evidence,

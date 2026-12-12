@@ -231,12 +231,14 @@ function TimeInput({
 type InputProps = { f: Field; current: Value; path: string; name: string; update: (v: Value) => void }
 function TextFileInput({ f, current, name, update }: InputProps) {
   const xml = f.kind === "xml"
+  const sheet = f.kind === "sheet"
   const format = xml ? "XML" : "CSV"
   const { t } = useLang()
   const [failure, fail] = useState("")
   const [loading, busy] = useState(false)
   const token = useRef(0)
   const value = String(current ?? "")
+  const binary = sheet && value.startsWith("xlsx:")
   async function read(file?: File) {
     const epoch = ++token.current
     update("")
@@ -248,9 +250,21 @@ function TextFileInput({ f, current, name, update }: InputProps) {
         fail(t("文件过大，请缩小批次。", "File too large. Split into smaller batches."))
         return
       }
-      const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
-        await file.arrayBuffer(),
-      )
+      const contents = new Uint8Array(await file.arrayBuffer())
+      if (sheet && file.name.toLowerCase().endsWith(".xlsx")) {
+        let chars = ""
+        for (let n = 0; n < contents.length; n += 16384)
+          chars += String.fromCharCode(...contents.subarray(n, n + 16384))
+        const encoded = "xlsx:" + btoa(chars)
+        if (token.current !== epoch) return
+        if (encoded.length > (f.maxLength || 0)) {
+          fail(t("工作簿过大，请缩小批次。", "Workbook too large. Split into smaller batches."))
+          return
+        }
+        update(encoded)
+        return
+      }
+      const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(contents)
       if (token.current === epoch) update(text)
     } catch {
       if (token.current === epoch)
@@ -264,7 +278,7 @@ function TextFileInput({ f, current, name, update }: InputProps) {
       <input
         type="file"
         aria-label={t(...f.label)}
-        accept={xml ? ".xml,application/xml,text/xml" : ".csv,text/csv"}
+        accept={xml ? ".xml,application/xml,text/xml" : sheet ? ".csv,text/csv,.xlsx" : ".csv,text/csv"}
         name={name}
         onChange={(e) => void read(e.target.files?.[0])}
       />
@@ -274,27 +288,42 @@ function TextFileInput({ f, current, name, update }: InputProps) {
         <small role="alert">{failure}</small>
       ) : value ? (
         <small>
-          {t("已读取", "Loaded")} · {new TextEncoder().encode(value).length.toLocaleString()} B
+          {t("已读取", "Loaded")} ·{" "}
+          {binary
+            ? "XLSX · " +
+              (
+                Math.floor(((value.length - 5) * 3) / 4) -
+                (value.endsWith("==") ? 2 : value.endsWith("=") ? 1 : 0)
+              ).toLocaleString()
+            : new TextEncoder().encode(value).length.toLocaleString()}{" "}
+          B
         </small>
       ) : null}
-      <textarea
-        name={name + "-text"}
-        aria-label={t("粘贴 " + format, "Paste " + format)}
-        required={f.required}
-        value={value}
-        readOnly={loading}
-        rows={xml ? 12 : 3}
-        spellCheck={false}
-        maxLength={f.maxLength}
-        placeholder={t(
-          "选择文件，或在此粘贴完整 " + format + "。",
-          "Choose a file or paste " + format + " here.",
-        )}
-        onChange={(e) => {
-          fail("")
-          update(e.target.value)
-        }}
-      />
+      {!binary && (
+        <textarea
+          name={name + "-text"}
+          aria-label={t("粘贴 " + format, "Paste " + format)}
+          required={f.required}
+          value={value}
+          readOnly={loading}
+          rows={xml ? 12 : 3}
+          spellCheck={false}
+          maxLength={f.maxLength}
+          placeholder={t(
+            "选择文件，或在此粘贴完整 " + format + "。",
+            "Choose a file or paste " + format + " here.",
+          )}
+          onChange={(e) => {
+            fail("")
+            const pasted = e.target.value
+            if (sheet && pasted.startsWith("xlsx:")) {
+              fail(t("请通过文件选择器读取工作簿。", "Use the file picker for workbooks."))
+              return
+            }
+            update(pasted)
+          }}
+        />
+      )}
     </div>
   )
 }
@@ -326,7 +355,7 @@ function Input({ f, current, path, name, update }: InputProps) {
         required={f.required}
       />
     )
-  if (f.kind === "csv" || f.kind === "xml")
+  if (f.kind === "csv" || f.kind === "xml" || f.kind === "sheet")
     return <TextFileInput {...{ f, current, path, name, update }} />
   if (f.kind === "instant") return <TimeInput {...common} title={title} update={update} />
   if (f.kind === "bool")
@@ -459,7 +488,7 @@ export function Fields({
           const input = <Input {...props} />
           const bool = f.kind === "bool"
           const wide =
-            ["instant", "ref", "area", "csv", "xml"].includes(f.kind) ||
+            ["instant", "ref", "area", "csv", "xml", "sheet"].includes(f.kind) ||
             (f.kind === "select" && f.options?.some(([, phrase]) => phrase[0].length > 24))
           const control = (
             <>
@@ -476,6 +505,7 @@ export function Fields({
             f.kind === "ref" ||
             f.kind === "instant" ||
             f.kind === "csv" ||
+            f.kind === "sheet" ||
             f.kind === "xml" ? (
             <div className="work-field full" key={f.name}>
               {control}
