@@ -66,3 +66,4 @@ meta.md       规约的规约
 | [transit.md](packages/transit.md) | 转关过境与担保核销 |
 | [ncts.md](packages/ncts.md) | 英国 NCTS 过境通信 |
 | [bonded.md](packages/bonded.md) | 保税仓与自贸区 |
+| [inventory.md](packages/inventory.md) | 多货主库存及流水 |

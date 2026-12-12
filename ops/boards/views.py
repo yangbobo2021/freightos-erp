@@ -35,12 +35,16 @@ from ..sea import bookings as ocean_bookings  # noqa: F401
 from ..supply import catalog, dispatch, planning, programs  # noqa: F401
 from ..tariff import cases as tariff_cases  # noqa: F401
 from ..transit import board as transit_movements  # noqa: F401
+from ..warehouse import openings as inventory_openings  # noqa: F401
+from ..warehouse import sites as storage_sites  # noqa: F401
+from ..warehouse import stock as stock_events  # noqa: F401
 from .base import BOARDS, resolve
 from .forms import pair
 from .related import Related
 
 MODULES = {
     "trade": "商务与运力|Contracts & capacity",
+    "stock": "仓库与库存|Warehouse & stock",
     "supply": "采购与订单|Orders & supply",
     "ocean": "海运运营|Ocean operations",
     "hubs": "联运枢纽|Transfer hubs",

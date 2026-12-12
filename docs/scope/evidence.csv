@@ -236,6 +236,10 @@ F062,ops/tests/test_advance.py::ReportsTest.test_regional_policies_and_access
 F062,ops/tests/test_tariff.py::TariffTests.test_official_response_formats_explicit_sources_and_failures
 F062,ops/tests/test_tariff.py::TariffTests.test_schedule_review_integrity_and_edition_order
 F063,ops/tests/test_hubs.py::TransferTests.test_consolidate_split_and_hold_one_bill
+F073,ops/tests/test_inventory.py::InventoryTests.test_large_conversion_review_and_exact_inventory
+F073,ops/tests/test_inventory.py::InventoryTests.test_serial_batch_expiry_temperature_quotas_and_plate_checks
+F073,ops/tests/test_inventory.py::InventoryTests.test_trace_owner_site_bin_rules_and_visibility
+F073,web/tests/inventory.spec.ts::post opening lots with an independent supervisor and follow the owner ledger
 F086,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 F094,ops/tests/test_supply.py::SupplyTests.test_channel_sale_and_incremental_factory_handovers
 F094,ops/tests/test_supply.py::SupplyTests.test_qualify_products_order_changes_and_two_responses
@@ -365,6 +369,7 @@ F229,ops/tests/test_bonded.py::BondReleaseTests.test_limit_by_released_import_in
 F229,ops/tests/test_bonded.py::BondTests.test_shortage_freezes_and_requires_approved_loss_and_independent_recount
 F229,ops/tests/test_bonded.py::BondTests.test_two_sided_transfer_temporary_return_and_target_limit
 F229,ops/tests/test_concurrency.py::ConcurrentOperations.test_bonded_shipments_compete_for_site_exposure
+F231,ops/tests/test_inventory.py::InventoryTests.test_replay_detects_drift_without_touching_business_records
 K001,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 K001,ops/tests/test_offices.py::OfficeTests.test_currency_lock_and_role_separation
 K002,ops/tests/test_air.py::AirTests.test_waybill_ranges_issue_void_and_access
