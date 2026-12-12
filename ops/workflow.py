@@ -51,6 +51,7 @@ class TaskSerializer(RecordSerializer):
             "completed_at",
             "resolution",
             "source",
+            "customer_draft",
         )
 
     def validate(self, attrs):

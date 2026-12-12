@@ -503,6 +503,12 @@ function readOnly(request: FormRequest, key: string) {
   if (initial?.shipment && key === "shipment" && request.stay) return true
   if (!edit) return false
   if (key === "shipment") return true
+  if (
+    kind === "consols" &&
+    (edit as Consol).shipment_count > 0 &&
+    ["cutoff", "etd", "eta"].includes(key)
+  )
+    return true
   if (kind !== "shipments") return false
   const job = edit as Shipment
   const stage = Object.keys(stages).indexOf(job.stage)
@@ -690,6 +696,14 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
                 </button>
               ))}
             </div>
+          )}
+          {kind === "consols" && edit && (edit as Consol).shipment_count > 0 && (
+            <Flag>
+              {t(
+                "此集运已关联单票，调整日期请使用「船期变更」。",
+                "Use Reschedule to review date changes on linked shipments.",
+              )}
+            </Flag>
           )}
           {kind === "quotes" && !!draft.rate && (
             <div className="linked-rate">

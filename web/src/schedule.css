@@ -1,0 +1,110 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+
+.schedule-lane,
+.schedule-diff > div,
+.schedule-diff > div > div {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.schedule-lane {
+  color: var(--muted);
+  font-size: 13px;
+}
+.schedule-lane strong {
+  color: var(--ink);
+  font-size: 15px;
+}
+.schedule-dates {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 14px;
+  background: #f6f9fa;
+  border-radius: 8px;
+}
+.schedule-dates strong,
+.schedule-dates small {
+  display: block;
+}
+.schedule-dates small,
+.schedule-diff small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.schedule-dates input,
+.schedule-dates strong {
+  margin-top: 6px;
+}
+.schedule-dates input {
+  max-width: 100%;
+}
+.schedule-diff,
+.schedule-impact {
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.schedule-diff > div,
+.schedule-impact details {
+  padding: 12px 14px;
+  line-height: 1.6;
+  font-size: 13px;
+}
+.schedule-diff > div {
+  background: #f8fbfb;
+  justify-content: space-between;
+}
+.schedule-diff > div + div,
+.schedule-impact details + details,
+.schedule-log details + details {
+  border-top: 1px solid var(--line);
+}
+.schedule-diff > div > div:first-child {
+  min-width: 142px;
+}
+.schedule-diff > div > span {
+  color: var(--teal);
+  font-weight: 650;
+}
+.schedule-diff > div > span.later {
+  color: #a65414;
+}
+.schedule-log summary,
+.schedule-manual summary,
+.schedule-impact summary {
+  cursor: pointer;
+  color: var(--dark);
+  font-weight: 550;
+  font-size: 13px;
+}
+.schedule-manual[open] summary,
+.schedule-impact[open] summary,
+.schedule-impact details[open] summary,
+.schedule-manual > p {
+  margin-bottom: 12px;
+}
+.schedule-log summary {
+  padding: 12px 0;
+}
+.schedule-impact summary span:last-child {
+  color: var(--muted);
+  margin-left: 10px;
+}
+.schedule-log details[open] {
+  padding-bottom: 14px;
+}
+@media (max-width: 550px) {
+  .schedule-dates {
+    grid-template-columns: 1fr;
+  }
+  .schedule-diff > div {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .schedule-impact summary span:last-child {
+    display: block;
+    margin: 4px 0 0;
+  }
+}

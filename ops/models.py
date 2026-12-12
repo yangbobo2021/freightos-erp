@@ -379,6 +379,7 @@ class Task(Numbered):
     completed_at = models.DateTimeField(null=True)
     resolution = models.CharField(max_length=300, blank=True)
     source = models.CharField(max_length=50, blank=True)
+    customer_draft = models.JSONField(default=dict, blank=True)
 
 
 class Document(Numbered):

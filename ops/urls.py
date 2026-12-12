@@ -9,6 +9,7 @@ from .finance import Charges
 from .imports import Imports, SheetPreview
 from .insights import Analytics, Decisions, History, Overview, Ports, Search
 from .ledger import Aging, Remittances
+from .schedule import Schedule, SchedulePreview
 from .transport import Consols, Containers, Shipments
 from .workflow import Rules, Tasks
 
@@ -27,6 +28,8 @@ router.register("documents", Documents)
 router.register("inbox", Inbound)
 router.register("audit", History)
 urlpatterns = router.urls + [
+    path("schedule/", Schedule.as_view()),
+    path("schedule/preview/", SchedulePreview.as_view()),
     path("imports/", Imports.as_view()),
     path("imports/preview/", SheetPreview.as_view()),
     path("aging/", Aging.as_view()),

@@ -7,6 +7,7 @@ import { day, labels, leads, sales, ops, desk, stages, timestamp } from "./label
 import { Heading, Lane, DetailList, ObjectDetails, Status, Flag, Load, Add } from "./ui"
 import { ActionForm, rateDraft, type Operation } from "./editor"
 import { Card, See, EditButton, RelatedCard, type PanelProps } from "./panels"
+import { MoveSailing, MessageDraft, ScheduleHistory } from "./schedule"
 import { JobView } from "./job"
 import { QuoteView, ChargeView } from "./trade"
 import { ReviewView } from "./documents"
@@ -152,6 +153,7 @@ function ConsolView({ row }: PanelProps<Consol>) {
         actions={
           <>
             <EditButton kind="consols" row={row} />
+            {row.shipment_count > 0 && ops.includes(role) && <MoveSailing row={row} />}
             {desk.includes(role) && (
               <button
                 className="btn primary"
@@ -187,6 +189,7 @@ function ConsolView({ row }: PanelProps<Consol>) {
             ]}
           />
         </Card>
+        <ScheduleHistory id={row.id} />
         <RelatedCard
           kind="shipments"
           filters={{ consol: row.id }}
@@ -312,55 +315,62 @@ function WorkView({ row, run }: PanelProps<Task | Rule>) {
           </>
         }
       />
-      <Card title={t(...labels[kind])}>
-        {task ? (
-          <DetailList
-            items={[
-              [t("负责人", "Assignee"), owner],
-              [t("到期日", "Due date"), row.due_on],
-              [
-                t("优先级", "Priority"),
-                row.priority === "high" ? t("紧急", "High") : t("普通", "Normal"),
-              ],
-              [
-                t("关联单票", "Shipment"),
-                <See id={row.shipment} kind="shipments" tab="tasks">
-                  {row.shipment_number}
-                </See>,
-              ],
-              [
-                t("来源", "Source"),
-                automatic ? (
-                  <See id={Number(row.source.split("-")[1])} kind="rules" />
-                ) : row.source.startsWith("issue-") ? (
-                  t("单票跟进建议", "Suggested follow-up")
-                ) : (
-                  t("手动", "Manual")
-                ),
-              ],
-              [t("备注", "Notes"), row.notes],
-              [t("完成时间", "Completed"), row.completed_at && timestamp(row.completed_at)],
-              [t("处理结果", "Resolution"), row.resolution],
-            ]}
-          />
-        ) : (
-          <div className="stack">
+      <div className="stack">
+        {task && <MessageDraft task={row} />}
+        <Card title={t(...labels[kind])}>
+          {task ? (
             <DetailList
               items={[
-                [t("触发节点", "Milestone"), t(...stages[row.stage])],
-                [t("负责人", "Assignee"), owner || t("单票负责人", "Shipment owner")],
-                [t("偏移天数", "Offset (days)"), row.offset_days],
+                [t("负责人", "Assignee"), owner],
+                [t("到期日", "Due date"), row.due_on],
+                [
+                  t("优先级", "Priority"),
+                  row.priority === "high" ? t("紧急", "High") : t("普通", "Normal"),
+                ],
+                [
+                  t("关联单票", "Shipment"),
+                  <See id={row.shipment} kind="shipments" tab="tasks">
+                    {row.shipment_number}
+                  </See>,
+                ],
+                [
+                  t("来源", "Source"),
+                  automatic ? (
+                    <See id={Number(row.source.split("-")[1])} kind="rules" />
+                  ) : row.source.startsWith("sailing-") ? (
+                    <See kind="consols" id={Number(row.source.split("-")[1])}>
+                      {t("船期变更", "Schedule change")}
+                    </See>
+                  ) : row.source.startsWith("issue-") ? (
+                    t("单票跟进建议", "Suggested follow-up")
+                  ) : (
+                    t("手动", "Manual")
+                  ),
+                ],
+                [t("备注", "Notes"), row.notes],
+                [t("完成时间", "Completed"), row.completed_at && timestamp(row.completed_at)],
+                [t("处理结果", "Resolution"), row.resolution],
               ]}
             />
-            <Flag>
-              {t(
-                "规则启用后，新进入该节点的业务会自动创建待办。偏移量以实际节点日期为准。",
-                "When enabled, new milestone entries create tasks based on the recorded event date.",
-              )}
-            </Flag>
-          </div>
-        )}
-      </Card>
+          ) : (
+            <div className="stack">
+              <DetailList
+                items={[
+                  [t("触发节点", "Milestone"), t(...stages[row.stage])],
+                  [t("负责人", "Assignee"), owner || t("单票负责人", "Shipment owner")],
+                  [t("偏移天数", "Offset (days)"), row.offset_days],
+                ]}
+              />
+              <Flag>
+                {t(
+                  "规则启用后，新进入该节点的业务会自动创建待办。偏移量以实际节点日期为准。",
+                  "When enabled, new milestone entries create tasks based on the recorded event date.",
+                )}
+              </Flag>
+            </div>
+          )}
+        </Card>
+      </div>
     </>
   )
 }

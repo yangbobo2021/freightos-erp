@@ -38,6 +38,22 @@ class ConsolSerializer(RecordSerializer):
                 for k in ("origin", "destination")
             ):
                 raise ValidationError("已有业务关联，无法修改航线。")
+            if jobs.exists() and any(
+                k in attrs and attrs[k] != getattr(self.instance, k)
+                for k in ("etd", "eta", "cutoff")
+            ):
+                raise ValidationError("请使用船期变更，先核对受影响的单票。")
+            if (
+                any(
+                    k in attrs and attrs[k] != getattr(self.instance, k)
+                    for k in ("vessel", "voyage")
+                )
+                and jobs.filter(
+                    tasks__completed_at=None,
+                    tasks__source__startswith=f"sailing-{self.instance.pk}-",
+                ).exists()
+            ):
+                raise ValidationError("请先处理未完成的改期通知，再调整船名或航次。")
             if jobs.filter(stage__in=STEPS[4:]).exists() and not self.value(attrs, "mbl"):
                 raise ValidationError("已开船的集运需要保留主单号。")
         return attrs
@@ -121,6 +137,11 @@ class ShipmentSerializer(RecordSerializer):
         if previous:
             ensure_open(previous)
             fixed = set()
+            if (
+                previous.stage == Stage.DRAFT
+                and previous.tasks.filter(source__startswith="sailing-", completed_at=None).exists()
+            ):
+                fixed.update(("consol", "customer", "origin", "destination"))
             if previous.quote_id or previous.stage != Stage.DRAFT:
                 fixed.update(("customer", "origin", "destination", "equipment", "quantity"))
             if previous.stage != Stage.DRAFT:

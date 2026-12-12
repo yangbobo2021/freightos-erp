@@ -629,3 +629,41 @@ test("compare rate alternatives from a Chinese question and prepare a quote with
   await expect(p.locator("dialog[open]")).toHaveCount(0)
   await expect(p.locator("h1")).toContainText("运营总览")
 })
+
+test("preview a carrier revision, confirm, then supersede the pending update and review the latest draft", async ({
+  page: p,
+}) => {
+  await login(p)
+  await switchTo(p, training)
+  await p.goto("/consols?q=PFML705600")
+  await p.locator('a[href^="/consols/"]').first().click()
+  for (const delta of [42, 49]) {
+    await button(p, "船期变更").click()
+    await fill(dialog(p), {
+      notice: "MBL: PFML705600\nRevised ETA: " + day(delta) + "\nINTERNAL REMARK",
+    })
+    await button(p, "预览影响").click()
+    await expect(dialog(p).locator(".schedule-diff")).toContainText(day(delta))
+    await expect(dialog(p).locator(".schedule-impact details")).toHaveCount(1)
+    if (delta === 42) {
+      await button(p, "返回核对").click()
+      await expect(field(p, "notice")).toHaveValue(/INTERNAL/)
+      await button(p, "预览影响").click()
+    } else {
+      await expect(dialog(p)).toContainText("未完成通知任务将标记为已替代")
+    }
+    await button(p, "确认改期并创建任务").click()
+    await expect(p.locator(".schedule-log details").first()).toContainText(day(delta))
+    await expect(p.locator("dialog[open]")).toHaveCount(0)
+  }
+  await p.locator(".schedule-log details").first().locator("a").first().click()
+  await expect(p.locator("h1")).toContainText("确认船期调整")
+  await button(p, "English").click()
+  await expect(p.locator(".raw-text").first()).toContainText("Schedule update")
+  await expect(p.locator(".raw-text").first()).toContainText(day(49))
+  await expect(p.locator(".raw-text").first()).not.toContainText("INTERNAL")
+  await button(p, "完成任务").click()
+  await fill(dialog(p), { resolution: "已电话告知客户并登记结果" })
+  await save(p, "确认")
+  await expect(p.locator("h1 .badge")).toContainText("已完成")
+})
