@@ -20,3 +20,7 @@ coverage/
 test-results/
 playwright-report/
 *.tsbuildinfo
+
+.acceptance/
+.acceptance-local/
+*.local.json
