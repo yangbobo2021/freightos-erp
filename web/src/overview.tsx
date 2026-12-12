@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { commercial } from "./labels"
+import { commercial, sales } from "./labels"
 import { lazy, Suspense, useState, useEffect } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import {
@@ -101,6 +101,69 @@ function Metric({
   )
 }
 
+function FirstShipment() {
+  const { overview, workspace, open } = useApp(),
+    { t } = useLang()
+  const ready = overview?.first_job
+  if (!ready || !desk.includes(workspace.role)) return null
+  const items = [
+    {
+      kind: "customers" as const,
+      text: t("建立客户档案", "Add a customer"),
+      summary: t("维护联系人和账期", "Contacts and payment terms"),
+    },
+    {
+      kind: "inbox" as const,
+      text: t("导入客户委托", "Import an enquiry"),
+      summary: t("粘贴原文或上传 EML", "Paste a message or upload EML"),
+    },
+    ...(sales.includes(workspace.role)
+      ? [
+          {
+            kind: "quotes" as const,
+            text: t("准备第一份报价", "Prepare a quote"),
+            summary: t("使用已复核委托或手工询价", "Use reviewed data or start fresh"),
+          },
+        ]
+      : []),
+  ]
+  return (
+    <section className="card first-job">
+      <div className="section-header">
+        <h2>{t("开始第一票业务", "Your first shipment")}</h2>
+        <small>
+          {items.filter((item) => ready[item.kind]).length} / {items.length}
+        </small>
+      </div>
+      <div className="starter-actions">
+        {items.map((item, i) => {
+          const done = ready[item.kind]
+          const body = (
+            <>
+              <b>{done ? <CircleCheck size={18} /> : i + 1}</b>
+              <div>
+                <strong>{item.text}</strong>
+                <small>{item.summary}</small>
+              </div>
+              <ChevronRight size={16} />
+            </>
+          )
+          const target = item.kind === "quotes" && ready.inbox && !done ? "inbox" : item.kind
+          return done || target !== item.kind ? (
+            <Link key={item.kind} to={"/" + target}>
+              {body}
+            </Link>
+          ) : (
+            <button key={item.kind} onClick={() => open({ kind: item.kind })}>
+              {body}
+            </button>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
 export function Dashboard() {
   const { overview: data, open, ask, workspace, refresh, ports } = useApp(),
     { lang, t } = useLang()
@@ -144,6 +207,7 @@ export function Dashboard() {
         }
       />
       <div className="stack dashboard">
+        <FirstShipment />
         <div className="metrics">
           <Metric
             title={t("活跃单票", "Open shipments")}

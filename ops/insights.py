@@ -203,6 +203,14 @@ def overview(workspace, commercial):
     tasks = Task.objects.filter(workspace=workspace, completed_at=None)
     issues = alerts(workspace, today, commercial)
     return {
+        "first_job": None
+        if workspace.training or shipments.exists()
+        else {
+            "customers": Customer.objects.filter(workspace=workspace, active=True).exists(),
+            "inbox": Enquiry.objects.filter(workspace=workspace).exclude(state="archived").exists(),
+            "quotes": commercial
+            and Quote.objects.filter(workspace=workspace).exclude(state="void").exists(),
+        },
         "date": today,
         "active": current.count(),
         "sea": sea.count(),

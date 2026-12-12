@@ -83,6 +83,8 @@ test("initialize once, inspect training routes, trace discrepancies and switch l
   await p.keyboard.press("Escape")
   await switchTo(p, company)
   await expect(p.locator(".metric").first().locator("strong")).toHaveText("0")
+  await expect(p.locator(".first-job")).toContainText("开始第一票业务")
+  await expect(p.locator(".first-job")).toContainText("0 / 3")
   await p.reload()
   await expect(p.locator(".workspace-button")).toHaveText(company)
   await expect(p.locator(".account")).toHaveCount(0)
@@ -178,6 +180,7 @@ test("record a booking, load a box, review source files, advance events and gate
   page: p,
 }) => {
   await login(p)
+  await expect(p.locator(".first-job")).toHaveCount(0)
   await jobFromHome(p)
   await button(p, "确认订舱").click()
   await fill(dialog(p), { evidence: "Missing booking" })

@@ -55,6 +55,7 @@ export type Balance = {
 }
 export type Totals = Record<string, Balance>
 export type Overview = {
+  first_job: { customers: boolean; inbox: boolean; quotes: boolean } | null
   date: string
   active: number
   sea: number
