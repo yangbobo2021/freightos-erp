@@ -244,7 +244,7 @@ function fieldList(kind: Kind, t: T, owners: [string, string][], draft: Draft): 
         { key: "item", required: true },
         { key: "party", required: true, full: true },
         ccy,
-        { key: "amount", required: true, type: "money", min: 0.01 },
+        { key: "amount", required: true, type: "money", min: 0.001 },
       ]
     case "inbox":
       return [
@@ -498,7 +498,7 @@ function Control(props: Props) {
           type={number ? "number" : f.type || "text"}
           min={number ? (f.min ?? 0) : undefined}
           max={f.max}
-          step={f.type === "money" ? 0.01 : f.type === "decimal" ? 0.001 : undefined}
+          step={f.type === "money" ? 0.001 : f.type === "decimal" ? 0.001 : undefined}
           onChange={(e) => update(e.target.value)}
         />
       )}
@@ -682,7 +682,7 @@ function MatchingRates({ draft, set }: { draft: Draft; set: (d: Draft) => void }
             )}
           </span>
           <strong>
-            {r.currency} {money(r.buy)} <ArrowRight size={13} /> {money(r.sell)}
+            {r.currency} {money(r.buy, r.currency)} <ArrowRight size={13} /> {money(r.sell, r.currency)}
           </strong>
         </button>
       ))}
@@ -1030,7 +1030,7 @@ export function ActionForm({ action, close }: { action: Operation; close: () => 
                   defaultValue={input.initial}
                   min={input.min}
                   max={input.max}
-                  step={input.type === "number" ? 0.01 : undefined}
+                  step={input.type === "number" ? 0.001 : undefined}
                 />
               )}
               {input.hint && <small>{input.hint}</small>}

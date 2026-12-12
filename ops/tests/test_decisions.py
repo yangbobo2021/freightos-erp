@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 from datetime import timedelta
+from decimal import Decimal
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -309,7 +310,8 @@ class DecisionsTests(BusinessCase):
         from ops.models import Charge
 
         charge = Charge.objects.get(shipment_id=job["id"], direction="AP")
-        self.assertEqual(str(charge.amount), "480.00")
+        self.assertEqual(charge.amount, Decimal("480.00"))
+        self.assertEqual(self.call("get", f"charges/{charge.pk}")["amount"], "480.00")
         self.assertEqual(self.call("get", url)["breaks"], rate["breaks"])
 
     def test_higher_break_not_authorized_and_minimum_not_duplicated(self):

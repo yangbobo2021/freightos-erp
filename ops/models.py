@@ -196,16 +196,16 @@ class Pricing(Lane):
     )
     breaks = models.JSONField(default=list, blank=True)
     minimum_buy = models.DecimalField(
-        max_digits=12, decimal_places=2, default=0, validators=[MinValueValidator(0)]
+        max_digits=13, decimal_places=3, default=0, validators=[MinValueValidator(0)]
     )
     minimum_sell = models.DecimalField(
-        max_digits=12, decimal_places=2, default=0, validators=[MinValueValidator(0)]
+        max_digits=13, decimal_places=3, default=0, validators=[MinValueValidator(0)]
     )
     equipment = models.CharField(max_length=8, choices=EQUIPMENT)
     carrier = models.CharField(max_length=100)
     currency = models.CharField(max_length=3, choices=currencies)
-    buy = models.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(0)])
-    sell = models.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(0)])
+    buy = models.DecimalField(max_digits=13, decimal_places=3, validators=[MinValueValidator(0)])
+    sell = models.DecimalField(max_digits=13, decimal_places=3, validators=[MinValueValidator(0)])
     valid_until = models.DateField()
     notes = models.TextField(max_length=3000, blank=True)
 
@@ -222,6 +222,7 @@ class Rate(Pricing):
 
 
 class Quote(Pricing):
+    precisions = models.JSONField(default=dict, blank=True)
     contract_snapshot = models.JSONField(default=dict, blank=True)
     weight = models.DecimalField(
         max_digits=13, decimal_places=3, null=True, blank=True, validators=[MinValueValidator(0)]
@@ -366,7 +367,7 @@ class Charge(Numbered):
     party = models.CharField(max_length=160)
     currency = models.CharField(max_length=3, choices=currencies)
     amount = models.DecimalField(
-        max_digits=16, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))]
+        max_digits=17, decimal_places=3, validators=[MinValueValidator(Decimal("0.001"))]
     )
     state = models.CharField(max_length=12, default="estimated")
     invoice = models.CharField(max_length=100, blank=True)
@@ -385,7 +386,7 @@ class Remittance(Numbered):
     direction = models.CharField(max_length=2, choices=[("AR", "应收"), ("AP", "应付")])
     currency = models.CharField(max_length=3, choices=currencies)
     paid_on = models.DateField()
-    amount = models.DecimalField(max_digits=18, decimal_places=2)
+    amount = models.DecimalField(max_digits=19, decimal_places=3)
     reference = models.CharField(max_length=100)
     actor = models.ForeignKey(Membership, on_delete=models.PROTECT)
 
@@ -408,7 +409,7 @@ class Payment(Record):
     )
 
     charge = models.ForeignKey(Charge, on_delete=models.PROTECT, related_name="payments")
-    amount = models.DecimalField(max_digits=16, decimal_places=2)
+    amount = models.DecimalField(max_digits=17, decimal_places=3)
     reference = models.CharField(max_length=100)
     paid_on = models.DateField()
     reversed_reason = models.CharField(max_length=300, blank=True)

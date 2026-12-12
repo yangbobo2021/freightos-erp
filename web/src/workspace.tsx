@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { lazy, Suspense } from "react"
-import { commercial, auditors, staff, setOfficeZone } from "./labels"
+import { commercial, auditors, staff, setOfficeZone, setCurrencyPlaces } from "./labels"
 import { startTransition, useState, useCallback, useEffect } from "react"
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom"
 import {
@@ -191,6 +191,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
   const notice = useCallback((text: string, error = false) => setToast({ text, error }), [])
   setOfficeZone(workspace.time_zone)
   const geography = useResource<import("./types").Geography>(api, "geography")
+  setCurrencyPlaces(geography.data?.currencies)
   const ports = useResource<Ports>(api, "ports", revision)
   const members = useResource<Member[]>(api, "team", revision)
   const info = useResource<Overview>(api, "overview", revision)

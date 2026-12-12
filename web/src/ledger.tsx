@@ -6,7 +6,8 @@ import { queryString, useApp, useDebounced, useLang, useQuery } from "./api"
 import { money, finance, day } from "./labels"
 import { Brand, Empty, Heading, Load, Pager, DetailList, FormFooter, Modal, Flag, useSubmit } from "./ui"
 import { Card, See } from "./panels"
-import { cents, amount } from "./prices"
+import { precision } from "./labels"
+import { milli, amount } from "./prices"
 import type { Page, Payment } from "./types"
 import "./ledger.css"
 
@@ -76,7 +77,7 @@ function SidePicker({ value, onChange }: { value: Side; onChange: (s: Side) => v
   )
 }
 
-function Amounts({ row }: { row: Summary }) {
+function Amounts({ row, code }: { row: Summary; code: string }) {
   return (
     <>
       {buckets.map((k) => (
@@ -87,7 +88,7 @@ function Amounts({ row }: { row: Summary }) {
             (k === "balance" ? "strong" : k !== "current" && Number(row[k]) > 0 ? "negative" : "")
           }
         >
-          {money(row[k])}
+          {money(row[k], code)}
         </td>
       ))}
     </>
@@ -137,7 +138,7 @@ function Groups({
                   {t("合计", "Total")} · {row.count} {t("笔", "items")}
                 </td>
                 <td>{code}</td>
-                <Amounts row={row} />
+                <Amounts row={row} code={code} />
                 <td />
               </tr>
             ))}
@@ -149,7 +150,7 @@ function Groups({
                   </Link>
                 </td>
                 <td>{r.currency}</td>
-                <Amounts row={r} />
+                <Amounts row={r} code={r.currency} />
                 <td>
                   <Link className="plain link" to={detail(r)}>
                     {t("对账", "Review")}
@@ -175,10 +176,13 @@ function Allocate({ lines, data, close }: { lines: Line[]; data: Sheet; close: (
   const [values, set] = useState<Record<number, string>>(() =>
     Object.fromEntries(lines.map((r) => [r.id, r.balance])),
   )
-  const sum = amount(lines.reduce((a, r) => a + cents(values[r.id]), 0n))
+  const sum = amount(
+    lines.reduce((a, r) => a + milli(values[r.id]), 0n),
+    precision(data.currency),
+  )
   const [actual, change] = useState(sum)
   const submit = useSubmit(async (form, key) => {
-    if (cents(actual) !== cents(sum))
+    if (milli(actual) !== milli(sum))
       throw Error(t("实收付金额与分摊合计不符。", "Match the amount to the allocations."))
     const result = await api<Entry>("remittances", {
       key,
@@ -218,15 +222,15 @@ function Allocate({ lines, data, close }: { lines: Line[]; data: Sheet; close: (
                 <span>
                   {r.invoice} · {r.item}
                   <small>
-                    {r.number} · {t("未结", "Open")} {money(r.balance)}
+                    {r.number} · {t("未结", "Open")} {money(r.balance, data.currency)}
                   </small>
                 </span>
                 <input
                   required
                   aria-label={r.number}
                   type="number"
-                  step=".01"
-                  min=".01"
+                  step={10 ** -precision(data.currency)}
+                  min={10 ** -precision(data.currency)}
                   max={r.balance}
                   value={values[r.id]}
                   onChange={(e) => set({ ...values, [r.id]: e.target.value })}
@@ -241,16 +245,16 @@ function Allocate({ lines, data, close }: { lines: Line[]; data: Sheet; close: (
                 name="amount"
                 required
                 type="number"
-                step=".01"
-                min=".01"
+                step={10 ** -precision(data.currency)}
+                min={10 ** -precision(data.currency)}
                 value={actual}
                 onChange={(e) => change(e.target.value)}
               />
             </label>
             <div>
               <small>{t("本次分摊合计", "Allocated")}</small>
-              <h2 className={cents(sum) === cents(actual) ? "accent" : "negative"}>
-                {data.currency} {money(sum)}
+              <h2 className={milli(sum) === milli(actual) ? "accent" : "negative"}>
+                {data.currency} {money(sum, data.currency)}
               </h2>
             </div>
           </div>
@@ -367,9 +371,9 @@ function Statement({ data }: { data: Sheet }) {
                   </td>
                   <td>{line.item}</td>
                   <td className={line.days > 0 ? "negative" : ""}>{line.due_on}</td>
-                  <td className="numeric">{money(line.amount)}</td>
-                  <td className="numeric">{money(line.paid)}</td>
-                  <td className="numeric strong">{money(line.balance)}</td>
+                  <td className="numeric">{money(line.amount, data.currency)}</td>
+                  <td className="numeric">{money(line.paid, data.currency)}</td>
+                  <td className="numeric strong">{money(line.balance, data.currency)}</td>
                 </tr>
               ))}
             </tbody>
@@ -385,7 +389,7 @@ function Statement({ data }: { data: Sheet }) {
               : ""}
           </small>
           <h2>
-            {t("未结合计", "Outstanding")} · {data.currency} {money(total.balance)}
+            {t("未结合计", "Outstanding")} · {data.currency} {money(total.balance, data.currency)}
           </h2>
         </div>
       </section>
@@ -530,10 +534,10 @@ export function Remittances() {
                         <td>{r.party}</td>
                         <td>{r.paid_on}</td>
                         <td>
-                          {r.currency} {money(r.amount)}
+                          {r.currency} {money(r.amount, r.currency)}
                         </td>
                         <td>
-                          {r.currency} {money(r.effective)}
+                          {r.currency} {money(r.effective, r.currency)}
                         </td>
                         <td>{r.actor_name}</td>
                       </tr>
@@ -572,8 +576,11 @@ export function RemittanceView() {
             items={[
               [t("流水参考号", "Reference"), data.reference],
               [t("登记人", "User"), data.actor_name],
-              [t("原始金额", "Original"), data.currency + " " + money(data.amount)],
-              [t("当前有效金额", "Effective"), data.currency + " " + money(data.effective)],
+              [t("原始金额", "Original"), data.currency + " " + money(data.amount, data.currency)],
+              [
+                t("当前有效金额", "Effective"),
+                data.currency + " " + money(data.effective, data.currency),
+              ],
             ]}
           />
         </Card>
@@ -599,7 +606,13 @@ export function RemittanceView() {
                     </td>
                     <td>{r.invoice}</td>
                     <td>{r.item}</td>
-                    <td>{r.reversed_reason ? <s>{money(r.amount)}</s> : money(r.amount)}</td>
+                    <td>
+                      {r.reversed_reason ? (
+                        <s>{money(r.amount, data.currency)}</s>
+                      ) : (
+                        money(r.amount, data.currency)
+                      )}
+                    </td>
                     <td title={r.reversed_reason}>{r.reversed_reason || "—"}</td>
                   </tr>
                 ))}

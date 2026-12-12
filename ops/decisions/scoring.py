@@ -216,7 +216,7 @@ def rank(options, strategy):
             lowest = min(Decimal(r["buy"]) for r in eligible)
             quickest = min(r["days"] for r in eligible)
             for r in eligible:
-                r["extra_cost"] = format(Decimal(r["buy"]) - lowest, ".2f")
+                r["extra_cost"] = str(Decimal(r["buy"]) - lowest)
                 r["extra_days"] = r["days"] - quickest
             if strategy == "balanced":
                 # Recommend the frontier point nearest to the normalized ideal on both axes.

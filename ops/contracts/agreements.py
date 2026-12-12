@@ -134,8 +134,8 @@ def rate_details(v):
     return rows
 
 
-def price(key, title, minimum="0.01", **kw):
-    return number(key, title, minimum, "9999999999.99", 2, **kw)
+def price(key, title, minimum="0.001", **kw):
+    return number(key, title, minimum, "9999999999.999", 3, **kw)
 
 
 @register

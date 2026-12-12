@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { milli, amount } from "./prices"
 import { PlanningBox } from "./studio"
 import { commercial, sales } from "./labels"
 import { lazy, Suspense, useState, useEffect } from "react"
@@ -498,7 +499,7 @@ export function BalanceTable({ totals }: { totals: Totals }) {
                     "numeric " + (i === 2 ? "strong " + (Number(n) < 0 ? "negative" : "accent") : "")
                   }
                 >
-                  {money(n)}
+                  {money(n, code)}
                 </td>
               ))}
             </tr>
@@ -636,7 +637,7 @@ export function Analytics() {
                     .filter((c) => c.currency === currency)
                     .sort((a, b) => Number(b.ar) - Number(b.ap) - Number(a.ar) + Number(a.ap))
                     .map((c) => {
-                      const diff = Math.round(Number(c.ar) * 100) - Math.round(Number(c.ap) * 100)
+                      const diff = milli(c.ar) - milli(c.ap)
                       return (
                         <tr key={c.shipment__customer_id + c.shipment__customer_name}>
                           <td>
@@ -644,10 +645,14 @@ export function Analytics() {
                               {c.shipment__customer_name}
                             </Link>
                           </td>
-                          <td>{money(c.ar)}</td>
-                          <td>{money(c.ap)}</td>
-                          <td className={diff < 0 ? "negative" : "accent"}>{money(diff / 100)}</td>
-                          <td>{Number(c.ar) ? (diff / Number(c.ar)).toFixed(1) + "%" : "—"}</td>
+                          <td>{money(c.ar, c.currency)}</td>
+                          <td>{money(c.ap, c.currency)}</td>
+                          <td className={diff < 0 ? "negative" : "accent"}>
+                            {money(amount(diff), c.currency)}
+                          </td>
+                          <td>
+                            {Number(c.ar) ? (Number(diff) / (Number(c.ar) * 10)).toFixed(1) + "%" : "—"}
+                          </td>
                         </tr>
                       )
                     })}

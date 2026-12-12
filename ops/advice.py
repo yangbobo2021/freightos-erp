@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from .extraction import MAIL_KEYS, extract
 from .models import CURRENCIES, EQUIPMENT, Rate
+from .money import cash, unit_text
 
 RATE_INTENT = re.compile(
     r"运价|比价|快船|低价|便宜|询价|运费|最快|报价方案|\b(?:rates?|freight costs?|fastest|cheapest|compare prices?)\b",
@@ -88,13 +89,15 @@ def compare(workspace, question, en):
                     "transit_days": chosen.transit_days,
                     "valid_until": chosen.valid_until.isoformat(),
                     "currency": currency,
-                    "buy": str(chosen.buy),
-                    "sell": str(chosen.sell),
+                    "buy": unit_text(chosen.buy),
+                    "sell": unit_text(chosen.sell),
                     "quantity": units,
                     "known_quantity": bool(qty),
-                    "buy_total": str(chosen.buy * units),
-                    "sell_total": str(chosen.sell * units),
-                    "savings": str((fast.buy - cheap.buy) * units),
+                    "buy_total": str(cash(chosen.buy * units, currency)),
+                    "sell_total": str(cash(chosen.sell * units, currency)),
+                    "savings": str(
+                        cash(fast.buy * units, currency) - cash(cheap.buy * units, currency)
+                    ),
                     "days_saved": cheap.transit_days - fast.transit_days,
                     "cheapest": chosen.buy == cheap.buy,
                     "fastest": chosen.transit_days == fast.transit_days,

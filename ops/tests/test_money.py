@@ -1,0 +1,125 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+from datetime import timedelta
+from decimal import Decimal
+
+from django.utils import timezone
+from rest_framework.exceptions import ValidationError
+
+from ops.models import Charge, Quote
+from ops.money import distribute, formatted
+from ops.pricing import breakdown
+
+from .base import BusinessCase
+
+
+class MoneyTests(BusinessCase):
+    def setUp(self):
+        super().setUp()
+        self.customer = self.create("customers", dict(name="International"))
+        self.day = timezone.localdate()
+        self.route = dict(
+            customer=self.customer["id"],
+            origin="CNPVG",
+            destination="JPNRT",
+            equipment="LOOSE",
+            quantity=1,
+            mode="air",
+        )
+
+    def test_currency_scale_quote_surcharges_weight_breaks_and_history(self):
+        data = dict(
+            self.route,
+            carrier="Line",
+            valid_until=str(self.day + timedelta(days=30)),
+            basis="kg",
+            weight=3,
+            increment="0.5",
+            buy="1.345",
+            sell="2.500",
+            currency="JPY",
+            breaks=[dict(threshold=2, buy="1.345", sell="2.5")],
+            surcharges=[
+                dict(
+                    item="Handling",
+                    currency="KWD",
+                    party="Local",
+                    basis="job",
+                    buy="1.555",
+                    sell="2.001",
+                ),
+                dict(item="Extra", currency="USD", basis="freight", buy=0, sell="1.115"),
+            ],
+        )
+        q = self.create("quotes", data)
+        self.assertEqual(q["precisions"], dict(JPY=0, KWD=3, USD=2))
+        self.assertEqual(q["totals"]["JPY"], dict(buy="4", sell="8", margin="4"))
+        self.assertEqual(q["totals"]["KWD"], dict(buy="1.555", sell="2.001", margin="0.446"))
+        self.assertEqual(q["totals"]["USD"]["sell"], "3.35")
+        old = Quote.objects.get(pk=q["id"])
+        old.precisions = {"*": 2}
+        self.assertEqual(breakdown(old)[0]["sell"], "7.50")
+        url = f"quotes/{q['id']}"
+        self.call("post", url + "/review", dict(decision="approved"), version=1)
+        j = self.create(url + "/accept", dict(evidence="Customer signed"), version=2)
+        self.assertEqual(self.call("get", f"shipments/{j['id']}")["totals"]["KWD"]["ar"], "2.001")
+        self.assertEqual(Charge.objects.get(currency="JPY", direction="AR").amount, 8)
+
+    def test_three_place_billing_partial_payment_aging_and_reversal(self):
+        job = self.create("shipments", self.route)
+        d = dict(
+            shipment=job["id"],
+            currency="KWD",
+            item="Storage",
+            direction="AR",
+            party="Store",
+            amount="2.001",
+        )
+        self.call("post", "charges", dict(d, currency="USD"), 400)
+        self.call("post", "charges", dict(d, currency="JPY", amount="1.1"), 400)
+        ch = self.create("charges", d)
+        path = f"charges/{ch['id']}"
+        self.call("post", path + "/invoice", dict(invoice="K-1", due_on=str(self.day)), version=1)
+        applied = self.call(
+            "post",
+            path + "/pay",
+            dict(paid_on=str(self.day), reference="Paid", amount="0.001"),
+            version=2,
+        )
+        self.assertEqual(applied["paid"], "0.001")
+        self.assertEqual(applied["outstanding"], "2.000")
+        statement = self.call("get", "aging", dict(party="Store", currency="KWD", direction="AR"))
+        self.assertEqual(statement["totals"]["KWD"]["balance"], "2.000")
+        self.assertEqual(statement["lines"][0]["paid"], "0.001")
+        settlement = self.create(
+            "remittances",
+            dict(
+                paid_on=str(self.day),
+                reference="Receipt",
+                amount="2",
+                items=[dict(charge=ch["id"], amount="2", version=3)],
+            ),
+        )
+        self.assertEqual(settlement["amount"], "2.000")
+        self.assertEqual(settlement["effective"], "2.000")
+        self.assertEqual(self.call("get", path)["state"], "paid")
+        self.call(
+            "post",
+            path + "/reverse",
+            dict(payment=applied["payments"][0]["id"], reason="Returned"),
+            version=4,
+        )
+        self.assertEqual(self.call("get", path)["outstanding"], "0.001")
+
+    def test_rounding_remainders_positive_negative_and_zero_basis(self):
+        self.assertEqual(distribute(100, [1, 1, 1], "JPY"), [34, 33, 33])
+        self.assertEqual(distribute("-0.001", [0, 3, 2], "KWD"), [0, Decimal("-0.001"), 0])
+        self.assertEqual(distribute("0.03", [1, 3, 2], "USD"), [Decimal("0.01")] * 3)
+        for code in ("USD", "KWD", "JPY"):
+            for value in ("0", "13", "-27", "100000000000.0"):
+                self.assertEqual(
+                    sum(distribute(value, [4, 3, 0, Decimal("1.2"), 6], code)), Decimal(value)
+                )
+        for value, weights in [("0.5", [2, 1]), (13, [-1, 2]), (24, [0, 0])]:
+            with self.assertRaises(ValidationError):
+                distribute(value, weights, "JPY")
+        self.assertEqual(formatted("10.01", "JPY"), "10.01")

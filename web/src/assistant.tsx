@@ -72,13 +72,13 @@ function RateOption({ row, close }: { row: RateOffer; close: () => void }) {
         <div>
           {t("总买价", "Total buy")}
           <b>
-            {row.currency} {money(row.buy_total)}
+            {row.currency} {money(row.buy_total, row.currency)}
           </b>
         </div>
         <div>
           {t("总卖价", "Total sell")}
           <b>
-            {row.currency} {money(row.sell_total)}
+            {row.currency} {money(row.sell_total, row.currency)}
           </b>
         </div>
       </div>
@@ -88,7 +88,7 @@ function RateOption({ row, close }: { row: RateOffer; close: () => void }) {
             "比最低买价快 " + row.days_saved + " 天，成本增加 ",
             row.days_saved + " days faster than the lowest cost option. Additional cost ",
           )}
-          {row.currency} {money(row.savings)}
+          {row.currency} {money(row.savings, row.currency)}
         </p>
       )}
       <div className="section-header">

@@ -1,11 +1,12 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Canonical price calculation used for approval, display, and conversion."""
 
-from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal, localcontext
+from decimal import ROUND_CEILING, Decimal, localcontext
 
 from rest_framework import serializers
 
 from .models import CURRENCIES
+from .money import digits, require_amount, rounded, unit_text
 from .movement import LABELS, Basis
 
 
@@ -14,30 +15,37 @@ class Surcharge(serializers.Serializer):
     party = serializers.CharField(max_length=160, allow_blank=True, default="")
     basis = serializers.ChoiceField(choices=("unit", "job", "freight"))
     currency = serializers.ChoiceField(choices=CURRENCIES)
-    buy = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0"))
-    sell = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0"))
+    buy = serializers.DecimalField(max_digits=13, decimal_places=3, min_value=Decimal("0"))
+    sell = serializers.DecimalField(max_digits=13, decimal_places=3, min_value=Decimal("0"))
 
     def validate(self, attrs):
         if not attrs["buy"] and not attrs["sell"]:
             raise serializers.ValidationError("收付至少一方需大于零。")
         if attrs["buy"] and not attrs.get("party"):
             raise serializers.ValidationError({"party": "请注明应付单位。"})
+        if attrs["basis"] in ("unit", "job"):
+            for side in ("buy", "sell"):
+                require_amount(attrs[side], attrs["currency"], positive=False)
         attrs.setdefault("party", "")
         return attrs
+
+
+def normalize_rates(x):
+    return dict(x, buy=unit_text(x["buy"]), sell=unit_text(x["sell"]))
 
 
 def normalize_lines(raw):
     serializer = Surcharge(data=raw, many=True, max_length=30, allow_empty=True)
     serializer.is_valid(raise_exception=True)
-    return list(serializer.data)
+    return [normalize_rates(x) for x in serializer.data]
 
 
 class WeightBreak(serializers.Serializer):
     threshold = serializers.DecimalField(
         max_digits=13, decimal_places=3, min_value=Decimal("0.001")
     )
-    buy = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0.01"))
-    sell = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0.01"))
+    buy = serializers.DecimalField(max_digits=13, decimal_places=3, min_value=Decimal("0.001"))
+    sell = serializers.DecimalField(max_digits=13, decimal_places=3, min_value=Decimal("0.001"))
     higher = serializers.BooleanField(default=True)
 
 
@@ -53,7 +61,7 @@ def normalize_breaks(value):
         threshold = tier.validated_data["threshold"]
         if threshold <= minimum:
             raise serializers.ValidationError(f"第 {i} 档起算公斤必须大于上一档。")
-        normalized.append(dict(tier.data))
+        normalized.append(normalize_rates(tier.data))
         minimum = threshold
     return normalized
 
@@ -81,10 +89,13 @@ def quantity(quote):
         return (raw / quote.increment).to_integral_value(rounding=ROUND_CEILING) * quote.increment
 
 
-def extended(rate, units, minimum=0):
-    total = max(Decimal(minimum), Decimal(rate) * units).quantize(
-        Decimal("0.01"), rounding=ROUND_HALF_UP
-    )
+def places(quote, code):
+    precision = quote.precisions or {}
+    return precision.get(code, precision.get("*", digits(code)))
+
+
+def extended(rate, units, minimum=0, precision=2):
+    total = rounded(max(Decimal(minimum), Decimal(rate) * units), precision)
     if total >= Decimal(10) ** 14:
         raise serializers.ValidationError("单项费用超限，请核对单价和计费量。")
     return total
@@ -106,19 +117,17 @@ def rated(quote, base, side):
     # A very distant break may exceed the ledger range even though the winner fits.
     def key(item):
         units, unit, _ = item
-        value = max(units * unit, Decimal(minimum)).quantize(
-            Decimal("0.01"), rounding=ROUND_HALF_UP
-        )
+        value = rounded(max(units * unit, Decimal(minimum)), places(quote, quote.currency))
         return value, units
 
     units, unit, threshold = min([current, *alternatives], key=key)
     return {
         "units": format(units, "f"),
-        "unit": format(unit, ".2f"),
+        "unit": unit_text(unit),
         "threshold": format(threshold, "f"),
         "higher": units > base,
         "floor": units * unit < minimum,
-        "total": format(extended(unit, units, minimum), ".2f"),
+        "total": str(extended(unit, units, minimum, places(quote, quote.currency))),
     }
 
 
@@ -147,10 +156,20 @@ def entries(quote):
             "currency": line["currency"],
             "buy": Decimal(scales["buy"]["total"])
             if scales
-            else extended(line["buy"], units, quote.minimum_buy if not i else 0),
+            else extended(
+                line["buy"],
+                units,
+                quote.minimum_buy if not i else 0,
+                places(quote, line["currency"]),
+            ),
             "sell": Decimal(scales["sell"]["total"])
             if scales
-            else extended(line["sell"], units, quote.minimum_sell if not i else 0),
+            else extended(
+                line["sell"],
+                units,
+                quote.minimum_sell if not i else 0,
+                places(quote, line["currency"]),
+            ),
             "units": units,
         }
 
@@ -162,8 +181,8 @@ def breakdown(quote):
             "currency": r["currency"],
             **({"rated": r["rated"]} if r["rated"] else {}),
             "units": format(r["units"], "f"),
-            "sell": format(r["sell"], ".2f"),
-            "buy": format(r["buy"], ".2f"),
+            "sell": str(r["sell"]),
+            "buy": str(r["buy"]),
         }
         for r in entries(quote)
     ]
@@ -176,7 +195,7 @@ def totals(quote):
         row["buy"] += line["buy"]
         row["sell"] += line["sell"]
         row["margin"] = row["sell"] - row["buy"]
-    return {code: {key: format(n, ".2f") for key, n in row.items()} for code, row in result.items()}
+    return {code: {key: str(n) for key, n in row.items()} for code, row in result.items()}
 
 
 def is_loss(quote):

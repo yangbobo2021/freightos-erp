@@ -332,15 +332,15 @@ function Offers({
                         </span>
                         <span>
                           <small>{t("采购成本", "Buy")}</small>
-                          <b>{money(opt.buy)}</b>
+                          <b>{money(opt.buy, opt.currency)}</b>
                         </span>
                         <span>
                           <small>{t("拟报价", "Sell")}</small>
-                          <b>{money(opt.sell)}</b>
+                          <b>{money(opt.sell, opt.currency)}</b>
                         </span>
                         <span>
                           <small>{t("预计毛利", "Margin")}</small>
-                          <b>{money(opt.margin)}</b>
+                          <b>{money(opt.margin, opt.currency)}</b>
                         </span>
                         <span className="offer-flag">
                           {opt.recommended
@@ -629,8 +629,11 @@ function ReviewModal({
                 <DetailList
                   items={[
                     [t("承运人", "Carrier"), offer.carrier],
-                    [t("报价", "Quote"), offer.currency + " " + money(offer.sell)],
-                    [t("预计毛利", "Margin"), offer.currency + " " + money(offer.margin)],
+                    [t("报价", "Quote"), offer.currency + " " + money(offer.sell, offer.currency)],
+                    [
+                      t("预计毛利", "Margin"),
+                      offer.currency + " " + money(offer.margin, offer.currency),
+                    ],
                     [t("运价", "Rate"), offer.number],
                   ]}
                 />

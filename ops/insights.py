@@ -28,6 +28,7 @@ from .models import (
     Stage,
     Task,
 )
+from .money import formatted, rounded
 from .offices import location_map
 from .records import ReadRecords
 from .transport import FINAL
@@ -98,7 +99,7 @@ def totals(workspace, start=None, end=None):
             row["paid_" + side] = item["total"]
             row["unpaid_" + side] -= item["total"]
     return {
-        k: {name: f"{value:.2f}" for name, value in entry.items()}
+        k: {name: formatted(rounded(value, 3), k) for name, value in entry.items()}
         for k, entry in sorted(rows.items())
     }
 
@@ -339,6 +340,14 @@ class Analytics(Scoped, APIView):
         revenue = Charge.objects.filter(
             workspace=workspace, created_at__date__range=(start, end)
         ).exclude(state="void")
+        customers = (
+            revenue.values("currency", "shipment__customer_name", "shipment__customer_id")
+            .annotate(
+                ar=Sum("amount", filter=Q(direction="AR"), default=Decimal("0")),
+                ap=Sum("amount", filter=Q(direction="AP"), default=Decimal("0")),
+            )
+            .order_by("currency", "-ar")[:500]
+        )
         return Response(
             {
                 "start": start,
@@ -354,13 +363,9 @@ class Analytics(Scoped, APIView):
                 "routes": jobs.values("origin", "destination")
                 .annotate(count=Count("id"), boxes=Sum("quantity"))
                 .order_by("-count", "origin")[:15],
-                "customers": revenue.values(
-                    "currency", "shipment__customer_name", "shipment__customer_id"
-                )
-                .annotate(
-                    ar=Sum("amount", filter=Q(direction="AR"), default=Decimal("0")),
-                    ap=Sum("amount", filter=Q(direction="AP"), default=Decimal("0")),
-                )
-                .order_by("currency", "-ar")[:500],
+                "customers": [
+                    {**c, **{k: formatted(rounded(c[k], 3), c["currency"]) for k in ("ar", "ap")}}
+                    for c in customers
+                ],
             }
         )

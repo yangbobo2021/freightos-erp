@@ -91,7 +91,7 @@ def template(kind, en):
         sheet.column_dimensions[col].number_format = (
             "yyyy-mm-dd"
             if key.startswith("valid_")
-            else "0.00"
+            else "0.00#"
             if key in ("buy", "sell")
             else "General"
             if key in ("transit_days", "terms_days")

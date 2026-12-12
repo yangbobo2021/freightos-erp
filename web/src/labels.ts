@@ -216,18 +216,34 @@ export const decisionPath = (item: Decision) =>
   item.id +
   (item.kind === "mismatch" ? "?tab=documents" : "")
 export const port = (ports: Ports, lang: Lang, key: string) => ports[key]?.[lang] || key
-export function money(n: string | number) {
-  if (typeof n === "string" && /^-?\d+(\.\d{1,2})?$/.test(n)) {
-    const [whole, decimal = ""] = n.split(".")
+let currencyPlaces: Record<string, { precision: number }> = {}
+export function setCurrencyPlaces(currencies?: Record<string, { precision: number }>) {
+  currencyPlaces = currencies || {}
+}
+export const precision = (code: string) =>
+  currencyPlaces[code]?.precision ??
+  new Intl.NumberFormat("en", {
+    style: "currency",
+    currency: /^[A-Z]{3}$/.test(code) ? code : "USD",
+  }).resolvedOptions().maximumFractionDigits ??
+  2
+export function money(n: string | number, code?: string) {
+  const text = String(n)
+  if (/^-?\d+(\.\d+)?$/.test(text)) {
+    const [whole, decimal = ""] = text.split(".")
+    const significant = decimal.replace(/0+$/, "").length
+    const size = Math.max(significant, code ? precision(code) : decimal.length === 3 ? 3 : 2)
     return (
       BigInt(whole)
         .toLocaleString("en-US")
-        .replace(/^0$/, n.startsWith("-") ? "-0" : "0") +
-      "." +
-      decimal.padEnd(2, "0")
+        .replace(/^0$/, text.startsWith("-") ? "-0" : "0") +
+      (size ? "." + decimal.slice(0, size).padEnd(size, "0") : "")
     )
   }
-  return Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  return Number(n).toLocaleString("en-US", {
+    minimumFractionDigits: code ? precision(code) : 2,
+    maximumFractionDigits: 3,
+  })
 }
 export const count = (n: string | number) =>
   Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 })

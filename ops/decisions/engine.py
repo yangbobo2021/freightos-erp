@@ -15,6 +15,7 @@ from ..assistant import job_answer, job_context, notice_facts, workspace_job
 from ..contracts import space
 from ..contracts.calendar import Route
 from ..models import Quote, Rate, Shipment, Stage, Task
+from ..money import unit_text
 from ..movement import LANE_FIELDS, TARIFF_FIELDS, UNITS, Basis, next_step
 from ..pricing import breakdown, totals
 from .intake import extract_intake, resolve_subject, source_digest
@@ -134,13 +135,13 @@ def compare(workspace, report):
                 "basis": rate.basis,
                 "increment": str(rate.increment),
                 "divisor": rate.divisor,
-                "unit_buy": str(rate.buy),
-                "unit_sell": str(rate.sell),
+                "unit_buy": unit_text(rate.buy),
+                "unit_sell": unit_text(rate.sell),
                 "valid_until": rate.valid_until,
-                "minimum_buy": str(rate.minimum_buy),
-                "minimum_sell": str(rate.minimum_sell),
+                "minimum_buy": unit_text(rate.minimum_buy),
+                "minimum_sell": unit_text(rate.minimum_sell),
                 **prices,
-                "margin": format(Decimal(prices["sell"]) - Decimal(prices["buy"]), ".2f"),
+                "margin": str(Decimal(prices["sell"]) - Decimal(prices["buy"])),
                 "arrival": arrival,
                 "days": (arrival - start).days,
                 **({"contract": info} if info else {}),

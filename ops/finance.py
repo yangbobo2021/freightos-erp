@@ -10,6 +10,7 @@ from rest_framework.exceptions import ValidationError
 from .access import FINANCE, LEADS, record_event, revise, scoped
 from .ledger import received, settle
 from .models import Charge, Payment
+from .money import AmountOutput, formatted, require_amount
 from .records import CreateRecords, RecordSerializer, ensure_open, text_input
 
 
@@ -32,10 +33,13 @@ def summarize(charges):
             paid = received(charge)
             row["paid_" + side] += paid
             row["unpaid_" + side] += charge.amount - paid
-    return {key: {k: str(v) for k, v in values.items()} for key, values in sorted(totals.items())}
+    return {
+        key: {k: formatted(v, key) for k, v in values.items()}
+        for key, values in sorted(totals.items())
+    }
 
 
-class PaymentSerializer(RecordSerializer):
+class PaymentSerializer(AmountOutput, RecordSerializer):
     remittance_number = serializers.CharField(
         source="remittance.number", read_only=True, default=""
     )
@@ -45,7 +49,7 @@ class PaymentSerializer(RecordSerializer):
         model = Payment
 
 
-class ChargeSerializer(RecordSerializer):
+class ChargeSerializer(AmountOutput, RecordSerializer):
     payments = PaymentSerializer(many=True, read_only=True)
     shipment_number = serializers.CharField(source="shipment.number", read_only=True)
     paid = serializers.SerializerMethodField()
@@ -61,10 +65,15 @@ class ChargeSerializer(RecordSerializer):
         )
 
     def get_paid(self, obj):
-        return str(received(obj))
+        return formatted(received(obj), obj.currency)
 
     def get_outstanding(self, obj):
-        return str(obj.amount - received(obj)) if obj.state == "invoiced" else "0.00"
+        return formatted(obj.amount - received(obj) if obj.state == "invoiced" else 0, obj.currency)
+
+    def validate(self, attrs):
+        super().validate(attrs)
+        attrs["amount"] = require_amount(attrs["amount"], attrs["currency"])
+        return attrs
 
     def validate_shipment(self, obj):
         ensure_open(obj)
@@ -124,7 +133,7 @@ class Charges(CreateRecords):
         ensure_open(charge.shipment)
         if charge.state != "invoiced":
             raise ValidationError("请先登记尚未结清的账单。")
-        amount = serializers.DecimalField(16, 2, min_value=Decimal("0.01")).run_validation(
+        amount = serializers.DecimalField(17, 3, min_value=Decimal("0.001")).run_validation(
             request.data.get("amount")
         )
         paid_on = serializers.DateField().run_validation(request.data.get("paid_on"))

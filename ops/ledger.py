@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 
 from .access import FINANCE, Conflict, Scoped, next_number, record_event, revise
 from .models import CURRENCIES, Charge, Payment, Remittance
+from .money import AmountOutput, formatted, require_amount, rounded
 from .records import Pagination, ReadRecords, RecordSerializer, ensure_open
 
 ZERO = Decimal("0.00")
@@ -33,6 +34,8 @@ def settle(request, entries, paid_on, reference, total):
         if charge.state != "invoiced":
             raise ValidationError("请先登记尚未结清的账单。")
         balance = charge.amount - received(charge)
+        if amount != balance:
+            require_amount(amount, charge.currency)
         if amount > balance:
             raise ValidationError(f"{charge.number} 核销金额超过未结余额。")
         balances[charge.pk] = balance
@@ -93,17 +96,17 @@ def settle(request, entries, paid_on, reference, total):
 class Allocation(serializers.Serializer):
     charge = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
     version = serializers.IntegerField(min_value=1)
-    amount = serializers.DecimalField(16, 2, min_value=Decimal("0.01"))
+    amount = serializers.DecimalField(17, 3, min_value=Decimal("0.001"))
 
 
 class AllocationRequest(serializers.Serializer):
     paid_on = serializers.DateField()
     reference = serializers.CharField(max_length=100)
-    amount = serializers.DecimalField(18, 2, min_value=Decimal("0.01"))
+    amount = serializers.DecimalField(19, 3, min_value=Decimal("0.001"))
     items = Allocation(many=True, max_length=100, allow_empty=False)
 
 
-class Allocated(RecordSerializer):
+class Allocated(AmountOutput, RecordSerializer):
     number = serializers.CharField(source="charge.number", read_only=True)
     invoice = serializers.CharField(source="charge.invoice", read_only=True)
     item = serializers.CharField(source="charge.item", read_only=True)
@@ -112,14 +115,15 @@ class Allocated(RecordSerializer):
         model = Payment
 
 
-class RemittanceSerializer(RecordSerializer):
+class RemittanceSerializer(AmountOutput, RecordSerializer):
     actor_name = serializers.CharField(source="actor.user.username", read_only=True)
     allocations = Allocated(many=True, read_only=True)
     effective = serializers.SerializerMethodField()
 
     def get_effective(self, obj):
-        return str(
-            sum((part.amount for part in obj.allocations.all() if not part.reversed_reason), ZERO)
+        return formatted(
+            sum((part.amount for part in obj.allocations.all() if not part.reversed_reason), ZERO),
+            obj.currency,
         )
 
     class Meta(RecordSerializer.Meta):
@@ -222,7 +226,7 @@ class Aging(Scoped, APIView):
             code = row["currency"]
             days = (today - row["due_on"]).days
             bucket = age_band(days)
-            paid = row["paid"].quantize(Decimal("0.01"))
+            paid = rounded(row["paid"], 3)
             balance = row["amount"] - paid
             group = groups.setdefault(
                 (row["party"], code), {"party": row["party"], "currency": code, **fresh()}
@@ -239,18 +243,20 @@ class Aging(Scoped, APIView):
                 lines.append(
                     {
                         **row,
-                        "amount": str(row["amount"]),
-                        "paid": str(paid),
-                        "balance": str(balance),
+                        "amount": formatted(row["amount"], code),
+                        "paid": formatted(paid, code),
+                        "balance": formatted(balance, code),
                         "days": days,
                     }
                 )
 
-        def as_money(data):
-            return {k: str(v) if isinstance(v, Decimal) else v for k, v in data.items()}
+        def as_money(data, currency):
+            return {
+                k: formatted(v, currency) if isinstance(v, Decimal) else v for k, v in data.items()
+            }
 
         rows = sorted(
-            (as_money(g) for g in groups.values()),
+            (as_money(g, g["currency"]) for g in groups.values()),
             key=lambda g: (g["currency"], -Decimal(g["balance"]), g["party"]),
         )
         pager = Pagination()
@@ -259,7 +265,7 @@ class Aging(Scoped, APIView):
             {
                 "count": len(rows),
                 "results": portion,
-                "totals": {k: as_money(v) for k, v in totals.items()},
+                "totals": {k: as_money(v, k) for k, v in totals.items()},
                 "date": today,
                 "direction": direction,
                 "party": party,

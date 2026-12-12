@@ -1,4 +1,6 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
+from decimal import Decimal
+
 from django.db.models import Count
 from django.utils import timezone
 from rest_framework import serializers
@@ -11,6 +13,7 @@ from .access import DESK, LEADS, SALES, next_number, positive_id, record_event, 
 from .contracts import space
 from .documents import inherit_attachments
 from .models import Charge, Customer, Quote, Rate, Shipment
+from .money import digits, unit_text
 from .movement import TARIFF_FIELDS
 from .records import EditRecords, RecordSerializer, text_input
 from .workflow import trigger
@@ -33,6 +36,12 @@ class Customers(EditRecords):
 
 
 class PriceSerializer(RecordSerializer):
+    def to_representation(self, obj):
+        result = super().to_representation(obj)
+        for field in ("buy", "sell", "minimum_buy", "minimum_sell"):
+            result[field] = unit_text(getattr(obj, field))
+        return result
+
     def validate_breaks(self, value):
         return pricing.normalize_breaks(value)
 
@@ -124,6 +133,7 @@ class QuoteSerializer(PriceSerializer):
             "customer_snapshot",
             "cargo_snapshot",
             "contract_snapshot",
+            "precisions",
             "accepted_at",
             "acceptance",
         )
@@ -190,7 +200,8 @@ class QuoteSerializer(PriceSerializer):
         )
         attrs["contract_snapshot"] = (space.commercial(rate, provisional) if rate else None) or {}
         totals = pricing.breakdown(provisional)
-        if any(totals[0][key] == "0.00" for key in ("sell", "buy")):
+        attrs["precisions"] = {item["currency"]: digits(item["currency"]) for item in totals}
+        if any(not Decimal(totals[0][key]) for key in ("sell", "buy")):
             raise ValidationError("实际运费收付均须大于零。")
         attrs["customer_snapshot"] = {
             k: getattr(customer, k) for k in ("name", "contact", "email", "address", "terms_days")

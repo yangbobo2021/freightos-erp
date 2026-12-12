@@ -46,3 +46,4 @@ meta.md       规约的规约
 | [allotments.md](packages/allotments.md) | 承运合同与协议配额 |
 | [maritime.md](packages/maritime.md) | 海运订舱、装运与提单 |
 | [dossiers.md](packages/dossiers.md) | 交单与贸易证明 |
+| [money.md](packages/money.md) | 金额精度与分摊 |

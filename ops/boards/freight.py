@@ -91,8 +91,8 @@ def qty(key="quantity", title="数量|Quantity", lo="0.001", **kwargs):
     return number(key, title, lo=lo, hi="999999999.999", **kwargs)
 
 
-def money(key, title, lo="0.01", **kwargs):
-    return number(key, title, lo=lo, hi="99999999999999.99", places=2, **kwargs)
+def money(key, title, lo="0.001", **kwargs):
+    return number(key, title, lo=lo, hi="99999999999999.999", places=3, **kwargs)
 
 
 def priced(value, code):

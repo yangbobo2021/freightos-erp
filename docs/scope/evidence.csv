@@ -7,6 +7,7 @@ A002,"web/tests/export.spec.ts::rate an air import by chargeable weight, reconci
 A003,ops/tests/test_allotments.py::ContractTests.test_kg_allocation_changes_and_old_quotes_blocked_by_calendar
 A003,ops/tests/test_decisions.py::DecisionsTests.test_compare_weight_breaks_persist_chosen_and_hold_billing_basis
 A003,ops/tests/test_decisions.py::DecisionsTests.test_higher_break_not_authorized_and_minimum_not_duplicated
+A003,ops/tests/test_money.py::MoneyTests.test_currency_scale_quote_surcharges_weight_breaks_and_history
 A003,web/tests/export.spec.ts::show each air break and print the applied sales weight without exposing purchase breaks
 A004,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_booking_lifecycle
 A004,ops/tests/test_concurrency.py::ConcurrentOperations.test_last_flight_space_between_two_airfiles
@@ -131,6 +132,7 @@ F096,web/tests/supply.spec.ts::confirm a purchase order with both parties and al
 F097,ops/tests/test_supply.py::SupplyTests.test_actual_shortfall_and_delivery_gate
 F097,ops/tests/test_supply.py::SupplyTests.test_backfilled_loads_reconcile_every_handover_and_new_deadline
 F097,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment
+F099,ops/tests/test_money.py::MoneyTests.test_three_place_billing_partial_payment_aging_and_reversal
 F100,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 F103,ops/tests/test_ledger.py::LedgerTests.test_due_bands_are_disjoint_and_use_the_open_amount
 F104,ops/tests/test_ledger.py::LedgerTests.test_batch_requires_same_scope_and_total
@@ -155,13 +157,16 @@ F123,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_
 F123,web/tests/pricing.spec.ts::publish restricted terms with a second reviewer and carry the required service into a quote
 F125,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
 F125,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
+F125,ops/tests/test_money.py::MoneyTests.test_currency_scale_quote_surcharges_weight_breaks_and_history
 F125,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_and_conversion
 F125,ops/tests/test_pricing.py::PricingTests.test_multi_currency_extras_and_per_job_costs
 F125,"web/tests/export.spec.ts::rate an air import by chargeable weight, reconcile cold cargo and clear after arrival"
+F125,"web/tests/money.spec.ts::preserve the currency scale across a JPY quote preview, KWD fee and approved offer"
 F127,ops/tests/test_ocean.py::BookingTests.test_actual_application_amendment_confirmation_and_schedule_reconciliation
 F129,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 F129,ops/tests/test_ocean.py::BookingTests.test_actual_application_amendment_confirmation_and_schedule_reconciliation
 F129,ops/tests/test_schedule.py::ScheduleTests.test_preview_effect_confirm_replay_and_replacement
+F130,ops/tests/test_money.py::MoneyTests.test_currency_scale_quote_surcharges_weight_breaks_and_history
 F130,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_and_conversion
 F130,ops/tests/test_pricing.py::PricingTests.test_approval_snapshot_duplicate_requests_and_conversion
 F134,ops/tests/test_sea_units.py::ContainerTests.test_verified_mass_revisions_variance_and_both_recipients

@@ -1,25 +1,31 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { Plus, Trash2 } from "lucide-react"
 import { useLang } from "./api"
-import { money, type T } from "./labels"
+import { money, precision, type T } from "./labels"
 import type { Draft, Quote, Surcharge, QuoteTotals, WeightBand, RatedWeight } from "./types"
 import "./prices.css"
 import { bases, modes, nameOf } from "./movement"
 
-// Preview amounts in minor units. Stored approvals and invoices use server-side Decimal values.
-export function cents(value: string) {
-  const match = /^(\d+)(?:\.(\d{0,2}))?$/.exec(value)
-  return match ? BigInt(match[1]) * 100n + BigInt((match[2] || "").padEnd(2, "0")) : 0n
-}
-export function amount(n: bigint) {
-  const a = n < 0n ? -n : n
-  return (n < 0n ? "-" : "") + String(a / 100n) + "." + String(a % 100n).padStart(2, "0")
-}
-
-function milli(value: Draft[string]) {
+// Integer thousandths keep unit rates exact until each currency line is extended.
+export function milli(value: Draft[string]) {
   const match = /^(\d+)(?:\.(\d{0,3}))?$/.exec(String(value))
   return match ? BigInt(match[1]) * 1000n + BigInt((match[2] || "").padEnd(3, "0")) : 0n
 }
+export function amount(n: bigint, places = 2) {
+  const a = n < 0n ? -n : n
+  const size = a % 10n ? 3 : a % 1000n ? Math.max(places, 2) : places
+  return (
+    (n < 0n ? "-" : "") +
+    String(a / 1000n) +
+    (size
+      ? "." +
+        String(a % 1000n)
+          .padStart(3, "0")
+          .slice(0, size)
+      : "")
+  )
+}
+
 function factor(d: Draft) {
   const gross = milli(d.weight),
     cube = milli(d.volume)
@@ -41,10 +47,11 @@ function factor(d: Draft) {
       return milli(d.quantity)
   }
 }
-function extended(rate: string, units: bigint, min?: Draft[string]) {
-  const round = (cents(rate) * units + 500n) / 1000n
-  const lower = cents(String(min))
-  return lower > round ? lower : round
+function extended(rate: string, units: bigint, places: number, min?: Draft[string]) {
+  const raw = milli(rate) * units
+  const floor = milli(min ?? "0") * 1000n
+  const quantum = 10n ** BigInt(3 - places)
+  return (((raw > floor ? raw : floor) + quantum * 500n) / (quantum * 1000n)) * quantum
 }
 export function bands(d: Draft): WeightBand[] {
   if (!["kg", "chargeable"].includes(String(d.basis)) || typeof d.band_data !== "string") return []
@@ -52,12 +59,13 @@ export function bands(d: Draft): WeightBand[] {
 }
 function bandValue(d: Draft, side: "buy" | "sell", base: bigint) {
   const floor = d["minimum_" + side]
-  let current = extended(String(d[side]), base, floor)
+  const places = precision(String(d.currency))
+  let current = extended(String(d[side]), base, places, floor)
   for (const tier of bands(d)) {
     const start = milli(tier.threshold)
-    if (start <= base) current = extended(tier[side], base, floor)
+    if (start <= base) current = extended(tier[side], base, places, floor)
     else if (tier.higher) {
-      const next = extended(tier[side], start, floor)
+      const next = extended(tier[side], start, places, floor)
       if (next < current) current = next
     }
   }
@@ -79,13 +87,17 @@ function preview(draft: Draft, extras: Surcharge[]): QuoteTotals {
     const row = (data[line.currency] ??= { buy: 0n, sell: 0n })
     const qty =
       line.basis === "unit" ? BigInt(units) * 1000n : line.basis === "freight" ? factor(draft) : 1000n
-    row.sell += i ? extended(line.sell, qty) : bandValue(draft, "sell", qty)
-    row.buy += i ? extended(line.buy, qty) : bandValue(draft, "buy", qty)
+    row.sell += i ? extended(line.sell, qty, precision(line.currency)) : bandValue(draft, "sell", qty)
+    row.buy += i ? extended(line.buy, qty, precision(line.currency)) : bandValue(draft, "buy", qty)
   }
   return Object.fromEntries(
     Object.entries(data).map(([k, r]) => [
       k,
-      { sell: amount(r.sell), buy: amount(r.buy), margin: amount(r.sell - r.buy) },
+      {
+        sell: amount(r.sell, precision(k)),
+        buy: amount(r.buy, precision(k)),
+        margin: amount(r.sell - r.buy, precision(k)),
+      },
     ]),
   )
 }
@@ -93,7 +105,7 @@ function preview(draft: Draft, extras: Surcharge[]): QuoteTotals {
 export function totalText(totals: QuoteTotals, key: "buy" | "sell" | "margin", client = false) {
   return Object.entries(totals)
     .filter(([, v]) => !client || Number(v.sell) > 0)
-    .map(([code, v]) => code + " " + money(v[key]))
+    .map(([code, v]) => code + " " + money(v[key], code))
     .join("  /  ")
 }
 
@@ -106,19 +118,19 @@ export function QuoteFigures({ totals }: { totals: QuoteTotals }) {
           <div>
             <small>{t("销售总额", "Sell total")}</small>
             <strong>
-              {code} {money(row.sell)}
+              {code} {money(row.sell, code)}
             </strong>
           </div>
           <div>
             <small>{t("预计成本", "Cost")}</small>
             <strong>
-              {code} {money(row.buy)}
+              {code} {money(row.buy, code)}
             </strong>
           </div>
           <div>
             <small>{t("预计毛利", "Margin")}</small>
             <strong className={Number(row.margin) < 0 ? "negative" : "accent"}>
-              {code} {money(row.margin)}
+              {code} {money(row.margin, code)}
             </strong>
           </div>
         </div>
@@ -137,14 +149,15 @@ export function clientLines(row: Quote, t: T) {
         ? t("海运费", "Ocean freight")
         : nameOf(t, modes, row.mode) + t("运费", " freight")
     const floor =
-      line.rated?.sell.floor ?? (!i && extended(row.sell, milli(line.units)) < cents(row.minimum_sell))
+      line.rated?.sell.floor ??
+      (!i && milli(row.sell) * milli(line.units) < milli(row.minimum_sell) * 1000n)
     return [
       {
         title: label,
         basis: nameOf(t, bases, s.basis === "freight" ? row.basis : s.basis),
         quantity: String(Number(line.rated?.sell.units || line.units)),
-        price: s.currency + " " + money(line.rated?.sell.unit || s.sell),
-        total: s.currency + " " + money(line.sell),
+        price: s.currency + " " + money(line.rated?.sell.unit || s.sell, s.currency),
+        total: s.currency + " " + money(line.sell, s.currency),
         floor: floor ? t("最低收费", "Minimum charge") : "",
       },
     ]
@@ -194,10 +207,10 @@ export function QuoteLines({ row, client = false }: { row: Quote; client?: boole
           </div>
           <div>
             <b>
-              {line.currency} {money(line.sell)}
+              {line.currency} {money(line.sell, line.currency)}
             </b>
             <small>
-              {t("单位成本", "Unit cost")} {money(line.buy)}
+              {t("单位成本", "Unit cost")} {money(line.buy, line.currency)}
             </small>
           </div>
         </div>
@@ -326,7 +339,7 @@ export function ExtraEditor({ draft, items, currencies, set }: Props) {
                     name={"fee-" + i + "-" + key}
                     min={0}
                     max="9999999999.99"
-                    step=".01"
+                    step=".001"
                     value={line[key]}
                     onChange={(e) => update(i, key, e.target.value)}
                   />
@@ -360,7 +373,7 @@ export function WeightApplied({ data, currency }: { data?: RatedWeight; currency
           <div key={side}>
             <b>{side === "buy" ? t("采购计费", "Buy basis") : t("销售计费", "Sell basis")}</b>
             <span>
-              {Number(r.units)} kg × {currency} {money(r.unit)}
+              {Number(r.units)} kg × {currency} {money(r.unit, currency)}
             </span>
             {!!Number(r.threshold) && (
               <span>
@@ -368,7 +381,7 @@ export function WeightApplied({ data, currency }: { data?: RatedWeight; currency
               </span>
             )}
             {r.floor && <span>{t("按最低收费", "Minimum")}</span>}
-            <strong>{money(r.total)}</strong>
+            <strong>{money(r.total, currency)}</strong>
           </div>
         )
       })}
@@ -383,7 +396,8 @@ export function BandList({ bands, currency }: { bands: WeightBand[]; currency: s
         <div key={b.threshold}>
           <b>+{Number(b.threshold)} kg</b>
           <span>
-            {currency} · {t("买价", "Buy")} {money(b.buy)} / {t("卖价", "Sell")} {money(b.sell)}
+            {currency} · {t("买价", "Buy")} {money(b.buy, currency)} / {t("卖价", "Sell")}{" "}
+            {money(b.sell, currency)}
           </span>
           <span>{b.higher ? t("允许进档", "As-weight allowed") : t("按实档", "Actual bands only")}</span>
         </div>
@@ -434,8 +448,8 @@ export function BandEditor({ draft, set }: { draft: Draft; set: (rows: WeightBan
                 <input
                   type="number"
                   name={"break-" + i + "-" + key}
-                  step={key === "threshold" ? ".001" : ".01"}
-                  min={key === "threshold" ? ".001" : ".01"}
+                  step=".001"
+                  min=".001"
                   max="9999999999"
                   required
                   value={r[key]}

@@ -310,7 +310,7 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
               .filter(([, r]) => Number(r.sell) > 0)
               .map(([code, r]) => (
                 <b key={code}>
-                  {t("报价合计", "Total")}　{code} {money(r.sell)}
+                  {t("报价合计", "Total")}　{code} {money(r.sell, code)}
                 </b>
               ))}
           </div>
@@ -339,7 +339,7 @@ export function ChargeView({ row, run }: PanelProps<Charge>) {
     canPay = finance.includes(role)
   const ar = row.direction === "AR",
     pay = ar ? t("登记收款", "Record receipt") : t("登记付款", "Record payment")
-  const format = (n: string) => row.currency + " " + money(n)
+  const format = (n: string) => row.currency + " " + money(n, row.currency)
   const due = row.state === "invoiced" && row.due_on && row.due_on < day()
   const summary = (
     <DetailList
@@ -427,7 +427,7 @@ export function ChargeView({ row, run }: PanelProps<Charge>) {
                           key: "amount",
                           type: "number",
                           label: t("本次金额", "Amount") + " · " + row.currency,
-                          min: 0.01,
+                          min: 0.001,
                           max: row.outstanding,
                           initial: row.outstanding,
                         },
