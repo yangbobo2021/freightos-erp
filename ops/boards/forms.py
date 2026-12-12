@@ -82,7 +82,7 @@ class Field:
             "required": self.required,
             "default": self.default,
         }
-        if self.kind in ("text", "area", "airport", "location", "csv"):
+        if self.kind in ("text", "area", "airport", "location", "csv", "xml"):
             data["maxLength"] = self.limit
         if self.kind in ("int", "decimal", "lines"):
             data.update(min=self.lo, max=self.hi, places=self.places)
@@ -105,9 +105,11 @@ class Field:
                 if self.kind in ("text", "area", "select", "airport", "location", "code")
                 else None
             )
-        if self.kind == "csv":
+        if self.kind in ("csv", "xml"):
             if not isinstance(raw, str) or len(raw.encode("utf-8")) > self.limit:
-                raise ValidationError(f"请使用不大于 {self.limit} 字节的 UTF-8 CSV。")
+                raise ValidationError(
+                    f"请使用不大于 {self.limit} 字节的 UTF-8 {self.kind.upper()}。"
+                )
             return raw
         if self.kind == "lines":
             if not isinstance(raw, list) or not self.lo <= len(raw) <= self.hi:
@@ -263,3 +265,7 @@ def lines(key, label, children, lo=1, hi=100, **kw):
 
 def csvfile(key, label, limit=2_000_000, **kw):
     return Field(key, label, "csv", limit=limit, **kw)
+
+
+def xmlfile(key, label, limit=4_000_000, **kw):
+    return Field(key, label, "xml", limit=limit, **kw)

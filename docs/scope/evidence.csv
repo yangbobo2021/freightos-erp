@@ -162,8 +162,11 @@ F049,ops/tests/test_sea_bills.py::BillTests.test_preflight_requires_correlated_h
 F049,"web/tests/ocean.spec.ts::process an FCL loading list, verified mass, carrier and terminal receipts"
 F049,"web/tests/packets.spec.ts::suggest reviewed trade files, obtain a second review and download a reconciled batch"
 F050,ops/tests/test_packets.py::DossierTests.test_special_air_import_checks_expiration_and_stale_sources
+F051,ops/tests/test_cds.py::ContractTests.test_export_draft_checks_exporter_and_direction
+F051,ops/tests/test_cds.py::ContractTests.test_generate_import_xml_and_reject_wrong_declaration_values
 F052,ops/tests/test_borders.py::MarketTests.test_all_markets_support_both_direction_proposals_and_valid_forms
 F052,ops/tests/test_borders.py::MarketTests.test_edition_review_and_non_bypass_when_no_entry
+F052,ops/tests/test_cds.py::ContractTests.test_generate_import_xml_and_reject_wrong_declaration_values
 F052,ops/tests/test_entries.py::DeclarationTests.test_export_is_separate_from_import_and_requires_current_evidence
 F052,ops/tests/test_entries.py::DeclarationTests.test_invoice_match_extracts_rows_freezes_approval_and_export
 F052,ops/tests/test_entries.py::DeclarationTests.test_invoice_split_balances_and_replacement_preserves_prior_evidence

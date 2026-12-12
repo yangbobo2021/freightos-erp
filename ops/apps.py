@@ -10,6 +10,7 @@ class OpsConfig(AppConfig):
         from .agency import models as agency_models  # noqa: F401
         from .air import models as air_models  # noqa: F401
         from .borders import models as border_models  # noqa: F401
+        from .cds import models as cds_models  # noqa: F401
         from .contracts import models as contract_models  # noqa: F401
         from .controls import models as control_models  # noqa: F401
         from .dossiers import models as dossier_models  # noqa: F401

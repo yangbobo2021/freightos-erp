@@ -18,6 +18,7 @@ from ..boards.base import (
     table,
 )
 from ..boards.forms import Lookup, choice, proof, ref
+from ..cds.staging import available
 from ..controls.registers import REVIEW
 from ..entries.common import ENTRIES
 from ..entries.models import Entry
@@ -353,7 +354,7 @@ class FilingWork(CustomsBoard):
         "abandon",
         "撤回交接|Recall filing",
         [proof()],
-        when=lambda f: f.state in handoff.DRAFTS,
+        when=lambda f: f.state in handoff.DRAFTS and (f.state != "approved" or available(f)),
         style="danger",
     )
     def abandon(self, f, d):

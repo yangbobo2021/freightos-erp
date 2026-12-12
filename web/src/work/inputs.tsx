@@ -228,7 +228,9 @@ function TimeInput({
   )
 }
 type InputProps = { f: Field; current: Value; path: string; name: string; update: (v: Value) => void }
-function CSVInput({ f, current, name, update }: InputProps) {
+function TextFileInput({ f, current, name, update }: InputProps) {
+  const xml = f.kind === "xml"
+  const format = xml ? "XML" : "CSV"
   const { t } = useLang()
   const [failure, fail] = useState("")
   const [loading, busy] = useState(false)
@@ -250,7 +252,8 @@ function CSVInput({ f, current, name, update }: InputProps) {
       )
       if (token.current === epoch) update(text)
     } catch {
-      if (token.current === epoch) fail(t("请使用 UTF-8 CSV。", "Please supply a UTF-8 CSV."))
+      if (token.current === epoch)
+        fail(t("请使用 UTF-8 " + format + "。", "Please supply UTF-8 " + format + "."))
     } finally {
       if (token.current === epoch) busy(false)
     }
@@ -260,7 +263,7 @@ function CSVInput({ f, current, name, update }: InputProps) {
       <input
         type="file"
         aria-label={t(...f.label)}
-        accept=".csv,text/csv"
+        accept={xml ? ".xml,application/xml,text/xml" : ".csv,text/csv"}
         name={name}
         onChange={(e) => void read(e.target.files?.[0])}
       />
@@ -275,13 +278,17 @@ function CSVInput({ f, current, name, update }: InputProps) {
       ) : null}
       <textarea
         name={name + "-text"}
-        aria-label={t("粘贴 CSV", "Paste CSV")}
+        aria-label={t("粘贴 " + format, "Paste " + format)}
         required={f.required}
         value={value}
         readOnly={loading}
-        rows={3}
+        rows={xml ? 12 : 3}
+        spellCheck={false}
         maxLength={f.maxLength}
-        placeholder={t("选择文件，或在此粘贴完整 CSV。", "Choose a file or paste CSV here.")}
+        placeholder={t(
+          "选择文件，或在此粘贴完整 " + format + "。",
+          "Choose a file or paste " + format + " here.",
+        )}
         onChange={(e) => {
           fail("")
           update(e.target.value)
@@ -307,7 +314,8 @@ function Input({ f, current, path, name, update }: InputProps) {
         required={f.required}
       />
     )
-  if (f.kind === "csv") return <CSVInput {...{ f, current, path, name, update }} />
+  if (f.kind === "csv" || f.kind === "xml")
+    return <TextFileInput {...{ f, current, path, name, update }} />
   if (f.kind === "instant") return <TimeInput {...common} title={title} update={update} />
   if (f.kind === "bool")
     return (
@@ -439,7 +447,7 @@ export function Fields({
           const input = <Input {...props} />
           const bool = f.kind === "bool"
           const wide =
-            ["instant", "ref", "area", "csv"].includes(f.kind) ||
+            ["instant", "ref", "area", "csv", "xml"].includes(f.kind) ||
             (f.kind === "select" && f.options?.some(([, phrase]) => phrase[0].length > 24))
           const control = (
             <>
@@ -452,7 +460,7 @@ export function Fields({
               {f.hint && <small>{t(...f.hint)}</small>}
             </>
           )
-          return f.kind === "ref" || f.kind === "instant" || f.kind === "csv" ? (
+          return f.kind === "ref" || f.kind === "instant" || f.kind === "csv" || f.kind === "xml" ? (
             <div className="work-field full" key={f.name}>
               {control}
             </div>

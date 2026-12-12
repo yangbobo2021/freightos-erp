@@ -4,6 +4,7 @@ from django.utils import timezone
 from ..access import LEADS
 from ..boards.base import command, external, group, label, register, stamp, state, table
 from ..boards.forms import choice, code, instant, proof, ref
+from ..cds.staging import available
 from ..controls.registers import REVIEW
 from . import decisions, handoff
 from .filings import FilingWork
@@ -94,14 +95,24 @@ def events(f):
 
 @register
 class Filings(FilingWork):
-    events = staticmethod(events)
+    def events(self, f):
+        from ..cds.board import links
+
+        return [links(f), *events(f)]
 
     def downloads(self, f):
-        if f.state == "approved" and self.req.member.role in self.write:
-            return {"handoff": ("代理交接包|Filing packet", f.number + ".zip")}
+        if available(f) and self.req.member.role in self.write:
+            links = {"handoff": ("代理交接包|Filing packet", f.number + ".zip")}
+            if f.entry.jurisdiction == "GB" and f.profile.channel == "gateway":
+                links["draft"] = ("CDS 草稿 XML|Draft CDS XML", f.number + "-draft.xml")
+            return links
         return {}
 
     def download(self, f, key):
+        if key == "draft":
+            from ..cds.declaration import draft
+
+            return draft(f).encode(), "application/xml"
         return archive(f)
 
     def extra(self, f):
@@ -121,7 +132,7 @@ class Filings(FilingWork):
         "submit",
         "登记已实际递交|Record actual submission",
         [MESSAGE, ACTUAL, PROOF, proof("递交人、渠道及凭据|Submitter, channel and receipt")],
-        when=lambda f: f.state == "approved",
+        when=available,
         style="primary",
         help="仅在已获授权并完成递交后登记。此操作不会发送文件。|Record an authorized submission already made. No transmission occurs.",
     )
