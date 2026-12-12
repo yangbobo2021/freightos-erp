@@ -34,6 +34,10 @@ A013,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, se
 A014,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 A014,ops/tests/test_handling.py::GroundTests.test_actual_misconnection_rebooks_only_unflown_leg
 E002,ops/tests/test_outbound.py::Releases.test_warehouse_choices_and_sales_channel_availability
+E006,ops/tests/test_outward.py::Shipping.test_sales_order_from_warehouse_through_signature
+E006,ops/tests/test_returns.py::ReturnTests.test_replacement_uses_only_accepted_goods_and_releases_on_void
+E006,ops/tests/test_returns.py::ReturnTests.test_return_balance_reject_cancel_and_independent_review
+E006,ops/tests/test_returns.py::ReturnTests.test_short_receipt_refund_authority_and_private_external_match
 F001,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 F001,ops/tests/test_sea_bills.py::BillTests.test_paper_house_surrender_releases_individually_after_master_gate
 F001,ops/tests/test_sea_units.py::ContainerTests.test_bulk_zero_volume_has_no_mass_or_empty_return_obligation
@@ -250,6 +254,13 @@ F065,ops/tests/test_outward.py::Shipping.test_pack_scan_check_weight_unstage_and
 F065,ops/tests/test_waves.py::Waves.test_capacity_split_concurrency_and_assignments
 F065,ops/tests/test_waves.py::Waves.test_picking_partial_scans_stock_totes_and_duplicate
 F065,"web/tests/cartons.spec.ts::reserve a release, scan a wave and rotate its carton layout"
+F066,ops/tests/test_returns.py::ReturnTests.test_inspect_in_stages_and_release_only_verified_quantities
+F066,ops/tests/test_returns.py::ReturnTests.test_prior_inspections_inform_next_case_without_automatic_grading
+F066,ops/tests/test_returns.py::ReturnTests.test_replacement_uses_only_accepted_goods_and_releases_on_void
+F066,ops/tests/test_returns.py::ReturnTests.test_return_balance_reject_cancel_and_independent_review
+F066,ops/tests/test_returns.py::ReturnTests.test_short_receipt_refund_authority_and_private_external_match
+F066,ops/tests/test_returns.py::ReturnTests.test_unexpected_damage_and_inherited_recall_prevent_restock
+F066,"web/tests/cartons.spec.ts::reserve a release, scan a wave and rotate its carton layout"
 F067,ops/tests/test_restock.py::CrossTests.test_cross_dock_rechecks_existing_stock_rotation_and_order_version
 F067,ops/tests/test_restock.py::CrossTests.test_priorities_partial_direct_transfer_and_remainder_storage
 F069,ops/tests/test_counts.py::CountTests.test_changed_stock_lock_and_void
@@ -417,6 +428,7 @@ F229,ops/tests/test_concurrency.py::ConcurrentOperations.test_bonded_shipments_c
 F229,ops/tests/test_custody.py::SupervisedTransfers.test_transfer_requires_customs_receipt_and_cannot_double_book_child
 F229,ops/tests/test_receiving.py::BondReceivingTests.test_physical_bond_requires_authorization_and_prevents_double_receipt
 F231,ops/tests/test_inventory.py::InventoryTests.test_replay_detects_drift_without_touching_business_records
+F231,ops/tests/test_returns.py::ReturnTests.test_return_balance_reject_cancel_and_independent_review
 K001,ops/tests/test_counts.py::CountTests.test_restricted_station_blind_rounds_and_release
 K001,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 K001,ops/tests/test_offices.py::OfficeTests.test_currency_lock_and_role_separation
@@ -512,6 +524,7 @@ W003,ops/tests/test_cartons.py::PlanTests.test_recall_before_acceptance_and_mixe
 W003,ops/tests/test_kitting.py::KittingTests.test_multi_generation_recall_across_assembly_split_and_transfer
 W003,ops/tests/test_outbound.py::Releases.test_serial_number_is_unique_and_held_lot_is_excluded
 W003,ops/tests/test_outward.py::Shipping.test_hold_introduced_between_load_and_dispatch
+W003,ops/tests/test_returns.py::ReturnTests.test_unexpected_damage_and_inherited_recall_prevent_restock
 W003,ops/tests/test_stockflow.py::StockFlowTests.test_recall_occupies_existing_and_new_batches_until_all_holds_clear
 W003,ops/tests/test_waves.py::Waves.test_short_pick_hold_release_replan_and_supervised_decision
 W004,ops/tests/test_outward.py::Shipping.test_pack_scan_check_weight_unstage_and_unpack
@@ -550,4 +563,9 @@ W013,ops/tests/test_restock.py::Replenishment.test_trigger_scan_adjustment_reser
 W014,ops/tests/test_kitting.py::KittingTests.test_bill_revision_authority_and_indirect_cycle
 W014,ops/tests/test_kitting.py::KittingTests.test_issue_reverse_and_service_lineage
 W014,ops/tests/test_kitting.py::KittingTests.test_multi_generation_recall_across_assembly_split_and_transfer
+W015,ops/tests/test_returns.py::ReturnTests.test_inspect_in_stages_and_release_only_verified_quantities
+W015,ops/tests/test_returns.py::ReturnTests.test_prior_inspections_inform_next_case_without_automatic_grading
+W015,ops/tests/test_returns.py::ReturnTests.test_return_balance_reject_cancel_and_independent_review
+W015,ops/tests/test_returns.py::ReturnTests.test_unexpected_damage_and_inherited_recall_prevent_restock
+W015,"web/tests/cartons.spec.ts::reserve a release, scan a wave and rotate its carton layout"
 W017,ops/tests/test_outbound.py::Releases.test_warehouse_choices_and_sales_channel_availability

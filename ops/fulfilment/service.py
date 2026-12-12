@@ -24,6 +24,7 @@ KINDS = {
     "retail": "门店配送|Retail delivery",
     "online": "电商小包|E-commerce",
     "return": "退供应方|Return to supplier",
+    "replacement": "退货补发|Replacement",
     "sample": "样品|Sample",
 }
 STATUS = {
@@ -42,6 +43,7 @@ STATUS = {
 }
 RULES = ("batch", "serial", "min_days", "zone", "cases", "single")
 COPY = (
+    "exchange_for",
     "contract",
     "sale",
     "channel",
@@ -148,6 +150,10 @@ def check_job(cn, job, destination):
 
 def sync(req, r):
     tasks(req, r)
+    if r.exchange_for_id:
+        from .returns import refresh_exchange
+
+        refresh_exchange(req, r.exchange_for)
     if r.sale:
         orders.refresh(r.sale)
         changed_order(req, r.sale)
@@ -164,6 +170,7 @@ def check_order(r):
 
 
 def create(board, d, sale=None):
+    ensure((d["kind"] == "replacement") == bool(d.get("exchange_for")), "补发须从退货单发起。")
     cn = d["contract"]
     c.applicable(cn)
     ensure(d["release_after"] <= d["due"], "交付时限不得早于允许发货时间。")

@@ -20,6 +20,7 @@ from ..supply import service as orders
 from ..supply.catalog import PRODUCTS
 from ..warehouse import common as c
 from . import allocation
+from . import return_board as rma
 from . import service as f
 from .cartons import PlanActions, carton_table
 from .models import Fulfilment
@@ -49,7 +50,12 @@ def new_fields(sale=None):
         CONTRACT,
         REFERENCE,
         text("channel", "来源渠道|Channel", 60, default=sale.channel if sale else None),
-        choice("kind", "出货类型|Order type", f.KINDS, default="standard"),
+        choice(
+            "kind",
+            "出货类型|Order type",
+            {k: v for k, v in f.KINDS.items() if k != "replacement"},
+            default="standard",
+        ),
         count("priority", "优先级 · 1 最高|Priority · 1 first", 1, 9, default=5),
         text("recipient", "收货方|Recipient", 180, default=sale.buyer.name if sale else None),
         location("destination", "目的地|Destination", default=sale.destination if sale else None),
@@ -149,6 +155,19 @@ class Outbound(PlanActions):
             state(r.state, self.states),
         ]
 
+    def return_fields(self, r):
+        return rma.request_fields(r)
+
+    @command(
+        "return",
+        "申请退换|Request return",
+        "return_fields",
+        roles=rma.REQUEST,
+        when=lambda r: r.state in ("sent", "delivered"),
+    )
+    def request_return(self, r, d):
+        return rma.s.apply(self, r, d)
+
     def display(self, r):
         cn = r.contract
         items = list(f.demands(r))
@@ -182,6 +201,10 @@ class Outbound(PlanActions):
                     ("优先级|Priority", r.priority),
                     ("销售订单|Sales order", link(r.sale, "orders") if r.sale else ""),
                     ("单票|Shipment", external(r.shipment, "shipments") if r.shipment else ""),
+                    (
+                        "补发来源|Exchange for",
+                        link(r.exchange_for, rma.s.SLUG) if r.exchange_for_id else "",
+                    ),
                     ("原指令|Original", link(r.split_from, self.slug) if r.split_from else ""),
                     ("收货方|Recipient", r.recipient),
                     ("目的地|Destination", r.destination),
@@ -265,6 +288,7 @@ class Outbound(PlanActions):
             totals,
             manifest,
             history(r.shipping),
+            rma.history(r),
             allocation.report(plans[0].details) if plans and r.state in f.RESERVABLE else None,
             table(
                 "分配历史|Allocation history",

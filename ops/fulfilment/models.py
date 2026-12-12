@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 from django.db import models as m
 
+from ..controls.models import Reviewed
 from ..models import Membership, Numbered, Record, Shipment
 from ..supply.models import OrderLine, Product, TradeOrder, units
 from ..warehouse.models import StockEvent, StockPosition, StorageContract
@@ -9,6 +10,9 @@ P = m.PROTECT
 
 
 class Fulfilment(Numbered):
+    exchange_for = m.ForeignKey(
+        "ops.ReturnRequest", on_delete=P, null=True, related_name="replacements"
+    )
     contract = m.ForeignKey(StorageContract, on_delete=P, related_name="releases")
     sale = m.ForeignKey(TradeOrder, on_delete=P, related_name="releases", null=True)
     shipment = m.ForeignKey(Shipment, on_delete=P, related_name="releases", null=True)
@@ -312,3 +316,104 @@ class DeliveryAction(Record):
 
     class Meta:
         indexes = [m.Index(fields=["workspace", "order", "action", "at"])]
+
+
+class ReturnRequest(Reviewed):
+    order = m.ForeignKey(Fulfilment, on_delete=P, related_name="returns")
+    contract = m.ForeignKey(StorageContract, on_delete=P, related_name="returns")
+    reference = m.CharField(max_length=100)
+    remedy = m.CharField(max_length=12)
+    cause = m.CharField(max_length=20)
+    due = m.DateField()
+    carrier = m.CharField(max_length=120, blank=True)
+    tracking = m.CharField(max_length=120, blank=True)
+    finalized = m.DateTimeField(null=True)
+    finalizer = m.ForeignKey(Membership, null=True, on_delete=P, related_name="+")
+    finding = m.CharField(max_length=300, blank=True)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(fields=["workspace", "reference"], name="unique_return_request"),
+        ]
+
+
+class ReturnItem(Record):
+    request = m.ForeignKey(ReturnRequest, on_delete=P, related_name="items")
+    line = m.ForeignKey(CartonLine, on_delete=P, related_name="returns")
+    quantity = units()
+    received = units(default=0)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(fields=["request", "line"], name="return_carton_once"),
+            m.CheckConstraint(
+                condition=m.Q(quantity__gt=0, received__gte=0, quantity__gte=m.F("received")),
+                name="return_bounds",
+            ),
+        ]
+
+
+class ReturnIntake(Numbered):
+    item = m.ForeignKey(ReturnItem, on_delete=P, related_name="receipts")
+    position = m.OneToOneField(StockPosition, on_delete=P, related_name="returned")
+    event = m.OneToOneField(StockEvent, on_delete=P, related_name="+")
+    reference = m.CharField(max_length=100)
+    scan = m.CharField(max_length=250)
+    quantity = units()
+    graded = units(default=0)
+    temperature = m.DecimalField(max_digits=7, decimal_places=2, null=True)
+    flags = m.JSONField()
+    note = m.CharField(max_length=300, blank=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(fields=["item", "reference"], name="return_receipt_once"),
+            m.CheckConstraint(
+                condition=m.Q(quantity__gt=0, graded__gte=0, quantity__gte=m.F("graded")),
+                name="grading_bounds",
+            ),
+        ]
+
+
+class ReturnGrade(Numbered):
+    receipt = m.ForeignKey(ReturnIntake, on_delete=P, related_name="grades")
+    position = m.ForeignKey(StockPosition, on_delete=P, related_name="+")
+    quantity = units()
+    eligible = m.BooleanField()
+    grade = m.CharField(max_length=16)
+    suggestion = m.JSONField()
+    event = m.OneToOneField(StockEvent, on_delete=P, related_name="+")
+    resolution = m.CharField(max_length=16, blank=True)
+    trace = m.CharField(max_length=100, blank=True)
+    final = m.OneToOneField(StockEvent, null=True, on_delete=P, related_name="+")
+    target = m.ForeignKey(StockPosition, null=True, on_delete=P, related_name="+")
+
+
+class RefundReview(Reviewed):
+    request = m.ForeignKey(ReturnRequest, on_delete=P, related_name="refunds")
+    currency = m.CharField(max_length=3)
+    amount = m.DecimalField(max_digits=17, decimal_places=3)
+    original = m.CharField(max_length=100)
+    basis = m.JSONField()
+    reference = m.CharField(max_length=100, blank=True)
+    reconciled = m.DateTimeField(null=True)
+    receipt = m.CharField(max_length=300, blank=True)
+    operator = m.ForeignKey(Membership, null=True, on_delete=P, related_name="+")
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["request"],
+                condition=~m.Q(state__in=["declined", "void"]),
+                name="one_refund",
+            ),
+            m.UniqueConstraint(
+                fields=["workspace", "reference"],
+                condition=~m.Q(reference=""),
+                name="one_refund_source",
+            ),
+            m.CheckConstraint(condition=m.Q(amount__gt=0), name="positive_refund"),
+        ]

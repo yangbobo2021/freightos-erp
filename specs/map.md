@@ -78,3 +78,4 @@ meta.md       规约的规约
 | [restock.md](packages/restock.md) | 越库直转与拣选位补货 |
 | [counts.md](packages/counts.md) | 循环盘点与独立审核 |
 | [kitting.md](packages/kitting.md) | 物料清单、仓内加工与衍生召回 |
+| [returns.md](packages/returns.md) | 退换货授权、分级与核对 |

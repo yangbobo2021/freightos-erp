@@ -6,6 +6,7 @@ from ops.fulfilment.models import CaseScan, DeliveryAction
 from ops.warehouse.audit import audit
 from ops.warehouse.models import StockEvent
 
+from .bonded import actual
 from .outbound import outward
 from .outward import ShippingCase
 from .warehouse import ago
@@ -148,6 +149,57 @@ class Shipping(ShippingCase):
         self.assertEqual((line["loaded"], line["delivered"]), ("4", "0"))
         self.act(order, "pod", self.pod)
         self.assertEqual(self.extra(r)["lines"][0]["delivered"], "4")
+        dock = self.bin("RT", "returns")
+        item = self.extra(boxes[0])["layout"]["parts"][0]
+        claim = self.act(
+            order,
+            "return",
+            dict(
+                reference="RR",
+                contract=self.contract["id"],
+                due=self.expiry,
+                remedy="refund",
+                cause="change",
+                items=[dict(line=item["id"], quantity=1)],
+                **self.proof,
+            ),
+        )
+        self.review(claim)
+        item = self.extra(claim)["items"][0]
+        self.act(
+            claim,
+            "receive",
+            actual(
+                item=item["id"],
+                reference="RCV",
+                carton=boxes[0]["number"],
+                scan="REF",
+                bin=dock["id"],
+                target="RT",
+                quantity=1,
+            ),
+        )
+        received = self.extra(claim)["receipts"][0]["id"]
+        self.use(self.keeper, self.workspace)
+        self.act(
+            claim,
+            "grade",
+            actual(
+                receipt=received,
+                scan="REF",
+                grade="restock",
+                eligible=True,
+                bin=self.rack["id"],
+                target="A01",
+                quantity=1,
+            ),
+        )
+        self.use(self.owner, self.workspace)
+        self.act(claim, "finalize", self.proof)
+        data = dict(amount=9, original="SO", currency="EUR", **self.proof)
+        self.act(claim, "refund", dict(data, amount="9.01"), 400)
+        self.act(claim, "refund", dict(data, currency="USD"), 400)
+        self.act(claim, "refund", data)
 
     def test_linked_shipment_carries_carton_totals_and_final_pod(self):
         r, boxes = self.staged(destination="GBMAN")

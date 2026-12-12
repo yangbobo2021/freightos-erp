@@ -24,6 +24,7 @@ test("reserve a release, scan a wave and rotate its carton layout", async ({
   const { id, product, contract, pick, bin } = await setupSite(add)
   await bin("pack", "K")
   await bin("stage", "G")
+  await bin("returns", "X")
   const at = (h: number) => day(-1) + "T" + h + ":00"
   const instruction = { evidence: "Warehouse inspection" }
   const receipt = await add("work/stock-opening/0/new", {
@@ -173,6 +174,51 @@ test("reserve a release, scan a wave and rotate its carton layout", async ({
     await open(p, "登记签收", { day: day(), signer: "Main shop", ...instruction })
     await save(p)
     await expect(p.locator("h1 .badge")).toHaveText("已交付")
+    await open(p, "申请退换", {
+      reference: "RQ" + id,
+      due: day(4),
+      "items-0-quantity": "2",
+      ...instruction,
+    })
+    await field(dialog(p), "remedy").selectOption("inspect")
+    await field(dialog(p), "cause").selectOption("change")
+    await lookup(p, "items-0-line", carton)
+    await save(p)
+    await expect(p.locator("h1 .badge")).toHaveText("待授权")
+    const claim = p.url()
+    await manager.goto(claim)
+    await open(manager, "核准退货", instruction)
+    await field(dialog(manager), "decision").selectOption("accept")
+    await save(manager)
+    await p.reload()
+    const receiptTime = day() + "T00:00"
+    await open(p, "点收退货", {
+      carton,
+      scan: id,
+      quantity: "2",
+      target: "X" + id,
+      at: receiptTime,
+      reference: "IN" + id,
+      ...instruction,
+    })
+    await lookup(p, "item", carton)
+    await lookup(p, "bin", "X" + id)
+    await save(p)
+    await expect(p.locator("h1 .badge")).toHaveText("收货与处置")
+    await manager.reload()
+    await open(manager, "建议分级")
+    await lookup(manager, "receipt", id)
+    await button(dialog(manager), "查看方案").click()
+    await expect(dialog(manager)).toContainText("隔离待核")
+    await button(dialog(manager), "核对方案").click()
+    await field(dialog(manager), "grade").selectOption("restock")
+    await fill(dialog(manager), { scan: id, target: "P" + id, at: receiptTime, ...instruction })
+    await lookup(manager, "bin", "P" + id)
+    await save(manager)
+    await open(manager, "结束收货", instruction)
+    await save(manager)
+    await p.reload()
+    await expect(p.locator("h1 .badge")).toHaveText("已结案")
     await fit(p)
   } finally {
     await manager.close()
