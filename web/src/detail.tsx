@@ -117,7 +117,15 @@ function RateView({ row }: PanelProps<Rate>) {
               "origin",
               "destination",
               "carrier",
+              "mode",
+              "direction",
+              "category",
               "equipment",
+              "basis",
+              "divisor",
+              "increment",
+              "minimum_buy",
+              "minimum_sell",
               "currency",
               "transit_days",
               "buy",
@@ -164,7 +172,14 @@ function ConsolView({ row }: PanelProps<Consol>) {
                 onClick={() =>
                   open({
                     kind: "shipments",
-                    initial: { consol: row.id, origin: row.origin, destination: row.destination },
+                    initial: {
+                      consol: row.id,
+                      origin: row.origin,
+                      destination: row.destination,
+                      mode: row.mode,
+                      direction: row.direction,
+                      equipment: row.mode === "ocean" ? "40HQ" : "",
+                    },
                   })
                 }
               >
@@ -176,13 +191,15 @@ function ConsolView({ row }: PanelProps<Consol>) {
         }
       />
       <div className="stack">
-        <Card title={t("航次资料", "Sailing information")}>
+        <Card title={t("班次资料", "Service information")}>
           <ObjectDetails
             data={row}
             keys={[
               "origin",
               "destination",
               "carrier",
+              "mode",
+              "direction",
               "mbl",
               "vessel",
               "voyage",
@@ -343,7 +360,7 @@ function WorkView({ row, run }: PanelProps<Task | Rule>) {
                     <See id={Number(row.source.split("-")[1])} kind="rules" />
                   ) : row.source.startsWith("sailing-") ? (
                     <See kind="consols" id={Number(row.source.split("-")[1])}>
-                      {t("船期变更", "Schedule change")}
+                      {t("班期变更", "Schedule change")}
                     </See>
                   ) : row.source.startsWith("issue-") ? (
                     t("单票跟进建议", "Suggested follow-up")

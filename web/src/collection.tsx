@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { modeLabel, modes, directions, categories, bases, nameOf, stageName, icons } from "./movement"
 import { useState, useEffect, type ReactNode } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { Search, Download, X, ArrowRight } from "lucide-react"
@@ -55,18 +56,27 @@ function grid(kind: Kind, data: AnyRow[], t: T, members: Member[], compact: bool
     <Status value={s} stage={isStage} />,
     t(...(isStage ? stages : states)[s]),
   ]
-  const lane = (r: Shipment | Rate | Consol | Quote): Cell => [
-    <Lane from={r.origin} to={r.destination} />,
-    r.origin + " - " + r.destination,
-  ]
+  const lane = (r: Shipment | Rate | Consol | Quote): Cell => {
+    const Icon = icons[r.mode]
+    return [
+      <div className="route-cell">
+        <Lane from={r.origin} to={r.destination} />
+        <small>
+          <Icon size={13} />
+          {modeLabel(t, r)}
+        </small>
+      </div>,
+      r.origin + " - " + r.destination + " · " + modeLabel(t, r),
+    ]
+  }
   const member = (id: number | null) => members.find((m) => m.id === id)?.name || "—"
   const job = t("业务编号", "Shipment"),
     customer = t("客户", "Customer"),
     route = t("航线", "Route"),
     state = t("状态", "Status"),
     owner = t("负责人", "Owner"),
-    equipment = t("箱量 / 箱型", "Equipment"),
-    vessel = t("船名 / 航次", "Vessel / Voyage"),
+    equipment = t("装载单元", "Equipment"),
+    vessel = t("运输工具 / 班次", "Vehicle / Service"),
     carrier = t("承运人", "Carrier"),
     due = t("到期日", "Due date"),
     valid = t("有效期至", "Valid until"),
@@ -94,7 +104,10 @@ function grid(kind: Kind, data: AnyRow[], t: T, members: Member[], compact: bool
           r.sailing ? r.sailing.vessel + " " + r.sailing.voyage : "—",
           r.sailing?.etd,
           r.sailing?.eta,
-          status(r.stage, true),
+          [
+            <Status value={r.stage} stage text={stageName(t, r.stage, r)} />,
+            stageName(t, r.stage, r) || t(...stages[r.stage]),
+          ],
           ...(compact ? [] : [member(r.owner), r.hbl, timestamp(r.updated_at)]),
         ],
       )
@@ -195,9 +208,10 @@ function grid(kind: Kind, data: AnyRow[], t: T, members: Member[], compact: bool
           route,
           carrier,
           equipment,
-          t("航程（天）", "Transit (days)"),
-          t("买价 / 柜", "Buy / unit"),
-          t("卖价 / 柜", "Sell / unit"),
+          t("计费方式", "Basis"),
+          t("运输天数", "Transit (days)"),
+          t("买入单价", "Buy / unit"),
+          t("销售单价", "Sell / unit"),
           t("生效日", "Valid from"),
           valid,
           state,
@@ -207,6 +221,7 @@ function grid(kind: Kind, data: AnyRow[], t: T, members: Member[], compact: bool
           lane(r),
           r.carrier,
           r.equipment,
+          nameOf(t, bases, r.basis),
           r.transit_days,
           r.currency + " " + money(r.buy),
           r.currency + " " + money(r.sell),
@@ -434,8 +449,14 @@ export const subtitles: Record<Kind, [string, string]> = {
     "按原币每柜计价，优先显示同币种较低买价。",
     "Rates per container, sorted by currency and cost.",
   ],
-  shipments: ["查看每一票出口业务的运输进度与单证。", "Track export jobs, documents and milestones."],
-  consols: ["按船名航次和主提单组织同航线业务。", "Group jobs by voyage and master bill of lading."],
+  shipments: [
+    "跟踪不同运输方式、业务方向的作业进度与单证。",
+    "Track shipments, documents and handovers across modes.",
+  ],
+  consols: [
+    "按运输方式、班次和主运单组织同线路业务。",
+    "Group shipments by mode, departure and master transport document.",
+  ],
   containers: ["查看箱号、封号和关联业务，签收后登记还柜。", "Manage equipment, seals and returns."],
   quotes: [
     "审批报价，登记客户确认后生成单票与预估费用。",
@@ -643,6 +664,29 @@ export function Collection({ kind }: { kind: Kind }) {
               ))}
             </select>
           )}
+          {["rates", "consols", "shipments", "quotes"].includes(kind) &&
+            [
+              ["mode", t("运输方式", "Mode"), modes] as const,
+              ["direction", t("业务方向", "Direction"), directions] as const,
+              ["category", t("货物类型", "Cargo"), categories] as const,
+            ].map(([key, label, list]) =>
+              kind === "consols" && key === "category" ? null : (
+                <select
+                  key={key}
+                  aria-label={label}
+                  className="short"
+                  value={params.get(key) || ""}
+                  onChange={(e) => update(key, e.target.value)}
+                >
+                  <option value="">{t("全部", "All ") + label}</option>
+                  {Object.keys(list).map((k) => (
+                    <option key={k} value={k}>
+                      {nameOf(t, list, k)}
+                    </option>
+                  ))}
+                </select>
+              ),
+            )}
           {["rates", "consols", "shipments"].includes(kind) && (
             <PortFilters params={params} update={update} />
           )}
@@ -695,7 +739,7 @@ function PortFilters({
     <>
       {["origin", "destination"].map((key, i) => {
         const value = params.get(key) || ""
-        const text = i ? t("目的港", "Destination") : t("起运港", "Origin")
+        const text = i ? t("目的地", "Destination") : t("起运地", "Origin")
         return (
           <select
             className="short"

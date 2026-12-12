@@ -70,7 +70,7 @@ export function MoveSailing({ row }: { row: Consol }) {
     <>
       <button className="btn" onClick={() => toggle(true)}>
         <CalendarClock size={16} />
-        {t("船期变更", "Reschedule")}
+        {t(["river", "ocean"].includes(row.mode) ? "船期变更" : "班期变更", "Reschedule")}
       </button>
       {show && <ScheduleForm row={row} close={() => toggle(false)} />}
     </>
@@ -101,7 +101,12 @@ function ScheduleForm({ row, close }: { row: Consol; close: () => void }) {
     close()
   })
   return (
-    <Modal title={t("船期变更", "Reschedule")} size="large" locked={submit.busy} close={close}>
+    <Modal
+      title={t(["river", "ocean"].includes(row.mode) ? "船期变更" : "班期变更", "Reschedule")}
+      size="large"
+      locked={submit.busy}
+      close={close}
+    >
       <form onSubmit={submit.run}>
         <div className="modal-body stack">
           <div className="schedule-lane">
@@ -132,7 +137,7 @@ function ScheduleForm({ row, close }: { row: Consol; close: () => void }) {
               </label>
               <p className="hint">
                 {t(
-                  "在本地提取日期。系统会保留原文，预览期间不会修改船期或创建任务。",
+                  "在本地提取日期。系统会保留原文，预览期间不会改期或创建任务。",
                   "Dates are parsed locally. The notice is retained on confirmation. Preview changes nothing.",
                 )}
               </p>
@@ -242,7 +247,7 @@ export function ScheduleHistory({ id }: { id: number }) {
   if (error) return <Flag danger>{error}</Flag>
   if (!data?.length) return null
   return (
-    <Card title={t("船期变更记录", "Schedule history")}>
+    <Card title={t("班期变更记录", "Schedule history")}>
       <div className="schedule-log">
         {data.map((log, i) => (
           <details key={log.id} open={i === 0}>
@@ -273,7 +278,7 @@ export function MessageDraft({ task }: { task: Task }) {
   if (!task.customer_draft?.[chosen] || task.completed_at) return null
   const message = task.customer_draft[chosen]
   return (
-    <Card title={t("船期通知草稿", "Schedule notification draft")} actions={<Copy value={message} />}>
+    <Card title={t("班期通知草稿", "Schedule notification draft")} actions={<Copy value={message} />}>
       <div className="stack">
         <div className="actions">
           {(["zh", "en"] as Lang[]).map((k) => (

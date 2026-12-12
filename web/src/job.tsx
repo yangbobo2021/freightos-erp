@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { FreightPanel } from "./freight"
+import { icons, stageName, waterMode, modeLabel } from "./movement"
 import { commercial } from "./labels"
 import { Link, useSearchParams } from "react-router-dom"
 import {
   ArrowRight,
   Check,
   Plus,
-  Ship,
   Anchor,
   Boxes,
   Sparkles,
@@ -31,20 +32,44 @@ import { BalanceTable } from "./overview"
 import { Related } from "./collection"
 import type { Job } from "./types"
 
-const sequence = Object.keys(stages).slice(0, -1)
-function steps(t: T) {
+function steps(t: T, job: Job) {
+  const sailing = waterMode(job.mode),
+    inbound = job.direction === "import"
+  const departure =
+    job.mode === "air"
+      ? t("确认起飞", "Record takeoff")
+      : sailing
+        ? t("确认开船", "Record departure")
+        : t("确认启运", "Record departure")
   return {
-    booked: [
-      t("确认订舱", "Confirm booking"),
-      t(
-        "先关联集运，再登记承运人给出的订舱确认号。",
-        "Link a consolidation and record the carrier booking reference.",
-      ),
+    released: [
+      t("目的地放行", "Destination release"),
+      t("登记目的地或出境核验凭据。", "Record destination release evidence."),
     ],
-    loaded: [
-      t("登记装箱", "Record loading"),
-      t("核对品名、件数、毛重和在用柜数。", "Check commodity, packages, weight and active containers."),
-    ],
+    booked: inbound
+      ? [
+          t("确认预报", "Confirm pre-alert"),
+          t("核对上游预报、主运单及预计到达时间。", "Verify pre-alert, master document and ETA."),
+        ]
+      : [
+          t("确认订舱", "Confirm booking"),
+          t(
+            "先关联集运，再登记承运人给出的订舱确认号。",
+            "Link a consolidation and record the carrier booking reference.",
+          ),
+        ],
+    loaded: !job.requires_boxes
+      ? [
+          t("登记装载", "Load cargo"),
+          t("核对货物件重和装载凭据。", "Verify quantities, weight and loading evidence."),
+        ]
+      : [
+          t("登记装箱", "Record loading"),
+          t(
+            "核对品名、件数、毛重和在用柜数。",
+            "Check commodity, packages, weight and active containers.",
+          ),
+        ],
     cleared: [
       t("登记放行", "Record clearance"),
       t(
@@ -53,16 +78,18 @@ function steps(t: T) {
       ),
     ],
     departed: [
-      t("确认开船", "Record departure"),
-      t(
-        "检查集运主单号及本票分单号，核实实际离港日期。",
-        "Verify master and house B/L numbers and departure date.",
-      ),
+      departure,
+      t("核对货物、运输单号和实际启运日期。", "Verify cargo, documents and actual departure."),
     ],
-    arrived: [
-      t("确认到港", "Record arrival"),
-      t("请以实际到港通知为准。", "Confirm the actual date against the arrival notice."),
-    ],
+    arrived: !sailing
+      ? [
+          t("确认到达", "Record arrival"),
+          t("核对各段交接与实际到达时间。", "Verify handovers and actual arrival."),
+        ]
+      : [
+          t("确认到港", "Record arrival"),
+          t("请以实际到港通知为准。", "Confirm the actual date against the arrival notice."),
+        ],
     delivered: [
       t("登记签收", "Confirm delivery"),
       t("核对签收日期和收货凭据。", "Check delivery date and proof of receipt."),
@@ -86,6 +113,7 @@ function steps(t: T) {
 
 function Progress({ job }: { job: Job }) {
   const { t } = useLang()
+  const sequence = job.itinerary
   const current = sequence.indexOf(job.stage)
   if (job.stage === "cancelled")
     return (
@@ -104,7 +132,7 @@ function Progress({ job }: { job: Job }) {
             aria-current={index === current ? "step" : undefined}
           >
             <i>{index <= current ? <Check size={13} /> : index + 1}</i>
-            <span>{t(...stages[stage])}</span>
+            <span>{stageName(t, stage, job) || t(...stages[stage])}</span>
             <small>
               {index === 0 ? timestamp(job.created_at).slice(0, 10) : milestone?.occurred_on}
             </small>
@@ -119,10 +147,16 @@ function Sailing({ job, canEdit }: { job: Job; canEdit: boolean }) {
   const { t, lang } = useLang(),
     { open, ports } = useApp()
   const s = job.sailing
+  const Icon = icons[job.mode]
   const start = () =>
     open({
       kind: "consols",
-      initial: { origin: job.origin, destination: job.destination },
+      initial: {
+        origin: job.origin,
+        destination: job.destination,
+        mode: job.mode,
+        direction: job.direction,
+      },
       stay: true,
       onSave: (row) => open({ kind: "shipments", edit: { ...job, consol: row.id }, stay: true }),
     })
@@ -130,7 +164,7 @@ function Sailing({ job, canEdit }: { job: Job; canEdit: boolean }) {
     <Card
       title={
         <>
-          <Ship size={18} />
+          <Icon size={18} />
           {t("运输安排", "Transport plan")}
         </>
       }
@@ -163,7 +197,7 @@ function Sailing({ job, canEdit }: { job: Job; canEdit: boolean }) {
           </div>
         ))}
         <div className="voyage-icon">
-          <Anchor size={18} />
+          {waterMode(job.mode) ? <Anchor size={18} /> : <Icon size={18} />}
         </div>
       </div>
       {s ? (
@@ -195,7 +229,7 @@ function History({ job }: { job: Job }) {
         {[...job.milestones].reverse().map((m) => (
           <div key={m.id}>
             <h3>
-              {t(...stages[m.stage])}
+              {stageName(t, m.stage, job) || t(...stages[m.stage])}
               <small>{m.occurred_on}</small>
             </h3>
             <p>{m.evidence}</p>
@@ -228,11 +262,17 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
       ask,
     } = useApp()
   const [params, setParams] = useSearchParams()
-  const next = sequence[sequence.indexOf(job.stage) + 1]
-  const options = steps(t)
+  const next = job.itinerary[job.itinerary.indexOf(job.stage) + 1]
+  const options = steps(t, job)
   const open = !["closed", "cancelled"].includes(job.stage)
   const edit = open && ops.includes(role),
     manager = leads.includes(role)
+  const allowed =
+    open &&
+    ((edit && (next !== "closed" || manager)) ||
+      (role === "warehouse" && next === "loaded") ||
+      (role === "customs" && ["cleared", "released"].includes(next)) ||
+      (role === "dispatch" && ["loaded", "departed", "arrived", "delivered"].includes(next)))
   const link = { shipment: job.id }
   const advance = (stage: string) =>
     run({
@@ -249,7 +289,11 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
     })
   const tabs = [
     ["overview", t("业务概览", "Overview")],
-    ["containers", t("货柜", "Containers") + " · " + job.boxes.length + "/" + job.quantity],
+    ["cargo", t("货物明细", "Cargo") + " · " + job.cargo_summary.lines],
+    ["legs", t("运输分段", "Legs") + " · " + job.legs.filter((l) => !l.void_reason).length],
+    ...(job.requires_boxes
+      ? [["containers", t("货柜", "Containers") + " · " + job.boxes.length + "/" + job.quantity]]
+      : []),
     ["documents", t("单证", "Documents") + " · " + job.documents_count],
     ...(commercial.includes(role) ? [["charges", t("费用", "Charges")]] : []),
     ["tasks", t("待办", "Tasks") + " · " + job.pending_tasks],
@@ -265,7 +309,7 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
             title={
               <>
                 {job.number}
-                <Status value={job.stage} stage />
+                <Status value={job.stage} stage text={stageName(t, job.stage, job)} />
               </>
             }
             back="/shipments"
@@ -275,7 +319,7 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
                   {job.customer_name}
                 </See>
                 <span>·</span>
-                <Lane from={job.origin} to={job.destination} />
+                {modeLabel(t, job)} <span>·</span> <Lane from={job.origin} to={job.destination} />
                 <span>·</span>
                 {job.quantity} × {job.equipment}
               </>
@@ -287,7 +331,7 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
                   {t("分析此票", "Ask about job")}
                 </button>
                 {edit && <EditButton kind="shipments" row={job} />}
-                {edit && (next !== "closed" || manager) && (
+                {allowed && (
                   <button className="btn primary" onClick={() => advance(next)}>
                     {options[next][0]}
                     <ArrowRight size={16} />
@@ -351,6 +395,7 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
                     <ObjectDetails
                       data={job}
                       keys={[
+                        "category",
                         "booking",
                         "hbl",
                         "shipper",
@@ -397,6 +442,9 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
             </div>
           </>
         )}
+        {(current === "cargo" || current === "legs") && (
+          <FreightPanel key={current} tab={current} job={job} />
+        )}
         {current === "containers" && (
           <RelatedCard
             kind="containers"
@@ -440,7 +488,7 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
         <DetailList
           items={[
             [t("客户", "Customer"), job.customer_name],
-            [t("箱量 / 箱型", "Equipment"), job.quantity + " × " + job.equipment],
+            [t("装载单元", "Equipment"), job.quantity + " × " + job.equipment],
           ]}
         />
         <ObjectDetails
@@ -461,7 +509,9 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
           ]}
         />
         {job.sailing && <ObjectDetails data={job.sailing} keys={["vessel", "voyage", "etd", "eta"]} />}
-        <DetailList items={[[t("在用箱号", "Active containers"), job.boxes.join(", ")]]} />
+        {job.requires_boxes && (
+          <DetailList items={[[t("在用箱号", "Active containers"), job.boxes.join(", ")]]} />
+        )}
         <p>
           {t(
             "供双方核对托运资料使用。请另行确认正本和订舱结果。",

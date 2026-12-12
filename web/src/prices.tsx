@@ -4,6 +4,7 @@ import { useLang } from "./api"
 import { money, type T } from "./labels"
 import type { Draft, Quote, Surcharge, QuoteTotals } from "./types"
 import "./prices.css"
+import { bases, modes, nameOf } from "./movement"
 
 // Preview amounts in minor units. Stored approvals and invoices use server-side Decimal values.
 export function cents(value: string) {
@@ -15,23 +16,54 @@ export function amount(n: bigint) {
   return (n < 0n ? "-" : "") + String(a / 100n) + "." + String(a % 100n).padStart(2, "0")
 }
 
+function milli(value: Draft[string]) {
+  const match = /^(\d+)(?:\.(\d{0,3}))?$/.exec(String(value))
+  return match ? BigInt(match[1]) * 1000n + BigInt((match[2] || "").padEnd(3, "0")) : 0n
+}
+function factor(d: Draft) {
+  const gross = milli(d.weight),
+    cube = milli(d.volume)
+  const step = milli(d.increment) || 1000n
+  const round = (n: bigint, den = 1n) => ((n + step * den - 1n) / (step * den)) * step
+  const high = (a: bigint, b: bigint) => (a > b ? a : b)
+  switch (d.basis) {
+    case "kg":
+      return round(gross)
+    case "cbm":
+      return round(cube)
+    case "wm":
+      return high(round(gross, 1000n), round(cube))
+    case "chargeable":
+      return high(round(gross), round(cube * 1000000n, milli(d.divisor) / 1000n || 6000n))
+    case "job":
+      return 1000n
+    default:
+      return milli(d.quantity)
+  }
+}
+function extended(rate: string, units: bigint, min?: Draft[string]) {
+  const round = (cents(rate) * units + 500n) / 1000n
+  const lower = cents(String(min))
+  return lower > round ? lower : round
+}
 function preview(draft: Draft, extras: Surcharge[]): QuoteTotals {
   const data: Record<string, { buy: bigint; sell: bigint }> = {}
   const units = Number(draft.quantity) || 0
   if (!Number.isSafeInteger(units) || units < 1 || units > 999) return {}
-  for (const line of [
+  for (const [i, line] of [
     {
       currency: String(draft.currency),
       buy: String(draft.buy),
       sell: String(draft.sell),
-      basis: "unit",
+      basis: "freight",
     },
     ...extras,
-  ]) {
+  ].entries()) {
     const row = (data[line.currency] ??= { buy: 0n, sell: 0n })
-    const qty = line.basis === "unit" ? BigInt(units) : 1n
-    row.sell += cents(line.sell) * qty
-    row.buy += cents(line.buy) * qty
+    const qty =
+      line.basis === "unit" ? BigInt(units) * 1000n : line.basis === "freight" ? factor(draft) : 1000n
+    row.sell += extended(line.sell, qty, i === 0 ? draft.minimum_sell : 0)
+    row.buy += extended(line.buy, qty, i === 0 ? draft.minimum_buy : 0)
   }
   return Object.fromEntries(
     Object.entries(data).map(([k, r]) => [
@@ -79,19 +111,25 @@ export function QuoteFigures({ totals }: { totals: QuoteTotals }) {
 }
 
 export function clientLines(row: Quote, t: T) {
-  const lines = [
-    { item: t("海运费", "Ocean freight"), sell: row.sell, basis: "unit", currency: row.currency },
-    ...row.surcharges.filter((s) => Number(s.sell) > 0),
-  ]
-  return lines.map((s) => {
-    const units = s.basis === "unit" ? row.quantity : 1
-    return {
-      title: s.item,
-      basis: s.basis === "unit" ? t("按柜", "Per unit") : t("按票", "Per job"),
-      quantity: units,
-      price: s.currency + " " + money(s.sell),
-      total: s.currency + " " + money(amount(cents(s.sell) * BigInt(units))),
-    }
+  return row.breakdown.flatMap((line, i) => {
+    if (!Number(line.sell)) return []
+    const s = i ? row.surcharges[i - 1] : row
+    const label = i
+      ? line.item
+      : row.mode === "ocean"
+        ? t("海运费", "Ocean freight")
+        : nameOf(t, modes, row.mode) + t("运费", " freight")
+    const floor = !i && extended(row.sell, milli(line.units)) < cents(row.minimum_sell)
+    return [
+      {
+        title: label,
+        basis: nameOf(t, bases, s.basis === "freight" ? row.basis : s.basis),
+        quantity: String(Number(line.units)),
+        price: s.currency + " " + money(s.sell),
+        total: s.currency + " " + money(line.sell),
+        floor: floor ? t("最低收费", "Minimum charge") : "",
+      },
+    ]
   })
 }
 export function QuoteLines({ row, client = false }: { row: Quote; client?: boolean }) {
@@ -116,7 +154,9 @@ export function QuoteLines({ row, client = false }: { row: Quote; client?: boole
                 <td>{r.basis}</td>
                 <td>{r.quantity}</td>
                 <td>{r.price}</td>
-                <td>{r.total}</td>
+                <td>
+                  {r.total} {r.floor && <small>{r.floor}</small>}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -130,10 +170,8 @@ export function QuoteLines({ row, client = false }: { row: Quote; client?: boole
           <div>
             <b>{line.item}</b>
             <small>
-              {line.party || "—"} ·{" "}
-              {line.basis === "unit"
-                ? t("按柜", "Per container") + " × " + row.quantity
-                : t("按票", "Per job")}
+              {line.party || "—"} · {nameOf(t, bases, line.basis === "freight" ? row.basis : line.basis)}{" "}
+              × {Number(row.breakdown[i + 1].units)}
             </small>
           </div>
           <div>
@@ -236,7 +274,8 @@ export function ExtraEditor({ draft, items, currencies, set }: Props) {
                   onChange={(e) => update(i, "basis", e.target.value)}
                 >
                   <option value="job">{t("按票", "Per job")}</option>
-                  <option value="unit">{t("按柜", "Per container")}</option>
+                  <option value="unit">{t("按运输单元", "Per unit")}</option>
+                  <option value="freight">{t("同主运费", "Same as freight")}</option>
                 </select>
               </label>
               <label>
@@ -270,7 +309,15 @@ export function ExtraEditor({ draft, items, currencies, set }: Props) {
           </div>
         ))}
       </div>
-      {!!draft.sell && !!draft.buy && <QuoteFigures totals={preview(draft, items)} />}
+      {!!draft.sell && !!draft.buy && (
+        <>
+          <p className="hint">
+            {t("基础运费计量", "Freight basis")} · {nameOf(t, bases, String(draft.basis))} ×{" "}
+            {Number(factor(draft)) / 1000}
+          </p>
+          <QuoteFigures totals={preview(draft, items)} />
+        </>
+      )}
     </>
   )
 }

@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { useEffect, useRef, useState, type ReactNode, type FormEvent } from "react"
+import { describe, fieldLabel } from "./movement"
 import { createPortal } from "react-dom"
 import { Link } from "react-router-dom"
 import {
@@ -99,12 +100,20 @@ export function Add({ onClick, children }: { onClick: () => void; children: Slot
     </button>
   )
 }
-export function Status({ value, stage = false }: { value: string; stage?: boolean }) {
+export function Status({
+  value,
+  stage = false,
+  text,
+}: {
+  value: string
+  stage?: boolean
+  text?: string
+}) {
   const { t } = useLang()
   const label = (stage ? stages : states)[value]
   return (
     <span className={"badge status-" + (stage && value === "draft" ? "planned" : value)}>
-      {label ? t(...label) : value}
+      {text || (label ? t(...label) : value)}
     </span>
   )
 }
@@ -228,10 +237,14 @@ export function ObjectDetails({ data, keys }: { data: object; keys: string[] }) 
   const { t } = useLang()
   return (
     <DetailList
-      items={keys.map((key) => [
-        fields[key] ? t(...fields[key]) : key,
-        (data as Record<string, Slot>)[key],
-      ])}
+      items={keys.map((key) => {
+        const mode = String((data as { mode?: string }).mode || "")
+        const val = (data as Record<string, Slot>)[key]
+        return [
+          (mode ? fieldLabel(t, mode, key) : undefined) || (fields[key] ? t(...fields[key]) : key),
+          typeof val === "string" ? describe(t, key, val) : val,
+        ]
+      })}
     />
   )
 }

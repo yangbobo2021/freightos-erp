@@ -397,7 +397,7 @@ export function NetworkPage() {
       <Heading
         title={t("航线地图", "Route map")}
         subtitle={t(
-          "根据单票起讫港绘制，连线表示计划航线。",
+          "根据单票起讫地绘制，连线表示计划航线。",
           "Routes connect planned port pairs. Vessel positions are unavailable.",
         )}
       />
@@ -563,7 +563,7 @@ export function Analytics() {
                   {t("新增", "Created")} {data.new}
                 </span>
                 <span>
-                  {t("开船", "Departed")} {data.departed}
+                  {t("启运", "Departed")} {data.departed}
                 </span>
               </div>
             </div>
@@ -580,7 +580,7 @@ export function Analytics() {
                       " " +
                       item.new +
                       " / " +
-                      t("开船", "Sailed") +
+                      t("启运", "Departed") +
                       " " +
                       item.departed
                     }

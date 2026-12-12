@@ -1,12 +1,14 @@
 id,test
 A001,ops/tests/test_movement.py::MovementTests.test_air_intake_codes_and_operational_handoffs
 A002,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_and_conversion
+A002,"web/tests/export.spec.ts::rate an air import by chargeable weight, reconcile cold cargo and clear after arrival"
 A008,ops/tests/test_movement.py::MovementTests.test_air_intake_codes_and_operational_handoffs
 A008,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 F001,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 F001,ops/tests/test_transport.py::OperationsTests.test_booking_to_closure
 F001,"web/tests/export.spec.ts::record a booking, load a box, review source files, advance events and gate closing"
 F002,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
+F002,"web/tests/export.spec.ts::rate an air import by chargeable weight, reconcile cold cargo and clear after arrival"
 F003,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 F004,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 F019,ops/tests/test_documents.py::DocumentTests.test_email_to_quote_to_job
@@ -26,6 +28,7 @@ F121,ops/tests/test_imports.py::ImportTests.test_rate_rows_permissions_and_date_
 F123,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_and_conversion
 F125,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_and_conversion
 F125,ops/tests/test_pricing.py::PricingTests.test_multi_currency_extras_and_per_job_costs
+F125,"web/tests/export.spec.ts::rate an air import by chargeable weight, reconcile cold cargo and clear after arrival"
 F129,ops/tests/test_schedule.py::ScheduleTests.test_preview_effect_confirm_replay_and_replacement
 F130,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_and_conversion
 F130,ops/tests/test_pricing.py::PricingTests.test_approval_snapshot_duplicate_requests_and_conversion

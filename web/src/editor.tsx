@@ -6,11 +6,13 @@ import { queryString, useApp, useLang, useQuery, useDebounced, type FormRequest 
 import { day, documents, fields, money, nouns, stages, type T } from "./labels"
 import { FormFooter, Modal, Flag, Spinner, useSubmit, Lane } from "./ui"
 import type { AnyRow, Customer, Consol, Shipment, Draft, Kind, Page, Rate, RateBasis } from "./types"
+import { bases, modes, directions, categories, fieldLabel, nameOf, unitOptions } from "./movement"
+import type { Airport } from "./types"
 import { ExtraEditor } from "./prices"
 import type { Surcharge } from "./types"
 import "./editor.css"
 
-const equipment = ["20GP", "40GP", "40HQ", "45HQ", "20RF", "40RF"]
+const equipment = unitOptions((zh) => zh).map(([value]) => value)
 const currency = ["USD", "CNY", "EUR", "GBP", "HKD", "SGD", "AUD", "CAD", "CHF", "AED"]
 const incoterm = "EXW FCA FAS FOB CFR CIF CPT CIP DAP DPU DDP".split(" ")
 type Value = Draft[string]
@@ -86,7 +88,33 @@ export const checks = [
   "destination",
 ]
 
-function fieldList(kind: Kind, t: T, owners: [string, string][]): Field[] {
+function fieldList(kind: Kind, t: T, owners: [string, string][], draft: Draft): Field[] {
+  const profile: Field[] = [
+    { key: "mode", type: "choice", required: true, choices: choices(modes, t) },
+    {
+      key: "direction",
+      type: "choice",
+      required: true,
+      label: t("业务方向", "Direction"),
+      choices: choices(directions, t),
+    },
+    ...lane,
+  ]
+  const cargo: Field[] = [
+    { key: "category", type: "choice", choices: choices(categories, t), required: true },
+    { ...box, choices: unitOptions(t, String(draft.mode)) },
+  ]
+  const conditions: Field[] = [
+    { key: "basis", type: "choice", required: true, choices: choices(bases, t) },
+    ...(draft.basis === "chargeable"
+      ? [{ key: "divisor", type: "number" as const, min: 1, max: 1000000, required: true }]
+      : []),
+    ...(["unit", "job"].includes(String(draft.basis))
+      ? []
+      : [{ key: "increment", type: "decimal" as const, min: 0.001, required: true }]),
+    { key: "minimum_buy", type: "money", required: true },
+    { key: "minimum_sell", type: "money", required: true },
+  ]
   const owner: Field = { key: "owner", type: "choice", choices: owners }
   switch (kind) {
     case "customers":
@@ -102,9 +130,10 @@ function fieldList(kind: Kind, t: T, owners: [string, string][]): Field[] {
       ]
     case "rates":
       return [
-        ...lane,
-        box,
+        ...profile,
+        ...cargo,
         { key: "transit_days", type: "number", required: true, min: 1, max: 365 },
+        ...conditions,
         ...pricing,
         { key: "valid_from", type: "date", required: true },
         notes,
@@ -113,9 +142,20 @@ function fieldList(kind: Kind, t: T, owners: [string, string][]): Field[] {
     case "quotes":
       return [
         customerLink,
-        ...lane,
-        box,
+        ...profile,
+        ...cargo,
         units,
+        {
+          key: "weight",
+          type: "decimal",
+          required: ["kg", "chargeable", "wm"].includes(String(draft.basis)),
+        },
+        {
+          key: "volume",
+          type: "decimal",
+          required: ["cbm", "chargeable", "wm"].includes(String(draft.basis)),
+        },
+        ...conditions,
         ...pricing,
         { key: "ready_on", type: "date" },
         { key: "goods", full: true },
@@ -124,8 +164,8 @@ function fieldList(kind: Kind, t: T, owners: [string, string][]): Field[] {
     case "shipments":
       return [
         customerLink,
-        ...lane,
-        box,
+        ...profile,
+        ...cargo,
         units,
         { key: "goods" },
         { key: "ready_on", type: "date" },
@@ -137,6 +177,7 @@ function fieldList(kind: Kind, t: T, owners: [string, string][]): Field[] {
         { key: "incoterm", type: "choice", choices: pairs(incoterm) },
         { key: "consol", type: "lookup", related: "consols", full: true },
         { key: "booking" },
+        { key: "direct", type: "check" },
         { key: "hbl" },
         { key: "reference" },
         owner,
@@ -144,7 +185,7 @@ function fieldList(kind: Kind, t: T, owners: [string, string][]): Field[] {
       ]
     case "consols":
       return [
-        ...lane,
+        ...profile,
         { key: "carrier", required: true },
         { key: "mbl" },
         { key: "vessel", required: true },
@@ -214,7 +255,7 @@ function fieldList(kind: Kind, t: T, owners: [string, string][]): Field[] {
           required: true,
           type: "area",
           full: true,
-          placeholder: t("粘贴客户原文、起讫港、箱量和货好时间…", "Paste customer instructions…"),
+          placeholder: t("粘贴客户原文、起讫地、货量与交付要求…", "Paste customer instructions…"),
         },
       ]
     case "documents":
@@ -261,6 +302,8 @@ function FinderField({ field, value, update, draft }: Props) {
   const linked = useQuery<Customer | Consol | Shipment>(value ? type + "/" + value : null)
   const query: Draft = { q: search, limit: 20 }
   if (type === "consols") {
+    query.mode = draft.mode
+    query.direction = draft.direction
     query.origin = draft.origin
     query.destination = draft.destination
   }
@@ -277,7 +320,7 @@ function FinderField({ field, value, update, draft }: Props) {
     document.addEventListener("pointerdown", close)
     return () => document.removeEventListener("pointerdown", close)
   }, [show])
-  const label = t(...fields[field.key])
+  const label = field.label || t(...fields[field.key])
   return (
     <div className="lookup" ref={holder}>
       <div className="lookup-label">
@@ -378,16 +421,25 @@ function FinderField({ field, value, update, draft }: Props) {
 }
 
 function Control(props: Props) {
-  const { field: f, value, update } = props
+  const { field: f, value, update, draft } = props
   const { t, lang } = useLang(),
     { ports, geography } = useApp()
   const listId = useId()
-  const label = f.label || (fields[f.key] ? t(...fields[f.key]) : f.key)
+  const label =
+    f.label ||
+    (draft.mode ? fieldLabel(t, String(draft.mode), f.key) : undefined) ||
+    (fields[f.key] ? t(...fields[f.key]) : f.key)
   if (f.type === "lookup") return <FinderField {...props} />
   if (f.type === "check")
     return (
       <label className="check">
-        <input type="checkbox" checked={!!value} onChange={(e) => update(e.target.checked)} />
+        <input
+          type="checkbox"
+          name={f.key}
+          disabled={f.locked}
+          checked={!!value}
+          onChange={(e) => update(e.target.checked)}
+        />
         {label}
       </label>
     )
@@ -419,12 +471,14 @@ function Control(props: Props) {
         </select>
       ) : f.type === "area" ? (
         <textarea {...common} rows={f.key === "body" ? 7 : 3} onChange={(e) => update(e.target.value)} />
+      ) : f.type === "port" && draft.mode === "air" ? (
+        <AirportField {...props} />
       ) : f.type === "port" ? (
         <>
           <input
             {...common}
             list={listId}
-            placeholder={t("港口代码，如 CNSHA", "Port code e.g. CNSHA")}
+            placeholder={t("地点代码，如 CNSHA", "Location code, e.g. CNSHA")}
             pattern="[A-Za-z]{2}[A-Za-z2-9]{3}"
             maxLength={5}
             onChange={(e) => update(e.target.value.toUpperCase())}
@@ -461,13 +515,33 @@ export function ReviewFields({
   data: Record<string, string>
   change: (data: Record<string, string>) => void
 }) {
-  const keys = mail ? [...checks, "quantity", "equipment", "goods", "ready_on", "incoterm"] : checks
+  const { t } = useLang()
+  const keys = mail
+    ? [
+        "mode",
+        "direction",
+        "category",
+        ...checks,
+        "quantity",
+        "equipment",
+        "goods",
+        "ready_on",
+        "incoterm",
+      ]
+    : checks
   return (
     <div className="form-grid">
       {keys.map((key) => {
         const f: Field = { key }
         if (key === "origin" || key === "destination") f.type = "port"
-        if (key === "equipment") Object.assign(f, box, { required: false })
+        if (key === "equipment")
+          Object.assign(f, box, { required: false, choices: unitOptions(t, data.mode) })
+        if (key === "mode" || key === "direction" || key === "category")
+          Object.assign(f, {
+            type: "choice",
+            choices: choices(key === "mode" ? modes : key === "direction" ? directions : categories, t),
+            label: fieldLabel(t, data.mode, key),
+          })
         if (key === "ready_on") f.type = "date"
         return (
           <Control
@@ -495,7 +569,15 @@ function defaults(kind: Kind) {
     stage: "booked",
     offset_days: 0,
     terms_days: 30,
-    direction: "AR",
+    direction: kind === "charges" ? "AR" : "export",
+    mode: ["rates", "quotes", "shipments", "consols"].includes(kind) ? "ocean" : undefined,
+    category: "general",
+    basis: "unit",
+    increment: "1",
+    divisor: 6000,
+    minimum_buy: "0",
+    minimum_sell: "0",
+    direct: false,
     kind: "packing",
   }
   if (kind === "documents") base.kind = "packing"
@@ -509,24 +591,41 @@ function readOnly(request: FormRequest, key: string) {
   if (
     kind === "consols" &&
     (edit as Consol).shipment_count > 0 &&
-    ["cutoff", "etd", "eta"].includes(key)
+    ["cutoff", "etd", "eta", "mode", "direction", "origin", "destination"].includes(key)
   )
     return true
   if (kind !== "shipments") return false
   const job = edit as Shipment
-  const stage = Object.keys(stages).indexOf(job.stage)
-  if (stage >= 1 && ["consol", "booking"].includes(key)) return true
-  if (stage >= 2 && ["packages", "volume", "weight"].includes(key)) return true
-  if (stage >= 4 && key === "hbl") return true
+  const stage = job.itinerary.indexOf(job.stage)
+  if (stage >= 1 && ["consol", "booking", "direct"].includes(key)) return true
+  if (stage >= 2 && ["packages", "volume", "weight", "goods"].includes(key)) return true
+  if (stage >= job.itinerary.indexOf("departed") && key === "hbl") return true
   return (
     !!(stage || job.quote) &&
-    ["customer", "origin", "destination", "quantity", "equipment"].includes(key)
+    [
+      "customer",
+      "origin",
+      "destination",
+      "quantity",
+      "equipment",
+      "category",
+      "mode",
+      "direction",
+    ].includes(key)
   )
 }
 
 export function rateDraft(r: RateBasis): Draft {
   return {
     rate: r.id,
+    mode: r.mode || "ocean",
+    direction: r.direction || "export",
+    category: r.category || "general",
+    basis: r.basis || "unit",
+    increment: r.increment || "1",
+    divisor: r.divisor || 6000,
+    minimum_buy: r.minimum_buy || "0",
+    minimum_sell: r.minimum_sell || "0",
     rate_version: r.version,
     origin: r.origin,
     destination: r.destination,
@@ -550,6 +649,9 @@ function MatchingRates({ draft, set }: { draft: Draft; set: (d: Draft) => void }
             origin: draft.origin,
             destination: draft.destination,
             equipment: draft.equipment,
+            mode: draft.mode,
+            direction: draft.direction,
+            category: draft.category,
             current: 1,
             limit: 8,
           })
@@ -562,7 +664,7 @@ function MatchingRates({ draft, set }: { draft: Draft; set: (d: Draft) => void }
       {response.data.results.map((r) => (
         <button type="button" key={r.id} onClick={() => set({ ...draft, ...rateDraft(r) })}>
           <span>
-            {r.carrier} · {r.transit_days}
+            {r.carrier} · {nameOf(t, bases, r.basis)} · {r.transit_days}
             {t(" 天", " days")}
           </span>
           <strong>
@@ -587,6 +689,7 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
     kind,
     t,
     members.filter((m) => m.active).map((m) => [String(m.id), m.name]),
+    draft,
   )
   if (kind === "documents" && !fileMode)
     controls.push(
@@ -650,7 +753,22 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
   const update = (key: string, value: Value) =>
     set((prev) => {
       const next = { ...prev, [key]: value }
-      if (key === "origin" || key === "destination") next.consol = null
+      if (["mode", "direction", "origin", "destination"].includes(key)) next.consol = null
+      if (key === "mode") {
+        next.equipment =
+          {
+            air: "LOOSE",
+            ocean: "40HQ",
+            road: "FTL",
+            rail: "WAGON",
+            river: "BULK",
+            parcel: "PIECE",
+            multimodal: "PALLET",
+          }[String(value)] || ""
+        next.basis = value === "air" ? "chargeable" : "unit"
+        next.increment = value === "air" ? "0.5" : "1"
+      }
+      if (key === "direct" && value) next.hbl = ""
       return next
     })
   const title = edit
@@ -703,7 +821,7 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
           {kind === "consols" && edit && (edit as Consol).shipment_count > 0 && (
             <Flag>
               {t(
-                "此集运已关联单票，调整日期请使用「船期变更」。",
+                "此集运已关联单票，调整日期请在详情中预览改期。",
                 "Use Reschedule to review date changes on linked shipments.",
               )}
             </Flag>
@@ -722,13 +840,34 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
             {list.map((f) => {
               const locked =
                 readOnly(request, f.key) ||
+                (f.key === "hbl" && !!draft.direct) ||
                 (kind === "quotes" &&
                   !!draft.rate &&
-                  ["carrier", "origin", "destination", "currency", "equipment", "buy"].includes(f.key))
+                  [
+                    "carrier",
+                    "origin",
+                    "destination",
+                    "currency",
+                    "equipment",
+                    "buy",
+                    "mode",
+                    "direction",
+                    "category",
+                    "basis",
+                    "increment",
+                    "divisor",
+                    "minimum_buy",
+                    "minimum_sell",
+                  ].includes(f.key))
               return (
                 <div key={f.key} className={f.full ? "full" : ""}>
                   <Control
-                    field={{ ...f, locked }}
+                    field={{
+                      ...f,
+                      locked,
+                      label:
+                        f.label || (draft.mode ? fieldLabel(t, String(draft.mode), f.key) : undefined),
+                    }}
                     value={draft[f.key]}
                     update={(value) => update(f.key, value)}
                     draft={draft}
@@ -850,5 +989,45 @@ export function ActionForm({ action, close }: { action: Operation; close: () => 
         />
       </form>
     </Modal>
+  )
+}
+
+export function AirportField({ field, value, update }: Props) {
+  const { t, lang } = useLang()
+  const id = useId()
+  const code = String(value || "")
+  const query = useDebounced(code, 150)
+  const list = useQuery<Airport[]>("airports?q=" + encodeURIComponent(query))
+  const match = list.data?.find((a) => a.iata === code || a.code === code)
+  return (
+    <>
+      <input
+        type="text"
+        name={field.key}
+        disabled={field.locked}
+        required={field.required}
+        value={code}
+        placeholder={t("三字码或城市，如 PVG", "Airport code or city, e.g. PVG")}
+        list={id}
+        autoComplete="off"
+        pattern="([A-Za-z]{3}|[A-Za-z]{2}[A-Za-z2-9]{3})"
+        onChange={(e) => update(e.target.value.toUpperCase())}
+        onBlur={() => {
+          if (match) update(match.code)
+        }}
+      />
+      <datalist id={id}>
+        {list.data?.map((a) => (
+          <option key={a.code} value={a.code}>
+            {a.iata} · {a[lang]} · {a.city}
+          </option>
+        ))}
+      </datalist>
+      {match && (
+        <small>
+          {match.iata} · {match[lang]} · {match.time_zone}
+        </small>
+      )}
+    </>
   )
 }

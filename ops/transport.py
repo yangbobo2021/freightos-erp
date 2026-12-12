@@ -250,7 +250,7 @@ def validate_step(job, target):
         raise ValidationError("请按下一运输节点推进。")
     if target == Stage.BOOKED:
         if not (job.consol_id and job.booking):
-            raise ValidationError("请先关联主运单并登记订舱或预报凭据。")
+            raise ValidationError("请先关联集运主单并登记订舱或预报凭据。")
         verify_legs(job)
     if target == Stage.LOADED or (job.direction == Direction.IMPORT and target == Stage.DEPARTED):
         if (

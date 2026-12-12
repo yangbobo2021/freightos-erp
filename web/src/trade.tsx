@@ -2,6 +2,7 @@
 import { Link, useNavigate } from "react-router-dom"
 import { Check, ArrowRight, FileText, Mail, Undo2 } from "lucide-react"
 import { useApp, useLang } from "./api"
+import { modeLabel, nameOf, modes } from "./movement"
 import { day, leads, sales, finance, money, timestamp } from "./labels"
 import { Heading, Lane, DetailList, ObjectDetails, Flag, Status, Empty } from "./ui"
 import { EditButton, Card, See, Copy, PrintButton, Sheet, type PanelProps } from "./panels"
@@ -56,16 +57,26 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
       (customer.contact || customer.name) + "，您好！",
       "Hello " + (customer.contact || customer.name) + ",",
     ),
-    t("请查收海运报价 ", "Please find our ocean freight quote ") + row.number,
+    t("请查收运输报价 ", "Please find our freight quote ") + row.number,
+    modeLabel(t, row),
     row.origin + " → " + row.destination + "  ·  " + row.carrier,
     row.quantity + " × " + row.equipment,
     ...clientLines(row, t).map(
-      (line) => line.title + " · " + line.price + " × " + line.quantity + " = " + line.total,
+      (line) =>
+        line.title +
+        " · " +
+        line.basis +
+        " · " +
+        line.price +
+        " × " +
+        line.quantity +
+        (line.floor ? " · " + line.floor + " " : " = ") +
+        line.total,
     ),
     t("报价合计 ", "Quoted total ") + totalText(row.totals, "sell", true),
     t("报价有效期至 ", "Valid through ") + row.valid_until,
     t(
-      "请回复确认。舱位和船期以承运人确认为准。",
+      "请回复确认。舱位和班期以承运人确认为准。",
       "Please reply to confirm. Schedule and space are subject to carrier confirmation.",
     ),
     workspace.name,
@@ -179,6 +190,14 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
                       "destination",
                       "carrier",
                       "valid_until",
+                      "mode",
+                      "direction",
+                      "category",
+                      "basis",
+                      "weight",
+                      "volume",
+                      "minimum_buy",
+                      "minimum_sell",
                       "equipment",
                       "quantity",
                       "buy",
@@ -247,7 +266,14 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
         </div>
       </div>
       {approved && (
-        <Sheet row={row} title={t("海运报价单", "Ocean freight quotation")}>
+        <Sheet
+          row={row}
+          title={
+            row.mode === "ocean"
+              ? t("海运报价单", "Ocean freight quotation")
+              : nameOf(t, modes, row.mode) + t("报价单", " freight quotation")
+          }
+        >
           <ObjectDetails data={customer} keys={["name", "contact", "email", "address"]} />
           <hr />
           <ObjectDetails
@@ -259,6 +285,11 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
               "valid_until",
               "goods",
               "ready_on",
+              "mode",
+              "direction",
+              "category",
+              "weight",
+              "volume",
               "equipment",
               "quantity",
             ]}
@@ -275,7 +306,7 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
           </div>
           <p>
             {t(
-              "此报价仅包含所列费用，舱位和船期以承运人确认为准。",
+              "此报价仅包含所列费用，舱位和班期以承运人确认为准。",
               "Only listed fees are included. Space and schedule are subject to carrier confirmation.",
             )}
           </p>

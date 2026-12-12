@@ -135,7 +135,27 @@ export interface Customer extends Row {
   active: boolean
   shipment_count: number
 }
-export interface Pricing extends Row {
+export type Airport = Port & {
+  code: string
+  iata: string
+  icao: string
+  time_zone: string
+  city: string
+  country: string
+}
+export interface FreightProfile {
+  mode: string
+  direction: string
+}
+export interface Tariff extends FreightProfile {
+  category: string
+  basis: string
+  divisor: number
+  increment: string
+  minimum_buy: string
+  minimum_sell: string
+}
+export interface Pricing extends Row, Tariff {
   origin: string
   destination: string
   carrier: string
@@ -151,19 +171,20 @@ export interface Rate extends Pricing {
   valid_from: string
   active: boolean
 }
-export type RateBasis = Pick<
-  Rate,
-  | "id"
-  | "version"
-  | "origin"
-  | "destination"
-  | "equipment"
-  | "carrier"
-  | "currency"
-  | "buy"
-  | "sell"
-  | "valid_until"
->
+export type RateBasis = Partial<Tariff> &
+  Pick<
+    Rate,
+    | "id"
+    | "version"
+    | "origin"
+    | "destination"
+    | "equipment"
+    | "carrier"
+    | "currency"
+    | "buy"
+    | "sell"
+    | "valid_until"
+  >
 export interface RateOffer extends RateBasis {
   number: string
   transit_days: number
@@ -180,12 +201,15 @@ export interface Surcharge {
   item: string
   party: string
   currency: string
-  basis: "unit" | "job"
+  basis: "unit" | "job" | "freight"
   buy: string
   sell: string
 }
 export type QuoteTotals = Record<string, { buy: string; sell: string; margin: string }>
 export interface Quote extends Pricing {
+  weight: string | null
+  volume: string | null
+  breakdown: { item: string; currency: string; units: string; buy: string; sell: string }[]
   surcharges: Surcharge[]
   totals: QuoteTotals
   customer: number
@@ -203,7 +227,7 @@ export interface Quote extends Pricing {
   acceptance: string
   shipment_id: number | null
 }
-export interface Consol extends Row {
+export interface Consol extends Row, FreightProfile {
   origin: string
   destination: string
   carrier: string
@@ -230,7 +254,11 @@ export interface Milestone extends Row {
   occurred_on: string
   actor_name: string
 }
-export interface Shipment extends Row {
+export interface Shipment extends Row, FreightProfile {
+  itinerary: string[]
+  requires_boxes: boolean
+  direct: boolean
+  category: string
   origin: string
   destination: string
   customer: number
@@ -269,7 +297,53 @@ export interface Followup {
   priority: string
   task: number | null
 }
+export type CargoLine = Row & {
+  shipment: number
+  goods: string
+  category: string
+  sku: string
+  hs_code: string
+  country: string
+  package_type: string
+  packages: number
+  weight: string
+  volume: string
+  length_cm: string | null
+  width_cm: string | null
+  height_cm: string | null
+  lot: string
+  serial: string
+  currency: string
+  value: string | null
+  temp_min: string | null
+  temp_max: string | null
+  clearance_ref: string
+  notes: string
+  void_reason: string
+}
+export type Leg = Row & {
+  shipment: number
+  mode: string
+  origin: string
+  destination: string
+  sequence: number
+  carrier: string
+  service: string
+  reference: string
+  depart_at: string
+  arrive_at: string
+  departed_at: string | null
+  arrived_at: string | null
+  departed_by: number | null
+  arrived_by: number | null
+  dispatch_evidence: string
+  arrival_evidence: string
+  void_reason: string
+}
 export interface Job extends Shipment {
+  legs: Leg[]
+  cargo_lines: CargoLine[]
+  cargo_summary: { lines: number; packages: number; weight: string; volume: string }
   followups: Followup[]
   milestones: Milestone[]
   discrepancies: Conflict[]

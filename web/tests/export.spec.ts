@@ -711,3 +711,82 @@ test("create an independent foreign company, register a local terminal and switc
   await link(p, "空间设置").click()
   await expect(p.getByText(/USQZX · 美国西岸堆场/)).toHaveCount(0)
 })
+
+test("rate an air import by chargeable weight, reconcile cold cargo and clear after arrival", async ({
+  page: p,
+}) => {
+  await login(p)
+  await link(p, "客户管理").click()
+  await link(p, "青枫灯具").click()
+  await button(p, "新建报价").click()
+  await field(dialog(p), "mode").selectOption("air")
+  await field(dialog(p), "direction").selectOption("import")
+  await field(dialog(p), "category").selectOption("cold")
+  await expect(field(dialog(p), "basis")).toHaveValue("chargeable")
+  await expect(field(dialog(p), "equipment")).toHaveValue("LOOSE")
+  await fill(dialog(p), {
+    origin: "USJFK",
+    destination: "CNPVG",
+    goods: "温控样品",
+    weight: "180",
+    volume: "1.501",
+    carrier: "Altitude Air",
+    buy: "2.13",
+    sell: "2.99",
+    minimum_sell: "800",
+  })
+  await expect(dialog(p)).toContainText("250.5")
+  await expect(dialog(p).locator(".price-totals")).toContainText("533.57")
+  await save(p)
+  await button(p, "批准报价").click()
+  await save(p, "确认")
+  await expect(p.locator(".prose")).toContainText("最低收费")
+  await expect(p.locator(".prose")).toContainText("800.00")
+  await button(p, "确认成交并转单").click()
+  await fill(dialog(p), { evidence: "Client ACK 165" })
+  await save(p, "确认")
+  await expect(p.locator("h1 .badge")).toHaveText("待预报")
+  await expect(p.locator(".job-head")).toContainText("空运 · 进口")
+  await expect(p.locator(".job-tabs")).not.toContainText("货柜")
+  await button(p, "新建集运").click()
+  await expect(field(dialog(p), "mode")).toHaveValue("air")
+  await expect(dialog(p)).toContainText("航空主运单")
+  await fill(dialog(p), {
+    carrier: "Altitude Air",
+    mbl: "999-12345675",
+    vessel: "Altitude 7",
+    voyage: "ALT220",
+    etd: day(-2),
+    eta: day(),
+  })
+  await button(dialog(p), "保存").click()
+  await expect(dialog(p).getByText("编辑单票")).toBeVisible()
+  await fill(dialog(p), { booking: "PRE-19", hbl: "HA-002" })
+  await save(p)
+  await stage(p, "确认预报", "已预报")
+  await p.locator(".job-tabs button").filter({ hasText: "货物明细" }).click()
+  await button(p, "新增货物").click()
+  await field(dialog(p), "country").selectOption("US")
+  await fill(dialog(p), {
+    packages: "3",
+    weight: "180",
+    volume: "1.501",
+    temp_min: "2",
+    temp_max: "5",
+    clearance_ref: "Cold chain review 1",
+    lot: "A102",
+  })
+  await save(p)
+  await expect(p.locator(".freight-table")).toContainText("A102")
+  await button(p, "更新单票合计").click()
+  await save(p, "确认")
+  await expect(p.locator(".cargo-compare")).toContainText("合计一致")
+  await stage(p, "确认起飞", "运输中")
+  await stage(p, "确认到达", "已到达")
+  await stage(p, "登记放行", "已放行")
+  await stage(p, "登记签收", "已签收")
+  await p.reload()
+  await expect(p.locator(".freight-table")).toContainText("A102")
+  await p.setViewportSize({ width: 390, height: 900 })
+  await noOverflow(p)
+})
