@@ -117,7 +117,7 @@ def trace(product, quantity, details, at, house, *, allow_expired=False, serials
         )
 
 
-def check_bond(contract, product, bond, quantity, at):
+def check_bond(contract, product, bond, quantity, at, transfer=None):
     house = contract.warehouse
     if not bond:
         ensure(
@@ -132,6 +132,12 @@ def check_bond(contract, product, bond, quantity, at):
         and bond.admitted <= at,
         "请核对所选场所的监管批次、货主商品和入区时间。",
     )
+    if bond.parent_id:
+        assigned = bond.from_move.stock_orders.exclude(state="void").first()
+        ensure(
+            not assigned or (transfer and assigned.pk == transfer.pk),
+            "此批次已绑定在途库存，请从调拨单接收。",
+        )
     linked = fixed_totals(bond.physical, "bond_id", "original", "on_hand").get(
         bond.pk, (ZERO, ZERO)
     )
@@ -268,7 +274,17 @@ def adjust_lot(lot, event, delta):
 
 
 def accept(
-    board, event, contract, product, b, quantity, details, condition="qa", plate="", bond=None
+    board,
+    event,
+    contract,
+    product,
+    b,
+    quantity,
+    details,
+    condition="qa",
+    plate="",
+    bond=None,
+    transfer=None,
 ):
     applicable(contract, event.at)
     ensure(
@@ -280,7 +296,7 @@ def accept(
     trace(
         product, quantity, details, event.at, contract.warehouse, allow_expired=condition != "free"
     )
-    check_bond(contract, product, bond, quantity, event.at)
+    check_bond(contract, product, bond, quantity, event.at, transfer)
     target_bin(contract, b, product, quantity, condition, plate)
     if contract.weight or contract.volume:
         quota(

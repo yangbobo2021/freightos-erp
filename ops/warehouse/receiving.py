@@ -365,6 +365,7 @@ class Notices(c.StockBoard):
         roles=writers,
     )
     def cancel(self, r, d):
+        ensure(not hasattr(r, "transfer"), "在途预报不能单独撤回。")
         ensure(not r.items.filter(received__gt=0).exists(), "已实收，不能撤销。")
         revise(r, state="void", reason=d["evidence"])
         serve.tasks(self, r)
@@ -381,7 +382,7 @@ class Notices(c.StockBoard):
                 "收货位|Receiving bin",
                 c.bins("receive", "check", warehouse=lambda r: r.contract.warehouse),
             ),
-            text("scan", "实扫条码或货号|Scanned barcode or SKU", 100),
+            text("scan", "实扫条码或货号|Scanned barcode or SKU", 180),
             qty(),
             *c.TRACK,
             c.PLATE,
@@ -391,7 +392,7 @@ class Notices(c.StockBoard):
             text("variance", "差异与现场记录|Discrepancy", 300, False),
             proof("理货和收货凭证|Tally and receipt"),
         ],
-        when=active,
+        when=lambda r: active(r) and not hasattr(r, "transfer"),
         style="primary",
     )
     def receive(self, r, d):

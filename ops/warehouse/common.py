@@ -82,6 +82,7 @@ KINDS = {
     "ship": "发货|Dispatch",
     "adjust": "盘点调整|Count adjustment",
     "transfer": "调出|Transfer out",
+    "bond-exit": "监管出区|Supervised exit",
     "arrive": "调入|Transfer in",
     "return": "退货|Return",
     "dispose": "处置|Disposal",

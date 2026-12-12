@@ -206,7 +206,12 @@ def verify_source(r, p, at, bond):
             )
 
 
-def receive(board, r, d):
+def receive(board, r, d, *, transfer=None):
+    if hasattr(r, "transfer"):
+        ensure(
+            transfer and transfer.pk == r.transfer.pk and d["line"].notice_id == r.pk,
+            "调入预报请按在途行收货。",
+        )
     line = d["line"]
     p = line.product
     quantity = d["quantity"]
@@ -215,7 +220,8 @@ def receive(board, r, d):
     verify_source(r, p, at, d["bond"])
     from .identifiers import verify_item
 
-    verify_item(p, d["scan"], d, plate=d["plate"])
+    if not transfer:
+        verify_item(p, d["scan"], d, plate=d["plate"])
     ensure(line.received + quantity < ledger.LIMIT, "数量超限。")
     flags = []
     if line.received + quantity > line.quantity:
@@ -245,6 +251,7 @@ def receive(board, r, d):
         condition=kind,
         plate=d["plate"],
         bond=d["bond"],
+        transfer=transfer,
     )
     row = board.add(
         GoodsReceipt,
@@ -319,6 +326,7 @@ def inspect(board, r, d):
 
 
 def finish(board, r, d):
+    ensure(not hasattr(r, "transfer") or r.transfer.state == "done", "请先核对全部在途库存。")
     ensure(r.items.filter(received__gt=0).exists(), "无实收记录，若未到货请核实撤回。")
     ensure(
         not GoodsReceipt.objects.filter(line__notice=r).exclude(state="done").exists(),

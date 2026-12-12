@@ -451,6 +451,7 @@ class Lots(CustomsBoard):
                 ],
             ),
             history(r),
+            physical(r),
             ledger(r),
             table(
                 "出区与暂离|Movements",
@@ -839,3 +840,22 @@ class Extensions(CustomsBoard):
             decision=d["evidence"],
             state="active" if approved else "rejected",
         )
+
+
+def physical(r):
+    if not r.physical.exists() and not hasattr(r.site, "warehouse"):
+        return None
+    from ..warehouse.transit import tally
+
+    t = tally(r)
+    return group(
+        "监管与仓库数量|Ledger vs physical stock",
+        [
+            ("场内监管数|On site per register", num(r.stock - r.away)),
+            ("仓库场内数|On site per warehouse", num(t["onsite"])),
+            ("未匹配场内|On-site difference", num(t["gap"])),
+            ("监管在外|Off site per register", num(r.away)),
+            ("仓库在途|In transit per warehouse", num(t["away"])),
+            ("未匹配在途|Off-site difference", num(t["transit_gap"])),
+        ],
+    )

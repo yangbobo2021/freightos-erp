@@ -243,7 +243,7 @@ class GoodsReceipt(Numbered):
     position = m.ForeignKey(StockPosition, on_delete=P, related_name="receipts", null=True)
     reference = m.CharField(max_length=120)
     at = m.DateTimeField()
-    scan = m.CharField(max_length=100)
+    scan = m.CharField(max_length=180)
     temperature = m.DecimalField(max_digits=6, decimal_places=2, null=True)
     variance = m.CharField(max_length=300, blank=True)
     evidence = m.CharField(max_length=300)
@@ -307,3 +307,61 @@ class RestrictedLot(Record):
 
     class Meta:
         constraints = [m.UniqueConstraint(fields=["restriction", "lot"], name="recall_lot")]
+
+
+class StockTransfer(Numbered):
+    contract = m.ForeignKey(StorageContract, on_delete=P, related_name="outward")
+    target = m.ForeignKey(StorageContract, null=True, on_delete=P, related_name="transfers_in")
+    move = m.ForeignKey("ops.BondMove", null=True, on_delete=P, related_name="stock_orders")
+    transit = m.ForeignKey(Bin, null=True, on_delete=P, related_name="in_transit")
+    notice = m.OneToOneField(InboundNotice, null=True, on_delete=P, related_name="transfer")
+    reference = m.CharField(max_length=120)
+    carrier = m.CharField(max_length=180)
+    vehicle = m.CharField(max_length=120, blank=True)
+    kind = m.CharField(max_length=16)
+    due = m.DateTimeField(null=True)
+    state = m.CharField(max_length=16, default="reserved")
+    author = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    dispatched = m.ForeignKey(Membership, on_delete=P, related_name="+", null=True)
+    sent = m.DateTimeField(null=True)
+    finished = m.DateTimeField(null=True)
+    evidence = m.CharField(max_length=300)
+    reason = m.CharField(max_length=300, blank=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(fields=["workspace", "reference"], name="stock_transfer_ref"),
+            m.UniqueConstraint(
+                fields=["move"], condition=~m.Q(state="void"), name="one_bond_transfer"
+            ),
+        ]
+
+
+class TransferItem(Record):
+    transfer = m.ForeignKey(StockTransfer, on_delete=P, related_name="items")
+    position = m.ForeignKey(StockPosition, on_delete=P, related_name="transfers")
+    away = m.ForeignKey(StockPosition, null=True, on_delete=P, related_name="outstanding")
+    intake = m.OneToOneField(NoticeLine, null=True, on_delete=P, related_name="transfer_item")
+    quantity = units()
+    received = units(default=0)
+    lost = units(default=0)
+    scan = m.CharField(max_length=180, blank=True)
+    shortfall = m.CharField(max_length=300, blank=True)
+    approver = m.ForeignKey(Membership, null=True, on_delete=P, related_name="+")
+
+    @property
+    def remaining(self):
+        return self.quantity - self.received - self.lost
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            m.UniqueConstraint(fields=["transfer", "position"], name="transfer_source_once"),
+            m.CheckConstraint(
+                condition=m.Q(
+                    received__gte=0, lost__gte=0, quantity__gte=m.F("received") + m.F("lost")
+                ),
+                name="transfer_capacity",
+            ),
+        ]

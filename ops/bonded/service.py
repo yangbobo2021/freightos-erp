@@ -296,6 +296,8 @@ def accept(board, lot, d):
 
 
 def applicable(lot, kind, at):
+    if lot.parent_id:
+        ensure(not lot.from_move.stock_orders.filter(state="away").exists(), "调拨货物尚待实收。")
     ensure(lot.state == "active" and (not lot.hold or kind == "loss"), "该批次已结清或差异待处理。")
     day = timezone.localdate(at)
     valid(lot.site, day)
@@ -411,12 +413,18 @@ def review(board, r, d):
 
 
 def cancel(board, r, d):
+    ensure(not r.stock_orders.exclude(state="void").exists(), "请先撤销关联仓库预留。")
     revise(r, state="void", reason=d["evidence"])
     post(board, r.lot, "cancel", r.reason, move=r, reserve=-1)
 
 
-def dispatch(board, r, d):
+def dispatch(board, r, d, *, custody=None):
     lot = r.lot
+    if lot.physical.exists():
+        ensure(
+            custody and custody.move_id == r.pk and custody.state == "reserved",
+            "已关联监管库存，请从仓库调拨与监管交接扫码出区。",
+        )
     at = d["at"]
     check(r, at)
     if r.kind in PAIR:

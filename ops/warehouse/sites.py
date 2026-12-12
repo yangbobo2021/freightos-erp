@@ -281,6 +281,10 @@ class Contracts(c.StockBoard):
             not self.positions(r).exists() and not r.openings.filter(state="draft").exists(),
             "该协议仍有库存或待处理期初。",
         )
+        ensure(
+            not r.transfers_in.filter(state__in=("reserved", "away")).exists(),
+            "存在在途或待发调拨。",
+        )
         ensure(not r.notices.exclude(state__in=("closed", "void")).exists(), "存在待处理进仓单。")
         revise(r, state="closed", reason=d["evidence"])
 
