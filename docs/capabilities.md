@@ -12,13 +12,13 @@
 
 2026-12-12 以公开页面的表格行建立 [指纹索引](scope/sources.csv)。共 821 行，包含不同套餐重复的功能、培训和托管服务。相同内容可以指向同一目标。行号以每个页面从上到下的数据行计，不含标题。该索引不代表厂商内部清单。
 
-另行核对[班轮船代](https://www.cargowise.com/solutions/cargowise-carrier/liner-and-agency/)、[仓储作业](https://www.cargowise.com/solutions/cargowise-warehouse/product-warehouse/)、[航空](https://www.cargowise.com/solutions/cargowise-forwarding/air/)、[陆运](https://www.cargowise.com/solutions/cargowise-transport/)、[包裹](https://www.cargowise.com/solutions/cargowise-parcel/)、[企业](https://www.cargowise.com/solutions/cargowise-enterprise/)及本产品的智能作业场景。岗位为负责方，实际可读写范围由所属公司和操作权限决定。
+另行核对[班轮船代](https://www.cargowise.com/solutions/cargowise-carrier/liner-and-agency/)、[仓储作业](https://www.cargowise.com/solutions/cargowise-warehouse/product-warehouse/)、[公路运输](https://www.cargowise.com/solutions/cargowise-transport/asset-based-transport-management/)、[航空](https://www.cargowise.com/solutions/cargowise-forwarding/air/)、[陆运](https://www.cargowise.com/solutions/cargowise-transport/)、[包裹](https://www.cargowise.com/solutions/cargowise-parcel/)、[企业](https://www.cargowise.com/solutions/cargowise-enterprise/)及本产品的智能作业场景。岗位为负责方，实际可读写范围由所属公司和操作权限决定。
 
 ### 如何复查
 
 运行 `python scripts/reference_scope.py` 检查清单、测试路径和本页是否同步。加 `--compare` 从上面的四张公开表核对新增及变化项。加 `--render` 重建本页。使用 `--release --confirmations review.csv` 时，还需要同一提交通过独立验收的私有记录。格式见 [核查说明](benchmark.md)。
 
-登记 322 项结果，其中 185 项有关联场景。没有场景的条目保留为待核。
+登记 347 项结果，其中 191 项有关联场景。没有场景的条目保留为待核。
 
 ## 货代
 
@@ -422,7 +422,7 @@
 
 | 编号 | 业务结果 | 主责 | 类型 | 测试 |
 |---|---|---|---|---|
-| L001 | 自有与分包车队、司机及设备可用性 | 调度 | 业务 | 待核 |
+| L001 | 自有与分包车队、司机及设备可用性 | 调度 | 业务 | 2 |
 | L002 | 多站路线和到达预约时段冲突控制 | 调度 | 业务 | 待核 |
 | L003 | 按资产载重、体积及在途状态派车 | 调度 | 业务 | 待核 |
 | L004 | 司机确认提货、拒收、重投与签收 | 调度 | 业务 | 待核 |
@@ -496,3 +496,33 @@
 | W017 | 多仓虚拟库存和履约状态可见范围 | 货主 | 业务 | 1 |
 | W018 | 仓库设备消息队列、回执及重放 | 仓储 | 业务 | 3 |
 | W019 | 核验现场自动化设备、扫码及物流标签 | 仓储 | 对接 | 3 |
+
+## 公路运输
+
+| 编号 | 业务结果 | 主责 | 类型 | 测试 |
+|---|---|---|---|---|
+| T001 | 核准自营与分包商的营业地域、服务和有效期 | 调度 | 业务 | 2 |
+| T002 | 校验司机与车辆的准驾能力和证件效期 | 调度 | 业务 | 2 |
+| T003 | 控制动力、挂车、底盘与车型组合，跟踪使用历史 | 调度 | 业务 | 1 |
+| T004 | 检修计划、检查、缺陷停驶、复核与里程履历 | 车队 | 业务 | 3 |
+| T005 | 防止司机、搭班司机、挂车与车辆重复排班 | 调度 | 业务 | 待核 |
+| T006 | 按经核准的当地规则核对工作、驾驶、休息与例外 | 车队 | 监管 | 待核 |
+| T007 | 精细管理工厂、港区、仓库位置和收发时间窗 | 调度 | 业务 | 待核 |
+| T008 | 绑定货代委托、集装箱、仓库出库实绩与司机指令 | 操作 | 业务 | 待核 |
+| T009 | 安排预提、调底盘、甩挂、铁水接驳和空箱回送 | 调度 | 业务 | 待核 |
+| T010 | 识别取送委托、核对字段出处和重复请求 | 调度 | 业务 | 待核 |
+| T011 | 按容量、时间窗、准入和货物兼容约束规划多点拼载 | 调度 | 业务 | 待核 |
+| T012 | 结合可用司机位置、行驶成本与履约表现推荐派车组合 | 调度 | 业务 | 待核 |
+| T013 | 提供可检索的作业表、地图、分站派发和改派 | 调度 | 业务 | 待核 |
+| T014 | 按本人任务接单、分步执行、与调度互报异常 | 司机 | 业务 | 待核 |
+| T015 | 按交接件数和拒收原因处理短少、重投与退回 | 司机 | 业务 | 待核 |
+| T016 | 采集签收、交接影像和作业凭证并出具签收证明 | 司机 | 业务 | 待核 |
+| T017 | 网络中断时保留现场作业并在恢复后去重同步 | 司机 | 业务 | 待核 |
+| T018 | 按授权位置、围栏和实绩更新到达预报并核对误报 | 调度 | 业务 | 待核 |
+| T019 | 使用经授权的货车道路限制、路况和导航数据 | 调度 | 对接 | 待核 |
+| T020 | 与码头或铁路场站双向同步预约和可提状态 | 调度 | 对接 | 待核 |
+| T021 | 按里程、运次、杂费、等待和交付实绩算价 | 商务 | 业务 | 待核 |
+| T022 | 按签收凭证核对应收、司机与承运商结算，防止重计 | 财务 | 业务 | 待核 |
+| T023 | 生成交接运单、出车清单和签收证明并保留更正依据 | 操作 | 业务 | 待核 |
+| T024 | 跟踪燃料、行驶里程、空驶、等候和成本绩效 | 车队 | 业务 | 1 |
+| T025 | 车载与定位设备、脱机缓存及现场接入验收 | 司机 | 对接 | 待核 |

@@ -33,6 +33,7 @@ from ..liner import calls  # noqa: F401
 from ..lowvalue import boards as parcel_clearance  # noqa: F401
 from ..models import Role
 from ..ncts import boards as ncts_exchanges  # noqa: F401
+from ..road import profiles as carrier_profiles  # noqa: F401
 from ..sea import bookings as ocean_bookings  # noqa: F401
 from ..supply import catalog, dispatch, planning, programs  # noqa: F401
 from ..tariff import cases as tariff_cases  # noqa: F401
@@ -55,6 +56,7 @@ from .related import Related
 MODULES = {
     "trade": "商务与运力|Contracts & capacity",
     "stock": "仓库与库存|Warehouse & stock",
+    "road": "公路与车队|Road & fleet",
     "supply": "采购与订单|Orders & supply",
     "ocean": "海运运营|Ocean operations",
     "hubs": "联运枢纽|Transfer hubs",

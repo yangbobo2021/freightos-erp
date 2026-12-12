@@ -453,6 +453,8 @@ K004,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_book
 K004,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 K004,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 K007,"web/tests/00-export.spec.ts::initialize once, inspect training routes, trace discrepancies and switch languages"
+L001,ops/tests/test_fleet.py::FleetTests.test_owned_and_contract_carriers_validate_distinct_resources
+L001,ops/tests/test_fleet.py::FleetTests.test_two_defects_remain_blocked_until_each_has_independent_release
 L007,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 N001,ops/tests/test_documents.py::DocumentTests.test_email_to_quote_to_job
 N002,ops/tests/test_documents.py::DocumentTests.test_source_conflict_and_review_snapshot_survive_inbox_edits
@@ -496,6 +498,15 @@ N017,ops/tests/test_decisions.py::DecisionsTests.test_preferences_learn_only_fro
 N017,web/tests/00-export.spec.ts::turn a plain language request into an accountable follow-up and preserve feedback
 N018,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N018,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
+T001,ops/tests/test_fleet.py::FleetTests.test_owned_and_contract_carriers_validate_distinct_resources
+T001,ops/tests/test_fleet.py::FleetTests.test_region_driver_category_approval_withdrawal_and_inactive_partner
+T002,ops/tests/test_fleet.py::FleetTests.test_local_expiry_includes_last_operating_day_and_rechecks_at_midnight
+T002,ops/tests/test_fleet.py::FleetTests.test_region_driver_category_approval_withdrawal_and_inactive_partner
+T003,ops/tests/test_fleet.py::FleetTests.test_owned_and_contract_carriers_validate_distinct_resources
+T004,ops/tests/test_fleet.py::FleetTests.test_meter_history_fuel_and_planned_maintenance_block_only_relevant_intervals
+T004,ops/tests/test_fleet.py::FleetTests.test_two_defects_remain_blocked_until_each_has_independent_release
+T004,web/tests/fleet.spec.ts::check road carrier scope and hold equipment until independent release
+T024,ops/tests/test_fleet.py::FleetTests.test_meter_history_fuel_and_planned_maintenance_block_only_relevant_intervals
 V001,ops/tests/test_liner.py::LinerTests.test_rotation_copy_uses_local_day_and_assigns_a_new_identity
 V001,web/tests/liner.spec.ts::build a published rotation and confirm an optimized reefer request
 V002,ops/tests/test_liner.py::LinerTests.test_per_segment_capacity_and_scoped_allotments

@@ -128,8 +128,9 @@ def fetch(offline):
 TYPES = {"core": "业务", "network": "对接", "regional": "监管", "assurance": "独立验收"}
 LABELS = {"forward": "货代", "customs": "关务", "warehouse": "合同仓", "land": "陆运"}
 BASIS = {"forward": 229, "customs": 199, "warehouse": 195, "land": 198}
-REQUIRED = {"W": 19, "V": 12, "N": 18, "E": 8, "K": 7, "A": 17, "L": 7 + 1, "F": 233}
+REQUIRED = {"T": 25, "W": 19, "V": 12, "N": 18, "E": 8, "K": 7, "A": 17, "L": 7 + 1, "F": 233}
 LINKS = {
+    "T": "https://www.cargowise.com/solutions/cargowise-transport/asset-based-transport-management/",
     "W": "https://www.cargowise.com/solutions/cargowise-warehouse/product-warehouse/",
     "V": "https://www.cargowise.com/solutions/cargowise-carrier/liner-and-agency/",
     "A": "https://www.cargowise.com/solutions/cargowise-forwarding/air/",
@@ -275,6 +276,7 @@ def report(targets, rows, evidence):
             for key, label in [
                 ("V", "班轮船代"),
                 ("W", "仓储作业"),
+                ("T", "公路运输"),
                 ("A", "航空"),
                 ("L", "陆运"),
                 ("E", "包裹"),
