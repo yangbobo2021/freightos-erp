@@ -8,6 +8,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 
 from .access import FINANCE, LEADS, record_event, revise, scoped
+from .charge_sources import JOINS, manual, origin
 from .ledger import received, settle
 from .models import Charge, Payment
 from .money import AmountOutput, formatted, require_amount
@@ -50,6 +51,11 @@ class PaymentSerializer(AmountOutput, RecordSerializer):
 
 
 class ChargeSerializer(AmountOutput, RecordSerializer):
+    origin = serializers.SerializerMethodField()
+
+    def get_origin(self, obj):
+        return origin(obj)
+
     payments = PaymentSerializer(many=True, read_only=True)
     shipment_number = serializers.CharField(source="shipment.number", read_only=True)
     paid = serializers.SerializerMethodField()
@@ -82,7 +88,7 @@ class ChargeSerializer(AmountOutput, RecordSerializer):
 
 class Charges(CreateRecords):
     commercial_only = True
-    queryset = Charge.objects.select_related("shipment").prefetch_related(
+    queryset = Charge.objects.select_related("shipment", *JOINS).prefetch_related(
         "payments__actor__user", "payments__remittance"
     )
     serializer_class = ChargeSerializer
@@ -118,6 +124,7 @@ class Charges(CreateRecords):
     @action(detail=True, methods=["post"])
     def invoice(self, request, pk=None):
         charge = self.get_object()
+        manual(charge)
         ensure_open(charge.shipment)
         if charge.state != "estimated":
             raise ValidationError("仅预估费用可登记账单。")
@@ -168,6 +175,7 @@ class Charges(CreateRecords):
     @action(detail=True, methods=["post"])
     def void(self, request, pk=None):
         charge = self.get_object()
+        manual(charge)
         ensure_open(charge.shipment)
         if charge.state == "void" or received(charge):
             raise ValidationError("账单已作废或有未冲销流水。")

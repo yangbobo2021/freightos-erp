@@ -19,3 +19,6 @@
 - 只有打开专业订舱的业务才会触发这些联锁。通用单票只做里程碑登记。生产组织应明确采用的工作流及岗位权限。
 
 订舱和运输单据的状态分离参考 [DCSA 货运流程](https://reference.dcsa.org/content/standards/industry-blueprint/current/industry-blueprint-shipment-journey) 和 [SI 与 TD 指南](https://reference.dcsa.org/content/standards/guidelines/implementation-guides/implementing-bill-of-lading-si-td)。目前系统记录经核对的外部事件和内部审批。签发、唯一控制、转移和交回的法律及网络效力由实际机构、适用法律及平台决定。打印件仅供核对。尚未在外部平台完成 [DCSA 一致性验证](https://dcsa.org/standard-conformance)。
+## 用箱与堆存
+
+已封装的集装箱可直接使用交接动态核算免费期限和分段费用。参见[用箱核对与异议处理](dwell.md)。

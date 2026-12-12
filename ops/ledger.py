@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .access import FINANCE, Conflict, Scoped, next_number, record_event, revise
+from .charge_sources import payable
 from .models import CURRENCIES, Charge, Payment, Remittance
 from .money import AmountOutput, formatted, require_amount, rounded
 from .records import Pagination, ReadRecords, RecordSerializer, ensure_open
@@ -31,6 +32,7 @@ def settle(request, entries, paid_on, reference, total):
     balances = {}
     for charge, amount in entries:
         ensure_open(charge.shipment)
+        payable(charge)
         if charge.state != "invoiced":
             raise ValidationError("请先登记尚未结清的账单。")
         balance = charge.amount - received(charge)

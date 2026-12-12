@@ -48,6 +48,10 @@ F005,ops/tests/test_ocean.py::BookingTests.test_co_load_proposals_exclude_cutoff
 F005,ops/tests/test_ocean.py::BookingTests.test_import_full_container_for_forwarder_cancel_after_booking
 F005,ops/tests/test_ocean.py::BookingTests.test_non_containerized_specific_account_and_explicit_timing_exception
 F005,web/tests/ocean.spec.ts::combine two shipments for co-loading and record a carrier reply before booking
+F006,ops/tests/test_dwell.py::DwellTests.test_eligibility_overlap_projection_and_live_events
+F006,ops/tests/test_dwell.py::DwellTests.test_split_reversal_dispute_and_reissue
+F006,ops/tests/test_dwell.py::DwellTests.test_tiers_working_days_and_arrival_rules
+F006,"web/tests/fees.spec.ts::compare gate dates before assessment, approve actual days and post a charge"
 F007,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_booking_lifecycle
 F007,ops/tests/test_ocean.py::BookingTests.test_co_load_proposals_exclude_cutoff_and_full_capacity_and_recheck_versions
 F007,ops/tests/test_ocean.py::BookingTests.test_master_exclusivity_and_preexisting_assignments
@@ -136,6 +140,7 @@ F099,ops/tests/test_money.py::MoneyTests.test_three_place_billing_partial_paymen
 F100,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 F103,ops/tests/test_ledger.py::LedgerTests.test_due_bands_are_disjoint_and_use_the_open_amount
 F104,ops/tests/test_ledger.py::LedgerTests.test_batch_requires_same_scope_and_total
+F106,ops/tests/test_dwell.py::DwellTests.test_us_import_invoice_review_and_filing_window
 F112,ops/tests/test_decisions.py::DecisionsTests.test_missing_data_and_conflicts
 F113,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 F113,ops/tests/test_schedule.py::ScheduleTests.test_preview_effect_confirm_replay_and_replacement
@@ -166,9 +171,11 @@ F127,ops/tests/test_ocean.py::BookingTests.test_actual_application_amendment_con
 F129,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 F129,ops/tests/test_ocean.py::BookingTests.test_actual_application_amendment_confirmation_and_schedule_reconciliation
 F129,ops/tests/test_schedule.py::ScheduleTests.test_preview_effect_confirm_replay_and_replacement
+F130,ops/tests/test_dwell.py::DwellTests.test_split_reversal_dispute_and_reissue
 F130,ops/tests/test_money.py::MoneyTests.test_currency_scale_quote_surcharges_weight_breaks_and_history
 F130,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_and_conversion
 F130,ops/tests/test_pricing.py::PricingTests.test_approval_snapshot_duplicate_requests_and_conversion
+F130,"web/tests/fees.spec.ts::compare gate dates before assessment, approve actual days and post a charge"
 F134,ops/tests/test_sea_units.py::ContainerTests.test_verified_mass_revisions_variance_and_both_recipients
 F134,"web/tests/ocean.spec.ts::process an FCL loading list, verified mass, carrier and terminal receipts"
 F135,ops/tests/test_handling.py::GroundTests.test_credentials_for_shipper_carrier_and_acceptance

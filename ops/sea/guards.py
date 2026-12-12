@@ -107,6 +107,11 @@ def verify_physical(job, r, target, day):
             else ("stripped", "returned"),
             Stage.CLOSED: ("returned",),
         }[target]
+        if target == Stage.CLOSED:
+            ensure(
+                not u.assessments.exclude(state__in=("posted", "void")).exists(),
+                f"{u.code} · 尚有未完成的费用核对。",
+            )
         ensure(u.state in status, f"{u.code} · 请先核对装箱、装卸、点收或还箱进度。")
         stage = {
             Stage.LOADED: "sealed",

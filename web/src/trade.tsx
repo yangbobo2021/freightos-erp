@@ -370,7 +370,12 @@ export function ChargeView({ row, run }: PanelProps<Charge>) {
           }
           actions={
             <>
-              {lead && row.state !== "void" && !Number(row.paid) && (
+              {row.origin && (
+                <Link className="btn" to={row.origin.link}>
+                  {t("来源单据", "Source")} · {row.origin.number}
+                </Link>
+              )}
+              {lead && !row.origin && row.state !== "void" && !Number(row.paid) && (
                 <button
                   className="btn negative"
                   onClick={() =>
@@ -406,7 +411,7 @@ export function ChargeView({ row, run }: PanelProps<Charge>) {
                   {t("登记账单", "Record invoice")}
                 </button>
               )}
-              {canPay && row.state === "invoiced" && (
+              {canPay && !row.origin?.held && row.state === "invoiced" && (
                 <button
                   className="btn primary"
                   onClick={() =>
@@ -463,6 +468,11 @@ export function ChargeView({ row, run }: PanelProps<Charge>) {
                 </div>
               </div>
               <ObjectDetails data={row} keys={["invoice", "due_on"]} />
+              {row.origin?.held && (
+                <Flag danger>
+                  {t("账单异议处理中，暂停核销。", "Payment on hold during dispute review.")}
+                </Flag>
+              )}
               {row.void_reason && <Flag danger>{row.void_reason}</Flag>}
             </div>
           </Card>

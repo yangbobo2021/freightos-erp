@@ -418,6 +418,7 @@ class Units(weighing.Weighing):
         ensure(
             not u.booking.bills.filter(state__in=PROTECTED).exists(), "请先处理已核稿的运输单据。"
         )
+        ensure(not u.assessments.exclude(state="void").exists(), "请先撤销关联用箱核对单。")
         ensure(not mass(u), "先撤回本次核实总重并保留更正凭证。")
         ensure(
             all(a.part.shipment.stage in (Stage.BOOKED, Stage.DRAFT) for a in active(u)),
