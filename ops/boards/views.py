@@ -13,6 +13,7 @@ from ..controls import cases as trade_reviews  # noqa: F401
 from ..dossiers import certificates, packets  # noqa: F401
 from ..dwell import assessments  # noqa: F401
 from ..entries import register as customs_entries  # noqa: F401
+from ..exchange import boards as exchange_boards  # noqa: F401
 from ..hubs import clearing as hub_clearing  # noqa: F401
 from ..hubs import plans as hub_plans  # noqa: F401
 from ..hubs import services as hub_services  # noqa: F401
@@ -32,6 +33,7 @@ MODULES = {
     "ocean": "海运运营|Ocean operations",
     "hubs": "联运枢纽|Transfer hubs",
     "liner": "班轮与船代|Liner and agency",
+    "finance": "企业财务|Finance",
     "customs": "报关与归类|Customs & tariff",
     "controls": "贸易合规|Trade compliance",
     "dossiers": "交单与证明|Trade documents",

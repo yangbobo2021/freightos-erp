@@ -56,3 +56,4 @@ meta.md       规约的规约
 | [controls.md](packages/controls.md) | 受限方与贸易复核 |
 | [tariff.md](packages/tariff.md) | 跨国商品归类 |
 | [entries.md](packages/entries.md) | 进出口申报 |
+| [exchange.md](packages/exchange.md) | 汇率与换算 |
