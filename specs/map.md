@@ -44,3 +44,4 @@ meta.md       规约的规约
 | [boards.md](packages/boards.md) | 专业业务与授权动作 |
 | [supply.md](packages/supply.md) | 采购销售与供需协同 |
 | [allotments.md](packages/allotments.md) | 承运合同与协议配额 |
+| [maritime.md](packages/maritime.md) | 海运订舱、装运与提单 |

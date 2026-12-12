@@ -22,6 +22,8 @@ from .freight import (
 from .models import Consol, Container, Document, Milestone, Role, Shipment, Stage
 from .movement import CONTAINERS, LANE_FIELDS, Direction, itinerary, next_step, reached
 from .records import EditRecords, RecordSerializer, ensure_open, text_input
+from .sea import guards as sea
+from .sea.service import progress as ocean_progress
 from .supply.dispatch import guard_job, guard_step, on_milestone
 from .workflow import trigger
 
@@ -38,6 +40,7 @@ class ConsolSerializer(RecordSerializer):
     def validate(self, attrs):
         super().validate(attrs)
         protect_master(self, attrs)
+        sea.guard_master(self.instance, attrs)
         space.check_master(self.instance, carrier=attrs.get("carrier"), departure=attrs.get("etd"))
         etd = self.value(attrs, "etd")
         cutoff = self.value(attrs, "cutoff")
@@ -160,6 +163,7 @@ class ShipmentSerializer(RecordSerializer):
     def validate(self, attrs):
         super().validate(attrs)
         protect_shipment(self, attrs)
+        sea.protect(self.instance, attrs)
         guard_job(self.instance, attrs)
         space.protect(self.instance, attrs)
         previous = self.instance
@@ -249,6 +253,7 @@ def validate_step(job, target, day=None):
     ensure_open(job)
     protect_milestone(job, target, day)
     guard_step(job, target, day)
+    sea.guard_step(job, target, day)
     if target == Stage.CANCELLED:
         if (
             job.stage not in (Stage.DRAFT, Stage.BOOKED)
@@ -409,6 +414,7 @@ class Shipments(EditRecords):
         revise(job, stage=target)
         on_milestone(request, job, target, evidence)
         space.milestone(request, job, target, day, evidence)
+        ocean_progress(request, job, target)
         trigger(request, job, day)
         record_event(request, job, "advance", stage=target, evidence=evidence, date=day)
         return self.saved(job)

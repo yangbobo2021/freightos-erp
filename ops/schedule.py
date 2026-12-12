@@ -216,6 +216,9 @@ class Schedule(Scoped, APIView):
         if preview["signature"] != request.data.get("signature"):
             raise Conflict("改期依据或受影响业务已变更，请重新预览。")
         revise(consol, **dates)
+        from .sea.guards import on_schedule
+
+        on_schedule(request, consol)
         for task in old:
             revise(
                 task,

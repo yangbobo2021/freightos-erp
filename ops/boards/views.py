@@ -8,6 +8,7 @@ from ..access import Scoped
 from ..air import files, flights, handling, incidents, stock, units  # noqa: F401
 from ..contracts import agreements, draws, offices, pools  # noqa: F401
 from ..models import Role
+from ..sea import bookings as ocean_bookings  # noqa: F401
 from ..supply import catalog, dispatch, planning, programs  # noqa: F401
 from .base import BOARDS, resolve
 from .forms import pair
@@ -16,6 +17,7 @@ from .related import Related
 MODULES = {
     "trade": "商务与运力|Contracts & capacity",
     "supply": "采购与订单|Orders & supply",
+    "ocean": "海运运营|Ocean operations",
     "air": "空运运营|Air operations",
 }
 

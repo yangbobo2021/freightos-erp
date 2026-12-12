@@ -35,10 +35,21 @@ F001,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and
 F001,ops/tests/test_transport.py::OperationsTests.test_booking_to_closure
 F001,"web/tests/export.spec.ts::record a booking, load a box, review source files, advance events and gate closing"
 F002,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
+F002,ops/tests/test_ocean.py::BookingTests.test_import_full_container_for_forwarder_cancel_after_booking
 F002,"web/tests/export.spec.ts::rate an air import by chargeable weight, reconcile cold cargo and clear after arrival"
 F003,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 F004,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
+F005,ops/tests/test_ocean.py::BookingTests.test_actual_application_amendment_confirmation_and_schedule_reconciliation
+F005,ops/tests/test_ocean.py::BookingTests.test_co_load_proposals_exclude_cutoff_and_full_capacity_and_recheck_versions
+F005,ops/tests/test_ocean.py::BookingTests.test_import_full_container_for_forwarder_cancel_after_booking
+F005,ops/tests/test_ocean.py::BookingTests.test_non_containerized_specific_account_and_explicit_timing_exception
+F005,web/tests/ocean.spec.ts::combine two shipments for co-loading and record a carrier reply before booking
 F007,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_booking_lifecycle
+F007,ops/tests/test_ocean.py::BookingTests.test_co_load_proposals_exclude_cutoff_and_full_capacity_and_recheck_versions
+F007,ops/tests/test_ocean.py::BookingTests.test_master_exclusivity_and_preexisting_assignments
+F007,web/tests/ocean.spec.ts::combine two shipments for co-loading and record a carrier reply before booking
+F008,ops/tests/test_ocean.py::BookingTests.test_co_load_proposals_exclude_cutoff_and_full_capacity_and_recheck_versions
+F008,web/tests/ocean.spec.ts::combine two shipments for co-loading and record a carrier reply before booking
 F009,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
 F009,ops/tests/test_allotments.py::ContractTests.test_kg_allocation_changes_and_old_quotes_blocked_by_calendar
 F009,ops/tests/test_allotments.py::ContractTests.test_shared_balance_guarantees_partial_release_and_consumption
@@ -55,7 +66,9 @@ F013,web/tests/pricing.spec.ts::publish restricted terms with a second reviewer 
 F019,ops/tests/test_documents.py::DocumentTests.test_email_to_quote_to_job
 F034,ops/tests/test_handling.py::GroundTests.test_credentials_for_shipper_carrier_and_acceptance
 F037,ops/tests/test_handling.py::GroundTests.test_pack_units_across_houses_enforce_volume_seals_and_return
+F040,ops/tests/test_ocean.py::BookingTests.test_actual_application_amendment_confirmation_and_schedule_reconciliation
 F040,ops/tests/test_transport.py::OperationsTests.test_booking_to_closure
+F040,web/tests/ocean.spec.ts::combine two shipments for co-loading and record a carrier reply before booking
 F041,ops/tests/test_decisions.py::DecisionsTests.test_stale_proposal_replan_and_human_override
 F041,ops/tests/test_insights.py::InsightsTests.test_actionable_suggestions_have_live_evidence_and_no_implicit_writes
 F041,web/tests/supply.spec.ts::compare a supply counteroffer and re-open negotiations from the suggested week
@@ -107,12 +120,19 @@ F125,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_iso
 F125,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_and_conversion
 F125,ops/tests/test_pricing.py::PricingTests.test_multi_currency_extras_and_per_job_costs
 F125,"web/tests/export.spec.ts::rate an air import by chargeable weight, reconcile cold cargo and clear after arrival"
+F127,ops/tests/test_ocean.py::BookingTests.test_actual_application_amendment_confirmation_and_schedule_reconciliation
 F129,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
+F129,ops/tests/test_ocean.py::BookingTests.test_actual_application_amendment_confirmation_and_schedule_reconciliation
 F129,ops/tests/test_schedule.py::ScheduleTests.test_preview_effect_confirm_replay_and_replacement
 F130,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_and_conversion
 F130,ops/tests/test_pricing.py::PricingTests.test_approval_snapshot_duplicate_requests_and_conversion
 F135,ops/tests/test_handling.py::GroundTests.test_credentials_for_shipper_carrier_and_acceptance
+F136,ops/tests/test_ocean.py::BookingTests.test_co_load_proposals_exclude_cutoff_and_full_capacity_and_recheck_versions
+F136,ops/tests/test_ocean.py::BookingTests.test_import_full_container_for_forwarder_cancel_after_booking
+F136,ops/tests/test_ocean.py::BookingTests.test_non_containerized_specific_account_and_explicit_timing_exception
+F136,web/tests/ocean.spec.ts::combine two shipments for co-loading and record a carrier reply before booking
 F153,ops/tests/test_allotments.py::ContractTests.test_shared_balance_guarantees_partial_release_and_consumption
+F153,web/tests/ocean.spec.ts::combine two shipments for co-loading and record a carrier reply before booking
 F153,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment
 F161,ops/tests/test_supply.py::SupplyTests.test_qualify_products_order_changes_and_two_responses
 F161,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment

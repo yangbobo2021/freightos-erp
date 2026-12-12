@@ -55,6 +55,7 @@ def current_jobs(q, req, r):
         )
         .exclude(order_batches__state__in=["reserved", "loaded", "delivered"])
         .exclude(airhouses__file__state="open")
+        .exclude(sea_parts__active=True)
     )
 
 

@@ -1,0 +1,142 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+from ops.models import Role, Task
+from ops.sea.models import CarrierRequest, SeaPart
+
+from .sea import SeaCase
+
+
+class BookingTests(SeaCase):
+    def test_co_load_proposals_exclude_cutoff_and_full_capacity_and_recheck_versions(self):
+        r = self.booking(relation="outbound", partner=self.other["id"], max_volume=10)
+        a = self.job(4)
+        b = self.job(6)
+        single = self.job(9)
+        self.job(3, ready_on=self.date(2))
+        self.job(2, origin="CNNGB")
+        self.job(3, category="valuable")
+
+        def planning():
+            return self.act(r, "plan", {})["preview"]
+
+        plan = planning()
+        self.assertTrue(plan["notes"])
+        self.assertFalse(SeaPart.objects.exists())
+        options = [opt["values"] for opt in plan["options"]]
+        choices = [{x["shipment"] for x in o["items"]} for o in options]
+        self.assertIn({a["id"], b["id"]}, choices)
+        self.assertIn({single["id"]}, choices)
+        preview = options[choices.index({a["id"], b["id"]})]
+        self.patch(a, packages=6)
+        self.act(r, "attach", dict(preview, evidence="Old plan"), 409)
+        self.assertFalse(SeaPart.objects.exists())
+        self.attach(r, a, single, code=400)
+        self.attach(r, a, b)
+        self.attach(r, single, code=400)
+        current = self.extra(r)
+        self.assertEqual(current["total"]["packages"], 12)
+        self.assertEqual(current["total"]["weight"], "500")
+        self.assertEqual(current["total"]["volume"], "10")
+        self.assertEqual(
+            self.call("get", "work/ocean-bookings", {"customer": self.owner_org["id"]})["count"], 1
+        )
+        self.assertIsNone(self.refresh(single)["consol"])
+        self.assertEqual(self.refresh(b)["consol"], self.service["id"])
+        self.advance(a, "cancelled", 400)
+        self.act(r, "withdraw", dict(evidence="Alternate route"))
+        self.assertIsNone(self.refresh(a)["consol"])
+        self.assertFalse(SeaPart.objects.filter(active=True).exists())
+
+    def test_actual_application_amendment_confirmation_and_schedule_reconciliation(self):
+        r = self.booking()
+        j = self.job()
+        self.attach(r, j)
+        self.request(r)
+        self.assertTrue(Task.objects.filter(managed=True, completed_at=None).exists())
+        self.advance(j, "booked", 400)
+        self.response(r, "change")
+        self.assertEqual(self.extra(r)["state"], "change")
+        self.act(
+            r, "resize", dict(slots=1, max_weight=1200, max_volume=25, evidence="Different space")
+        )
+        self.request(r, at=self.when(-23))
+        self.response(r, "accept", 400, at=self.when(-25))
+        self.response(r, "accept", at=self.when(-22), reference="OBC-7")
+        self.assertEqual(CarrierRequest.objects.count(), 2)
+        self.assertFalse(Task.objects.filter(managed=True, completed_at=None).exists())
+        self.assertEqual(self.refresh(j)["booking"], "OBC-7")
+        self.patch(j, 400, booking="bypass")
+        self.patch(j, 400, volume=17)
+        self.patch(j, 400, consol=None)
+        payload = dict(
+            consol=self.service["id"], notice=f"ETD: {self.date(4)} ETA: {self.date(16)}"
+        )
+        preview = self.call("post", "schedule/preview", payload, version=1)
+        self.create("schedule", dict(payload, signature=preview["signature"]), version=1)
+        self.assertTrue(self.extra(r)["changed"])
+        self.advance(j, "booked", 400)
+        self.use(self.member(Role.OPS), self.workspace)
+        self.act(r, "reconcile", dict(evidence="Late reply"), 403)
+        self.use(self.owner, self.workspace)
+        self.act(r, "reconcile", dict(evidence="Carrier update"))
+        self.advance(j, "booked")
+        self.assertFalse(self.extra(r)["changed"])
+
+    def test_master_exclusivity_and_preexisting_assignments(self):
+        a = self.job(5, consol=self.service["id"])
+        b = self.job(5, consol=self.service["id"])
+        direct = self.job(direct=True, hbl="")
+        r = self.booking()
+        self.attach(r, a)
+        self.request(r, 400)
+        self.attach(r, direct, code=400)
+        self.patch(a, 400, consol=None)
+        self.attach(r, b)
+        self.request(r)
+        self.response(r, "reject", reference="")
+        self.assertEqual(self.extra(r)["state"], "rejected")
+        self.assertEqual(self.refresh(a)["consol"], self.service["id"])
+        self.assertFalse(SeaPart.objects.filter(active=True).exists())
+        self.assertEqual(len(self.extra(r)["references"]), 0)
+        self.use(self.owner, self.remote)
+        self.call("get", r["link"][1:], status=404)
+        self.assertEqual(self.call("get", "work/ocean-bookings")["count"], 0)
+
+    def test_import_full_container_for_forwarder_cancel_after_booking(self):
+        self.lane.update(direction="import")
+        self.service = self.sailing()
+        self.add("ocean-bookings", self.params(relation="inbound"), 400)
+        self.add("ocean-bookings", self.params(service="loose", equipment="40HQ"), 400)
+        j = self.job(7, equipment="20GP", direct=True, hbl="", quantity=2)
+        own = self.job(2, equipment="20GP")
+        r = self.booking(
+            relation="inbound",
+            partner=self.other["id"],
+            service="fcl",
+            slots=2,
+            customer=self.owner_org["id"],
+        )
+        self.attach(r, j, own, code=400)
+        self.attach(r, j)
+        self.request(r)
+        self.response(r)
+        self.advance(j, "booked")
+        self.advance(j, "cancelled", 400)
+        self.act(r, "cancel", dict(at=self.when(-3), evidence="Shipment postponed"))
+        self.response(r, "reject", at=self.when(-2))
+        self.assertEqual(self.extra(r)["state"], "confirmed")
+        self.act(r, "cancel", dict(at=self.when(-1), evidence="Cancel routing"))
+        self.response(r, "accept", at=self.when())
+        self.assertEqual(self.extra(r)["state"], "cancelled")
+        self.assertEqual(self.refresh(j)["stage"], "draft")
+        self.assertIsNone(self.refresh(j)["consol"])
+        self.assertEqual(self.refresh(j)["booking"], "")
+
+    def test_non_containerized_specific_account_and_explicit_timing_exception(self):
+        j = self.job(5, volume=0, equipment="BULK", ready_on=self.date(3))
+        r = self.booking(equipment="BULK", customer=self.owner_org["id"], service="loose")
+        self.attach(r, j, code=400)
+        self.attach(r, j, variance="Carrier late gate approval")
+        self.request(r, 400)
+        self.request(r, variance="Gate authority")
+        self.response(r)
+        self.assertEqual(self.extra(r)["state"], "confirmed")

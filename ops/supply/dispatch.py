@@ -368,6 +368,9 @@ class Dispatches(Board):
 
         protect(job, dict(weight=gross, volume=volume))
         revise(job, packages=pieces, weight=gross, volume=volume)
+        from ..sea.guards import on_loading
+
+        on_loading(self.req, job)
         record_event(
             self.req,
             job,
