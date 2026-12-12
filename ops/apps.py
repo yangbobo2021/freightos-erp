@@ -12,6 +12,7 @@ class OpsConfig(AppConfig):
         from .contracts import models as contract_models  # noqa: F401
         from .controls import models as control_models  # noqa: F401
         from .dossiers import models as dossier_models  # noqa: F401
+        from .duty import models as duty_models  # noqa: F401
         from .dwell import models as dwell_models  # noqa: F401
         from .entries import models as customs_entries  # noqa: F401
         from .exchange import models as exchange_models  # noqa: F401
