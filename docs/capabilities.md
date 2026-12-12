@@ -12,13 +12,13 @@
 
 2026-12-12 以公开页面的表格行建立 [指纹索引](scope/sources.csv)。共 821 行，包含不同套餐重复的功能、培训和托管服务。相同内容可以指向同一目标。行号以每个页面从上到下的数据行计，不含标题。该索引不代表厂商内部清单。
 
-另行核对[班轮船代](https://www.cargowise.com/solutions/cargowise-carrier/liner-and-agency/)、[航空](https://www.cargowise.com/solutions/cargowise-forwarding/air/)、[陆运](https://www.cargowise.com/solutions/cargowise-transport/)、[包裹](https://www.cargowise.com/solutions/cargowise-parcel/)、[企业](https://www.cargowise.com/solutions/cargowise-enterprise/)及本产品的智能作业场景。岗位为负责方，实际可读写范围由所属公司和操作权限决定。
+另行核对[班轮船代](https://www.cargowise.com/solutions/cargowise-carrier/liner-and-agency/)、[仓储作业](https://www.cargowise.com/solutions/cargowise-warehouse/product-warehouse/)、[航空](https://www.cargowise.com/solutions/cargowise-forwarding/air/)、[陆运](https://www.cargowise.com/solutions/cargowise-transport/)、[包裹](https://www.cargowise.com/solutions/cargowise-parcel/)、[企业](https://www.cargowise.com/solutions/cargowise-enterprise/)及本产品的智能作业场景。岗位为负责方，实际可读写范围由所属公司和操作权限决定。
 
 ### 如何复查
 
 运行 `python scripts/reference_scope.py` 检查清单、测试路径和本页是否同步。加 `--compare` 从上面的四张公开表核对新增及变化项。加 `--render` 重建本页。使用 `--release --confirmations review.csv` 时，还需要同一提交通过独立验收的私有记录。格式见 [核查说明](benchmark.md)。
 
-登记 303 项结果，其中 154 项有关联场景。没有场景的条目保留为待核。
+登记 322 项结果，其中 159 项有关联场景。没有场景的条目保留为待核。
 
 ## 货代
 
@@ -472,3 +472,27 @@
 | V010 | 按提单和整船核对收支及差异 | 财务 | 业务 | 2 |
 | V011 | 跨航次按委托方和期间结算，含非船舶杂收支 | 财务 | 业务 | 2 |
 | V012 | 跨场站、口岸与港区网络交换和回执 | 代理 | 对接 | 待核 |
+
+## 仓储作业
+
+| 编号 | 业务结果 | 主责 | 类型 | 测试 |
+|---|---|---|---|---|
+| W001 | 按货主隔离批号、序号、效期、整托和零散存量 | 仓储 | 业务 | 2 |
+| W002 | 逐位复算库存增减、预留和可承诺数量 | 仓储 | 业务 | 1 |
+| W003 | 按生产批号跨仓冻结、追溯去向和解除召回 | 主管 | 业务 | 1 |
+| W004 | 扫码校验商品、序列、容器及目标库位 | 仓储 | 业务 | 1 |
+| W005 | 按作业频次和库位约束建议上架并记录反馈 | 仓储 | 业务 | 1 |
+| W006 | 联动监管批次、在途实物、暂离和递延核销 | 关务 | 监管 | 待核 |
+| W007 | 多行调拨、在途核对和异仓实收 | 仓储 | 业务 | 待核 |
+| W008 | 按运单和物流标签核对中转包件、拼拆和接驳 | 仓储 | 业务 | 待核 |
+| W009 | 按波次和货主规则分配库存及任务 | 仓储 | 业务 | 待核 |
+| W010 | 按货物和包装限制推算装箱方案 | 仓储 | 业务 | 待核 |
+| W011 | 扫码复核、分箱包装、集货及渐进式装载 | 仓储 | 业务 | 待核 |
+| W012 | 按风险与历史误差触发循环盘点 | 仓储 | 业务 | 待核 |
+| W013 | 拣选位补货与渠道库存回传 | 仓储 | 业务 | 待核 |
+| W014 | 组合、拆解与增值加工的来源去向追溯 | 仓储 | 业务 | 待核 |
+| W015 | 退货收货、质量分级、再上架与处置 | 仓储 | 业务 | 待核 |
+| W016 | 按仓储合同汇总日占用和实绩计费 | 财务 | 业务 | 待核 |
+| W017 | 多仓虚拟库存和履约状态可见范围 | 货主 | 业务 | 待核 |
+| W018 | 仓库设备消息队列、回执及重放 | 仓储 | 业务 | 待核 |
+| W019 | 核验现场自动化设备、扫码及物流标签 | 仓储 | 对接 | 待核 |

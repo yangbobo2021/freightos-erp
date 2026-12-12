@@ -218,6 +218,11 @@ def check_flow(event, lot):
 def post(board, event, pos, amount=ZERO, reservation=ZERO, *, locked=False):
     lot = pos.lot
     check_flow(event, lot)
+    if lot.state == "hold" and (amount or reservation > 0):
+        ensure(
+            event.kind in ("inspect", "hold", "dispose", "receive", "arrive", "return"),
+            "批次仍有未解除的库存冻结。",
+        )
     ensure(not pos.locked or locked, "货位库存正在盘点或冻结。")
     ensure(amount or reservation, "出入库及占用变化不可同时为零。")
     if amount:
@@ -295,6 +300,9 @@ def accept(
     dest = position(board, event, lot, b, condition, plate)
     post(board, event, dest, amount=quantity)
     adjust_lot(lot, event, quantity)
+    from .holds import screen
+
+    screen([lot])
     return dest
 
 

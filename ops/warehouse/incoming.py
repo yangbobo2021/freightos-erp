@@ -213,7 +213,9 @@ def receive(board, r, d):
     at = d["at"]
     chronological(at, r.last_at)
     verify_source(r, p, at, d["bond"])
-    ensure(d["scan"] in (p.sku, p.barcode) and d["scan"], "货号或条码与预报商品不一致。")
+    from .identifiers import verify_item
+
+    verify_item(p, d["scan"], d, plate=d["plate"])
     ensure(line.received + quantity < ledger.LIMIT, "数量超限。")
     flags = []
     if line.received + quantity > line.quantity:

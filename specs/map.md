@@ -68,3 +68,4 @@ meta.md       规约的规约
 | [bonded.md](packages/bonded.md) | 保税仓与自贸区 |
 | [inventory.md](packages/inventory.md) | 多货主库存及流水 |
 | [receiving.md](packages/receiving.md) | 进仓预报、实收与智能上架 |
+| [stockflow.md](packages/stockflow.md) | 库内移位、冻结与召回 |

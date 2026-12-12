@@ -24,7 +24,9 @@ from ..boards.base import (
 from ..boards.freight import amount_text as num
 from ..entries.validation import attrs
 from . import common as c
+from . import holds
 from .models import StockEvent, StockLot, StockPosition, StockPosting
+from .relocate import MovementCommands
 
 POSCOLS = [
     "库存|Inventory",
@@ -211,7 +213,7 @@ def detail(p):
 
 
 @register
-class Lots(c.StockBoard):
+class Lots(holds.TraceCommands):
     model = StockLot
     slug = c.LOTS
     title = "批号与序列追溯|Lot & serial trace"
@@ -284,6 +286,7 @@ class Lots(c.StockBoard):
                     ("最近决定|Reason", r.reason),
                 ],
             ),
+            holds.history(r),
             list_positions(q[:100]),
             movements(records[:100]),
             metrics=[
@@ -296,7 +299,7 @@ class Lots(c.StockBoard):
 
 
 @register
-class Inventory(c.StockBoard):
+class Inventory(MovementCommands):
     model = StockPosition
     slug = c.STOCK
     title = "即时库存|Inventory"

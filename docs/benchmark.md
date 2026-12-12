@@ -43,3 +43,7 @@
 核对时将常规作业、拒绝、重复提交、更正、并发和未授权访问列为不同情境。按角色、货物、国家和进出口方向交叉测试，对重要业务组合保留端到端路径。涉及申报、承运、资金和通知时，区分草稿、人工登记凭据、已验证回执与实际外部确认。
 
 机场查询使用随依赖锁定的 [airportsdata](https://pypi.org/project/airportsdata/) 参考资料，并显示当地时区。港序将国家前缀和机场三字码拼成内部地点标识，不以此声称符合其他地点目录。实务中须按订舱渠道核对。航空电子单据与跨组织记录的接口验收参照 [IATA e-freight](https://www.iata.org/en/programs/cargo/e/efreight/) 和 [ONE Record](https://www.iata.org/en/programs/cargo/e/one-record/) 对应的实际伙伴版本。
+
+### 库存与中转仓的进一步核对
+
+参考 [CargoWise 商品仓](https://www.cargowise.com/solutions/cargowise-warehouse/product-warehouse/) 和 [中转仓](https://www.cargowise.com/solutions/cargowise-warehouse/transit-warehouse/) 的公开业务说明，单独列入 W 组。前者聚焦货主商品、库位策略、波次和计费，后者聚焦运单、包件识别、拼拆与接续装运。场内硬件验收独立记录。召回覆盖、库存复算和人工修正反馈等属于本产品自主提出的验收要求。

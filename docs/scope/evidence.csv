@@ -460,3 +460,9 @@ V010,ops/tests/test_agency.py::AgencyTests.test_link_paid_forwarder_charge_once_
 V010,ops/tests/test_agency.py::AgencyTests.test_voyage_costs_service_and_bill_commission_conserve_total
 V011,ops/tests/test_agency.py::AgencyTests.test_multi_voyage_statement_exclusivity_and_transfer_reversal
 V011,"web/tests/principal.spec.ts::reconcile funds, agency fees and partial principal payments through two desks"
+W001,ops/tests/test_inventory.py::InventoryTests.test_serial_batch_expiry_temperature_quotas_and_plate_checks
+W001,ops/tests/test_stockflow.py::StockFlowTests.test_handling_unit_moves_as_one_or_rolls_back_overload
+W002,ops/tests/test_inventory.py::InventoryTests.test_replay_detects_drift_without_touching_business_records
+W003,ops/tests/test_stockflow.py::StockFlowTests.test_recall_occupies_existing_and_new_batches_until_all_holds_clear
+W004,ops/tests/test_stockflow.py::StockFlowTests.test_scan_codes_for_lot_expiry_serial_and_sscc
+W005,ops/tests/test_receiving.py::ReceivingTests.test_human_override_becomes_new_evidence_without_autoposting

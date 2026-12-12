@@ -117,7 +117,7 @@ def applicable(contract, at=None):
     ensure(in_scope(contract, at), "请核对仓库、货主状态和合同期限。")
 
 
-def usable(pos, at=None, *, pick=True, allow_reserved=False):
+def usable(pos, at=None, *, pick=True, allow_reserved=False, supervised=False):
     lot = pos.lot
     c = lot.contract
     if (
@@ -135,7 +135,7 @@ def usable(pos, at=None, *, pick=True, allow_reserved=False):
         or (pick and pos.bin.usage not in PICKABLE)
     ):
         return False
-    if lot.bond_id and (lot.bond.hold or lot.bond.state == "draft"):
+    if lot.bond_id and (lot.bond.hold or lot.bond.state != "active" or (pick and not supervised)):
         return False
     if lot.expiry:
         remaining = (lot.expiry - today(c.warehouse, at)).days
@@ -169,6 +169,8 @@ def lot_label(item):
 
 
 def condition(pos):
+    if pos.lot.state == "hold":
+        return label("批次冻结|Lot held", "blocked")
     if pos.locked:
         return label("盘点锁定|Counting", "held")
     if pos.bin.state == "blocked":

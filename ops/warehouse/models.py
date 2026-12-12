@@ -281,3 +281,29 @@ class PutawayRecord(Record):
     actual = m.JSONField()
     revised = m.BooleanField(default=False)
     reason = m.CharField(max_length=300, blank=True)
+
+
+class StockRestriction(Reviewed):
+    origin = m.ForeignKey(StockLot, on_delete=P, related_name="restrictions")
+    product = m.ForeignKey(Product, on_delete=P, related_name="restrictions")
+    batch = m.CharField(max_length=100, blank=True)
+    scope = m.CharField(max_length=16)
+    reference = m.CharField(max_length=120)
+    started = m.DateTimeField()
+    closed = m.DateTimeField(null=True)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(fields=["workspace", "reference"], name="recall_ref"),
+        ]
+        indexes = [m.Index(fields=["workspace", "product", "state"])]
+
+
+class RestrictedLot(Record):
+    restriction = m.ForeignKey(StockRestriction, on_delete=P, related_name="affected")
+    lot = m.ForeignKey(StockLot, on_delete=P, related_name="restrictions_applied")
+    quantity = units()
+
+    class Meta:
+        constraints = [m.UniqueConstraint(fields=["restriction", "lot"], name="recall_lot")]

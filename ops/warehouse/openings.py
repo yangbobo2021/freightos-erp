@@ -336,6 +336,9 @@ def post_opening(board, r, items):
         ],
         batch_size=300,
     )
+    from .holds import screen
+
+    screen(lots)
     return event
 
 
