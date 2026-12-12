@@ -1,0 +1,277 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+import hashlib
+import secrets
+from datetime import timedelta
+
+from django.conf import settings
+from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
+from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
+from django.middleware.csrf import get_token
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from django.utils.decorators import method_decorator
+from django.views.decorators.csrf import csrf_protect
+from rest_framework import serializers
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from .access import Scoped, record_event, require, scoped
+from .models import Audit, Invitation, LoginAttempt, Membership, Role, Workspace
+
+
+def digest(text):
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def validate_secret(value, user):
+    try:
+        validate_password(value, user=user)
+    except DjangoValidationError as error:
+        raise ValidationError({"password": error.messages}) from error
+
+
+def normalize_login(name):
+    field = serializers.RegexField(r"^[a-z0-9_@.+-]{3,120}$")
+    return field.run_validation(str(name).strip().lower())
+
+
+def account(data):
+    username = normalize_login(data.get("username", ""))
+    display = serializers.CharField(max_length=70).run_validation(data.get("name", ""))
+    password = serializers.CharField(max_length=256, trim_whitespace=False).run_validation(
+        data.get("password", "")
+    )
+    user = User(username=username, first_name=display)
+    validate_secret(password, user)
+    user.set_password(password)
+    user.save()
+    return user
+
+
+def initialize(company, owner, *, training=False):
+    workspace = Workspace.objects.create(name=company, training=training)
+    Membership.objects.create(workspace=workspace, user=owner, role=Role.ADMIN)
+    Audit.objects.create(
+        workspace=workspace,
+        user=owner,
+        action="setup",
+        resource="workspace",
+        target=workspace.pk,
+        label=company,
+    )
+    return workspace
+
+
+def session_data(request):
+    result = {
+        "csrf": get_token(request),
+        "user": None,
+        "setup": settings.ALLOW_SETUP and not Workspace.objects.exists(),
+    }
+    if request.user.is_authenticated:
+        result.update(
+            user={
+                "id": request.user.pk,
+                "name": request.user.first_name or request.user.username,
+                "username": request.user.username,
+            },
+            workspaces=[
+                {
+                    "id": m.workspace_id,
+                    "name": m.workspace.name,
+                    "role": m.role,
+                    "training": m.workspace.training,
+                    "ai": bool(m.workspace.ai_enabled and settings.OPENAI_API_KEY),
+                    "provider": bool(settings.OPENAI_API_KEY),
+                    "model": settings.OPENAI_MODEL if settings.OPENAI_API_KEY else "",
+                }
+                for m in request.user.membership_set.filter(active=True)
+                .select_related("workspace")
+                .order_by("id")
+            ],
+        )
+    return result
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class Session(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        return Response(session_data(request))
+
+    def post(self, request):
+        if not isinstance(request.data, dict):
+            raise ValidationError("请提交对象。")
+        op = request.data.get("action")
+        if op == "logout":
+            logout(request)
+        elif op == "login":
+            error = self.sign_in(request)
+            if error:
+                return error
+        elif op == "setup":
+            self.first_run(request)
+        elif op == "join":
+            self.join(request)
+        elif op == "password" and request.user.is_authenticated:
+            if not request.user.check_password(str(request.data.get("old", ""))):
+                raise ValidationError("原密码错误。")
+            password = serializers.CharField(max_length=256, trim_whitespace=False).run_validation(
+                request.data.get("password")
+            )
+            validate_secret(password, request.user)
+            request.user.set_password(password)
+            request.user.save(update_fields=["password"])
+            update_session_auth_hash(request, request.user)
+        else:
+            raise ValidationError("无效的账户操作。")
+        return Response(session_data(request))
+
+    @transaction.atomic
+    def sign_in(self, request):
+        username = normalize_login(request.data.get("username", ""))
+        password = serializers.CharField(max_length=256, trim_whitespace=False).run_validation(
+            request.data.get("password")
+        )
+        address = request.META.get("REMOTE_ADDR", "")
+        attempt, _ = LoginAttempt.objects.select_for_update().get_or_create(
+            key=digest(f"{address}|{username}")
+        )
+        if attempt.updated_at < timezone.now() - timedelta(minutes=10):
+            attempt.count = 0
+        if attempt.count >= 8:
+            return Response({"detail": "尝试次数过多，十分钟后重试。"}, status=429)
+        user = authenticate(request, username=username, password=password)
+        if not user:
+            attempt.count += 1
+            attempt.save()
+            return Response({"detail": "用户名或密码不正确。"}, status=400)
+        attempt.delete()
+        login(request, user)
+
+    @transaction.atomic
+    def first_run(self, request):
+        if not settings.ALLOW_SETUP or request.META.get("REMOTE_ADDR") not in ("127.0.0.1", "::1"):
+            raise PermissionDenied("仅可在本机初始化。")
+        # A unique row serializes concurrent first-run submissions, including on PostgreSQL.
+        LoginAttempt.objects.select_for_update().get_or_create(key="initialization")
+        if Workspace.objects.exists():
+            raise PermissionDenied("该实例已完成初始化。")
+        company = serializers.CharField(max_length=100).run_validation(request.data.get("company"))
+        owner = account(request.data)
+        initialize(company, owner)
+        login(request, owner)
+
+    @transaction.atomic
+    def join(self, request):
+        token = digest(str(request.data.get("token", "")))
+        invite = get_object_or_404(Invitation.objects.select_for_update(), digest=token)
+        if invite.used_at or invite.expires_at <= timezone.now():
+            raise ValidationError("该邀请已失效。")
+        user = request.user if request.user.is_authenticated else account(request.data)
+        if Membership.objects.filter(workspace=invite.workspace, user=user, active=True).exists():
+            raise ValidationError("你已是该空间的成员。")
+        member, _ = Membership.objects.update_or_create(
+            workspace=invite.workspace, user=user, defaults={"active": True, "role": invite.role}
+        )
+        invite.used_at = timezone.now()
+        invite.save(update_fields=["used_at"])
+        if not request.user.is_authenticated:
+            login(request, user)
+        request.workspace = invite.workspace
+        record_event(request, member, "join", user.username, role=member.role)
+
+
+class Team(Scoped, APIView):
+    use_receipts = False
+
+    def get(self, request):
+        members = (
+            Membership.objects.filter(workspace=request.workspace)
+            .select_related("user")
+            .order_by("id")
+        )
+        if request.member.role != Role.ADMIN:
+            members = members.filter(active=True)
+        return Response(
+            [
+                {
+                    "id": m.pk,
+                    "role": m.role,
+                    "active": m.active,
+                    "user": m.user_id,
+                    "name": m.user.first_name or m.user.username,
+                    "username": m.user.username,
+                }
+                for m in members
+            ]
+        )
+
+    def post(self, request):
+        op = request.data.get("action")
+        if op == "ai":
+            active = serializers.BooleanField().run_validation(request.data.get("active"))
+            if active and not settings.OPENAI_API_KEY:
+                raise ValidationError("服务器尚未配置模型。")
+            request.workspace.ai_enabled = active
+            request.workspace.save(update_fields=["ai_enabled"])
+            record_event(request, request.workspace, "ai", enabled=active)
+            return Response(session_data(request))
+        if op == "invite":
+            role = serializers.ChoiceField(choices=Role.choices).run_validation(
+                request.data.get("role")
+            )
+            token = secrets.token_urlsafe(32)
+            invite = Invitation.objects.create(
+                workspace=request.workspace,
+                digest=digest(token),
+                role=role,
+                expires_at=timezone.now() + timedelta(hours=24),
+            )
+            record_event(request, invite, "invite", role, expires=invite.expires_at)
+            return Response({"token": token, "expires": invite.expires_at}, status=201)
+        if op == "revoke":
+            invite = scoped(request, Invitation, request.data.get("id"))
+            invite.used_at = timezone.now()
+            invite.save()
+            record_event(request, invite, "revoke", invite.role)
+            return Response({"ok": True})
+        if op == "member":
+            member = scoped(request, Membership, request.data.get("id"))
+            if member.user_id == request.user.pk:
+                raise ValidationError("无法修改自己的管理员权限。")
+            previous = {"active": member.active, "role": member.role}
+            member.role = serializers.ChoiceField(choices=Role.choices).run_validation(
+                request.data.get("role")
+            )
+            member.active = serializers.BooleanField().run_validation(request.data.get("active"))
+            member.save()
+            record_event(
+                request,
+                member,
+                "permission",
+                member.user.username,
+                before=previous,
+                role=member.role,
+                active=member.active,
+            )
+            return Response({"ok": True})
+        raise ValidationError("未知操作。")
+
+
+class Invites(Scoped, APIView):
+    def get(self, request):
+        require(request, [Role.ADMIN])
+        return Response(
+            Invitation.objects.filter(
+                workspace=request.workspace, used_at=None, expires_at__gt=timezone.now()
+            )
+            .values("id", "role", "expires_at")
+            .order_by("-id")
+        )

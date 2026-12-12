@@ -51,6 +51,22 @@
 
 当成员查看运营总览时，系统应按工作空间汇总计划航线、任务和业务指标。
 
+### operations-16
+
+当本机首次初始化时，系统应仅创建一个组织及其管理员，生产环境仅接受交互式初始化命令。
+
+### operations-17
+
+当管理员签发邀请时，系统应生成可撤销、限所选岗位且二十四小时内仅可接受一次的入组凭证。
+
+### operations-18
+
+当管理员调整成员身份时，系统应保护管理员自身权限并在目标成员的下一次请求执行变更。
+
+### operations-19
+
+当登录失败时，系统应在同一来源和账号连续失败八次后限制登录十分钟。
+
 ## 验证
 
 ### operations-12
@@ -68,3 +84,7 @@
 ### operations-15
 
 给定可访问的业务，系统测试应验证助手范围 [[operations-10](#operations-10)] 与总览指标 [[operations-11](#operations-11)]。
+
+### operations-20
+
+给定新实例，系统测试应验证本机首次初始化的唯一性 [[operations-16](#operations-16)]、单次邀请 [[operations-17](#operations-17)]、角色停用的时效 [[operations-18](#operations-18)] 以及失败登录限制 [[operations-19](#operations-19)]。

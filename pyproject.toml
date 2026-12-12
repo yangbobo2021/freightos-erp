@@ -1,0 +1,27 @@
+[project]
+name = "portfold"
+version = "0.1.0"
+description = "Ocean export operations and financial controls"
+requires-python = ">=3.12,<3.15"
+dependencies = [
+    "django>=5.2.10,<5.3",
+    "djangorestframework>=3.16,<4",
+    "psycopg[binary]>=3.2,<4",
+    "gunicorn>=23",
+    "whitenoise>=6.9,<7",
+    "pypdf>=6,<8",
+    "openpyxl>=3.1,<4",
+    "defusedxml>=0.7",
+    "httpx>=0.28,<1",
+    "dj-database-url>=3,<4"
+]
+
+[dependency-groups]
+dev = ["ruff>=0.12", "coverage>=7"]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["**/migrations"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP"]

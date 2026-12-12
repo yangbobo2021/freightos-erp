@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+from django.contrib.auth.models import User
+from django.test import TestCase
+from rest_framework.test import APIClient
+
+from ops.accounts import initialize
+from ops.models import Membership
+
+
+class BusinessCase(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = User.objects.create_user("kira", password="Globe-Test-case77")
+        cls.workspace = initialize("North", cls.owner)
+        cls.remote = initialize("South", cls.owner)
+
+    def setUp(self):
+        self.client = APIClient()
+        self.use(self.owner, self.workspace)
+
+    def use(self, user, workspace):
+        self.client.force_login(user)
+        self.client.credentials(HTTP_X_WORKSPACE=str(workspace.pk))
+
+    def member(self, role):
+        user = User.objects.create_user("member_" + role)
+        Membership.objects.create(workspace=self.workspace, user=user, role=role)
+        return user
+
+    def call(self, method, path, data=None, status=200, version=None, **extra):
+        if version is not None:
+            extra["HTTP_IF_MATCH"] = str(version)
+        result = getattr(self.client, method)("/api/" + path + "/", data, **extra)
+        self.assertEqual(result.status_code, status, getattr(result, "data", result.status_code))
+        return result.json()
+
+    def create(self, path, data, **kwargs):
+        return self.call("post", path, data, status=201, **kwargs)

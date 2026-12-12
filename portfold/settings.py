@@ -1,0 +1,113 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+import os
+import secrets
+from pathlib import Path
+
+import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+LOCAL_DIR = BASE_DIR / ".local"
+LOCAL_DIR.mkdir(mode=0o700, exist_ok=True)
+PRODUCTION = os.environ.get("PORTFOLD_ENV") == "production"
+DEBUG = os.environ.get("PORTFOLD_DEBUG") == "1" and not PRODUCTION
+SECRET_KEY = os.environ.get("PORTFOLD_SECRET_KEY")
+if not SECRET_KEY:
+    if PRODUCTION:
+        raise ImproperlyConfigured("Set PORTFOLD_SECRET_KEY for production")
+    keyfile = LOCAL_DIR / "django.key"
+    if not keyfile.exists():
+        try:
+            with keyfile.open("x") as handle:
+                keyfile.chmod(0o600)
+                handle.write(secrets.token_urlsafe(56))
+        except FileExistsError:
+            pass
+    SECRET_KEY = keyfile.read_text().strip()
+
+ALLOWED_HOSTS = os.environ.get("PORTFOLD_HOSTS", "localhost,127.0.0.1,[::1]").split(",")
+ALLOW_SETUP = not PRODUCTION
+OPENAI_API_KEY = os.environ.get("PORTFOLD_OPENAI_API_KEY", "")
+OPENAI_MODEL = os.environ.get("PORTFOLD_MODEL", "gpt-6.3-astra")
+INSTALLED_APPS = [
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.staticfiles",
+    "rest_framework",
+    "ops",
+]
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "portfold.middleware.ResponseHeaders",
+]
+DATABASES = {
+    "default": dj_database_url.parse(
+        os.environ.get("PORTFOLD_DATABASE_URL", f"sqlite:///{LOCAL_DIR / 'portfold.sqlite3'}"),
+        conn_max_age=60,
+        conn_health_checks=True,
+    )
+}
+if DATABASES["default"]["ENGINE"].endswith("sqlite3"):
+    DATABASES["default"]["OPTIONS"] = {"timeout": 20, "transaction_mode": "IMMEDIATE"}
+elif "postgresql" not in DATABASES["default"]["ENGINE"]:
+    raise ImproperlyConfigured("Use a PostgreSQL or SQLite database")
+if PRODUCTION and "postgresql" not in DATABASES["default"]["ENGINE"]:
+    raise ImproperlyConfigured("Use PostgreSQL in production")
+
+ROOT_URLCONF = "portfold.urls"
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+TIME_ZONE = "Asia/Shanghai"
+USE_TZ = True
+LANGUAGE_CODE = "zh-hans"
+STATIC_URL = "/assets/"
+ASSETS = BASE_DIR / "web/dist/assets"
+STATICFILES_DIRS = [ASSETS] if ASSETS.exists() else []
+STATIC_ROOT = BASE_DIR / "staticfiles"
+if not PRODUCTION:
+    STATIC_ROOT.mkdir(exist_ok=True)
+WHITENOISE_USE_FINDERS = not PRODUCTION
+WHITENOISE_MAX_AGE = 31536000
+SESSION_COOKIE_NAME = "portfold_session"
+CSRF_COOKIE_NAME = "portfold_csrf"
+SESSION_COOKIE_AGE = 12 * 3600
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_SECURE = PRODUCTION
+CSRF_COOKIE_SECURE = PRODUCTION
+SECURE_SSL_REDIRECT = PRODUCTION
+SECURE_HSTS_SECONDS = 31536000 if PRODUCTION else 0
+SECURE_HSTS_INCLUDE_SUBDOMAINS = PRODUCTION
+SECURE_HSTS_PRELOAD = PRODUCTION
+if os.environ.get("PORTFOLD_TRUST_PROXY") == "1":
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": 10},
+    },
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "DEFAULT_PARSER_CLASSES": [
+        "rest_framework.parsers.JSONParser",
+        "rest_framework.parsers.MultiPartParser",
+    ],
+    "EXCEPTION_HANDLER": "ops.access.exception_handler",
+    "DEFAULT_THROTTLE_RATES": {"ai": "30/minute", "intake": "60/minute"},
+    "TEST_REQUEST_DEFAULT_FORMAT": "json",
+}
+DATA_UPLOAD_MAX_MEMORY_SIZE = 14 * 1024 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
