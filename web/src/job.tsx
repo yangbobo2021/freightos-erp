@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { RelatedWork } from "./work/related"
 import { Prepare } from "./studio"
 import { FreightPanel } from "./freight"
 import { icons, stageName, waterMode, modeLabel } from "./movement"
@@ -385,6 +386,7 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
         </div>
         {current === "overview" && (
           <>
+            <RelatedWork scope="shipments" id={job.id} />
             <div className="duo">
               <div className="stack">
                 <Card

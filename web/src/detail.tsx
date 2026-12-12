@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { RelatedWork } from "./work/related"
 import { BandList } from "./prices"
 import { staff, auditors } from "./labels"
 import { commercial } from "./labels"
@@ -65,6 +66,7 @@ function CustomerView({ row }: PanelProps<Customer>) {
             keys={["contact", "email", "phone", "terms_days", "address", "notes"]}
           />
         </Card>
+        <RelatedWork scope="customers" id={row.id} />
         <RelatedCard kind="shipments" filters={filter} allow={row.active} />
         {commercial.includes(workspace.role) && (
           <RelatedCard kind="quotes" filters={filter} allow={false} />
@@ -242,6 +244,7 @@ function ConsolView({ row }: PanelProps<Consol>) {
             ]}
           />
         </Card>
+        <RelatedWork scope="consols" id={row.id} />
         <ScheduleHistory id={row.id} />
         <RelatedCard
           kind="shipments"
@@ -306,6 +309,7 @@ function ContainerView({ row, run }: PanelProps<Box>) {
           )
         }
       />
+      <RelatedWork scope="containers" id={row.id} />
       <Card title={t("集装箱详情", "Container details")}>
         <div className="stack">
           <ObjectDetails data={row} keys={["code", "equipment", "seal"]} />

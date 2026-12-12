@@ -205,6 +205,11 @@ class Studio(Scoped, APIView):
         }
         queue = []
         if request.member.role in STAFF:
+            from itertools import islice
+
+            from ..boards.related import pending as operational_tasks
+
+            queue = list(islice(operational_tasks(request), 8))
             cases = alerts(request.workspace, timezone.localdate(), request.commercial)
             for value in cases:
                 if value["kind"] in ("cutoff", "eta", "mismatch"):

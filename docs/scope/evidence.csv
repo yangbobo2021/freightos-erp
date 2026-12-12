@@ -58,6 +58,7 @@ F037,ops/tests/test_handling.py::GroundTests.test_pack_units_across_houses_enfor
 F040,ops/tests/test_transport.py::OperationsTests.test_booking_to_closure
 F041,ops/tests/test_decisions.py::DecisionsTests.test_stale_proposal_replan_and_human_override
 F041,ops/tests/test_insights.py::InsightsTests.test_actionable_suggestions_have_live_evidence_and_no_implicit_writes
+F041,web/tests/supply.spec.ts::compare a supply counteroffer and re-open negotiations from the suggested week
 F042,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
 F042,ops/tests/test_insights.py::InsightsTests.test_external_model_requires_opt_in_and_preserves_business_data
 F044,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
@@ -111,6 +112,8 @@ F129,ops/tests/test_schedule.py::ScheduleTests.test_preview_effect_confirm_repla
 F130,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_and_conversion
 F130,ops/tests/test_pricing.py::PricingTests.test_approval_snapshot_duplicate_requests_and_conversion
 F135,ops/tests/test_handling.py::GroundTests.test_credentials_for_shipper_carrier_and_acceptance
+F153,ops/tests/test_allotments.py::ContractTests.test_shared_balance_guarantees_partial_release_and_consumption
+F153,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment
 F161,ops/tests/test_supply.py::SupplyTests.test_qualify_products_order_changes_and_two_responses
 F161,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment
 F162,ops/tests/test_replenishment.py::ReplenishmentTests.test_counter_offer_recompute_independent_signoff_and_atomic_orders

@@ -208,6 +208,7 @@ export function BriefBadge({ row }: { row: BriefRow }) {
 function Worklist({ signals }: { signals: Signals }) {
   const { t } = useLang()
   const { propose, busy, error } = usePropose()
+  const navigate = useNavigate()
   const queue = signals.queue
   return (
     <Card
@@ -231,7 +232,7 @@ function Worklist({ signals }: { signals: Signals }) {
             <button
               className="plan-signal"
               key={s.type + s.id + s.kind}
-              onClick={() => propose({ [s.type]: s.id })}
+              onClick={() => (s.link ? navigate(s.link) : propose({ [s.type]: s.id }))}
               disabled={busy}
             >
               <span className={"signal-icon " + s.kind}>

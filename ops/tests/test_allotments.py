@@ -87,6 +87,13 @@ class ContractTests(ContractCase):
         self.reserve(named, self.shipment(9), 400)
         sale = self.shipment(6)
         entry = self.reserve(named, sale)
+        related = f"related/shipments/{sale['id']}"
+        self.assertEqual({x["slug"] for x in self.call("get", related)}, {"quotas", "draws"})
+        self.use(self.member(Role.OPS), self.workspace)
+        self.assertEqual(self.call("get", related), [])
+        self.use(self.owner, self.remote)
+        self.call("get", related, status=404)
+        self.use(self.owner, self.workspace)
         self.assertEqual(self.extra(pool)["protected"], "1")
         self.act(entry, "resize", dict(amount=5, evidence="Too little"), 400)
         self.act(entry, "resize", dict(amount=7, evidence="Hold more"))

@@ -139,7 +139,8 @@ export interface Brief extends BriefRow {
 export type Signals = {
   queue: {
     id: number
-    type: "shipment" | "source"
+    type: "shipment" | "source" | "operation"
+    link?: string
     label: string
     kind: string
     number: string
@@ -191,6 +192,7 @@ export const blocks: Vocabulary = {
   ],
 }
 export const kinds: Vocabulary = {
+  action: ["专业作业", "Operation"],
   eta: ["到达待核", "Arrival due"],
   cutoff: ["临近截点", "Cut-off"],
   mismatch: ["单证差异", "Conflict"],

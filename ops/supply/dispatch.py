@@ -159,7 +159,12 @@ class Dispatches(Board):
         "items__line__product__sku",
         "items__line__order__number",
     )
-    filters = {"shipment": "shipment_id", "order": "items__line__order_id", "owner": "owner_id"}
+    filters = {
+        "customer": "owner_id",
+        "shipment": "shipment_id",
+        "order": "items__line__order_id",
+        "owner": "owner_id",
+    }
     columns = (
         "发运批次|Dispatch",
         "货主|Owner",

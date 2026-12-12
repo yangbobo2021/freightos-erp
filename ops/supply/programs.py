@@ -96,6 +96,7 @@ class Programs(Board):
         "seller__name",
     )
     filters = {
+        "customer": ("product__owner_id", "seller_id"),
         "product": "product_id",
         "owner": "product__owner_id",
         "seller": "seller_id",

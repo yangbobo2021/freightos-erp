@@ -41,7 +41,12 @@ class Products(Board):
     model = Product
     write = WRITERS
     search = ("number", "owner__name", "sku", "name", "barcode", "hs_code")
-    filters = {"owner": "owner_id", "category": "category", "country": "country"}
+    filters = {
+        "customer": "owner_id",
+        "owner": "owner_id",
+        "category": "category",
+        "country": "country",
+    }
     select = ("owner",)
     states = {"active": "在用|Active", "inactive": "停用|Inactive"}
     columns = (

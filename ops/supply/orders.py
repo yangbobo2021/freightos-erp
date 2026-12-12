@@ -116,6 +116,7 @@ class OrderBoard(Board):
         "items__product__name",
     )
     filters = {
+        "customer": ("buyer_id", "seller_id"),
         "buyer": "buyer_id",
         "seller": "seller_id",
         "owner": "owner_id",

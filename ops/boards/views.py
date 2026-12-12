@@ -11,6 +11,7 @@ from ..models import Role
 from ..supply import catalog, dispatch, planning, programs  # noqa: F401
 from .base import BOARDS, resolve
 from .forms import pair
+from .related import Related
 
 MODULES = {
     "trade": "商务与运力|Contracts & capacity",
@@ -82,6 +83,7 @@ class Act(Scoped, APIView):
 
 
 urlpatterns = [
+    path("related/<slug:scope>/<int:pk>/", Related.as_view()),
     path("work/", Catalog.as_view()),
     path("work/<slug:slug>/", Items.as_view()),
     path("work/<slug:slug>/<int:pk>/", Items.as_view()),

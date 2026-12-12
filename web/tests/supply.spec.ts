@@ -75,6 +75,12 @@ test("confirm a purchase order with both parties and allocate ready goods to a n
   await p.locator(".work-facts").getByRole("link", { name: /^S\d+/ }).click()
   await expect(p.locator(".job-head")).toContainText("海运")
   await expect(p.locator(".job-tabs")).toContainText("货物明细 · 1")
+  await expect(p.locator(".affiliated")).toContainText("订单发运")
+  await p
+    .locator(".affiliated")
+    .getByRole("link", { name: /^PO[0-9]+/ })
+    .click()
+  await expect(p.locator("h1")).toContainText("PO")
   await fit(p)
 })
 test("compare a supply counteroffer and re-open negotiations from the suggested week", async ({
@@ -142,6 +148,14 @@ test("compare a supply counteroffer and re-open negotiations from the suggested 
   await fill(dialog(p), { "items-0-amount": "40" })
   await save(p)
   await expect(p.locator("h1 .badge")).toHaveText("有分歧")
+  const record = p.url()
+  const number = record.split("/").at(-1)!
+  await link(p, "智能作业台").click()
+  await p
+    .getByRole("button", { name: /协调供需分歧/ })
+    .first()
+    .click()
+  await expect(p).toHaveURL(new RegExp("/work/replenishment/" + number + "$"))
   await calculate(true)
   await expect(p.locator(".work-block").filter({ hasText: "计划版本与回执" })).toContainText(
     "Supplier revised",

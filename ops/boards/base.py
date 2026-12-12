@@ -228,10 +228,15 @@ class Board:
         for key, field in self.filters.items():
             v = params.get(key)
             if v:
-                if field.endswith("_id") or field in ("pk", "id"):
+                if not isinstance(field, str) or field.endswith("_id") or field in ("pk", "id"):
                     v = serializers.IntegerField(min_value=1, max_value=2**63 - 1).run_validation(v)
-                results = results.filter(**{field: v})
-                if "__" in field:
+                if isinstance(field, str):
+                    results = results.filter(**{field: v})
+                else:
+                    from .related import linked
+
+                    results = linked(results, field, v)
+                if not isinstance(field, str) or "__" in field:
                     results = results.distinct()
         if self.states and params.get("state"):
             results = results.filter(

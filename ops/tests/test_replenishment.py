@@ -146,6 +146,9 @@ class ReplenishmentTests(SupplyCase):
         self.act(self.plan, "approve", self.approval, 400)
         conflict = Task.objects.get(source="plan-conflict")
         self.assertTrue(conflict.managed)
+        self.assertIn(
+            conflict.work_link, [x.get("link") for x in self.call("get", "studio")["queue"]]
+        )
         self.assertEqual(conflict.work_link, self.plan["link"])
         self.call(
             "post", f"tasks/{conflict.pk}/complete", {"resolution": "skip"}, 400, conflict.version
@@ -154,6 +157,9 @@ class ReplenishmentTests(SupplyCase):
         self.assertEqual(other["items"][0]["supply"], "40")
         conflict.refresh_from_db()
         self.assertIsNotNone(conflict.completed_at)
+        self.assertNotIn(
+            conflict.work_link, [x.get("link") for x in self.call("get", "studio")["queue"]]
+        )
         self.assertEqual(self.extra(self.plan)["periods"][0]["ending"], "50")
         self.reply()
         self.reply("seller", code=400, evidence="Reply channel")
