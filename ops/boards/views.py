@@ -36,6 +36,7 @@ from ..supply import catalog, dispatch, planning, programs  # noqa: F401
 from ..tariff import cases as tariff_cases  # noqa: F401
 from ..transit import board as transit_movements  # noqa: F401
 from ..warehouse import openings as inventory_openings  # noqa: F401
+from ..warehouse import receiving as inbound_notices  # noqa: F401
 from ..warehouse import sites as storage_sites  # noqa: F401
 from ..warehouse import stock as stock_events  # noqa: F401
 from .base import BOARDS, resolve

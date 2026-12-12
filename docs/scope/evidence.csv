@@ -236,6 +236,11 @@ F062,ops/tests/test_advance.py::ReportsTest.test_regional_policies_and_access
 F062,ops/tests/test_tariff.py::TariffTests.test_official_response_formats_explicit_sources_and_failures
 F062,ops/tests/test_tariff.py::TariffTests.test_schedule_review_integrity_and_edition_order
 F063,ops/tests/test_hubs.py::TransferTests.test_consolidate_split_and_hold_one_bill
+F064,ops/tests/test_receiving.py::ReceivingTests.test_damage_overage_independent_partial_acceptance_and_quarantine
+F064,ops/tests/test_receiving.py::ReceivingTests.test_human_override_becomes_new_evidence_without_autoposting
+F064,ops/tests/test_receiving.py::ReceivingTests.test_partial_receipt_quality_putaway_and_short_close
+F064,web/tests/receiving.spec.ts::receive split quantities and review a two-bin putaway with a warehouse operator
+F070,ops/tests/test_receiving.py::ReceivingTests.test_human_override_becomes_new_evidence_without_autoposting
 F073,ops/tests/test_inventory.py::InventoryTests.test_large_conversion_review_and_exact_inventory
 F073,ops/tests/test_inventory.py::InventoryTests.test_serial_batch_expiry_temperature_quotas_and_plate_checks
 F073,ops/tests/test_inventory.py::InventoryTests.test_trace_owner_site_bin_rules_and_visibility
@@ -365,10 +370,14 @@ F222,web/tests/lowvalue.spec.ts::split an ecommerce file and route an exception 
 F224,ops/tests/test_duty.py::DutyTests.test_cascading_duty_excise_recovery_and_landed_cost
 F224,ops/tests/test_duty.py::DutyTests.test_multi_line_remainder_preserved_and_specific_max_ceiling
 F224,ops/tests/test_notices.py::AssessmentTests.test_original_conflict_direct_customer_payment_and_actual_landed
+F225,ops/tests/test_receiving.py::DispatchNoticeTests.test_import_actual_remaining_from_ready_purchase_order
+F225,ops/tests/test_receiving.py::ReceivingTests.test_partial_receipt_quality_putaway_and_short_close
+F225,web/tests/receiving.spec.ts::receive split quantities and review a two-bin putaway with a warehouse operator
 F229,ops/tests/test_bonded.py::BondReleaseTests.test_limit_by_released_import_invoice_items
 F229,ops/tests/test_bonded.py::BondTests.test_shortage_freezes_and_requires_approved_loss_and_independent_recount
 F229,ops/tests/test_bonded.py::BondTests.test_two_sided_transfer_temporary_return_and_target_limit
 F229,ops/tests/test_concurrency.py::ConcurrentOperations.test_bonded_shipments_compete_for_site_exposure
+F229,ops/tests/test_receiving.py::BondReceivingTests.test_physical_bond_requires_authorization_and_prevents_double_receipt
 F231,ops/tests/test_inventory.py::InventoryTests.test_replay_detects_drift_without_touching_business_records
 K001,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 K001,ops/tests/test_offices.py::OfficeTests.test_currency_lock_and_role_separation

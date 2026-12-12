@@ -67,3 +67,4 @@ meta.md       规约的规约
 | [ncts.md](packages/ncts.md) | 英国 NCTS 过境通信 |
 | [bonded.md](packages/bonded.md) | 保税仓与自贸区 |
 | [inventory.md](packages/inventory.md) | 多货主库存及流水 |
+| [receiving.md](packages/receiving.md) | 进仓预报、实收与智能上架 |

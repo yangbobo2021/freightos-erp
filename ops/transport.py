@@ -173,6 +173,9 @@ class ShipmentSerializer(RecordSerializer):
         from .bonded import service as bonded
 
         bonded.guard_job(self.instance, attrs)
+        from .warehouse import incoming
+
+        incoming.guard_job(self.instance, attrs)
         space.protect(self.instance, attrs)
         hubs.protect(self.instance, attrs)
         previous = self.instance
@@ -279,6 +282,9 @@ def validate_step(job, target, day=None):
     from .bonded import service as bonded
 
     bonded.guard_step(job, target)
+    from .warehouse import incoming
+
+    incoming.guard_step(job, target)
     from .transit import process as transit
 
     transit.guard_step(job, target, day)

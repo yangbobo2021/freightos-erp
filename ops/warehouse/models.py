@@ -196,3 +196,88 @@ class StockOpening(Reviewed):
                 name="opening_ref",
             ),
         ]
+
+
+class InboundNotice(Reviewed):
+    contract = m.ForeignKey(StorageContract, on_delete=P, related_name="notices")
+    shipment = m.ForeignKey("ops.Shipment", null=True, on_delete=P, related_name="notices_in")
+    reference = m.CharField(max_length=120)
+    vendor = m.CharField(max_length=180)
+    carrier = m.CharField(max_length=160)
+    expected = m.DateTimeField()
+    until = m.DateTimeField()
+    dock = m.CharField(max_length=60, blank=True)
+    arrived = m.DateTimeField(null=True)
+    vehicle = m.CharField(max_length=120, blank=True)
+    arrival = m.CharField(max_length=300, blank=True)
+    close_reason = m.CharField(max_length=300, blank=True)
+    closer = m.ForeignKey(Membership, on_delete=P, null=True, related_name="+")
+    last_at = m.DateTimeField(null=True)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(fields=["contract", "reference"], name="notice_ref"),
+        ]
+        indexes = [m.Index(fields=["workspace", "state", "expected"])]
+
+
+class NoticeLine(Record):
+    notice = m.ForeignKey(InboundNotice, on_delete=P, related_name="items")
+    product = m.ForeignKey(Product, on_delete=P, related_name="inbound")
+    allocation = m.ForeignKey("ops.Allocation", on_delete=P, null=True, related_name="asns")
+    line = m.CharField(max_length=32)
+    quantity = units()
+    batch = m.CharField(max_length=100, blank=True)
+    received = units(default=0)
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [m.UniqueConstraint(fields=["notice", "line"], name="notice_item")]
+
+
+class GoodsReceipt(Numbered):
+    line = m.ForeignKey(NoticeLine, on_delete=P, related_name="receipts")
+    lot = m.OneToOneField(StockLot, on_delete=P, related_name="intake")
+    receiver = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    position = m.ForeignKey(StockPosition, on_delete=P, related_name="receipts", null=True)
+    reference = m.CharField(max_length=120)
+    at = m.DateTimeField()
+    scan = m.CharField(max_length=100)
+    temperature = m.DecimalField(max_digits=6, decimal_places=2, null=True)
+    variance = m.CharField(max_length=300, blank=True)
+    evidence = m.CharField(max_length=300)
+    flags = m.JSONField(default=list)
+    quantity = units()
+    accepted = units(default=0)
+    rejected = units(default=0)
+    stowed = units(default=0)
+    inspector = m.ForeignKey(Membership, null=True, on_delete=P, related_name="+")
+    inspected = m.DateTimeField(null=True)
+    result = m.CharField(max_length=300, blank=True)
+    state = m.CharField(max_length=16, default="pending")
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(fields=["line", "reference"], name="receipt_tally"),
+            m.CheckConstraint(
+                condition=m.Q(
+                    accepted__gte=m.F("stowed"),
+                    rejected__gte=0,
+                    stowed__gte=0,
+                    quantity__gte=m.F("accepted") + m.F("rejected"),
+                ),
+                name="quality_balance",
+            ),
+        ]
+
+
+class PutawayRecord(Record):
+    receipt = m.ForeignKey(GoodsReceipt, on_delete=P, related_name="putaways")
+    event = m.OneToOneField(StockEvent, on_delete=P, related_name="putaway")
+    method = m.CharField(max_length=16)
+    recommendation = m.JSONField(default=list)
+    actual = m.JSONField()
+    revised = m.BooleanField(default=False)
+    reason = m.CharField(max_length=300, blank=True)
