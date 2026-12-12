@@ -225,6 +225,8 @@ F175,ops/tests/test_replenishment.py::ReplenishmentTests.test_counter_offer_reco
 F175,ops/tests/test_replenishment.py::ReplenishmentTests.test_lead_time_limits_expired_readings_and_zero_sales
 F176,ops/tests/test_supply.py::SupplyTests.test_actual_shortfall_and_delivery_gate
 F204,web/tests/export.spec.ts::admit a read-only colleague and deactivate their membership
+F220,ops/tests/test_liner.py::LinerTests.test_linked_forwarding_confirmation_and_gate
+F220,ops/tests/test_liner.py::LinerTests.test_rotation_copy_uses_local_day_and_assigns_a_new_identity
 K001,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 K001,ops/tests/test_offices.py::OfficeTests.test_currency_lock_and_role_separation
 K002,ops/tests/test_air.py::AirTests.test_waybill_ranges_issue_void_and_access
@@ -277,3 +279,15 @@ N017,ops/tests/test_decisions.py::DecisionsTests.test_preferences_learn_only_fro
 N017,web/tests/export.spec.ts::turn a plain language request into an accountable follow-up and preserve feedback
 N018,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N018,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
+V001,ops/tests/test_liner.py::LinerTests.test_rotation_copy_uses_local_day_and_assigns_a_new_identity
+V001,web/tests/liner.spec.ts::build a published rotation and confirm an optimized reefer request
+V002,ops/tests/test_liner.py::LinerTests.test_per_segment_capacity_and_scoped_allotments
+V003,ops/tests/test_liner.py::LinerTests.test_break_bulk_roro_and_liquid_capacity
+V003,ops/tests/test_liner.py::LinerTests.test_optimize_queued_lots_and_revalidate_before_committing
+V003,ops/tests/test_liner.py::LinerTests.test_per_segment_capacity_and_scoped_allotments
+V003,web/tests/liner.spec.ts::build a published rotation and confirm an optimized reefer request
+V004,ops/tests/test_liner.py::LinerTests.test_conditional_standby_roll_and_cancellation_are_atomic
+V004,ops/tests/test_liner.py::LinerTests.test_optimize_queued_lots_and_revalidate_before_committing
+V004,web/tests/liner.spec.ts::build a published rotation and confirm an optimized reefer request
+V005,ops/tests/test_liner.py::LinerTests.test_break_bulk_roro_and_liquid_capacity
+V005,ops/tests/test_liner.py::LinerTests.test_linked_forwarding_confirmation_and_gate

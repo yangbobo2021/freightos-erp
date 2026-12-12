@@ -102,6 +102,9 @@ def activity(board, u, target, d):
     jobs = {x.part.shipment for x in rows}
     at = d["at"]
     if target == "aboard":
+        from ..liner.space import forwarding_guard
+
+        forwarding_guard(u.booking, "board")
         if u.booking.service != "loose":
             m = mass(u)
             ensure(m and m.status == "accepted", "托运人核实总重和承运人、码头双回执尚未收齐。")

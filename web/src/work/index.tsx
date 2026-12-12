@@ -2,6 +2,7 @@
 import { useState } from "react"
 import { Link, NavLink, useParams, useSearchParams } from "react-router-dom"
 import {
+  Anchor,
   ArrowUpRight,
   ChevronRight,
   CircleAlert,
@@ -37,6 +38,7 @@ const symbols: Record<string, LucideIcon> = {
   dossiers: FileText,
   supply: ShoppingCart,
   ocean: Ship,
+  liner: Anchor,
   land: Truck,
   stock: Warehouse,
   customs: FileCheck2,

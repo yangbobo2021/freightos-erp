@@ -48,3 +48,4 @@ meta.md       规约的规约
 | [dossiers.md](packages/dossiers.md) | 交单与贸易证明 |
 | [money.md](packages/money.md) | 金额精度与分摊 |
 | [dwell.md](packages/dwell.md) | 用箱与堆存计费 |
+| [sailings.md](packages/sailings.md) | 班轮航次与配舱 |

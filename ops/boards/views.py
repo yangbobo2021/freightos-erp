@@ -9,6 +9,7 @@ from ..air import files, flights, handling, incidents, stock, units  # noqa: F40
 from ..contracts import agreements, draws, offices, pools  # noqa: F401
 from ..dossiers import certificates, packets  # noqa: F401
 from ..dwell import assessments  # noqa: F401
+from ..liner import bookings as carrier_bookings  # noqa: F401
 from ..models import Role
 from ..sea import bookings as ocean_bookings  # noqa: F401
 from ..supply import catalog, dispatch, planning, programs  # noqa: F401
@@ -20,6 +21,7 @@ MODULES = {
     "trade": "商务与运力|Contracts & capacity",
     "supply": "采购与订单|Orders & supply",
     "ocean": "海运运营|Ocean operations",
+    "liner": "班轮与船代|Liner and agency",
     "dossiers": "交单与证明|Trade documents",
     "air": "空运运营|Air operations",
 }
