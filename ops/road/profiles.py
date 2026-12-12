@@ -1,4 +1,5 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
+from ..access import LEADS, revise
 from ..boards.base import (
     command,
     external,
@@ -13,6 +14,7 @@ from ..boards.base import (
     table,
 )
 from ..boards.forms import (
+    Lookup,
     choice,
     code,
     count,
@@ -27,6 +29,7 @@ from ..boards.forms import (
 )
 from ..boards.freight import PARTIES, country, ensure, qty
 from ..boards.freight import amount_text as num
+from ..models import Membership, Role
 from ..movement import CONTAINERS
 from ..regions import TIME_ZONES
 from . import common as c
@@ -123,6 +126,39 @@ class Fleets(Profile):
 
 @register
 class Drivers(Profile):
+    @command(
+        "bind",
+        "绑定司机账号|Assign driver account",
+        [
+            ref(
+                "account",
+                "司机账号|Driver account",
+                Lookup(
+                    Membership,
+                    ("user__username", "user__first_name"),
+                    lambda x: x.user.username,
+                    lambda q, req, obj: q.filter(
+                        active=True, role=Role.DRIVER, driving=None
+                    ).select_related("user"),
+                ),
+                False,
+            ),
+            proof(),
+        ],
+        roles=LEADS,
+        help="留空解除绑定。请先完成或取消未结班次。|Leave blank to unlink. Close or cancel outstanding shifts first.",
+    )
+    def bind(self, r, d):
+        from . import roster
+
+        ensure(r.account != d["account"], "账号未变化。")
+        ensure(
+            not r.duties.filter(state__in=roster.BOOKED).exists()
+            and not r.assist.filter(state__in=roster.BOOKED).exists(),
+            "请先完成或取消已排班次。",
+        )
+        revise(r, account=d["account"])
+
     model = RoadDriver
     slug = c.DRIVERS
     title = "司机档案|Drivers"
@@ -402,7 +438,10 @@ class Assets(Profile):
         ],
     )
     def read_meter(self, r, d):
+        from .shifts import asset_change
+
         m.reading(self, r, source="manual", **d)
+        asset_change(self, r)
 
     @command(
         "defect",

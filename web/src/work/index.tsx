@@ -45,6 +45,7 @@ const symbols: Record<string, LucideIcon> = {
   hubs: Waypoints,
   controls: ShieldCheck,
   land: Truck,
+  road: Truck,
   stock: Warehouse,
   customs: FileCheck2,
   services: Users,

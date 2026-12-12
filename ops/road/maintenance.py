@@ -78,6 +78,10 @@ def detail(board, r, kind, at, evidence, **kw):
 
 
 def notify(board, r):
+    if r.state in ("planned", "open"):
+        from .shifts import asset_change
+
+        asset_change(board, r.asset)
     path = route(c.SERVICES, r.pk)
     resolve_action(board.req, path, "fleet-service", r.state)
     if r.state in ("closed", "void"):

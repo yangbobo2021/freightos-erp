@@ -153,3 +153,109 @@ class ServiceFinding(Record):
     km = units(null=True)
     inspect_by = m.DateField(null=True)
     service_km = units(null=True)
+
+
+class ShiftRule(Reviewed):
+    fleet = m.ForeignKey(Fleet, on_delete=P, related_name="shift_rules")
+    reference = m.CharField(max_length=80)
+    start = m.DateField()
+    end = m.DateField()
+    countries = m.JSONField()
+    span = m.PositiveIntegerField()
+    drive = m.PositiveIntegerField()
+    continuous = m.PositiveIntegerField()
+    pause = m.PositiveIntegerField()
+    rest = m.PositiveIntegerField()
+    days = m.PositiveIntegerField()
+    window_span = m.PositiveIntegerField()
+    window_drive = m.PositiveIntegerField()
+    checks = m.JSONField()
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(fields=["fleet", "reference"], name="fleet_shift_policy"),
+        ]
+
+
+class OutsideDuty(Numbered):
+    driver = m.ForeignKey(RoadDriver, on_delete=P, related_name="outside")
+    start = m.DateTimeField()
+    end = m.DateTimeField()
+    drive = m.PositiveIntegerField()
+    evidence = m.CharField(max_length=300)
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    state = m.CharField(max_length=12, default="active")
+    reason = m.CharField(max_length=300, blank=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["driver", "start"], condition=m.Q(state="active"), name="outside_duty_time"
+            ),
+        ]
+
+
+class RoadShift(Numbered):
+    fleet = m.ForeignKey(Fleet, on_delete=P, related_name="duties")
+    assigned = m.ForeignKey(Membership, on_delete=P, null=True, related_name="+")
+    relief = m.ForeignKey(Membership, on_delete=P, null=True, related_name="+")
+    rule = m.ForeignKey(ShiftRule, on_delete=P, related_name="duties")
+    driver = m.ForeignKey(RoadDriver, on_delete=P, related_name="duties")
+    partner = m.ForeignKey(RoadDriver, on_delete=P, null=True, related_name="assist")
+    power = m.ForeignKey(RoadAsset, on_delete=P, related_name="duties")
+    trailer = m.ForeignKey(RoadAsset, on_delete=P, null=True, related_name="tow")
+    start = m.DateTimeField()
+    end = m.DateTimeField()
+    countries = m.JSONField()
+    categories = m.JSONField()
+    km = units()
+    drive = m.PositiveIntegerField()
+    state = m.CharField(max_length=16, default="pending")
+    snapshot = m.JSONField(default=dict)
+    author = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    evidence = m.CharField(max_length=300)
+    reason = m.CharField(max_length=300, blank=True)
+    began = m.DateTimeField(null=True)
+    ended = m.DateTimeField(null=True)
+    opening = units(null=True)
+    closing = units(null=True)
+    last_at = m.DateTimeField(null=True)
+    activity = m.CharField(max_length=12, blank=True)
+    person = m.CharField(max_length=12, blank=True)
+    driven = m.PositiveIntegerField(default=0)
+    shared = m.PositiveIntegerField(default=0)
+    flagged = m.BooleanField(default=False)
+    review = m.CharField(max_length=300, blank=True)
+    reviewer = m.ForeignKey(Membership, on_delete=P, related_name="+", null=True)
+
+    class Meta(Numbered.Meta):
+        indexes = [
+            m.Index(fields=[f, "start", "end"]) for f in ("power", "trailer", "driver", "partner")
+        ]
+
+    @property
+    def load_unit(self):
+        return self.trailer or self.power
+
+    @property
+    def crew(self):
+        return [x for x in (self.driver, self.partner) if x]
+
+    @property
+    def units(self):
+        return [x for x in (self.power, self.trailer) if x]
+
+
+class DutyEvent(Record):
+    shift = m.ForeignKey(RoadShift, on_delete=P, related_name="events")
+    kind = m.CharField(max_length=16)
+    at = m.DateTimeField()
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    person = m.CharField(max_length=12, blank=True)
+    evidence = m.CharField(max_length=300)
+    details = m.JSONField(default=dict)
+
+    class Meta:
+        indexes = [m.Index(fields=["shift", "at"])]

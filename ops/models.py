@@ -49,6 +49,7 @@ class Role(models.TextChoices):
     WAREHOUSE = "warehouse", "仓储"
     COUNTER = "counter", "盘点员"
     HANDLER = "handler", "搬运员"
+    DRIVER = "driver", "司机"
     DISPATCH = "dispatch", "运输调度"
     ACCOUNTANT = "accountant", "会计"
     AUDITOR = "auditor", "审计"

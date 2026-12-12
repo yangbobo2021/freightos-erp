@@ -82,3 +82,4 @@ meta.md       规约的规约
 | [rent.md](packages/rent.md) | 仓租、作业费与独立往来 |
 | [devices.md](packages/devices.md) | 手持作业与设备交接 |
 | [fleet.md](packages/fleet.md) | 公路车队、资质与维保 |
+| [shifts.md](packages/shifts.md) | 司机排班与工时 |

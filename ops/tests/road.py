@@ -153,3 +153,95 @@ class RoadCase(BoardCase):
             args["power"] = "rigid"
         first = self.act(r, "check", dict(args, **kw))["preview"]["options"][0]
         return [x[2]["value"][0] for x in first["sections"][0]["rows"] if x[1]["tone"] == "blocked"]
+
+
+class ShiftCase(RoadCase):
+    def setUp(self):
+        super().setUp()
+        self.base = timezone.now().replace(second=0, microsecond=0)
+        self.ready()
+        self.policy = self.rule()
+
+    def t(self, n):
+        return (self.base + timedelta(minutes=n)).isoformat()
+
+    def rule_data(self, ref="LAB1", **kw):
+        return dict(
+            dict(
+                fleet=self.fleet["id"],
+                reference=ref,
+                start=self.at(-30),
+                end=self.at(70),
+                countries=[dict(country="GB")],
+                span=720,
+                drive=480,
+                continuous=120,
+                pause=30,
+                rest=600,
+                days=7,
+                window_span=4000,
+                window_drive=2200,
+                checks=[{"item": "Inspection memo"}, {"item": "Load release"}],
+                **self.proof,
+            ),
+            **kw,
+        )
+
+    def rule(self, ref="LAB1", **kw):
+        r = self.add("shift-rules", self.rule_data(ref, **kw))
+        self.review(r)
+        return r
+
+    def plan(self, code=201, **kw):
+        args = dict(
+            rule=self.policy["id"],
+            driver=self.driver["id"],
+            power=self.asset["id"],
+            start=self.t(-180),
+            end=self.t(180),
+            drive=180,
+            km=150,
+            **scope(),
+            **self.proof,
+        )
+        return self.add("driver-duties", dict(args, **kw), code)
+
+    def bind(self, user=None, driver=None):
+        if not user:
+            user = self.member(Role.DRIVER)
+        self.act(driver or self.driver, "bind", dict(account=self.key(user), **self.proof))
+        return user
+
+    def accept(self, r, code=200, **kw):
+        return self.act(
+            r,
+            "accept",
+            dict(dict(person="driver", decision="accept", at=self.t(-190), **self.proof), **kw),
+            code,
+        )
+
+    def begin(self, r, code=200, **kw):
+        return self.act(
+            r,
+            "begin",
+            dict(
+                dict(
+                    power="WEST TR1",
+                    at=self.t(-180),
+                    km=32000,
+                    check_0_0=True,
+                    check_0_1=True,
+                    **self.proof,
+                ),
+                **kw,
+            ),
+            code,
+        )
+
+    def activity(self, r, n, kind="work", person="", code=200):
+        return self.act(
+            r, "activity", dict(at=self.t(n), activity=kind, person=person, **self.proof), code
+        )
+
+    def finish(self, r, code=200, **kw):
+        return self.act(r, "finish", dict(dict(at=self.t(0), km=32120, **self.proof), **kw), code)

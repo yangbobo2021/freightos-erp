@@ -111,7 +111,11 @@ def fingerprint(request):
     return digest.hexdigest()
 
 
-STATION_BOARDS = {Role.COUNTER: "stock-counts", Role.HANDLER: "handling-jobs"}
+STATION_BOARDS = {
+    Role.DRIVER: "driver-duties",
+    Role.COUNTER: "stock-counts",
+    Role.HANDLER: "handling-jobs",
+}
 
 
 class Scoped:

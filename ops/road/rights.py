@@ -202,6 +202,9 @@ class Credentials(c.RoadBoard):
     def revoke(self, r, d):
         revise(r, state="revoked", reason=d["evidence"], withdrawn_by=self.req.member)
         follow(self, r)
+        from .shifts import warn
+
+        warn(self, r.fleet.duties, "licence")
 
 
 class Profile(c.RoadBoard):
@@ -215,6 +218,9 @@ class Profile(c.RoadBoard):
     )
     def suspend(self, r, d):
         revise(r, state="blocked", reason=d["evidence"])
+        from .shifts import resource_change
+
+        resource_change(self, r)
 
     @command(
         "resume", "解除暂停|Resume", [proof()], roles=LEADS, when=lambda r: r.state == "blocked"

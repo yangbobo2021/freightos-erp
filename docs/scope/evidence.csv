@@ -502,11 +502,25 @@ T001,ops/tests/test_fleet.py::FleetTests.test_owned_and_contract_carriers_valida
 T001,ops/tests/test_fleet.py::FleetTests.test_region_driver_category_approval_withdrawal_and_inactive_partner
 T002,ops/tests/test_fleet.py::FleetTests.test_local_expiry_includes_last_operating_day_and_rechecks_at_midnight
 T002,ops/tests/test_fleet.py::FleetTests.test_region_driver_category_approval_withdrawal_and_inactive_partner
+T002,ops/tests/test_shifts.py::DutyTests.test_defect_and_withdrawn_papers_suspend_existing_offers
 T003,ops/tests/test_fleet.py::FleetTests.test_owned_and_contract_carriers_validate_distinct_resources
+T003,ops/tests/test_shifts.py::DutyTests.test_tractor_trailer_lock_and_towed_odometer
 T004,ops/tests/test_fleet.py::FleetTests.test_meter_history_fuel_and_planned_maintenance_block_only_relevant_intervals
 T004,ops/tests/test_fleet.py::FleetTests.test_two_defects_remain_blocked_until_each_has_independent_release
+T004,ops/tests/test_shifts.py::DutyTests.test_defect_and_withdrawn_papers_suspend_existing_offers
+T004,ops/tests/test_shifts.py::DutyTests.test_overrun_recorded_then_future_duties_need_independent_review
 T004,web/tests/fleet.spec.ts::check road carrier scope and hold equipment until independent release
+T005,ops/tests/test_shifts.py::DutyTests.test_reverse_insertion_relief_rest_and_rolling_window
+T005,ops/tests/test_shifts.py::DutyTests.test_tractor_trailer_lock_and_towed_odometer
+T005,ops/tests/test_shifts.py::DutyTests.test_two_drivers_must_confirm_separately_and_not_submit_for_each_other
+T006,ops/tests/test_shifts.py::DutyTests.test_outside_work_changes_upcoming_shift_and_prevents_release
+T006,ops/tests/test_shifts.py::DutyTests.test_overrun_recorded_then_future_duties_need_independent_review
+T006,ops/tests/test_shifts.py::DutyTests.test_reverse_insertion_relief_rest_and_rolling_window
+T014,ops/tests/test_shifts.py::DutyTests.test_two_drivers_must_confirm_separately_and_not_submit_for_each_other
+T014,"web/tests/shifts.spec.ts::accept the assigned duty on mobile, inspect a vehicle and record driving time"
 T024,ops/tests/test_fleet.py::FleetTests.test_meter_history_fuel_and_planned_maintenance_block_only_relevant_intervals
+T024,ops/tests/test_shifts.py::DutyTests.test_equipment_overrun_and_unknown_driving_are_not_silently_cleared
+T024,"web/tests/shifts.spec.ts::accept the assigned duty on mobile, inspect a vehicle and record driving time"
 V001,ops/tests/test_liner.py::LinerTests.test_rotation_copy_uses_local_day_and_assigns_a_new_identity
 V001,web/tests/liner.spec.ts::build a published rotation and confirm an optimized reefer request
 V002,ops/tests/test_liner.py::LinerTests.test_per_segment_capacity_and_scoped_allotments

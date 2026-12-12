@@ -69,3 +69,38 @@ export async function garage(add: Add, review: Add) {
   await permit(asset, {})
   return { id, fleet, driver, asset }
 }
+export async function roster(add: Add, review: Add) {
+  const built = await garage(add, review)
+  const rule = await add("work/shift-rules/0/new", {
+    fleet: built.fleet.id,
+    reference: "HP" + built.id,
+    start: day(-15),
+    end: day(50),
+    countries: territories.countries,
+    span: 720,
+    drive: 460,
+    continuous: 180,
+    pause: 35,
+    rest: 600,
+    days: 7,
+    window_span: 4000,
+    window_drive: 2200,
+    checks: [{ item: "Operator record" }, { item: "Release memo" }],
+    ...fileEvidence,
+  })
+  await review(rule.link.slice(1) + "/review", { decision: "accept", ...fileEvidence }, rule.version)
+  const assign = async (extra: object = {}) =>
+    add("work/driver-duties/0/new", {
+      rule: rule.id,
+      driver: built.driver.id,
+      power: built.asset.id,
+      start: inMinutes(-150),
+      end: inMinutes(480),
+      drive: 360,
+      km: 420,
+      ...territories,
+      ...fileEvidence,
+      ...extra,
+    })
+  return { ...built, rule, assign }
+}
