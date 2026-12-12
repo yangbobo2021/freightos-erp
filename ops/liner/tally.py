@@ -151,6 +151,10 @@ class Handling(Board):
             ensure(other.bill != d["bill"], "同航次主单号重复，请核对合单或分批依据。")
         old = r.identifiers
         previous = r.bill
+        ensure(
+            previous == d["bill"] or not r.agency_movements.filter(voided="").exists(),
+            "原提单已进入船代收支，请处理原核算凭证。",
+        )
         r.bill = d["bill"]
         r.identifiers = [dict(code=x, kind=d["kind"]) for x in ids]
         validate(r)

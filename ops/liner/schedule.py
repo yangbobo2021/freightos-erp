@@ -408,6 +408,7 @@ class Rotation(Board):
         style="danger",
     )
     def cancel(self, v, d):
+        ensure(not v.accounts.exclude(state="void").exists(), "请先核实关联船代收支。")
         ensure(not v.lots.filter(state__in=ACTIVE).exists(), "请先改配或撤回全部在途申请。")
         ensure(not v.calls.exclude(state="planned").exists(), "航次已有实际挂靠记录。")
         edition(self, v, "cancel", d["evidence"], state="cancelled")

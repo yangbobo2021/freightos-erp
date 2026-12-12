@@ -152,6 +152,8 @@ class Charges(CreateRecords):
     def reverse(self, request, pk=None):
         charge = self.get_object()
         ensure_open(charge.shipment)
+        if charge.agency_movements.filter(voided="").exists():
+            raise ValidationError("该核销已进入船代收支，须先核实原归集凭证。")
         payment = scoped(request, Payment, request.data.get("payment"))
         if payment.charge_id != charge.pk or payment.reversed_reason:
             raise ValidationError("核销流水不属于本账单或已冲销。")

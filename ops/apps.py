@@ -7,6 +7,7 @@ class OpsConfig(AppConfig):
 
     def import_models(self):
         super().import_models()
+        from .agency import models as agency_models  # noqa: F401
         from .air import models as air_models  # noqa: F401
         from .contracts import models as contract_models  # noqa: F401
         from .dossiers import models as dossier_models  # noqa: F401

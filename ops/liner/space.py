@@ -155,6 +155,7 @@ def confirm(board, r, ref, proof, bump=True):
 
 
 def release(board, r, status, proof):
+    ensure(not r.agency_movements.filter(voided="").exists(), "请先处理关联船代凭单。")
     if r.booking_id:
         ensure(
             not r.booking.units.filter(

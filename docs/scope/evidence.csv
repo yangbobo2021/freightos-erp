@@ -141,9 +141,12 @@ F097,ops/tests/test_supply.py::SupplyTests.test_backfilled_loads_reconcile_every
 F097,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment
 F099,ops/tests/test_money.py::MoneyTests.test_three_place_billing_partial_payment_aging_and_reversal
 F100,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
+F101,ops/tests/test_agency.py::AgencyTests.test_multi_voyage_statement_exclusivity_and_transfer_reversal
 F103,ops/tests/test_ledger.py::LedgerTests.test_due_bands_are_disjoint_and_use_the_open_amount
 F104,ops/tests/test_ledger.py::LedgerTests.test_batch_requires_same_scope_and_total
 F106,ops/tests/test_dwell.py::DwellTests.test_us_import_invoice_review_and_filing_window
+F111,ops/tests/test_agency.py::AgencyTests.test_disbursement_controls_and_fx
+F111,"web/tests/principal.spec.ts::reconcile funds, agency fees and partial principal payments through two desks"
 F112,ops/tests/test_decisions.py::DecisionsTests.test_missing_data_and_conflicts
 F113,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 F113,ops/tests/test_schedule.py::ScheduleTests.test_preview_effect_confirm_replay_and_replacement
@@ -230,9 +233,12 @@ F175,ops/tests/test_replenishment.py::ReplenishmentTests.test_counter_offer_reco
 F175,ops/tests/test_replenishment.py::ReplenishmentTests.test_lead_time_limits_expired_readings_and_zero_sales
 F176,ops/tests/test_supply.py::SupplyTests.test_actual_shortfall_and_delivery_gate
 F204,web/tests/export.spec.ts::admit a read-only colleague and deactivate their membership
+F220,ops/tests/test_agency.py::AgencyTests.test_disbursement_controls_and_fx
+F220,ops/tests/test_agency.py::AgencyTests.test_voyage_costs_service_and_bill_commission_conserve_total
 F220,ops/tests/test_liner.py::LinerTests.test_linked_forwarding_confirmation_and_gate
 F220,ops/tests/test_liner.py::LinerTests.test_rotation_copy_uses_local_day_and_assigns_a_new_identity
 F220,ops/tests/test_ports.py::PortTests.test_actual_sequence_service_negotiation_and_interruption
+F220,"web/tests/principal.spec.ts::reconcile funds, agency fees and partial principal payments through two desks"
 K001,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 K001,ops/tests/test_offices.py::OfficeTests.test_currency_lock_and_role_separation
 K002,ops/tests/test_air.py::AirTests.test_waybill_ranges_issue_void_and_access
@@ -307,3 +313,10 @@ V008,ops/tests/test_ports.py::PortTests.test_cross_role_job_advancement_follows_
 V008,ops/tests/test_ports.py::PortTests.test_identifiers_and_manifest_staleness_require_new_approval
 V008,ops/tests/test_ports.py::PortTests.test_loading_transit_discharge_and_discrepancy_hold
 V008,web/tests/liner.spec.ts::build a published rotation and confirm an optimized reefer request
+V009,ops/tests/test_agency.py::AgencyTests.test_budget_learns_from_confirmed_accounts_and_rechecks_evidence
+V009,ops/tests/test_agency.py::AgencyTests.test_disbursement_controls_and_fx
+V009,ops/tests/test_agency.py::AgencyTests.test_voyage_costs_service_and_bill_commission_conserve_total
+V010,ops/tests/test_agency.py::AgencyTests.test_link_paid_forwarder_charge_once_and_preserve_receipt
+V010,ops/tests/test_agency.py::AgencyTests.test_voyage_costs_service_and_bill_commission_conserve_total
+V011,ops/tests/test_agency.py::AgencyTests.test_multi_voyage_statement_exclusivity_and_transfer_reversal
+V011,"web/tests/principal.spec.ts::reconcile funds, agency fees and partial principal payments through two desks"
