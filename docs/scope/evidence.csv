@@ -164,6 +164,8 @@ F049,"web/tests/packets.spec.ts::suggest reviewed trade files, obtain a second r
 F050,ops/tests/test_packets.py::DossierTests.test_special_air_import_checks_expiration_and_stale_sources
 F051,ops/tests/test_cds.py::ContractTests.test_export_draft_checks_exporter_and_direction
 F051,ops/tests/test_cds.py::ContractTests.test_generate_import_xml_and_reject_wrong_declaration_values
+F051,ops/tests/test_cds_gateway.py::GatewayTests.test_send_only_approved_environment_and_exact_bytes_once
+F051,ops/tests/test_cds_gateway.py::GatewayTests.test_timeout_prevents_replay_until_verified_resolution
 F052,ops/tests/test_borders.py::MarketTests.test_all_markets_support_both_direction_proposals_and_valid_forms
 F052,ops/tests/test_borders.py::MarketTests.test_edition_review_and_non_bypass_when_no_entry
 F052,ops/tests/test_cds.py::ContractTests.test_generate_import_xml_and_reject_wrong_declaration_values

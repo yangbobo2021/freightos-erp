@@ -19,12 +19,13 @@ from ..boards.base import (
     suggestions,
     table,
 )
-from ..boards.forms import Lookup, choice, flag, proof, ref, xmlfile
+from ..boards.forms import Lookup, choice, flag, proof, ref, text, xmlfile
 from ..borders.models import Filing
 from ..borders.policy import FILINGS
 from ..controls.registers import REVIEW
 from ..tariff.books import CustomsBoard
 from . import declaration, staging
+from . import transport as delivery
 from .models import ACTIVE, CDSTransmission
 from .releases import REVISION
 
@@ -123,7 +124,43 @@ class CDSBoard(CustomsBoard):
         )
 
     def transport(self, m):
-        return []
+        if not m.started_at:
+            return []
+        return [
+            group(
+                "传输与接收|Transmission",
+                [
+                    ("开始|Started", stamp(m.started_at)),
+                    ("答复|Finished", stamp(m.finished_at)),
+                    ("HTTP", m.http_status or ""),
+                    ("外部会话|Conversation", m.conversation),
+                    ("答复摘要|Response digest", m.response_digest),
+                    ("通道核实|Reconciliation", m.resolution),
+                ],
+            )
+        ]
+
+    @command(
+        "reconcile",
+        "核实传输结果|Resolve uncertain submission",
+        [
+            choice(
+                "outcome",
+                "实查结果|Confirmed outcome",
+                {
+                    "received": "渠道已收到|Receipt verified",
+                    "absent": "渠道确认没有递交|Confirmed absent",
+                },
+            ),
+            text("conversation", "实际会话号|Actual conversation ID", 64, False),
+            proof("渠道查询凭据|Channel verification"),
+        ],
+        roles=LEADS,
+        when=delivery.available,
+        help="请先核查外部记录。仅在确认未递交后才可重建。|Check external records. Only re-stage after verified absence.",
+    )
+    def reconcile(self, m, d):
+        delivery.reconcile(self, m, d)
 
     def display(self, m):
         f = m.filing

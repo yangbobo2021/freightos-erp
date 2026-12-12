@@ -21,3 +21,22 @@
 2. 逐行核对八位或十位商品编码、四位本次及前次程序、三位附加程序组合和单证参考。附加程序用逗号、空格或斜线分隔。每份单证填四位代码、空格、实际索引，多个用分号分隔。参考 [HMRC 进口货物识别规则](https://www.gov.uk/government/publications/cds-uk-trade-tariff-volume-3-import-declaration-completion-guide/group-6-goods-identification) 与[出口填制指引](https://www.gov.uk/government/publications/uk-trade-tariff-cds-volume-3-export-declaration-completion-guide)。
 3. 交接复核通过后可下载草稿，亦可在「英国 CDS 报文」按申报起草。在专业人员补齐适用的机构、当事人、文件、运输、包装、监管、计税、担保等信息后，载入 UTF-8 XML 送审。仅检查本系统支持的初次申报数据形态。每一核准发票行对应一个申报行和一个包装数量，支持一票多发票。汇总申报行、缺少核对字段的简化申报、已有外部受理号的更正等形态需按相应授权渠道单独办理。
 4. 本地 XSD 校验通过后再比对双方身份、贸易条款、地点、币种金额、行数、归类、原产地、程序码、单证索引、件数和重量。核对结果不代表额外 XML 字段已经按法规审查。复核人下载原文，确认完整内容和委托权限后独立批准。保存及批准不产生对外网络请求。
+## 授权传输
+
+传输使用 [HMRC 初次申报接口](https://developer.service.hmrc.gov.uk/guides/customs-declarations-end-to-end-service-guide/documentation/submitting-import-and-export-customs-declarations.html) 和[固定版调用契约](https://github.com/hmrc/customs-declarations/blob/aa1e57b0c28c4a547c3d7f62e529e28f52de06bd/public/api/conf/1.0/application.yaml)，通过 `write:customs-declaration` 用户授权。运维服务需独立配置应用注册、用户同意和凭证轮换。部署服务从获授权的运行环境读取 `PORTFOLD_CDS_WORKSPACE`、`PORTFOLD_CDS_FILER`、`PORTFOLD_CDS_ENVIRONMENT` 及短期 `PORTFOLD_CDS_ACCESS_TOKEN`。适用的 CSP 模式设置 `PORTFOLD_CDS_CSP=1` 以传递本票申报人识别。凭证不得进入数据库、命令行参数或仓库。
+
+以下命令只在本地核对。将参数替换为上一步批准的报文及获权账号。仅限具有签发权限并确认实际递交时追加 `--send`。正式发送还要求生产部署和 production 环境。沙箱只接收培训公司报文。授权范围必须与公司和申报人相符。
+
+```sh
+.venv/bin/python manage.py send_cds --workspace ID --actor USER --environment sandbox --number MESSAGE --sha256 DIGEST
+```
+
+| 情况 | 应对 |
+| --- | --- |
+| 发出前 | 在公司事务中验证当前审批、来源、XML 和环境，并写入发送中状态 |
+| 收到 202 与有效的 X-Conversation-ID | 记录递交凭据，等待后续业务通知 |
+| 明确的格式或权限拒收 | 原交接仍是待递交状态。经核实和修正后重新送审 |
+| 超时、转向、未知结果、202 缺会话号 | 保持是否已递交的疑问。先向渠道核实，不盲目重试 |
+| 中断超过十分钟或结果待核实 | 主管在报文详情登记外部查询结果，核实已收件则填会话号，明确未收件方能重新制单 |
+
+只有一份获批报文可占用对应交接。发送进程在等待网络答复时释放公司事务。若收到答复时底稿已变，仍登记收到的凭据并提醒关务核实。HTTP 传输测试使用本地契约替身，外部环境授权和实际提交仍需真实联调。

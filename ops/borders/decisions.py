@@ -240,13 +240,13 @@ def process(req, f, ev):
     )
 
 
-def receive(board, f, d, *, channel="manual", source_digest=""):
+def receive(board, f, d, *, channel="manual", source_digest="", claimed=False):
     req = board.req
     ensure_open(f.entry.shipment)
     kind = d["kind"]
     ensure(f.state in NEXT[kind], "请核对当前申报进度及回执类型。")
     if kind == "sent":
-        handoff.verify(f)
+        handoff.verify(f, current=not claimed)
     else:
         handoff.verify(f, current=False)
         ensure(kind in choices(f), "请先核实上一份回执和当前状态。")
