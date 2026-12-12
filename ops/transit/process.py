@@ -57,12 +57,17 @@ FLOW = {
 FINAL = ("void", "rejected", "closed")
 
 
-def available(r):
+def available(r, wire=False):
     if r.blocked:
         return ["respond", "resume"]
     if r.state in FINAL or r.state in ("draft", "denied", "discharged"):
         return []
-    return [k for k in FLOW[r.state] if k not in ("tally", "verify")] + ["hold", "incident"]
+    options = [k for k in FLOW[r.state] if k not in ("tally", "verify")]
+    from ..ncts.bridge import DIRECT, enforced
+
+    if not wire and enforced(r):
+        options = [k for k in options if k not in DIRECT]
+    return [*options, "hold", "incident"]
 
 
 def task(board, r):
@@ -124,10 +129,14 @@ def record(board, r, d, detail=None):
     task(board, r)
 
 
-def event(board, r, d):
+def event(board, r, d, wire=False):
+    from ..ncts.bridge import clear
+
+    if not wire and d["kind"] not in ("hold", "incident", "respond", "resume"):
+        clear(r)
     validate(r, d)
     k = d["kind"]
-    ensure(k in available(r), "事件不符合当前监管状态。")
+    ensure(k in available(r, wire), "事件不符合当前监管状态。")
     if k in ("resume", "divert"):
         require(board.req, LEADS)
     at = d["at"]
@@ -159,7 +168,12 @@ def event(board, r, d):
             ensure(office == r.departure_office, "请核实实际启运关区。")
         if k == "accept":
             ref = d["reference"]
-            ensure(ref and not board.query().filter(mrn=ref).exists(), "登记号缺失或已存在。")
+            from .models import TransitMovement
+
+            ensure(
+                ref and not TransitMovement.objects.filter(workspace=board.ws, mrn=ref).exists(),
+                "登记号缺失或已存在。",
+            )
             r.mrn = ref
         if k in ("authorize", "depart"):
             ensure(
@@ -229,6 +243,9 @@ def event(board, r, d):
 
 
 def verify(board, r, d):
+    from ..ncts.bridge import clear
+
+    clear(r)
     validate(r, d)
     check(r)
     start = r.state == "permit"
@@ -243,6 +260,9 @@ def verify(board, r, d):
 
 
 def tally(board, r, d):
+    from ..ncts.bridge import clear
+
+    clear(r)
     validate(r, d)
     check(r)
     parts = {str(x.pk): x for x in linked(r)}
@@ -280,6 +300,9 @@ def tally(board, r, d):
 
 
 def amount_change(board, r, d):
+    from ..ncts.bridge import clear
+
+    clear(r)
     validate(r, d)
     amount = require_amount(d["amount"], r.guarantee.currency)
     diff = amount - r.balance
@@ -295,6 +318,9 @@ def amount_change(board, r, d):
 
 
 def cancel(board, r, d):
+    from ..ncts.bridge import clear
+
+    clear(r)
     validate(r, d)
     ensure(board.req.member != r.author and not r.departed_at, "须由其他主管在启运前处理撤回。")
     if r.balance:
@@ -306,6 +332,9 @@ def cancel(board, r, d):
 
 
 def settle(board, r, d):
+    from ..ncts.bridge import clear
+
+    clear(r)
     validate(r, d)
     check(r)
     discharge = r.events.filter(kind="discharge").last()
@@ -346,6 +375,9 @@ def guard(job, step, at=None):
         "movement__guarantee"
     ):
         r = item.movement
+        from ..ncts.bridge import clear
+
+        clear(r)
         if step == "close" and r.state == "closed":
             ensure(not at or timezone.localdate(r.waived_at) <= at, "结案早于担保结算。")
             continue

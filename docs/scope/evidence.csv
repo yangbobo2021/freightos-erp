@@ -201,6 +201,10 @@ F055,ops/tests/test_ports.py::PortTests.test_cross_role_job_advancement_follows_
 F055,ops/tests/test_ports.py::PortTests.test_identifiers_and_manifest_staleness_require_new_approval
 F055,web/tests/advance.spec.ts::reconcile an air filing with an independent reviewer
 F056,ops/tests/test_concurrency.py::ConcurrentOperations.test_last_guarantee_capacity_between_transit_movements
+F056,ops/tests/test_ncts.py::MessageTests.test_arrival_unloading_and_partial_release_never_grants_whole_movement
+F056,ops/tests/test_ncts.py::MessageTests.test_identity_match_schema_approval_and_deduplication
+F056,ops/tests/test_ncts.py::MessageTests.test_new_intervention_prevents_stale_dispatch
+F056,ops/tests/test_ncts.py::SchemaTests.test_hmrc_phase_six_real_schemas
 F056,ops/tests/test_transit.py::TransitTests.test_denial_amendment_and_authorized_adjustment
 F056,ops/tests/test_transit.py::TransitTests.test_guarantee_terms_candidate_and_approval_conflict
 F056,ops/tests/test_transit.py::TransitTests.test_holds_diversion_late_arrival_partial_and_unloading

@@ -29,6 +29,7 @@ from ..liner import bookings as carrier_bookings  # noqa: F401
 from ..liner import calls  # noqa: F401
 from ..lowvalue import boards as parcel_clearance  # noqa: F401
 from ..models import Role
+from ..ncts import boards as ncts_exchanges  # noqa: F401
 from ..sea import bookings as ocean_bookings  # noqa: F401
 from ..supply import catalog, dispatch, planning, programs  # noqa: F401
 from ..tariff import cases as tariff_cases  # noqa: F401

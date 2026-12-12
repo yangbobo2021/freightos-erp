@@ -40,6 +40,7 @@ jobs:
         run: |
           .venv/bin/python manage.py cds_schemas --version-cds 1.0 --install
           .venv/bin/python manage.py cds_schemas --version-cds 2.0 --install
+          .venv/bin/python manage.py ncts_schemas --install
       - name: Prepare headless Chromium
         if: matrix.surface == 'browser'
         run: |
