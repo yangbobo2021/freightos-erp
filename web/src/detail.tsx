@@ -3,7 +3,7 @@ import { BandList } from "./prices"
 import { staff, auditors } from "./labels"
 import { commercial } from "./labels"
 import { useState } from "react"
-import { useParams } from "react-router-dom"
+import { useParams, Link } from "react-router-dom"
 import { ArrowRight, Check, Plus } from "lucide-react"
 import { useApp, useLang, useQuery } from "./api"
 import { day, labels, sales, ops, desk, stages, timestamp } from "./labels"
@@ -171,6 +171,12 @@ function ConsolView({ row }: PanelProps<Consol>) {
         actions={
           <>
             <EditButton kind="consols" row={row} />
+            {row.mode === "air" && (
+              <Link className="btn" to={"/work/air-files?consol=" + row.id}>
+                {t("航空档案", "Air files")}
+                <ArrowRight size={15} />
+              </Link>
+            )}
             {row.shipment_count > 0 && ops.includes(role) && <MoveSailing row={row} />}
             {desk.includes(role) && (
               <button
@@ -184,7 +190,7 @@ function ConsolView({ row }: PanelProps<Consol>) {
                       destination: row.destination,
                       mode: row.mode,
                       direction: row.direction,
-                      equipment: row.mode === "ocean" ? "40HQ" : "",
+                      equipment: row.mode === "ocean" ? "40HQ" : row.mode === "air" ? "LOOSE" : "",
                     },
                   })
                 }
@@ -502,7 +508,9 @@ export function Details({ kind }: { kind: Kind }) {
   }
   return (
     <>
-      <RecordView kind={kind} row={result.data} run={run} />
+      <div aria-busy={result.loading} inert={result.loading}>
+        <RecordView kind={kind} row={result.data} run={run} />
+      </div>
       {auditors.includes(workspace.role) && kind !== "audit" && (
         <details className="log-box noprint" onToggle={(e) => expand(e.currentTarget.open)}>
           <summary>{t("操作日志", "Activity history")}</summary>

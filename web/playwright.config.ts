@@ -1,5 +1,8 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { defineConfig } from "@playwright/test"
+import { randomBytes } from "node:crypto"
+// The runner and any replacement workers share only a fresh disposable test account.
+process.env.PORTFOLD_TEST_RUN_PASSWORD ??= randomBytes(24).toString("hex")
 
 const baseURL = "http://127.0.0.1:18467"
 export default defineConfig({

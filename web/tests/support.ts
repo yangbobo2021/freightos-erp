@@ -1,0 +1,74 @@
+// SPDX-FileCopyrightText: 2026 yangbobo2021
+import { expect, test as base, type Page, type Locator } from "@playwright/test"
+import { randomBytes } from "node:crypto"
+
+const company = "澜桥物流验收"
+export const button = (p: Page | Locator, name: string) => p.getByRole("button", { name, exact: true })
+export const link = (p: Page | Locator, name: string) => p.getByRole("link", { name, exact: true })
+export const field = (p: Page | Locator, key: string) => p.locator('[name="' + key + '"]')
+export const dialog = (p: Page) => p.getByRole("dialog").last()
+export const unique = () => randomBytes(4).toString("hex").toUpperCase()
+export const fill = async (p: Page | Locator, values: Record<string, string>) => {
+  for (const [key, v] of Object.entries(values)) await field(p, key).fill(v)
+}
+export const save = async (p: Page, name = "确认") => {
+  await button(dialog(p), name).click()
+  await expect(p.locator("dialog[open]")).toHaveCount(0)
+}
+export const open = async (p: Page, name: string, values: Record<string, string> = {}) => {
+  await button(p, name).click()
+  await expect(dialog(p).locator("form")).toBeVisible()
+  await fill(dialog(p), values)
+}
+export const lookup = async (p: Page, key: string, query: string) => {
+  await field(dialog(p), key).fill(query)
+  await dialog(p).getByRole("option").filter({ hasText: query }).first().click()
+}
+export const fit = async (p: Page) => {
+  await expect
+    .poll(() => p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth))
+    .toBeLessThanOrEqual(1)
+}
+
+type Session = { setup: boolean; csrf: string; workspaces: { id: number; name: string }[] }
+type Reply = { id: number; number: string; version: number; link: string; code?: string }
+type Add = (url: string, data: object, version?: number) => Promise<Reply>
+async function prepare(p: Page): Promise<Add> {
+  const profile: Session = await (await p.request.get("/api/session/")).json()
+  const login = await p.request.post("/api/session/", {
+    headers: { "X-CSRFToken": profile.csrf },
+    data: {
+      username: "lin.test",
+      password: process.env.PORTFOLD_TEST_RUN_PASSWORD,
+      ...(profile.setup ? { company, name: "林远", action: "setup" } : { action: "login" }),
+    },
+  })
+  expect(login.ok()).toBeTruthy()
+  const session: Session = await login.json()
+  const ws = session.workspaces.find((w) => w.name === company)!
+  return async (url, data, version) => {
+    const r = await p.request.post("/api/" + url + "/", {
+      headers: {
+        "X-CSRFToken": session.csrf,
+        "X-Workspace": String(ws.id),
+        ...(version ? { "If-Match": String(version) } : {}),
+      },
+      data,
+    })
+    expect(r.ok(), url + " · " + (await r.text()).slice(0, 240)).toBeTruthy()
+    return r.json()
+  }
+}
+
+export const test = base.extend<{ add: Add }>({
+  add: async ({ page }, use) => {
+    const errors: string[] = []
+    page.on("pageerror", (e) => errors.push(e.message))
+    page.on("response", (r) => {
+      if (r.status() >= 500) errors.push(r.url() + " " + r.status())
+    })
+    const add = await prepare(page)
+    await use(add)
+    expect(errors).toEqual([])
+  },
+})

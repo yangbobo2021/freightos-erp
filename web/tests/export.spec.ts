@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process"
 import { day } from "../src/labels"
 
 const company = "澜桥物流验收"
-const password = randomBytes(16).toString("hex")
+const password = process.env.PORTFOLD_TEST_RUN_PASSWORD!
 const contact = "lin.test"
 const training = "港序 · 培训空间"
 const button = (p: Page | Locator, name: string) => p.getByRole("button", { name, exact: true })
@@ -761,6 +761,11 @@ test("rate an air import by chargeable weight, reconcile cold cargo and clear af
   })
   await button(dialog(p), "保存").click()
   await expect(dialog(p).getByText("编辑单票")).toBeVisible()
+  // The next action must not capture the previous version, even over a slow refresh.
+  await p.route("**/api/shipments/*/", async (route) => {
+    if (route.request().method() === "GET") await new Promise((resolve) => setTimeout(resolve, 350))
+    await route.continue()
+  })
   await fill(dialog(p), { booking: "PRE-19", hbl: "HA-002" })
   await save(p)
   await stage(p, "确认预报", "已预报")

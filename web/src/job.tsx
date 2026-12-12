@@ -331,6 +331,17 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
                   <Sparkles size={15} />
                   {t("分析此票", "Ask about job")}
                 </button>
+                {job.mode === "air" && (
+                  <Link
+                    className="btn"
+                    to={
+                      "/work/air-files?shipment=" + job.id + (job.consol ? "&consol=" + job.consol : "")
+                    }
+                  >
+                    {t("航空档案", "Air files")}
+                    <ArrowUpRight size={15} />
+                  </Link>
+                )}
                 {open && <Prepare input={{ shipment: job.id }} />}
                 {edit && <EditButton kind="shipments" row={job} />}
                 {allowed && (

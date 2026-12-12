@@ -24,6 +24,8 @@ import {
   Map,
   Menu,
   Network,
+  LayoutGrid,
+  Plane,
   PanelLeft,
   ReceiptText,
   Search,
@@ -60,6 +62,7 @@ import { Aging, Remittances, RemittanceView } from "./ledger"
 import "./workspace.css"
 
 import Studio from "./studio"
+const Work = lazy(() => import("./work"))
 const BriefView = lazy(() => import("./brief"))
 type Navigation = [string, LucideIcon, string, number?]
 function navigation(
@@ -88,6 +91,8 @@ function navigation(
     [
       t("业务管理", "Operations"),
       [
+        ["/work", LayoutGrid, t("业务目录", "Workspaces")],
+        ["/work/air-files", Plane, t("空运中心", "Air freight")],
         entry("shipments", Ship),
         entry("consols", Boxes),
         entry("containers", Container),
@@ -291,7 +296,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                     title={text}
                     key={path}
                     to={path}
-                    end={path === "/"}
+                    end={path === "/" || path === "/work"}
                     onClick={() => setMobile(false)}
                   >
                     <Icon size={18} />
@@ -450,6 +455,14 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                 element={
                   <Suspense fallback={<Load />}>
                     <BriefView />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="/work/:slug?/:id?"
+                element={
+                  <Suspense fallback={<Load />}>
+                    <Work />
                   </Suspense>
                 }
               />

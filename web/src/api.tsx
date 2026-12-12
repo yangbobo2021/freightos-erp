@@ -138,6 +138,7 @@ export function useApp() {
 export function useResource<T>(client: Client, path: string | null, revision = 0) {
   const [state, setState] = useState<{
     path: string | null
+    revision?: number
     data?: T
     error?: string
     loading: boolean
@@ -147,19 +148,19 @@ export function useResource<T>(client: Client, path: string | null, revision = 0
   useEffect(() => {
     if (!path) return
     const ctrl = new AbortController()
-    setState((s) => ({ path, data: s.path === path ? s.data : undefined, loading: true }))
+    setState((s) => ({ path, revision, data: s.path === path ? s.data : undefined, loading: true }))
     client<T>(path, { signal: ctrl.signal })
       .then((data) => {
-        if (!ctrl.signal.aborted) setState({ path, data, loading: false })
+        if (!ctrl.signal.aborted) setState({ path, revision, data, loading: false })
       })
       .catch((e) => {
-        if (!ctrl.signal.aborted) setState({ path, error: e.message, loading: false })
+        if (!ctrl.signal.aborted) setState({ path, revision, error: e.message, loading: false })
       })
     return () => ctrl.abort()
   }, [client, path, tick, revision])
   if (!path) return { loading: false, retry, data: undefined, error: undefined }
   if (state.path !== path) return { loading: true, retry, data: undefined, error: undefined }
-  return { ...state, retry }
+  return { ...state, loading: state.loading || state.revision !== revision, retry }
 }
 export function useQuery<T>(path: string | null) {
   const { api, revision } = useApp()

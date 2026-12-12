@@ -1,5 +1,6 @@
 id,test
 A001,ops/tests/test_movement.py::MovementTests.test_air_intake_codes_and_operational_handoffs
+A001,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 A002,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_and_conversion
 A002,"web/tests/export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
 A002,"web/tests/export.spec.ts::rate an air import by chargeable weight, reconcile cold cargo and clear after arrival"
@@ -8,12 +9,16 @@ A003,ops/tests/test_decisions.py::DecisionsTests.test_higher_break_not_authorize
 A003,web/tests/export.spec.ts::show each air break and print the applied sales weight without exposing purchase breaks
 A004,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_booking_lifecycle
 A004,ops/tests/test_concurrency.py::ConcurrentOperations.test_last_flight_space_between_two_airfiles
+A004,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 A005,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_booking_lifecycle
+A005,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 A006,ops/tests/test_air.py::AirTests.test_waybill_ranges_issue_void_and_access
 A007,ops/tests/test_air.py::AirTests.test_master_reconciliation_and_protected_originals
+A007,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 A008,ops/tests/test_air.py::AirTests.test_master_reconciliation_and_protected_originals
 A008,ops/tests/test_movement.py::MovementTests.test_air_intake_codes_and_operational_handoffs
 A008,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
+A013,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 A014,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 F001,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 F001,ops/tests/test_transport.py::OperationsTests.test_booking_to_closure
@@ -33,6 +38,7 @@ F044,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_r
 F045,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 F045,ops/tests/test_movement.py::MovementTests.test_attachments_integrity_and_handoffs
 F055,ops/tests/test_air.py::AirTests.test_master_reconciliation_and_protected_originals
+F086,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 F100,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 F103,ops/tests/test_ledger.py::LedgerTests.test_due_bands_are_disjoint_and_use_the_open_amount
 F104,ops/tests/test_ledger.py::LedgerTests.test_batch_requires_same_scope_and_total
@@ -62,6 +68,7 @@ K002,ops/tests/test_concurrency.py::ConcurrentOperations.test_last_flight_space_
 K002,ops/tests/test_pricing.py::PricingTests.test_approval_snapshot_duplicate_requests_and_conversion
 K004,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_booking_lifecycle
 K004,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
+K004,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 K007,"web/tests/export.spec.ts::initialize once, inspect training routes, trace discrepancies and switch languages"
 L007,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 N001,ops/tests/test_documents.py::DocumentTests.test_email_to_quote_to_job

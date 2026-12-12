@@ -1,0 +1,403 @@
+// SPDX-FileCopyrightText: 2026 yangbobo2021
+import { useState, useRef, useEffect, useId } from "react"
+import { CalendarClock, ChevronDown, Plus, Trash2, X } from "lucide-react"
+import { useLang, useQuery, useDebounced } from "../api"
+import { AirportField } from "../editor"
+import { Spinner } from "../ui"
+import type { Field, Values, Value } from "./types"
+
+type Selection = { id: number; text: string }
+
+export function defaults(fields: Field[], init: Values = {}) {
+  const data: Values = {}
+  for (const f of fields) {
+    const value = init[f.name] ?? f.default
+    if (f.kind === "lines") {
+      const lines = Array.isArray(value) ? value : []
+      data[f.name] = (lines.length ? lines : Array.from({ length: Number(f.min) || 0 }, () => ({}))).map(
+        (r) => defaults(f.fields!, r),
+      )
+    } else {
+      data[f.name] = value ?? (f.kind === "bool" ? false : "")
+    }
+  }
+  return data
+}
+
+function Reference({
+  url,
+  id,
+  choose,
+  name,
+  title,
+  required,
+}: {
+  url: string
+  id: number
+  choose: (n: number | null) => void
+  name: string
+  title: string
+  required: boolean
+}) {
+  const { t } = useLang()
+  const [query, type] = useState("")
+  const [open, show] = useState(false)
+  const [selected, set] = useState<Selection>()
+  const [cursor, aim] = useState(0)
+  const root = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLInputElement>(null)
+  const list = useId()
+  const term = useDebounced(query, 160)
+  const items = useQuery<Selection[]>(open ? url + "?q=" + encodeURIComponent(term) : null)
+  const initial = useQuery<Selection[]>(id && id !== selected?.id ? url + "?id=" + id : null)
+  const value = id ? (id === selected?.id ? selected : initial.data?.[0]) : undefined
+  useEffect(() => {
+    aim(0)
+  }, [term])
+  useEffect(() => {
+    if (!open) return
+    function close(e: MouseEvent) {
+      if (!root.current?.contains(e.target as Node)) show(false)
+    }
+    document.addEventListener("mousedown", close)
+    return () => document.removeEventListener("mousedown", close)
+  }, [open])
+  const pick = (v: Selection) => {
+    set(v)
+    type("")
+    choose(v.id)
+    input.current?.focus()
+    show(false)
+  }
+  const message = initial.error || items.error
+  return (
+    <div className="work-ref" ref={root}>
+      <div className="work-refbox">
+        <input
+          name={name}
+          ref={input}
+          role="combobox"
+          aria-label={title}
+          autoComplete="off"
+          aria-expanded={open}
+          aria-controls={list}
+          aria-autocomplete="list"
+          aria-activedescendant={open && items.data?.[cursor] ? list + "-" + cursor : undefined}
+          onFocus={() => {
+            if (!id) show(true)
+          }}
+          onClick={() => show(true)}
+          required={required && !id}
+          placeholder={
+            initial.loading ? t("加载中", "Loading") : t("输入编号或名称查找", "Type a name or number")
+          }
+          value={open ? query : value?.text || ""}
+          onChange={(e) => {
+            type(e.target.value)
+            if (id) choose(null)
+            show(true)
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Tab") {
+              show(false)
+              return
+            }
+            if (e.key === "Escape" && open) {
+              e.preventDefault()
+              e.stopPropagation()
+              show(false)
+              return
+            }
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+              e.preventDefault()
+              show(true)
+              const next = Math.max(
+                0,
+                Math.min((items.data?.length || 1) - 1, cursor + (e.key === "ArrowUp" ? -1 : 1)),
+              )
+              aim(next)
+              document.getElementById(list + "-" + next)?.scrollIntoView({ block: "nearest" })
+            }
+            if (e.key === "Enter" && open) {
+              e.preventDefault()
+              if (items.data?.[cursor] && term === query) pick(items.data[cursor])
+            }
+          }}
+        />
+        <button
+          type="button"
+          className="icon"
+          aria-label={id ? t("清除", "Clear") : t("展开", "Open")}
+          onClick={() => {
+            if (id) {
+              choose(null)
+              set(undefined)
+              type("")
+            }
+            input.current?.focus()
+            show(true)
+          }}
+        >
+          {id ? <X size={15} /> : <ChevronDown size={15} />}
+        </button>
+      </div>
+      {message && <small className="negative">{message}</small>}
+      {open && (
+        <div className="work-options" id={list} role="listbox" aria-label={title}>
+          {items.loading ? (
+            <Spinner />
+          ) : items.data?.length ? (
+            items.data.map((row, i) => (
+              <button
+                type="button"
+                key={row.id}
+                id={list + "-" + i}
+                role="option"
+                tabIndex={-1}
+                aria-selected={cursor === i}
+                onClick={() => pick(row)}
+              >
+                {row.text}
+              </button>
+            ))
+          ) : (
+            <p className="hint">{t("暂无符合条件的记录", "No matches")}</p>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function zone(offset: number) {
+  const pad = (n: number) => String(n).padStart(2, "0")
+  return (
+    (offset < 0 ? "-" : "+") + pad(Math.floor(Math.abs(offset) / 60)) + ":" + pad(Math.abs(offset) % 60)
+  )
+}
+const zones = Array.from({ length: 105 }, (_, i) => zone(i * 15 - 720))
+function TimeInput({
+  value,
+  name,
+  title,
+  required,
+  update,
+}: {
+  value: string
+  name: string
+  title: string
+  required: boolean
+  update: (v: string) => void
+}) {
+  const { t } = useLang()
+  const [tz, set] = useState(() =>
+    value.endsWith("Z")
+      ? "+00:00"
+      : value.match(/[+-]\d\d:\d\d$/)?.[0] || zone(-new Date().getTimezoneOffset()),
+  )
+  const digits = value.replace(/(Z|[+-]\d\d:\d\d)$/, "")
+  return (
+    <div className="work-time">
+      <CalendarClock size={14} />
+      <input
+        aria-label={title}
+        name={name}
+        type="datetime-local"
+        min="1900-01-01T00:00"
+        max="9998-12-31T23:59"
+        step="any"
+        required={required}
+        value={digits}
+        onChange={(e) => update(e.target.value ? e.target.value + tz : "")}
+      />
+      <select
+        value={tz}
+        aria-label={title + t(" · 时区", " · UTC offset")}
+        onChange={(e) => {
+          set(e.target.value)
+          if (digits) update(digits + e.target.value)
+        }}
+      >
+        {zones.map((z) => (
+          <option value={z} key={z}>
+            UTC{z}
+          </option>
+        ))}
+      </select>
+    </div>
+  )
+}
+type InputProps = { f: Field; current: Value; path: string; name: string; update: (v: Value) => void }
+function Input({ f, current, path, name, update }: InputProps) {
+  const { t } = useLang()
+  const scalar = String(current ?? "")
+  const title = t(...f.label)
+  const common = { name, required: f.required, "aria-label": title, value: scalar }
+  if (f.kind === "ref")
+    return (
+      <Reference
+        url={path}
+        id={Number(current)}
+        choose={update}
+        name={name}
+        title={title}
+        required={f.required}
+      />
+    )
+  if (f.kind === "instant") return <TimeInput {...common} title={title} update={update} />
+  if (f.kind === "bool")
+    return (
+      <input
+        name={name}
+        type="checkbox"
+        checked={!!current}
+        onChange={(e) => update(e.target.checked)}
+      />
+    )
+  if (f.kind === "airport")
+    return (
+      <AirportField
+        field={{ key: name, required: f.required }}
+        value={scalar}
+        draft={{}}
+        update={(v) => update(v ?? "")}
+      />
+    )
+  if (f.kind === "select")
+    return (
+      <select {...common} onChange={(e) => update(e.target.value)}>
+        <option value="">{t("请选择", "Select")}</option>
+        {f.options!.map(([k, v]) => (
+          <option value={k} key={k}>
+            {t(...v)}
+          </option>
+        ))}
+      </select>
+    )
+  if (f.kind === "area")
+    return (
+      <textarea {...common} maxLength={f.maxLength} rows={3} onChange={(e) => update(e.target.value)} />
+    )
+  const numeric = ["int", "decimal"].includes(f.kind)
+  return (
+    <input
+      {...common}
+      type={numeric ? "number" : f.kind === "date" ? "date" : "text"}
+      maxLength={f.maxLength}
+      min={f.min}
+      max={f.max}
+      step={numeric ? 10 ** -(f.places || 0) : undefined}
+      onChange={(e) =>
+        update(["code", "location"].includes(f.kind) ? e.target.value.toUpperCase() : e.target.value)
+      }
+    />
+  )
+}
+
+function LineEditor({ f, current, path, name, update }: InputProps) {
+  const { t } = useLang()
+  const rows = Array.isArray(current) ? current : []
+  const [keys, renew] = useState(() => rows.map(() => crypto.randomUUID()))
+  return (
+    <div className="work-lines full">
+      <header>
+        <b>
+          {t(...f.label)} · {rows.length}
+        </b>
+        <button
+          type="button"
+          className="btn tiny"
+          disabled={rows.length >= Number(f.max)}
+          onClick={() => {
+            update([...rows, defaults(f.fields!)])
+            renew((prev) => [...prev, crypto.randomUUID()])
+          }}
+        >
+          <Plus size={14} />
+          {t("添加行", "Add row")}
+        </button>
+      </header>
+      {f.hint && <p className="hint">{t(...f.hint)}</p>}
+      {rows.map((row, i) => (
+        <div className="work-line" key={keys[i]}>
+          <span>{i + 1}</span>
+          <Fields
+            fields={f.fields!}
+            path={path + "."}
+            prefix={name + "-" + i + "-"}
+            data={row}
+            change={(key, v) => update(rows.map((r, j) => (i === j ? { ...r, [key]: v } : r)))}
+          />
+          <button
+            className="icon"
+            type="button"
+            aria-label={t("删除行 ", "Delete row ") + (i + 1)}
+            disabled={rows.length <= Number(f.min)}
+            onClick={() => {
+              update(rows.filter((_, j) => i !== j))
+              renew(keys.filter((_, j) => i !== j))
+            }}
+          >
+            <Trash2 size={15} />
+          </button>
+        </div>
+      ))}
+    </div>
+  )
+}
+export function Fields({
+  fields,
+  path,
+  prefix = "",
+  data,
+  change,
+}: {
+  fields: Field[]
+  path: string
+  prefix?: string
+  data: Values
+  change: (name: string, v: Value) => void
+}) {
+  const { t } = useLang()
+  return (
+    <div className={"form-grid work-fields" + (prefix ? " nested" : "")}>
+      {fields
+        .filter((f) => !f.readonly)
+        .map((f) => {
+          const props = {
+            f,
+            current: data[f.name],
+            path: path + f.name,
+            name: prefix + f.name,
+            update: (v: Value) => change(f.name, v),
+          }
+          if (f.kind === "lines") return <LineEditor key={f.name} {...props} />
+          const input = <Input {...props} />
+          const bool = f.kind === "bool"
+          const wide =
+            ["instant", "ref", "area"].includes(f.kind) ||
+            (f.kind === "select" && f.options?.some(([, phrase]) => phrase[0].length > 24))
+          const control = (
+            <>
+              {bool && input}
+              <span>
+                {t(...f.label)}
+                {!f.required && <small> · {t("选填", "Optional")}</small>}
+              </span>
+              {!bool && input}
+              {f.hint && <small>{t(...f.hint)}</small>}
+            </>
+          )
+          return f.kind === "ref" || f.kind === "instant" ? (
+            <div className="work-field full" key={f.name}>
+              {control}
+            </div>
+          ) : (
+            <label key={f.name} className={(wide ? "full " : "") + (bool ? "check work-check" : "")}>
+              {control}
+            </label>
+          )
+        })}
+    </div>
+  )
+}
