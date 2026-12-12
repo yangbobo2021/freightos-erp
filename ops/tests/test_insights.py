@@ -74,3 +74,68 @@ class InsightsTests(BusinessCase):
         self.assertEqual(Shipment.objects.get(pk=job.pk).version, job.version)
         self.use(self.member("viewer"), self.workspace)
         self.call("post", "assist", payload, 403)
+
+    def test_actionable_suggestions_have_live_evidence_and_no_implicit_writes(self):
+        from ops.models import Task
+
+        issue = next(x for x in self.call("get", "decisions")["results"] if x["kind"] == "mismatch")
+        job = issue["id"]
+        prompt = {"shipment": job, "question": "跟进什么？"}
+        n = Task.objects.count()
+        response = self.call("post", "assist", prompt)
+        action = next(a for a in response["followups"] if a["code"] == "conflict")
+        self.assertIn("1228", action["notes"])
+        self.assertEqual(Task.objects.count(), n)
+        query = {"shipment": job, "followup": action["key"], "purpose": "followup"}
+        draft = self.call("post", "assist", query)
+        self.assertEqual(draft["fields"]["title"], action["title"][0])
+        self.assertEqual(Task.objects.count(), n)
+        data = {
+            **query,
+            "title": "联系供应商核对数量",
+            "notes": draft["fields"]["notes"],
+            "due_on": action["due_on"],
+        }
+        created = self.create("tasks", data)
+        self.assertEqual(created["source"], "issue-conflict")
+        self.call("post", "tasks", data, 409)
+        self.assertEqual(Task.objects.count(), n + 1)
+        self.assertEqual(self.call("get", f"tasks/{created['id']}")["title"], data["title"])
+        record = self.call("get", f"shipments/{job}")
+        self.assertEqual(
+            next(a for a in record["followups"] if a["code"] == "conflict")["task"], created["id"]
+        )
+        self.call("post", f"tasks/{created['id']}/complete", {"resolution": "contacted"}, 200, 1)
+        self.call("patch", f"shipments/{job}", {"notes": "updated"}, 200, record["version"])
+        self.call("post", "tasks", data, 409)
+
+    @override_settings(OPENAI_API_KEY="unused-in-contract-test")
+    def test_assisted_draft_receives_only_the_selected_suggestion(self):
+        from ops.models import Task
+
+        problem = next(
+            x for x in self.call("get", "decisions")["results"] if x["kind"] == "mismatch"
+        )
+        job = problem["id"]
+        suggestion = self.call("get", f"shipments/{job}")["followups"][0]
+        payload = {
+            "purpose": "followup",
+            "mode": "openai",
+            "shipment": job,
+            "followup": suggestion["key"],
+        }
+        self.call("post", "assist", payload, 403)
+        self.call("post", "team", {"action": "ai", "active": True})
+        count = Task.objects.count()
+        with patch(
+            "ops.assistant.model_response",
+            return_value={"title": "核对装箱单", "notes": "请与发货人复核"},
+        ) as model:
+            result = self.call("post", "assist", payload)
+        self.assertEqual(result["fields"]["title"], "核对装箱单")
+        self.assertEqual(
+            model.call_args.args[1], {"title": suggestion["title"][0], "notes": suggestion["notes"]}
+        )
+        self.assertEqual(Task.objects.count(), count)
+        self.use(self.member("viewer"), self.workspace)
+        self.call("post", "assist", payload, 403)

@@ -6,11 +6,13 @@ import { useApp, useLang, type MenuRequest } from "./api"
 import { decisionPath, decisions } from "./labels"
 import { Flag, Modal, Spinner } from "./ui"
 import { Copy } from "./panels"
-import type { Decision, Ref } from "./types"
+import { Followups } from "./followups"
+import type { Followup, Decision, Ref } from "./types"
 import "./assistant.css"
 
 interface Answer {
   mode: string
+  followups: Followup[]
   answer: string
   sources: (Decision | Ref)[]
 }
@@ -158,6 +160,7 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
                     <Copy value={entry.data.answer} />
                   </div>
                   <p className="prose">{entry.data.answer}</p>
+                  <Followups items={entry.data.followups} close={close} />
                   {entry.data.sources.length > 0 && (
                     <div className="sources">
                       {entry.data.sources.map((source, n) => (

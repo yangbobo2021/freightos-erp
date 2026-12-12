@@ -25,6 +25,7 @@ import {
   PrintButton,
   type PanelProps,
 } from "./panels"
+import { Followups } from "./followups"
 import { BalanceTable } from "./overview"
 import { Related } from "./collection"
 import type { Job } from "./types"
@@ -376,6 +377,7 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
               </div>
               <div className="stack">
                 <Sailing job={job} canEdit={edit} />
+                <Followups items={job.followups} />
                 <History job={job} />
               </div>
             </div>

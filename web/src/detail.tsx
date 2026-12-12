@@ -332,6 +332,8 @@ function WorkView({ row, run }: PanelProps<Task | Rule>) {
                 t("来源", "Source"),
                 automatic ? (
                   <See id={Number(row.source.split("-")[1])} kind="rules" />
+                ) : row.source.startsWith("issue-") ? (
+                  t("单票跟进建议", "Suggested follow-up")
                 ) : (
                   t("手动", "Manual")
                 ),

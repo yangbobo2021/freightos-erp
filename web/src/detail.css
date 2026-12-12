@@ -450,3 +450,45 @@
 .sources-list p + p {
   margin-top: 8px;
 }
+
+.followup {
+  display: grid;
+  gap: 7px;
+}
+.followup + .followup {
+  margin-top: 15px;
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+}
+.followup h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+}
+.followup h3 i {
+  width: 7px;
+  height: 7px;
+  background: #e0714b;
+  border-radius: 50%;
+  display: inline-block;
+}
+.followup p {
+  font-size: 12.5px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.followup .actions {
+  margin-top: 3px;
+}
+.followup .actions .link {
+  font-size: 12px;
+  margin-left: auto;
+}
+.followup-chat {
+  background: #f4faf8;
+  border-radius: 10px;
+  padding: 14px;
+  margin-top: 15px;
+}

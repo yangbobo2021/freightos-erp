@@ -601,6 +601,7 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
             : ""
           : value
     }
+    if (kind === "tasks" && initial?.followup) body.followup = initial.followup
     if (kind === "quotes") {
       body.rate = draft.rate || null
       if (!edit && initial?.enquiry) {
@@ -658,6 +659,14 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
         }}
       >
         <div className="modal-body stack">
+          {!!initial?.followup && (
+            <Flag>
+              {t(
+                "这是一份跟进草稿。请确认负责人、日期及说明后保存。",
+                "Review the assignee, date and details before creating the task.",
+              )}
+            </Flag>
+          )}
           {fileInput && (
             <div className="switcher">
               {[false, true].map((mode) => (

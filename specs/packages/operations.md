@@ -171,6 +171,22 @@
 
 当收件人查看客户建议时，系统应仅按发件邮箱匹配当前空间的有效客户，并由收件人确认关联。
 
+### operations-53
+
+当成员查看单票时，工作台应根据待核对的单证、运输计划、节点条件和未结费用提供带来源的跟进建议。
+
+### operations-54
+
+当非只读成员采纳建议时，工作台应允许编辑标题、说明、期限和负责人，并等待明确保存后创建一项关联任务。
+
+### operations-55
+
+当成员保存跟进建议时，系统应复核原始依据仍然成立并避免同一票为同一问题重复创建未完成的跟进任务。
+
+### operations-56
+
+当有外部模型权限的成员请求润色跟进建议时，系统应只发送该建议所需的摘要并返回供用户修改的文本草案。
+
 ## 验证
 
 ### operations-12
@@ -216,3 +232,7 @@
 ### operations-52
 
 给定带冲突装箱单的邮件，集成测试应验证原件复现 [[operations-46](#operations-46)]、差异确认 [[operations-47](#operations-47)]、报价快照 [[operations-48](#operations-48)]、转单继承 [[operations-49](#operations-49)]、识别草稿 [[operations-50](#operations-50)] 和客户建议范围 [[operations-51](#operations-51)]。
+
+### operations-57
+
+对于含差异业务，系统测试应验证建议与上下文 [[operations-53](#operations-53)]、确认前无任务写入 [[operations-54](#operations-54)]、并发重复与过期建议防护 [[operations-55](#operations-55)] 和模型草稿的适用范围 [[operations-56](#operations-56)]。

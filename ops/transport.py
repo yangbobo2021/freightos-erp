@@ -8,6 +8,7 @@ from rest_framework.exceptions import ValidationError
 from .access import DESK, LEADS, OPERATIONS, record_event, require, revise
 from .checks import discrepancies
 from .finance import summarize
+from .followups import followups
 from .models import Consol, Container, Document, Milestone, Shipment, Stage
 from .records import EditRecords, RecordSerializer, ensure_open, text_input
 from .workflow import trigger
@@ -148,6 +149,11 @@ class ShipmentSerializer(RecordSerializer):
 
 
 class ShipmentDetail(ShipmentSerializer):
+    followups = serializers.SerializerMethodField()
+
+    def get_followups(self, obj):
+        return followups(obj)
+
     milestones = MilestoneSerializer(many=True, read_only=True)
     discrepancies = serializers.SerializerMethodField()
     totals = serializers.SerializerMethodField()
@@ -161,10 +167,10 @@ class ShipmentDetail(ShipmentSerializer):
         return summarize(obj.charges.all())
 
     def get_pending_tasks(self, obj):
-        return obj.tasks.filter(completed_at=None).count()
+        return sum(not task.completed_at for task in obj.tasks.all())
 
     def get_documents_count(self, obj):
-        return obj.documents.filter(archived_reason="").count()
+        return sum(not doc.archived_reason for doc in obj.documents.all())
 
 
 def validate_step(job, target):
@@ -255,6 +261,7 @@ class Shipments(EditRecords):
                 ),
                 Prefetch("documents", Document.objects.defer("data", "text")),
                 "charges__payments",
+                "tasks",
             )
         return query
 

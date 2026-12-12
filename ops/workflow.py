@@ -7,6 +7,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 
 from .access import LEADS, STAFF, next_number, record_event, revise
+from .followups import resolve
 from .models import Rule, Task
 from .records import EditRecords, RecordSerializer, ensure_open, text_input
 
@@ -61,6 +62,12 @@ class TaskSerializer(RecordSerializer):
                 raise ValidationError("无法更改所属业务。")
         if job:
             ensure_open(job)
+        key = self.initial_data.get("followup")
+        if key is not None:
+            if not job or self.instance:
+                raise ValidationError("建议仅用于建立单票任务。")
+            item = resolve(job, key)
+            attrs["source"] = "issue-" + item["code"]
         return attrs
 
 
@@ -77,6 +84,28 @@ class Tasks(EditRecords):
     }
     search_fields = ("title", "number", "shipment__number", "notes")
     order = ("due_on", "priority", "-id")
+
+    def perform_create(self, serializer):
+        super().perform_create(serializer)
+        task = serializer.instance
+        if task.source.startswith("issue-"):
+            record_event(
+                self.request,
+                task.shipment,
+                "assign",
+                task=task.number,
+                source=task.source,
+                owner=task.owner_id,
+                due=task.due_on,
+            )
+            record_event(
+                self.request,
+                task,
+                "suggestion",
+                evidence=self.request.data["followup"],
+                source=task.source,
+                shipment=task.shipment.number,
+            )
 
     @action(detail=True, methods=["post"])
     def complete(self, request, pk=None):

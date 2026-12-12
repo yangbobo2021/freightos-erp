@@ -193,7 +193,21 @@ export interface Shipment extends Row {
   notes: string
   boxes: string[]
 }
+export interface Followup {
+  code: string
+  key: string
+  shipment: number
+  number: string
+  title: [string, string]
+  owner: number | null
+  notes: string
+  tab: string
+  due_on: string
+  priority: string
+  task: number | null
+}
 export interface Job extends Shipment {
+  followups: Followup[]
   milestones: Milestone[]
   discrepancies: Conflict[]
   totals: Totals

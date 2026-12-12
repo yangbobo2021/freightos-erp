@@ -1,0 +1,200 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+"""Recompute suggested actions from the shipment at the point of confirmation."""
+
+import hashlib
+import json
+from datetime import timedelta
+
+from django.utils import timezone
+from rest_framework.exceptions import ValidationError
+
+from .access import Conflict
+from .checks import discrepancies
+from .models import Stage
+
+STAGES = Stage.values
+
+
+def followups(job):
+    if job.stage in (Stage.CANCELLED, Stage.CLOSED):
+        return []
+    today = timezone.localdate()
+    tasks = {
+        t.source: t.pk
+        for t in job.tasks.all()
+        if not t.completed_at and t.source.startswith("issue-")
+    }
+    result = []
+
+    def add(code, zh, en, tab, detail, *, due=None, urgent=False):
+        deadline = max(today, due or today)
+        evidence = job.number + " · " + detail
+        token = json.dumps(
+            [job.pk, job.version, code, evidence, deadline.isoformat()], ensure_ascii=False
+        )
+        result.append(
+            {
+                "code": code,
+                "shipment": job.pk,
+                "number": job.number,
+                "owner": job.owner_id,
+                "title": [zh, en],
+                "notes": evidence[:950],
+                "tab": tab,
+                "due_on": deadline.isoformat(),
+                "priority": "high" if urgent or (due and due <= today) else "normal",
+                "key": hashlib.sha256(token.encode()).hexdigest(),
+                "task": tasks.get("issue-" + code),
+            }
+        )
+
+    issues = discrepancies(job)
+    docs = [d for d in job.documents.all() if not d.archived_reason and not d.reviewed_by_id]
+    stage = STAGES.index(job.stage)
+    voyage = job.consol
+    cutoff = voyage.cutoff if voyage else None
+    if issues:
+        detail = " / ".join(
+            issue["field"]
+            + " · "
+            + ", ".join(v["source"] + " " + v["value"] for v in issue["values"])
+            for issue in issues
+        )
+        add(
+            "conflict",
+            "核对单证差异并联系出单人",
+            "Resolve conflicting documents",
+            "documents",
+            detail,
+            urgent=True,
+        )
+    if stage in (1, 2) and cutoff and cutoff <= today + timedelta(days=2):
+        add(
+            "cutoff",
+            "确认截关前的装箱和放行安排",
+            "Check loading and release before cut-off",
+            "overview",
+            f"{voyage.number} · {voyage.vessel} {voyage.voyage} · Cut-off {cutoff}",
+            due=cutoff,
+        )
+    if stage == 0:
+        detail = (
+            job.origin + " → " + job.destination + " · " + str(job.quantity) + " × " + job.equipment
+        )
+        if not voyage or not job.booking:
+            add(
+                "booking",
+                "落实舱位，补充航次和订舱确认号",
+                "Secure space, link a sailing and record the booking",
+                "overview",
+                detail,
+                due=job.ready_on,
+            )
+        else:
+            add(
+                "booking",
+                "核对并登记订舱结果",
+                "Verify and record the booking",
+                "overview",
+                detail + " · " + job.booking,
+            )
+    active = [box for box in job.containers.all() if not box.returned]
+    if stage == 1 and len(active) != job.quantity:
+        add(
+            "equipment",
+            "补齐在用货柜信息",
+            "Complete container assignment",
+            "containers",
+            f"{len(active)} / {job.quantity} × {job.equipment}",
+            due=cutoff,
+        )
+    if stage in (0, 1) and not (job.packages and job.weight and job.goods):
+        missing = ", ".join(
+            field for field in ("goods", "packages", "weight") if not getattr(job, field)
+        )
+        add(
+            "cargo",
+            "向发货人核实缺失货物资料",
+            "Confirm missing cargo details with shipper",
+            "overview",
+            missing,
+            due=cutoff,
+        )
+    if stage in (2, 3) and not (job.hbl and voyage and voyage.mbl):
+        add(
+            "bills",
+            "核对分单和主单号",
+            "Check house and master bills",
+            "overview",
+            f"HBL {job.hbl or '—'} · MBL {(voyage.mbl if voyage else '') or '—'}",
+            due=voyage.etd if voyage else None,
+        )
+    if stage == 4 and voyage and voyage.eta <= today + timedelta(days=2):
+        add(
+            "arrival",
+            "向目的港代理确认到港状态",
+            "Confirm arrival with destination agent",
+            "overview",
+            f"{voyage.vessel} {voyage.voyage} · ETA {voyage.eta}",
+            due=voyage.eta,
+        )
+    if stage == 5:
+        add(
+            "pod",
+            "跟进签收凭证",
+            "Request proof of delivery",
+            "documents",
+            f"{job.destination} · {job.hbl}",
+        )
+    if stage == 6 and active:
+        add(
+            "return",
+            "确认还柜及设备交接单",
+            "Confirm equipment return",
+            "containers",
+            ", ".join(b.code for b in active),
+        )
+    if docs and not issues:
+        add(
+            "verify",
+            "复核未确认单证",
+            "Review pending documents",
+            "documents",
+            ", ".join(d.number for d in docs),
+        )
+    overdue = [
+        c for c in job.charges.all() if c.state == "invoiced" and c.due_on and c.due_on < today
+    ]
+    if overdue:
+        add(
+            "settle",
+            "核对逾期账单和收付进度",
+            "Reconcile overdue invoices",
+            "charges",
+            ", ".join(f"{c.number} · {c.due_on}" for c in overdue),
+            urgent=True,
+        )
+    if stage == 6:
+        estimates = [c.number for c in job.charges.all() if c.state == "estimated"]
+        if estimates:
+            add(
+                "estimates",
+                "确认预估费用和实际账单",
+                "Reconcile estimates with invoices",
+                "charges",
+                ", ".join(estimates),
+            )
+    return sorted(
+        result, key=lambda row: (row["task"] is not None, row["priority"] != "high", row["due_on"])
+    )
+
+
+def resolve(job, key):
+    if not isinstance(key, str) or len(key) != 64:
+        raise ValidationError("请从业务页面选择建议。")
+    item = next((suggestion for suggestion in followups(job) if suggestion["key"] == key), None)
+    if not item:
+        raise Conflict("业务依据已变化，请刷新并核对最新建议。")
+    if item["task"]:
+        raise Conflict("该建议已有未完成任务，请勿重复分派。")
+    return item
