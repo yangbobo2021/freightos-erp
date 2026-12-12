@@ -22,7 +22,7 @@ test("allocate a foreign freight expense to item value and duty", async ({ page:
   const manager = await colleague(browser, add, "manager")
   const review = await peerAccess(manager)
   try {
-    const { entry } = await approvedDeclaration(add, review, key)
+    const { entry, job } = await approvedDeclaration(add, review, key)
     const fx = await add("work/exchange-rates/0/new", {
       series: key,
       edition: "Training",
@@ -89,6 +89,46 @@ test("allocate a foreign freight expense to item value and duty", async ({ page:
     await save(manager)
     await expect(manager.locator("h1 .badge")).toHaveText("在用")
     await expect(manager.locator("main")).toContainText("3.50")
+    const original = await add("documents", {
+      shipment: job.id,
+      kind: "other",
+      filename: "Official-" + key,
+      text: "item,tax,amount,credit\n1,T1,4.00,0.00",
+    })
+    await add(
+      "documents/" + original.id + "/review",
+      { fields: {}, note: "Original checked" },
+      original.version,
+    )
+    await p.goto("/work/duty-notices")
+    await open(p, "对照税单")
+    await lookup(p, "run", entry.number)
+    await lookup(p, "document", original.number)
+    await button(dialog(p), "查看方案").click()
+    await button(dialog(p), "核对方案").click()
+    await expect(field(dialog(p), "items-0-amount")).toHaveValue("4.00")
+    await fill(dialog(p), {
+      authority: "Authority",
+      reference: "ASSESS-" + key,
+      entry_ref: "L-" + key,
+      issued: day(),
+      due: day(4),
+      total: "4.00",
+      variance: "Assessment adjustment",
+      evidence: "Reviewed originals",
+    })
+    await field(dialog(p), "method").selectOption("advance")
+    await save(p, "保存")
+    await manager.goto(p.url())
+    await open(manager, "独立复核税单", { evidence: "Amount checked" })
+    await field(dialog(manager), "decision").selectOption("accept")
+    await field(dialog(manager), "changes").check()
+    await save(manager)
+    await open(manager, "办理收付", { invoice: "AR-" + key, recover_by: day(4), evidence: "Authority" })
+    await save(manager)
+    await expect(manager.locator("h1 .badge")).toHaveText("已办理")
+    await expect(manager.locator("main")).toContainText("垫付净额")
+    await expect(manager.locator("main")).toContainText("39.00")
     await manager.setViewportSize({ width: 375, height: 810 })
     await fit(manager)
   } finally {

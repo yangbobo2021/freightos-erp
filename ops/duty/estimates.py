@@ -423,6 +423,10 @@ class Estimates(CustomsBoard):
         if ok:
             calculation.recheck(r)
             for old in r.revision.assessments.filter(state="active"):
+                ensure(
+                    not old.notices.filter(state__in=("draft", "active", "issued")).exists(),
+                    "在用结果已有税单，请先处理更正。",
+                )
                 ensure(old.pk < r.pk, "请先核对较新的估算。")
                 revise(old, state="superseded", reason=r.number)
                 record_event(self.req, old, "supersede", replacement=r.number)
@@ -442,4 +446,8 @@ class Estimates(CustomsBoard):
         when=lambda r: r.state == "active",
     )
     def retire(self, r, d):
+        ensure(
+            not r.notices.filter(state__in=("draft", "active", "issued")).exists(),
+            "请先处理已关联的税单。",
+        )
         revise(r, state="withdrawn", reason=d["evidence"])

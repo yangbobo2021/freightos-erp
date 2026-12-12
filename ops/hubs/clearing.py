@@ -41,7 +41,7 @@ INCOME = Lookup(
     lambda c: (
         f"{c.number} · {c.invoice} · {c.party} · {formatted(c.amount, c.currency)} {c.currency}"
     ),
-    {"state__in": ["invoiced", "paid"], "direction": "AR"},
+    {"state__in": ["invoiced", "paid"], "direction": "AR", "pass_through": False},
 )
 AGENTS = Lookup(
     Customer,

@@ -106,3 +106,43 @@ class DutyCase(EntryCase):
         r = self.add("valuations", self.estimate(s, exchange=sheet["id"], costs=self.costs))
         self.review(r)
         return r
+
+
+class NoticeCase(DutyCase):
+    def setUp(self):
+        super().setUp()
+        self.run0 = self.valuation()
+        self.text = "item,tax,amount,credit\n1,C,10.00,0\n1,E,2,0\n1,V,22.80,11.4"
+        self.notice_template = dict(
+            authority="Port administration",
+            reference="ASSESS-61",
+            entry_ref="REGISTER-61",
+            issued=self.date,
+            due=self.expiry,
+            method="advance",
+            total="34.80",
+            **self.note,
+        )
+        self.payment = dict(invoice="RC-61", recover_by=self.expiry, **self.note)
+
+    def proposal(self, notice_doc=None, run=None, **kw):
+        paper = notice_doc or self.doc(kind="other", raw=self.text)
+        d = self.add(
+            "duty-notices", dict(run=(run or self.run0)["id"], document=paper["id"]), 200, "match"
+        )
+        return {**d["preview"]["options"][0]["values"], **self.notice_template, **kw}
+
+    def notice(self, **kw):
+        n = self.add("duty-notices", self.proposal(**kw))
+        self.review(n)
+        return n
+
+    def action(self, ch, op, data, code=200):
+        path = f"charges/{ch}"
+        curr = self.call("get", path)
+        return self.call("post", path + "/" + op, data, code, curr["version"])
+
+    def pay(self, ch, amount="34.8", code=200):
+        return self.action(
+            ch, "pay", dict(amount=amount, paid_on=self.date, reference="Pay-" + str(ch)), code
+        )

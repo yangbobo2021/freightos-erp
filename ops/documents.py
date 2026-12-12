@@ -357,6 +357,8 @@ class Documents(ReadRecords):
         ensure_open(doc.shipment)
         if doc.archived_reason:
             raise ValidationError("已归档单证不可更改。")
+        if doc.duty_notices.filter(state="issued").exists():
+            raise ValidationError("已办理税单的凭据不能修改，请先按原税单处理更正。")
         if doc.certificates.filter(state__in=("received", "verified")).exists():
             raise ValidationError("已经作为签发凭据，请先登记原证明撤销。")
         before = doc.fields
@@ -379,6 +381,8 @@ class Documents(ReadRecords):
         ensure_open(doc.shipment)
         if doc.archived_reason:
             raise ValidationError("单证已归档。")
+        if doc.duty_notices.filter(state="issued").exists():
+            raise ValidationError("已办理税单的凭据不能修改，请先按原税单处理更正。")
         if doc.certificates.filter(state__in=("received", "verified")).exists():
             raise ValidationError("已经作为签发凭据，请先登记原证明撤销。")
         revise(doc, archived_reason=text_input(request, "reason"))

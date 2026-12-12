@@ -148,7 +148,12 @@ def price(terms, plan, income=None, clearing=None):
         )
     ensure(sum(Decimal(a["balance"]) for a in shares) == sales, "应收付与本公司留存不平。")
     same = Charge.objects.filter(
-        shipment=job, direction="AR", currency=code, amount=sales, party=job.customer_name
+        shipment=job,
+        direction="AR",
+        currency=code,
+        amount=sales,
+        party=job.customer_name,
+        pass_through=False,
     ).exclude(state="void")
     if income:
         ensure(

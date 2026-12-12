@@ -232,6 +232,7 @@ def capture(board, a, d):
         )
         ensure(
             charge.state == "paid"
+            and not charge.pass_through
             and charge.party == customer.name
             and charge.amount == d["original"]
             and charge.currency == d["currency"],

@@ -338,7 +338,7 @@ class Analytics(Scoped, APIView):
         )
         days = [start + timedelta(days=i) for i in range((end - start).days + 1)]
         revenue = Charge.objects.filter(
-            workspace=workspace, created_at__date__range=(start, end)
+            workspace=workspace, created_at__date__range=(start, end), pass_through=False
         ).exclude(state="void")
         customers = (
             revenue.values("currency", "shipment__customer_name", "shipment__customer_id")

@@ -361,6 +361,7 @@ class Container(Record):
 
 
 class Charge(Numbered):
+    pass_through = models.BooleanField(default=False, editable=False)
     shipment = models.ForeignKey(Shipment, on_delete=models.PROTECT, related_name="charges")
     direction = models.CharField(max_length=2, choices=[("AR", "应收"), ("AP", "应付")])
     item = models.CharField(max_length=100)

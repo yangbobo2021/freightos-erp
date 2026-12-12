@@ -174,6 +174,9 @@ F055,ops/tests/test_ports.py::PortTests.test_identifiers_and_manifest_staleness_
 F058,ops/tests/test_duty.py::DutyTests.test_cascading_duty_excise_recovery_and_landed_cost
 F058,ops/tests/test_duty.py::DutyTests.test_multi_line_remainder_preserved_and_specific_max_ceiling
 F058,ops/tests/test_exchange.py::RatesTests.test_cross_rate_direction_precision_and_distribution
+F058,ops/tests/test_notices.py::AssessmentTests.test_equal_totals_do_not_hide_item_differences_or_stale_documents
+F058,ops/tests/test_notices.py::AssessmentTests.test_invoice_dispute_advance_recovery_and_controlled_reversal
+F058,ops/tests/test_notices.py::AssessmentTests.test_original_conflict_direct_customer_payment_and_actual_landed
 F058,web/tests/duty.spec.ts::allocate a foreign freight expense to item value and duty
 F059,ops/tests/test_tariff.py::TariffTests.test_corrected_candidate_is_scoped_approved_and_learned
 F059,web/tests/tariff.spec.ts::rank a jurisdiction schedule and confirm the classification independently
@@ -301,6 +304,7 @@ F220,ops/tests/test_ports.py::PortTests.test_actual_sequence_service_negotiation
 F220,"web/tests/principal.spec.ts::reconcile funds, agency fees and partial principal payments through two desks"
 F224,ops/tests/test_duty.py::DutyTests.test_cascading_duty_excise_recovery_and_landed_cost
 F224,ops/tests/test_duty.py::DutyTests.test_multi_line_remainder_preserved_and_specific_max_ceiling
+F224,ops/tests/test_notices.py::AssessmentTests.test_original_conflict_direct_customer_payment_and_actual_landed
 K001,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 K001,ops/tests/test_offices.py::OfficeTests.test_currency_lock_and_role_separation
 K002,ops/tests/test_air.py::AirTests.test_waybill_ranges_issue_void_and_access
