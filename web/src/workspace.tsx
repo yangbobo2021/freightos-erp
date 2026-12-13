@@ -64,6 +64,7 @@ const Settings = lazy(() => import("./settings").then((m) => ({ default: m.Setti
 const Remittances = lazy(() => import("./ledger").then((m) => ({ default: m.Remittances })))
 const RemittanceView = lazy(() => import("./ledger").then((m) => ({ default: m.RemittanceView })))
 const Aging = lazy(() => import("./ledger").then((m) => ({ default: m.Aging })))
+const CashFlow = lazy(() => import("./cashflow"))
 const Collections = lazy(() => import("./collections"))
 const Credit = lazy(() => import("./credit"))
 const Statements = lazy(() => import("./statements"))
@@ -229,7 +230,9 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
       (billing || !["rates", "quotes", "charges"].includes(kind)),
   )
   const section =
-    /^\/(aging|remittances|bills|payables|accruals|funds|statements|credit|collections)/.test(pathname)
+    /^\/(aging|remittances|bills|payables|accruals|funds|statements|credit|collections|cashflow)/.test(
+      pathname,
+    )
       ? "charges"
       : pathname.split("/")[1]
   const current = groups.flatMap((g) => g[1]).find(([path]) => path === "/" + section)
@@ -597,6 +600,16 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                         element={
                           <Suspense fallback={<Load />}>
                             <Collections />
+                          </Suspense>
+                        }
+                      />
+                    )}
+                    {(finance.includes(workspace.role) || workspace.role === "auditor") && (
+                      <Route
+                        path="/cashflow"
+                        element={
+                          <Suspense fallback={<Load />}>
+                            <CashFlow />
                           </Suspense>
                         }
                       />

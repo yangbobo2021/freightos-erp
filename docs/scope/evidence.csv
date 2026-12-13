@@ -403,6 +403,7 @@ F103,ops/tests/test_ledger.py::LedgerTests.test_due_bands_are_disjoint_and_use_t
 F103,ops/tests/test_statements.py::PeriodTests.test_all_age_cutoffs_per_currency_even_when_paginated
 F103,web/tests/collections.spec.ts::follow a promise from a reminder draft through partial receipts and a reversal
 F103,web/tests/credit.spec.ts::release one booking without exposing a customer's limit to operations
+F104,ops/tests/test_cashflow.py::Outlook.test_partial_payout_reserves_only_its_cash_and_execution_removes_it_once
 F104,ops/tests/test_funds.py::Payments.test_apply_for_selected_bills_review_settle_then_partially_reverse
 F104,ops/tests/test_funds.py::Payments.test_company_policy_for_all_payment_routes_but_not_receipts
 F104,ops/tests/test_funds.py::Payments.test_dispute_invalidates_prior_review_cancel_and_reapply
@@ -574,18 +575,22 @@ G009,ops/tests/test_statements.py::PeriodTests.test_late_reversal_and_void_do_no
 G009,ops/tests/test_statements.py::PeriodTests.test_same_deposit_only_contributes_to_cash_at_receipt_and_refund
 G009,ops/tests/test_statements.py::PeriodTests.test_workbook_exact_totals_references_and_no_formula_cells
 G009,web/tests/statements.spec.ts::recalculate after a backdated payment while preserving the printed statement
+G010,ops/tests/test_cashflow.py::Outlook.test_partial_payout_reserves_only_its_cash_and_execution_removes_it_once
 G010,ops/tests/test_funds.py::Payments.test_customer_deposit_offsets_across_lines_and_reversal_restores_funds
 G010,ops/tests/test_settlement.py::Settlement.test_one_bank_payment_two_bills_reverse_checks_all_jobs_then_restores
 G010,ops/tests/test_settlement.py::Settlement.test_preview_orders_by_due_date_and_checks_exact_amount_before_posting
 G010,ops/tests/test_statements.py::PeriodTests.test_same_deposit_only_contributes_to_cash_at_receipt_and_refund
 G010,"web/tests/billing.spec.ts::resolve a dispute, credit one line and reverse a payment across bills"
 G011,ops/tests/test_settlement.py::Settlement.test_reduce_preserves_original_and_cannot_consume_applied_cash
+G014,"web/tests/cashflow.spec.ts::reconcile a daily cash bar with underlying invoices, overdue obligations and export"
+G018,ops/tests/test_cashflow.py::Outlook.test_partial_promise_allocated_by_oldest_and_no_past_day_in_forecast
 G018,ops/tests/test_collection.py::Collections.test_drafts_and_queue_exclude_unbilled_paid_ap_disputed_and_current
 G018,ops/tests/test_collection.py::Collections.test_offset_is_not_new_cash_and_requires_review
 G018,ops/tests/test_collection.py::Collections.test_promise_cutoff_does_not_reuse_receipts
 G018,ops/tests/test_collection.py::Collections.test_promise_payment_window_excludes_earlier_later_and_reversed_cash
 G018,ops/tests/test_payables.py::SupplierBills.test_missing_ambiguous_out_of_scope_and_learned_accounts
 G018,ops/tests/test_payables.py::SupplierBills.test_parse_match_cost_variance_and_record_after_independent_review
+G018,"web/tests/cashflow.spec.ts::reconcile a daily cash bar with underlying invoices, overdue obligations and export"
 G018,web/tests/collections.spec.ts::follow a promise from a reminder draft through partial receipts and a reversal
 G018,"web/tests/payables.spec.ts::read CSV charges, explain an AP variance and review the bill with its source"
 K001,ops/tests/test_counts.py::CountTests.test_restricted_station_blind_rounds_and_release

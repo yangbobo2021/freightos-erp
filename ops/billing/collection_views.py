@@ -14,6 +14,7 @@ from ..access import FINANCE, Conflict, next_number, record_event, require, revi
 from ..models import CURRENCIES, Membership, Payment, Role
 from ..money import cash
 from ..records import ReadRecords, ScopedKey
+from ..report_read import consistent_read
 from .collection import ACTIVE, Action, all_accounts, lookup, result
 
 
@@ -173,6 +174,7 @@ class Collections(ReadRecords):
         return Response(describe(record(request)), status=201)
 
     @action(detail=False, methods=["get"])
+    @consistent_read
     def account(self, request):
         self.get_queryset()
         form = Party(data=request.query_params)
@@ -188,6 +190,7 @@ class Collections(ReadRecords):
         )
 
     @action(detail=False, methods=["get"])
+    @consistent_read
     def queue(self, request):
         self.get_queryset()
         params = request.query_params

@@ -133,3 +133,4 @@ meta.md       规约的规约
 | [statements.md](packages/statements.md) | 期间对账与账龄追溯 |
 | [creditcontrol.md](packages/creditcontrol.md) | 客户授信与单票例外 |
 | [collection.md](packages/collection.md) | 应收跟进与承诺核验 |
+| [cashflow.md](packages/cashflow.md) | 收付预测 |

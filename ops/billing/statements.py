@@ -10,6 +10,7 @@ from rest_framework.response import Response
 
 from ..access import FINANCE, Conflict, next_number, record_event
 from ..records import ReadRecords, text_input
+from ..report_read import consistent_read
 from ..reportbook import export
 from .models import StatementEdition
 from .period import FIELDS, period_report, scope
@@ -201,6 +202,7 @@ class Statements(ReadRecords):
         return q
 
     @action(detail=False, methods=["get"])
+    @consistent_read
     def period(self, request):
         d = scope(request.query_params)
         data = period_report(request.workspace, d)
