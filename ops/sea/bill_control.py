@@ -223,7 +223,10 @@ class Control(Board):
         ensure(when <= d["at"], "签发时间不能晚于回执核对时间。")
         units = SeaUnit.objects.filter(contents__part__in=scope(b), contents__voided="").distinct()
         for u in units:
-            v = last(u, "aboard" if d["clause"] == "board" else "open")
+            v = last(
+                u,
+                "aboard" if d["clause"] == "board" else "origin" if u.advised_equipment else "open",
+            )
             ensure(v and v.at <= when, f"{u.code} · 请先核对实际装船或接货时间。")
         source = b.provider or b.issuer
         ensure(

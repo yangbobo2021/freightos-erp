@@ -20,8 +20,9 @@ class Booking(Numbered):
     service = m.CharField(max_length=16)
     equipment = m.CharField(max_length=8)
     slots = m.PositiveIntegerField()
-    max_weight = tonnes()
-    max_volume = tonnes()
+    partner_space = m.BooleanField(default=False)
+    max_weight = tonnes(null=True)
+    max_volume = tonnes(null=True)
     category = m.CharField(max_length=16)
     shipper = m.CharField(max_length=180)
     consignee = m.CharField(max_length=180)
@@ -42,11 +43,36 @@ class Booking(Numbered):
             ),
             m.UniqueConstraint(fields=["workspace", "service_ref"], name="sea_booking_reference"),
             m.CheckConstraint(
-                condition=m.Q(max_weight__gt=0, max_volume__gt=0, slots__gt=0),
+                condition=m.Q(slots__gt=0)
+                & (
+                    m.Q(partner_space=True, max_weight=None, max_volume=None)
+                    | m.Q(
+                        partner_space=False,
+                        max_weight__isnull=False,
+                        max_volume__isnull=False,
+                        max_weight__gt=0,
+                        max_volume__gt=0,
+                    )
+                ),
                 name="sea_positive_capacity",
             ),
         ]
         indexes = [m.Index(fields=["workspace", "state", "responded_at"])]
+
+
+class OceanAdvice(Record):
+    booking = m.OneToOneField(Booking, on_delete=P, related_name="advice")
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    at = m.DateTimeField()
+    received = m.DateTimeField()
+    confirmation = m.CharField(max_length=300)
+    snapshot = m.JSONField()
+    checksum = m.CharField(max_length=64)
+    kind = m.CharField(max_length=8)
+    source = m.BinaryField()
+    rows = m.JSONField()
+    evidence = m.CharField(max_length=300)
+    withdrawn = m.CharField(max_length=300, blank=True)
 
 
 class SeaPart(Record):
@@ -99,12 +125,17 @@ class SeaUnit(Numbered):
     created_box = m.BooleanField(default=False)
     code = m.CharField(max_length=32)
     seal = m.CharField(max_length=40, blank=True)
-    tare = tonnes()
-    gross_limit = tonnes()
-    cube_limit = tonnes()
+    advised_equipment = m.CharField(max_length=8, blank=True)
+    tare = tonnes(null=True)
+    gross_limit = tonnes(null=True)
+    cube_limit = tonnes(null=True)
     extras = tonnes(default=0)
     state = m.CharField(max_length=16, default="open")
     receipt = m.CharField(max_length=300)
+
+    @property
+    def equipment(self):
+        return self.advised_equipment or self.booking.equipment
 
     class Meta(Numbered.Meta):
         constraints = [
@@ -115,7 +146,18 @@ class SeaUnit(Numbered):
                 name="one_active_sea_unit",
             ),
             m.CheckConstraint(
-                condition=m.Q(tare__gte=0, gross_limit__gt=m.F("tare"), cube_limit__gt=0),
+                condition=(
+                    (~m.Q(advised_equipment="") & m.Q(tare=None, gross_limit=None, cube_limit=None))
+                    | m.Q(
+                        advised_equipment="",
+                        tare__isnull=False,
+                        gross_limit__isnull=False,
+                        cube_limit__isnull=False,
+                        tare__gte=0,
+                        gross_limit__gt=m.F("tare"),
+                        cube_limit__gt=0,
+                    )
+                ),
                 name="sea_unit_limits",
             ),
         ]

@@ -31,6 +31,8 @@ def guard_master(c, attrs):
     if r:
         if r.bills.filter(part=None, state__in=PROTECTED).exists():
             ensure(attrs.get("mbl", c.mbl) == c.mbl, "已核稿，请先核对主单更正依据。")
+        if r.partner_space:
+            ensure(attrs.get("mbl", c.mbl) == c.mbl, "主单已有代理清单，请保留原单号。")
         for k in (*LANE_FIELDS, "carrier", "vessel", "voyage", "etd", "eta", "cutoff"):
             ensure(
                 k not in attrs or attrs[k] == getattr(c, k),
@@ -57,7 +59,7 @@ def protect(job, attrs):
     ]
     if r.state not in ("draft", "change"):
         fields += ["weight", "packages", "volume", "goods", "ready_on"]
-    if r.bills.filter(part__shipment=job, state__in=PROTECTED).exists():
+    if r.partner_space or r.bills.filter(part__shipment=job, state__in=PROTECTED).exists():
         fields += ["hbl", "shipper", "consignee"]
     for k in fields:
         ensure(
@@ -116,7 +118,7 @@ def verify_physical(job, r, target, day):
             )
         ensure(u.state in status, f"{u.code} · 请先核对装箱、装卸、点收或还箱进度。")
         stage = {
-            Stage.LOADED: "sealed",
+            Stage.LOADED: "origin" if u.advised_equipment else "sealed",
             Stage.DEPARTED: "aboard",
             Stage.ARRIVED: "landed",
             Stage.DELIVERED: "out" if r.service == "fcl" else "stripped",

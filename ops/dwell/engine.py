@@ -79,10 +79,12 @@ def conditions(u, r, party, day, regime):
         r.location == (c.origin if r.flow == "export" else c.destination), "收费地点与运输段不符。"
     )
     ensure(not r.carrier or r.carrier.casefold() == c.carrier.casefold(), "承运人不匹配。")
-    ensure(not r.equipment or r.equipment == u.booking.equipment, "设备类型不符。")
+    ensure(not r.equipment or r.equipment == u.equipment, "设备类型不符。")
     ensure(not r.party_id or r.party_id == party.pk, "往来单位不符。")
     ensure(
-        party.active and u.booking.service != "loose" and u.state not in ("open", "void"),
+        party.active
+        and u.booking.service != "loose"
+        and u.state not in ("advised", "open", "void"),
         "请选择已封装的有效集装箱和在用往来单位。",
     )
     ensure(
@@ -268,7 +270,7 @@ def calculate(a, until=None):
         "include_end": r.include_end,
         "free_days": r.free_days,
         "charge_basis": r.charge_days,
-        "equipment": a.unit.booking.equipment,
+        "equipment": a.unit.equipment,
         "free": r.free,
         "excluded": a.exclusions,
         "location": r.location,

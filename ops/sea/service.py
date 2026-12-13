@@ -71,7 +71,8 @@ def booking_data(r):
         "equipment": r.equipment,
         "quantity": r.slots,
         "service": r.service,
-        "capacity": [str(r.max_weight), str(r.max_volume)],
+        **({"master": c.mbl, "reference": r.carrier_ref} if r.partner_space else {}),
+        "capacity": None if r.partner_space else [str(r.max_weight), str(r.max_volume)],
         "shipper": r.shipper,
         "consignee": r.consignee,
         "total": total(rows).payload(),
@@ -101,6 +102,10 @@ def require_fit(r, variance=""):
         len(jobs) == r.consol.shipments.exclude(stage=Stage.CANCELLED).count(),
         "请核对本集运已关联的所有单票。",
     )
+    if r.partner_space:
+        ensure(r.partner.active and all(j.customer.active for j in jobs), "请核对代理及委托客户。")
+        ensure(all(j.booking == r.carrier_ref for j in jobs), "代理确认号与单票不符。")
+        return parts
     ensure(total(jobs).fits(r), "当前总量超过本批舱位。")
     ensure(not r.partner_id or r.partner.active, "代理或同行已停用。")
     for j in jobs:
@@ -267,7 +272,12 @@ def notice(req, r, change):
 
 
 def agreed(r):
-    return r.requests.filter(reply="accept").exclude(kind="cancel").first()
+    original = r.requests.filter(reply="accept").exclude(kind="cancel").first()
+    if not original and r.partner_space:
+        from .advice import original as advice
+
+        return advice(r)
+    return original
 
 
 def changed(r):

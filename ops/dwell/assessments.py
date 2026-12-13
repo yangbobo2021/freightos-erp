@@ -47,7 +47,7 @@ UNITS = Lookup(
     ("number", "code", "booking__number", "booking__carrier_ref", "booking__consol__mbl"),
     lambda u: f"{u.code} · {u.booking.number} · {u.booking.consol.mbl}",
     lambda q, req, o: (
-        q.exclude(state__in=["open", "void"])
+        q.exclude(state__in=["advised", "open", "void"])
         .exclude(booking__service="loose")
         .select_related("booking__consol")
     ),

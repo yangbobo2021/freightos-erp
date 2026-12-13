@@ -84,6 +84,11 @@ def basis(r, p):
         "voyage": c.voyage,
         "booking": r.carrier_ref,
         "equipment": r.equipment,
+        **(
+            {"unit_types": {x.unit.code: x.unit.equipment for x in loads}}
+            if r.partner_space
+            else {}
+        ),
         "total": total(jobs).payload(),
         "jobs": [
             dict(

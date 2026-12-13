@@ -41,7 +41,11 @@ from ..boards.freight import (
 from ..boards.freight import amount_text as fmt
 from ..models import Consol, Role, Stage
 from ..movement import CONTAINERS, WATER, Mode
-from . import bills  # noqa: F401
+from . import (
+    advice,
+    bills,  # noqa: F401
+    origin,
+)
 from .instructions import ShippingPapers, paper_table
 from .loads import HANDLERS as WAREHOUSE
 from .loads import open_unit
@@ -171,9 +175,11 @@ def terms(r):
             ("箱型与数量|Equipment", f"{r.slots} × {r.equipment}"),
             (
                 "舱位上限|Load limits",
-                f"{fmt(r.max_weight * r.slots)} kg · {fmt(r.max_volume * r.slots)} m³",
+                label("代理订妥 · 仅跟踪|Partner booking · tracking only")
+                if r.partner_space
+                else f"{fmt(r.max_weight * r.slots)} kg · {fmt(r.max_volume * r.slots)} m³",
             ),
-            ("货类|Class", label(CATEGORIES[r.category])),
+            ("货类|Class", label(CATEGORIES.get(r.category, "按单票|By shipment"))),
             ("主单发货人|Master shipper", r.shipper),
             ("主单收货人|Master consignee", r.consignee),
             ("截点|Cutoff", c.cutoff),
@@ -266,7 +272,7 @@ class SeaBookings(ShippingPapers):
         parts = current(r)
         jobs = [e.shipment for e in parts]
         used = total(jobs)
-        w, v = used.ratio(r)
+        w, v = (None, None) if r.partner_space else used.ratio(r)
         warnings = []
         if r.state == "confirmed" and changed(r):
             warnings.append(
@@ -275,7 +281,13 @@ class SeaBookings(ShippingPapers):
                     "warning",
                 )
             )
-        if not used.fits(r):
+        if r.partner_space and r.units.filter(state="advised").exists():
+            warnings.append(
+                note(
+                    "当前为代理预报，按上游实际凭证办理交接。|Manifest recorded. Verify handover using origin evidence."
+                )
+            )
+        if not r.partner_space and not used.fits(r):
             warnings.append(
                 note(
                     "实际总量超过现有预留。请先改订。|Actual load exceeds the reservation. Rebook first.",
@@ -297,6 +309,7 @@ class SeaBookings(ShippingPapers):
         main = terms(r)
         detail = page(
             main,
+            advice.panel(r),
             unit_table(r),
             paper_table(r),
             items,
@@ -324,8 +337,14 @@ class SeaBookings(ShippingPapers):
             notes=warnings,
             metrics=[
                 ("票数 / 件数|Jobs / pcs", f"{len(jobs)} / {used.pieces}"),
-                ("毛重 kg|Weight kg", f"{fmt(used.weight)} · {w:.1%}"),
-                ("体积 m³|Volume m³", f"{fmt(used.volume)} · {v:.1%}"),
+                (
+                    "毛重 kg|Weight kg",
+                    fmt(used.weight) if w is None else f"{fmt(used.weight)} · {w:.1%}",
+                ),
+                (
+                    "体积 m³|Volume m³",
+                    fmt(used.volume) if v is None else f"{fmt(used.volume)} · {v:.1%}",
+                ),
                 ("密度 kg/m³|Density kg/m³", used.density()),
             ],
             extra={
@@ -334,6 +353,7 @@ class SeaBookings(ShippingPapers):
                 "shipments": [e.shipment_id for e in parts],
                 "state": r.state,
                 "revision": r.revision,
+                "partner_space": r.partner_space,
                 "changed": changed(r) if r.state == "confirmed" else False,
             },
             prints=[
@@ -348,6 +368,35 @@ class SeaBookings(ShippingPapers):
             else [],
         )
         return detail
+
+    def downloads(self, r):
+        return advice.downloads(self, r) if r else {}
+
+    def download(self, r, key):
+        return advice.download(self, r, key)
+
+    @command(
+        "read-advice",
+        "核对海运预报|Review sea pre-alert",
+        advice.READ,
+        roles=OPERATIONS,
+        create=True,
+        preview=True,
+        style="ai",
+        help="来自起运代理的已确认订舱。按实际每箱每票件重体积核对，不登记本地配额。|For confirmed partner bookings. Check quantities per unit and shipment without allocating local space.",
+    )
+    def read_advice(self, r, d):
+        return advice.preview(self, d)
+
+    @command(
+        "import-advice",
+        "接收海运预报|Receive sea pre-alert",
+        advice.CONFIRM,
+        roles=OPERATIONS,
+        create=True,
+    )
+    def accept_advice(self, r, d):
+        return advice.ingest(self, d)
 
     @command(
         "new",
@@ -490,7 +539,7 @@ class SeaBookings(ShippingPapers):
         "cancel",
         "登记撤销申请|Request cancellation",
         REQUEST_INPUT,
-        when=lambda r: r.state == "confirmed",
+        when=lambda r: r.state == "confirmed" and not r.partner_space,
         style="danger",
     )
     def cancel(self, r, d):
@@ -512,6 +561,33 @@ class SeaBookings(ShippingPapers):
         resolve_action(self.req, path(r), DEVIATION, d["evidence"])
         revise(r, state="cancelled", response=d["evidence"])
 
+    def upstream_fields(self, r):
+        return origin.actual_fields(r)
+
+    @command(
+        "origin",
+        "核实上游装船|Verify origin loading",
+        "upstream_fields",
+        roles=OPERATIONS,
+        when=origin.awaiting,
+        style="primary",
+        help="请先核对单票订舱。用实际装船证明核对船名、航次、箱封和货量。第三国及过境还需原始交接依据。|Confirm the bookings first. Check vessel, voyage, seals and load against actual evidence. Transit and cross-trade also need the earlier handover.",
+    )
+    def upstream(self, r, d):
+        origin.onboard(self, r, d)
+
+    @command(
+        "withdraw-advice",
+        "撤销未作业预报|Withdraw unworked manifest",
+        [proof("上游更正及撤销依据|Correction or withdrawal authority")],
+        roles=LEADS,
+        when=origin.unstarted,
+        style="danger",
+        help="保留原始清单及单票。尚未装船时可解除关联，重新核对最新预报。|Keep the source and jobs. Detach the manifest before loading so a corrected one can be checked.",
+    )
+    def withdraw_manifest(self, r, d):
+        origin.withdraw(self, r, d["evidence"])
+
     def unit_fields(self, r):
         return unit_fields(r)
 
@@ -520,7 +596,7 @@ class SeaBookings(ShippingPapers):
         "接收箱或批次|Receive container or lot",
         "unit_fields",
         roles=WAREHOUSE,
-        when=lambda r: r.state == "confirmed",
+        when=lambda r: r.state == "confirmed" and not r.partner_space,
         style="primary",
         help="集装箱按实际编号及铭牌资料登记。整箱如已分配到单票，请输入同一箱号。|Use actual equipment details. For FCL, enter the container ID already assigned to the shipment if present.",
     )

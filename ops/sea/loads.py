@@ -22,6 +22,7 @@ from .service import changed
 
 HANDLERS = (*OPERATIONS, Role.WAREHOUSE, Role.DISPATCH)
 STATUS = {
+    "advised": "预报待核|Advised",
     "open": "待装|Open",
     "sealed": "已封装|Sealed",
     "gated": "已进场|Gate in",
@@ -34,6 +35,7 @@ STATUS = {
 }
 EVENTS = {
     **STATUS,
+    "origin": "上游交货|Origin handover",
     "pack": "装入|Packed",
     "unpack": "撤销装入|Unpacked in origin",
     "reopen": "启封|Reopened",

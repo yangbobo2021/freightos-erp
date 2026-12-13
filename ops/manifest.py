@@ -187,6 +187,8 @@ def proposed(board, route, raw, n, client, j, master, direct):
                 value = value.upper()
             attrs[field] = value
     if not j:
+        if raw.get("_inferred_quantity"):
+            attrs.setdefault("quantity", raw["_inferred_quantity"])
         demand(
             all(
                 attrs.get(k)

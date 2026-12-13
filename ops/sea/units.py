@@ -78,6 +78,15 @@ def unit_fields(r):
 
 
 def unit_table(r):
+    if r.partner_space:
+        return table(
+            "代理预报单元|Advised units",
+            ["箱号或批次|Unit", "箱型或批次类型|Equipment or lot", "封志|Seal", "状态|Status"],
+            [
+                [link(u, "sea-units", "code"), u.equipment, u.seal, state(u.state, STATUS)]
+                for u in r.units.order_by("pk")
+            ],
+        )
     return table(
         "实际装载单元|Physical units",
         ["箱号或批次|Unit", "封志|Seal", "自重 kg|Tare", "额定总重 kg|Max gross", "状态|Status"],
@@ -226,6 +235,14 @@ class Units(weighing.Weighing):
         cargo = load(u)
         m = mass(u)
         alerts = []
+        if u.state == "advised":
+            alerts.append(
+                note(
+                    "请在海运订舱凭代理或承运人回执核实上游装船。|Verify origin loading on the booking against actual evidence.",
+                    "info",
+                    f"/work/ocean-bookings/{u.booking_id}",
+                )
+            )
         if weighing.can_weigh(u) and (not m or m.status != "accepted"):
             alerts.append(
                 note(
@@ -238,25 +255,38 @@ class Units(weighing.Weighing):
             [
                 ("订舱|Booking", link(u.booking, "ocean-bookings")),
                 ("承运凭证|Carrier reference", u.booking.carrier_ref),
-                ("实际箱型|Equipment", u.booking.equipment),
+                ("实际箱型|Equipment", u.equipment),
                 (
                     "标签|Unit",
                     external(u.container, "containers", "code") if u.container_id else u.code,
                 ),
                 ("封志|Seal", u.seal),
-                ("自重 kg|Tare", fmt(u.tare)),
-                ("附加材料 kg|Other materials", fmt(u.extras)),
-                ("额定总重上限 kg|Max gross", fmt(u.gross_limit)),
-                ("装箱汇总 kg|Computed gross", fmt(expected(u))),
-                ("核实总重 kg|VGM", fmt(m.kg) if m else ""),
-                ("称量凭据状态|VGM status", state(m.status, weighing.STATES) if m else ""),
+                *(
+                    [
+                        (
+                            "来源|Source",
+                            label("代理清单 · 无本地装箱|Partner manifest · no local stuffing"),
+                        )
+                    ]
+                    if u.advised_equipment
+                    else [
+                        ("自重 kg|Tare", fmt(u.tare)),
+                        ("附加材料 kg|Other materials", fmt(u.extras)),
+                        ("额定总重上限 kg|Max gross", fmt(u.gross_limit)),
+                        ("装箱汇总 kg|Computed gross", fmt(expected(u))),
+                        ("核实总重 kg|VGM", fmt(m.kg) if m else ""),
+                        ("称量凭据状态|VGM status", state(m.status, weighing.STATES) if m else ""),
+                    ]
+                ),
                 ("接收依据|Receipt", u.receipt),
             ],
         )
         records = list(active(u))
         claims = {c.item_id: c for c in SeaClaim.objects.filter(item__unit=u)}
         manifest = table(
-            "实装与点收清单|Stuffing list and outturn",
+            "预报与点收清单|Manifest and outturn"
+            if u.advised_equipment
+            else "实装与点收清单|Stuffing list and outturn",
             [
                 "单票|Job",
                 "品名|Goods",
@@ -265,7 +295,7 @@ class Units(weighing.Weighing):
                 "包装件数|Packages",
                 "毛重 kg|Weight",
                 "体积 m³|Volume",
-                "实装时间|Packed",
+                "预报时间|Advised" if u.advised_equipment else "实装时间|Packed",
                 "凭据|Receipt",
                 "实收|Received",
                 "破损|Damaged",
@@ -324,7 +354,7 @@ class Units(weighing.Weighing):
             info,
             manifest,
             out if u.state == "open" else None,
-            mass_table(u) if u.booking.service != "loose" else None,
+            mass_table(u) if u.booking.service != "loose" and not u.advised_equipment else None,
             history,
             removed if removed["rows"] else None,
             notes=alerts,
@@ -332,14 +362,24 @@ class Units(weighing.Weighing):
                 ("件数|Packages", cargo.pieces),
                 ("货重 kg|Weight", fmt(cargo.weight)),
                 ("体积 m³|Cube", fmt(cargo.volume)),
-                ("剩余载重 kg|Free payload", fmt(max_payload(u) - cargo.weight - u.extras)),
+                ("来源|Source", u.booking.partner.name)
+                if u.advised_equipment
+                else ("剩余载重 kg|Free payload", fmt(max_payload(u) - cargo.weight - u.extras)),
             ],
             prints=[
                 dict(
-                    title=pair("装载清单|Loading list"),
+                    title=pair(
+                        "代理预报清单|Partner manifest"
+                        if u.advised_equipment
+                        else "装载清单|Loading list"
+                    ),
                     code=u.code,
                     sections=[info, manifest],
-                    footer=pair("仅供配载核对|Load reconciliation"),
+                    footer=pair(
+                        "仅供预报核对|Manifest reconciliation"
+                        if u.advised_equipment
+                        else "仅供配载核对|Load reconciliation"
+                    ),
                 )
             ]
             if records
