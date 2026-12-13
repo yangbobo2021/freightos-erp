@@ -62,6 +62,7 @@ import { Aging, Remittances, RemittanceView } from "./ledger"
 import "./workspace.css"
 
 import Studio from "./studio"
+const Accruals = lazy(() => import("./billing/accruals"))
 const Payables = lazy(() => import("./payables"))
 const Billing = lazy(() => import("./billing"))
 const Work = lazy(() => import("./work"))
@@ -221,7 +222,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
       (kind !== "audit" || auditors.includes(workspace.role)) &&
       (billing || !["rates", "quotes", "charges"].includes(kind)),
   )
-  const section = /^\/(aging|remittances|bills|payables)/.test(pathname)
+  const section = /^\/(aging|remittances|bills|payables|accruals)/.test(pathname)
     ? "charges"
     : pathname.split("/")[1]
   const current = groups.flatMap((g) => g[1]).find(([path]) => path === "/" + section)
@@ -558,6 +559,14 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                       />
                     )}
                     <Route path="/analytics" element={<Analytics />} />
+                    <Route
+                      path="/accruals"
+                      element={
+                        <Suspense fallback={<Load />}>
+                          <Accruals />
+                        </Suspense>
+                      }
+                    />
                     <Route path="/aging" element={<Aging />} />
                     <Route
                       path="/bills/:id?/:mode?"
@@ -585,19 +594,16 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </main>
-            {pathname !== "/" &&
-              !pathname.startsWith("/studio") &&
-              !pathname.startsWith("/bills") &&
-              !pathname.startsWith("/payables") && (
-                <button
-                  className="floating-ai"
-                  type="button"
-                  aria-label={t("打开助手", "Assistant")}
-                  onClick={() => ask()}
-                >
-                  <Sparkles size={19} />
-                </button>
-              )}
+            {pathname !== "/" && !pathname.startsWith("/studio") && section !== "charges" && (
+              <button
+                className="floating-ai"
+                type="button"
+                aria-label={t("打开助手", "Assistant")}
+                onClick={() => ask()}
+              >
+                <Sparkles size={19} />
+              </button>
+            )}
           </div>
           {search && <Finder close={() => setSearch(false)} />}
           {editor && (

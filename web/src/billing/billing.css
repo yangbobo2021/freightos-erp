@@ -555,3 +555,28 @@
     font-size: 11px;
   }
 }
+.cost-date,
+.cost-totals {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  white-space: nowrap;
+}
+.cost-date input {
+  width: auto;
+  max-width: 100%;
+}
+.cost-totals {
+  font-size: 13px;
+  padding: 12px 18px;
+  background: #f5f9f9;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.cost-totals b,
+.cost-totals strong {
+  color: var(--teal);
+  margin-right: 12px;
+}

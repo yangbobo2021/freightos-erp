@@ -391,6 +391,7 @@ F100,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_loca
 F101,ops/tests/test_agency.py::AgencyTests.test_multi_voyage_statement_exclusivity_and_transfer_reversal
 F102,ops/tests/test_accruals.py::CostRecognition.test_actual_supplier_cost_supersedes_accrual_only_for_billed_jobs
 F102,ops/tests/test_accruals.py::CostRecognition.test_followup_belongs_to_one_supplier_and_effective_day
+F102,"web/tests/accruals.spec.ts::recognize a service, prepare a supplier note and recover the month-end balance"
 F103,ops/tests/test_ledger.py::LedgerTests.test_due_bands_are_disjoint_and_use_the_open_amount
 F104,ops/tests/test_ledger.py::LedgerTests.test_batch_requires_same_scope_and_total
 F104,ops/tests/test_payables.py::SupplierBills.test_parse_match_cost_variance_and_record_after_independent_review

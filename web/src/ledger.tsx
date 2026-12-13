@@ -64,6 +64,7 @@ export function LedgerNav() {
       {(finance.includes(workspace.role) || workspace.role === "auditor") && (
         <NavLink to="/payables">{t("供应商对账", "Supplier matching")}</NavLink>
       )}
+      <NavLink to="/accruals">{t("成本预提", "Accruals")}</NavLink>
       <NavLink to="/aging">{t("账龄与对账", "Aging & statements")}</NavLink>
       <NavLink to="/remittances">{t("收付流水", "Remittances")}</NavLink>
     </nav>
