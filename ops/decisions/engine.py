@@ -24,7 +24,7 @@ from .clarify import questions
 from .intake import extract_intake, resolve_subject, source_digest
 from .scoring import rank, reliability
 
-ENGINE = "portfold/decision-3"
+ENGINE = "portfold/decision-5"
 
 
 def native(data):
@@ -261,7 +261,9 @@ def job_plan(request, inputs, item, priced):
         available["recommended"] = True
     risk = None
     if job.consol_id:
-        risk = reliability(request.workspace, info, {job.consol.carrier})[job.consol.carrier]
+        risk = reliability(request.workspace, info, {job.consol.carrier}, current=job.consol)[
+            job.consol.carrier
+        ]
     if not priced:
         info["totals"] = {}
     if job.owner and not job.owner.active:
@@ -328,7 +330,7 @@ def build(request, inputs, actor, priced=None):
             priced = request.member.role in SALES
         title, data = inquiry_plan(request, inputs, item, actor, priced)
     data.update(
-        day=timezone.localdate(), engine="portfold/decision-4" if kind == "quote" else ENGINE
+        day=timezone.localdate(), engine="portfold/decision-3" if kind == "bill" else ENGINE
     )
     data = native(data)
     signature = digest(

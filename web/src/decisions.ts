@@ -6,7 +6,9 @@ export type Performance = {
   n: number
   late: number
   risk: number | null
-  examples: { id: number; number: string; days: number }[]
+  runs?: number
+  weighted_late?: number
+  examples: { id: number; number: string; days: number; n?: number; late?: number }[]
 }
 export type Offer = {
   key: string

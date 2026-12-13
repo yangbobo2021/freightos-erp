@@ -49,6 +49,17 @@ test("Use customer evidence, opt out on revision and remove an exceptional case 
     )
     return add("briefs", { source: request.id, strategy })
   }
+  const unknown = await prepare("reliability")
+  await p.goto("/studio/" + unknown.id)
+  await expect(p.locator(".risk-basis")).toContainText("暂按时效、采购成本排序")
+  await expect(p.locator(".offer-option.picked")).toContainText("Northern Fast")
+  await expect(p.locator(".offer-option.picked")).toContainText("风险未知")
+  await p.locator(".performance summary").click()
+  await expect(p.locator(".performance")).toContainText("还缺 5 班")
+  await expect(p.locator(".performance")).not.toContainText("%")
+  await p.setViewportSize({ width: 390, height: 844 })
+  await fit(p)
+  await p.setViewportSize({ width: 1280, height: 960 })
   const refs = []
   for (const transaction of [1, 2]) {
     const x = await prepare("cost")

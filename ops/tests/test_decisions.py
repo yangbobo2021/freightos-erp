@@ -226,6 +226,109 @@ class DecisionsTests(BusinessCase):
         isolated = self.plan(customer=other["id"])
         self.assertIsNone(isolated["brief"]["objective"]["history"])
 
+    def observed_service(self, age, deltas, flight="AL 503", plane="A330", carrier="Alto"):
+        eta = self.day - timedelta(days=age)
+        service = self.create(
+            "consols",
+            dict(
+                self.lane,
+                etd=str(eta - timedelta(days=3)),
+                eta=str(eta),
+                vessel=plane,
+                voyage=flight,
+                carrier=carrier,
+            ),
+        )
+        actor = Membership.objects.get(workspace=self.workspace, user=self.owner)
+        jobs = []
+        for gap in deltas:
+            job = self.create(
+                "shipments",
+                dict(self.fields, customer=self.client_org["id"], quantity=1, consol=service["id"]),
+            )
+            Milestone.objects.create(
+                workspace=self.workspace,
+                shipment_id=job["id"],
+                actor=actor,
+                stage="arrived",
+                occurred_on=eta + timedelta(days=gap),
+                evidence="arrival",
+            )
+            jobs.append(job["id"])
+        return jobs
+
+    def test_service_risk_does_not_treat_houses_as_independent_flights(self):
+        jobs = self.observed_service(3, [0, 0, 0, 0, 0])
+        self.observed_service(3, [1], "al503", "B777")
+        self.observed_service(376, [1])
+        refused = self.observed_service(9, [0])
+        Shipment.objects.filter(pk=refused[0]).update(stage="cancelled")
+        Milestone.objects.create(
+            workspace=self.workspace,
+            shipment_id=jobs[0],
+            actor=Membership.objects.get(workspace=self.workspace, user=self.owner),
+            stage="arrived",
+            occurred_on=self.day,
+            evidence="duplicate report",
+        )
+        old = self.plan(strategy="reliability")
+        history = old["brief"]["offers"][0]["performance"]
+        self.assertIsNone(history["risk"])
+        self.assertEqual((history["n"], history["late"], history["runs"]), (6, 1, 1))
+        self.assertEqual(len(history["examples"]), 1)
+        self.assertEqual(history["examples"][0]["days"], 1)
+        for i in range(4):
+            self.observed_service(6 + i, [i % 2])
+        row = self.plan(strategy="reliability")["brief"]["offers"][0]["performance"]
+        self.assertEqual((row["n"], row["late"], row["runs"]), (10, 3, 5))
+        self.assertAlmostEqual(row["weighted_late"], 2 + 1 / 6, places=5)
+        self.assertEqual(row["risk"], 45.2)
+        self.assertEqual(len(row["examples"]), 4)
+        local = self.plan(shipment=jobs[2])["brief"]["performance"]
+        self.assertIsNone(local["risk"])
+        self.assertEqual((local["runs"], local["n"], local["late"]), (4, 4, 2))
+        self.execute(old, 409)
+        self.assertFalse(Quote.objects.exists())
+
+    def test_service_risk_separates_air_flights_and_water_vessels(self):
+        for flight in range(5):
+            self.observed_service(3, [1, 1], "AL" + str(flight))
+        for flight in range(5):
+            self.observed_service(7, [0], "BR" + str(flight), carrier="Breeze")
+        row = self.plan(strategy="reliability")
+        self.assertEqual([o["performance"]["risk"] for o in row["brief"]["offers"]], [14.3, 85.7])
+        self.assertEqual(row["brief"]["offers"][0]["carrier"], "Breeze")
+        due = self.plan(strategy="reliability", deadline=str(self.day + timedelta(days=3)))
+        fast, slow = due["brief"]["offers"]
+        self.assertEqual(fast["carrier"], "Alto")
+        self.assertFalse(slow["eligible"])
+        self.assertTrue(fast["recommended"])
+        self.lane = dict(self.lane, mode="ocean", origin="CNSHA", destination="DEHAM")
+        self.fields = dict(self.fields, **self.lane, equipment="LCL")
+        self.observed_service(5, [0, 1], "001N", "Example Bay")
+        self.observed_service(5, [0], "001N", "Example Crest")
+        from ops.decisions.scoring import reliability
+
+        sea = reliability(self.workspace, self.lane, ["Alto"])["Alto"]
+        self.assertEqual((sea["n"], sea["late"], sea["runs"]), (3, 1, 2))
+        self.assertIsNone(sea["risk"])
+
+    def test_service_risk_uses_one_initial_arrival_within_the_365_day_window(self):
+        inside = self.observed_service(364, [0])
+        old = self.observed_service(365, [0])
+        self.observed_service(0, [1])
+        Milestone.objects.create(
+            workspace=self.workspace,
+            shipment_id=old[0],
+            actor=Membership.objects.get(workspace=self.workspace, user=self.owner),
+            stage="arrived",
+            occurred_on=self.day,
+            evidence="duplicate report",
+        )
+        before = self.plan(strategy="reliability")["brief"]["offers"][0]["performance"]
+        self.assertEqual((before["runs"], before["n"]), (1, 1))
+        self.assertEqual(before["examples"][0]["id"], inside[0])
+
     def test_shipment_history_and_duplicate_assignment(self):
         member = Membership.objects.get(workspace=self.workspace, user=self.owner)
         for i in range(5):

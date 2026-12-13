@@ -1251,6 +1251,7 @@ N004,"web/tests/learning.spec.ts::Use customer evidence, opt out on revision and
 N005,ops/tests/test_correspondence.py::Correspondence.test_missing_volume_customer_question_reply_and_deadline_rerank
 N005,ops/tests/test_decisions.py::DecisionsTests.test_compare_weight_breaks_persist_chosen_and_hold_billing_basis
 N005,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
+N005,ops/tests/test_decisions.py::DecisionsTests.test_service_risk_separates_air_flights_and_water_vessels
 N005,ops/tests/test_insights.py::InsightsTests.test_select_by_price_and_time_across_currencies
 N005,ops/tests/test_offers.py::CustomerQuotes.test_question_reply_rate_comparison_repricing_and_actual_arrival_trace
 N005,"web/tests/00-export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
@@ -1285,6 +1286,7 @@ N008,ops/tests/test_billplans.py::BillDecisions.test_supplier_reservations_dispu
 N008,ops/tests/test_correspondence.py::Correspondence.test_amendment_invalidates_previous_offers_and_transfers_current_files
 N008,ops/tests/test_correspondence.py::Correspondence.test_source_reply_stales_plans_and_requires_review_without_value_conflict
 N008,ops/tests/test_correspondence.py::Correspondence.test_updated_sources_continue_from_the_signed_task_without_replaying_manual_overrides
+N008,ops/tests/test_decisions.py::DecisionsTests.test_service_risk_does_not_treat_houses_as_independent_flights
 N008,ops/tests/test_decisions.py::DecisionsTests.test_stale_proposal_replan_and_human_override
 N008,ops/tests/test_impact.py::BrokerImpact.test_invalidated_clearance_points_to_the_source_and_affected_document
 N008,ops/tests/test_impact.py::FollowCommercial.test_price_delta_review_lock_replay_and_no_automatic_business_action
@@ -1331,7 +1333,11 @@ N010,ops/tests/test_recall.py::RecallTests.test_learn_only_from_independent_matc
 N010,ops/tests/test_road_batch.py::BatchTests.test_row_errors_overrides_and_confirmed_customer_template
 N010,ops/tests/test_road_intake.py::IntakeTests.test_reviewed_alias_customer_direction_and_withdrawal
 N010,"web/tests/learning.spec.ts::Use customer evidence, opt out on revision and remove an exceptional case from subsequent ranking"
+N011,ops/tests/test_decisions.py::DecisionsTests.test_service_risk_does_not_treat_houses_as_independent_flights
+N011,ops/tests/test_decisions.py::DecisionsTests.test_service_risk_separates_air_flights_and_water_vessels
+N011,ops/tests/test_decisions.py::DecisionsTests.test_service_risk_uses_one_initial_arrival_within_the_365_day_window
 N011,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
+N011,"web/tests/learning.spec.ts::Use customer evidence, opt out on revision and remove an exceptional case from subsequent ranking"
 N012,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
 N012,ops/tests/test_catalog.py::MetricChoice.test_choose_by_role_and_check_explicit_scope_before_running
 N012,ops/tests/test_catalog.py::MetricChoice.test_currency_clarification_survives_metric_and_date_changes

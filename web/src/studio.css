@@ -490,6 +490,7 @@
   margin: 7px 0;
 }
 .performance .actions {
+  flex-wrap: wrap;
   margin-top: 7px;
 }
 .plan-action-list > button {

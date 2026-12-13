@@ -50,34 +50,94 @@ function fieldValue(key: string, value: string, t: T) {
   return key === "stage" && states[value] ? t(...states[value]) : describe(t, key, value)
 }
 
-function Confidence({ value }: { value: Performance }) {
+function Confidence({ value, job = false }: { value: Performance; job?: boolean }) {
   const { t } = useLang()
+  const { runs, risk, late, n, weighted_late: weighted } = value
   return (
     <details className="performance">
       <summary>
-        {value.risk === null
+        {risk === null
           ? t("历史样本不足", "Limited history")
-          : t("预计延误风险 ", "Late risk ") + value.risk + "%"}{" "}
-        · n={value.n}
+          : t("预计晚到风险 ", "Est. late risk ") + risk + "%"}
+        {" · "}
+        {runs === undefined
+          ? t(`旧版 · ${n} 票`, `Legacy · ${n} jobs`)
+          : t(`${runs} 班 · ${n} 票`, `${runs} services · ${n} jobs`)}
       </summary>
-      <p>
-        {t(
-          "过去 365 天同运输方式、线路及承运人，按实际到达日对比最后一次计划到达日。至少 5 票时使用贝叶斯平滑估计。",
-          "Same carrier, mode and route over 365 days. Actual arrival vs last ETA. Estimate shown from five samples using Bayesian smoothing.",
-        )}
-      </p>
-      <span>
-        {value.late}/{value.n} {t("晚到", "late")} · ( {value.late} + 1 ) / ( {value.n} + 2 )
-      </span>
+      {runs === undefined ? (
+        <p>
+          {t(
+            "旧版按到达记录估计，未合并同班分单。",
+            "Earlier estimates used individual arrivals without grouping services.",
+          )}{" "}
+          {late}/{n} {t("晚到", "late")}
+        </p>
+      ) : (
+        <>
+          <p>
+            {t(
+              "近 365 天，同运输方式、线路及承运人。按首次实际到达对比最新有效预计到达日。",
+              "Same mode, route and carrier over 365 days. First actual arrival against the latest confirmed ETA.",
+            )}
+            {job && t("已排除本票所在班次。", " Excludes this job’s service.")}{" "}
+            {t(`共 ${n} 票，晚到 ${late} 票。`, `${late} of ${n} jobs late.`)}
+          </p>
+          <p>
+            {t(
+              "按计划出发日和班次合并，同一班次的分单一起计算晚到比例。各班次等权。",
+              "Grouped by scheduled departure day and service. Each service contributes its share of late jobs with equal weight.",
+            )}{" "}
+            {risk === null
+              ? t(`至少要有 5 班，还缺 ${5 - runs} 班。`, `Minimum 5 services. Need ${5 - runs} more.`)
+              : t(
+                  `晚到比例之和经平滑后估计为 (${weighted} + 1) ÷ (${runs} + 2)。`,
+                  `Smoothed estimate using the sum of late shares (${weighted} + 1) ÷ (${runs} + 2).`,
+                )}
+          </p>
+          {!!value.examples.length && (
+            <span>
+              {t(
+                "近期各班到达偏差最大的一票，括号内为晚到票数 / 总票数。",
+                "Latest services, largest arrival delay per service (late / total).",
+              )}
+            </span>
+          )}
+        </>
+      )}
       <div className="actions">
         {value.examples.map((x) => (
           <Link className="link" key={x.id} to={"/shipments/" + x.id}>
             {x.number} · {x.days > 0 ? "+" : ""}
-            {x.days}d
+            {x.days}d{x.n !== undefined && ` (${x.late}/${x.n})`}
           </Link>
         ))}
       </div>
     </details>
+  )
+}
+function ReliabilityBasis({ offers }: { offers: Offer[] }) {
+  const { t } = useLang()
+  const eligible = offers.filter((o) => o.eligible)
+  if (!eligible.length) return null
+  const known = eligible.filter((o) => o.performance.risk !== null).length
+  return (
+    <p className="hint risk-basis">
+      {known === 0 ? (
+        t(
+          "可选方案都缺少历史样本，暂按时效、采购成本排序。无法判断哪家更准时。",
+          "No comparable risk estimates. Sorted by transit time, then cost. Punctuality is unknown.",
+        )
+      ) : (
+        <>
+          {t(
+            `${eligible.length} 项可选方案中 ${known} 项有风险估计。先按晚到风险由低到高排序，同等风险再比时效和采购成本。`,
+            `Risk estimates for ${known} of ${eligible.length} eligible options. Lowest estimated late risk first, then transit time and cost.`,
+          )}
+          {known < eligible.length &&
+            t("样本不足的方案单列在后，风险未知。", " Options with unknown risk follow.")}
+        </>
+      )}
+    </p>
   )
 }
 function ProposalEvidence({ row }: { row: Brief }) {
@@ -390,6 +450,9 @@ function Offers({
                   ? t("运费及约定服务", "Freight and required services")
                   : t("基础运费", "Base freight")}
               </h3>
+              {objective.strategy === "reliability" && (
+                <ReliabilityBasis offers={options.filter((o) => o.currency === code)} />
+              )}
               {options
                 .filter((opt) => opt.currency === code)
                 .map((opt) => {
@@ -411,6 +474,14 @@ function Offers({
                           <strong>{opt.carrier}</strong>
                           <small>
                             {opt.days} {t("天", "days")} · {opt.arrival}
+                            {objective.strategy === "reliability" && (
+                              <>
+                                <br />
+                                {opt.performance.risk === null
+                                  ? t("风险未知", "Unknown risk")
+                                  : t("晚到风险 ", "Late risk ") + opt.performance.risk + "%"}
+                              </>
+                            )}
                             {opt.contract && (
                               <>
                                 <br />
@@ -572,7 +643,7 @@ function JobActions({
         }
       >
         <div className="prose">{data.summary}</div>
-        {data.performance && <Confidence value={data.performance} />}
+        {data.performance && <Confidence value={data.performance} job />}
       </Card>
       <Card
         title={

@@ -8,6 +8,7 @@ from collections import Counter
 from datetime import timedelta
 from decimal import Decimal
 
+from django.db.models import OuterRef, Subquery
 from django.utils import timezone
 
 from ..air.timetable import plan_day
@@ -147,15 +148,32 @@ def identify(text, strategy, customer, fields, *, actor, subject, use_history, l
     }
 
 
-def reliability(workspace, fields, carriers):
-    """Beta(1,1) posterior mean by carrier and lane. Compare with the last recorded ETA."""
+def departure(mode, etd, vessel, voyage):
+    """One scheduled service may carry multiple masters and many houses."""
+
+    def normalized(value):
+        return "".join(unicodedata.normalize("NFKC", value).casefold().split())
+
+    return (etd, normalized(voyage), "" if mode == "air" else normalized(vessel))
+
+
+def reliability(workspace, fields, carriers, *, current=None):
+    """Equal weight per scheduled service, not per event, house or master."""
     today = timezone.localdate()
+    mode = fields["mode"]
+    skip = departure(mode, current.etd, current.vessel, current.voyage) if current else None
+    # Match the service report's first actual arrival per job, including the date
+    # boundary. A later duplicate may not bring an old arrival back into scope.
+    first = Milestone.objects.filter(
+        workspace=workspace, stage=Stage.ARRIVED, shipment_id=OuterRef("shipment_id")
+    ).order_by("occurred_on", "pk")
     reports = (
         Milestone.objects.filter(
             workspace=workspace,
+            pk=Subquery(first.values("pk")[:1]),
             stage=Stage.ARRIVED,
-            occurred_on__range=(today - timedelta(days=365), today),
-            shipment__mode=fields["mode"],
+            occurred_on__range=(today - timedelta(days=364), today),
+            shipment__mode=mode,
             shipment__origin=fields["origin"],
             shipment__destination=fields["destination"],
             shipment__consol__carrier__in=carriers,
@@ -167,25 +185,46 @@ def reliability(workspace, fields, carriers):
             "shipment_id",
             "shipment__number",
             "shipment__consol__carrier",
+            "shipment__consol__etd",
+            "shipment__consol__vessel",
+            "shipment__consol__voyage",
             "effective_eta",
             "occurred_on",
         )
     )
-    samples = {name: {"n": 0, "late": 0, "examples": [], "risk": None} for name in carriers}
+    trips = {name: {} for name in carriers}
     for r in reports.iterator():
         if r["effective_eta"] is None:
             continue
-        result = samples[r["shipment__consol__carrier"]]
-        result["n"] += 1
+        key = departure(
+            mode,
+            r["shipment__consol__etd"],
+            r["shipment__consol__vessel"],
+            r["shipment__consol__voyage"],
+        )
+        if key == skip:
+            continue
+        grouped = trips[r["shipment__consol__carrier"]]
+        trip = grouped.setdefault(key, {"n": 0, "late": 0})
         gap = (r["occurred_on"] - r["effective_eta"]).days
-        result["late"] += int(gap > 0)
-        if len(result["examples"]) < 4:
-            result["examples"].append(
-                {"id": r["shipment_id"], "number": r["shipment__number"], "days": gap}
-            )
-    for result in samples.values():
-        if result["n"] >= 5:
-            result["risk"] = round(100 * (result["late"] + 1) / (result["n"] + 2), 1)
+        trip["n"] += 1
+        trip["late"] += int(gap > 0)
+        # Link to the largest delay in each recent service, keeping the counts visible.
+        if "days" not in trip or gap > trip["days"]:
+            trip.update(id=r["shipment_id"], number=r["shipment__number"], days=gap)
+    samples = {}
+    for name, grouped in trips.items():
+        groups = list(grouped.values())
+        runs = len(groups)
+        weighted = sum(Decimal(g["late"]) / g["n"] for g in groups)
+        samples[name] = dict(
+            n=sum(g["n"] for g in groups),
+            late=sum(g["late"] for g in groups),
+            runs=runs,
+            weighted_late=float(round(weighted, 6)),
+            risk=float(round(100 * (weighted + 1) / (runs + 2), 1)) if runs >= 5 else None,
+            examples=groups[:4],
+        )
     return samples
 
 
