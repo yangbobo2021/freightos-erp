@@ -4,6 +4,7 @@ import { lazy, Suspense, useState } from "react"
 import { FlightPlan, airNext } from "./air/plan"
 import { SeaProgress, seaNext } from "./sea/plan"
 import { Closeout } from "./closeout"
+import { Readiness } from "./readiness"
 import { Commitment } from "./sales/journey"
 import { RelatedWork } from "./work/related"
 import { Prepare } from "./studio"
@@ -320,7 +321,14 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
       (role === "customs" && ["cleared", "released"].includes(next)) ||
       (role === "dispatch" && ["loaded", "departed", "arrived", "delivered"].includes(next)))
   const link = { shipment: job.id }
-  const advance = (stage: string) =>
+  const checks = params.get("checks") === "1" && open && next !== "closed"
+  function toggleChecks() {
+    const updated = new URLSearchParams(params)
+    if (checks) updated.delete("checks")
+    else updated.set("checks", "1")
+    setParams(updated, { replace: true })
+  }
+  const advance = (stage: string, occurred = day()) =>
     run({
       title: options[stage][0],
       path: "shipments/" + job.id + "/advance",
@@ -328,7 +336,7 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
       values: { stage },
       danger: stage === "cancelled",
       inputs: [
-        { key: "occurred_on", type: "date", initial: day(), max: day() },
+        { key: "occurred_on", type: "date", initial: occurred, max: day() },
         { key: "evidence", type: "area" },
       ],
       body: <Flag danger={stage === "cancelled"}>{options[stage][1]}</Flag>,
@@ -429,6 +437,16 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
                   <FileCheck2 size={16} />
                   {options[next][1]}
                 </span>
+                {next !== "closed" && (
+                  <button
+                    className="plain link"
+                    type="button"
+                    aria-expanded={checks}
+                    onClick={toggleChecks}
+                  >
+                    {checks ? t("收起核对", "Hide checks") : t("核对下一节点", "Check next milestone")}
+                  </button>
+                )}
                 {job.discrepancies.length > 0 && (
                   <button className="plain negative" onClick={() => change("documents")}>
                     {t("单证差异", "Discrepancies")} · {job.discrepancies.length}
@@ -437,6 +455,16 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
                 )}
               </div>
             )
+          )}
+          {checks && (
+            <Readiness
+              key={job.id + ":" + next}
+              job={job}
+              next={next}
+              title={options[next][0]}
+              record={(on) => advance(next, on)}
+              pending={pendingWork}
+            />
           )}
         </section>
         {job.commitment && <Commitment info={job.commitment} job />}

@@ -106,6 +106,15 @@ class TaskSerializer(RecordSerializer):
         if job:
             ensure_open(job)
         key = self.initial_data.get("followup")
+        checkpoint = self.initial_data.get("checkpoint")
+        if checkpoint is not None:
+            from .readiness import verify_assignment
+
+            if not job or self.instance or key is not None:
+                raise ValidationError("请从单票重新核对节点后交办。")
+            attrs["source"] = verify_assignment(
+                self.context["request"], job, checkpoint, attrs.get("owner")
+            )
         if key is not None:
             if not job or self.instance:
                 raise ValidationError("建议仅用于建立单票任务。")
@@ -154,7 +163,7 @@ class Tasks(EditRecords):
                 self.request,
                 task,
                 "suggestion",
-                evidence=self.request.data["followup"],
+                evidence=self.request.data.get("checkpoint") or self.request.data.get("followup"),
                 source=task.source,
                 shipment=task.shipment.number,
             )

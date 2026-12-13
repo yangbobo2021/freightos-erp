@@ -1,11 +1,15 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Read-only, per-date checks on the very next transport event."""
 
+import hashlib
+import json
+from datetime import date
+
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from . import closeout, product
-from .access import LEADS, OPERATIONS, require
+from .access import LEADS, OPERATIONS, STAFF, Conflict, require
 from .boards.base import BOARDS, INTERNAL
 from .localization import english, error_fields
 from .models import Stage
@@ -100,4 +104,63 @@ def inspect(request, job, day=None):
         verify_day(job, day, target)
     except ValidationError as error:
         result["issues"].append(issue(request, job, "day", error))
+    if request.member.role in STAFF and result["issues"]:
+        attach_tasks(request, job, day, result["issues"])
     return dict(result, state="active", ready=not result["issues"])
+
+
+# Share a source with existing job suggestions for the same action.
+MATCH = {"booking": "booking", "equipment": "equipment", "commodity": "cargo", "waybill": "bills"}
+
+
+def task_source(key):
+    return "issue-" + MATCH.get(key, "step-" + key)
+
+
+def attach_tasks(request, job, day, issues):
+    pending, previous = {}, {}
+    for task in job.tasks.all():
+        if not task.source.startswith("issue-"):
+            continue
+        if not task.completed_at:
+            pending[task.source] = task.pk
+        previous[task.source] = max(task.pk, previous.get(task.source, 0))
+    for row in issues:
+        if row["key"] in ("day", "operator"):
+            continue
+        source = task_source(row["key"])
+        row["task"] = pending.get(source)
+        if row["task"]:
+            continue
+        evidence = [
+            request.workspace.pk,
+            request.member.pk,
+            request.member.role,
+            job.pk,
+            job.version,
+            job.stage,
+            str(day),
+            str(timezone.localdate()),
+            previous.get(source),
+            row["key"],
+            row["reason"],
+            row["to"],
+        ]
+        digest = hashlib.sha256(json.dumps(evidence, ensure_ascii=False).encode()).hexdigest()
+        row["checkpoint"] = day.isoformat() + "." + digest
+
+
+def verify_assignment(request, job, marker, owner):
+    if not isinstance(marker, str) or len(marker) != 75 or marker[10] != ".":
+        raise ValidationError("请从单票重新核对节点后交办。")
+    try:
+        day = date.fromisoformat(marker[:10])
+    except ValueError as error:
+        raise ValidationError("请从单票重新核对节点后交办。") from error
+    if not owner or owner.role not in STAFF or not owner.active or not owner.user.is_active:
+        raise ValidationError("请选择可以办理跟进的在岗员工。")
+    latest = inspect(request, job, day)
+    for row in latest["issues"]:
+        if row.get("checkpoint") == marker:
+            return task_source(row["key"])
+    raise Conflict("节点依据已变化或已有跟进任务，请重新核对。")

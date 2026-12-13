@@ -1,0 +1,118 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.event-check {
+  padding: 15px 21px 17px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.event-check :is(header, label, .link, .event-result, footer) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.event-check :is(header, footer, .event-result) {
+  flex-wrap: wrap;
+  gap: 9px 16px;
+}
+.event-check header > b {
+  font-size: 14px;
+  margin-right: auto;
+}
+.event-check :is(header label, p, footer, .event-result span) {
+  color: var(--muted);
+}
+.event-check header label {
+  flex-direction: row;
+}
+.event-check header input {
+  min-height: 33px;
+  padding: 5px 8px;
+  width: 155px;
+  font-size: 13px;
+}
+.event-check .status-box {
+  min-height: 46px;
+  padding: 12px 0 0;
+}
+.event-result {
+  color: #945111;
+  margin-top: 12px;
+}
+.event-result.clear {
+  color: var(--dark);
+}
+.event-result svg {
+  margin-right: -9px;
+}
+.event-check ul {
+  margin: 9px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.event-check li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  background: var(--canvas);
+  border-radius: 8px;
+  padding: 10px 14px;
+  overflow-wrap: anywhere;
+}
+.event-check li > div:first-child {
+  flex: 1 1 360px;
+  min-width: 0;
+}
+.event-check li p {
+  display: inline;
+  margin-left: 14px;
+}
+.event-check .link {
+  min-height: 30px;
+  gap: 5px;
+}
+.event-check li .actions {
+  gap: 16px;
+}
+.event-check li .actions:empty {
+  display: none;
+}
+.event-check footer {
+  font-size: 12px;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+@media (max-width: 620px) {
+  .event-check {
+    padding: 12px 14px 14px;
+  }
+  .event-check header > b {
+    width: 100%;
+  }
+  .event-check :is(header, label) {
+    gap: 6px;
+  }
+  .event-check header {
+    justify-content: space-between;
+  }
+  .event-check header label {
+    flex-wrap: wrap;
+  }
+  .event-check header input {
+    width: 140px;
+  }
+  .event-check li p {
+    display: block;
+    margin: 3px 0 0;
+  }
+  .event-check .actions {
+    flex-wrap: wrap;
+  }
+  .event-result span {
+    width: 100%;
+    font-size: 12px;
+  }
+}

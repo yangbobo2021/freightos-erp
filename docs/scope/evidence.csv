@@ -291,7 +291,9 @@ F041,ops/tests/test_agenda.py::Evidence.test_source_mismatch_becomes_one_owned_f
 F041,ops/tests/test_collection.py::Collections.test_promise_payment_window_excludes_earlier_later_and_reversed_cash
 F041,ops/tests/test_decisions.py::DecisionsTests.test_stale_proposal_replan_and_human_override
 F041,ops/tests/test_insights.py::InsightsTests.test_actionable_suggestions_have_live_evidence_and_no_implicit_writes
+F041,ops/tests/test_readiness.py::Inspect.test_assign_current_issue_once_and_do_not_advance_or_clear_by_completing_a_task
 F041,ops/tests/test_sea_units.py::ContainerTests.test_cross_house_outturn_shortage_and_damage_workflow
+F041,"web/tests/readiness.spec.ts::Ask about an air import, assign a live blocker and carry the checked date to recording"
 F041,web/tests/supply.spec.ts::compare a supply counteroffer and re-open negotiations from the suggested week
 F042,ops/tests/test_correspondence.py::Correspondence.test_local_scan_attribution_ownership_and_closed_source
 F042,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
@@ -1019,6 +1021,7 @@ G017,ops/tests/test_impact.py::BrokerImpact.test_invalidated_clearance_points_to
 G017,ops/tests/test_impact.py::CarrierImpact.test_carrier_delay_has_one_managed_owner_and_blocks_stale_confirmation
 G017,ops/tests/test_impact.py::NoticeImpact.test_notice_acknowledgements_are_hidden_from_pricing
 G017,ops/tests/test_readiness.py::Inspect.test_answer_next_milestone_reuses_inspection_after_changing_source
+G017,ops/tests/test_readiness.py::Inspect.test_assign_current_issue_once_and_do_not_advance_or_clear_by_completing_a_task
 G017,ops/tests/test_sailingchange.py::FilingChanges.test_completed_advance_filing_returns_for_authorized_review_without_altering_it
 G017,ops/tests/test_sailingchange.py::SwitchTests.test_draft_bill_and_booking_must_follow_changed_vessel_without_overwriting_original
 G017,"web/tests/impact.spec.ts::Inspect a revised sailing, trace the customer notice and retain the original estimates"
@@ -1283,6 +1286,7 @@ N012,web/tests/questions.spec.ts::English reader can inspect a scoped result and
 N012,web/tests/questions.spec.ts::English tracking keeps typed identifiers local and resets before analytics
 N012,web/tests/questions.spec.ts::Question to report keeps corrected filters and the exact live source rows
 N012,"web/tests/questions.spec.ts::Track freight by client reference, choose the right house, check release and open the source"
+N012,"web/tests/readiness.spec.ts::Ask about an air import, assign a live blocker and carry the checked date to recording"
 N013,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
 N013,ops/tests/test_questions.py::Reporting.test_model_can_name_only_authorized_metrics_without_business_record_context
 N014,ops/tests/test_concurrency.py::ConcurrentOperations.test_two_different_tasks_compete_for_last_team_seat

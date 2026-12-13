@@ -3,7 +3,7 @@ from datetime import timedelta
 
 from django.utils import timezone
 
-from ops.models import Audit, Milestone, Role, Task
+from ops.models import Audit, Membership, Milestone, Role, Task
 
 from .base import BusinessCase
 from .test_questions import Ask
@@ -157,3 +157,78 @@ class Inspect(Ask, BusinessCase):
         self.assertFalse(Task.objects.exists())
         self.use(self.owner, self.remote)
         self.ask(number + " 为什么不能推进？", status=404)
+
+    def test_assign_current_issue_once_and_do_not_advance_or_clear_by_completing_a_task(self):
+        agent = self.member(Role.OPS)
+        viewer = self.member(Role.VIEWER)
+        self.use(viewer, self.workspace)
+        self.assertNotIn("checkpoint", str(self.inspect()))
+        self.use(self.owner, self.workspace)
+        current = self.inspect()["issues"][0]
+        job = self.call("get", self.path)
+        booking = next(x for x in job["followups"] if x["code"] == "booking")
+        body = dict(
+            shipment=self.job["id"],
+            owner=Membership.objects.get(user=agent).pk,
+            title="Check import pre-alert",
+            checkpoint=current["checkpoint"],
+            due_on=self.on(),
+        )
+        for owner in (
+            None,
+            Membership.objects.get(user=viewer).pk,
+            Membership.objects.get(workspace=self.remote).pk,
+        ):
+            self.call("post", "tasks", dict(body, owner=owner), 400)
+        self.call("post", "tasks", dict(body, followup=booking["key"]), 400)
+        self.use(agent, self.workspace)
+        self.call("post", "tasks", body, 409)
+        self.use(self.owner, self.workspace)
+        outcome = self.create("tasks", body)
+        self.assertEqual(outcome["source"], "issue-booking")
+        self.call("post", "tasks", body, 409)
+        self.call("post", "tasks", dict(body, checkpoint=None, followup=booking["key"]), 409)
+        self.assertEqual(Task.objects.count(), 1)
+        self.use(agent, self.workspace)
+        assigned = self.inspect()["issues"][0]
+        self.assertEqual(assigned["task"], outcome["id"])
+        self.assertNotIn("checkpoint", assigned)
+        self.call(
+            "post",
+            f"tasks/{outcome['id']}/complete",
+            dict(resolution="Contacted agent"),
+            version=outcome["version"],
+        )
+        self.assertFalse(self.inspect()["ready"])
+        self.use(self.owner, self.workspace)
+        self.call("post", "tasks", body, 409)
+        self.assertNotEqual(body["checkpoint"], self.inspect()["issues"][0]["checkpoint"])
+        self.assertFalse(Milestone.objects.exists())
+        self.assertTrue(
+            Audit.objects.filter(action="suggestion", changes__evidence=body["checkpoint"]).exists()
+        )
+
+    def test_revalidate_after_another_member_corrects_the_booking_or_changes_the_master(self):
+        colleague = Membership.objects.get(user=self.member(Role.SERVICE))
+
+        def assign(key):
+            return self.call(
+                "post",
+                "tasks",
+                dict(
+                    title="Review",
+                    due_on=self.on(),
+                    owner=colleague.pk,
+                    shipment=self.job["id"],
+                    checkpoint=key,
+                ),
+                409,
+            )
+
+        booking = self.inspect()["issues"][0]["checkpoint"]
+        self.booked(goods="Glass", packages=5, weight="12", direct=True)
+        assign(booking)
+        master = self.inspect()["issues"][0]["checkpoint"]
+        self.call("patch", f"consols/{self.master['id']}", dict(mbl="M123"), version=1)
+        assign(master)
+        self.assertFalse(Task.objects.exists())

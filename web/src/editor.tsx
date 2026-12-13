@@ -3,7 +3,7 @@ import { useState, useEffect, useRef, useId, type ReactNode } from "react"
 import { useNavigate } from "react-router-dom"
 import { ArrowRight, Check, ChevronDown, FileUp, Link2, Plus, Search, X } from "lucide-react"
 import { queryString, useApp, useLang, useQuery, useDebounced, type FormRequest } from "./api"
-import { day, documents, fields, money, nouns, stages, type T } from "./labels"
+import { day, documents, fields, money, nouns, stages, staff, roles, type T } from "./labels"
 import { FormFooter, Modal, Flag, Spinner, useSubmit, Lane } from "./ui"
 import type { AnyRow, Customer, Consol, Shipment, Draft, Kind, Page, Rate, RateBasis } from "./types"
 import { bases, modes, directions, categories, fieldLabel, nameOf, unitOptions } from "./movement"
@@ -827,7 +827,9 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
   const controls = fieldList(
     kind,
     t,
-    members.filter((m) => m.active).map((m) => [String(m.id), m.name]),
+    members
+      .filter((m) => m.active && (!initial?.checkpoint || staff.includes(m.role)))
+      .map((m) => [String(m.id), initial?.checkpoint ? m.name + " · " + t(...roles[m.role]) : m.name]),
     draft,
     (teams.data?.teams || [])
       .filter(
@@ -836,6 +838,10 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
       )
       .map((s) => [String(s.id), s.name]),
   )
+  if (kind === "tasks" && initial?.checkpoint) {
+    const owner = controls.find((c) => c.key === "owner")
+    if (owner) owner.required = true
+  }
   if (kind === "documents" && !fileMode)
     controls.push(
       { key: "filename", full: true },
@@ -869,6 +875,7 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
           : value
     }
     if (kind === "tasks" && initial?.followup) body.followup = initial.followup
+    if (kind === "tasks" && initial?.checkpoint) body.checkpoint = initial.checkpoint
     if (kind === "quotes") {
       body.rate = draft.rate || null
       if (draft.rate && draft.rate_version) body.rate_version = draft.rate_version
@@ -982,7 +989,7 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
               )}
             </Flag>
           )}
-          {!!initial?.followup && (
+          {(!!initial?.followup || !!initial?.checkpoint) && (
             <Flag>
               {t(
                 "这是一份跟进草稿。请确认负责人、日期及说明后保存。",

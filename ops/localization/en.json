@@ -1788,5 +1788,8 @@
   "请核实单证、件重尺和已有装载资料，当前不能转入。": "Check document status, shipment totals and existing packing records before importing.",
   "请先预览本次转入的明细，确认后再提交。": "Preview the current cargo lines and confirm before submitting.",
   "按委托原文处理时请只提供本次委托，不要同时指定原业务。": "To review pasted instructions, provide their text without linking an existing record.",
-  "请用业务查询核对账单，或明确选择按委托原文处理。": "Use business queries to check a bill, or explicitly treat the input as enquiry text."
+  "请用业务查询核对账单，或明确选择按委托原文处理。": "Use business queries to check a bill, or explicitly treat the input as enquiry text.",
+  "请从单票重新核对节点后交办。": "Recheck the milestone on the shipment before assigning work.",
+  "请选择可以办理跟进的在岗员工。": "Select an active staff member who can follow up.",
+  "节点依据已变化或已有跟进任务，请重新核对。": "The evidence changed or a follow-up already exists. Recheck the milestone."
 }

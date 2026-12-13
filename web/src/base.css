@@ -259,6 +259,15 @@ a.link {
   margin-bottom: 22px;
   flex-wrap: wrap;
 }
+.heading > div {
+  min-width: 0;
+  max-width: 100%;
+}
+.heading .subtitle .lane {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
 .heading h1 {
   display: flex;
   gap: 12px;
