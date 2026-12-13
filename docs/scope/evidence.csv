@@ -392,6 +392,10 @@ F101,ops/tests/test_agency.py::AgencyTests.test_multi_voyage_statement_exclusivi
 F102,ops/tests/test_accruals.py::CostRecognition.test_actual_supplier_cost_supersedes_accrual_only_for_billed_jobs
 F102,ops/tests/test_accruals.py::CostRecognition.test_followup_belongs_to_one_supplier_and_effective_day
 F102,"web/tests/accruals.spec.ts::recognize a service, prepare a supplier note and recover the month-end balance"
+F103,ops/tests/test_credit_control.py::AirCredit.test_air_house_hold_does_not_consume_capacity
+F103,ops/tests/test_credit_control.py::CreditDecisions.test_limit_uses_contract_customer_even_after_name_change
+F103,ops/tests/test_credit_control.py::CreditDecisions.test_waiver_scope_and_revision_are_checked_on_each_commitment
+F103,ops/tests/test_credit_control.py::SeaCredit.test_one_held_customer_stops_joint_sea_request_then_release
 F103,ops/tests/test_ledger.py::LedgerTests.test_due_bands_are_disjoint_and_use_the_open_amount
 F103,ops/tests/test_statements.py::PeriodTests.test_all_age_cutoffs_per_currency_even_when_paginated
 F104,ops/tests/test_funds.py::Payments.test_apply_for_selected_bills_review_settle_then_partially_reverse

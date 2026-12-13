@@ -279,3 +279,49 @@ class StatementEdition(Numbered):
             m.UniqueConstraint(fields=["workspace", "digest"], name="one_statement_revision"),
         ]
         indexes = [m.Index(fields=["workspace", "party", "currency", "direction", "as_of"])]
+
+
+class CreditControl(Numbered):
+    customer = m.ForeignKey("ops.Customer", on_delete=m.PROTECT, related_name="credit_controls")
+    customer_name = m.CharField(max_length=160)
+    shipment = m.ForeignKey(
+        "ops.Shipment", null=True, on_delete=m.PROTECT, related_name="credit_releases"
+    )
+    previous = m.ForeignKey("self", null=True, on_delete=m.PROTECT, related_name="changes")
+    currency = m.CharField(max_length=3)
+    state = m.CharField(max_length=14, default="review")
+    kind = m.CharField(max_length=12)
+    gate = m.CharField(max_length=12, blank=True)
+    ceiling = m.DecimalField(max_digits=19, decimal_places=3, default=0)
+    grace_days = m.PositiveIntegerField(default=0)
+    include_estimates = m.BooleanField(default=True)
+    expires = m.DateField(null=True)
+    applicant = m.ForeignKey(Membership, on_delete=m.PROTECT, related_name="+")
+    reason = m.CharField(max_length=300)
+    evidence = m.CharField(max_length=300)
+    reviewer = m.ForeignKey(Membership, on_delete=m.PROTECT, related_name="+", null=True)
+    opinion = m.CharField(max_length=300, blank=True)
+    reviewed_at = m.DateTimeField(null=True)
+    exposure = m.JSONField(default=dict)
+    decision_basis = m.JSONField(default=dict)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["customer", "currency", "state"],
+                condition=m.Q(shipment=None, state__in=("review", "active")),
+                name="one_live_credit_line",
+            ),
+            m.UniqueConstraint(
+                fields=["shipment", "currency", "gate", "state"],
+                condition=m.Q(shipment__isnull=False, state__in=("review", "active")),
+                name="one_live_credit_release",
+            ),
+            m.CheckConstraint(condition=m.Q(ceiling__gte=0), name="credit_limit_nonnegative"),
+            m.CheckConstraint(
+                condition=m.Q(reviewer=None) | ~m.Q(reviewer=m.F("applicant")),
+                name="independent_credit_reviewer",
+            ),
+        ]
+        indexes = [m.Index(fields=["workspace", "state", "customer", "currency"])]

@@ -142,6 +142,9 @@ def open_request(board, r, d, cancel=False):
             "已有实际作业，不能直接撤销。",
         )
     else:
+        from ..billing.exposure import guard
+
+        guard(board.ws, [p.shipment for p in current(r)], "booking")
         require_fit(r, d["variance"])
         ensure(
             timezone.localdate(at) <= (r.consol.cutoff or r.consol.etd) or d["variance"],

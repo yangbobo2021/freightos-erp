@@ -350,6 +350,9 @@ def touch(flights):
 
 def build(board, file, d):
     pairs = allocations(file, d["allocations"])
+    from ..billing.exposure import guard
+
+    guard(board.ws, [h.shipment for h, _ in pairs], "booking")
     total = sum((a for h, a in pairs), Amount())
     c = file.consol
     flights = chosen(d)

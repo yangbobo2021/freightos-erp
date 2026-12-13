@@ -194,6 +194,14 @@ class ShipmentSerializer(RecordSerializer):
                 and previous.tasks.filter(source__startswith="sailing-", completed_at=None).exists()
             ):
                 fixed.update(("consol", "customer", "origin", "destination"))
+            if previous.customer_id != getattr(
+                attrs.get("customer"), "pk", previous.customer_id
+            ) and (
+                previous.charges.exclude(state="void").exists()
+                or previous.funds.filter(state__in=("review", "approved", "available")).exists()
+                or previous.credit_releases.filter(state__in=("review", "active")).exists()
+            ):
+                fixed.add("customer")
             if previous.quote_id or previous.stage != Stage.DRAFT:
                 fixed.update(("customer", *LANE_FIELDS, "equipment", "quantity", "category"))
             if previous.stage != Stage.DRAFT:
@@ -299,6 +307,10 @@ def validate_step(job, target, day=None):
         return
     if target != next_step(job):
         raise ValidationError("请按下一运输节点推进。")
+    if target in (Stage.BOOKED, Stage.DELIVERED):
+        from .billing.exposure import guard
+
+        guard(job.workspace, [job], "booking" if target == Stage.BOOKED else "release")
     if target == Stage.BOOKED:
         if not (job.consol_id and job.booking):
             raise ValidationError("请先关联集运主单并登记订舱或预报凭据。")
@@ -412,6 +424,22 @@ class Shipments(EditRecords):
             if self.request.query_params.get("open") == "1":
                 query = query.exclude(stage__in=FINAL)
         return query
+
+    @action(detail=True, methods=["get"])
+    def credit(self, request, pk=None):
+        from rest_framework.response import Response
+
+        from .billing.exposure import GATES, evaluate, stopped
+
+        job = self.get_object()
+        gates = evaluate(request.workspace, [job])[job.pk]
+        return Response(
+            dict(
+                controlled=bool(gates["booking"]),
+                blocked=[g for g in GATES if stopped(gates, g)],
+                details=gates if request.commercial else None,
+            )
+        )
 
     def perform_create(self, serializer):
         super().perform_create(serializer)
