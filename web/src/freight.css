@@ -1,9 +1,4 @@
 /* SPDX-FileCopyrightText: 2026 yangbobo2021 */
-.route-cell {
-  display: grid;
-  gap: 5px;
-}
-.route-cell small,
 .cargo-compare .aligned {
   display: flex;
   align-items: center;

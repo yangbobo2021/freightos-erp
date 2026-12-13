@@ -2,7 +2,7 @@
 import { modeLabel, modes, directions, categories, bases, nameOf, stageName, icons } from "./movement"
 import { useState, useEffect, type ReactNode } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
-import { Search, Download, X, ArrowRight } from "lucide-react"
+import { Search, Download, X, ArrowRight, ChevronDown } from "lucide-react"
 import { queryString, saveBlob, useApp, useDebounced, useLang, useQuery } from "./api"
 import {
   day,
@@ -95,7 +95,7 @@ function grid(kind: Kind, data: AnyRow[], t: T, members: Member[], compact: bool
           "ETD",
           "ETA",
           state,
-          ...(compact ? [] : [owner, t("分单号", "House B/L"), updated]),
+          ...(compact ? [] : [owner, t("分单号", "House no."), updated]),
         ],
         (r) => [
           r.number,
@@ -144,7 +144,7 @@ function grid(kind: Kind, data: AnyRow[], t: T, members: Member[], compact: bool
           vessel,
           route,
           carrier,
-          t("主单号", "Master B/L"),
+          t("主单号", "Master no."),
           t("截关日期", "Cut-off"),
           "ETD",
           "ETA",
@@ -372,6 +372,24 @@ function grid(kind: Kind, data: AnyRow[], t: T, members: Member[], compact: bool
   }
 }
 
+// Preserve a single table and a single set of links. On narrow screens,
+// keep each record's identifying fields and status visible, then disclose
+// the remaining columns in place. Indices follow grid() above.
+const summaryFields: Record<Kind, { badge?: number; show: number[] }> = {
+  shipments: { badge: 7, show: [1, 2, 6] },
+  consols: { show: [1, 2, 6, 7] },
+  customers: { badge: 7, show: [1, 2, 4] },
+  rates: { badge: 10, show: [1, 2, 3, 7, 9] },
+  quotes: { badge: 8, show: [1, 2, 5, 7] },
+  charges: { badge: 8, show: [1, 2, 3, 4, 5, 6] },
+  containers: { badge: 4, show: [1, 2] },
+  tasks: { badge: 6, show: [1, 2, 4, 5] },
+  rules: { badge: 4, show: [1, 3] },
+  inbox: { badge: 4, show: [1, 2, 5] },
+  documents: { badge: 4, show: [1, 2, 3] },
+  audit: { show: [1, 3, 4] },
+}
+
 export function RecordsTable({
   kind,
   rows,
@@ -384,10 +402,12 @@ export function RecordsTable({
   const { t } = useLang(),
     { members } = useApp()
   const navigate = useNavigate()
+  const [expanded, set] = useState<number[]>([])
+  const { badge, show } = summaryFields[kind]
   if (!rows.length) return <Empty>{t("没有符合条件的记录", "No matching records")}</Empty>
   const data = grid(kind, rows, t, members, compact)
   return (
-    <div className="table-wrap">
+    <div className="table-wrap record-width">
       <table className={"records " + (compact ? "compact-table" : "")}>
         <thead>
           <tr>
@@ -400,18 +420,27 @@ export function RecordsTable({
         <tbody>
           {data.rows.map((row) => {
             const url = "/" + kind + "/" + row.id
+            const shown = expanded.includes(row.id)
             return (
               <tr
                 key={row.id}
+                data-expanded={shown}
                 onClick={(e) => {
-                  if (!(e.target as Element).closest("a") && !window.getSelection()?.toString())
+                  if (!(e.target as Element).closest("a,button") && !window.getSelection()?.toString())
                     navigate(url)
                 }}
               >
                 {row.cells.map((cell, i) => {
                   const txt = Array.isArray(cell) ? cell[1] : cell
                   return (
-                    <td key={i} title={String(txt ?? "")}>
+                    <td
+                      key={i}
+                      title={String(txt ?? "")}
+                      data-col={data.headers[i]}
+                      data-summary={
+                        i === 0 ? "title" : i === badge ? "status" : show.includes(i) ? "main" : "extra"
+                      }
+                    >
                       {i === 0 ? (
                         <Link to={url}>{String(txt)}</Link>
                       ) : Array.isArray(cell) ? (
@@ -424,8 +453,21 @@ export function RecordsTable({
                     </td>
                   )
                 })}
-                <td>
+                <td className="record-more">
                   <ArrowRight size={14} />
+                  <button
+                    type="button"
+                    className="icon"
+                    aria-label={
+                      (shown ? t("收起 ", "Collapse ") : t("展开 ", "Expand ")) + String(row.cells[0])
+                    }
+                    aria-expanded={shown}
+                    onClick={() =>
+                      set((ids) => (shown ? ids.filter((x) => x !== row.id) : [...ids, row.id]))
+                    }
+                  >
+                    <ChevronDown size={16} />
+                  </button>
                 </td>
               </tr>
             )
@@ -556,7 +598,7 @@ function csvValue(value: Cell) {
   const safe = /^[\s\u0000-\u001f]*[=+@-]/.test(raw) ? "'" + raw : raw
   return '"' + safe.replaceAll('"', '""') + '"'
 }
-function Export({ kind, filters }: { kind: Kind; filters: Draft }) {
+function Export({ kind, filters, pending }: { kind: Kind; filters: Draft; pending: boolean }) {
   const { api, members, notice } = useApp(),
     { t } = useLang()
   const [busy, toggle] = useState(false)
@@ -592,7 +634,7 @@ function Export({ kind, filters }: { kind: Kind; filters: Draft }) {
     }
   }
   return (
-    <button className="btn" disabled={busy} onClick={run}>
+    <button className="btn" disabled={busy || pending} onClick={run}>
       {busy ? <Spinner /> : <Download size={16} />}
       {t("导出 CSV", "Export CSV")}
     </button>
@@ -620,8 +662,9 @@ export function Collection({ kind }: { kind: Kind }) {
   useEffect(() => {
     if (term !== search && term === input) update("q", term, true)
   }, [term])
-  const response = useQuery<Page<AnyRow>>(kind + "?" + params.toString())
-  const data = response.data
+  const pending = input !== search
+  const response = useQuery<Page<AnyRow>>(pending ? null : kind + "?" + params.toString())
+  const data = !pending && !response.loading ? response.data : undefined
   const action =
     kind === "documents"
       ? t("上传单证", "Upload document")
@@ -654,7 +697,7 @@ export function Collection({ kind }: { kind: Kind }) {
             {(kind === "customers" || kind === "rates") && writers[kind].includes(workspace.role) && (
               <ImportButton kind={kind} />
             )}
-            <Export kind={kind} filters={Object.fromEntries(params)} />
+            <Export kind={kind} filters={Object.fromEntries(params)} pending={!data} />
             {writers[kind].includes(workspace.role) && (
               <Add onClick={() => open({ kind })}>{action}</Add>
             )}
@@ -668,6 +711,8 @@ export function Collection({ kind }: { kind: Kind }) {
             <Search size={16} />
             <input
               value={input}
+              maxLength={120}
+              aria-label={t("搜索", "Search ") + t(...labels[kind])}
               placeholder={t("搜索", "Search ") + t(...labels[kind])}
               onChange={(e) => change(e.target.value)}
             />
