@@ -9,6 +9,7 @@ from .billing.cash_view import CashFlow
 from .billing.collection_views import Collections
 from .billing.credit_control import CreditControls
 from .billing.fund_views import Funds
+from .billing.journal_views import Periods
 from .billing.statements import Statements
 from .billing.views import Bills
 from .boards.related import Backlog
@@ -46,6 +47,7 @@ router.register("bills", Bills)
 router.register("collections", Collections)
 router.register("credit-controls", CreditControls)
 router.register("statements", Statements)
+router.register("periods", Periods)
 router.register("accruals", Accruals)
 router.register("funds", Funds)
 router.register("payables", Packets)

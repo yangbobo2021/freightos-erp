@@ -5,6 +5,7 @@ from django.db.models import F
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from . import lock
 from .models import AccountEntry, FreightBill
 
 
@@ -24,6 +25,7 @@ def write(
     date = day or timezone.localdate()
     if charge.workspace_id != req.workspace.pk or date > timezone.localdate():
         raise ValidationError("请核对结算公司及入账日期。")
+    lock.check(req, date)
     return AccountEntry.objects.create(
         workspace=req.workspace,
         actor=req.member,
@@ -71,6 +73,7 @@ def payment(req, p, reverse=False):
 
 
 def new_payments(req, charges, paid_on, reference):
+    lock.check(req, paid_on)
     later = AccountEntry.objects.filter(
         charge_id__in=[c.pk for c in charges],
         event="invoice",
@@ -83,6 +86,7 @@ def new_payments(req, charges, paid_on, reference):
 
     for item in later.filter(inferred=True).select_related("charge"):
         previous = item.effective_on
+        lock.check(req, previous)
         revise(item, effective_on=paid_on)
         record_event(
             req,

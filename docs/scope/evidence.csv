@@ -516,6 +516,7 @@ F100,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_loca
 F101,ops/tests/test_agency.py::AgencyTests.test_multi_voyage_statement_exclusivity_and_transfer_reversal
 F102,ops/tests/test_accruals.py::CostRecognition.test_actual_supplier_cost_supersedes_accrual_only_for_billed_jobs
 F102,ops/tests/test_accruals.py::CostRecognition.test_followup_belongs_to_one_supplier_and_effective_day
+F102,ops/tests/test_journal.py::FreightJournal.test_previously_accrued_cost_is_released_once_at_actual_invoice_or_withdrawal
 F102,ops/tests/test_profit.py::Earnings.test_provision_is_a_subset_then_clears_to_actual_net_and_gross_variance
 F102,"web/tests/accruals.spec.ts::recognize a service, prepare a supplier note and recover the month-end balance"
 F103,ops/tests/test_billplans.py::BillDecisions.test_live_promises_recalculate_only_on_real_payments_and_reversals
@@ -558,6 +559,7 @@ F111,ops/tests/test_billplans.py::BillDecisions.test_matching_advance_requires_a
 F111,ops/tests/test_concurrency.py::ConcurrentOperations.test_refund_races_offset_without_using_same_deposit_twice
 F111,ops/tests/test_funds.py::Payments.test_advance_available_after_bank_proof_and_refund_in_opposite_direction
 F111,ops/tests/test_funds.py::Payments.test_customer_deposit_offsets_across_lines_and_reversal_restores_funds
+F111,ops/tests/test_journal.py::FreightJournal.test_deposits_offset_reversal_and_refund_do_not_inflate_cash
 F111,"web/tests/funds.spec.ts::prepay from a job, match a later invoice, return a residual and reconcile cash"
 F111,"web/tests/principal.spec.ts::reconcile funds, agency fees and partial principal payments through two desks"
 F112,ops/tests/test_care.py::Requests.test_request_can_be_completed_after_missing_details_and_verified_handover
@@ -858,9 +860,12 @@ G008,ops/tests/test_agenda.py::FinancialAgenda.test_review_eligibility_live_rece
 G008,ops/tests/test_clientbills.py::CustomerBills.test_dispute_from_customer_blocks_payments_has_due_owner_and_public_answer
 G008,ops/tests/test_clientbills.py::CustomerBills.test_live_cash_credits_reversals_and_concurrent_edits_keep_original
 G008,ops/tests/test_clientbills.py::CustomerBills.test_named_recipient_two_jobs_remains_private_and_can_be_hidden
+G008,ops/tests/test_concurrency.py::ConcurrentOperations.test_period_approval_and_new_invoice_cannot_commit_in_the_same_window
 G008,ops/tests/test_creditnotes.py::Credits.test_failure_on_second_original_rolls_back_first_and_rejection_allows_recheck
 G008,ops/tests/test_creditnotes.py::Credits.test_negative_note_against_partial_payment_has_tax_and_independent_review
 G008,ops/tests/test_creditnotes.py::Credits.test_two_originals_commit_once_and_cannot_split_or_reuse_reference
+G008,ops/tests/test_journal.py::FreightJournal.test_gross_tax_and_partial_credit_balance_by_currency_and_statement
+G008,ops/tests/test_journal.py::PeriodControls.test_only_top_close_can_reopen_and_the_old_versions_still_balance
 G008,ops/tests/test_settlement.py::Settlement.test_delivery_dispute_blocks_individual_and_batch_then_requires_release
 G008,ops/tests/test_settlement.py::Settlement.test_reduce_preserves_original_and_cannot_consume_applied_cash
 G008,ops/tests/test_settlement.py::Settlement.test_reverse_and_rebill_preserves_immutable_original_charge
@@ -872,6 +877,9 @@ G008,web/tests/creditnotes.spec.ts::match one supplier note to two AP bills and 
 G009,ops/tests/test_clientstatements.py::ClientPeriods.test_client_sheet_ties_frozen_balance_and_links_only_named_bills
 G009,ops/tests/test_clientstatements.py::ClientPeriods.test_opening_advance_must_belong_to_same_company
 G009,ops/tests/test_clientstatements.py::ClientPeriods.test_replacement_after_backdated_allocation_keeps_old_period
+G009,ops/tests/test_journal.py::FreightJournal.test_gross_tax_and_partial_credit_balance_by_currency_and_statement
+G009,ops/tests/test_journal.py::FreightJournal.test_register_access_precision_and_archived_workbook
+G009,ops/tests/test_journal.py::PeriodControls.test_cross_page_review_finds_last_charge_and_rechecks_archived_vouchers
 G009,ops/tests/test_profit.py::Earnings.test_closing_aging_matches_period_statement_after_late_reversal_and_void
 G009,ops/tests/test_profit.py::Earnings.test_snapshot_grain_closing_drill_and_missing_dates
 G009,ops/tests/test_statements.py::PeriodTests.test_all_age_cutoffs_per_currency_even_when_paginated
@@ -885,6 +893,8 @@ G009,web/tests/statements.spec.ts::recalculate after a backdated payment while p
 G010,ops/tests/test_cashflow.py::Outlook.test_partial_payout_reserves_only_its_cash_and_execution_removes_it_once
 G010,ops/tests/test_clientbills.py::CustomerBills.test_live_cash_credits_reversals_and_concurrent_edits_keep_original
 G010,ops/tests/test_funds.py::Payments.test_customer_deposit_offsets_across_lines_and_reversal_restores_funds
+G010,ops/tests/test_journal.py::FreightJournal.test_deposits_offset_reversal_and_refund_do_not_inflate_cash
+G010,ops/tests/test_journal.py::PeriodControls.test_newer_reversals_keep_closed_original_allocations_and_saved_version
 G010,ops/tests/test_remitnotice.py::PaymentNotices.test_only_exact_existing_receipt_qualifies_after_balances_change
 G010,ops/tests/test_remitnotice.py::PaymentNotices.test_payer_evidence_across_two_bills_post_once_and_report_reversals
 G010,ops/tests/test_settlement.py::Settlement.test_one_bank_payment_two_bills_reverse_checks_all_jobs_then_restores

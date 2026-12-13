@@ -409,6 +409,72 @@ class ConcurrentOperations(TransactionTestCase):
         self.assertEqual(StockPosition.objects.get().reserved, 10)
         self.assertEqual(audit(self.space)["errors"], 0)
 
+    def test_period_approval_and_new_invoice_cannot_commit_in_the_same_window(self):
+        from ops.billing.models import AccountEntry, PeriodReview
+
+        today = str(timezone.localdate())
+        customer = self.post(self.owner, "customers", dict(name="Ocean desk")).json()
+        job = self.post(
+            self.owner,
+            "shipments",
+            dict(
+                customer=customer["id"],
+                origin="CNSHA",
+                destination="NLRTM",
+                quantity=1,
+                equipment="20GP",
+            ),
+        ).json()
+        line = self.post(
+            self.owner,
+            "charges",
+            dict(
+                shipment=job["id"],
+                party="Ocean desk",
+                item="Pickup",
+                direction="AR",
+                currency="USD",
+                amount="12.14",
+            ),
+        ).json()
+        client = APIClient()
+        client.force_authenticate(self.owner)
+        facts = client.get("/api/periods/current/", HTTP_X_WORKSPACE=str(self.space.pk)).json()[
+            "summary"
+        ]
+        request = self.post(
+            self.owner,
+            "periods",
+            dict(
+                operation="close",
+                through=today,
+                digest=facts["digest"],
+                reason="Matched through today",
+            ),
+        ).json()
+        results = self.race(
+            lambda u: (
+                f"charges/{line['id']}/invoice"
+                if u == self.owner
+                else f"periods/{request['id']}/decide"
+            ),
+            [
+                (self.owner, dict(invoice="LAST", issue_on=today, due_on=today), None),
+                (
+                    self.peer,
+                    dict(decision="approve", digest=request["digest"], comment="Checked"),
+                    None,
+                ),
+            ],
+        )
+        self.assertIn([s for s, _ in results], ([400, 200], [200, 409]), results)
+        if PeriodReview.objects.get().state == "approved":
+            self.assertEqual(Charge.objects.get().state, "estimated")
+            self.assertFalse(AccountEntry.objects.exists())
+        else:
+            self.assertEqual(Charge.objects.get().state, "invoiced")
+            self.assertEqual(AccountEntry.objects.count(), 1)
+
     def test_two_drafts_compete_for_an_estimate(self):
         today = str(timezone.localdate())
         name = "Importer"

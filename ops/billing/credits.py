@@ -120,6 +120,9 @@ def propose(req, b, *, payload=None, note=None, identity=None):
     form = RequestCredit(data=payload if payload is not None else req.data)
     form.is_valid(raise_exception=True)
     d = dict(form.validated_data)
+    from .lock import check
+
+    check(req, d["issued_on"])
     reviewable(b, d["issued_on"])
     rows = adjustments(b, d["kind"], d.pop("items"), d["issued_on"])
     digest = (

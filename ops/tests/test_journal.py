@@ -1,0 +1,468 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+"""Balance original-currency service records and preserve an independently reviewed cutoff."""
+
+from decimal import Decimal
+from io import BytesIO
+from uuid import uuid4
+
+from openpyxl import load_workbook
+
+from ops.billing.models import AccountEntry, JournalPage, PeriodReview
+from ops.models import Audit, Charge, Remittance, Role
+
+from .test_funds import FundsCase
+
+
+class JournalCase(FundsCase):
+    def setUp(self):
+        super().setUp()
+        self.boss = self.member(Role.MANAGER)
+
+    def journal(self, end=0, status=200, **filters):
+        return self.call("get", "periods/current", dict(through=self.date(end), **filters), status)
+
+    def copy(self, row, status=200, **filters):
+        return self.call("get", f"periods/{row['id']}", filters, status)
+
+    def accounts(self, data, code="USD", key="closing"):
+        book = next(x for x in data["summary"]["books"] if x["currency"] == code)
+        self.assertEqual(book["debit"], book["credit"])
+        amounts = {row["account"]: row[key] for row in book["accounts"]}
+        if key in ("opening", "closing"):
+            self.assertEqual(sum(map(Decimal, amounts.values())), 0)
+        return amounts
+
+    def application(self, summary, **kwargs):
+        return dict(
+            dict(
+                operation="close",
+                through=summary["through"],
+                digest=summary["digest"],
+                reason="Reconciled to statements",
+            ),
+            **kwargs,
+        )
+
+    def submit_close(self, end=0):
+        return self.create("periods", self.application(self.journal(end)["summary"]))
+
+    def vote(self, row, decision="approve", status=200, user=None, **kwargs):
+        self.use(user or self.boss, self.workspace)
+        result = self.call(
+            "post",
+            f"periods/{row['id']}/decide",
+            dict(decision=decision, digest=row["digest"], comment="Checked"),
+            status,
+            row["version"],
+            **kwargs,
+        )
+        self.use(self.owner, self.workspace)
+        return result
+
+    def freeze(self, end=0):
+        return self.vote(self.submit_close(end))
+
+    def reopen(self, row, status=201):
+        return self.call(
+            "post",
+            "periods",
+            self.application(
+                row, operation="reopen", target=row["id"], reason="Late supplier note"
+            ),
+            status,
+        )
+
+    def accrue(self, fee, n=-8, status=201):
+        return self.call(
+            "post",
+            "accruals",
+            dict(
+                items=[fee], evidence="Cargo receipt", service_on=self.date(n), due_on=self.date(3)
+            ),
+            status,
+        )
+
+    def pay(self, fee, n, amount="12.34", status=200):
+        return self.call(
+            "post",
+            f"charges/{fee['charge']}/pay",
+            dict(amount=amount, paid_on=self.date(n), reference=f"PAY-{fee['charge']}"),
+            status,
+            fee["version"],
+        )
+
+    def posted(self, n=-8):
+        x = self.charge()
+        draft = self.create(
+            "bills", self.draft(dict(x, tax="19.03"), issue_on=self.date(n), submit=True)
+        )
+        self.use(self.peer, self.workspace)
+        bill = self.act(draft, "approve")
+        self.use(self.owner, self.workspace)
+        return bill, x
+
+    def credit(self, bill, fee, n=-1, status=200):
+        return self.act(
+            bill,
+            "credit",
+            status,
+            issued_on=self.date(n),
+            reason="Damage",
+            reference="C1",
+            evidence="Claim",
+            kind="reduce",
+            items=[dict(charge=fee["charge"], amount="12.4", tax="1.2")],
+        )
+
+
+class FreightJournal(JournalCase):
+    def test_gross_tax_and_partial_credit_balance_by_currency_and_statement(self):
+        bill, fee = self.posted()
+        pending = self.credit(bill, fee)
+        self.use(self.peer, self.workspace)
+        self.act(pending, "decide", decision="approve", reason="Verified")
+        self.use(self.owner, self.workspace)
+        self.invoice(ref="WON", currency="JPY", amount="7200")
+        self.invoice(ref="KWD", currency="KWD", amount="0.019")
+        results = self.journal()
+        self.assertEqual(len(results["summary"]["books"]), 3)
+        self.assertEqual(results["summary"]["lines"], 10)
+        self.assertEqual(self.accounts(results, "JPY"), dict(payable="-7200", cost="7200"))
+        self.assertEqual(self.accounts(results, "KWD"), dict(payable="-0.019", cost="0.019"))
+        self.assertEqual(
+            self.accounts(results), dict(receivable="153.38", sale="-135.55", sales_tax="-17.83")
+        )
+        summary = self.call(
+            "get",
+            "statements/period",
+            dict(direction="AR", party=self.party, currency="USD", from_on=self.date(-15)),
+        )["summary"]
+        self.assertEqual(summary["closing"], self.accounts(results)["receivable"])
+        self.assertEqual(Decimal(summary["tax"]), -Decimal(self.accounts(results)["sales_tax"]))
+        one = self.journal(account="sales_tax", q="C1")
+        self.assertEqual(one["summary"], results["summary"])
+        self.assertEqual(one["count"], 1)
+        item = one["results"][0]
+        self.assertEqual(
+            (item["event"], item["bill"], item["charge"]), ("credit", bill["id"], fee["charge"])
+        )
+        self.assertEqual(len(item["lines"]), 3)
+        for v in results["results"]:
+            self.assertEqual(sum(Decimal(m["debit"]) - Decimal(m["credit"]) for m in v["lines"]), 0)
+        before = self.journal(-2)
+        self.assertEqual(self.accounts(before)["sales_tax"], "-19.03")
+        self.assertEqual(self.journal(-2, limit=1, page=2)["summary"], before["summary"])
+        self.assertEqual(self.journal(currency="KWD")["count"], 1)
+
+    def test_deposits_offset_reversal_and_refund_do_not_inflate_cash(self):
+        deposit = self.record(self.approve(self.advance(direction="AR")), day=self.date(-10))
+        fee = self.invoice(direction="AR")
+        posted = self.offset(deposit, dict(fee, amount="90"), n=-2)
+        self.assertEqual(
+            self.accounts(self.journal(-1)),
+            dict(cash="150.00", receivable="75.78", deposit="-60.00", sale="-165.78"),
+        )
+        self.assertEqual(self.journal(account="cash")["count"], 1)
+        movement = self.remittance(posted, 1)
+        self.call(
+            "post", f"remittances/{movement['id']}/reverse", dict(reason="Reapply"), version=1
+        )
+        refund = self.post(self.order(posted), "refund", 201, **self.data("47.93"))
+        self.record(self.approve(refund), reference="RETURN")
+        prepay = self.record(self.approve(self.advance()), day=self.date(-5), reference="VENDOR")
+        vendor = self.invoice(ref="Receipt")
+        self.offset(prepay, dict(vendor, amount="80"))
+        data = self.journal()
+        self.assertEqual(
+            self.accounts(data),
+            dict(
+                cash="-47.93",
+                receivable="165.78",
+                deposit="-102.07",
+                sale="-165.78",
+                cost="165.78",
+                payable="-85.78",
+                prepaid="70.00",
+            ),
+        )
+        self.assertEqual(self.journal(account="cash")["count"], 3)
+        self.assertEqual(self.journal(event="restore")["results"][0]["funds"], posted["id"])
+        self.assertEqual(self.journal(event="refund")["results"][0]["direction"], "AR")
+        self.assertEqual(self.journal(event="offset")["count"], 2)
+        self.assertEqual(self.journal(event="advance")["count"], 2)
+
+    def test_previously_accrued_cost_is_released_once_at_actual_invoice_or_withdrawal(self):
+        fee = self.charge(direction="AP")
+        self.accrue(dict(fee, amount="173.14"))
+        past = self.journal(-5)
+        self.assertEqual(self.accounts(past), dict(cost="173.14", accrued="-173.14"))
+        previous = self.freeze(-5)
+        draft = self.create(
+            "bills",
+            self.draft(
+                dict(fee, amount="170.17", version=2, tax="2.43", reason="Adjustment"),
+                issue_on=self.date(-1),
+                submit=True,
+                reference="SUP",
+                evidence="Supplier bill",
+            ),
+        )
+        self.use(self.peer, self.workspace)
+        self.act(draft, "approve")
+        self.use(self.owner, self.workspace)
+        second = self.accrue(self.charge(1, direction="AP"), -3)["results"][0]
+        self.call("post", f"accruals/{second['id']}/release", dict(reason="Not needed"), version=1)
+        current = self.journal()
+        self.assertEqual(
+            self.accounts(current),
+            dict(cost="167.74", accrued="0.00", payable="-170.17", cost_tax="2.43"),
+        )
+        self.assertEqual(self.accounts(current, key="opening")["cost"], "173.14")
+        self.assertEqual(
+            {r["event"] for r in current["results"]}, {"invoice", "accrued", "cleared", "released"}
+        )
+        self.assertEqual(self.copy(previous)["summary"], past["summary"])
+        self.assertEqual(self.copy(previous)["results"], past["results"])
+        self.assertEqual(self.journal()["summary"]["previous"], previous["id"])
+
+    def test_register_access_precision_and_archived_workbook(self):
+        self.invoice(ref="=1+5", currency="KWD", amount="415.741")
+        self.invoice(ref="YEN", currency="JPY", amount="673")
+        saved = self.freeze()
+        self.use(self.member(Role.AUDITOR), self.workspace)
+        row = self.copy(saved, limit=1)
+        self.assertFalse(row["can_reopen"])
+        url = f"/api/periods/{saved['id']}/"
+        res = self.client.get(
+            url, dict(export=1, digest=saved["digest"], limit=1, lang="en", currency="JPY")
+        )
+        self.assertEqual(res.status_code, 200)
+        book = load_workbook(BytesIO(b"".join(res.streaming_content)))
+        self.assertEqual(book.sheetnames, ["Currency totals", "Balances", "Journal"])
+        self.assertEqual(book["Currency totals"].max_row, 4)
+        self.assertEqual(book["Journal"].max_row, 6)
+        self.assertEqual({r[4].value for r in list(book["Journal"].rows)[2:]}, {"JPY", "KWD"})
+        self.assertTrue(all(c.data_type != "f" for r in book["Journal"].rows for c in r))
+        self.assertIn(415.741, [r[6].value for r in list(book["Journal"].rows)[2:]])
+        book.close()
+        self.reopen(saved, 403)
+        self.copy(saved, 409, export=1, digest="b" * 64)
+        self.use(self.member(Role.SALES), self.workspace)
+        self.journal(status=403)
+        self.call("get", "periods", status=403)
+        self.copy(saved, 403)
+        self.use(self.owner, self.remote)
+        self.copy(saved, 404)
+        self.assertFalse(self.journal()["active"])
+        self.assertEqual(self.journal()["count"], 0)
+        self.reopen(saved, 409)
+
+
+class PeriodControls(JournalCase):
+    def test_preview_approval_and_archive_reject_changes_without_losing_work(self):
+        before = self.journal()
+        form = self.application(before["summary"])
+        self.invoice()
+        self.call("post", "periods", form, 409)
+        self.assertFalse(PeriodReview.objects.exists())
+        self.assertFalse(JournalPage.objects.exists())
+        key = str(uuid4())
+        form = self.application(self.journal()["summary"])
+        row = self.create("periods", form, HTTP_IDEMPOTENCY_KEY=key)
+        self.assertEqual(self.create("periods", form, HTTP_IDEMPOTENCY_KEY=key), row)
+        self.assertTrue(row["can_withdraw"])
+        self.call("post", "periods", form, 409)
+        self.vote(row, status=403, user=self.owner)
+        self.vote(row, status=403, user=self.peer)
+        self.vote(row, "withdraw", 403)
+        self.assertEqual(self.journal()["pending"]["id"], row["id"])
+        self.invoice(1, "LATE")
+        self.vote(row, status=409)
+        self.assertEqual(self.copy(row)["count"], 1)
+        self.assertEqual(self.journal()["count"], 2)
+        declined = self.vote(row, "reject")
+        self.assertEqual(declined["state"], "rejected")
+        self.assertFalse(self.journal()["active"])
+        self.vote(row, status=409)
+        application = self.submit_close()
+        self.vote(application, "withdraw", user=self.owner)
+        current = self.submit_close()
+        first = self.vote(current, HTTP_IDEMPOTENCY_KEY=key)
+        self.assertEqual(first, self.vote(current, HTTP_IDEMPOTENCY_KEY=key))
+        self.assertEqual(self.journal()["active"]["id"], first["id"])
+        self.assertEqual(
+            Audit.objects.filter(resource="periodreview", action="close_approved").count(), 1
+        )
+        self.assertFalse(self.journal()["can_submit"])
+        self.journal(-1, status=409)
+        self.journal(1, status=400)
+        self.assertEqual(self.copy(row)["review"]["state"], "rejected")
+        self.assertEqual(self.copy(row)["summary"]["count"], 1)
+
+    def test_only_top_close_can_reopen_and_the_old_versions_still_balance(self):
+        self.invoice()
+        oldest = self.freeze(-3)
+        before = self.copy(oldest)
+        fee = self.charge(1, direction="AR")
+        path = f"charges/{fee['charge']}/invoice"
+        payload = dict(invoice="AR-2", due_on=self.date(1), issue_on=self.date(-1))
+        self.call("post", path, payload, version=1)
+        last = self.freeze(-1)
+        old_last = self.copy(last)
+        self.reopen(oldest, 409)
+        request = self.reopen(last)
+        self.vote(request, status=403, user=self.owner)
+        self.assertEqual(self.journal()["active"]["id"], last["id"])
+        self.vote(request)
+        self.assertEqual(self.journal()["active"]["id"], oldest["id"])
+        self.assertEqual(self.copy(request)["summary"], old_last["summary"])
+        self.reopen(last, 409)
+        another = self.charge(1, direction="AP")
+        actual = f"charges/{another['charge']}/invoice"
+        self.call("post", actual, dict(payload, invoice="SUP-2", issue_on=self.date(-3)), 400, 1)
+        self.call("post", actual, dict(payload, invoice="SUP-2"), version=1)
+        self.assertEqual(self.journal()["count"], 2)
+        replacement = self.freeze(-1)
+        self.assertNotEqual(replacement["digest"], last["digest"])
+        self.assertEqual(self.copy(last)["summary"], old_last["summary"])
+        self.assertEqual(self.copy(last)["results"], old_last["results"])
+        self.vote(self.reopen(replacement))
+        self.vote(self.reopen(oldest))
+        self.assertFalse(self.journal()["active"])
+        self.assertEqual(self.journal()["count"], 3)
+        self.assertEqual(self.copy(oldest)["summary"], before["summary"])
+        self.assertEqual(
+            self.call("get", "periods", dict(operation="reopen", state="approved"))["count"], 3
+        )
+        self.assertEqual(self.accounts(self.journal())["payable"], "-331.56")
+
+    def test_cutoff_blocks_all_origins_including_an_earlier_inferred_date(self):
+        posted, a = self.posted()
+        issued = self.invoice()
+        inferred = self.charge()
+        path = f"charges/{inferred['charge']}"
+        self.call(
+            "post", path + "/invoice", dict(invoice="Late proof", due_on=self.date(2)), version=1
+        )
+        fee = self.charge(direction="AP")
+        advance = self.approve(self.advance())
+        locked = self.freeze(-2)
+        data = self.application(self.copy(locked)["summary"])
+        self.assertEqual(data["through"], self.date(-2))
+        self.credit(posted, a, -2, 400)
+        self.accrue(fee, -2, 400)
+        self.record(advance, day=self.date(-2), status=400)
+        self.pay(issued, -2, status=400)
+        self.pay(dict(inferred, version=2), -3, status=400)
+        self.assertEqual(
+            AccountEntry.objects.get(charge_id=inferred["charge"]).effective_on, self.today
+        )
+        self.assertFalse(Remittance.objects.exists())
+        self.assertEqual(self.order(advance)["state"], "approved")
+        self.call(
+            "post",
+            "bills",
+            self.draft(
+                fee, reference="V1", evidence="Invoice", issue_on=self.date(-4), submit=True
+            ),
+            400,
+        )
+        self.call(
+            "post",
+            f"charges/{fee['charge']}/invoice",
+            dict(invoice="V2", issue_on=self.date(-4), due_on=self.date(2)),
+            400,
+            1,
+        )
+        self.assertEqual(Charge.objects.get(pk=fee["charge"]).state, "estimated")
+        self.accrue(fee, -1)
+        self.pay(issued, -1)
+        self.record(advance, day=self.date())
+        self.credit(posted, a, 0)
+        self.assertEqual(self.copy(locked)["summary"]["count"], 2)
+        self.assertEqual(self.journal()["summary"]["count"], 4)
+
+    def test_inferred_dates_require_acknowledgement_and_locked_offsets_cannot_be_reversed(self):
+        advance = self.record(self.approve(self.advance()), day=self.date(-5))
+        fee = self.invoice()
+        self.offset(advance, dict(fee, amount="25"), n=-2)
+        other = self.charge(1)
+        self.call(
+            "post",
+            f"charges/{other['charge']}/invoice",
+            dict(invoice="Approx", due_on=self.date()),
+            version=1,
+        )
+        data = self.journal(inferred=1)
+        self.assertEqual(data["count"], 1)
+        today = self.application(data["summary"])
+        self.call("post", "periods", today, 400)
+        request = self.create("periods", dict(today, acknowledged=True))
+        self.assertTrue(request["acknowledged"])
+        saved = self.vote(request)
+        movement = self.remittance(self.order(advance), 1)
+        self.call("post", f"remittances/{movement['id']}/reverse", dict(reason="Refund"), 400, 1)
+        self.assertEqual(self.order(advance)["remaining"], "125.00")
+        self.call("post", f"charges/{other['charge']}/void", dict(reason="Duplicate"), 400, 2)
+        self.assertEqual(self.copy(saved)["summary"], data["summary"])
+
+    def test_reviewing_documents_due_by_cutoff_blocks_closure_and_late_approval(self):
+        bill, fee = self.posted()
+        saved = self.journal()["summary"]
+        adjusting = self.credit(bill, fee)
+        self.assertEqual(self.journal()["blockers"]["items"][0]["bill"], bill["id"])
+        self.call("post", "periods", self.application(saved), 409)
+        self.act(adjusting, "decide", decision="withdraw", reason="Needs receipt")
+        pending = self.submit_close()
+        to_review = self.create("bills", self.draft(self.charge(1), submit=True))
+        self.vote(pending, status=409)
+        check = self.copy(pending)
+        self.assertEqual(check["blockers"]["count"], 1)
+        self.assertEqual(check["blockers"]["items"][0]["bill"], to_review["id"])
+        self.use(self.peer, self.workspace)
+        returned = self.act(to_review, "reject", reason="Invalid")
+        self.vote(pending)
+        self.assertEqual(returned["state"], "returned")
+        self.assertEqual(self.copy(pending)["review"]["state"], "approved")
+
+    def test_newer_reversals_keep_closed_original_allocations_and_saved_version(self):
+        fee = self.invoice()
+        self.pay(fee, -1)
+        locked = self.freeze(-1)
+        old = self.copy(locked)
+        self.call(
+            "post",
+            f"remittances/{Remittance.objects.get().pk}/reverse",
+            dict(reason="Mismatch"),
+            version=1,
+        )
+        history = self.copy(locked)
+        self.assertEqual(old["results"], history["results"])
+        self.assertEqual(old["summary"], history["summary"])
+        current = self.journal()
+        self.assertEqual([v["event"] for v in current["results"]], ["reversal"])
+        self.assertEqual(self.accounts(current, key="opening")["payable"], "-153.44")
+        self.assertEqual(self.accounts(current)["payable"], "-165.78")
+        self.assertEqual(self.accounts(current)["cash"], "0.00")
+
+    def test_cross_page_review_finds_last_charge_and_rechecks_archived_vouchers(self):
+        for block in range(2):
+            lines = [self.charge(item=f"Handling {block}-{i}", amount="0.01") for i in range(84)]
+            draft = self.create("bills", self.draft(*lines, submit=True))
+            self.use(self.peer, self.workspace)
+            self.act(draft, "approve")
+            self.use(self.owner, self.workspace)
+        current = self.journal(page=7)
+        self.assertEqual((current["count"], len(current["results"])), (168, 18))
+        frozen = self.freeze()
+        self.assertEqual(JournalPage.objects.filter(period_id=frozen["id"]).count(), 2)
+        copy = self.copy(frozen, page=7)
+        self.assertEqual(copy["results"], current["results"])
+        self.assertEqual(self.accounts(copy)["receivable"], "1.68")
+        hit = self.copy(frozen, q="Handling 1-83")
+        self.assertEqual(hit["count"], 1)
+        self.assertEqual(hit["results"][0]["charge"], lines[-1]["charge"])
+        # Simulate an incomplete archive during recovery. Do not silently present it as audited.
+        JournalPage.objects.filter(period_id=frozen["id"], sequence=2).update(rows=[])
+        self.copy(frozen, 409)
+        self.reopen(frozen, 409)

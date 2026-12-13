@@ -6,6 +6,7 @@ from rest_framework.exceptions import ValidationError
 
 from ..access import Conflict, record_event, revise
 from ..models import Remittance
+from . import lock
 from .models import FundsMovement, ReservedPayment
 
 OFFSET = "PF-OFFSET/"
@@ -36,6 +37,7 @@ def check(request, entries, order):
 
 
 def bank_entry(request, direction, party, currency, reference, amount, paid_on, *, internal=False):
+    lock.check(request, paid_on)
     if paid_on > timezone.localdate():
         raise ValidationError("收付款日期不能晚于今天。")
     if reference.upper().startswith(OFFSET) != internal:

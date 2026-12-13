@@ -16,6 +16,7 @@ from ..charge_sources import with_sources
 from ..models import Charge
 from ..money import formatted, require_amount
 from ..records import ReadRecords, text_input
+from . import lock
 from .models import CostAccrual
 from .service import eligible
 
@@ -24,6 +25,7 @@ def clear(req, c, day):
     a = CostAccrual.objects.filter(charge=c, state="open").first()
     if not a:
         return
+    lock.check(req, max(a.service_on, day))
     revise(
         a,
         state="cleared",
@@ -65,6 +67,7 @@ def accrue(req):
     if len(ids) != len(lines):
         raise ValidationError("同一费用只能计提一次。")
     ws = req.workspace
+    lock.check(req, d["service_on"])
     if d["service_on"] > timezone.localdate() or d["due_on"] < d["service_on"]:
         raise ValidationError("请核对已发生的服务日期和预计收单日。")
     if (
@@ -268,12 +271,14 @@ class Accruals(ReadRecords):
         if a.state != "open" or a.amount != c.amount:
             raise Conflict()
         reason = text_input(request, "reason")
+        day = timezone.localdate()
+        lock.check(request, day)
         revise(c, amount=a.estimate)
         revise(
             a,
             state="released",
             closed_by=request.member,
-            closed_on=timezone.localdate(),
+            closed_on=day,
             reason=reason,
         )
         record_event(request, c, "unaccrue", before=a.amount, amount=c.amount, number=a.number)

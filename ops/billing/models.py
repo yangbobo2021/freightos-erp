@@ -377,3 +377,72 @@ class CollectionAction(Numbered):
             m.Index(fields=["workspace", "party", "currency", "-id"]),
             m.Index(fields=["workspace", "kind", "next_on"]),
         ]
+
+
+class PeriodReview(Numbered):
+    """A close proposal has its own immutable report. Reopens reference a prior close."""
+
+    operation = m.CharField(max_length=8)
+    state = m.CharField(max_length=12, default="pending")
+    previous = m.ForeignKey("self", on_delete=m.PROTECT, null=True, related_name="later_periods")
+    target = m.ForeignKey("self", on_delete=m.PROTECT, null=True, related_name="reopenings")
+    through = m.DateField()
+    digest = m.CharField(max_length=64)
+    summary = m.JSONField()
+    applicant = m.ForeignKey(Membership, on_delete=m.PROTECT, related_name="+")
+    reason = m.CharField(max_length=500)
+    acknowledged = m.BooleanField(default=False)
+    reviewer = m.ForeignKey(Membership, on_delete=m.PROTECT, null=True, related_name="+")
+    reviewed_at = m.DateTimeField(null=True)
+    decision = m.CharField(max_length=500, blank=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["workspace"],
+                condition=m.Q(state="pending"),
+                name="period_one_pending_review",
+            ),
+            m.UniqueConstraint(
+                fields=["target"],
+                condition=m.Q(state="approved", operation="reopen"),
+                name="period_reopen_once",
+            ),
+            m.CheckConstraint(
+                condition=m.Q(operation="close", target=None)
+                | m.Q(operation="reopen", target__isnull=False),
+                name="period_kind_target",
+            ),
+            m.CheckConstraint(
+                condition=(
+                    m.Q(state="pending", reviewer=None, reviewed_at=None)
+                    | (
+                        m.Q(
+                            state__in=["approved", "rejected"],
+                            reviewer__isnull=False,
+                            reviewed_at__isnull=False,
+                        )
+                        & ~m.Q(reviewer=m.F("applicant"))
+                    )
+                    | m.Q(
+                        state="withdrawn",
+                        reviewer=m.F("applicant"),
+                        reviewer__isnull=False,
+                        reviewed_at__isnull=False,
+                    )
+                ),
+                name="period_separate_approver",
+            ),
+        ]
+        indexes = [m.Index(fields=["workspace", "state", "operation", "-through"])]
+
+
+class JournalPage(Record):
+    period = m.ForeignKey(PeriodReview, on_delete=m.PROTECT, related_name="pages")
+    sequence = m.PositiveIntegerField()
+    rows = m.JSONField()
+
+    class Meta:
+        constraints = [m.UniqueConstraint(fields=["period", "sequence"], name="journal_page_once")]
+        ordering = ["sequence"]

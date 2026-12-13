@@ -197,7 +197,10 @@ def validated(req, b):
 
 
 def submit(req, b):
+    from .lock import check
+
     check_state(b, ("draft",))
+    check(req, b.issue_on)
     if b.preparer_id != req.member.pk:
         raise PermissionDenied("请由制单人送审，接手前请先更新草稿。")
     validated(req, b)
