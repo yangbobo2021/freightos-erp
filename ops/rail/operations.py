@@ -256,6 +256,9 @@ def exchange(board, train, d, load=True):
         gate.check(hop, stops, train.current, d["at"], "load")
         revise(hop, state="loaded", loaded_at=d["at"])
     else:
+        from . import stays
+
+        stays.before_unload(hop, d["at"])
         gate.check(hop, stops, train.current, d["at"], "unload")
         revise(hop, state="done", unloaded_at=d["at"])
     for item in rows:

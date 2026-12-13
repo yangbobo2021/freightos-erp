@@ -638,3 +638,87 @@ class RailIncidentHop(Record):
 
     class Meta:
         constraints = [m.UniqueConstraint(fields=["issue", "hop"], name="rail_affected_once")]
+
+
+class RailStay(Numbered):
+    event = m.ForeignKey(WagonEvent, on_delete=P, related_name="stays")
+    wagon = m.ForeignKey(RailWagon, on_delete=P, related_name="stays")
+    station = m.ForeignKey(RailStation, on_delete=P, related_name="stays")
+    call = m.ForeignKey(RailCall, on_delete=P, related_name="stays", null=True)
+    box = m.ForeignKey(Container, on_delete=P, related_name="rail_stays", null=True)
+    operator = m.ForeignKey(Customer, on_delete=P, related_name="rail_stays")
+    identity = m.CharField(max_length=160)
+    purpose = m.CharField(max_length=12)
+    state = m.CharField(max_length=12, default="open")
+    author = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    reference = m.CharField(max_length=100)
+    care = m.CharField(max_length=160, blank=True)
+    location = m.CharField(max_length=160)
+    region = m.CharField(max_length=100, blank=True)
+    eta = m.DateTimeField(null=True)
+    interchange = m.DateTimeField(null=True)
+    constructive = m.DateTimeField(null=True)
+    notified = m.DateTimeField(null=True)
+    notification = m.CharField(max_length=180, blank=True)
+    ordered = m.DateTimeField(null=True)
+    entered = m.DateTimeField()
+    placed = m.DateTimeField()
+    ended = m.DateTimeField(null=True)
+    evidence = m.CharField(max_length=300)
+    basis = m.CharField(max_length=64)
+    facts = m.JSONField()
+    forecast = m.JSONField(default=dict)
+    reason = m.CharField(max_length=300, blank=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["station", "reference"],
+                condition=~m.Q(state="void"),
+                name="rail_placement_voucher",
+            ),
+            m.UniqueConstraint(
+                fields=["event", "identity"],
+                condition=~m.Q(state="void"),
+                name="rail_placement_event",
+            ),
+            m.UniqueConstraint(
+                fields=["workspace", "identity"],
+                condition=m.Q(state__in=["review", "open"]),
+                name="rail_placement_pending",
+            ),
+            m.CheckConstraint(
+                condition=m.Q(placed__gte=m.F("entered"))
+                & (m.Q(ended__isnull=True) | m.Q(ended__gte=m.F("placed"))),
+                name="rail_placement_order",
+            ),
+        ]
+        indexes = [m.Index(fields=["workspace", "station", "purpose", "state", "ended"])]
+
+
+class RailStayShare(Record):
+    stay = m.ForeignKey(RailStay, on_delete=P, related_name="shares")
+    order = m.ForeignKey(RailOrder, on_delete=P, related_name="stays")
+    weight = units()
+    packages = m.PositiveIntegerField()
+
+    class Meta:
+        constraints = [m.UniqueConstraint(fields=["stay", "order"], name="rail_stay_share_once")]
+
+
+class RailStayRelease(Reviewed):
+    stay = m.ForeignKey(RailStay, on_delete=P, related_name="releases")
+    at = m.DateTimeField()
+    reference = m.CharField(max_length=100)
+    counterparty = m.CharField(max_length=140)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["stay"],
+                condition=m.Q(state__in=("draft", "active")),
+                name="rail_one_stay_release",
+            ),
+        ]

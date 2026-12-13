@@ -479,6 +479,7 @@ L004,ops/tests/test_roadissues.py::RecoveryTests.test_rejected_balance_returned_
 L004,ops/tests/test_trips.py::TripTests.test_partial_pickup_and_delivery_replay_receipts_duty_and_actual_cost_basis
 L004,web/tests/trips.spec.ts::dispatch to one driver and reconcile station receipts and actual mileage on mobile
 L005,ops/tests/test_railcards.py::RailCardsTests.test_stations_cover_network_scope_rail_services_and_independent_approval
+L005,ops/tests/test_railstays.py::Placement.test_container_occupancy_continues_after_wagon_release
 L005,"web/tests/railcards.spec.ts::validate a lease, review a wagon independently and confirm station custody"
 L007,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 L008,"web/tests/field.spec.ts::share a scoped position, stop tracking, and exchange priority dispatch receipts"
@@ -605,6 +606,7 @@ R012,ops/tests/test_railops.py::RailOperations.test_actual_container_pair_requir
 R012,ops/tests/test_railops.py::RailOperations.test_crossing_controls_actual_arrival_independent_of_import_permission
 R012,ops/tests/test_railops.py::RailOperations.test_previous_leg_and_rail_event_write_through_block_manual_duplicates
 R012,ops/tests/test_railops.py::RailOperations.test_terminal_custody_load_acceptance_rollback_and_milestone_gates
+R012,ops/tests/test_railstays.py::Placement.test_actual_loading_and_release_require_traceable_events
 R012,"web/tests/railops.spec.ts::marshal and unload a rail consignment, preserving wagon custody through arrival"
 R013,ops/tests/test_railecn.py::ElectronicConsignment.test_partner_reply_controls_physical_transition
 R013,ops/tests/test_railecn.py::ElectronicConsignment.test_test_exchange_cannot_satisfy_active_production_agreement
@@ -637,6 +639,11 @@ R016,ops/tests/test_railreceipts.py::RailReceiving.test_refusal_return_does_not_
 R016,ops/tests/test_railreceipts.py::RailReceiving.test_short_quantity_and_damaged_release_under_independent_settlement
 R016,ops/tests/test_railreceipts.py::RailReceiving.test_surplus_quarantines_extra_pieces_outside_customer_release
 R016,"web/tests/railops.spec.ts::marshal and unload a rail consignment, preserving wagon custody through arrival"
+R017,ops/tests/test_railstays.py::Placement.test_actual_loading_and_release_require_traceable_events
+R017,ops/tests/test_railstays.py::Placement.test_constructive_notice_order_and_release_corrections
+R017,ops/tests/test_railstays.py::Placement.test_container_occupancy_continues_after_wagon_release
+R017,ops/tests/test_railstays.py::Placement.test_empty_limits_history_forecast_and_no_future_sampling
+R017,web/tests/railstays.spec.ts::follow an actual receipt through station release and a second operator's review
 R018,ops/tests/test_railtel.py::Catalogue.test_real_era_catalogue_checks_children_and_namespace
 R018,ops/tests/test_railtel.py::Telematics.test_channel_scope_and_frozen_schedule
 R018,ops/tests/test_railtel.py::Telematics.test_forecast_modification_and_interruptions_remain_evidence

@@ -16,6 +16,7 @@ from .note_board import register_notes
 from .operation_board import order_movement
 from .path_board import reservations
 from .reception_board import ReceiptActions, distribution
+from .stay_board import stay_register
 
 BOX = Lookup(
     Container,
@@ -294,6 +295,7 @@ class Orders(ReceiptActions):
             order_details(r),
             *reservations(r),
             register_notes(r),
+            stay_register(order=r),
             references(order=r),
             *distribution(r),
             *order_movement(r),

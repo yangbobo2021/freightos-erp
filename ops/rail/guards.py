@@ -45,6 +45,10 @@ def protect(job, attrs):
 def protect_box(box):
     if box:
         ensure(
+            not box.rail_stays.filter(state__in=("review", "open")).exists(),
+            "该箱仍有在站占用时段待核实。",
+        )
+        ensure(
             not box.rail_lots.filter(reason="").exclude(order__state__in=("void", "done")).exists(),
             "该箱仍有铁路承运安排。",
         )
@@ -113,3 +117,12 @@ def guard_step(job, target, day):
         from .delivery import require_receipts
 
         require_receipts(rows, day)
+    if target == Stage.CLOSED:
+        from .models import RailStay
+
+        ensure(
+            not RailStay.objects.filter(
+                shares__order__in=rows, state__in=("review", "open")
+            ).exists(),
+            "请先完成铁路在站占用核实。",
+        )

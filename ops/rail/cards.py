@@ -21,6 +21,7 @@ from . import common as c
 from . import equipment as a
 from . import timetable as t
 from .models import RailOrder, RailStation, RailWagon, WagonRenewal
+from .stay_board import stay_register
 
 REVIEWED = ("author__user", "reviewer__user")
 TERM = [
@@ -263,6 +264,7 @@ class Wagons(c.RailBoard):
                 ],
             ),
             scope(r),
+            stay_register(wagon=r),
             table(
                 "接管轨迹|Custody history",
                 [

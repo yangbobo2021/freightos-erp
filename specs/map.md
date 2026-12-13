@@ -107,3 +107,4 @@ meta.md       规约的规约
 | [railx12.md](packages/railx12.md) | 北美铁路托运指令与回执 |
 | [railexchange.md](packages/railexchange.md) | 中国与国际铁路电子单证交接 |
 | [railecn.md](packages/railecn.md) | 电子共同运单 ECN |
+| [railstays.md](packages/railstays.md) | 铁路站内占用与交还 |

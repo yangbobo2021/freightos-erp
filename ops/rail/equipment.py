@@ -145,7 +145,10 @@ def ready(w, start, end):
 
 
 def record(board, w, kind, d, target, **details):
+    from . import stays
+
     c.chronological(d["at"], w.last_at)
+    stays.movement(w, kind, d["at"])
     event = board.add(
         WagonEvent,
         "WE",
