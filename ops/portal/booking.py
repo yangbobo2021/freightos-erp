@@ -12,6 +12,7 @@ from ..boards.base import (
     external,
     group,
     label,
+    link,
     note,
     page,
     register,
@@ -177,7 +178,7 @@ class BookingDesk(Board):
 
     def row(self, r):
         return [
-            r.number,
+            link(r, self.slug),
             r.reference,
             r.customer.name,
             label(MODES[r.mode]),

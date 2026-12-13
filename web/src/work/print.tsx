@@ -1,26 +1,10 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { useRef, useEffect, useState } from "react"
+import { useState } from "react"
 import { FileText, Printer } from "lucide-react"
-import JsBarcode from "jsbarcode"
+import { Code } from "../barcode"
 import { useApp, useLang } from "../api"
 import { Block } from "./blocks"
 import type { Copy, Marks } from "./types"
-
-function Code({ value }: { value: string }) {
-  const svg = useRef<SVGSVGElement>(null)
-  useEffect(() => {
-    if (svg.current)
-      JsBarcode(svg.current, value, {
-        format: "CODE128",
-        height: 46,
-        width: 2,
-        margin: 8,
-        fontSize: 15,
-        font: "monospace",
-      })
-  }, [value])
-  return <svg ref={svg} aria-label={value} role="img" />
-}
 
 function Labels({ marks: m, from, to }: { marks: Marks; from: number; to: number }) {
   const { t } = useLang()

@@ -48,12 +48,12 @@ def options(req, party):
     if scope == "selected":
         ensure(
             set(rights) <= LIMITED and "track" in rights and selected,
-            "限定单票时须指定单票并授权查货。可选对应的文件与服务。",
+            "限定单票时须指定单票并授权查货。可选对应的文件、装载与服务。",
         )
     else:
         ensure(not selected, "请单独选择整户或指定单票。")
-    if "documents" in rights:
-        ensure("track" in rights, "文件交接需要同时获准查货。")
+    if {"documents", "packing"}.intersection(rights):
+        ensure("track" in rights, "文件交接或装载需要同时获准查货。")
     until = s.DateField().run_validation(req.data.get("until"))
     ensure(until >= timezone.localdate(), "授权终止日期已过。")
     ids = list(

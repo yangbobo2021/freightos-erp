@@ -32,7 +32,7 @@ from .freight import (
 from .hubs import common as hubs
 from .models import Consol, Container, Document, Milestone, Role, Shipment, Stage
 from .movement import CONTAINERS, LANE_FIELDS, Direction, itinerary, next_step, reached
-from .portal import submissions
+from .portal import packing, submissions
 from .records import EditRecords, RecordSerializer, ensure_open, text_input
 from .sea import guards as sea
 from .sea.models import RELEASED as SEA_RELEASED
@@ -216,6 +216,7 @@ class ShipmentSerializer(DirectorySerializer):
             service_cases.guard_edit(previous, attrs)
             notices.protect(previous, attrs)
             submissions.protect(previous, attrs)
+            packing.protect(previous, attrs)
             if (
                 hasattr(previous, "client_order")
                 and attrs.get("customer", previous.customer) != previous.customer
@@ -379,6 +380,7 @@ def validate_step(job, target, day=None, *, prospective=False):
     service_cases.guard_step(job, target)
     notices.guard(job, target)
     submissions.guard(job, target)
+    packing.guard(job, target)
     carriage.guard_step(job, target, day, prospective)
     brokerage.guard_step(job, target, day)
     if (

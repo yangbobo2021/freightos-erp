@@ -13,6 +13,7 @@ import { Inquiries, InquiryDetail } from "./inquiries"
 import { Bookings, BookingDetail } from "./bookings"
 import { ClientQuotes, ClientQuoteDetail } from "./quotes"
 import { Prices, PriceDetail } from "./prices"
+import { Packing, PackDetail } from "./packing"
 import { Papers, PaperDetail } from "./papers"
 import { Shipments, Shipment } from "./track"
 import { Notices, NoticeDetail } from "./mailbox"
@@ -61,6 +62,7 @@ const modules: {
     main: Notices,
     detail: NoticeDetail,
   },
+  { to: "packing", permission: "packing", label: labels.packing, main: Packing, detail: PackDetail },
   {
     to: "papers",
     permission: "documents",

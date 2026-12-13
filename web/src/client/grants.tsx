@@ -169,8 +169,11 @@ function EditGrant({ customer, name, op, grant, done, close }: Params) {
   const toggle = (p: Permission) => {
     setRights((previous) => {
       if (previous.includes(p))
-        return previous.filter((x) => x !== p && !(p === "track" && x === "documents"))
-      if (p === "documents" && !previous.includes("track")) return [...previous, "track", "documents"]
+        return previous.filter(
+          (x) => x !== p && !(p === "track" && (x === "documents" || x === "packing")),
+        )
+      if ((p === "documents" || p === "packing") && !previous.includes("track"))
+        return [...previous, "track", p]
       return [...previous, p]
     })
   }

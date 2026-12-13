@@ -219,3 +219,47 @@ class FreightVersion(Record):
         constraints = [
             m.UniqueConstraint(fields=["request", "revision"], name="client_order_history")
         ]
+
+
+class ClientLoad(Numbered):
+    shipment = m.ForeignKey(Shipment, on_delete=P, related_name="client_loads")
+    access = m.ForeignKey(ClientAccess, on_delete=P, related_name="loads")
+    state = m.CharField(max_length=16, default="draft")
+    revision = m.PositiveIntegerField(default=0)
+    draft = m.JSONField(default=dict, blank=True)
+    owner = m.ForeignKey(Membership, on_delete=P, null=True, related_name="+")
+    closing_note = m.CharField(max_length=300, blank=True)
+    reopening = m.CharField(max_length=300, blank=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(fields=["shipment", "access"], name="packing_per_contact"),
+            m.UniqueConstraint(
+                fields=["shipment"],
+                condition=m.Q(state__in=("submitted", "change", "accepted")),
+                name="one_current_packing",
+            ),
+        ]
+        indexes = [m.Index(fields=["workspace", "state", "-updated_at"])]
+
+
+class LoadEdition(Record):
+    load = m.ForeignKey(ClientLoad, on_delete=P, related_name="editions")
+    revision = m.PositiveIntegerField()
+    manifest = m.JSONField()
+    checksum = m.CharField(max_length=64)
+    answer = m.CharField(max_length=300, blank=True)
+    result = m.CharField(max_length=16, blank=True)
+    processed = m.DateTimeField(null=True)
+    reviewer = m.ForeignKey(Membership, on_delete=P, null=True, related_name="+")
+    approved = m.JSONField(default=dict, blank=True)
+    revoked_at = m.DateTimeField(null=True)
+    revoked_by = m.ForeignKey(Membership, on_delete=P, null=True, related_name="+")
+    revoked_note = m.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["-revision"]
+        constraints = [
+            m.UniqueConstraint(fields=["load", "revision"], name="unique_client_load_rev")
+        ]

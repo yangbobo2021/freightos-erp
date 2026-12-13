@@ -2,6 +2,7 @@
 from django.urls import path
 from rest_framework.response import Response
 
+from . import packpages
 from .access import ClientEndpoint, profile
 from .grants import ClientManagement
 from .inquiries import Inquiries, Original, Preview
@@ -30,6 +31,12 @@ urlpatterns = [
     path("client/notices/", Mailbox.as_view()),
     path("client/notices/<int:pk>/", Mailbox.as_view()),
     path("client/notices/<int:pk>/files/<int:index>/", Download.as_view()),
+    path("client/packing/", packpages.Packing.as_view()),
+    path("client/packing/template/", packpages.Template.as_view()),
+    path("client/packing/<int:pk>/", packpages.Packing.as_view()),
+    path("client/packing/<int:pk>/preview/", packpages.Check.as_view()),
+    path("client/packing/<int:pk>/editions/<int:revision>/", packpages.Packing.as_view()),
+    path("client/packing/<int:pk>/download/<int:revision>/", packpages.Download.as_view()),
     path("client/papers/", Papers.as_view()),
     path("client/papers/<int:pk>/", Papers.as_view()),
     path("client/papers/<int:pk>/files/<int:revision>/", Papers.as_view()),

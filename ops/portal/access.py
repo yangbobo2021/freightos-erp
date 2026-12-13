@@ -14,8 +14,8 @@ from ..access import AtomicWork, Conflict, Replay, fingerprint, positive_id
 from ..models import Membership, Shipment, Workspace
 from .models import ClientAccess, ClientWrite
 
-SCOPES = ("track", "documents", "quotes", "booking", "service", "billing")
-LIMITED = {"track", "documents", "service"}
+SCOPES = ("track", "documents", "packing", "quotes", "booking", "service", "billing")
+LIMITED = {"track", "documents", "packing", "service"}
 
 
 def valid_customer(party):

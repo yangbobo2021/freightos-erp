@@ -75,6 +75,10 @@ def category(request, kind):
 
 
 def template(kind, en):
+    return blank_table(kind, en, COLUMNS[kind], REQUIRED[kind])
+
+
+def blank_table(kind, en, columns, required):
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter
@@ -85,11 +89,11 @@ def template(kind, en):
     sheet.title = kind
     sheet.freeze_panes = "A2"
     sheet.row_dimensions[1].height = 27
-    for index, (key, label) in enumerate(COLUMNS[kind].items(), 1):
+    for index, (key, label) in enumerate(columns.items(), 1):
         col = get_column_letter(index)
         c = sheet.cell(1, index, key if en else label)
         c.font = Font(name="Calibri", color="FFFFFF", bold=True)
-        c.fill = PatternFill("solid", fgColor="006D65" if key in REQUIRED[kind] else "536874")
+        c.fill = PatternFill("solid", fgColor="006D65" if key in required else "536874")
         c.alignment = Alignment(horizontal="center", vertical="center")
         sheet.column_dimensions[col].width = (
             32 if key in ("name", "address", "email", "notes") else 18
@@ -147,7 +151,10 @@ def read_cells(filename, data):
 
 
 def records(kind, filename, data):
-    keys = COLUMNS[kind]
+    return read_table(filename, data, COLUMNS[kind], REQUIRED[kind])
+
+
+def read_table(filename, data, keys, required):
     aliases = {v: k for k, v in keys.items()} | {k: k for k in keys}
     headers = []
     rows = []
@@ -163,7 +170,7 @@ def records(kind, filename, data):
                 if (
                     None in headers
                     or len(set(headers)) != len(headers)
-                    or not REQUIRED[kind].issubset(headers)
+                    or not required.issubset(headers)
                 ):
                     raise ValidationError("表头缺失、重复或无法识别，请使用模板第一行。")
                 continue
