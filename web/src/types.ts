@@ -453,6 +453,7 @@ export interface Payment extends Row {
   actor_name: string
 }
 export interface Charge extends Row {
+  service?: { number: string; link: string; revision: number } | null
   origin: null | { link: string; number: string; held: boolean }
   shipment: number | null
   service_customer: number | null

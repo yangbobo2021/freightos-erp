@@ -389,6 +389,11 @@ export function ChargeView({ row, run }: PanelProps<Charge>) {
           }
           actions={
             <>
+              {row.service && (
+                <Link className="btn" to={row.service.link}>
+                  {t("服务工单", "Service request")} · {row.service.number} R{row.service.revision}
+                </Link>
+              )}
               {row.origin && !row.origin.link && (
                 <span>
                   {t("历史来源", "Prior source")} · {row.origin.number}

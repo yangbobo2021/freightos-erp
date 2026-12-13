@@ -13,6 +13,7 @@ from ..air import files, flights, handling, incidents, stock, units  # noqa: F40
 from ..bonded import boards as bonded_stock  # noqa: F401
 from ..borders import profiles as border_profiles  # noqa: F401
 from ..borders import receipts as customs_filings  # noqa: F401
+from ..care import boards as care_requests  # noqa: F401
 from ..cds import board as cds_transmissions  # noqa: F401
 from ..cds import inbox as cds_notices  # noqa: F401
 from ..contracts import agreements, draws, offices, pools  # noqa: F401
@@ -92,6 +93,7 @@ MODULES = {
     "finance": "企业财务|Finance",
     "customs": "报关与归类|Customs & tariff",
     "controls": "贸易合规|Trade compliance",
+    "services": "客户服务|Customer service",
     "dossiers": "交单与证明|Trade documents",
     "air": "空运运营|Air operations",
 }

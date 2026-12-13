@@ -73,11 +73,16 @@ function CustomerView({ row }: PanelProps<Customer>) {
           />
         </Card>
         <Relations row={row} />
-        {commercial.includes(workspace.role) && (
+        {(staff.includes(workspace.role) || workspace.role === "auditor") && (
           <div className="actions">
-            <Link className="btn" to={"/pipeline?phase=all&customer=" + row.id}>
-              {t("销售机会", "Opportunities")}
+            <Link className="btn" to={"/work/service-cases?customer=" + row.id}>
+              {t("服务工单", "Service requests")}
             </Link>
+            {commercial.includes(workspace.role) && (
+              <Link className="btn" to={"/pipeline?phase=all&customer=" + row.id}>
+                {t("销售机会", "Opportunities")}
+              </Link>
+            )}
             {row.active && sales.includes(workspace.role) && (
               <Link className="btn" to={"/pipeline?new=1&customer=" + row.id}>
                 {t("新建销售机会", "New opportunity")}

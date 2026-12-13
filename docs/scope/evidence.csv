@@ -440,12 +440,18 @@ F111,ops/tests/test_funds.py::Payments.test_advance_available_after_bank_proof_a
 F111,ops/tests/test_funds.py::Payments.test_customer_deposit_offsets_across_lines_and_reversal_restores_funds
 F111,"web/tests/funds.spec.ts::prepay from a job, match a later invoice, return a residual and reconcile cash"
 F111,"web/tests/principal.spec.ts::reconcile funds, agency fees and partial principal payments through two desks"
+F112,ops/tests/test_care.py::Requests.test_request_can_be_completed_after_missing_details_and_verified_handover
 F112,ops/tests/test_decisions.py::DecisionsTests.test_missing_data_and_conflicts
 F113,ops/tests/test_agenda.py::AirAgenda.test_first_live_leg_cutoff_and_change_path
 F113,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 F113,ops/tests/test_hubs.py::TransferTests.test_missed_connection_reroutes_remainder
 F113,ops/tests/test_hubs.py::TransferTests.test_recount_and_cancel_downstream
 F113,ops/tests/test_schedule.py::ScheduleTests.test_preview_effect_confirm_replay_and_replacement
+F114,ops/tests/test_care.py::Requests.test_currency_supplier_and_shipment_guards_with_decline
+F114,ops/tests/test_care.py::Requests.test_dispute_rework_and_one_set_of_estimates_in_grouped_settlement
+F114,ops/tests/test_care.py::Requests.test_included_scope_does_not_bill_again
+F114,ops/tests/test_care.py::Requests.test_revisions_signoff_visibility_and_customer_copy
+F114,"web/tests/care.spec.ts::review extra services, check the customer copy and hand work off before finance can bill"
 F115,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
 F115,ops/tests/test_pipeline.py::Pipeline.test_alternatives_are_mutually_exclusive_with_one_operating_job
 F115,ops/tests/test_pipeline.py::Pipeline.test_reviewed_source_and_ai_offer_share_one_opportunity
@@ -493,6 +499,7 @@ F129,ops/tests/test_agenda.py::OceanAgenda.test_managed_booking_response_resolve
 F129,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 F129,ops/tests/test_ocean.py::BookingTests.test_actual_application_amendment_confirmation_and_schedule_reconciliation
 F129,ops/tests/test_schedule.py::ScheduleTests.test_preview_effect_confirm_replay_and_replacement
+F130,ops/tests/test_care.py::Requests.test_dispute_rework_and_one_set_of_estimates_in_grouped_settlement
 F130,ops/tests/test_dwell.py::DwellTests.test_split_reversal_dispute_and_reissue
 F130,ops/tests/test_money.py::MoneyTests.test_currency_scale_quote_surcharges_weight_breaks_and_history
 F130,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_and_conversion
@@ -627,6 +634,7 @@ G001,web/tests/product.spec.ts::work with forwarding alone and do not offer oper
 G007,ops/tests/test_billing.py::FreightBills.test_group_two_jobs_and_reconcile_customer_gross_and_balance
 G007,ops/tests/test_billing.py::FreightBills.test_same_party_direction_currency_dates_reference_and_eligibility
 G007,ops/tests/test_billing.py::FreightBills.test_supplier_review_back_to_preparer_and_edition_history
+G007,ops/tests/test_care.py::Requests.test_dispute_rework_and_one_set_of_estimates_in_grouped_settlement
 G007,ops/tests/test_concurrency.py::ConcurrentOperations.test_two_drafts_compete_for_an_estimate
 G007,web/tests/billing.spec.ts::group shipments and review a bilingual bill before posting
 G008,ops/tests/test_agenda.py::FinancialAgenda.test_review_eligibility_live_receipts_and_multi_line_bill

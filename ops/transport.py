@@ -9,6 +9,7 @@ from . import operator_hooks as optional
 from . import product
 from .access import DESK, LEADS, OPERATIONS, record_event, require, revise
 from .air.guards import protect_master, protect_milestone, protect_shipment
+from .care import flow as service_cases
 from .checks import discrepancies
 from .contracts import space
 from .controls import service as controls
@@ -179,6 +180,7 @@ class ShipmentSerializer(DirectorySerializer):
         previous = self.instance
         if previous:
             ensure_open(previous)
+            service_cases.guard_edit(previous, attrs)
             fixed = set()
             if (
                 product.tracked(previous.workspace, "customs")
@@ -292,6 +294,7 @@ def validate_step(job, target, day=None):
     from .advance import guards as advance
 
     advance.guard_step(job, target, day)
+    service_cases.guard_step(job, target)
     if (
         target in (Stage.CANCELLED, Stage.CLOSED)
         and job.funds.filter(state__in=["review", "approved", "available"]).exists()

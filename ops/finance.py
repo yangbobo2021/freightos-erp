@@ -55,6 +55,17 @@ class PaymentSerializer(AmountOutput, RecordSerializer):
 
 
 class ChargeSerializer(AmountOutput, DirectorySerializer):
+    service = serializers.SerializerMethodField()
+
+    def get_service(self, obj):
+        if entry := getattr(obj, "service_posting", None):
+            case = entry.plan.case
+            return dict(
+                number=case.number,
+                link=f"/work/service-cases/{case.pk}",
+                revision=entry.plan.revision,
+            )
+
     origin = serializers.SerializerMethodField()
 
     def get_origin(self, obj):
@@ -99,7 +110,9 @@ class Charges(CreateRecords):
     queryset = Charge.objects.prefetch_related("payments__actor__user", "payments__remittance")
 
     def get_queryset(self):
-        return with_sources(super().get_queryset(), self.request.workspace)
+        return with_sources(super().get_queryset(), self.request.workspace).select_related(
+            "service_posting__plan__case"
+        )
 
     serializer_class = ChargeSerializer
     write_roles = FINANCE

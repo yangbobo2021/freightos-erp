@@ -3,7 +3,7 @@ import { RelatedWork } from "./work/related"
 import { Prepare } from "./studio"
 import { FreightPanel } from "./freight"
 import { icons, stageName, waterMode, modeLabel } from "./movement"
-import { commercial, finance } from "./labels"
+import { commercial, finance, staff } from "./labels"
 import { Link, useSearchParams } from "react-router-dom"
 import {
   ArrowRight,
@@ -349,6 +349,11 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
                   >
                     {t("航空档案", "Air files")}
                     <ArrowUpRight size={15} />
+                  </Link>
+                )}
+                {(staff.includes(role) || role === "auditor") && (
+                  <Link className="btn" to={"/work/service-cases?shipment=" + job.id}>
+                    {t("服务工单", "Service requests")}
                   </Link>
                 )}
                 {open && <Prepare input={{ shipment: job.id }} />}

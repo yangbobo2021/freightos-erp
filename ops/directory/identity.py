@@ -190,6 +190,8 @@ def preview(req):
 
 def protection(ws, source):
     # Do not use a new identity to change a live obligation or soften a credit gate.
+    if source.service_cases.filter(resolved_at=None).exists():
+        return "原单位有未结服务请求。"
     if source.opportunities.exclude(phase__in=["won", "lost"]).exists():
         return "原单位有跟进中的销售机会。"
     if source.subsidiaries.exists() or source.duplicates.exists():

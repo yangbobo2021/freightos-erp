@@ -18,6 +18,7 @@ TYPES = {
     "docs": "交单与证明|Documents",
     "border": "预报与核查|Filing and review",
     "hub": "中转任务|Transfers",
+    "care": "客户服务|Customer service",
     "other": "其他业务|Other",
 }
 
@@ -25,6 +26,8 @@ TYPES = {
 def group(t):
     if t.work_link.startswith("/work/"):
         slug = t.work_link.split("/")[2]
+        if slug == "service-cases":
+            return "care"
         if slug.startswith("air-"):
             return "air"
         if slug.startswith(("sea-", "ocean-")):
@@ -103,6 +106,23 @@ def requirements(task):
         roles = tuple(r for r in command.roles or board.write if r in STAFF and r in board.read)
         return Eligibility(roles, tuple(sorted({n for n in blocked if n})), code, obj.version)
 
+    if slug == "service-cases":
+        if obj.state == "review":
+            plan = obj.plans.filter(revision=obj.revision).first()
+            return need("review", plan.author_id) if plan else Eligibility()
+        if obj.state == "delivered":
+            return need("finish", obj.delivered_by_id if obj.kind == "extra" else None)
+        if obj.state == "new" and obj.kind == "extra":
+            return need("pricing" if obj.shipment_id else "bind")
+        return need(
+            {
+                "waiting": "reply",
+                "pricing": "price",
+                "ready": "send",
+                "sent": "answer",
+                "working": "deliver",
+            }.get(obj.state, "start")
+        )
     if slug == "ocean-bookings":
         return need(
             "reconcile"
