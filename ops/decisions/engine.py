@@ -23,7 +23,7 @@ from .clarify import questions
 from .intake import extract_intake, resolve_subject, source_digest
 from .scoring import rank, reliability
 
-ENGINE = "portfold/decision-1"
+ENGINE = "portfold/decision-2"
 
 
 def native(data):

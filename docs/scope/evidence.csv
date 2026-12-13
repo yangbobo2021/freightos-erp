@@ -933,6 +933,8 @@ G018,"web/tests/payables.spec.ts::read CSV charges, explain an AP variance and r
 G019,ops/tests/test_effectiveness.py::RecommendationReport.test_decision_denominators_and_different_outcomes_by_strategy
 G019,ops/tests/test_effectiveness.py::RecommendationReport.test_direct_conversion_and_late_arrival_are_distinct_from_subjective_feedback
 G019,ops/tests/test_effectiveness.py::RecommendationReport.test_private_report_preserves_role_filter_and_workbook_evidence
+G019,ops/tests/test_learning.py::CustomerLearning.test_exclude_manual_overrides_adverse_reviews_cancelled_jobs_and_duplicate_sources
+G019,ops/tests/test_learning.py::CustomerLearning.test_two_distinct_confirmed_arrivals_inform_next_offer_and_late_reassessment_overrides_feedback
 G019,ops/tests/test_results.py::OutcomeTests.test_completed_task_is_not_evidence_of_resolution_and_withdrawals_do_not_count
 G019,ops/tests/test_results.py::OutcomeTests.test_live_receivables_reconcile_by_currency_after_reversal_and_cancellation
 G019,ops/tests/test_results.py::OutcomeTests.test_override_repricing_and_conversion_belong_to_the_exact_version
@@ -1014,7 +1016,9 @@ N003,ops/tests/test_recall.py::RecallTests.test_learn_only_from_independent_matc
 N004,ops/tests/test_correspondence.py::Correspondence.test_missing_volume_customer_question_reply_and_deadline_rerank
 N004,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N004,ops/tests/test_decisions.py::DecisionsTests.test_missing_data_and_conflicts
+N004,ops/tests/test_learning.py::CustomerLearning.test_ambiguous_price_needs_verified_reason_and_latest_reply_outranks_the_first_request
 N004,"web/tests/00-export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
+N004,"web/tests/learning.spec.ts::Use customer evidence, opt out on revision and remove an exceptional case from subsequent ranking"
 N005,ops/tests/test_correspondence.py::Correspondence.test_missing_volume_customer_question_reply_and_deadline_rerank
 N005,ops/tests/test_decisions.py::DecisionsTests.test_compare_weight_breaks_persist_chosen_and_hold_billing_basis
 N005,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
@@ -1057,9 +1061,14 @@ N009,"web/tests/00-export.spec.ts::rank three air carriers, exclude a late optio
 N009,web/tests/00-export.spec.ts::turn a plain language request into an accountable follow-up and preserve feedback
 N010,ops/tests/test_decisions.py::DecisionsTests.test_preferences_learn_only_from_explicit_useful_feedback
 N010,ops/tests/test_decisions.py::DecisionsTests.test_stale_proposal_replan_and_human_override
+N010,ops/tests/test_learning.py::CustomerLearning.test_exclude_manual_overrides_adverse_reviews_cancelled_jobs_and_duplicate_sources
+N010,ops/tests/test_learning.py::CustomerLearning.test_personalized_ranking_is_optional_and_cannot_learn_from_itself
+N010,ops/tests/test_learning.py::CustomerLearning.test_stop_reuse_rechecks_before_execution_and_preserves_the_original
+N010,ops/tests/test_learning.py::CustomerLearning.test_two_distinct_confirmed_arrivals_inform_next_offer_and_late_reassessment_overrides_feedback
 N010,ops/tests/test_recall.py::RecallTests.test_learn_only_from_independent_matches_and_audit_edits
 N010,ops/tests/test_road_batch.py::BatchTests.test_row_errors_overrides_and_confirmed_customer_template
 N010,ops/tests/test_road_intake.py::IntakeTests.test_reviewed_alias_customer_direction_and_withdrawal
+N010,"web/tests/learning.spec.ts::Use customer evidence, opt out on revision and remove an exceptional case from subsequent ranking"
 N011,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 N012,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 N012,ops/tests/test_insights.py::InsightsTests.test_explicit_job_overrides_context_and_limits_email_facts
@@ -1077,6 +1086,7 @@ N014,"web/tests/teamwork.spec.ts::assign a live task, record personal acceptance
 N015,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
 N015,ops/tests/test_insights.py::InsightsTests.test_external_model_requires_opt_in_and_preserves_business_data
 N016,ops/tests/test_decisions.py::DecisionsTests.test_missing_data_and_conflicts
+N016,ops/tests/test_learning.py::CustomerLearning.test_ambiguous_price_needs_verified_reason_and_latest_reply_outranks_the_first_request
 N016,ops/tests/test_recall.py::RecallTests.test_source_scope_or_explicit_values_block_guesses
 N016,ops/tests/test_road_intake.py::IntakeTests.test_address_similarity_time_and_unsupported_units
 N016,ops/tests/test_road_intake.py::IntakeTests.test_reviewed_alias_customer_direction_and_withdrawal

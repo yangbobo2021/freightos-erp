@@ -62,6 +62,7 @@ export type Prompt = {
   lang?: Lang
   strategy?: Strategy | ""
   fields?: Record<string, string>
+  use_history?: boolean
   reading?: number
 }
 export type Proposal = {
@@ -81,6 +82,21 @@ export type Proposal = {
     strategy: Strategy
     source: string
     signals: string[]
+    learning?: {
+      strategy: Strategy | null
+      basis: "arrival" | "mixed" | "feedback"
+      window: number
+      threshold: number
+      minimum: number
+      limit: number
+      support: number
+      samples: number
+      observed: number
+      late: number
+      confirmed: number
+      excluded: number
+      references: { id: number; number: string; basis: string }[]
+    } | null
     history?: { strategy: Strategy; examples: string[]; samples: number }
   }
   conditional?: string
@@ -132,6 +148,7 @@ export interface BriefRow extends Row {
 }
 export interface Brief extends BriefRow {
   assessed: boolean
+  reuse_preference: boolean
   brief: Proposal
   instruction: string
   inputs: Prompt
@@ -212,6 +229,7 @@ export const origins: Vocabulary = {
   model: ["模型建议", "Model"],
   match: ["名称或邮箱", "Name / email"],
   history: ["客户偏好", "Preference"],
+  ambiguous: ["目标待核实", "Confirm objective"],
   instruction: ["业务目标", "Instruction"],
   default: ["默认策略", "Default"],
 }

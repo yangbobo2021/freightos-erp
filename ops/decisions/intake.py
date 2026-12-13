@@ -43,6 +43,7 @@ def validate_payload(payload):
             child=serializers.CharField(allow_blank=True, max_length=220), default=dict
         )
         strategy = serializers.ChoiceField(choices=POLICIES, allow_blank=True, default="")
+        use_history = serializers.BooleanField(default=True)
         deadline = serializers.DateField(allow_null=True, required=False)
         reading = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
         lang = serializers.ChoiceField(choices=("zh", "en"), default="zh")
@@ -136,7 +137,7 @@ def extract_intake(request, inputs, subject, actor):
             if not facts.get(key):
                 origins[key] = "model"
                 facts[key] = value
-    memory = recommend(subject) if subject else None
+    memory = recommend(subject) if subject and inputs.get("use_history", True) else None
     if memory and firm and memory["customer"]["id"] == firm.pk:
         for key, detail in memory["suggestions"].items():
             if not facts.get(key):
@@ -183,8 +184,16 @@ def extract_intake(request, inputs, subject, actor):
             .get()
         )
         update["body"] = update["body"][:800]
-    objectives = (update["body"] + "\n" + text) if update else text
-    target = identify(inputs["text"] or objectives, inputs.get("strategy"), firm, corrected)
+    target = identify(
+        inputs["text"] or text,
+        inputs.get("strategy"),
+        firm,
+        corrected,
+        actor=actor,
+        subject=subject,
+        use_history=inputs.get("use_history", True),
+        latest=update["body"] if update and not inputs["text"] else "",
+    )
     return {
         "facts": corrected,
         "sources": origins,

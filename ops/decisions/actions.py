@@ -214,6 +214,12 @@ def execute(request, plan, key, reason):
     )
     if not choice:
         raise ValidationError("请选择可用的行动。")
+    if (
+        choice["type"] == "quote"
+        and current["brief"]["objective"]["source"] == "ambiguous"
+        and not reason
+    ):
+        raise ValidationError("本次目标有否定或冲突，请注明核实依据或明确选择策略后重算。")
     if not choice["recommended"] and not reason:
         raise ValidationError("请填写改选方案的依据。")
     result = (

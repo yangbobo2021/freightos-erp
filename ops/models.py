@@ -757,6 +757,7 @@ class DecisionReview(Record):
 class Brief(Numbered):
     """A versioned, human-readable decision with source data and a reversible local result."""
 
+    reuse_preference = models.BooleanField(default=True)
     kind = models.CharField(max_length=30)
     state = models.CharField(max_length=20, default="review")
     actor = models.ForeignKey(Membership, on_delete=models.PROTECT, related_name="briefs")

@@ -24,7 +24,7 @@ import { useApp, useLang, useQuery } from "./api"
 import { Heading, Empty, Flag, FormFooter, Load, Modal, useSubmit, DetailList } from "./ui"
 import { Card, Copy } from "./panels"
 import { CustomerField, ReviewFields } from "./editor"
-import { fields, money, staff, states, timestamp, type T } from "./labels"
+import { fields, money, sales, staff, states, timestamp, type T } from "./labels"
 import { nameOf, describe, fieldLabel, modeLabel, bases } from "./movement"
 import { OutcomeCard } from "./outcomes"
 import { BriefBadge } from "./studio"
@@ -230,6 +230,7 @@ function Offers({
   const options = data.offers || []
   const objective = data.objective!
   const currency = [...new Set(options.map((v) => v.currency))]
+  const learning = objective.learning
   return (
     <>
       <Card
@@ -246,8 +247,52 @@ function Offers({
             <div>
               {t("选择依据", "Selection")} · {nameOf(t, origins, objective.source)}{" "}
               {objective.signals.join(" / ")}{" "}
-              {objective.source === "history" && objective.history?.examples.join(" / ")}
+              {objective.source === "history" && !learning && objective.history?.examples.join(" / ")}
             </div>
+            {objective.source === "ambiguous" && (
+              <Flag danger>
+                {t(
+                  "识别到否定或冲突的要求，未套用历史偏好。请明确策略后重算，或填写核实依据。",
+                  "Conflicting or negative instructions. Prior preferences were skipped. Set a strategy and replan or explain your verification.",
+                )}
+              </Flag>
+            )}
+            {row.inputs.use_history === false && (
+              <small>{t("本次未参考客户历史。", "Customer history was skipped.")}</small>
+            )}
+            {learning && (
+              <details className="plan-learning">
+                <summary>
+                  {learning.strategy
+                    ? nameOf(t, strategies, learning.strategy)
+                    : t("偏好依据不足", "Inconclusive history")}{" "}
+                  · {learning.support}/{learning.samples} ·{" "}
+                  {learning.basis === "arrival"
+                    ? t("实际到达", "Recorded arrivals")
+                    : learning.basis === "mixed"
+                      ? t("到达与反馈", "Arrivals and feedback")
+                      : t("经办反馈", "Staff feedback")}
+                </summary>
+                <p>
+                  {t(
+                    `近 ${learning.window} 天最多核对 ${learning.limit} 条明确选择的同类案例。至少 ${learning.minimum} 票支持、占比达到 ${learning.threshold}% 才引用。实际到达样本足够后，只按履约结果计算。`,
+                    `Up to ${learning.limit} comparable explicit choices in ${learning.window} days. Requires ${learning.minimum}+ supporting jobs and ${learning.threshold}% agreement. Once enough arrivals are recorded, only delivery performance counts.`,
+                  )}
+                </p>
+                <div>
+                  {t("实际到达", "Arrivals")} {learning.observed} · {t("其中迟到", "Late")}{" "}
+                  {learning.late} · {t("仅经办认可", "Feedback only")} {learning.confirmed} ·{" "}
+                  {t("未纳入", "Excluded")} {learning.excluded}
+                </div>
+                <div className="actions">
+                  {learning.references.map((r) => (
+                    <Link key={r.id} to={"/studio/" + r.id} className="link">
+                      {r.number} <ArrowUpRight size={12} />
+                    </Link>
+                  ))}
+                </div>
+              </details>
+            )}
             {data.start && (
               <div>
                 {t("估算起点", "Plan from")} {data.start}{" "}
@@ -558,7 +603,7 @@ function JobActions({
   )
 }
 
-type Review = "execute" | "decline" | "replan" | "withdraw" | "useful" | "change"
+type Review = "reuse" | "execute" | "decline" | "replan" | "withdraw" | "useful" | "change"
 function ReviewModal({
   row,
   op,
@@ -579,6 +624,9 @@ function ReviewModal({
   const [strategy, setPolicy] = useState<Strategy | "">(row.inputs.strategy || "")
   const [deadline, setDue] = useState(b.deadline || "")
   const title = {
+    reuse: row.reuse_preference
+      ? t("停止引用此案例", "Exclude example")
+      : t("恢复引用此案例", "Allow example"),
     execute: t("确认行动", "Confirm action"),
     decline: t("不采纳", "Decline"),
     withdraw: t("撤回行动", "Withdraw"),
@@ -600,14 +648,17 @@ function ReviewModal({
               ? {
                   fields: { ...row.inputs.fields, ...delta },
                   strategy,
+                  use_history: form.get("use_history") === "on",
                   ...(customer !== row.customer ? { customer } : {}),
                   ...(deadline !== (b.deadline || "") ? { deadline: deadline || null } : {}),
                 }
               : {}),
           }
-        : rating
-          ? { outcome: op, feedback: reason }
-          : { choice: choice?.key, reason }
+        : op === "reuse"
+          ? { allow: !row.reuse_preference, reason }
+          : rating
+            ? { outcome: op, feedback: reason }
+            : { choice: choice?.key, reason }
     const next = await api<Brief>("briefs/" + row.id + "/" + (rating ? "feedback" : op), {
       data: payload,
       key,
@@ -618,7 +669,10 @@ function ReviewModal({
     close()
     if (next.id !== row.id) navigate("/studio/" + next.id)
   })
-  const required = op === "execute" ? !choice?.recommended : op !== "useful" && op !== "replan"
+  const required =
+    op === "execute"
+      ? !choice?.recommended || (choice.type === "quote" && b.objective?.source === "ambiguous")
+      : op !== "useful" && op !== "replan"
   const offer = b.offers?.find((o) => o.key === choice?.key)
   return (
     <Modal title={title} close={close} size={op === "replan" ? "large" : ""} locked={submit.busy}>
@@ -704,16 +758,32 @@ function ReviewModal({
                       />
                     </label>
                   </div>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      name="use_history"
+                      defaultChecked={row.inputs.use_history !== false}
+                    />
+                    {t("参考客户历史", "Use customer history")}
+                  </label>
                   <CustomerField value={customer} update={select} />
                   <ReviewFields mail data={values} change={change} />
                 </>
               )}
             </>
           )}
-          {op === "useful" && (
+          {op === "reuse" && (
             <p>
               {t(
-                "明确选择过的偏好将用于同客户、同线路及同货类的后续排序。",
+                "仅影响后续客户偏好计算。原有业务和历史建议均保留。",
+                "Affects future preference calculations. Existing business records and earlier plans are preserved.",
+              )}
+            </p>
+          )}
+          {op === "useful" && row.quote && row.inputs.strategy && (
+            <p>
+              {t(
+                "经验证的明确偏好可用于同客户、同线路和同货类的后续排序。",
                 "Explicit preferences inform similar future enquiries for this customer.",
               )}
             </p>
@@ -855,6 +925,16 @@ function Decision({ row }: { row: Brief }) {
                       )}
                   </div>
                 )}
+                {row.state === "done" &&
+                  row.quote &&
+                  row.inputs.strategy &&
+                  sales.includes(workspace.role) && (
+                    <button className="plain link" onClick={() => show("reuse")}>
+                      {row.reuse_preference
+                        ? t("停止引用此案例", "Exclude example")
+                        : t("恢复引用此案例", "Allow example")}
+                    </button>
+                  )}
                 {row.outcome && (
                   <p className="hint">
                     {row.outcome === "useful"

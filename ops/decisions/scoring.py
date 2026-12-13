@@ -11,7 +11,7 @@ from decimal import Decimal
 from django.utils import timezone
 
 from ..air.timetable import plan_day
-from ..models import Brief, Milestone, Stage
+from ..models import Milestone, Stage
 
 # Short, deliberately bilingual seed utterances. User corrections remain inside the account.
 EXAMPLES = {
@@ -43,8 +43,32 @@ def tokenize(text):
     return Counter(words)
 
 
+NEGATIVE = re.compile(
+    r"不(?:考[虑慮]|要|求|必|急|需|用|选|赶|以|優先|优先|追求|喜[欢歡]|再|是)|无需|不宜|别选|避免|放弃"
+    r"|\b(?:no|not|avoid|never|without|don't|isn't)\b",
+    re.I,
+)
+
+
 def recognize(text):
-    return classify(text, EXAMPLES, "balanced")
+    # Keep an explicit negative or contradictory request out of the preference fallback.
+    positive, uncertain = {}, set()
+    for part in re.split(
+        r"[。！？,，；;\n]|(?:但是|而是|改为|改用)|\b(?:but|instead)\b", text[:4096], flags=re.I
+    ):
+        option, tokens = classify(part, EXAMPLES, "balanced")
+        if not tokens:
+            if caution := re.search(r"不急|非急|不赶|无需加急|\bno (?:rush|urgency)\b", part, re.I):
+                uncertain.add(caution.group().lower())
+            continue
+        if NEGATIVE.search(part) or option == "balanced":
+            uncertain.update(tokens)
+        else:
+            positive.setdefault(option, set()).update(tokens)
+    if len(positive) == 1:
+        key = next(iter(positive))
+        return key, sorted(positive[key])
+    return "balanced", sorted(uncertain.union(*positive.values()))
 
 
 def classify(text, examples, fallback):
@@ -81,54 +105,33 @@ def classify(text, examples, fallback):
     return supported[0][1], supported[0][2]
 
 
-def preference(customer, fields):
-    if not customer or not fields.get("mode"):
-        return None
-    samples = (
-        Brief.objects.filter(
-            workspace=customer.workspace,
-            customer=customer,
-            kind="quote",
-            state="done",
-            outcome="useful",
-            quote__isnull=False,
-            quote__mode=fields["mode"],
-            quote__origin=fields.get("origin", ""),
-            quote__destination=fields.get("destination", ""),
-            quote__direction=fields.get("direction", ""),
-            quote__category=fields.get("category", ""),
-            selected_at__gte=timezone.now() - timedelta(days=180),
-        )
-        .exclude(quote__state__in=["void", "rejected"])
-        .order_by("-selected_at", "-id")
+def identify(text, strategy, customer, fields, *, actor, subject, use_history, latest=""):
+    from .learning import preference
+
+    recognized, signals = recognize(latest) if latest else ("balanced", [])
+    if not signals:
+        recognized, signals = recognize(text)
+    learning = (
+        preference(customer, fields, POLICIES, actor, subject)
+        if use_history and not signals and not strategy
+        else None
     )
-    explicit = [
-        (number, inputs["strategy"])
-        for number, inputs in samples.values_list("number", "inputs")[:20]
-        if inputs.get("strategy") in POLICIES
-    ]
-    if len(explicit) < 2:
-        return None
-    choice, frequency = Counter(v for _, v in explicit).most_common(1)[0]
-    if frequency / len(explicit) < 0.7:
-        return None
-    return {
-        "strategy": choice,
-        "examples": [n for n, v in explicit if v == choice],
-        "samples": len(explicit),
-    }
-
-
-def identify(text, strategy, customer, fields):
-    recognized, signals = recognize(text)
-    history = preference(customer, fields)
+    history = None
+    if learning and learning["strategy"]:
+        history = {
+            "strategy": learning["strategy"],
+            "examples": [item["number"] for item in learning["references"]],
+            "samples": learning["samples"],
+        }
     source = "default"
     if strategy:
         source = "user"
     elif recognized != "balanced":
         source = "instruction"
         strategy = recognized
-    elif history and not signals:
+    elif signals:
+        source = "ambiguous"
+    elif history:
         source = "history"
         strategy = history["strategy"]
     return {
@@ -136,6 +139,7 @@ def identify(text, strategy, customer, fields):
         "source": source,
         "signals": signals,
         "history": history,
+        "learning": learning,
     }
 
 

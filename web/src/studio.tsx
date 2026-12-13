@@ -87,6 +87,7 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
     { t } = useLang()
   const [text, setText] = useState(""),
     [strategy, setStrategy] = useState<Strategy | "">(""),
+    [history, setHistory] = useState(true),
     [remote, setRemote] = useState(false)
   const { propose, busy, error } = usePropose()
   const navigate = useNavigate()
@@ -104,7 +105,7 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
       navigate("/studio")
       return
     }
-    propose({ text, strategy }, remote)
+    propose({ text, strategy, use_history: history }, remote)
   }
   return (
     <form className={"plan-box" + (compact ? " compact" : "")} onSubmit={submit}>
@@ -134,7 +135,7 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
               <Sparkles size={19} />
               {t("需要处理什么？", "What needs attention?")}
             </div>
-            <span>{remote ? workspace.model : t("本地处理", "On device")}</span>
+            <span>{remote ? workspace.model : t("本地处理", "Local processing")}</span>
           </div>
           <textarea
             name="instruction"
@@ -169,6 +170,14 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
                     </option>
                   ))}
                 </select>
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={history}
+                    onChange={(e) => setHistory(e.target.checked)}
+                  />
+                  {t("参考客户历史", "Use customer history")}
+                </label>
                 {workspace.ai && workspace.provider && (
                   <label className="check">
                     <input

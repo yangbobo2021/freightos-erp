@@ -11,7 +11,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from .. import assistant
-from ..access import DESK, LEADS, STAFF, Scoped, record_event, require, revise
+from ..access import DESK, LEADS, SALES, STAFF, Scoped, record_event, require, revise
 from ..extraction import MAIL_KEYS
 from ..models import Brief, Enquiry, Shipment
 from ..records import ReadRecords, text_input
@@ -63,7 +63,7 @@ class Briefs(ReadRecords):
     )
     serializer_class = BriefDetail
     write_roles = STAFF
-    action_roles = {"withdraw": STAFF, "assess": LEADS}
+    action_roles = {"withdraw": STAFF, "assess": LEADS, "reuse": SALES}
     search_fields = (
         "number",
         "title",
@@ -142,6 +142,19 @@ class Briefs(ReadRecords):
     def withdraw(self, request, pk=None):
         plan = self.get_object()
         withdraw(request, plan, text_input(request, "reason"))
+        return self.saved(plan)
+
+    @action(detail=True, methods=["post"])
+    def reuse(self, request, pk=None):
+        plan = self.get_object()
+        if plan.state != "done" or not plan.quote_id or not plan.inputs.get("strategy"):
+            raise ValidationError("仅能调整明确选择过策略的已执行报价案例。")
+        flag = request.data.get("allow")
+        if not isinstance(flag, bool) or flag == plan.reuse_preference:
+            raise ValidationError("请选择需要变更的引用状态。")
+        note = text_input(request, "reason", 600)
+        revise(plan, reuse_preference=flag)
+        record_event(request, plan, "preference", allow=flag, reason=note)
         return self.saved(plan)
 
     @action(detail=True, methods=["post"])

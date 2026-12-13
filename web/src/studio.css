@@ -600,3 +600,22 @@
   opacity: 0.5;
   cursor: default;
 }
+
+.plan-learning {
+  margin-block: 7px;
+  padding: 8px 12px;
+  background: #f4f9f8;
+  border-radius: 8px;
+  line-height: 1.6;
+}
+.plan-learning summary {
+  color: var(--dark);
+  cursor: pointer;
+  font-weight: 600;
+}
+.plan-learning p {
+  margin: 9px 0;
+}
+.plan-learning .actions:not(:empty) {
+  margin-top: 8px;
+}
