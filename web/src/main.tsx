@@ -13,7 +13,7 @@ import {
   type ReactNode,
 } from "react"
 import { BrowserRouter } from "react-router-dom"
-import { ArrowRight, Eye, EyeOff, Globe2, LockKeyhole } from "lucide-react"
+import { ArrowRight, Eye, EyeOff, Globe2, LockKeyhole, FlaskConical } from "lucide-react"
 import { Locale, useLang, createClient, type Client } from "./api"
 import { Brand, Flag, Spinner, Load, useSubmit } from "./ui"
 import { WorkspaceApp } from "./workspace"
@@ -198,7 +198,9 @@ function Account({
                 {t("同时创建独立的培训空间", "Add a separate training workspace")}
                 <small>
                   {t(
-                    "内含 34 票示例业务，正式空间保持空白。",
+                    session.sandbox
+                      ? "内含 34 票示例业务，新建的试用空间保持空白。"
+                      : "内含 34 票示例业务，正式空间保持空白。",
                     "34 fictional shipments, separate from your new workspace.",
                   )}
                 </small>
@@ -320,6 +322,14 @@ function App() {
   }
   return (
     <Locale.Provider value={locale}>
+      {session?.sandbox && (
+        <div className="sandbox-bar" role="status">
+          <FlaskConical size={14} aria-hidden="true" />
+          <strong>{locale.t("隔离试用", "Sandbox")}</strong>
+          <b title={session.sandbox}>{session.sandbox}</b>
+          <span>{locale.t("请只用虚构资料", "Fictional data only")}</span>
+        </div>
+      )}
       {!session ? (
         <Load error={failure} retry={reload} />
       ) : !session.user || token ? (

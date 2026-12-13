@@ -3,6 +3,7 @@
 
 import logging
 import os
+import secrets
 import signal
 import sys
 import tempfile
@@ -53,6 +54,8 @@ def main():
         os.environ.update(
             DJANGO_SETTINGS_MODULE="portfold.settings",
             PORTFOLD_ENV="test",
+            PORTFOLD_SANDBOX="",
+            PORTFOLD_SECRET_KEY=secrets.token_urlsafe(56),
             PORTFOLD_DATABASE_URL="sqlite:///" + str(Path(temp) / "test.sqlite3"),
             PORTFOLD_OPENAI_API_KEY="",
             PORTFOLD_HOSTS="127.0.0.1,localhost",

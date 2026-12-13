@@ -4,6 +4,7 @@ set -eu
 cd "$(dirname "$0")/.."
 umask 077
 export PORTFOLD_ENV=test
+export PORTFOLD_SANDBOX=''
 export PORTFOLD_OPENAI_API_KEY=""
 export PORTFOLD_DATABASE_URL=sqlite:///:memory:
 export PORTFOLD_TEST_DISK=1

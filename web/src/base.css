@@ -878,3 +878,47 @@ input[type="file"]::file-selector-button {
     scroll-behavior: auto !important;
   }
 }
+
+.sandbox-bar {
+  position: sticky;
+  top: 0;
+  z-index: 14;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  background: #ffedbd;
+  color: #5a4006;
+  font-size: 12px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+.sandbox-bar b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font:
+    600 12px ui-monospace,
+    monospace;
+}
+.sandbox-bar span {
+  padding-left: 8px;
+  border-left: 1px solid #b8974b;
+}
+.sandbox-bar ~ .shell .rail,
+.sandbox-bar ~ .shell .topbar,
+.sandbox-bar ~ .station-view .topbar {
+  top: 30px;
+}
+.sandbox-bar ~ .auth,
+.sandbox-bar ~ .shell,
+.sandbox-bar ~ .portal-shell {
+  min-height: calc(100dvh - 30px);
+}
+@media print {
+  .sandbox-bar {
+    position: static;
+    border-bottom: 1px solid currentColor;
+  }
+}

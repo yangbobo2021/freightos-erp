@@ -72,6 +72,7 @@ def initialize(company, owner, *, training=False):
 def session_data(request):
     result = {
         "csrf": get_token(request),
+        **({"sandbox": settings.SANDBOX} if settings.SANDBOX else {}),
         "user": None,
         "setup": settings.ALLOW_SETUP and not Workspace.objects.exists(),
     }

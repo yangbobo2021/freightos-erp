@@ -7,12 +7,23 @@ from pathlib import Path
 import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
 
+from .sandbox import directory as sandbox_directory
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 LOCAL_DIR = BASE_DIR / ".local"
+SANDBOX = os.environ.get("PORTFOLD_SANDBOX", "")
+if SANDBOX:
+    if os.environ.get("PORTFOLD_ENV") != "local":
+        raise ImproperlyConfigured("Only the loopback launcher can run a sandbox.")
+    try:
+        LOCAL_DIR = sandbox_directory(LOCAL_DIR, SANDBOX)
+    except (OSError, ValueError) as err:
+        raise ImproperlyConfigured("Invalid sandbox storage or name.") from err
+    FILE_UPLOAD_TEMP_DIR = str(LOCAL_DIR / "uploads")
 LOCAL_DIR.mkdir(mode=0o700, exist_ok=True)
 PRODUCTION = os.environ.get("PORTFOLD_ENV") == "production"
-DEBUG = os.environ.get("PORTFOLD_DEBUG") == "1" and not PRODUCTION
-SECRET_KEY = os.environ.get("PORTFOLD_SECRET_KEY")
+DEBUG = os.environ.get("PORTFOLD_DEBUG") == "1" and not PRODUCTION and not SANDBOX
+SECRET_KEY = None if SANDBOX else os.environ.get("PORTFOLD_SECRET_KEY")
 if PRODUCTION and (
     not SECRET_KEY
     or len(SECRET_KEY) < 50
@@ -45,8 +56,10 @@ if PRODUCTION and (
     not ALLOWED_HOSTS or any("*" in host or host.startswith(".") for host in ALLOWED_HOSTS)
 ):
     raise ImproperlyConfigured("Set explicit PORTFOLD_HOSTS in production")
+if SANDBOX:
+    ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 ALLOW_SETUP = not PRODUCTION
-OPENAI_API_KEY = os.environ.get("PORTFOLD_OPENAI_API_KEY", "")
+OPENAI_API_KEY = "" if SANDBOX else os.environ.get("PORTFOLD_OPENAI_API_KEY", "")
 OPENAI_MODEL = os.environ.get("PORTFOLD_MODEL", "gpt-6.3-astra")
 VISION_READER = LOCAL_DIR / "portfold-reader"
 INSTALLED_APPS = [
@@ -68,9 +81,10 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "portfold.middleware.ResponseHeaders",
 ]
+database_file = f"sqlite:///{LOCAL_DIR / 'portfold.sqlite3'}"
 DATABASES = {
     "default": dj_database_url.parse(
-        os.environ.get("PORTFOLD_DATABASE_URL", f"sqlite:///{LOCAL_DIR / 'portfold.sqlite3'}"),
+        database_file if SANDBOX else os.environ.get("PORTFOLD_DATABASE_URL", database_file),
         conn_max_age=60,
         conn_health_checks=True,
     )
@@ -94,13 +108,18 @@ LANGUAGES = [("zh-hans", "简体中文"), ("en", "English")]
 STATIC_URL = "/assets/"
 ASSETS = BASE_DIR / "web/dist/assets"
 STATICFILES_DIRS = [ASSETS] if ASSETS.exists() else []
-STATIC_ROOT = Path(os.environ.get("PORTFOLD_STATIC_ROOT", BASE_DIR / "staticfiles"))
+STATIC_ROOT = (
+    LOCAL_DIR / "static"
+    if SANDBOX
+    else Path(os.environ.get("PORTFOLD_STATIC_ROOT", BASE_DIR / "staticfiles"))
+)
 if not PRODUCTION:
     STATIC_ROOT.mkdir(exist_ok=True)
 WHITENOISE_USE_FINDERS = not PRODUCTION
 WHITENOISE_MAX_AGE = 31536000
-SESSION_COOKIE_NAME = "portfold_session"
-CSRF_COOKIE_NAME = "portfold_csrf"
+cookie_prefix = f"portfold_sandbox_{SANDBOX}" if SANDBOX else "portfold"
+SESSION_COOKIE_NAME = cookie_prefix + "_session"
+CSRF_COOKIE_NAME = cookie_prefix + "_csrf"
 SESSION_COOKIE_AGE = 12 * 3600
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
@@ -112,7 +131,7 @@ SECURE_HSTS_INCLUDE_SUBDOMAINS = PRODUCTION and os.environ.get("PORTFOLD_HSTS_SU
 SECURE_HSTS_PRELOAD = (
     SECURE_HSTS_INCLUDE_SUBDOMAINS and os.environ.get("PORTFOLD_HSTS_PRELOAD") == "1"
 )
-if os.environ.get("PORTFOLD_TRUST_PROXY") == "1":
+if not SANDBOX and os.environ.get("PORTFOLD_TRUST_PROXY") == "1":
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 AUTH_PASSWORD_VALIDATORS = [

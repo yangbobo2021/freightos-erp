@@ -31,6 +31,16 @@ macOS 也可以双击仓库中的 `启动港序.command`。默认打开 [127.0.0
 
 本机实例仅监听回环地址，默认数据文件为 `.local/portfold.sqlite3`。保管好整个工作目录，不要将本机资料、密钥、客户附件、备份或真实试单提交到仓库。首次上线需独立配置 PostgreSQL、HTTPS、生产密钥、备份和人员授权。
 
+### 在独立实例试用
+
+```sh
+.venv/bin/python scripts/local.py open --sandbox rehearsal
+.venv/bin/python scripts/local.py status --sandbox rehearsal
+.venv/bin/python scripts/local.py stop --sandbox rehearsal
+```
+
+默认访问 [127.0.0.1:8128](http://127.0.0.1:8128/)。顶部显示「隔离试用」和实例名。仅使用虚构资料。重新启动同名实例可以继续试单。与培训空间的区别及存储位置见[运行复核](docs/verification.md#独立试用实例)。
+
 ## 货代基本能力
 
 | 日常工作 | 操作指南 |
@@ -47,5 +57,6 @@ macOS 也可以双击仓库中的 `启动港序.command`。默认打开 [127.0.0
 ## 核验与开发
 
 - [业务规格索引](specs/map.md)与[范围决策](specs/decisions/002-forwarder-scope.md)说明当前约定。
+- [备份和恢复演练](docs/recovery.md)说明如何验证内容、检查计划、保护既有副本及按清单保留。
 - [运行复核](docs/verification.md)说明如何执行 SQLite、PostgreSQL 和浏览器检查，核对多岗位、跨机构、货物与进出口流程。
 - [版本记录](https://github.com/yangbobo2021/freightos-erp/commits/main/)可用于回查业务改动。前端使用 React 与 TypeScript，后端使用 Django 与 Django REST Framework。依赖版本分别记录于 `web/package-lock.json` 和 `uv.lock`。

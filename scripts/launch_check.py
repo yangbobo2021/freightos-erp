@@ -15,13 +15,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
-    local = ROOT / ".local"
-    local.mkdir(mode=0o700, exist_ok=True)
+    local = ROOT / ".local" / "sandboxes"
+    local.mkdir(mode=0o700, parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=local, prefix="check-") as name:
         folder = Path(name)
 
         def launch(action, fail=False):
-            args = [sys.executable, "scripts/local.py", action, "--isolated", folder.name]
+            args = [sys.executable, "scripts/local.py", action, "--sandbox", folder.name]
             result = subprocess.run(
                 args,
                 cwd=ROOT,
@@ -58,6 +58,8 @@ def main():
             conn.request("GET", "/api/session/")
             state = json.loads(conn.getresponse().read())
             assert state["user"] is None and state["setup"] is True
+            assert state["sandbox"] == folder.name and (folder / "portfold.sqlite3").is_file()
+            assert (folder / "django.key").is_file() and (folder / "uploads").is_dir()
             conn.close()
         finally:
             launch("stop")

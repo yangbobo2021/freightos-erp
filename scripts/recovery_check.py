@@ -135,6 +135,7 @@ def main():
         env = dict(
             os.environ,
             PORTFOLD_ENV="test",
+            PORTFOLD_SANDBOX="",
             PORTFOLD_OPENAI_API_KEY="",
             PORTFOLD_DEBUG="0",
             PORTFOLD_DATABASE_URL=("postgresql:///" if pg else "sqlite:///") + source,

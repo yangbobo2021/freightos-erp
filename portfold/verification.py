@@ -3,6 +3,7 @@
 
 from contextlib import contextmanager
 
+from django.conf import settings
 from django.core.management.base import CommandError
 from django.test.runner import DiscoverRunner
 
@@ -38,6 +39,8 @@ class ProductRunner(DiscoverRunner):
         )
 
     def __init__(self, *args, product="all", **kw):
+        if settings.PRODUCTION or settings.SANDBOX:
+            raise CommandError("Run tests in a dedicated test environment.")
         super().__init__(*args, **kw)
         self.product = product
         if product == "base":

@@ -47,7 +47,8 @@ def healthy(port):
 
 
 class LocalServer:
-    def __init__(self, directory, port):
+    def __init__(self, directory, port, sandbox=""):
+        self.sandbox = sandbox
         self.home = directory
         self.port = port
         self.pidfile = directory / "portfold.pid"
@@ -114,12 +115,12 @@ class LocalServer:
             "PORTFOLD_TRUST_PROXY": "0",
             "GUNICORN_CMD_ARGS": "",
         }
-        if self.home != BASE:
-            env.update(
-                PORTFOLD_DATABASE_URL="sqlite:///" + str(self.home / "isolated.sqlite3"),
-                PORTFOLD_OPENAI_API_KEY="",
-                PORTFOLD_SECRET_KEY=secrets.token_urlsafe(56),
-            )
+        env["PORTFOLD_SANDBOX"] = ""
+        if self.sandbox:
+            from portfold.sandbox import environment
+
+            env = environment(self.sandbox, os.environ)
+            env["TMPDIR"] = str(self.home / "uploads")
         subprocess.run(
             [PYTHON, "manage.py", "migrate", "--noinput", "-v", "0"], env=env, check=True
         )
@@ -173,7 +174,8 @@ class LocalServer:
         else:
             self.start()
         url = f"http://{HOST}:{self.port}/"
-        print(f"港序已就绪  {url}")
+        label = f"隔离试用 · {self.sandbox}" if self.sandbox else "港序"
+        print(f"{label}已就绪  {url}")
         if action == "open":
             if sys.platform == "darwin":
                 subprocess.run(["open", url], check=True)
@@ -184,25 +186,30 @@ class LocalServer:
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["start", "status", "stop", "restart", "open"])
-    parser.add_argument("--isolated", help=argparse.SUPPRESS)
+    parser.add_argument(
+        "--sandbox", metavar="NAME", help="使用指定名称的独立本机试用实例，默认端口 8128"
+    )
     args = parser.parse_args()
     if os.environ.get("PORTFOLD_ENV") == "production":
         raise SystemExit("生产实例请使用独立进程管理。")
     os.chdir(ROOT)
     os.umask(0o077)
     BASE.mkdir(exist_ok=True, mode=0o700)
-    port = int(os.environ.get("PORTFOLD_PORT", "8126"))
+    port = int(os.environ.get("PORTFOLD_PORT", "8128" if args.sandbox else "8126"))
     if not 1024 <= port <= 65535:
         raise SystemExit("可用端口范围为 1024 至 65535。")
     directory = BASE
-    if args.isolated:
-        if not re.fullmatch("check-[a-z0-9_-]{4,36}", args.isolated):
-            raise SystemExit("Use a unique test directory.")
-        directory = BASE / args.isolated
-        directory.mkdir(mode=0o700, exist_ok=True)
+    if args.sandbox is not None:
+        sys.path.insert(0, str(ROOT))
+        from portfold.sandbox import directory as sandbox_home
+
+        try:
+            directory = sandbox_home(BASE, args.sandbox)
+        except (OSError, ValueError) as error:
+            raise SystemExit(str(error)) from error
     with (directory / "launch.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        LocalServer(directory, port).run(args.action)
+        LocalServer(directory, port, args.sandbox or "").run(args.action)
 
 
 if __name__ == "__main__":

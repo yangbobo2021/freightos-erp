@@ -205,3 +205,4 @@ meta.md       规约的规约
 | [provenance.md](packages/provenance.md) | 模型取值与人工裁决 |
 | [recovery.md](packages/recovery.md) | 实例备份与恢复 |
 | [retention.md](packages/retention.md) | 备份计划与保留 |
+| [sandbox.md](packages/sandbox.md) | 独立验证环境 |
