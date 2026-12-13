@@ -130,7 +130,7 @@ def protect_milestone(job, target, day=None):
             demand(not booking.review, "请先完成航班变更核对。")
             hops = sorted([h for h in booking.hops.all() if h.active], key=lambda h: h.sequence)
             if target == Stage.LOADED:
-                demand(hops[0].accepted, "请在航空订舱中登记收运及配载。")
+                demand(hops[0].accepted, "请在航空订舱中登记地勤回执或完成配载收运。")
             if target == Stage.DEPARTED:
                 demand(hops[0].depart, "请先记录首段航班的实际起飞。")
             if target == Stage.ARRIVED:

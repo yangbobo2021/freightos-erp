@@ -4,13 +4,13 @@
 from datetime import date, timedelta
 from itertools import islice
 
-from django.db.models import Exists, F, Prefetch, Q
+from django.db.models import Exists, F, OuterRef, Prefetch, Q
 from django.utils import timezone
 
 from .. import product
 from ..access import DESK, LEADS, SALES, STAFF
 from ..air.common import GROUND, PLANNING
-from ..air.models import AirBooking, Hop
+from ..air.models import AirBooking, GroundReceipt, Hop
 from ..air.timetable import live, plan_day
 from ..boards.related import permitted_batch
 from ..checks import discrepancies
@@ -184,6 +184,9 @@ def air(ctx):
     active = (
         Hop.objects.filter(active=True)
         .exclude(state="completed")
+        .annotate(
+            outsourced=Exists(GroundReceipt.objects.filter(hop_id=OuterRef("pk"), withdrawn=None))
+        )
         .order_by("sequence")
         .select_related("flight")
     )
@@ -208,19 +211,19 @@ def air(ctx):
             due = f.cutoff
         elif hop.state == "planned":
             name = "待收运|Freight acceptance pending"
-            next_step = (
-                "核实运单复核、配载与收运凭据。|Check the AWB, allocations and acceptance receipt."
-            )
+            next_step = "复核运单，再核对地勤回执或本地配载。|Review the waybill and check the handler receipt or local allocation."
             due = f.cutoff or f.depart
             if hop.partner:
                 due = f.depart
                 name = "核实代理收运|Check agent handover"
-                next_step = "向起运代理核对实际交接和承运凭据。|Check handover and actual carrier evidence with the origin agent."
+                next_step = "复核运单，向代理核对实际交接并登记地勤回执。|Review the waybill and record the agent’s handling receipt."
         elif hop.state == "accepted":
             if ctx.role not in PLANNING:
                 continue
             name = "核实实际起飞|Check uplift"
             next_step = "核实封签及承运人起飞凭据。|Verify seals and the carrier's uplift record."
+            if hop.outsourced:
+                next_step = "向地勤和承运人核实实际起飞时刻与承运凭据。|Verify uplift time and receipt with the handler and carrier."
             due = f.depart
         elif hop.state == "departed":
             name = "核实航段到达|Check flight arrival"

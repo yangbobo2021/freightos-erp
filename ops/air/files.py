@@ -551,9 +551,11 @@ class AirFiles(Board):
     def release(self, r, d):
         h = r.houses.get(pk=d["house"])
         j = h.shipment
+        from ..billing.exposure import guard as credit
         from ..controls.service import guard
         from ..operator_hooks import customs_release
 
+        credit(self.ws, [j], "release")
         guard(j, recipient=d["release_to"], day=timezone.localdate(d["at"]))
         customs_release(j, at=d["at"])
         from ..advance.guards import guard as advance

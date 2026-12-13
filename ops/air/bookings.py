@@ -46,6 +46,8 @@ EVENTS = {
     "unpack": "撤回配载|Packing reversed",
     "incident": "异常|Incident",
     "short": "短装|Short shipped",
+    "station": "地勤收运|Handler accepted",
+    "withdraw": "撤销地勤收运|Handler cancelled",
 }
 
 
@@ -69,7 +71,7 @@ def ensure_unpacked(hops):
     for hop in hops:
         demand(
             not hop.accepted and not hop.packing.filter(active=True).exists(),
-            "请先核对实物并撤回原配载。",
+            "请先核对实物并撤回原配载或地勤收运。",
         )
 
 
@@ -216,6 +218,17 @@ class BookingBoard(Board):
                     "warning",
                 )
             )
+        if upcoming_hop and upcoming_hop.state == "planned" and r.state != "requested":
+            pending = [p.house.label for p in loads if p.pieces and not p.house.reviewed_at]
+            if pending:
+                names = ", ".join(pending[:4]) + ("…" if len(pending) > 4 else "")
+                notes.append(
+                    note(
+                        f"收运前，请在航空档案复核 {names}。|Review {names} on the air file before acceptance.",
+                        "warning",
+                        f"/work/air-files/{r.file_id}",
+                    )
+                )
         if r.state == "requested":
             notes.append(
                 note(

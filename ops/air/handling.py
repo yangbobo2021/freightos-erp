@@ -9,6 +9,7 @@ from ..access import record_event, revise
 from ..boards.base import command, label, link, register, state, table
 from ..boards.forms import choice, count, flag, instant, lines, proof
 from ..freight import verify_cargo
+from . import station
 from .bookings import BookingBoard, next_hop
 from .common import FIELDS, GROUND, INCIDENTS, PLANNING, Amount, demand, task
 from .files import verify_party
@@ -92,7 +93,7 @@ def mark_unviable(req, order, hop):
             )
 
 
-def verify_load(hop, at, point="load"):
+def verify_load(hop, at, point="load", *, receipt=None):
     from ..advance.guards import guard as advance
 
     checked = set()
@@ -100,6 +101,7 @@ def verify_load(hop, at, point="load"):
     from ..controls.service import guard
     from ..operator_hooks import customs_release
 
+    external = receipt is not None or (point == "depart" and station.check(hop))
     parts = hop.packing.filter(active=True)
     for load in open_loads(hop).values():
         h = load.house
@@ -113,7 +115,12 @@ def verify_load(hop, at, point="load"):
             transit_gate(h.shipment, "depart", at)
         verify_party(h, timezone.localdate(at))
         verify_cargo(h.shipment)
-        demand(Amount.total(parts.filter(load=load)) == Amount.of(load), "请先完成本段配载核对。")
+        if not external:
+            demand(
+                Amount.total(parts.filter(load=load)) == Amount.of(load), "请先完成本段配载核对。"
+            )
+    if receipt is not None:
+        demand(not parts.exists() and not station.current(hop), "本段已有地勤收运或本地配载。")
 
 
 @register
@@ -128,6 +135,7 @@ class Bookings(BookingBoard):
             "house", "hop__flight"
         )
         return [
+            station.section(r),
             table(
                 "配载记录|Build-up",
                 ["航班|Flight", "分单|House", "集装器|ULD", "货量|Freight", "凭据|Receipt"],
@@ -195,6 +203,32 @@ class Bookings(BookingBoard):
                 ],
             ),
         ]
+
+    def handler_fields(self, r):
+        return station.fields(next_hop(r))
+
+    @command(
+        "station",
+        "登记地勤回执|Record handler receipt",
+        "handler_fields",
+        roles=GROUND,
+        when=packable,
+        style="primary",
+        help="适用于地勤或货站负责配载的航段。只登记已经实际收运的货物。|For sectors built up by an external handler. Record only freight already accepted.",
+    )
+    def station(self, r, d):
+        self.accept_freight(r, d, external=True)
+
+    @command(
+        "withdraw",
+        "撤销地勤收运|Withdraw handler receipt",
+        [proof("地勤撤销回执或更正依据|Cancellation or correction reference")],
+        roles=GROUND,
+        when=lambda r: at_stage(r, "accepted") and bool(station.current(next_hop(r))),
+        style="danger",
+    )
+    def withdraw(self, r, d):
+        station.withdraw(self, next_hop(r), d["evidence"])
 
     @command(
         "propose",
@@ -276,13 +310,18 @@ class Bookings(BookingBoard):
         style="primary",
     )
     def receive(self, r, d):
+        self.accept_freight(r, d, external=False)
+
+    def accept_freight(self, r, d, *, external):
         hop = next_hop(r)
         at = d["at"]
         demand(at <= timezone.now(), "实际收运不能在未来。")
-        verify_load(hop, at)
+        verify_load(hop, at, receipt=d if external else None)
         if hop.sequence > 1:
             prev = active_hops(r)[hop.sequence - 2]
             demand(at >= clear_time(prev), "本段收运不得早于前段货物交接。")
+        if external:
+            station.record(self, hop, d)
         revise(hop, state="accepted", accepted=at, acceptance=d["evidence"])
 
     @command(

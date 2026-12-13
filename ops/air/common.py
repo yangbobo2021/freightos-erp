@@ -70,6 +70,10 @@ class Amount:
         return cls(*(obj[k] if isinstance(obj, dict) else getattr(obj, k) for k in DIMENSIONS))
 
     @classmethod
+    def from_payload(cls, row):
+        return cls(row["pieces"], Decimal(row["weight"]), Decimal(row["volume"]))
+
+    @classmethod
     def total(cls, rows):
         return sum((cls.of(r) for r in rows), cls())
 

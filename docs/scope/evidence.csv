@@ -24,6 +24,7 @@ A007,ops/tests/test_advance.py::ReportsTest.test_air_match_assignment_correction
 A007,ops/tests/test_air.py::AirTests.test_master_reconciliation_and_protected_originals
 A007,ops/tests/test_airadvice.py::AdviceTests.test_csv_reuse_quoted_job_plus_new_house_without_inventory_or_uplift
 A007,ops/tests/test_airmatch.py::Assemble.test_group_quote_and_standalone_jobs_rank_routes_and_link_charges_once
+A007,ops/tests/test_station.py::StationTests.test_handler_receipt_differences_require_review_and_block_mixed_packing
 A007,"web/tests/airmatch.spec.ts::plan from a shipment, retain the basis and commit a two-house space request once"
 A007,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 A008,ops/tests/test_air.py::AirTests.test_master_reconciliation_and_protected_originals
@@ -37,9 +38,11 @@ A010,ops/tests/test_airservice.py::AirService.test_different_houses_on_one_maste
 A010,ops/tests/test_airservice.py::AirService.test_split_connection_compares_last_batch_to_customer_date_and_replans
 A010,ops/tests/test_handling.py::GroundTests.test_actual_misconnection_rebooks_only_unflown_leg
 A010,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_damage_and_release
+A010,ops/tests/test_station.py::StationTests.test_withdraw_and_reaccept_before_uplift_and_recheck_each_leg
 A011,ops/tests/test_airadvice.py::AdviceTests.test_csv_reuse_quoted_job_plus_new_house_without_inventory_or_uplift
 A011,ops/tests/test_airadvice.py::AdviceTests.test_xlsx_direct_chinese_manifest_original_scope_and_integrity
 A011,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_damage_and_release
+A011,ops/tests/test_station.py::StationTests.test_release_honours_each_current_credit_exception_after_arrival
 A011,web/tests/airadvice.spec.ts::receive a partner pre-alert CSV without making airline capacity or recording physical movement
 A011,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through the assigned task and reconcile the master"
 A012,ops/tests/test_handling.py::GroundTests.test_short_shipped_rebook_and_trace_recovery

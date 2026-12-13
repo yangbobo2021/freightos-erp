@@ -164,6 +164,23 @@ class Hop(Record):
         ]
 
 
+class GroundReceipt(Record):
+    hop = m.ForeignKey(Hop, on_delete=P, related_name="ground_receipts")
+    agent = m.CharField(max_length=180)
+    reference = m.CharField(max_length=300)
+    accepted = m.DateTimeField()
+    tallies = m.JSONField()
+    withdrawn = m.DateTimeField(null=True)
+    reversal = m.CharField(max_length=300, blank=True)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(
+                fields=["hop"], condition=m.Q(withdrawn__isnull=True), name="one_live_air_receipt"
+            )
+        ]
+
+
 class ULD(Numbered):
     flight = m.ForeignKey(Flight, on_delete=P, related_name="units")
     code = m.CharField(max_length=16)
