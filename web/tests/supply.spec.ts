@@ -152,9 +152,12 @@ test("compare a supply counteroffer and re-open negotiations from the suggested 
   const record = p.url()
   const number = record.split("/").at(-1)!
   await link(p, "智能作业台").click()
+  // The highlights are capped. Earlier tasks can take every slot at an office date change.
+  await p.getByLabel("待办范围").selectOption("mine")
+  await p.getByRole("searchbox", { name: "搜索业务待办" }).fill(agreement.number)
   await p
     .getByRole("button", { name: /协调供需分歧/ })
-    .first()
+    .filter({ hasText: agreement.number })
     .click()
   await expect(p).toHaveURL(new RegExp("/work/replenishment/" + number + "$"))
   await calculate(true)

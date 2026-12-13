@@ -210,3 +210,31 @@ class ReplenishmentTests(SupplyCase):
         self.assertEqual(late["items"][0]["supply"], "0")
         late["items"][0]["supply"] = "10"
         self.act(self.plan, "propose", {**late, "evidence": "Impossible"}, 400)
+
+    def test_previous_day_backlog_does_not_hide_a_new_counteroffer_from_search(self):
+        self.snapshot()
+        self.import_signals()
+        self.offer()
+        self.reply("seller", "counter", items=[dict(due=self.date(7), amount=40)])
+        conflict = Task.objects.get(source="plan-conflict")
+        Task.objects.bulk_create(
+            [
+                Task(
+                    workspace=self.workspace,
+                    number=f"T-PREV-{i:03d}",
+                    title="Prior office day",
+                    managed=True,
+                    work_link=self.plan["link"],
+                    priority="high",
+                    owner=conflict.owner,
+                    due_on=self.date(-1),
+                )
+                for i in range(16)
+            ]
+        )
+        self.assertNotIn(
+            conflict.pk,
+            [s["id"] for s in self.call("get", "studio")["queue"] if s["type"] == "operation"],
+        )
+        hits = self.call("get", "studio/backlog", {"mine": "1", "q": self.plan["number"]})["queue"]
+        self.assertEqual([s["id"] for s in hits], [conflict.pk])
