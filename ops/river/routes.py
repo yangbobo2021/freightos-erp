@@ -13,7 +13,7 @@ from ..access import record_event, revise
 from ..boards.base import note, option, suggestions, table
 from ..boards.freight import amount_text as num
 from ..boards.freight import canonical_digest, ensure
-from . import capacity, fleet, orders, rotations
+from . import capacity, fleet, notices, orders, rotations
 from . import common as c
 from .models import RiverAllocation, RiverCall, RiverHop, RiverLoad, RiverVoyage
 
@@ -317,6 +317,7 @@ def reserve(board, r, d):
                 for lot, v in x.layout.placement
             ]
         )
+        notices.build(hop)
         revise(x.run)
         record_event(board.req, x.run, "barge_allocated", plan=plan.number, order=r.number)
     revise(r, state="planned")
@@ -327,6 +328,7 @@ def clear(board, r, d):
     loads = RiverLoad.objects.filter(hop__plan=plan, active=True)
     ensure(not loads.exclude(state="reserved").exists(), "请先处理实绩交接。")
     ensure(not r.shipment_id or r.shipment.stage != "departed", "全程已启运，请按异常处理。")
+    notices.release(board, loads)
     loads.update(active=False, state="removed")
     for hop in plan.hops.select_related("run"):
         revise(hop.run)

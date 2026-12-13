@@ -341,3 +341,53 @@ class RiverLoad(Record):
     class Meta:
         constraints = [m.UniqueConstraint(fields=["hop", "lot"], name="river_load_lot")]
         indexes = [m.Index(fields=["vessel", "active"])]
+
+
+class RiverNotice(Numbered):
+    load = m.ForeignKey(RiverLoad, on_delete=P, related_name="notices")
+    call = m.ForeignKey(RiverCall, on_delete=P, related_name="notices")
+    side = m.CharField(max_length=8)
+    state = m.CharField(max_length=16, default="open")
+    issuer = m.ForeignKey(Customer, on_delete=P, related_name="+", null=True)
+    nominee = m.ForeignKey(Customer, on_delete=P, related_name="river_nominations", null=True)
+    nomination = m.CharField(max_length=100, blank=True)
+    authorised = m.DateTimeField(null=True)
+    until = m.DateTimeField(null=True)
+    query = m.CharField(max_length=100, blank=True)
+    status = m.CharField(max_length=16, blank=True)
+    snapshot = m.DateTimeField(null=True)
+    fresh = m.DateTimeField(null=True)
+    revision = m.PositiveIntegerField(default=0)
+    request = m.CharField(max_length=100, blank=True)
+    response = m.CharField(max_length=100, blank=True)
+    cancellation = m.CharField(max_length=100, blank=True)
+    valid_from = m.DateTimeField(null=True)
+    valid_to = m.DateTimeField(null=True)
+    last_at = m.DateTimeField(null=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(fields=["load", "side"], name="river_notice_by_side"),
+        ]
+        indexes = [m.Index(fields=["workspace", "state", "fresh"])]
+
+
+class RiverNoticeEvent(Record):
+    notice = m.ForeignKey(RiverNotice, on_delete=P, related_name="events")
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    kind = m.CharField(max_length=16)
+    revision = m.PositiveIntegerField()
+    at = m.DateTimeField()
+    reference = m.CharField(max_length=100)
+    evidence = m.CharField(max_length=300)
+    details = m.JSONField(default=dict)
+    batch = m.CharField(max_length=64, blank=True)
+    row = m.PositiveIntegerField(null=True)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(
+                fields=["notice", "kind", "reference"], name="river_notice_event_unique"
+            )
+        ]

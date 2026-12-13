@@ -11,6 +11,8 @@ from . import quays, solver
 from . import rotations as rot
 from .load_board import free_space
 from .models import RiverVoyage, RiverWindow
+from .notice_batch import BatchHandling, records
+from .notice_board import handling
 
 
 @register
@@ -207,7 +209,7 @@ def visits(title, items):
 
 
 @register
-class Voyages(c.RiverBoard):
+class Voyages(BatchHandling):
     slug = c.RUNS
     model = RiverVoyage
     title = "驳运联合排程|Barge rotations"
@@ -307,6 +309,7 @@ class Voyages(c.RiverBoard):
                 ],
             ),
             *free_space(r, calls),
+            handling(records(r)) if records(r).exists() else None,
             visits("历史挂靠|Prior calls", previous) if r.revision > 1 else None,
             metrics=[
                 ("挂靠|Calls", len(calls)),

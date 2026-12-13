@@ -36,3 +36,24 @@
 - 每批货在同一程由单船承担。系统逐段扣减商业重量、非箱体积、箱位与通电设备，另扣装卸两端的箱次或货量。中途卸毕后后续区间可用。合同和单船能力都必须满足，实际适载仍须由有权人员核准。
 - 每次比较至多 96 个候选航次、6,000 次衔接尝试和 400 条可行路径，每次逐船放置搜索至多 12,000 次，单委托至多 1,000 批。界面显示排名靠前的五条，截断时显示原因。若只显示部分预览，确认前请在委托中核对所有批次。
 - 确认时重新计算，检查方案指纹和受理状态。有配载的航次不能直接撤约，空余能力和当前预留可从航次查看。
+
+## 箱务预报
+
+[Portbase 驳船服务](https://www.portbase.com/en/services/hinterland-container-notification-barge/)及其[指定与状态说明](https://support.portbase.com/hc/en-gb/articles/28689260358802-Start-with-the-Secure-Chain-as-a-forwarder-or-shipper-importer)区分授权、状态查询、提送预报和码头答复。港序按这一业务边界核对外部操作凭据。下列工作表为港序自己的核对格式，不能直接提交给 Portbase。
+
+整箱和空箱配载后，每程自动建立提、送两条记录。码头回来的状态按快照时间计时，有效上限取码头设定与返回截止时间中较早者。发起新查询后等待新回件。指定失效、收到负面回件或撤回授权，即使预报曾受理也要重新核实。受理以实际时段为准，撤回发出后还需取得回执。
+
+可逐项录入，也可从航次下载「箱务回件模板」，保留表头和前七列，复制同一行登记多项事件。时间均填带 UTC 偏移的 ISO 时间。模板为 UTF-8 CSV，也接受单工作表 XLSX，编号列用文本，单次最多 1,000 行。每行都填 event、at、reference 和 evidence。reference 为本次凭据编号。correlates 引用前项编号。
+
+| event | 额外列与处理 |
+| --- | --- |
+| nominate | issuer 选 customer 或 owner，until 为指定截止。承运方与模板一致 |
+| revoke | correlates 指向指定凭据 |
+| query | 查询回执返回前暂停使用旧快照 |
+| status | correlates 指向当前查询，status 为 ready、blocked、missing 或 check，until 可选 |
+| send | 记录已提交预报，要求指定有效、状态就绪 |
+| accept | correlates 指向预报，valid_from 与 until 填受理区间 |
+| decline 或 recall | correlates 指向预报 |
+| cancel 或 refuse | correlates 指向撤回申请 |
+
+预览依次核对各行。确认时重读同一版本、复算全表并核对批次摘要，保存原行号和操作人。任一行有误则整批回滚。

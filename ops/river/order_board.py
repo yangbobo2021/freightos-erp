@@ -9,7 +9,8 @@ from ..movement import CONTAINERS
 from . import common as c
 from . import orders as o
 from .load_board import LoadActions, plans
-from .models import RiverLot, RiverOrder
+from .models import RiverLot, RiverNotice, RiverOrder
+from .notice_board import handling
 
 BOX = Lookup(
     Container,
@@ -196,6 +197,13 @@ class Orders(LoadActions):
             if r.shipment_id
             else None,
             *plans(r),
+            handling(
+                RiverNotice.objects.filter(load__lot__order=r, load__active=True)
+                .select_related("call__terminal", "load__lot")
+                .order_by("load__hop__seq", "id")
+            )
+            if o.boxed(r)
+            else None,
             table(
                 "承运记录|Carrier log",
                 [

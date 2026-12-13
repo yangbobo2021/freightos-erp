@@ -203,3 +203,19 @@ export async function loadedBarge(p: Page, add: Add, approve: Add) {
   )
   return { s, run, ...data, order }
 }
+
+export function terminalEvents(template: string) {
+  const [header, ...rows] = template.trim().split(/\r?\n/)
+  const events = rows.flatMap((s, i) => {
+    const h = -60 + i * 4
+    const ids = s.split(",").slice(0, 7)
+    return [
+      ["nominate", utc(h - 4), "AUTH", "", "customer", "", "", utc(12)],
+      ["query", utc(h - 3), "Q1", "", "", "", "", ""],
+      ["status", utc(h - 2), "S1", "Q1", "", "ready", "", ""],
+      ["send", utc(h - 1), "M1", "", "", "", "", ""],
+      ["accept", utc(h - 0.5), "R1", "M1", "", "", utc(h - 1), utc(h + 2)],
+    ].map((e) => [...ids, ...e, "Approved return"].join(","))
+  })
+  return [header, ...events].join("\n")
+}

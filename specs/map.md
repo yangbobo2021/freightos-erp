@@ -114,3 +114,4 @@ meta.md       规约的规约
 | [rivercalls.md](packages/rivercalls.md) | 驳运时窗与航次排程 |
 | [riverorders.md](packages/riverorders.md) | 内河委托与分批 |
 | [riverloads.md](packages/riverloads.md) | 内河逐段配载与转驳 |
+| [riveralerts.md](packages/riveralerts.md) | 内河箱务授权与预报 |

@@ -62,6 +62,15 @@ B007,ops/tests/test_riverloads.py::SectionCapacity.test_contract_and_vessel_limi
 B007,ops/tests/test_riverloads.py::SectionCapacity.test_discharge_releases_next_section_and_reuses_same_vessel
 B007,ops/tests/test_riverloads.py::SectionCapacity.test_power_and_teu_are_both_binding
 B007,web/tests/riverloads.spec.ts::allocate a sealed import container and recover capacity without releasing its seal
+B008,ops/tests/test_riveralerts.py::RiverNotices.test_auto_create_both_ends_issuer_and_box_match
+B008,ops/tests/test_riveralerts.py::RiverNotices.test_negative_status_task_superseding_and_expiry
+B008,ops/tests/test_riveralerts.py::RiverNotices.test_revocation_and_withdrawal_prevent_premature_release
+B008,"web/tests/riveralerts.spec.ts::download the handling roster, apply terminal responses and verify a pickup"
+B009,ops/tests/test_riveralerts.py::RiverNotices.test_bad_last_row_or_stale_preview_cannot_mutate_earlier_notices
+B009,ops/tests/test_riveralerts.py::RiverNotices.test_decline_reapply_deduplicate_and_respect_visit_window
+B009,ops/tests/test_riveralerts.py::RiverNotices.test_revocation_and_withdrawal_prevent_premature_release
+B009,ops/tests/test_riveralerts.py::RiverNotices.test_sheet_and_mixed_events_remain_atomic_with_provenance
+B009,"web/tests/riveralerts.spec.ts::download the handling roster, apply terminal responses and verify a pickup"
 E002,ops/tests/test_outbound.py::Releases.test_warehouse_choices_and_sales_channel_availability
 E006,ops/tests/test_outward.py::Shipping.test_sales_order_from_warehouse_through_signature
 E006,ops/tests/test_returns.py::ReturnTests.test_replacement_uses_only_accepted_goods_and_releases_on_void

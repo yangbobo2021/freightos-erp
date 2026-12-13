@@ -348,3 +348,56 @@ class RiverCase(BoardCase):
         self.lot(order)
         self.contract(order)
         return job, order
+
+    def notices(self, r):
+        from ops.river.models import RiverNotice
+
+        return [
+            dict(
+                link=f"/work/river-notices/{x.pk}",
+                id=x.pk,
+                number=x.number,
+                box=x.load.lot.code,
+                visit=x.call.visit,
+                seq=x.call.seq,
+                side=x.side,
+                version=x.version,
+            )
+            for x in RiverNotice.objects.filter(load__lot__order_id=r["id"], load__active=True)
+            .select_related("load__lot", "call")
+            .order_by("load__hop__seq", "pk")
+        ]
+
+    def nt(self, n, kind, at, ref, code=200, **kw):
+        return self.act(
+            n, kind, dict(self.receipt(at, ref, box=n["box"], visit=n["visit"]), **kw), code
+        )
+
+    def nominate(self, n, h=-72):
+        self.nt(
+            n,
+            "nominate",
+            h,
+            "AUTH",
+            carrier=self.carrier["number"],
+            issuer="customer",
+            until=self.at(40),
+        )
+
+    def status(self, n, h, tag="S", value="ready", **kw):
+        self.nt(n, "query", h - 0.1, "Q" + tag)
+        self.nt(n, "status", h, tag, correlates="Q" + tag, status=value, **kw)
+
+    def admit(self, n, h=-60):
+        self.nominate(n, h - 4)
+        self.status(n, h - 0.3)
+        self.nt(n, "send", h - 0.2, "MSG")
+        self.nt(
+            n,
+            "accept",
+            h - 0.1,
+            "OK",
+            correlates="MSG",
+            valid_from=self.at(h - 1),
+            until=self.at(h + 2),
+        )
