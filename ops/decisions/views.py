@@ -16,6 +16,7 @@ from ..extraction import MAIL_KEYS
 from ..models import Brief, Enquiry, Shipment
 from ..records import ReadRecords, text_input
 from ..report_read import consistent_read
+from . import referrals
 from .actions import execute, propose, withdraw
 from .intake import resolve_subject, source_digest, source_text, validate_payload
 from .visibility import visible
@@ -33,6 +34,7 @@ class BriefSummary(serializers.ModelSerializer):
         model = Brief
         exclude = (
             "workspace",
+            "previous",
             "inputs",
             "instruction",
             "signature",
@@ -51,7 +53,34 @@ class BriefDetail(BriefSummary):
     def get_assessed(self, obj):
         return obj.assessments.exists()
 
+    assignment = serializers.SerializerMethodField()
     replacement_id = serializers.IntegerField(source="replacement.pk", default=None)
+
+    def get_assignment(self, obj):
+        return referrals.summary(self.context["request"], obj)
+
+    def to_representation(self, obj):
+        data = super().to_representation(obj)
+        req = self.context["request"]
+        goal = data["brief"].get("objective", {})
+        hints = goal.get("learning") or {}
+        ids = {v for v in (data.get("previous"), data.get("replacement_id")) if v}
+        ids.update(r["id"] for r in hints.get("references", []))
+        if ids:
+            allowed = set(visible(req).filter(pk__in=ids).values_list("pk", flat=True))
+            for key in ("previous", "replacement_id"):
+                if data.get(key) not in allowed:
+                    data[key] = None
+            if hints:
+                filtered = [v for v in hints.get("references", []) if v["id"] in allowed]
+                objective = {**goal, "learning": {**hints, "references": filtered}}
+                if goal.get("history"):
+                    objective["history"] = {
+                        **goal["history"],
+                        "examples": [v["number"] for v in filtered],
+                    }
+                data["brief"] = {**data["brief"], "objective": objective}
+        return data
 
     class Meta(BriefSummary.Meta):
         exclude = ("workspace", "signature")
@@ -63,7 +92,7 @@ class Briefs(ReadRecords):
     )
     serializer_class = BriefDetail
     write_roles = STAFF
-    action_roles = {"withdraw": STAFF, "assess": LEADS, "reuse": SALES}
+    action_roles = {"withdraw": STAFF, "assess": LEADS, "reuse": SALES, "price": SALES}
     search_fields = (
         "number",
         "title",
@@ -104,6 +133,23 @@ class Briefs(ReadRecords):
         return Response(assess(request, self.get_object()))
 
     @action(detail=True, methods=["post"])
+    def refer(self, request, pk=None):
+        p = self.get_object()
+        referrals.route(request, p)
+        return self.saved(p)
+
+    @action(detail=True, methods=["post"])
+    def release(self, request, pk=None):
+        p = self.get_object()
+        referrals.release(request, p)
+        return Response(dict(version=p.version))
+
+    @action(detail=True, methods=["post"])
+    def price(self, request, pk=None):
+        p = self.get_object()
+        return Response(self.get_serializer(referrals.price(request, p)).data, status=201)
+
+    @action(detail=True, methods=["post"])
     def execute(self, request, pk=None):
         plan = self.get_object()
         execute(
@@ -119,6 +165,7 @@ class Briefs(ReadRecords):
         plan = self.get_object()
         if plan.state != "review":
             raise ValidationError("只能修订待确认方案。")
+        referrals.authorize(request, plan, "revise")
         new = propose(request, plan)
         return Response(self.get_serializer(new).data, status=201)
 
@@ -127,7 +174,9 @@ class Briefs(ReadRecords):
         plan = self.get_object()
         if plan.state != "review":
             raise ValidationError("这条建议已处理。")
+        assigned = referrals.authorize(request, plan, "review")
         reason = text_input(request, "reason", 600)
+        referrals.close(request, plan, assigned, "declined", reason)
         revise(
             plan,
             state="declined",

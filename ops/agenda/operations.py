@@ -14,8 +14,9 @@ from ..air.models import AirBooking, GroundReceipt, Hop
 from ..air.timetable import live, plan_day
 from ..boards.related import permitted_batch
 from ..checks import discrepancies
+from ..decisions.referrals import active as valid_recipient
 from ..decisions.visibility import visible
-from ..models import Document, Enquiry, Quote, Shipment, Stage, Task
+from ..models import Document, Enquiry, PlanAssignment, Quote, Shipment, Stage, Task
 from ..transport import FINAL
 
 
@@ -334,22 +335,59 @@ def desk(ctx):
 def plans(ctx):
     if ctx.role not in STAFF:
         return
+    active = PlanAssignment.objects.filter(workspace=ctx.ws, state="open").select_related(
+        "recipient__user"
+    )
     for p in (
         visible(ctx.req)
         .filter(state="review")
         .only("number", "actor_id", "title", "shipment_id", "enquiry_id")
+        .prefetch_related(Prefetch("assignments", queryset=active, to_attr="outstanding"))
         .order_by("-pk")
-        .iterator()
+        .iterator(chunk_size=200)
     ):
+        owner = p.actor_id
+        label = "行动方案待确认|Review plan"
+        why = "方案已保存，尚未写入业务。|The plan is saved but has not been applied."
+        step = "复核依据并选择方案，资料变更时重新规划。|Check sources, then select or revise the plan."
+        due = None
+        review = False
+        priority = 2
+        if p.outstanding:
+            x = p.outstanding[0]
+            due = x.due_on
+            priority = 0 if due < ctx.today else 1
+            if not valid_recipient(x):
+                label = "移交岗位已变更|Reassign plan"
+                why = "接收人不再具备原岗位权限。|The assigned role or membership has changed."
+                step = "请收回后重新指派。|Recall and nominate an eligible recipient."
+                priority = 0
+            else:
+                owner = x.recipient_id
+                review = owner == ctx.req.member.pk
+                label = (
+                    "委托待定价|Price enquiry"
+                    if x.purpose == "price"
+                    else "方案待复核|Review referred plan"
+                )
+                why = "已交给指定同事处理。|Assigned to a named colleague."
+                step = (
+                    "核对委托，重新比价或退回。|Verify the enquiry, then price or return it."
+                    if x.purpose == "price"
+                    else "复核候选行动，确认或退回。|Review alternatives, then act or return."
+                )
         yield ctx.signal(
             p,
             "plan",
             "plan",
-            "行动方案待确认|Review plan",
+            label,
             f"/studio/{p.pk}",
-            "方案已保存，尚未写入业务。|The plan is saved but has not been applied.",
-            "复核依据并选择方案，资料变更时重新规划。|Check sources, then select or revise the plan.",
-            owner=p.actor_id,
+            why,
+            step,
+            priority=priority,
+            owner=owner,
+            due=due,
+            review=review,
             title=p.title,
             shipment=p.shipment_id,
             enquiry=p.enquiry_id,

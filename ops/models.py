@@ -738,6 +738,35 @@ class Leg(Record):
         ordering = ["sequence", "id"]
 
 
+class PlanAssignment(Record):
+    """A named, revocable right to act on a single pending plan."""
+
+    plan = models.ForeignKey("Brief", on_delete=models.PROTECT, related_name="assignments")
+    sender = models.ForeignKey(Membership, on_delete=models.PROTECT, related_name="+")
+    recipient = models.ForeignKey(Membership, on_delete=models.PROTECT, related_name="+")
+    role = models.CharField(max_length=12, choices=Role)
+    purpose = models.CharField(max_length=12)
+    due_on = models.DateField()
+    note = models.CharField(max_length=600)
+    state = models.CharField(max_length=12, default="open")
+    answered = models.DateTimeField(null=True)
+    responder = models.ForeignKey(Membership, on_delete=models.PROTECT, null=True, related_name="+")
+    reason = models.CharField(max_length=600, blank=True)
+
+    class Meta:
+        ordering = ["-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["plan"], condition=models.Q(state="open"), name="one_open_assignment"
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(sender=models.F("recipient")),
+                name="assignment_separate_members",
+            ),
+        ]
+        indexes = [models.Index(fields=["workspace", "recipient", "state", "due_on"])]
+
+
 class DecisionReview(Record):
     """A manager's assessment tied to the observed evidence at review time."""
 

@@ -15,8 +15,8 @@ from .engine import build, candidate_values
 from .intake import source_digest, validate_payload
 
 
-def propose(request, previous=None):
-    payload = validate_payload(request.data)
+def propose(request, previous=None, *, forwarded=None):
+    payload = validate_payload(request.data if forwarded is None else forwarded)
     result = build(request, payload, request.member)
     item = Brief.objects.create(
         workspace=request.workspace,
@@ -200,7 +200,7 @@ def make_task(request, plan, choice):
     return {**data, "task": task}
 
 
-def execute(request, plan, key, reason):
+def recheck(request, plan):
     if plan.state != "review":
         raise Conflict("只能执行仍待确认的方案。")
     try:
@@ -209,6 +209,14 @@ def execute(request, plan, key, reason):
         raise Conflict("原始业务有变化，请重新规划。") from error
     if plan.signature != current["signature"]:
         raise Conflict("来源、方案或业务版本已有变化，请重新规划。")
+    return current
+
+
+def execute(request, plan, key, reason):
+    from .referrals import authorize, close
+
+    assigned = authorize(request, plan, "review")
+    current = recheck(request, plan)
     choice = next(
         (r for r in current["brief"]["actions"] if r["key"] == key and not r.get("task")), None
     )
@@ -236,6 +244,7 @@ def execute(request, plan, key, reason):
         rationale=reason,
         **result,
     )
+    close(request, plan, assigned, "executed", reason)
     record_event(
         request,
         plan,
