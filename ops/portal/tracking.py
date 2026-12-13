@@ -196,6 +196,8 @@ def item(j, detail=False):
         if j.stage == Stage.CANCELLED:
             path = [k for k in path if k in dates] + [j.stage]
         data.update(
+            version=j.version,
+            direct=j.direct,
             kg=str(j.weight) if j.weight is not None else None,
             cbm=str(j.volume) if j.volume is not None else None,
             milestones=[

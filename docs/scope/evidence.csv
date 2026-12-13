@@ -441,7 +441,11 @@ F076,ops/tests/test_delivery.py::DeliveryTests.test_bad_file_prevents_acceptance
 F076,ops/tests/test_delivery.py::DeliveryTests.test_documents_permission_revocation_for_a_selected_shipment
 F076,ops/tests/test_delivery.py::DeliveryTests.test_house_doc_hash_and_item_receipt_are_independent_of_notice
 F076,ops/tests/test_delivery.py::DeliveryTests.test_only_approved_version_and_named_party_receive_the_notice
+F076,ops/tests/test_submissions.py::SubmissionTests.test_return_upload_new_revision_preserves_receipt_and_staged_document
+F076,ops/tests/test_submissions.py::SubmissionTests.test_self_submission_rejects_wrong_scope_and_requires_valid_document_rights
+F076,ops/tests/test_submissions.py::SubmissionTests.test_stale_or_damaged_original_rejected_before_staging
 F076,web/tests/delivery.spec.ts::publish reviewed client files and confirm receipt separately from the notice
+F076,web/tests/submissions.spec.ts::ask for papers and return the first version before recording a new original
 F086,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 F094,ops/tests/test_supply.py::SupplyTests.test_channel_sale_and_incremental_factory_handovers
 F094,ops/tests/test_supply.py::SupplyTests.test_qualify_products_order_changes_and_two_responses

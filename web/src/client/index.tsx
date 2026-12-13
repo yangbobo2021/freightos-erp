@@ -9,6 +9,7 @@ import type { Session } from "../types"
 import { type CustomerGrant, range, labels, explain } from "./scope"
 import { PortalContext, type Environment, useClientData, usePortal } from "./runtime"
 import "./portal.css"
+import { Papers, PaperDetail } from "./papers"
 import { Shipments, Shipment } from "./track"
 import { Notices, NoticeDetail } from "./mailbox"
 import { type Permission } from "./scope"
@@ -27,6 +28,13 @@ const modules: {
     label: ["通知与交单", "Notices & files"],
     main: Notices,
     detail: NoticeDetail,
+  },
+  {
+    to: "papers",
+    permission: "documents",
+    label: ["提交与补件", "Submissions"],
+    main: Papers,
+    detail: PaperDetail,
   },
 ]
 

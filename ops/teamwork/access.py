@@ -35,7 +35,7 @@ def group(t):
             return "air"
         if slug.startswith(("sea-", "ocean-")):
             return "sea"
-        if slug in ("certificates", "dossiers"):
+        if slug in ("certificates", "dossiers", "client-papers"):
             return "docs"
         if slug in ("screenings", "advance-reports", "broker-cases"):
             return "border"
@@ -129,6 +129,10 @@ def requirements(task):
             return need("check-cost") if p.state == "approved" else Eligibility()
 
         return need(next_action(obj))
+    if slug == "client-papers":
+        if obj.state in ("requested", "change"):
+            return Eligibility(roles=board.write, version=obj.version)
+        return need("receive") if obj.state == "received" else Eligibility()
     if slug == "dispatch-notices":
         if obj.state == "review":
             notice = obj.editions.filter(revision=obj.revision).first()

@@ -15,6 +15,7 @@ import { useLang } from "../api"
 import { stages, timestamp, type T, count } from "../labels"
 import { nameOf, modeLabel, icons, stageName, type Vocabulary, modes, directions } from "../movement"
 import { Load, Empty } from "../ui"
+import { SendFile } from "./papers"
 import { usePortal, useClientData } from "./runtime"
 import { type Listing, PageTitle, Pages, Filter, Views, SearchField, Reset, useFilters } from "./listing"
 import "./track.css"
@@ -50,6 +51,8 @@ type Leg = {
   arrived: Time
 }
 type Tracking = Job & {
+  version: number
+  direct: boolean
   service: string
   kg: string | null
   cbm: string | null
@@ -384,9 +387,19 @@ export function Shipment() {
       <PageTitle
         title={j.number}
         actions={
-          <Link className="btn" to={"/client/notices?job=" + j.id}>
-            {t("本票通知", "View notices")}
-          </Link>
+          <>
+            <Link className="btn" to={"/client/notices?job=" + j.id}>
+              {t("本票通知", "View notices")}
+            </Link>
+            {grant.permissions.includes("documents") && (
+              <>
+                <Link className="btn" to={"/client/papers?job=" + j.id}>
+                  {t("本票补件", "Submissions")}
+                </Link>
+                {!["closed", "cancelled"].includes(j.stage) && <SendFile job={j} />}
+              </>
+            )}
+          </>
         }
         back={["/client/jobs", t("货物追踪", "Track freight")]}
       />

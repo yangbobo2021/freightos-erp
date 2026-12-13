@@ -80,3 +80,52 @@ class ClientWrite(m.Model):
 
     class Meta:
         constraints = [m.UniqueConstraint(fields=["access", "key"], name="client_write_once")]
+
+
+class PaperRequest(Numbered):
+    access = m.ForeignKey(ClientAccess, on_delete=P, related_name="papers")
+    shipment = m.ForeignKey(Shipment, on_delete=P, related_name="client_papers")
+    owner = m.ForeignKey(Membership, on_delete=P, null=True, related_name="+")
+    kind = m.CharField(max_length=20)
+    message = m.CharField(max_length=600, blank=True)
+    due = m.DateField()
+    revision = m.PositiveIntegerField(default=0)
+    state = m.CharField(max_length=16, default="requested")
+    closure = m.CharField(max_length=300, blank=True)
+    closed_by = m.ForeignKey(Membership, on_delete=P, related_name="+", null=True)
+    closed_at = m.DateTimeField(null=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=("shipment", "access", "kind"),
+                condition=m.Q(state__in=("requested", "received", "change")),
+                name="single_pending_customer_file",
+            ),
+        ]
+        indexes = [m.Index(fields=["workspace", "state", "due"])]
+
+
+class PaperIssue(Record):
+    request = m.ForeignKey(PaperRequest, on_delete=P, related_name="issues")
+    revision = m.PositiveIntegerField()
+    note = m.CharField(max_length=300, blank=True)
+    filename = m.CharField(max_length=200)
+    checksum = m.CharField(max_length=64)
+    mime = m.CharField(max_length=80)
+    size = m.PositiveIntegerField()
+    data = m.BinaryField()
+    text = m.TextField(blank=True)
+    decision = m.CharField(max_length=16, blank=True)
+    reply = m.CharField(max_length=300, blank=True)
+    decided_by = m.ForeignKey(Membership, on_delete=P, related_name="+", null=True)
+    decided_at = m.DateTimeField(null=True)
+    document = m.OneToOneField("Document", on_delete=P, related_name="from_customer", null=True)
+
+    class Meta:
+        ordering = ["-revision"]
+        constraints = [
+            m.UniqueConstraint(fields=("request", "revision"), name="customer_file_version"),
+            m.UniqueConstraint(fields=("request", "checksum"), name="customer_file_correction"),
+        ]

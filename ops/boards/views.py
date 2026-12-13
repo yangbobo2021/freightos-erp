@@ -38,6 +38,7 @@ from ..liner import calls  # noqa: F401
 from ..lowvalue import boards as parcel_clearance  # noqa: F401
 from ..models import Role
 from ..ncts import boards as ncts_exchanges  # noqa: F401
+from ..portal import desk as client_files  # noqa: F401
 from ..rail import bill_board as rail_settlements  # noqa: F401
 from ..rail import cards as rail_equipment  # noqa: F401
 from ..rail import order_board, price_board, stay_board, train_board  # noqa: F401
