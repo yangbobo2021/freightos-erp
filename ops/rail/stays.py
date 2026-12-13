@@ -236,6 +236,10 @@ def chronology(r, until=None):
             "整车送达晚于卸车。",
         )
     if until:
+        ensure(
+            not r.waivers.filter(state__in=("draft", "active"), end__gt=until).exists(),
+            "交还时间早于停计结束，请核实停计依据。",
+        )
         c.chronological(until, r.placed)
         ensure(
             until > r.entered and until - r.entered <= timedelta(days=3660), "请核对在站起止时间。"
@@ -404,6 +408,7 @@ def review(board, r, d):
 
 
 def withdraw(board, r, d):
+    ensure(not r.waivers.filter(state__in=("draft", "active")).exists(), "请先处理停计记录。")
     for share in r.shares.select_related("order__shipment"):
         ensure_open(share.order.shipment)
     for m in r.releases.filter(state__in=("draft", "active")):

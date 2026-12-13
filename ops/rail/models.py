@@ -722,3 +722,52 @@ class RailStayRelease(Reviewed):
                 name="rail_one_stay_release",
             ),
         ]
+
+
+class RailTariff(Reviewed):
+    station = m.ForeignKey(RailStation, on_delete=P, related_name="tariffs")
+    operator = m.ForeignKey(Customer, on_delete=P, related_name="rail_rates")
+    party = m.ForeignKey(Customer, on_delete=P, related_name="rail_contracts")
+    agreement = m.CharField(max_length=160)
+    direction = m.CharField(max_length=2)
+    service = m.CharField(max_length=20)
+    equipment = m.CharField(max_length=8)
+    purpose = m.CharField(max_length=12)
+    start = m.DateField()
+    end = m.DateField()
+    calendar = m.ForeignKey("ops.WorkCalendar", on_delete=P, related_name="rail_rates", null=True)
+    currency = m.CharField(max_length=3)
+    method = m.CharField(max_length=12)
+    trigger = m.CharField(max_length=15)
+    free = m.PositiveIntegerField()
+    terms = m.JSONField()
+    tiers = m.JSONField()
+    allocation = m.CharField(max_length=12)
+    charges = m.JSONField(default=list)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.CheckConstraint(condition=m.Q(start__lte=m.F("end")), name="rail_price_date_order"),
+        ]
+        indexes = [m.Index(fields=["workspace", "state", "station", "direction", "party"])]
+
+
+class RailWaiver(Reviewed):
+    stay = m.ForeignKey(RailStay, on_delete=P, related_name="waivers")
+    tariff = m.ForeignKey(RailTariff, on_delete=P, related_name="waivers")
+    reference = m.CharField(max_length=100)
+    start = m.DateTimeField()
+    end = m.DateTimeField()
+    cause = m.CharField(max_length=15)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.CheckConstraint(condition=m.Q(start__lt=m.F("end")), name="rail_pause_order"),
+            m.UniqueConstraint(
+                fields=["stay", "tariff", "reference"],
+                condition=m.Q(state__in=["draft", "active"]),
+                name="rail_waiver_once",
+            ),
+        ]

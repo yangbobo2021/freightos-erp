@@ -639,10 +639,16 @@ R016,ops/tests/test_railreceipts.py::RailReceiving.test_refusal_return_does_not_
 R016,ops/tests/test_railreceipts.py::RailReceiving.test_short_quantity_and_damaged_release_under_independent_settlement
 R016,ops/tests/test_railreceipts.py::RailReceiving.test_surplus_quarantines_extra_pieces_outside_customer_release
 R016,"web/tests/railops.spec.ts::marshal and unload a rail consignment, preserving wagon custody through arrival"
+R017,ops/tests/test_railclock.py::Measurement.test_spring_gap_fall_fold_and_wall_time_cut
+R017,ops/tests/test_railclock.py::Terms.test_approval_tariff_scope_edition_and_currency_limits
+R017,ops/tests/test_railclock.py::Terms.test_local_exception_counter_cutoffs_and_caps
+R017,ops/tests/test_railclock.py::Terms.test_real_placement_cost_and_scope
+R017,ops/tests/test_railclock.py::Terms.test_waivers_merged_with_order_in_exclusions
 R017,ops/tests/test_railstays.py::Placement.test_actual_loading_and_release_require_traceable_events
 R017,ops/tests/test_railstays.py::Placement.test_constructive_notice_order_and_release_corrections
 R017,ops/tests/test_railstays.py::Placement.test_container_occupancy_continues_after_wagon_release
 R017,ops/tests/test_railstays.py::Placement.test_empty_limits_history_forecast_and_no_future_sampling
+R017,web/tests/railclock.spec.ts::price an independently released wagon using actual elapsed contract units
 R017,web/tests/railstays.spec.ts::follow an actual receipt through station release and a second operator's review
 R018,ops/tests/test_railtel.py::Catalogue.test_real_era_catalogue_checks_children_and_namespace
 R018,ops/tests/test_railtel.py::Telematics.test_channel_scope_and_frozen_schedule
