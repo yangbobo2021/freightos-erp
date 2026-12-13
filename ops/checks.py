@@ -18,7 +18,15 @@ def normalize(key, value):
 
 
 def discrepancies(job):
-    documents = [d for d in job.documents.all() if not d.archived_reason]
+    return document_differences(
+        job,
+        [(d.number, d.fields) for d in job.documents.all() if not d.archived_reason],
+    )
+
+
+def document_differences(job, evidence):
+    if not any(fields for _, fields in evidence):
+        return []
     results = []
     for key in FIELDS:
         values = []
@@ -28,8 +36,8 @@ def discrepancies(job):
                 values.append({"source": source, "value": str(value)})
 
         add(job.number, getattr(job, key))
-        for doc in documents:
-            add(doc.number, doc.fields.get(key))
+        for number, fields in evidence:
+            add(number, fields.get(key))
         if len({normalize(key, row["value"]) for row in values}) > 1:
             results.append({"field": key, "values": values})
     return results

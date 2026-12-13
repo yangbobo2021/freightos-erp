@@ -2,9 +2,10 @@
 """Transportation, unreviewed evidence and the open work that owns it."""
 
 from datetime import date, timedelta
-from itertools import islice
+from itertools import groupby, islice
+from operator import attrgetter
 
-from django.db.models import Exists, F, OuterRef, Prefetch, Q
+from django.db.models import Exists, F, FilteredRelation, OuterRef, Prefetch, Q
 from django.utils import timezone
 
 from .. import product
@@ -13,10 +14,10 @@ from ..air.common import GROUND, PLANNING
 from ..air.models import AirBooking, GroundReceipt, Hop
 from ..air.timetable import live, plan_day
 from ..boards.related import permitted_batch
-from ..checks import discrepancies
+from ..checks import FIELDS, document_differences
 from ..decisions.referrals import active as valid_recipient
 from ..decisions.visibility import visible
-from ..models import Document, Enquiry, PlanAssignment, Quote, Shipment, Stage, Task
+from ..models import Enquiry, PlanAssignment, Quote, Shipment, Stage, Task
 from ..transport import FINAL
 
 
@@ -29,28 +30,50 @@ def documents_and_dates(ctx):
     jobs = (
         Shipment.objects.filter(workspace=ctx.ws)
         .exclude(stage__in=FINAL)
-        .annotate(effective_eta=plan_day("eta"), formal_air=Exists(live()))
+        .annotate(
+            effective_eta=plan_day("eta"),
+            formal_air=Exists(live()),
+            active_doc=FilteredRelation("documents", condition=Q(documents__archived_reason="")),
+        )
         .filter(
-            Q(documents__archived_reason="")
+            Q(active_doc__pk__isnull=False)
             | Q(
                 stage__in=(Stage.BOOKED, Stage.LOADED),
                 consol__cutoff__lte=today + timedelta(days=2),
             )
             | Q(stage=Stage.DEPARTED, effective_eta__lt=today)
         )
-        .distinct()
-        .order_by("pk")
-        .select_related("consol")
-        .prefetch_related(
-            Prefetch(
-                "documents",
-                Document.objects.filter(archived_reason="").only(
-                    "id", "number", "shipment_id", "fields", "archived_reason", "reviewed_by_id"
-                ),
-            )
+        # Keep the active document restriction on the join. A shipment with
+        # only archived documents may still have a transport deadline.
+        .order_by("pk", "active_doc__pk")
+        .values_list(
+            "pk",
+            "number",
+            "customer_name",
+            "owner_id",
+            "direction",
+            "mode",
+            "stage",
+            "formal_air",
+            "effective_eta",
+            "booking",
+            *FIELDS,
+            "consol_id",
+            "consol__number",
+            "consol__mbl",
+            "consol__voyage",
+            "consol__cutoff",
+            "active_doc__pk",
+            "active_doc__number",
+            "active_doc__fields",
+            "active_doc__reviewed_by_id",
+            named=True,
         )
     )
-    for job in jobs.iterator(chunk_size=300):
+    for _, group in groupby(jobs.iterator(chunk_size=1000), key=attrgetter("pk")):
+        evidence = list(group)
+        job = evidence[0]
+        docs = evidence if job.active_doc__pk is not None else []
         path = f"/shipments/{job.pk}"
         basics = dict(
             customer=job.customer_name,
@@ -58,8 +81,10 @@ def documents_and_dates(ctx):
             owner=job.owner_id,
             proposal={"shipment": job.pk} if ctx.role in STAFF else None,
         )
-        issues = discrepancies(job)
-        pending = [a.number for a in job.documents.all() if not a.reviewed_by_id]
+        issues = document_differences(
+            job, [(d.active_doc__number, d.active_doc__fields) for d in docs]
+        )
+        pending = [d.active_doc__number for d in docs if not d.active_doc__reviewed_by_id]
         if issues:
             yield ctx.signal(
                 job,
@@ -89,13 +114,12 @@ def documents_and_dates(ctx):
                 refs=pending,
                 **basics,
             )
-        c = job.consol
-        if not c:
+        if not job.consol_id:
             continue
         refs = [
-            c.number,
-            c.mbl,
-            c.voyage,
+            job.consol__number,
+            job.consol__mbl,
+            job.consol__voyage,
             job.booking,
             job.hbl,
             job.origin + " → " + job.destination,
@@ -104,8 +128,8 @@ def documents_and_dates(ctx):
             job.stage in (Stage.BOOKED, Stage.LOADED)
             and job.direction != "import"
             and not job.formal_air
-            and c.cutoff
-            and c.cutoff <= today + timedelta(days=2)
+            and job.consol__cutoff
+            and job.consol__cutoff <= today + timedelta(days=2)
         ):
             yield ctx.signal(
                 job,
@@ -115,8 +139,8 @@ def documents_and_dates(ctx):
                 path,
                 "运输计划已到或临近截点，尚未完成放行。|Cut-off is approaching or past and release is pending.",
                 "核实交货、单据和放行状态，必要时与承运人改约。|Check handover, documents and release with the carrier.",
-                due=c.cutoff,
-                priority=0 if c.cutoff <= today else 1,
+                due=job.consol__cutoff,
+                priority=0 if job.consol__cutoff <= today else 1,
                 refs=refs,
                 **basics,
             )
@@ -418,8 +442,21 @@ def task_group(path):
 def open_tasks(ctx):
     q = (
         product.tasks(ctx.ws, Task.objects.filter(workspace=ctx.ws, completed_at=None))
-        .select_related("shipment")
-        .defer("notes", "customer_draft")
+        .values_list(
+            "pk",
+            "number",
+            "managed",
+            "work_link",
+            "title",
+            "target_at",
+            "due_on",
+            "priority",
+            "owner_id",
+            "shipment_id",
+            "shipment__number",
+            "source",
+            named=True,
+        )
         .order_by("pk")
     )
     stream = q.iterator(chunk_size=250)
@@ -458,6 +495,6 @@ def open_tasks(ctx):
                 owner=t.owner_id,
                 shipment=t.shipment_id,
                 managed=t.managed,
-                refs=[t.shipment.number] if t.shipment_id else [],
+                refs=[t.shipment__number] if t.shipment_id else [],
             )
             yield t.source, record

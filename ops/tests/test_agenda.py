@@ -1,9 +1,10 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 from datetime import datetime, timedelta
+from hashlib import sha256
 
 from django.utils import timezone
 
-from ops.models import Audit, Brief, Membership, Task
+from ops.models import Audit, Brief, Consol, Customer, Document, Membership, Shipment, Task
 from ops.training import populate
 
 from .air import AirCase
@@ -22,6 +23,55 @@ class Agenda:
 
 
 class Evidence(Agenda, BusinessCase):
+    def test_multiple_documents_have_one_signal_and_archiving_preserves_deadline(self):
+        day = timezone.localdate()
+        party = Customer.objects.create(workspace=self.workspace, number="C1", name="Customer")
+        lane = dict(
+            workspace=self.workspace,
+            origin="CNSHA",
+            destination="NLRTM",
+            mode="ocean",
+            direction="export",
+        )
+        master = Consol.objects.create(
+            **lane,
+            number="M1",
+            cutoff=day,
+            etd=day,
+            eta=day + timedelta(days=30),
+        )
+        job = Shipment.objects.create(
+            **lane,
+            number="S1",
+            customer=party,
+            customer_name=party.name,
+            stage="booked",
+            equipment="20GP",
+            packages=5,
+            quantity=1,
+            consol=master,
+        )
+        for i, amount in enumerate((5, 7, 9)):
+            data = f"Cartons {amount}".encode()
+            Document.objects.create(
+                workspace=self.workspace,
+                shipment=job,
+                number=f"D{i}",
+                kind="invoice",
+                data=data,
+                checksum=sha256(data).hexdigest(),
+                fields={"packages": amount},
+                archived_reason="Superseded" if i == 2 else "",
+            )
+        rows = self.actions()
+        self.assertEqual([r["kind"] for r in rows], ["mismatch", "cutoff"])
+        self.assertEqual(rows[0]["refs"], ["S1", "D0", "D1"])
+        self.assertEqual(rows[1]["due"], str(day))
+        job.documents.filter(number="D1").update(archived_reason="Duplicate")
+        self.assertEqual(self.actions(group="docs")[0]["refs"], ["D0"])
+        job.documents.update(archived_reason="Superseded")
+        self.assertEqual([r["kind"] for r in self.actions()], ["cutoff"])
+
     def test_source_mismatch_becomes_one_owned_followup(self):
         self.workspace.training = True
         self.workspace.save(update_fields=["training"])
