@@ -287,3 +287,62 @@ test("English tracking keeps typed identifiers local and resets before analytics
   await button(chat, "Shipment volume this month by mode").click()
   await expect(chat.locator(".answer-basis").last().locator("code")).toBeVisible()
 })
+
+test("Reconcile this week's air receipt against an earlier invoice and the reversed allocation", async ({
+  page: p,
+  add,
+}) => {
+  const { job, party } = await office(add)
+  const fee = await add("charges", {
+    shipment: job.id,
+    party,
+    item: "Air carriage",
+    currency: "USD",
+    amount: "650",
+    direction: "AR",
+  })
+  const billed = await add(
+    "charges/" + fee.id + "/invoice",
+    { invoice: "SA-" + unique(), issue_on: day(-14), due_on: day(-3) },
+    fee.version,
+  )
+  const reference = "WIRE-" + unique()
+  const payment = await add("remittances", {
+    reference,
+    paid_on: day(-1),
+    amount: "210.15",
+    items: [{ charge: fee.id, version: billed.version, amount: "210.15" }],
+  })
+  await p.setViewportSize({ width: 360, height: 780 })
+  await p.goto("/shipments")
+  await button(p, "打开助手").click()
+  const chat = dialog(p),
+    message = chat.locator(".answer-basis").last(),
+    answer = chat.locator(".answer .prose").last()
+  await typeQuery(p, "近7天客户“" + party + "”的空运应收已核销多少美元？")
+  await expect(answer).toContainText("凭证生效日")
+  await expect(answer).toContainText("USD 210.15")
+  await button(chat, "查看来源").click()
+  await expect(message.locator("details[open] a")).toContainText(reference)
+  await expect(message.locator("details[open] a")).toHaveAttribute("href", "/remittances/" + payment.id)
+  await expect(message.locator("details[open]")).toContainText(job.number)
+  await fit(p)
+  await add("remittances/" + payment.id + "/reverse", { reason: "Rejected receipt" }, payment.version)
+  await typeQuery(p, "重新核对")
+  await expect(answer).toContainText("来源已变化")
+  await expect(answer).toContainText("USD 0.00")
+  await button(chat, "查看来源").click()
+  await expect(message.locator("details[open] a")).toHaveCount(2)
+  await expect(message.locator("details[open]")).toContainText("USD -210.15")
+  await link(message, "打开报表").click()
+  await expect(p).toHaveURL(/report=postings/)
+  await expect(p.locator(".mt-records tbody tr")).toHaveCount(2)
+  await expect(p.locator(".mt-kpis")).toContainText("应收净核销")
+  await fit(p)
+  await button(p, "追问报表").click()
+  await typeQuery(p, "今天的应收余额")
+  await expect(answer).toContainText("应收账龄")
+  await expect(answer).toContainText("USD 650.00")
+  await expect(answer).toContainText(party)
+  await fit(p)
+})

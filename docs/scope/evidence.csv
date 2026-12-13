@@ -574,6 +574,7 @@ F111,ops/tests/test_funds.py::Payments.test_advance_available_after_bank_proof_a
 F111,ops/tests/test_funds.py::Payments.test_customer_deposit_offsets_across_lines_and_reversal_restores_funds
 F111,ops/tests/test_journal.py::FreightJournal.test_deposits_offset_reversal_and_refund_do_not_inflate_cash
 F111,ops/tests/test_postings.py::Activity.test_deposits_offsets_refunds_and_restored_allocations_balance_separately
+F111,ops/tests/test_postings.py::Activity.test_query_distinguishes_cash_from_applying_an_advance_and_currency_choice
 F111,"web/tests/funds.spec.ts::prepay from a job, match a later invoice, return a residual and reconcile cash"
 F111,"web/tests/principal.spec.ts::reconcile funds, agency fees and partial principal payments through two desks"
 F112,ops/tests/test_care.py::Requests.test_request_can_be_completed_after_missing_details_and_verified_handover
@@ -906,6 +907,7 @@ G009,ops/tests/test_journal.py::FreightJournal.test_gross_tax_and_partial_credit
 G009,ops/tests/test_journal.py::FreightJournal.test_register_access_precision_and_archived_workbook
 G009,ops/tests/test_journal.py::PeriodControls.test_cross_page_review_finds_last_charge_and_rechecks_archived_vouchers
 G009,ops/tests/test_ledger.py::LedgerTests.test_large_account_line_filters_export_and_stale_print
+G009,ops/tests/test_postings.py::Activity.test_query_distinguishes_cash_from_applying_an_advance_and_currency_choice
 G009,ops/tests/test_postings.py::Activity.test_receipt_of_prior_charge_and_its_later_reversal_belong_to_different_days
 G009,ops/tests/test_postings.py::Activity.test_sales_credit_tax_and_issued_amounts_preserve_source_currency_and_date
 G009,ops/tests/test_profit.py::Earnings.test_closing_aging_matches_period_statement_after_late_reversal_and_void
@@ -927,6 +929,7 @@ G010,ops/tests/test_funds.py::Payments.test_customer_deposit_offsets_across_line
 G010,ops/tests/test_journal.py::FreightJournal.test_deposits_offset_reversal_and_refund_do_not_inflate_cash
 G010,ops/tests/test_journal.py::PeriodControls.test_newer_reversals_keep_closed_original_allocations_and_saved_version
 G010,ops/tests/test_postings.py::Activity.test_deposits_offsets_refunds_and_restored_allocations_balance_separately
+G010,ops/tests/test_postings.py::Activity.test_questions_trace_allocations_not_unrelated_issues_and_keep_three_dates_distinct
 G010,ops/tests/test_postings.py::Activity.test_receipt_of_prior_charge_and_its_later_reversal_belong_to_different_days
 G010,ops/tests/test_postings.py::ValuedActivity.test_fixed_rate_uses_the_same_vouchers_and_requires_all_included_currencies
 G010,ops/tests/test_remitnotice.py::PaymentNotices.test_only_exact_existing_receipt_qualifies_after_balances_change
@@ -939,6 +942,7 @@ G010,ops/tests/test_statements.py::PeriodTests.test_same_deposit_only_contribute
 G010,web/tests/billing.spec.ts::Reconcile the selection across bill searches when a colleague collects on a hidden bill
 G010,"web/tests/billing.spec.ts::resolve a dispute, credit one line and reverse a payment across bills"
 G010,web/tests/journal.spec.ts::Lock a reviewed freight register then reopen it without changing the original evidence
+G010,web/tests/questions.spec.ts::Reconcile this week's air receipt against an earlier invoice and the reversed allocation
 G010,"web/tests/remitnotice.spec.ts::client submits proof across two invoices before verification, posting and reversal"
 G010,"web/tests/remitnotice.spec.ts::return a notice, then link the corrected notice with the exact posted receipt"
 G011,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
@@ -1304,6 +1308,8 @@ N012,ops/tests/test_journey.py::Delivery.test_elapsed_plan_without_arrival_does_
 N012,ops/tests/test_journey.py::Delivery.test_partial_signature_and_pause_never_imply_final_delivery
 N012,ops/tests/test_journey.py::ReleaseReview.test_broker_signoff_and_credit_hold_are_distinct_no_financials_in_transport_answer
 N012,ops/tests/test_journey.py::SeaTransit.test_expired_delivery_order_and_actual_terminal_exit_are_not_a_delivery
+N012,ops/tests/test_postings.py::Activity.test_query_distinguishes_cash_from_applying_an_advance_and_currency_choice
+N012,ops/tests/test_postings.py::Activity.test_questions_trace_allocations_not_unrelated_issues_and_keep_three_dates_distinct
 N012,ops/tests/test_questions.py::AccountQuestions.test_bill_and_invoice_shares_keep_separate_directions_currencies_and_reversal_proof
 N012,ops/tests/test_questions.py::AccountQuestions.test_context_cannot_be_replayed_after_role_or_company_change
 N012,ops/tests/test_questions.py::AccountQuestions.test_duplicate_invoice_reference_asks_for_disambiguation_without_issuing_orders
@@ -1329,6 +1335,7 @@ N012,web/tests/questions.spec.ts::Ask from a filtered report and detect a postin
 N012,web/tests/questions.spec.ts::English reader can inspect a scoped result and clear it for the next question
 N012,web/tests/questions.spec.ts::English tracking keeps typed identifiers local and resets before analytics
 N012,web/tests/questions.spec.ts::Question to report keeps corrected filters and the exact live source rows
+N012,web/tests/questions.spec.ts::Reconcile this week's air receipt against an earlier invoice and the reversed allocation
 N012,"web/tests/questions.spec.ts::Track freight by client reference, choose the right house, check release and open the source"
 N012,"web/tests/readiness.spec.ts::Ask about an air import, assign a live blocker and carry the checked date to recording"
 N013,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes

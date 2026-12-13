@@ -111,7 +111,7 @@ export function EvidencePanel({
           <summary>
             {report ? (
               <>
-                {t("业务来源", "Source records")} · {proof.records.length} / {report.total}
+                {t("业务来源", "Source records")} · {proof.records.length} / {report.sample}
               </>
             ) : (
               <>

@@ -4,9 +4,11 @@
 import re
 
 from ..movement import Category, Direction, Mode
+from .finance import ACTIVITY, period_key
 
 # Keep more specific measures above the natural-language defaults.
 METRICS = {
+    **ACTIVITY,
     "advice.adoption": r"建议采纳率|采纳率|adoption rate",
     "advice.overridden": r"人工改选|推翻建议|overrides?",
     "advice.useful": r"建议有效率|usefulness",
@@ -41,26 +43,40 @@ METRICS = {
     "volume.actual": r"实际箱量|actual container count",
     "volume.delivered": r"签收票量|已签收票数|deliveries",
     "volume.jobs": r"票量|票数|单票数?|业务量|货量|多少(?:张|个|笔)?(?:票|单|业务)|几票|shipment volume|job count|how many (?:jobs|shipments)|\bshipments?\b",
-    "profit.margin_pct": r"毛利率|margin (?:%|percentage|ratio)|profit margin",
+    "profit.estimated_cost": r"待开净成本|unbilled net costs?",
+    "profit.estimated_revenue": r"待开净收入|unbilled net revenue",
+    "profit.billed_cost": r"已开净成本|billed net costs?",
+    "profit.billed_revenue": r"已开净收入|billed net revenue",
+    "profit.profit_delta": r"毛利较报价|报价毛利差额|profit vs quote",
+    "profit.quoted_buy": r"报价买价|quoted buy",
+    "profit.quoted_sell": r"报价售价|quoted sales",
+    "profit.quoted_profit": r"报价(?:业务)?毛利|quoted (?:gross )?profit",
+    "profit.margin_pct": r"利润率|业务毛利率|gross (?:profit )?margin|margin rate|毛利率|margin (?:%|percentage|ratio)|profit margin",
     "profit.estimated_profit": r"(?:未|待)开(?:账|票)?毛利|\bunbilled profit",
     "profit.billed_profit": r"已开账毛利|实开毛利|\bbilled profit",
-    "profit.negative": r"亏损票数|亏损单量|loss.making jobs",
+    "profit.negative": r"亏损(?:了)?(?:多少|几)票|多少(?:单|票)(?:业务)?亏损|loss.making shipments?|亏损票数|亏损单量|loss.making jobs",
     "profit.profit": r"毛利|利润|gross profit|\bprofit\b|\bmargin\b",
     "profit.revenue": r"净收入|营收|net revenue",
     "profit.cost": r"净成本|net cost",
-    "costs.estimated_AR": r"预估应收|estimated (?:revenue|ar|receivables?)",
-    "costs.estimated_AP": r"预估应付|estimated (?:cost|ap|payables?)",
+    "costs.variance": r"开账差额|billing variance",
+    "costs.accrued": r"已预提金额|accrued costs?",
+    "costs.pass_amount": r"代收代付金额|pass.through amount",
+    "costs.estimated_AR": r"待开(?:票|账)?应收|应收预估|unbilled ar|预估应收|estimated (?:revenue|ar|receivables?)",
+    "costs.estimated_AP": r"待开(?:票|账)?应付|应付预估|unbilled ap|预估应付|estimated (?:cost|ap|payables?)",
     "costs.billed_AR": r"已开(?:账|票|立)应收|billed (?:ar|receivables?)",
     "costs.billed_AP": r"已开(?:账|票|立)应付|billed (?:ap|payables?)",
     "costs.settled_AR": r"已核销应收|settled (?:ar|receivables?)",
     "costs.settled_AP": r"已核销应付|settled (?:ap|payables?)",
-    "payable_age.overdue": r"逾期应付|应付逾期|overdue (?:ap|payables?)",
-    "aging.overdue": r"逾期应收|应收逾期|overdue (?:ar|receivables?)",
-    "payable_age.balance": r"应付|payable aging|\bap\b|\bpayables?\b",
-    "aging.balance": r"应收|未收账款|receivable aging|\bar\b|\breceivables?\b",
+    "payable_age.overdue": r"过期应付|逾期(?:的)?未付款|past.due payables?|逾期应付|应付逾期|overdue (?:ap|payables?)",
+    "aging.overdue": r"欠款逾期|客户(?:的)?逾期欠款|逾期(?:的)?未收款|过期应收|past.due receivables?|逾期应收|应收逾期|overdue (?:ar|receivables?)",
+    "payable_age.balance": r"应付账龄|待付账款|供应商欠款|(?:我们)?还欠供应商|\bwe (?:still )?owe\b|outstanding (?:ap|payables?)|应付|payable aging|\bap\b|\bpayables?\b",
+    "aging.balance": r"(?:客户)?(?:还)?欠(?:了)?我们|客户欠款|未结应收|(?:应收)?未收余额|应收账龄|(?:应收)?未收款|(?:clients?|customers?) (?:still )?owe (?:us|our office)|outstanding (?:ar|receivables?)|应收|未收账款|receivable aging|\bar\b|\breceivables?\b",
 }
 GROUPS = {
     "customer": r"客户|customers?|clients?",
+    "event": r"凭证类型|凭证类别|voucher events?|event types?",
+    "side": r"收付方向|account side",
+    "currency": r"费用原币|source currency",
     "party": r"往来单位|往来方|收付方|供应商|part(?:y|ies)|suppliers?|counterpart(?:y|ies)",
     "carrier": r"承运人|航司|船公司|carriers?|airlines?",
     "mode": r"运输方式|方式|modes?",
@@ -95,13 +111,15 @@ GROUPS = {
     "office": r"公司或分支|分支|office",
 }
 BY = {
-    "created": r"按(?:开单|创建|建单)日|by creat(?:ion|ed) date",
+    "effective": r"按(?:凭证)?生效日|按凭证日期|by (?:effective|voucher) date",
+    "issued": r"按开账日|by (?:invoice|issue) date",
+    "created": r"按(?:开单|创建|建单|费用登记|费用创建)日|by charge (?:entry|creation) date|by creat(?:ion|ed) date",
     "etd": r"按(?:预计离港|计划离港|ETD)|by ETD",
     "eta": r"按(?:预计到达|计划到达|ETA)|by ETA",
     "depart": r"按实际(?:离港|出发)|by actual departure",
     "arrive": r"按实际(?:到港|到达)|by actual arrival",
     "deliver": r"按签收日|by delivery date",
-    "due": r"按到期日|by due date",
+    "due": r"按(?:账单)?到期日|by due date",
 }
 MODES = {k.value: re.escape(k.label) + "|\\b" + k.value + "\\b" for k in Mode}
 MODES["ocean"] += r"|\bsea\b"
@@ -132,11 +150,22 @@ def measure(text):
         text,
         re.I,
     )
+    # Resolve overlaps by the longest explicit phrase ("quoted gross profit"
+    # precedes "gross profit"). Keep two non-overlapping measures ambiguous.
+    candidates = [
+        (m.start() - m.end(), i, m.start(), m.end(), key)
+        for i, (key, matcher) in enumerate(PATTERNS.items())
+        for m in matcher.finditer(text)
+    ]
+    covered = bytearray(len(text))
     found = []
-    for key, matcher in PATTERNS.items():
-        if matcher.search(text):
+    for _, _, start, end, key in sorted(candidates):
+        if any(covered[start:end]):
+            continue
+        covered[start:end] = b"1" * (end - start)
+        key = period_key(key, text)
+        if key not in found:
             found.append(key)
-            text = matcher.sub(" ", text)
     if len(found) > 1 and "volume.jobs" in found and not count_requested:
         found.remove("volume.jobs")
     return found

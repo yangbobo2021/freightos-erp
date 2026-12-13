@@ -21,6 +21,74 @@ class Activity(Ask, JournalCase):
             dict(report="postings", from_on=self.date(start), through=self.date(end), **fields),
         )
 
+    def test_questions_trace_allocations_not_unrelated_issues_and_keep_three_dates_distinct(self):
+        line = self.invoice(direction="AR")
+        for n in range(7):
+            self.invoice(ref=f"VR{n}")
+        tx = self.create(
+            "remittances",
+            dict(
+                reference="CREDIT-TICKET",
+                paid_on=self.date(-1),
+                amount="30.00",
+                items=[dict(line, amount="30.00")],
+            ),
+        )
+        q = self.ask("近7天美元应收已经核销了多少，按凭证类型")
+        proof = q["proof"]
+        self.assertEqual(proof["report"]["scope"]["by"], "effective")
+        self.assertEqual(proof["report"]["value"], "30.00")
+        self.assertEqual(proof["report"]["sample"], 1)
+        self.assertEqual(proof["report"]["total"], 9)
+        records = proof["records"]
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["to"], "/remittances/" + str(tx["id"]))
+        self.assertEqual(records[0]["value"], "USD 30.00")
+        for part in ("CREDIT-TICKET", self.date(-1), self.jobs[0]["number"], "收付"):
+            self.assertIn(part, records[0]["note"])
+        self.assertIn("凭证生效日", q["answer"])
+        for text, report, metric, basis, amount in (
+            ("今天应收净核销", "postings", "settled_AR", "effective", "0.00"),
+            ("昨天的收款金额", "postings", "cash_AR", "effective", "30.00"),
+            ("按费用登记日查今天应收已核销", "costs", "settled_AR", "created", "30.00"),
+            ("今天的应收余额", "aging", "balance", "close", "135.78"),
+            ("按开账日查今天应收已核销", "costs", "settled_AR", "issued", "0.00"),
+        ):
+            reply = self.ask(text)
+            summary = reply["proof"]["report"]
+            self.assertEqual(
+                (
+                    summary["scope"]["report"],
+                    summary["metric"],
+                    summary["scope"]["by"],
+                    summary["value"],
+                ),
+                (report, metric, basis, amount),
+                text,
+            )
+        self.use(self.member(Role.PRICING), self.workspace)
+        self.ask("昨天的美元收款金额", status=403)
+
+    def test_query_distinguishes_cash_from_applying_an_advance_and_currency_choice(self):
+        self.record(self.approve(self.advance(currency="EUR")), day=self.date(-4))
+        deposit = self.record(
+            self.approve(self.advance(direction="AR")), day=self.date(-4), reference="USD-ADV"
+        )
+        fee = self.invoice(direction="AR")
+        self.offset(deposit, dict(fee, amount="90"), n=-1)
+        r = self.ask("Net customer receipts in the last 7 days by customer", lang="en")
+        self.assertEqual(set(r["proof"]["options"]), {"EUR", "USD"})
+        usd = self.ask("USD", r, lang="en")
+        self.assertEqual(usd["proof"]["report"]["value"], "150.00")
+        self.assertEqual(usd["proof"]["report"]["scope"]["currency"], "USD")
+        allocated = self.ask("Settled AR by voucher event", usd, lang="en")
+        self.assertEqual(allocated["proof"]["report"]["value"], "90.00")
+        self.assertEqual(allocated["proof"]["report"]["metric"], "settled_AR")
+        self.assertIn("Applied advance", str(allocated["proof"]["records"]))
+        outstanding = self.ask("Outstanding receivables in USD", lang="en")
+        self.assertEqual(outstanding["proof"]["report"]["value"], "75.78")
+        self.assertFalse(self.ask("EUR", allocated)["proof"]["records"])
+
     def test_receipt_of_prior_charge_and_its_later_reversal_belong_to_different_days(self):
         main = self.invoice(direction="AR")
         extra = self.invoice(1, direction="AR", ref="INV-A")

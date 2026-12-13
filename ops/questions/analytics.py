@@ -16,6 +16,7 @@ from ..metrics.views import validated, visible
 from ..movement import Category, Direction, Mode
 from ..report_read import consistent_read
 from . import filters, intents, limits, variance
+from .sources import Sample
 
 SCOPE = r"按|各|分组|上月|近\d+天|累计|统计|上周|今年|上季|昨天|去年|总计|同比|环比|排行|[0-9]{4}[-年]|\b(?:total|per|report|by|last|previous|compare|breakdown|statistics|group)\b"
 REPORT = re.compile(
@@ -205,8 +206,15 @@ def render(q, report, metric, group, old, text, mode):
     if args.money and not params.get("currency") and len(args.money.native_units) > 1:
         return prompt(q, params, "currency", args.money.native_units)
     compare = bool(variance.REQUESTED.search(intents.QUOTED.sub(" ", text)))
-    values = evaluate(q.ws, args, dict(params, limit=6, group_limit=8), all_groups=compare)
     measure = args.metric
+    examples = Sample(measure)
+    values = evaluate(
+        q.ws,
+        args,
+        dict(params, limit=1, group_limit=8),
+        all_groups=compare,
+        on_current=examples.collect,
+    )
 
     def show(stat):
         if stat["value"] is None:
@@ -243,7 +251,10 @@ def render(q, report, metric, group, old, text, mode):
         display = next((option["label"] for option in choices if option["key"] == value), value)
         selections.append(label(q, DIMENSIONS[field]) + " " + titles(q, field, display))
     title = f"{name} · {chosen}"
-    answer = [f"{basis} · {period}", f"{name}   {show(current)} · {sample(current)}"]
+    answer = [
+        f"{label(q, report.title)} · {basis} · {period}",
+        f"{name}   {show(current)} · {sample(current)}",
+    ]
     if selections:
         answer.append(" · ".join(selections))
     prior = (
@@ -264,11 +275,22 @@ def render(q, report, metric, group, old, text, mode):
         for r in values["groups"][:8]
         if r["count"]
     ]
-    contributors = [
-        dict(label=r["number"], value=r["day"], note=r["reference"], to=r["href"])
-        for r in values["results"]
-    ]
+    contributors = examples.records(q, show)
     notes = [label(q, measure.note or report.note)]
+    if measure.mode in ("distinct", "ratio", "rate", "mean"):
+        notes.append(
+            t(
+                "来源按行展示，行值不可直接相加。",
+                "Example row values cannot be added to obtain this measure.",
+            )
+        )
+    elif report.key == "postings" and contributors:
+        notes.append(
+            t(
+                "按凭证列出本次分摊，关联的流水可能另含其他单票。",
+                "Amounts are voucher allocations. A linked remittance may cover other shipments.",
+            )
+        )
     if q.prior.get("focused"):
         notes.append(
             t(
@@ -307,7 +329,7 @@ def render(q, report, metric, group, old, text, mode):
         )
         answer.append(commentary)
         notes.extend(guidance)
-    if values["group_count"] > 8 or values["current"]["count"] > 6:
+    if values["group_count"] > 8 or current["n"] > len(contributors):
         notes.append(
             t(
                 "仅列部分明细，完整范围可打开报表核对。",

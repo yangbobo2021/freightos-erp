@@ -129,7 +129,7 @@ def options(facets, filters):
     return result
 
 
-def evaluate(ws, query, params, *, all_rows=False, records=None, all_groups=False):
+def evaluate(ws, query, params, *, all_rows=False, records=None, all_groups=False, on_current=None):
     spec = query.report
     page_no, limit = page(params)
     gpage, glimit = page(params, "group_", 15)
@@ -199,6 +199,8 @@ def evaluate(ws, query, params, *, all_rows=False, records=None, all_groups=Fals
             (prev if before else all_totals).add(row.values)
         if before or (not relevant and not query.slice):
             continue
+        if on_current is not None and relevant:
+            on_current(row)
         if query.segment and query.segment != key:
             continue
         if query.slice and bucket != query.slice:
