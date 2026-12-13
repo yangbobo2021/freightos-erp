@@ -138,6 +138,7 @@ E006,ops/tests/test_returns.py::ReturnTests.test_return_balance_reject_cancel_an
 E006,ops/tests/test_returns.py::ReturnTests.test_short_receipt_refund_authority_and_private_external_match
 F001,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
 F001,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
+F001,ops/tests/test_ocean_corridor.py::OceanCorridor.test_two_lcl_shipments_cross_offices_without_duplicate_equipment_or_imported_clearance
 F001,ops/tests/test_sea_bills.py::BillTests.test_paper_house_surrender_releases_individually_after_master_gate
 F001,ops/tests/test_sea_units.py::ContainerTests.test_bulk_zero_volume_has_no_mass_or_empty_return_obligation
 F001,ops/tests/test_seaassembly.py::SeaAssemblyTests.test_fcl_and_non_container_job_inherit_physical_type
@@ -246,6 +247,7 @@ F033,ops/tests/test_controls.py::TradeTests.test_stale_name_list_and_expiry_are_
 F033,web/tests/controls.spec.ts::review an alias from an uploaded list with a second person
 F034,ops/tests/test_controls.py::TradeTests.test_air_qualification_before_acceptance_and_uplift
 F034,ops/tests/test_handling.py::GroundTests.test_credentials_for_shipper_carrier_and_acceptance
+F035,ops/tests/test_ocean_corridor.py::OceanCorridor.test_two_lcl_shipments_cross_offices_without_duplicate_equipment_or_imported_clearance
 F035,ops/tests/test_oceanadvice.py::OceanAdviceTests.test_agent_lcl_split_and_shared_mixed_containers_without_local_events
 F035,ops/tests/test_oceanadvice.py::OceanAdviceTests.test_per_sku_matching_prevents_offsetting_differences
 F035,ops/tests/test_sea_units.py::ContainerTests.test_bulk_zero_volume_has_no_mass_or_empty_return_obligation
@@ -307,6 +309,7 @@ F045,ops/tests/test_carriage.py::HandoverKpis.test_followup_estimates_do_not_res
 F045,ops/tests/test_cartage.py::CartageTests.test_partial_capacity_and_linked_handoffs_protect_the_shipment
 F045,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 F045,ops/tests/test_movement.py::MovementTests.test_attachments_integrity_and_handoffs
+F045,ops/tests/test_ocean_corridor.py::OceanCorridor.test_two_lcl_shipments_cross_offices_without_duplicate_equipment_or_imported_clearance
 F045,ops/tests/test_oceanadvice.py::OceanAdviceTests.test_each_unit_reconciles_real_origin_evidence_and_protects_order_of_events
 F045,ops/tests/test_ports.py::PortTests.test_loading_transit_discharge_and_discrepancy_hold
 F045,ops/tests/test_sea_bills.py::BillTests.test_draft_refresh_before_proof_approval_is_independent
@@ -829,6 +832,7 @@ G006,ops/tests/test_dispatches.py::NoticeTests.test_replaced_pack_obsolete_text_
 G006,ops/tests/test_dispatches.py::NoticeTests.test_scoped_intent_address_and_confirmed_language_history
 G006,web/tests/delivery.spec.ts::publish reviewed client files and confirm receipt separately from the notice
 G006,web/tests/notices.spec.ts::prepare an English customer notice from a job and record delivery and acknowledgment separately
+G007,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
 G007,ops/tests/test_billing.py::FreightBills.test_group_two_jobs_and_reconcile_customer_gross_and_balance
 G007,ops/tests/test_billing.py::FreightBills.test_same_party_direction_currency_dates_reference_and_eligibility
 G007,ops/tests/test_billing.py::FreightBills.test_supplier_review_back_to_preparer_and_edition_history
@@ -838,6 +842,7 @@ G007,ops/tests/test_clientbills.py::CustomerBills.test_named_recipient_two_jobs_
 G007,ops/tests/test_clienthome.py::Balances.test_original_currency_payment_and_same_customer_contact_isolation
 G007,ops/tests/test_concurrency.py::ConcurrentOperations.test_two_drafts_compete_for_an_estimate
 G007,ops/tests/test_decision_cycle.py::ForwardingLoop.test_two_air_exports_reconcile_the_exact_proposals_and_change_the_next_choice
+G007,ops/tests/test_ocean_corridor.py::OceanCorridor.test_two_lcl_shipments_cross_offices_without_duplicate_equipment_or_imported_clearance
 G007,ops/tests/test_questions.py::AccountQuestions.test_bill_and_invoice_shares_keep_separate_directions_currencies_and_reversal_proof
 G007,ops/tests/test_remitnotice.py::PaymentNotices.test_payer_evidence_across_two_bills_post_once_and_report_reversals
 G007,web/tests/billing.spec.ts::group shipments and review a bilingual bill before posting
@@ -882,15 +887,18 @@ G010,ops/tests/test_statements.py::PeriodTests.test_same_deposit_only_contribute
 G010,"web/tests/billing.spec.ts::resolve a dispute, credit one line and reverse a payment across bills"
 G010,"web/tests/remitnotice.spec.ts::client submits proof across two invoices before verification, posting and reversal"
 G010,"web/tests/remitnotice.spec.ts::return a notice, then link the corrected notice with the exact posted receipt"
+G011,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
 G011,ops/tests/test_carriercost.py::CarrierCosts.test_deadline_and_multi_currency_ranking_keep_review_separate_from_handover
 G011,ops/tests/test_carriercost.py::CarrierCosts.test_matched_estimate_bill_variance_and_supplier_reversal_keep_both_amounts
 G011,ops/tests/test_carriercost.py::CarrierCosts.test_other_vendor_and_currency_remain_visible_before_creating_additional_cost
+G011,ops/tests/test_ocean_corridor.py::OceanCorridor.test_two_lcl_shipments_cross_offices_without_duplicate_equipment_or_imported_clearance
 G011,ops/tests/test_profit.py::Earnings.test_accepted_quote_estimates_margin_and_unquoted_loss_by_customer
 G011,ops/tests/test_profit.py::Earnings.test_assistant_uses_registered_tax_and_omits_from_customer_draft
 G011,ops/tests/test_profit.py::Earnings.test_provision_is_a_subset_then_clears_to_actual_net_and_gross_variance
 G011,ops/tests/test_profit.py::Earnings.test_tax_credit_history_and_reissue_are_not_counted_twice
 G011,ops/tests/test_settlement.py::Settlement.test_reduce_preserves_original_and_cannot_consume_applied_cash
 G011,web/tests/profit.spec.ts::verify two currencies against a reviewed rate table from one job to charge detail
+G012,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
 G012,ops/tests/test_airservice.py::AirService.test_different_houses_on_one_master_and_timezone_boundary
 G012,ops/tests/test_combinations.py::Combinations.test_all_freight_profiles_reconcile_to_report_across_borders
 G012,ops/tests/test_metrics.py::TrafficReports.test_local_date_comparison_and_drill_apply_the_same_filters_and_no_money
@@ -910,6 +918,7 @@ G013,ops/tests/test_airservice.py::AirService.test_confirmed_plan_retains_origin
 G013,ops/tests/test_airservice.py::AirService.test_split_connection_compares_last_batch_to_customer_date_and_replans
 G013,ops/tests/test_carriage.py::HandoverKpis.test_followup_estimates_do_not_reset_original_pickup_or_delivery_promises
 G013,ops/tests/test_metrics.py::TrafficReports.test_service_initial_and_revised_schedule_missing_receipt_and_open_dwell
+G013,ops/tests/test_ocean_corridor.py::OceanCorridor.test_two_lcl_shipments_cross_offices_without_duplicate_equipment_or_imported_clearance
 G013,ops/tests/test_seaassembly.py::SeaAssemblyTests.test_sold_commitment_survives_the_move_from_inbox_to_space_request
 G013,ops/tests/test_seaprogress.py::OceanProgressTests.test_port_waiting_and_elapsed_units_deduplicate_one_box_with_two_jobs
 G013,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
@@ -1012,6 +1021,7 @@ G019,ops/tests/test_results.py::OutcomeTests.test_prior_evidence_survives_events
 G019,"web/tests/results.spec.ts::Compare the accepted air plan against live payments, then revisit the original assessment after a reversal"
 G020,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
 G020,ops/tests/test_decision_cycle.py::ForwardingLoop.test_two_air_exports_reconcile_the_exact_proposals_and_change_the_next_choice
+G020,ops/tests/test_ocean_corridor.py::OceanCorridor.test_two_lcl_shipments_cross_offices_without_duplicate_equipment_or_imported_clearance
 G020,"web/tests/00-export.spec.ts::rate an air import by chargeable weight, reconcile cold cargo and clear after arrival"
 G020,web/tests/airadvice.spec.ts::receive a partner pre-alert CSV and verify handler evidence through final delivery
 G020,"web/tests/airmatch.spec.ts::plan from a shipment, retain the basis and commit a two-house space request once"
