@@ -589,3 +589,32 @@ class RoadEvent(Numbered):
             ),
         ]
         indexes = [m.Index(fields=["run", "at"])]
+
+
+class RoadReceipt(Reviewed):
+    event = m.ForeignKey(RoadEvent, on_delete=P, related_name="receipts")
+    previous = m.ForeignKey("self", null=True, on_delete=P, related_name="edits")
+    reference = m.CharField(max_length=120)
+    witness = m.CharField(max_length=120)
+    authorised = m.BooleanField(default=False)
+    signature = m.BinaryField(null=True)
+    photo = m.BinaryField(null=True)
+    mime = m.CharField(max_length=24, blank=True)
+    signed_hash = m.CharField(max_length=64, blank=True)
+    photo_hash = m.CharField(max_length=64, blank=True)
+    review_needed = m.BooleanField(default=False)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["event"], condition=m.Q(state="active"), name="road_event_receipt"
+            ),
+            m.UniqueConstraint(
+                fields=["event"], condition=m.Q(state="draft"), name="road_receipt_edit"
+            ),
+        ]
+        indexes = [
+            m.Index(fields=["workspace", "signed_hash"]),
+            m.Index(fields=["workspace", "photo_hash"]),
+        ]

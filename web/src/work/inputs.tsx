@@ -4,6 +4,7 @@ import { CalendarClock, ChevronDown, Plus, Trash2, X } from "lucide-react"
 import { useLang, useQuery, useDebounced } from "../api"
 import { AirportField } from "../editor"
 import { ScanInput } from "./scan"
+import { PhotoInput, SignatureInput } from "./proof"
 import { Spinner } from "../ui"
 import type { Field, Values, Value } from "./types"
 
@@ -333,6 +334,9 @@ function Input({ f, current, path, name, update }: InputProps) {
   const scalar = String(current ?? "")
   const title = t(...f.label)
   const common = { name, required: f.required, "aria-label": title, value: scalar }
+  if (f.kind === "signature")
+    return <SignatureInput title={title} name={name} value={scalar} set={update} />
+  if (f.kind === "photo") return <PhotoInput title={title} name={name} value={scalar} set={update} />
   if (f.scanner)
     return (
       <ScanInput
@@ -506,6 +510,8 @@ export function Fields({
             f.kind === "instant" ||
             f.kind === "csv" ||
             f.kind === "sheet" ||
+            f.kind === "signature" ||
+            f.kind === "photo" ||
             f.kind === "xml" ? (
             <div className="work-field full" key={f.name}>
               {control}

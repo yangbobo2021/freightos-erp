@@ -19,6 +19,7 @@ dependencies = [
     "airportsdata>=2025.1.1",
     "rapidfuzz>=3.13,<4",
     "lxml>=6.0,<7",
+    "pillow>=11,<14",
 ]
 
 [dependency-groups]

@@ -93,6 +93,8 @@ class Field:
             "csv",
             "xml",
             "sheet",
+            "signature",
+            "photo",
         ):
             data["maxLength"] = self.limit
         if self.kind in ("int", "decimal", "lines"):
@@ -113,7 +115,8 @@ class Field:
                 raise ValidationError("请填写" + pair(self.label)[0] + "。")
             return (
                 ""
-                if self.kind in ("text", "area", "select", "airport", "location", "code")
+                if self.kind
+                in ("text", "area", "select", "airport", "location", "code", "signature", "photo")
                 else None
             )
         if self.kind in ("csv", "xml", "sheet"):

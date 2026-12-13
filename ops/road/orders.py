@@ -23,7 +23,7 @@ from ..models import Container, Role
 from ..movement import CONTAINERS
 from . import cartage as action
 from . import common as c
-from . import intake, places
+from . import intake, places, receipt_board
 from .models import RoadOrder
 
 CONTAINER = Lookup(
@@ -326,6 +326,7 @@ class Orders(c.RoadBoard):
                 ],
             ),
             trips(self, r),
+            receipt_board.related(r) if self.req.member.role in receipt_board.ACCESS else None,
             latest(r),
             *intake.audit_source(self, r, FORM),
             notes=gaps(r),

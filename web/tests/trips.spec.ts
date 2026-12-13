@@ -68,12 +68,33 @@ test("dispatch to one driver and reconcile station receipts and actual mileage o
       witness: "Vicky",
     })
     await expect(mobile.locator("body")).toContainText("3 / 4")
-    await station("确认交接批次", -44, "B", {
+    await act("确认交接批次", -44, {
+      site: "B" + id,
       order: item.number,
       pieces: "1",
       reference: "TO-2",
       witness: "Vicky",
     })
+    const form = dialog(mobile)
+    const pad = form.getByLabel("手写签名")
+    await pad.scrollIntoViewIfNeeded()
+    const box = (await pad.boundingBox())!
+    await mobile.mouse.move(box.x + 20, box.y + 40)
+    await mobile.mouse.down()
+    for (const [x, y] of [
+      [40, 20],
+      [60, 60],
+      [80, 20],
+      [110, 50],
+    ])
+      await mobile.mouse.move(box.x + x, box.y + y, { steps: 5 })
+    await mobile.mouse.up()
+    await expect(form).toContainText("已签写")
+    const stub = await pad.screenshot()
+    await field(form, "photo").setInputFiles({ name: "stub.png", mimeType: "image/png", buffer: stub })
+    await expect(form.getByAltText("现场影像")).toBeVisible()
+    await field(form, "authorised").check()
+    await save(mobile)
     await station("确认离场", -43, "B")
     await station("登记到场", -19, "A", { km: "50027" })
     await expect(badge).toHaveText("已完成")
@@ -82,6 +103,19 @@ test("dispatch to one driver and reconcile station receipts and actual mileage o
     await expect(p.locator("h1")).toContainText(run.heading)
     await expect(p.getByRole("table", { name: "运次实绩" })).toContainText("TO-2")
     await expect(p.locator(".work-stats")).toContainText("27")
+    await p.goto(item.link)
+    await p
+      .getByRole("table", { name: "交接回执" })
+      .getByRole("row")
+      .filter({ hasText: "TO-2" })
+      .getByRole("link")
+      .first()
+      .click()
+    await expect(p.locator(".work-proof img").first()).toBeVisible()
+    await p.getByRole("button", { name: "单据与打印" }).click()
+    await expect(p.getByRole("heading", { name: "交货签收证明" })).toBeVisible()
+    await expect(p.locator(".work-print .work-proof img")).toHaveCount(2)
+    await fit(p)
     await p.goto(plan.link)
     await expect(p.locator("h1 .badge")).toHaveText("已完成")
   } finally {

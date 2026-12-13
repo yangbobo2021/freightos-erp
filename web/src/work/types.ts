@@ -46,6 +46,7 @@ export type Visit = {
 export type Data = {
   title: Phrase
   path?: Visit[]
+  proofImage?: string
   facts?: Fact[]
   columns?: Phrase[]
   rows?: Cell[][]

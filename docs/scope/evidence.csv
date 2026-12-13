@@ -581,8 +581,13 @@ T014,ops/tests/test_trips.py::TripTests.test_partial_pickup_and_delivery_replay_
 T014,ops/tests/test_trips.py::TripTests.test_weak_connection_replayed_receipt_does_not_duplicate_parts
 T014,"web/tests/shifts.spec.ts::accept the assigned duty on mobile, inspect a vehicle and record driving time"
 T014,web/tests/trips.spec.ts::dispatch to one driver and reconcile station receipts and actual mileage on mobile
+T016,ops/tests/test_roadproof.py::RoadProofTests.test_authority_image_capture_integrity_and_scoped_download
+T016,ops/tests/test_roadproof.py::RoadProofTests.test_reused_image_review_and_immutable_correction_versions
+T016,web/tests/trips.spec.ts::dispatch to one driver and reconcile station receipts and actual mileage on mobile
 T017,ops/tests/test_trips.py::TripTests.test_weak_connection_replayed_receipt_does_not_duplicate_parts
 T019,ops/tests/test_routing.py::RoutingTests.test_directed_matrix_review_and_import_checks
+T023,ops/tests/test_roadproof.py::RoadProofTests.test_authority_image_capture_integrity_and_scoped_download
+T023,ops/tests/test_roadproof.py::RoadProofTests.test_reused_image_review_and_immutable_correction_versions
 T023,ops/tests/test_trips.py::TripTests.test_driver_scope_hides_unreleased_runs_costs_customer_and_other_teams
 T023,ops/tests/test_trips.py::TripTests.test_partial_pickup_and_delivery_replay_receipts_duty_and_actual_cost_basis
 T024,ops/tests/test_fleet.py::FleetTests.test_meter_history_fuel_and_planned_maintenance_block_only_relevant_intervals

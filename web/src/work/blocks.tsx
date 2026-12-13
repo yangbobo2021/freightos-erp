@@ -114,6 +114,13 @@ export function Grid({ columns, rows, title }: { columns: Phrase[]; rows: Cell[]
 
 export function Block({ section: s, embedded = false }: { section: Data; embedded?: boolean }) {
   const { t } = useLang()
+  if (s.proofImage)
+    return (
+      <figure className="work-proof">
+        <img src={s.proofImage} alt={t(...s.title)} />
+        <figcaption>{t(...s.title)}</figcaption>
+      </figure>
+    )
   if (s.path?.length) return <StopMap title={t(...s.title)} rows={s.path} embedded={embedded} />
   if (!s.rows?.length && !s.facts?.length && !s.empty?.[0]) return null
   return (

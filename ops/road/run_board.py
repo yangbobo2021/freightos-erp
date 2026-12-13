@@ -9,7 +9,7 @@ from ..boards.forms import choice, count, instant, proof, scan, text
 from ..boards.freight import amount_text as num
 from . import common as c
 from . import dispatch as a
-from . import places, plan_board, plans, roster, routing, trip_sheet
+from . import places, plan_board, plans, proofs, roster, routing, trip_sheet
 from .maintenance import KM
 from .models import RoadRun
 from .plan_board import SHIFT_JOIN
@@ -217,6 +217,7 @@ class Runs(c.RoadBoard):
             scan("reference", "交接回执号|Receipt reference", 120),
             text("witness", "现场交接人|Counterparty", 120),
             proof("实交依据|Handover evidence"),
+            *proofs.CAPTURE,
         ]
 
     @command(

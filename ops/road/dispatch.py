@@ -474,6 +474,9 @@ def handover(board, r, d):
         x, packages=count, state="handled" if final else "handling", handled=at if final else None
     )
     receipt = track(board, r, "batch", d, x, total=count, final=final)
+    from . import proofs
+
+    proofs.create(board, receipt, d)
     cartage.task(board, o)
     task(board, r)
     return receipt
