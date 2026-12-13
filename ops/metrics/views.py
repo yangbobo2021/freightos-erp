@@ -14,6 +14,7 @@ from .desk import QUOTES, TASKS
 from .engine import evaluate
 from .jobs import SERVICE, VOLUME
 from .ocean import FORWARD, OCEAN
+from .porttime import PORT_TIME
 from .profit import COSTS, PROFIT
 from .query import parse
 from .valuation import bind
@@ -33,6 +34,7 @@ REPORTS = (
     FLIGHTS,
     OCEAN,
     FORWARD,
+    PORT_TIME,
 )
 
 

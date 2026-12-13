@@ -729,6 +729,7 @@ G012,ops/tests/test_airservice.py::AirService.test_different_houses_on_one_maste
 G012,ops/tests/test_metrics.py::TrafficReports.test_local_date_comparison_and_drill_apply_the_same_filters_and_no_money
 G012,ops/tests/test_metrics.py::TrafficReports.test_one_shared_box_distinct_globally_and_within_either_customer
 G012,ops/tests/test_metrics.py::TrafficReports.test_separate_units_weights_countries_missing_and_cancelled_jobs
+G012,ops/tests/test_seaprogress.py::OceanProgressTests.test_port_waiting_and_elapsed_units_deduplicate_one_box_with_two_jobs
 G012,web/tests/metrics.spec.ts::filter trade flow and trace a data point to its two contributing freight records
 G013,ops/tests/test_activity.py::AirActivity.test_accepted_rejected_and_pending_request_times
 G013,ops/tests/test_activity.py::AirActivity.test_prior_confirmation_has_no_response_interval_and_replaced_segment_excluded
@@ -739,6 +740,8 @@ G013,ops/tests/test_activity.py::SeaActivity.test_written_reconciliation_does_no
 G013,ops/tests/test_airservice.py::AirService.test_confirmed_plan_retains_original_and_counts_delay_from_flight_in_ai
 G013,ops/tests/test_airservice.py::AirService.test_split_connection_compares_last_batch_to_customer_date_and_replans
 G013,ops/tests/test_metrics.py::TrafficReports.test_service_initial_and_revised_schedule_missing_receipt_and_open_dwell
+G013,ops/tests/test_seaprogress.py::OceanProgressTests.test_port_waiting_and_elapsed_units_deduplicate_one_box_with_two_jobs
+G013,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and verify origin loading"
 G014,ops/tests/test_metrics.py::TrafficReports.test_invalid_scopes_and_paginated_intersections
 G014,ops/tests/test_metrics.py::TrafficReports.test_local_date_comparison_and_drill_apply_the_same_filters_and_no_money
 G014,ops/tests/test_metrics.py::TrafficReports.test_one_shared_box_distinct_globally_and_within_either_customer
@@ -750,9 +753,11 @@ G014,ops/tests/test_saved.py::Preferences.test_rolling_dates_across_leap_year_an
 G014,ops/tests/test_saved.py::Workbooks.test_all_rows_and_groups_include_other_pages_with_preserved_text_and_units
 G014,ops/tests/test_saved.py::Workbooks.test_require_screen_digest_filter_scope_and_live_role
 G014,ops/tests/test_saved.py::Workbooks.test_slice_aging_exports_only_its_closing_balance_and_preserves_rates
+G014,ops/tests/test_seaprogress.py::OceanProgressTests.test_port_waiting_and_elapsed_units_deduplicate_one_box_with_two_jobs
 G014,"web/tests/cashflow.spec.ts::reconcile a daily cash bar with underlying invoices, overdue obligations and export"
 G014,web/tests/metrics.spec.ts::filter trade flow and trace a data point to its two contributing freight records
 G014,web/tests/metrics.spec.ts::switch the operational date basis and retain an empty report without inventing on-time records
+G014,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and verify origin loading"
 G014,web/tests/profit.spec.ts::verify two currencies against a reviewed rate table from one job to charge detail
 G014,web/tests/saved.spec.ts::block export of an obsolete result and refresh before downloading
 G014,web/tests/saved.spec.ts::share an operations preset and re-open its filters as another role without private views

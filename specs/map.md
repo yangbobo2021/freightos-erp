@@ -153,3 +153,4 @@ meta.md       规约的规约
 | [airprogress.md](packages/airprogress.md) | 航空档案与整票进度 |
 | [oceanadvice.md](packages/oceanadvice.md) | 海运代理预报与接载 |
 | [seaprogress.md](packages/seaprogress.md) | 海运整票进度与实船动态 |
+| [porttime.md](packages/porttime.md) | 目的港作业分析 |

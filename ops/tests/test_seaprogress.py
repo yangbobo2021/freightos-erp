@@ -156,3 +156,48 @@ class OceanProgressTests(OceanAdviceCase):
         self.assertEqual(Shipment.objects.get().stage, "loaded")
         self.assertLessEqual(m.occurred_on, timezone.localdate())
         self.assertEqual(Milestone.objects.count(), 2)
+
+    def port(self, **options):
+        return self.call("get", "performance", dict(report="porttime", **options))
+
+    def test_port_waiting_and_elapsed_units_deduplicate_one_box_with_two_jobs(self):
+        r, jobs = self.loaded_import()
+        self.assertEqual(len(jobs), 2)
+        facts = self.port()
+        self.assertEqual(facts["current"]["count"], 1)
+        values = facts["current"]["measures"]
+        self.assertEqual(values["missing"]["value"], "1")
+        self.assertEqual(values["unloading"]["value"], "0")
+        self.assertIsNone(values["before_discharge"]["value"])
+        self.assertFalse(self.port(by="arrival")["results"])
+        self.post(r, self.call_at(r))
+        self.post(r, self.call_at(r, "arrived", at=self.when(-30)))
+        report = self.port(by="arrival", group="equipment")
+        self.assertEqual(report["groups"][0]["key"], "40HQ")
+        self.assertEqual(report["current"]["measures"]["unloading"]["value"], "1")
+        u = SeaUnit.objects.get()
+        row = report["results"][0]
+        self.assertEqual(row["href"], self.where(u)["link"])
+        self.assertEqual(row["day"], self.atday(-30))
+        self.assertEqual(row["details"][0][2], r["link"])
+        self.assertFalse(self.port(by="landed")["results"])
+        self.move(self.where(u), "land", -15)
+        after = self.port(by="landed", f_destination="DEHAM")["current"]["measures"]
+        self.assertEqual(after["unloading"]["value"], "0")
+        self.assertEqual(after["collecting"]["value"], "1")
+        self.assertEqual(after["before_discharge"]["value"], "15.00")
+        self.assertEqual(after["terminal"]["n"], 0)
+        self.assertFalse(self.port(f_destination="USNYC")["results"])
+        for job in jobs:
+            self.advance(job, "cleared", occurred_on=self.atday(-14))
+        self.move(self.where(u), "out", -2)
+        waiting = self.port(by="out", q=u.code)["current"]["measures"]
+        self.assertEqual(waiting["returning"]["value"], "1")
+        self.assertEqual(waiting["terminal"]["value"], "13.00")
+        self.assertEqual(waiting["arrival_out"]["value"], "28.00")
+        self.assertIsNone(waiting["empty"]["value"])
+        self.tally(self.where(u))
+        self.move(self.where(u), "return", 0)
+        final = self.port(by="returned")["current"]["measures"]
+        self.assertEqual(final["returning"]["value"], "0")
+        self.assertEqual(final["empty"]["value"], "2.00")
