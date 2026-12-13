@@ -168,7 +168,9 @@ def availability(board, d):
     s = d["formation"]
     boats = fleet.usable_set(s, s.start, s.end)
     unavailable = list(
-        rotations(board.ws, s, first, last).values_list("start", "end")[: MAX_WINDOWS + 1]
+        rotations(board.ws, s, first, last, d.get("exclude")).values_list("start", "end")[
+            : MAX_WINDOWS + 1
+        ]
     )
     ensure(len(unavailable) <= MAX_WINDOWS, "占用记录过多，请缩短排程区间。")
     available = list(gaps(first, last, unavailable))
@@ -194,6 +196,8 @@ def availability(board, d):
         start__lt=last,
         end__gt=first,
     )
+    if d.get("exclude"):
+        visits = visits.exclude(run_id=d["exclude"], state="accepted")
     for k, a, b in visits.values_list("window_id", "start", "end"):
         blocked[k].append((a, b))
     resources = defaultdict(list)

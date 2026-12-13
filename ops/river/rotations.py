@@ -106,6 +106,9 @@ def plan(board, r, d):
 
 
 def ready(r):
+    from .changes import open_run
+
+    open_run(r)
     calls = list(current(r))
     ensure(calls and all(x.held for x in calls), "挂靠已释放。")
     fleet.usable_set(
@@ -166,6 +169,9 @@ def respond(board, r, d):
 
 
 def unbound(r):
+    from .changes import open_run
+
+    open_run(r)
     ensure(not r.hops.filter(loads__active=True).exists(), "该航次已有配载，请先核实并释放。")
     ensure(not r.calls.filter(arrived__isnull=False).exists(), "航次已经开始。")
 

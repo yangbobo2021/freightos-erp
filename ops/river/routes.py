@@ -328,6 +328,10 @@ def clear(board, r, d):
     loads = RiverLoad.objects.filter(hop__plan=plan, active=True)
     ensure(not loads.exclude(state="reserved").exists(), "请先处理实绩交接。")
     ensure(not r.shipment_id or r.shipment.stage != "departed", "全程已启运，请按异常处理。")
+    from ..boards.base import route
+    from ..boards.duties import resolve_action
+
+    resolve_action(board.req, route(c.ORDERS, r.pk), "river-risk", "配载已撤回")
     notices.release(board, loads)
     loads.update(active=False, state="removed")
     for hop in plan.hops.select_related("run"):

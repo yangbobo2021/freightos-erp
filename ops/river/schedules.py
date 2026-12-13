@@ -9,9 +9,11 @@ from ..controls.registers import CODES, Reviewable
 from . import common as c
 from . import quays, solver
 from . import rotations as rot
+from .change_board import Rescheduling
+from .change_board import log as changes_log
 from .load_board import free_space
 from .models import RiverVoyage, RiverWindow
-from .move_board import Operations, run_log
+from .move_board import run_log
 from .notice_batch import records
 from .notice_board import handling
 
@@ -210,7 +212,7 @@ def visits(title, items):
 
 
 @register
-class Voyages(Operations):
+class Voyages(Rescheduling):
     slug = c.RUNS
     model = RiverVoyage
     title = "驳运联合排程|Barge rotations"
@@ -284,6 +286,7 @@ class Voyages(Operations):
                     ("预约号|Request", r.reference),
                 ],
             ),
+            changes_log(r),
             *run_log(r),
             visits("本次挂靠|Current calls", calls),
             table(

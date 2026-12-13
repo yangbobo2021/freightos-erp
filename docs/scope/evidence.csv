@@ -48,6 +48,8 @@ B005,ops/tests/test_rivercalls.py::RiverRotations.test_decline_holds_other_reque
 B005,ops/tests/test_rivercalls.py::RiverRotations.test_hold_followup_and_revalidation
 B005,ops/tests/test_rivercalls.py::RiverRotations.test_shared_barge_blocks_different_contract_and_berth
 B005,ops/tests/test_rivercalls.py::RiverRotations.test_ticket_is_scoped_and_recalculated
+B005,ops/tests/test_riverchanges.py::LateCalls.test_alongside_extension_then_delay_remaining_port_only
+B005,ops/tests/test_riverchanges.py::LateCalls.test_revision_requires_second_author_and_every_terminal_receipt
 B005,web/tests/rivercalls.spec.ts::optimise a rotation and retain the other berth until recall is acknowledged
 B006,ops/tests/test_rivermoves.py::MultiCall.test_multimodal_segment_waits_for_previous_and_all_shares
 B006,ops/tests/test_riverorders.py::RiverBooking.test_empty_reposition_excludes_live_boxes_and_invalid_digits
@@ -83,6 +85,10 @@ B010,ops/tests/test_rivermoves.py::BargeMovement.test_load_requires_actual_appro
 B010,ops/tests/test_rivermoves.py::MultiCall.test_actual_sequence_transfer_and_partial_delivery
 B010,ops/tests/test_rivermoves.py::MultiCall.test_multimodal_segment_waits_for_previous_and_all_shares
 B010,web/tests/rivermoves.spec.ts::load and discharge a barge with terminal receipts and sign off an import
+B011,ops/tests/test_riverchanges.py::LateCalls.test_alongside_extension_then_delay_remaining_port_only
+B011,ops/tests/test_riverchanges.py::LateCalls.test_effect_on_reserved_cargo_and_nominations_is_visible
+B011,ops/tests/test_riverchanges.py::LateCalls.test_extension_cannot_overlap_another_boat
+B011,ops/tests/test_riverchanges.py::LateCalls.test_revision_requires_second_author_and_every_terminal_receipt
 E002,ops/tests/test_outbound.py::Releases.test_warehouse_choices_and_sales_channel_availability
 E006,ops/tests/test_outward.py::Shipping.test_sales_order_from_warehouse_through_signature
 E006,ops/tests/test_returns.py::ReturnTests.test_replacement_uses_only_accepted_goods_and_releases_on_void

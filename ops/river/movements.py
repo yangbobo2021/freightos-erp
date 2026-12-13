@@ -9,7 +9,7 @@ from django.utils import timezone
 from ..access import record_event, revise
 from ..advance.guards import guard as advance
 from ..boards.base import route
-from ..boards.duties import request_action
+from ..boards.duties import request_action, resolve_action
 from ..boards.freight import amount_text as num
 from ..boards.freight import ensure
 from ..controls.service import guard as screen
@@ -60,6 +60,12 @@ def window(x, at):
 
 
 def setup(r, d, arriving=False):
+    from .changes import open_run
+
+    open_run(r)
+    ensure(
+        not r.changes.filter(state="active", accepted__gt=d["at"]).exists(), "实绩早于改泊回执。"
+    )
     x = active_call(r)
     ensure(x and x.seq == d["seq"] and x.visit == d["visit"], "请核实当前站序与码头访问号。")
     ensure(x.state == ("accepted" if arriving else "arrived"), "请按顺序登记各站靠离泊。")
@@ -255,6 +261,7 @@ def finish(board, item, e):
         )
         record_event(board.req, leg, "arrive", j.number, at=last.at, receipt=last.number)
         revise(j)
+    resolve_action(board.req, route(c.ORDERS, order.pk), "river-risk", "已完成卸货")
     request_action(
         board.req,
         route(c.ORDERS, order.pk),

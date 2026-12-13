@@ -449,3 +449,27 @@ class RiverReceiptLot(Record):
     packages = m.PositiveIntegerField()
     weight = units()
     seal = m.CharField(max_length=40, blank=True)
+
+
+class RiverChange(Reviewed):
+    run = m.ForeignKey(RiverVoyage, on_delete=P, related_name="changes")
+    notified = m.DateTimeField()
+    reference = m.CharField(max_length=100)
+    earliest = m.DateTimeField()
+    latest = m.DateTimeField()
+    policy = m.CharField(max_length=16)
+    before = m.JSONField()
+    after = m.JSONField()
+    risks = m.JSONField(default=list)
+    snapshot = m.CharField(max_length=64)
+    accepted = m.DateTimeField(null=True)
+    confirmations = m.JSONField(default=list)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["run"], condition=m.Q(state="draft"), name="river_one_change"
+            ),
+            m.UniqueConstraint(fields=["run", "reference"], name="river_change_ref"),
+        ]

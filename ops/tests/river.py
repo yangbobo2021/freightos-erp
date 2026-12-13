@@ -442,3 +442,19 @@ class RiverCase(BoardCase):
             h, ref, lines=lines, counterparty="Buyer", authority="Order 47", place="Destination"
         )
         return self.act(r, "signoff", dict(body, **kw), code)
+
+    def shift(self, run, at, earliest, latest=24, ref="CHANGE"):
+        d = dict(notified=self.at(at), earliest=self.at(earliest), latest=self.at(latest))
+        options = self.act(run, "shift", d)["preview"]["options"]
+        self.assertTrue(options)
+        return self.act(
+            run, "propose_shift", dict(options[0]["values"], reference=ref, **self.proof)
+        )
+
+    def approve_shift(self, r, at, code=200, **kw):
+        visits = self.extra(r)["after"]
+        replies = [
+            dict(seq=x["seq"], visit=x["visit"], reference=f"REPLY-{i}")
+            for i, x in enumerate(visits, 1)
+        ]
+        return self.review(r, code, **dict(dict(at=self.at(at), confirmations=replies), **kw))
