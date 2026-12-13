@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 import re
 from datetime import date
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 
 from rest_framework.exceptions import ValidationError
 
@@ -9,6 +9,7 @@ from .airports import airport_code
 from .checks import FIELDS, NUMERIC
 from .movement import EQUIPMENT, Category, Direction, Mode
 from .ports import PORTS
+from .reading import Evidence, measures
 
 DUE = re.compile(
     r"(?:最迟|不晚于|到达期限|最晚(?:到达)?|最迟到达|交付日|到货期限|arriv(?:e|al) by|deliver(?:y)? by|due|deadline)\s*[:：]?\s*(20\d\d-\d{2}-\d{2})",
@@ -112,9 +113,11 @@ def normalize_fields(raw, allowed):
     return result
 
 
-def extract(text, keys=FIELDS):
+def describe(text):
     raw = {}
     for key, pattern in LABELS.items():
+        if key in NUMERIC:
+            continue
         match = re.search(
             r"(?:^|[\s|,，;；])(?:"
             + pattern
@@ -125,23 +128,7 @@ def extract(text, keys=FIELDS):
         if not match:
             continue
         value = match[1].strip()[:180]
-        if key in NUMERIC:
-            amount = re.match(r"([\d,.]+)\s*([a-z³\u4e00-\u9fa5]*)", value, re.I)
-            if not amount:
-                continue
-            unit = amount[2].lower()
-            if key == "weight" and unit and unit not in ("kg", "kgs", "公斤", "千克"):
-                continue
-            if key == "volume" and unit and unit not in ("m³", "cbm", "立方米", "方", "m"):
-                continue
-            value = amount[1]
         raw[key] = value
-    if "packages" not in raw and (
-        match := re.search(r"([\d,]+)\s*(?:ctns?|pkgs?|cartons?|件)\b", text, re.I)
-    ):
-        raw["packages"] = match[1]
-    if "volume" not in raw and (match := re.search(r"([\d.]+)\s*(?:cbm|m³|立方米)", text, re.I)):
-        raw["volume"] = match[1]
     profiles(text, raw)
     hits = []
     for match in PORT_PATTERN.finditer(text):
@@ -185,13 +172,7 @@ def extract(text, keys=FIELDS):
     due = set(DUE.findall(text))
     if len(due) == 1:
         raw["deliver_by"] = due.pop()
-    fields = {}
-    for key in keys:
-        try:
-            fields.update(normalize_fields(raw, [key]))
-        except (ValidationError, InvalidOperation):
-            continue
-    return fields
+    return raw
 
 
 def profiles(text, raw):
@@ -232,7 +213,19 @@ def profiles(text, raw):
     )
     if item:
         raw.update(quantity=item[1], equipment=item[2].upper())
-    if "weight" not in raw and (
-        match := re.search(r"(?<![\d.])([\d,.]+)\s*(?:kgs?\b|公斤|千克)", text, re.I)
-    ):
-        raw["weight"] = match[1]
+
+
+def observations(text, keys=MAIL_KEYS):
+    evidence = Evidence(normalize_fields, keys)
+    for number, raw in enumerate(text.splitlines(), 1):
+        if raw:
+            measures.read(evidence.line(number, raw))
+    for key, value in describe(text).items():
+        evidence.add(key, {"value": value})
+    return evidence.ordered()
+
+
+def extract(text, keys=FIELDS):
+    return {
+        key: rows[0]["value"] for key, rows in observations(text, keys).items() if len(rows) == 1
+    }

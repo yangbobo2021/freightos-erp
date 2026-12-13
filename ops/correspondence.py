@@ -14,7 +14,7 @@ from rest_framework.exceptions import ValidationError
 
 from .access import Conflict, positive_id, record_event, revise
 from .checks import normalize
-from .extraction import MAIL_KEYS, extract
+from .extraction import MAIL_KEYS, extract, observations
 from .files import MAX_BYTES, limited, parse_email, read_file
 from .loadsheet.calculation import suggestions
 from .loadsheet.reader import analyze
@@ -131,18 +131,25 @@ def collect_fields(subject, body, attachments, *, edition=0):
     fields = {}
     candidates = {}
 
-    def add(source, text, checksum=None, grid=None):
-        values = suggestions(grid) if grid else extract(text, MAIL_KEYS)
-        for k, v in values.items():
-            fields.setdefault(k, v)
-            opt = {"source": source, "value": v}
-            if checksum:
-                opt["checksum"] = checksum
-            if grid:
-                opt["loadsheet"] = grid["digest"]
-            if edition:
-                opt["edition"] = edition
-            candidates.setdefault(k, []).append(opt)
+    def add(source, text, checksum=None, grid=None, *, projection=False):
+        groups = (
+            {key: [{"value": value}] for key, value in suggestions(grid).items()}
+            if grid
+            else observations(text)
+        )
+        for k, rows in groups.items():
+            for row in rows:
+                fields.setdefault(k, row["value"])
+                opt = {"source": source, **row}
+                if checksum:
+                    opt["checksum"] = checksum
+                if grid:
+                    opt["loadsheet"] = grid["digest"]
+                if projection and "line" in opt:
+                    opt["preview_line"] = opt.pop("line")
+                if edition:
+                    opt["edition"] = edition
+                candidates.setdefault(k, []).append(opt)
 
     add("subject", subject)
     add("body", body)
@@ -159,7 +166,8 @@ def collect_fields(subject, body, attachments, *, edition=0):
             name = f"{label} · {grid['sheet']} · {grid['first']}–{grid['last']}"
             add(name, "", file["checksum"], grid)
         else:
-            add(label, source_lines(file), file["checksum"])
+            projected = source_lines(file)
+            add(label, projected, file["checksum"], projection=projected != file["text"])
     return fields, candidates
 
 
