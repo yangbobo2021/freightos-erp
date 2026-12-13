@@ -9,7 +9,8 @@ from django.db.models import OuterRef, Subquery
 from django.utils import timezone
 
 from ..access import LEADS, SALES
-from ..models import Brief, DecisionReview, Milestone, Stage
+from ..milestones import converted_arrival
+from ..models import Brief, DecisionReview, Stage
 from ..pricing import totals
 
 WINDOW = 180
@@ -33,8 +34,6 @@ def assess_case(p):
     job = getattr(q, "shipment", None)
     if (
         q.state in ("void", "rejected")
-        or p.outcome == "change"
-        or p.grade in ("partial", "missed")
         or not comparable(p, q)
         or q.customer_id != p.customer_id
         or (
@@ -43,13 +42,19 @@ def assess_case(p):
         )
     ):
         return "excluded"
+    adverse = p.outcome == "change" or p.grade in ("partial", "missed")
     target = q.timing.get("requested")
     if job and q.state == "won" and q.accepted_at and target:
         deadline = date.fromisoformat(target)
         if p.arrival:
-            return "met" if p.arrival <= deadline else "late"
+            # A poor review cannot turn a failure into a narrower denominator.
+            if p.arrival > deadline:
+                return "late"
+            return "withheld" if adverse else "met"
         if deadline < timezone.localdate():
-            return "excluded"
+            return "adverse" if adverse else "excluded"
+    if adverse:
+        return "adverse"
     if p.outcome == "useful":
         return "confirmed"
     return "excluded"
@@ -60,12 +65,6 @@ def preference(customer, fields, policies, actor, subject):
         return None
     w = customer.workspace
     latest = DecisionReview.objects.filter(workspace=w, plan=OuterRef("pk")).order_by("-pk")
-    actual = Milestone.objects.filter(
-        workspace=w,
-        shipment=OuterRef("quote__shipment__pk"),
-        stage=Stage.ARRIVED,
-        occurred_on__lte=timezone.localdate(),
-    )
     cases = (
         Brief.objects.filter(
             workspace=w,
@@ -85,7 +84,7 @@ def preference(customer, fields, policies, actor, subject):
         )
         .annotate(
             grade=Subquery(latest.values("verdict")[:1]),
-            arrival=Subquery(actual.order_by("-pk").values("occurred_on")[:1]),
+            arrival=converted_arrival(w),
         )
         .select_related("quote__shipment__consol", "enquiry")
         .defer("instruction", "enquiry__original", "enquiry__body")
@@ -104,10 +103,10 @@ def preference(customer, fields, policies, actor, subject):
     if not rows:
         return None
     counts = Counter(status for _, status in rows)
-    observed = counts["met"] + counts["late"]
+    observed = counts["met"] + counts["late"] + counts["withheld"]
     # Once arrival evidence is sufficient, subjective votes do not dilute failures.
     eligible = {"met"} if observed >= MINIMUM else {"met", "confirmed"}
-    samples = observed + (counts["confirmed"] if observed < MINIMUM else 0)
+    samples = observed + (counts["confirmed"] + counts["adverse"] if observed < MINIMUM else 0)
     votes = Counter(p.inputs["strategy"] for p, status in rows if status in eligible)
     strategy, support = votes.most_common(1)[0] if votes else (None, 0)
     selected = strategy if support >= MINIMUM and support * 100 >= THRESHOLD * samples else None
@@ -119,7 +118,8 @@ def preference(customer, fields, policies, actor, subject):
             refs.append(dict(id=p.pk, number=p.number, basis=status))
     return dict(
         strategy=selected,
-        basis="arrival" if observed >= MINIMUM else "feedback" if not observed else "mixed",
+        basis="feedback" if not observed else "arrival" if observed == samples else "mixed",
+        votes=dict(votes.most_common()),
         window=WINDOW,
         threshold=THRESHOLD,
         minimum=MINIMUM,
@@ -129,6 +129,8 @@ def preference(customer, fields, policies, actor, subject):
         observed=observed,
         late=counts["late"],
         confirmed=counts["confirmed"],
+        withheld=counts["withheld"],
+        adverse=counts["adverse"],
         excluded=counts["excluded"],
         references=refs,
     )

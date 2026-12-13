@@ -340,24 +340,60 @@ function Offers({
                   {learning.strategy
                     ? nameOf(t, strategies, learning.strategy)
                     : t("偏好依据不足", "Inconclusive history")}{" "}
-                  · {learning.support}/{learning.samples} ·{" "}
+                  ·{" "}
+                  {learning.samples
+                    ? `${learning.support}/${learning.samples}`
+                    : t("无可比样本", "No comparable cases")}{" "}
+                  ·{" "}
                   {learning.basis === "arrival"
                     ? t("实际到达", "Recorded arrivals")
                     : learning.basis === "mixed"
                       ? t("到达与反馈", "Arrivals and feedback")
-                      : t("经办反馈", "Staff feedback")}
+                      : t("反馈", "Feedback")}
                 </summary>
                 <p>
                   {t(
-                    `近 ${learning.window} 天最多核对 ${learning.limit} 条明确选择的同类案例。至少 ${learning.minimum} 票支持、占比达到 ${learning.threshold}% 才引用。实际到达样本足够后，只按履约结果计算。`,
-                    `Up to ${learning.limit} comparable explicit choices in ${learning.window} days. Requires ${learning.minimum}+ supporting jobs and ${learning.threshold}% agreement. Once enough arrivals are recorded, only delivery performance counts.`,
+                    `近 ${learning.window} 天最多核对 ${learning.limit} 条明确选择的同类案例。至少 ${learning.minimum} 票支持、占比达到 ${learning.threshold}% 才引用。达到两票实际到达后，只看有到达凭据的案例。`,
+                    `Up to ${learning.limit} comparable explicit choices in ${learning.window} days. Requires ${learning.minimum}+ supporting jobs and ${learning.threshold}% agreement. From two actual arrivals, only cases with arrival records count.`,
                   )}
                 </p>
                 <div>
+                  {learning.votes && Object.keys(learning.votes).length > 0 && (
+                    <div>
+                      {t("支持票", "Support")} ·{" "}
+                      {Object.entries(learning.votes)
+                        .map(([key, n]) => nameOf(t, strategies, key) + " " + n)
+                        .join(" · ")}
+                    </div>
+                  )}
                   {t("实际到达", "Arrivals")} {learning.observed} · {t("其中迟到", "Late")}{" "}
-                  {learning.late} · {t("仅经办认可", "Feedback only")} {learning.confirmed} ·{" "}
+                  {learning.late}
+                  {learning.withheld !== undefined && (
+                    <>
+                      {" "}
+                      · {t("准时但未支持", "On time without support")} {learning.withheld}
+                    </>
+                  )}
+                </div>
+                <div>
+                  {t("仅据反馈支持", "Supported by feedback only")} {learning.confirmed}
+                  {learning.adverse !== undefined && (
+                    <>
+                      {" "}
+                      · {t("反馈不支持", "Not supported by feedback")} {learning.adverse}
+                    </>
+                  )}
+                  {" · "}
                   {t("未纳入", "Excluded")} {learning.excluded}
                 </div>
+                {learning.adverse !== undefined && (
+                  <p>
+                    {t(
+                      "迟到和准时但被否定的案例都计入分母。没有可比到达记录的反馈，只在到达样本不足时参与计算。",
+                      "Late jobs and rejected on-time cases stay in the denominator. Feedback without comparable arrival evidence counts only when fewer than two arrivals are available.",
+                    )}
+                  </p>
+                )}
                 <div className="actions">
                   {learning.references.map((r) => (
                     <Link key={r.id} to={"/studio/" + r.id} className="link">

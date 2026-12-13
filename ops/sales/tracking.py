@@ -6,6 +6,7 @@ from datetime import date
 from django.utils import timezone
 
 from ..air.timetable import facts
+from ..milestones import actual_days
 from ..models import Shipment, Stage
 from ..movement import CONTAINERS, next_step
 
@@ -14,7 +15,7 @@ def status(job):
     if not job.quote_id:
         return None
     q = job.quote
-    dates = {e.stage: e.occurred_on for e in job.milestones.all()}
+    dates = actual_days(job)
     last = max(
         (v for v in job.legs.all() if not v.void_reason), key=lambda r: r.sequence, default=None
     )

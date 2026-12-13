@@ -98,6 +98,9 @@ export type Proposal = {
       observed: number
       late: number
       confirmed: number
+      adverse?: number
+      withheld?: number
+      votes?: Record<string, number>
       excluded: number
       references: { id: number; number: string; basis: string }[]
     } | null

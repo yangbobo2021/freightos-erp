@@ -391,6 +391,8 @@ class OceanBusiness(Ask, BoxCase):
         after = self.create("briefs", dict(enquiry, text=enquiry["text"] + "\nPO 137"))["brief"][
             "objective"
         ]
-        self.assertEqual(after["learning"]["excluded"], 1)
+        self.assertEqual(after["learning"]["excluded"], 0)
+        self.assertEqual(after["learning"]["late"], 1)
+        self.assertEqual(after["learning"]["samples"], 1)
         self.assertIsNone(after["history"])
         self.assertEqual(Quote.objects.count(), 1)

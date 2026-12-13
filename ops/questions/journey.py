@@ -15,6 +15,7 @@ from ..boards.base import BOARDS
 from ..brokerage.panels import facts as brokerage
 from ..carriage.models import CarrierOrder
 from ..carriage.panels import facts as orders
+from ..milestones import actual_days
 from ..models import Stage
 from ..sales.tracking import status as commitment
 from ..sea.jobs import facts as ocean
@@ -35,7 +36,7 @@ class Journey:
         self.job = job
         self.t = q.t
         self.path = f"/shipments/{job.pk}"
-        self.events = {m.stage: m.occurred_on for m in job.milestones.all()}
+        self.events = actual_days(job)
         self.tasks = sorted(
             (
                 t

@@ -17,6 +17,7 @@ from ..billing.models import AccountEntry
 from ..followups import followups
 from ..ledger import received
 from ..metrics.charges import check_tax
+from ..milestones import actual_days
 from ..models import DecisionReview, Role, Shipment, Stage
 from ..money import formatted
 from ..sales.tracking import status
@@ -153,7 +154,7 @@ def job_facts(job, offer):
     if job.quote_id:
         delivery = status(job)
     else:
-        dates = {e.stage: e.occurred_on for e in job.milestones.all()}
+        dates = actual_days(job)
         delivery = dict(
             id=job.pk,
             number=job.number,

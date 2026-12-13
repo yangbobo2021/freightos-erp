@@ -78,6 +78,108 @@ class CustomerLearning(EvaluationSetup, BusinessCase):
         self.assertEqual(result["learning"]["support"], 1)
         self.assertEqual(result["learning"]["samples"], 2)
 
+    def test_a_negative_assessment_cannot_increase_confidence_by_erasing_a_late_job(self):
+        for name in ("one", "two"):
+            self.arrived(self.case(name))
+        late = self.case("three", feedback="useful")
+        event = self.arrived(late)
+        quote = Shipment.objects.get(pk=event.shipment_id).quote
+        quote.timing = {**quote.timing, "requested": self.on(-1)}
+        quote.save(update_fields=["timing"])
+        self.assertIsNone(self.verdict()["history"])
+        self.assess(late, self.view(late), "missed")
+        current = self.verdict()
+        self.assertIsNone(current["history"])
+        check = current["learning"]
+        self.assertEqual(
+            (check["observed"], check["support"], check["late"], check["samples"]), (3, 2, 1, 3)
+        )
+        self.assertEqual(check["excluded"], 0)
+        self.assertEqual(check["votes"], {"cost": 2})
+        self.assertNotIn(late["number"], str(check["references"]))
+        self.use(self.member("pricing"), self.workspace)
+        visible = self.verdict()
+        self.assertEqual(visible["learning"]["samples"], 3)
+        self.assertEqual(visible["learning"]["references"], [])
+        self.assertNotIn("missed", str(visible))
+
+    def test_competing_votes_explain_an_inconclusive_preference_without_a_false_winner(self):
+        self.arrived(self.case("first", strategy="cost"))
+        self.arrived(self.case("second", strategy="speed"))
+        self.case("unconfirmed", strategy="speed", feedback="useful")
+        decision = self.verdict()
+        self.assertIsNone(decision["history"])
+        summary = decision["learning"]
+        self.assertEqual(summary["votes"], {"cost": 1, "speed": 1})
+        self.assertEqual(summary["support"], 1)
+        self.assertEqual(summary["samples"], 2)
+        self.assertEqual(summary["confirmed"], 1)
+
+    def test_corrected_review_reopens_punctual_support_without_teaching_from_a_failed_quote(self):
+        self.arrived(self.case("one"))
+        self.arrived(self.case("two"))
+        p = self.case("on time")
+        self.arrived(p)
+        self.assertEqual(self.verdict()["learning"]["support"], 3)
+        reviewed = self.assess(p, self.view(p), "partial")
+        blocked = self.next()
+        history = blocked["brief"]["objective"]["learning"]
+        self.assertEqual((history["observed"], history["withheld"], history["late"]), (3, 1, 0))
+        self.assertIsNone(history["strategy"])
+        self.assess(p, reviewed, "aligned", correction=True)
+        self.assertEqual(self.verdict()["learning"]["support"], 3)
+        self.call(
+            "post",
+            f"briefs/{blocked['id']}/execute",
+            dict(choice=blocked["brief"]["actions"][0]["key"]),
+            409,
+            blocked["version"],
+        )
+        self.arrived(self.case("correction", feedback="change"))
+        evidence = self.verdict()["learning"]
+        self.assertEqual(
+            (evidence["support"], evidence["withheld"], evidence["samples"]), (3, 1, 4)
+        )
+
+    def test_adverse_feedback_counts_until_comparable_delivery_evidence_replaces_it(self):
+        self.case("one", feedback="useful")
+        self.case("two", feedback="useful")
+        adverse = self.case("three", feedback="change")
+        objective = self.verdict()
+        self.assertIsNone(objective["history"])
+        learning = objective["learning"]
+        self.assertEqual((learning["support"], learning["samples"], learning["adverse"]), (2, 3, 1))
+        self.assertNotIn(adverse["number"], str(learning["references"]))
+        self.arrived(self.case("four"))
+        self.arrived(self.case("five"))
+        more = self.verdict()["learning"]
+        self.assertEqual((more["support"], more["samples"], more["adverse"]), (2, 2, 1))
+        self.assertEqual(more["strategy"], "cost")
+
+    def test_first_arrival_is_shared_by_offer_progress_review_reports_and_learning(self):
+        p = self.case("first")
+        actual = self.arrived(p)
+        actual.occurred_on = self.on(-2)
+        actual.save(update_fields=["occurred_on"])
+        job = Shipment.objects.get(pk=actual.shipment_id)
+        job.quote.timing = {**job.quote.timing, "requested": self.on(-1)}
+        job.quote.save(update_fields=["timing"])
+        for offset in (0, 1):
+            Milestone.objects.create(
+                workspace=self.workspace,
+                shipment=job,
+                actor=actual.actor,
+                stage="arrived",
+                occurred_on=self.on(offset),
+                evidence="Second receipt",
+            )
+        self.assertEqual(self.view(p)["evidence"]["job"]["delta"], -1)
+        self.assertEqual(self.verdict()["learning"]["support"], 1)
+        report = self.call("get", "performance", dict(report="advice", q=p["number"]))["current"][
+            "measures"
+        ]
+        self.assertEqual(report["on_time"]["value"], "100.00")
+
     def test_personalized_ranking_is_optional_and_cannot_learn_from_itself(self):
         a = self.case("one", feedback="useful")
         b = self.case("two", feedback="useful")
@@ -100,7 +202,7 @@ class CustomerLearning(EvaluationSetup, BusinessCase):
         self.assertIsNone(self.verdict()["learning"])
         self.reuse(a, False, 403)
 
-    def test_exclude_manual_overrides_adverse_reviews_cancelled_jobs_and_duplicate_sources(self):
+    def test_separate_adverse_feedback_from_overrides_cancelled_jobs_and_duplicate_sources(self):
         self.case("override", index=1, feedback="useful")
         self.case("negative", feedback="change")
         user = self.case("adverse", feedback="useful")
@@ -108,7 +210,8 @@ class CustomerLearning(EvaluationSetup, BusinessCase):
         won = self.case("cancelled", feedback="useful")
         self.arrived(won)
         Shipment.objects.filter(quote_id=won["quote"]).update(stage="cancelled")
-        self.assertEqual(self.verdict()["learning"]["excluded"], 4)
+        counts = self.verdict()["learning"]
+        self.assertEqual((counts["excluded"], counts["adverse"], counts["samples"]), (2, 2, 2))
         a = self.case("first", feedback="useful")
         issued = self.issue(self.act(self.quote(a), "review", dict(decision="approved")))
         self.reply(issued, "change")
@@ -116,8 +219,9 @@ class CustomerLearning(EvaluationSetup, BusinessCase):
         self.call("post", f"briefs/{b['id']}/feedback", dict(outcome="useful"), 200, b["version"])
         objective = self.verdict()
         self.assertIsNone(objective["history"])
-        self.assertEqual(objective["learning"]["samples"], 1)
-        self.assertEqual(objective["learning"]["excluded"], 4)
+        self.assertEqual(objective["learning"]["samples"], 3)
+        self.assertEqual(objective["learning"]["support"], 1)
+        self.assertEqual(objective["learning"]["excluded"], 2)
 
     def test_stop_reuse_rechecks_before_execution_and_preserves_the_original(self):
         self.case("one", feedback="useful")

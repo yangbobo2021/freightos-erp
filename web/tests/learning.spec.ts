@@ -86,6 +86,23 @@ test("Use customer evidence, opt out on revision and remove an exceptional case 
   await save(p)
   await expect(p.locator(".selection-logic")).toContainText("本次未参考客户历史")
   await expect(p.locator(".plan-learning")).toHaveCount(0)
+  const third = await prepare("cost")
+  const history = "briefs/" + third.id
+  const offer = await currentRecord(p, "/" + history)
+  const selected = await add(history + "/execute", { choice: offer.brief.actions[0].key }, third.version)
+  await add(
+    history + "/feedback",
+    { outcome: "change", feedback: "One service did not meet the customer's needs." },
+    selected.version,
+  )
+  const retry = await prepare("")
+  await p.goto("/studio/" + retry.id)
+  await p.locator(".plan-learning summary").click()
+  await expect(p.locator(".plan-learning")).toContainText("偏好依据不足")
+  await expect(p.locator(".plan-learning")).toContainText("2/3")
+  await expect(p.locator(".plan-learning")).toContainText("支持票")
+  await expect(p.locator(".plan-learning")).toContainText("反馈不支持 1")
+  await expect(p.locator(".plan-learning a")).toHaveCount(2)
   await p.goto("/studio/" + refs[0].id)
   await open(p, "停止引用此案例", { reason: "This was a promotional price only." })
   await save(p)
@@ -94,6 +111,7 @@ test("Use customer evidence, opt out on revision and remove an exceptional case 
   await p.goto("/studio/" + current.id)
   await expect(p.locator(".plan-learning")).toContainText("偏好依据不足")
   await expect(p.locator(".selection-logic")).toContainText("默认策略")
+  await expect(p.locator(".plan-learning")).toContainText("1/2")
   await p.setViewportSize({ width: 390, height: 844 })
   await p.locator(".plan-learning summary").click()
   await fit(p)

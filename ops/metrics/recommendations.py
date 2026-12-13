@@ -8,7 +8,8 @@ from django.utils import timezone
 
 from ..access import LEADS
 from ..decisions.results import decision
-from ..models import Brief, Charge, DecisionReview, Milestone, Role, Stage
+from ..milestones import converted_arrival
+from ..models import Brief, Charge, DecisionReview, Role, Stage
 from .definitions import Fact, Measure, Report, count, dim, extra, mean, rate, who
 from .desk import hours
 
@@ -52,9 +53,6 @@ FEEDBACK = {"useful": "有效|Useful", "change": "待改进|Needs work"}
 def observations(ws, q):
     field = {"created": "created_at", "selected": "selected_at", "rated": "settled_at"}[q.by]
     latest = DecisionReview.objects.filter(workspace=ws, plan=OuterRef("pk")).order_by("-pk")
-    milestones = Milestone.objects.filter(
-        workspace=ws, shipment=OuterRef("quote__shipment__pk"), stage=Stage.ARRIVED
-    )
     charges = Charge.objects.filter(workspace=ws, shipment=OuterRef("quote__shipment__pk")).exclude(
         state="void"
     )
@@ -83,7 +81,7 @@ def observations(ws, q):
         .annotate(
             verdict=Subquery(latest.values("verdict")[:1]),
             factor=Subquery(latest.values("reason")[:1]),
-            arrived=Subquery(milestones.order_by("-pk").values("occurred_on")[:1]),
+            arrived=converted_arrival(ws),
             charged=Exists(charges),
             unsettled=Exists(charges.exclude(state="paid")),
         )

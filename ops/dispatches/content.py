@@ -6,6 +6,7 @@ from django.db.models import Q
 from ..air.timetable import facts as flights
 from ..boards.forms import pair
 from ..boards.freight import MODES, amount_text, ensure
+from ..milestones import actual_days
 from ..models import Stage
 from ..movement import reached
 from ..records import ensure_open
@@ -79,7 +80,7 @@ def context(j, org, role, site, pack):
     ensure_open(j)
     party = recipient(j, org, role, site)
     packet = batch(pack, j, party)
-    events = {m.stage: str(m.occurred_on) for m in j.milestones.all()}
+    events = {key: str(day) for key, day in actual_days(j).items()}
     task = source(j)
     plan = schedule(j)
     allowed = ["progress"]

@@ -8,6 +8,7 @@ from ..boards.base import route
 from ..boards.forms import pair
 from ..carriage.service import ISSUES
 from ..dispatches.common import STATES, TOPICS
+from ..milestones import actual_days
 from ..models import Stage
 
 
@@ -35,7 +36,7 @@ def observe(job, info):
             alert=bool(alert),
         )
 
-    dates = {m.stage: m.occurred_on for m in job.milestones.all()}
+    dates = actual_days(job)
     put(
         "job",
         job.pk,

@@ -13,6 +13,7 @@ from ..air.models import AirIncident
 from ..air.timetable import facts as flights
 from ..air.timetable import live, plan_day
 from ..carriage.models import CarrierOrder
+from ..milestones import actual_days
 from ..models import Container, Stage, Task
 from ..movement import CONTAINERS, Direction, Mode, itinerary
 from ..sea.jobs import loads
@@ -150,7 +151,7 @@ def units(j, part):
 
 def item(j, detail=False):
     legs = sorted((leg for leg in j.legs.all() if not leg.void_reason), key=lambda x: x.sequence)
-    dates = {m.stage: m.occurred_on for m in j.milestones.all()}
+    dates = actual_days(j)
     pending = j.sea_change or (j.air_plan and not j.eta)
     part = None
     air = None
