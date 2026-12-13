@@ -69,7 +69,17 @@ export type AirData = {
     loads: (Amount & { job: string })[]
   }[]
 }
+export type OceanData = {
+  total: Amount
+  shipper: string
+  consignee: string
+  carrier_ref: string
+  service: string
+  at: string
+  units: { code: string; seal: string; equipment: string; contents: (Amount & { job: string })[] }[]
+}
 export type Master = {
+  ocean?: OceanData
   air?: AirData
   mbl: string
   carrier: string

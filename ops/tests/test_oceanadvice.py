@@ -221,6 +221,13 @@ class OceanAdviceTests(OceanAdviceCase):
         self.assertFalse(OceanAdvice.objects.exists())
         self.assertFalse(SeaUnit.objects.exists())
 
+    def test_declared_zero_volume_is_only_for_a_non_container_lot(self):
+        for service in ("lcl", "fcl"):
+            self.read(400, service=service, manifest=self.source(self.row(volume=0)), volume=0)
+        data = self.source(self.row(type="BREAK", seal="", volume=0).replace(box(1), "LOT-A18"))
+        self.accept(service="loose", manifest=data, volume=0)
+        self.assertEqual(Stuffing.objects.get().volume, 0)
+
     def test_non_container_lot_is_distinct_from_local_packing(self):
         row = self.row("HC", type="BREAK", seal="")
         data = self.source(row.replace(box(1), "LOT-719"))

@@ -26,7 +26,7 @@ from ..boards.forms import (
 from ..boards.freight import DIRECTIONS, PARTIES, canonical_digest, ensure
 from ..models import Consol, Container
 from ..planning import SNAPSHOT, seal, unseal
-from ..quantities import FIELDS, Amount
+from ..quantities import WEIGHT_ONLY_FIELDS, Amount
 from . import cargo_list
 from .models import Booking, OceanAdvice, SeaPart, SeaUnit, Stuffing
 from .service import SERVICE, booking_data
@@ -54,7 +54,7 @@ READ = [
     text("shipper", "主单发货人|Master shipper", 180),
     text("consignee", "主单收货人|Master consignee", 180),
     choice("service", "装载方式|Service", SERVICE, default="lcl"),
-    *FIELDS,
+    *WEIGHT_ONLY_FIELDS,
     text("carrier_ref", "承运确认号|Carrier reference", 80),
     instant("at", "上游订舱确认时间|Original booking confirmed"),
     proof("订舱回执|Booking receipt", "confirmation"),
@@ -294,7 +294,13 @@ def ingest(board, submitted):
     master, lines, units, checksum, version, overlap, changes = inspect(board, d)
     if expected != version:
         raise Conflict("清单、客户、箱号或单票资料已变化，请重新核对。")
-    evidence = submitted["evidence"]
+    return save_advice(
+        board, d, (master, lines, units, checksum, version, overlap, changes), submitted["evidence"]
+    )
+
+
+def save_advice(board, d, checked, evidence, *, office=False):
+    master, lines, units, checksum, _, overlap, changes = checked
     c = manifest.create_master(board, master, evidence=evidence)
     jobs = register_jobs(board, c, lines, d, evidence)
     r = board.add(
@@ -338,7 +344,7 @@ def ingest(board, submitted):
         confirmation=d["confirmation"],
         snapshot=booking_data(r),
         checksum=checksum,
-        kind="xlsx" if binary else "csv",
+        kind="office" if office else "xlsx" if binary else "csv",
         source=base64.b64decode(contents[5:], validate=True) if binary else contents.encode(),
         rows=rows,
         evidence=evidence,
@@ -377,6 +383,14 @@ def panel(r):
             ("原船名航次|Original sailing", o.snapshot["vessel"] + " · " + o.snapshot["voyage"]),
             ("核对人|Reviewed by", o.actor.user.username),
             ("核对依据|Evidence", o.evidence),
+            (
+                "来源|Source",
+                label(
+                    "机构交接 · 本地映射清单|Office transfer · local mapping"
+                    if o.kind == "office"
+                    else "原始预报|Original manifest"
+                ),
+            ),
             ("清单行数|Source rows", len(o.rows)),
             ("SHA-256", o.checksum),
             ("撤销依据|Withdrawal", o.withdrawn),
@@ -387,7 +401,10 @@ def panel(r):
 def downloads(board, r):
     if not r.partner_space or board.req.member.role not in OPERATIONS:
         return {}
-    return {"manifest": ("原预报清单|Original manifest", f"{r.number}-manifest.{original(r).kind}")}
+    kind = original(r).kind
+    if kind == "office":
+        return {"manifest": ("本地映射清单|Local mapping", f"{r.number}-mapping.csv")}
+    return {"manifest": ("原预报清单|Original manifest", f"{r.number}-manifest.{kind}")}
 
 
 def download(board, r, key):
@@ -401,6 +418,6 @@ def download(board, r, key):
     return (
         binary,
         "text/csv;charset=utf-8"
-        if o.kind == "csv"
+        if o.kind in ("csv", "office")
         else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )

@@ -15,7 +15,7 @@ from .boards.sheets import message, read
 from .freight import verify_cargo
 from .models import Customer, Shipment, Stage
 from .movement import REVIEWED, Category
-from .quantities import FIELDS, Amount, demand
+from .quantities import FIELDS, WEIGHT_ONLY_FIELDS, Amount, demand
 
 COLUMNS = {
     "shipment": "单票号",
@@ -151,7 +151,12 @@ def proposed(board, route, raw, n, client, j, master, direct):
     from .transport import ShipmentSerializer
 
     amount = Amount.of(
-        validate(FIELDS, board.req, None, {k: raw[k] for k in ("pieces", "weight", "volume")})
+        validate(
+            WEIGHT_ONLY_FIELDS if route["mode"] == "ocean" else FIELDS,
+            board.req,
+            None,
+            {k: raw[k] for k in ("pieces", "weight", "volume")},
+        )
     )
     hbl = raw["hawb"]
     demand(

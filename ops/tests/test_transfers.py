@@ -27,7 +27,7 @@ class PacketTests(TransferCase):
         self.use(self.owner, self.remote)
         self.call("get", f"transfers/{x['id']}", status=404)
         self.assertEqual(self.call("get", "transfers")["count"], 0)
-        self.use(self.reviewer, self.workspace)
+        self.use(self.issuing_lead, self.workspace)
         self.act_on(x, "publish", 409, digest="0" * 64)
         received = self.publish(x)
         self.assertEqual(received["state"], "sent")
@@ -77,7 +77,7 @@ class PacketTests(TransferCase):
 
     def test_recheck_versions_content_authority_and_quantity_before_release(self):
         x = self.draft()
-        self.use(self.reviewer, self.workspace)
+        self.use(self.issuing_lead, self.workspace)
         Shipment.objects.filter(pk=self.job["id"]).update(weight=0)
         self.act_on(x, "publish", 400)
         Shipment.objects.filter(pk=self.job["id"]).update(weight="278.9", version=2)
@@ -103,7 +103,7 @@ class PacketTests(TransferCase):
         back = self.act_on(received, "return", result="party", evidence="Local note 890")
         self.assertTrue(back["receipt"].startswith("RX"))
         self.act_on(received, "return", 409, result="route")
-        self.use(self.reviewer, self.workspace)
+        self.use(self.issuing_lead, self.workspace)
         self.act_on(x, "publish", 409)
         self.act_on(x, "discard")
         entry = self.call("get", f"transfers/{received['id']}")

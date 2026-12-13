@@ -12,7 +12,7 @@ from ..boards.freight import ensure
 from ..boards.sheets import message
 from ..models import Container
 from ..movement import CONTAINERS, WATER
-from ..quantities import DIMENSIONS, FIELDS, Amount
+from ..quantities import DIMENSIONS, WEIGHT_ONLY_FIELDS, Amount
 from .loads import box_code
 from .models import SeaUnit
 
@@ -49,7 +49,7 @@ ROW = [
     text("seal", "封志|Seal", 40, False),
     text("marks", "唛头|Marks", 160, False),
     text("sku", "SKU", 80, False),
-    *FIELDS,
+    *WEIGHT_ONLY_FIELDS,
 ]
 
 
@@ -91,6 +91,7 @@ def group(board, d):
     for n, raw in rows:
         try:
             detail = validate(ROW, board.req, None, {f.key: raw.get(f.key, "") for f in ROW})
+            ensure(loose or detail["volume"] > 0, "整箱或拼箱装载体积应大于零。")
             code = detail["unit"].upper()
             equipment = detail["type"].upper()
             seal = detail["seal"]

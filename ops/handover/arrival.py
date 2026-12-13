@@ -66,6 +66,10 @@ def prepare(request, x):
         from .air import prepare as air_plan
 
         plan = air_plan(request, x, rows, d["direction"])
+    if d["method"] == "ocean":
+        from .ocean import prepare as sea_plan
+
+        plan = sea_plan(request, x, rows, d["direction"])
     if plan:
         decision["transport"] = plan.action
         decision["confirmation"] = True

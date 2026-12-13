@@ -8,7 +8,7 @@ import { Heading, Load, DetailList, Modal, Flag, Status, FormFooter, useSubmit }
 import { Card } from "../panels"
 import { names, Terms } from "./scope"
 import { statuses, reasons, type Packet, type Payload } from "./transfer"
-import { AirBatches } from "./prealert"
+import { AirBatches, OceanUnits } from "./prealert"
 import { Receive, Result } from "./receive"
 import { Compose } from "./compose"
 
@@ -112,6 +112,15 @@ export function Contents({ data: d, local }: { data: Payload; local?: (number | 
           />
         )}
         {m?.air && <AirBatches data={m.air} />}
+        {m?.ocean && <OceanUnits data={m.ocean} />}
+        {m && lane.mode === "ocean" && !m.ocean && (
+          <Flag>
+            {t(
+              "未附完整逐箱预报。请核对主单、收发货人授权、订舱确认与实装数量。",
+              "No complete unit manifest. Verify master and party scope, confirmed booking and packed amounts.",
+            )}
+          </Flag>
+        )}
         {m && lane.mode === "air" && !m.air && (
           <Flag>
             {t(

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { useState } from "react"
 import { useApp, useLang, useQuery } from "../api"
-import { AirBatches, ServiceReview } from "./prealert"
+import { AirBatches, OceanUnits, ServiceReview } from "./prealert"
 import { CustomerField, ShipmentField } from "../editor"
 import { directions, type Vocabulary } from "../movement"
 import { fields, stages } from "../labels"
@@ -178,7 +178,7 @@ export function Receive({ x, close }: Props) {
 function Wizard({ x, close, hints }: Props & { hints: Hint[] }) {
   const { t } = useLang()
   const { api, refresh, notice } = useApp()
-  const available = x.data.master?.air ? "air" : ""
+  const available = x.data.master?.air ? "air" : x.data.master?.ocean ? "ocean" : ""
   const [method, choose] = useState("jobs")
   const [direction, pick] = useState(x.data.lane.direction === "domestic" ? "domestic" : "import")
   const [fallback, select] = useState<number | null>(null)
@@ -262,7 +262,12 @@ function Wizard({ x, close, hints }: Props & { hints: Hint[] }) {
               )}
               <label>
                 {t("接收依据 · 仅本地", "Receipt evidence · private")}
-                <textarea name="evidence" required minLength={3} maxLength={500} />
+                <textarea
+                  name="evidence"
+                  required
+                  minLength={3}
+                  maxLength={method === "ocean" ? 300 : 500}
+                />
               </label>
             </>
           ) : (
@@ -285,11 +290,16 @@ function Wizard({ x, close, hints }: Props & { hints: Hint[] }) {
                     >
                       <option value="jobs">{t("仅核对单票", "Jobs only")}</option>
                       <option value={available}>
-                        {t("按空运实订预报建档", "Air pre-alert with confirmed space")}
+                        {available === "ocean"
+                          ? t("按海运逐箱预报建档", "Ocean pre-alert by container")
+                          : t("按空运实订预报建档", "Air pre-alert with confirmed space")}
                       </option>
                     </select>
                   </label>
                   {method === "air" && x.data.master?.air && <AirBatches data={x.data.master.air} />}
+                  {method === "ocean" && x.data.master?.ocean && (
+                    <OceanUnits data={x.data.master.ocean} />
+                  )}
                 </>
               )}
               {method === "jobs" ? (
@@ -301,10 +311,15 @@ function Wizard({ x, close, hints }: Props & { hints: Hint[] }) {
                 </Flag>
               ) : (
                 <Flag>
-                  {t(
-                    "确认后创建外部主单和预报批次。新班次仅供跟踪，不占用本站舱位，也不生成实物交接。",
-                    "Creates an external master and partner batches. New flights are for tracking only. No local space or physical events are recorded.",
-                  )}
+                  {method === "ocean"
+                    ? t(
+                        "确认后建立代理订舱和预报箱单。后续交货、核重或放行仍须单独核实。",
+                        "Creates an agent booking and unit manifest. Verify handover, mass and release independently.",
+                      )
+                    : t(
+                        "确认后创建外部主单和预报批次。新班次仅供跟踪，不占用本站舱位，也不生成实物交接。",
+                        "Creates an external master and partner batches. New flights are for tracking only. No local space or physical events are recorded.",
+                      )}
                 </Flag>
               )}
               <div className="form-grid">

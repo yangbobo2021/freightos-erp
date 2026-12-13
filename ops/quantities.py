@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from decimal import Decimal
 
 from rest_framework.exceptions import ValidationError
@@ -12,6 +12,10 @@ FIELDS = (
     number("weight", "毛重 kg|Gross kg"),
     number("volume", "体积 m³|Volume m³"),
 )
+
+
+# Some non-container cargo moves by weight with a declared zero volume.
+WEIGHT_ONLY_FIELDS = (*FIELDS[:2], replace(FIELDS[2], lo="0"))
 
 
 def demand(test, reason):

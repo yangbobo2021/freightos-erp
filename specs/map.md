@@ -181,3 +181,4 @@ meta.md       规约的规约
 | [transfers.md](packages/transfers.md) | 交接发布与版本 |
 | [receipts.md](packages/receipts.md) | 机构交接收件核对 |
 | [airtransfer.md](packages/airtransfer.md) | 跨机构空运预报 |
+| [oceantransfer.md](packages/oceantransfer.md) | 跨机构海运预报 |

@@ -6,7 +6,7 @@ class TransferCase(PartnerCase):
     def setUp(self):
         super().setUp()
         self.activate()
-        self.reviewer = self.member("manager")
+        self.issuing_lead = self.member("manager", "issuing_lead")
         self.operator = self.member("ops")
         self.use(self.owner, self.remote)
         self.branch = self.create("customers", dict(name="Local buyer"))
@@ -78,7 +78,7 @@ class TransferCase(PartnerCase):
         )
 
     def publish(self, x):
-        self.use(self.reviewer, self.workspace)
+        self.use(self.issuing_lead, self.workspace)
         result = self.act_on(x, "publish")
         self.use(self.owner, self.remote)
         return self.call("get", f"transfers/{result['id']}")

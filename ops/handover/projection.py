@@ -112,6 +112,11 @@ def build(w, link, kind, source, fields):
 
             if plan := confirmed(consol, jobs):
                 payload["master"]["air"] = plan
+        if record.mode == "ocean" and "parties" in fields:
+            from .ocean import confirmed as ocean
+
+            if schedule := ocean(consol, jobs):
+                payload["master"]["ocean"] = schedule
     basis = {
         "link": [link.pk, link.version],
         "master": [consol.pk, consol.version] if consol else None,

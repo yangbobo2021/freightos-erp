@@ -14,11 +14,11 @@ class PartnerCase(BusinessCase):
     def setUp(self):
         super().setUp()
         self.workspace.code = "NORTH"
-        self.workspace.save()
+        self.workspace.save(update_fields=["code"])
         self.remote.code = "SOUTH"
         self.remote.country = "US"
         self.remote.time_zone = "America/Los_Angeles"
-        self.remote.save()
+        self.remote.save(update_fields=["code", "country", "time_zone"])
         self.recipient = Customer.objects.create(
             workspace=self.workspace,
             name="Receiving agency",
