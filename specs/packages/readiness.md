@@ -51,4 +51,4 @@
 
 ### readiness-11
 
-系统测试应核实桌面和手机上预查及表单衔接 [[readiness-8](#readiness-8)]。集成测试应复核跨角色交办和依据过期 [[readiness-9](#readiness-9)]，重复交办和完成任务后的真实节点状态 [[readiness-10](#readiness-10)]。
+系统测试应核实桌面和手机上预查及表单衔接 [[readiness-8](#readiness-8)]，集成测试应复核跨角色交办和依据过期 [[readiness-9](#readiness-9)]，重复交办和完成任务后的真实节点状态 [[readiness-10](#readiness-10)]。

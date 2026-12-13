@@ -141,18 +141,22 @@ class Valuation:
         return missing
 
 
-def bind(request, q, params):
-    if not q.report.financial:
-        return q
-    money = q.money = Valuation(request, q, params)
-    measures = tuple(
+def measures_for(report, money):
+    return tuple(
         replace(m, unit=money.target, places=money.places, monetary=True)
         if m.unit == UNIT
         else replace(m, ratio_unit=money.target)
         if m.mode == "ratio"
         else m
-        for m in q.report.measures
+        for m in report.measures
     )
+
+
+def bind(request, q, params):
+    if not q.report.financial:
+        return q
+    money = q.money = Valuation(request, q, params)
+    measures = measures_for(q.report, money)
     q.report = replace(q.report, measures=measures)
     q.metric = next(m for m in measures if m.key == q.metric.key)
     return q

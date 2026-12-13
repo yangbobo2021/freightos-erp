@@ -199,3 +199,4 @@ meta.md       规约的规约
 | [tracequery.md](packages/tracequery.md) | 按运输凭据追问单票 |
 | [firstwork.md](packages/firstwork.md) | 按岗位开始首票业务 |
 | [readiness.md](packages/readiness.md) | 运输节点预查 |
+| [jobresults.md](packages/jobresults.md) | 单票履约与经营结果 |

@@ -92,6 +92,38 @@ def split(c, tax, money):
     return gross, vat, attrs
 
 
+def settlement_values(c, gross, vat, payments, today, money):
+    billed = c.state != "estimated"
+    paid = money.amount(payments, c.currency)
+    unpaid = gross - paid if billed else ZERO
+    late = unpaid if c.due_on and c.due_on < today else ZERO
+    if unpaid < 0 or (billed and not c.due_on):
+        raise ValidationError(localized("请核对到期日和收付记录 {0}", c.number))
+    estimate = money.amount(c.estimate, c.currency) if billed and c.bill_id else None
+    data = dict(
+        accrued=gross if c.accrued else ZERO,
+        estimate=estimate,
+        variance=gross - estimate if estimate is not None else None,
+        pass_amount=gross if c.pass_through else ZERO,
+        ar_tax=vat if c.direction == "AR" else ZERO,
+        ap_tax=vat if c.direction == "AP" else ZERO,
+        net_sale=gross - vat if c.direction == "AR" and not c.pass_through else ZERO,
+        net_cost=gross - vat if c.direction == "AP" and not c.pass_through else ZERO,
+    )
+    for side in ("AR", "AP"):
+        if side == c.direction:
+            data.update(
+                {
+                    "estimated_" + side: ZERO if billed else gross,
+                    "billed_" + side: gross if billed else ZERO,
+                    "settled_" + side: paid,
+                    "unpaid_" + side: unpaid,
+                    "overdue_" + side: late,
+                }
+            )
+    return data
+
+
 def cost_rows(ws, q):
     fees = charge_set(ws, q)
     if q.by == "created":
@@ -109,34 +141,7 @@ def cost_rows(ws, q):
     for c, tax, issued, payments in settled_lines(ws, fees):
         j = job_ref(c)
         gross, vat, attrs = split(c, tax, q.money)
-        billed = c.state != "estimated"
-        paid = q.money.amount(payments, c.currency)
-        unpaid = gross - paid if billed else ZERO
-        late = unpaid if c.due_on and c.due_on < q.today else ZERO
-        if unpaid < 0 or (billed and not c.due_on):
-            raise ValidationError(localized("请核对到期日和收付记录 {0}", c.number))
-        estimate = q.money.amount(c.estimate, c.currency) if billed and c.bill_id else None
-        data = dict(
-            accrued=gross if c.accrued else ZERO,
-            estimate=estimate,
-            variance=gross - estimate if estimate is not None else None,
-            pass_amount=gross if c.pass_through else ZERO,
-            ar_tax=vat if c.direction == "AR" else ZERO,
-            ap_tax=vat if c.direction == "AP" else ZERO,
-            net_sale=gross - vat if c.direction == "AR" and not c.pass_through else ZERO,
-            net_cost=gross - vat if c.direction == "AP" and not c.pass_through else ZERO,
-        )
-        for side in ("AR", "AP"):
-            if side == c.direction:
-                data.update(
-                    {
-                        "estimated_" + side: ZERO if billed else gross,
-                        "billed_" + side: gross if billed else ZERO,
-                        "settled_" + side: paid,
-                        "unpaid_" + side: unpaid,
-                        "overdue_" + side: late,
-                    }
-                )
+        data = settlement_values(c, gross, vat, payments, q.today, q.money)
         if issued:
             attrs.append(
                 extra(
@@ -241,6 +246,44 @@ def quotes(quote, money, attrs):
     return both if included else None
 
 
+def job_values(charges, quoted, money, attrs=None):
+    v = defaultdict(lambda: ZERO)
+    for c, tax in charges:
+        gross, vat, details = split(c, tax, money)
+        if attrs is not None:
+            attrs.extend(details)
+        net = gross - vat
+        k = "revenue" if c.direction == "AR" else "cost"
+        v[k] += net
+        if c.state == "estimated":
+            v["estimated_" + k] += net
+            if c.accrued:
+                v["accrued"] += net
+        else:
+            v["billed_" + k] += net
+            if c.bill_id and c.direction == "AP":
+                initial = money.amount(c.estimate, c.currency)
+                v["ap_baseline"] += initial
+                v["ap_delta"] += net - initial
+    v["profit"] = v["revenue"] - v["cost"]
+    v["billed_profit"] = v["billed_revenue"] - v["billed_cost"]
+    v["margin_pct"] = v["profit"]
+    v["negative"] = int(v["profit"] < 0)
+    for k in ("estimated_revenue", "estimated_cost", "accrued"):
+        v.setdefault(k, ZERO)
+    if quoted:
+        sell, buy = quoted
+        v.update(
+            quoted_sell=sell,
+            quoted_buy=buy,
+            quoted_profit=sell - buy,
+            revenue_delta=v["revenue"] - sell,
+            cost_delta=v["cost"] - buy,
+            profit_delta=v["profit"] - (sell - buy),
+        )
+    return dict(v)
+
+
 def results(ws, q):
     for batch in jobs(ws, q):
         ids = [j.pk for j in batch]
@@ -256,45 +299,13 @@ def results(ws, q):
             quoted = quotes(quote, q.money, attrs)
             if not quoted and not charges[j.pk]:
                 continue
-            v = defaultdict(lambda: ZERO)
-            for c, tax in charges[j.pk]:
-                gross, vat, details = split(c, tax, q.money)
-                attrs.extend(details)
-                net = gross - vat
-                k = "revenue" if c.direction == "AR" else "cost"
-                v[k] += net
-                if c.state == "estimated":
-                    v["estimated_" + k] += net
-                    if c.accrued:
-                        v["accrued"] += net
-                else:
-                    v["billed_" + k] += net
-                    if c.bill_id and c.direction == "AP":
-                        initial = q.money.amount(c.estimate, c.currency)
-                        v["ap_baseline"] += initial
-                        v["ap_delta"] += net - initial
-            v["profit"] = v["revenue"] - v["cost"]
-            v["billed_profit"] = v["billed_revenue"] - v["billed_cost"]
-            v["margin_pct"] = v["profit"]
-            v["negative"] = int(v["profit"] < 0)
-            for k in ("estimated_revenue", "estimated_cost", "accrued"):
-                v.setdefault(k, ZERO)
-            if quoted:
-                sell, buy = quoted
-                v.update(
-                    quoted_sell=sell,
-                    quoted_buy=buy,
-                    quoted_profit=sell - buy,
-                    revenue_delta=v["revenue"] - sell,
-                    cost_delta=v["cost"] - buy,
-                    profit_delta=v["profit"] - (sell - buy),
-                )
+            v = job_values(charges[j.pk], quoted, q.money, attrs)
             yield Fact(
                 day(j, q.by),
                 j.number,
                 f"/shipments/{j.pk}",
                 {"job": dim(j.pk, j.number), **shipment_dims(j)},
-                dict(v),
+                v,
                 attrs,
                 " · ".join(filter(None, [j.hbl, j.reference, quote.number if quote else ""])),
             )

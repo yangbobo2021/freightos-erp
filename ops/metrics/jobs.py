@@ -228,38 +228,53 @@ def lag(actual, plan):
         return max((actual - plan).days, 0)
 
 
+def service_values(j, marks, initial, today):
+    etd, eta = j.plan_etd, j.plan_eta
+    first_etd = initial.get("etd", j.consol__etd)
+    first_eta = initial.get("eta", j.consol__eta)
+    dep, arr, end = (marks.get(s) for s in EVENTS.values())
+    missed_dep = bool(etd and etd < today and not dep)
+    missed_arr = bool(eta and eta < today and not arr)
+    wait = (end - arr).days if arr and end else None
+    ongoing = (today - arr).days if arr and not end else None
+    values = dict(
+        etd_hit=punctual(dep, first_etd),
+        eta_hit=punctual(arr, first_eta),
+        current_etd_hit=punctual(dep, etd),
+        current_eta_hit=punctual(arr, eta),
+        changed=bool(initial) or bool(eta and (etd, eta) != (first_etd, first_eta)),
+        pending_plan=bool(j.consol_id and eta is None),
+        dep_delay=lag(dep, first_etd),
+        arr_delay=lag(arr, first_eta),
+        missing_dep=missed_dep,
+        missing_arr=missed_arr,
+        no_plan=not j.consol_id,
+        delivered=bool(end),
+        dwell=wait,
+        awaiting=ongoing is not None,
+        open_dwell=ongoing,
+    )
+    return values, dict(
+        initial_etd=first_etd,
+        initial_eta=first_eta,
+        etd=etd,
+        eta=eta,
+        departed=dep,
+        arrived=arr,
+        delivered=end,
+    )
+
+
 def service(ws, q):
     for batch in jobs(ws, q):
         dates, _ = timeline(ws, [j.pk for j in batch])
         original = original_plans(ws, batch)
         for j in batch:
             marks = dates[j.pk]
-            etd, eta = j.plan_etd, j.plan_eta
-            initial = original[j.pk]
-            first_etd = initial.get("etd", j.consol__etd)
-            first_eta = initial.get("eta", j.consol__eta)
-            dep, arr, end = (marks.get(s) for s in EVENTS.values())
-            missed_dep = bool(etd and etd < q.today and not dep)
-            missed_arr = bool(eta and eta < q.today and not arr)
-            wait = (end - arr).days if arr and end else None
-            ongoing = (q.today - arr).days if arr and not end else None
-            values = dict(
-                etd_hit=punctual(dep, first_etd),
-                eta_hit=punctual(arr, first_eta),
-                current_etd_hit=punctual(dep, etd),
-                current_eta_hit=punctual(arr, eta),
-                changed=bool(initial) or bool(eta and (etd, eta) != (first_etd, first_eta)),
-                pending_plan=bool(j.consol_id and eta is None),
-                dep_delay=lag(dep, first_etd),
-                arr_delay=lag(arr, first_eta),
-                missing_dep=missed_dep,
-                missing_arr=missed_arr,
-                no_plan=not j.consol_id,
-                delivered=bool(end),
-                dwell=wait,
-                awaiting=ongoing is not None,
-                open_dwell=ongoing,
-            )
+            values, timing = service_values(j, marks, original[j.pk], q.today)
+            first_etd, first_eta = timing["initial_etd"], timing["initial_eta"]
+            etd, eta = timing["etd"], timing["eta"]
+            dep, arr, end = timing["departed"], timing["arrived"], timing["delivered"]
             details = [
                 *job_links(j),
                 extra("原计划离港|Initial ETD", first_etd),

@@ -186,6 +186,18 @@ class TrafficReports(BoxCase):
         self.advance(one, "arrived", occurred_on=self.date(-4))
         self.advance(one, "delivered", occurred_on=self.date(-1))
         self.advance(two, "arrived", occurred_on=self.date(-7))
+        panel = self.call("get", f"shipments/{one['id']}/outcome")
+        self.assertEqual(panel["timing"]["initial_eta"], self.date(-6))
+        self.assertEqual(panel["timing"]["eta"], self.date(-3))
+        self.assertTrue(panel["service"]["current_eta_hit"])
+        self.assertFalse(panel["service"]["eta_hit"])
+        self.assertEqual(panel["service"]["dwell"], 3)
+        self.assertEqual(
+            self.call("get", f"shipments/{two['id']}/outcome")["service"]["open_dwell"], 7
+        )
+        self.assertTrue(
+            self.call("get", f"shipments/{three['id']}/outcome")["service"]["missing_arr"]
+        )
         r = self.report(report="service")
         values = r["current"]["measures"]
         self.assertEqual(values["eta_hit"], dict(n=2, value="50.00", sum="1", denominator="2"))

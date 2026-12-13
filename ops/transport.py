@@ -651,6 +651,15 @@ class Shipments(EditRecords):
         return Response(inspect(request, self.get_object(), day))
 
     @action(detail=True, methods=["get"])
+    @consistent_read
+    def outcome(self, request, pk=None):
+        from rest_framework.response import Response
+
+        from .metrics.outcome import outcome
+
+        return Response(outcome(request, pk))
+
+    @action(detail=True, methods=["get"])
     def credit(self, request, pk=None):
         from rest_framework.response import Response
 

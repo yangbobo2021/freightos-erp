@@ -144,6 +144,13 @@ class Earnings(EarningsCase):
         self.call("post", path + "/review", dict(decision="approved"), version=1)
         job = self.create(path + "/accept", dict(evidence="Mail"), HTTP_IF_MATCH="2")
         self.charge(amount="9", shipment=job["id"], direction="AP")
+        outcome = self.call("get", f"shipments/{job['id']}/outcome")["financial"]
+        self.assertEqual(outcome["quote"]["number"], quote["number"])
+        result = outcome["currencies"]["USD"]["profit"]
+        self.assertEqual(
+            (result["quoted_profit"], result["profit_delta"], result["profit"]),
+            ("100.00", "-9.00", "91.00"),
+        )
         self.charge(1, amount="45", direction="AP")
         self.charge(1, amount="1000", item="Recovery")
         Charge.objects.filter(item="Recovery").update(pass_through=True)
