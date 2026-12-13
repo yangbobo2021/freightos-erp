@@ -188,3 +188,4 @@ meta.md       规约的规约
 | [effectiveness.md](packages/effectiveness.md) | 智能建议成效分析 |
 | [learning.md](packages/learning.md) | 客户偏好与履约反馈 |
 | [referrals.md](packages/referrals.md) | 智能方案的跨岗位处理 |
+| [impact.md](packages/impact.md) | 变化影响与后续决策 |

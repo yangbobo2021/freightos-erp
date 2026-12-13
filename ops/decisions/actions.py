@@ -15,9 +15,9 @@ from .engine import build, candidate_values
 from .intake import source_digest, validate_payload
 
 
-def propose(request, previous=None, *, forwarded=None):
+def propose(request, previous=None, *, forwarded=None, continued=False, priced=None):
     payload = validate_payload(request.data if forwarded is None else forwarded)
-    result = build(request, payload, request.member)
+    result = build(request, payload, request.member, priced)
     item = Brief.objects.create(
         workspace=request.workspace,
         number=next_number(request.workspace, "AI"),
@@ -25,7 +25,7 @@ def propose(request, previous=None, *, forwarded=None):
         actor=request.member,
         **result,
     )
-    if previous:
+    if previous and not continued:
         revise(
             previous,
             state="superseded",
@@ -257,7 +257,12 @@ def execute(request, plan, key, reason):
 
 
 def withdraw(request, plan, reason):
-    if plan.state != "done" or plan.outcome or plan.assessments.exists():
+    if (
+        plan.state != "done"
+        or plan.outcome
+        or plan.assessments.exists()
+        or getattr(plan, "replacement", None)
+    ):
         raise ValidationError("仅可撤回尚未评价且未被后续采用的执行结果。")
     if plan.quote_id:
         require(request, SALES)

@@ -618,6 +618,7 @@ F128,ops/tests/test_activity.py::SeaActivity.test_written_reconciliation_does_no
 F129,ops/tests/test_agenda.py::AirAgenda.test_first_live_leg_cutoff_and_change_path
 F129,ops/tests/test_agenda.py::OceanAgenda.test_managed_booking_response_resolves_only_at_source
 F129,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
+F129,ops/tests/test_impact.py::AirImpact.test_approved_house_and_new_flight_evidence_only_show_allocated_pieces
 F129,ops/tests/test_ocean.py::BookingTests.test_actual_application_amendment_confirmation_and_schedule_reconciliation
 F129,ops/tests/test_schedule.py::ScheduleTests.test_preview_effect_confirm_replay_and_replacement
 F130,ops/tests/test_care.py::Requests.test_dispute_rework_and_one_set_of_estimates_in_grouped_settlement
@@ -908,11 +909,17 @@ G015,web/tests/profit.spec.ts::verify two currencies against a reviewed rate tab
 G016,ops/tests/test_airmatch.py::Assemble.test_group_quote_and_standalone_jobs_rank_routes_and_link_charges_once
 G016,ops/tests/test_airservice.py::AirService.test_split_connection_compares_last_batch_to_customer_date_and_replans
 G016,ops/tests/test_correspondence.py::Correspondence.test_missing_volume_customer_question_reply_and_deadline_rerank
+G016,ops/tests/test_correspondence.py::Correspondence.test_updated_sources_continue_from_the_signed_task_without_replaying_manual_overrides
+G016,ops/tests/test_impact.py::FollowCommercial.test_converted_business_keeps_original_confirmation_and_single_successor
 G016,ops/tests/test_offers.py::CustomerQuotes.test_question_reply_rate_comparison_repricing_and_actual_arrival_trace
 G016,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
 G016,"web/tests/offers.spec.ts::record an issued offer, reprice with approval and trace customer consent to the shipment"
 G017,ops/tests/test_dispatches.py::NoticeTests.test_change_task_and_delivery_receipt_are_distinct
 G017,ops/tests/test_dispatches.py::NoticeTests.test_replaced_pack_obsolete_text_and_corrupt_attachment_cannot_be_used
+G017,ops/tests/test_impact.py::AirImpact.test_approved_house_and_new_flight_evidence_only_show_allocated_pieces
+G017,ops/tests/test_impact.py::BrokerImpact.test_invalidated_clearance_points_to_the_source_and_affected_document
+G017,ops/tests/test_impact.py::CarrierImpact.test_carrier_delay_has_one_managed_owner_and_blocks_stale_confirmation
+G017,ops/tests/test_impact.py::NoticeImpact.test_notice_acknowledgements_are_hidden_from_pricing
 G017,ops/tests/test_sailingchange.py::FilingChanges.test_completed_advance_filing_returns_for_authorized_review_without_altering_it
 G017,ops/tests/test_sailingchange.py::SwitchTests.test_draft_bill_and_booking_must_follow_changed_vessel_without_overwriting_original
 G017,web/tests/ocean.spec.ts::plan co-loading from an ocean job and check additions before creating the master
@@ -1036,6 +1043,7 @@ N007,ops/tests/test_agenda.py::Evidence.test_draft_from_inbox_is_visible_only_un
 N007,ops/tests/test_agenda.py::FinancialAgenda.test_review_eligibility_live_receipts_and_multi_line_bill
 N007,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N007,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
+N007,ops/tests/test_impact.py::FollowCommercial.test_price_delta_review_lock_replay_and_no_automatic_business_action
 N007,ops/tests/test_insights.py::InsightsTests.test_actionable_suggestions_have_live_evidence_and_no_implicit_writes
 N007,ops/tests/test_referrals.py::Referrals.test_only_a_distinct_local_recipient_can_review_and_a_role_change_releases_access
 N007,ops/tests/test_referrals.py::Referrals.test_operations_handoff_preserves_facts_but_hides_restricted_replacement_and_its_output
@@ -1047,7 +1055,10 @@ N007,"web/tests/referrals.spec.ts::Hand an unpriced air enquiry from operations 
 N008,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 N008,ops/tests/test_correspondence.py::Correspondence.test_amendment_invalidates_previous_offers_and_transfers_current_files
 N008,ops/tests/test_correspondence.py::Correspondence.test_source_reply_stales_plans_and_requires_review_without_value_conflict
+N008,ops/tests/test_correspondence.py::Correspondence.test_updated_sources_continue_from_the_signed_task_without_replaying_manual_overrides
 N008,ops/tests/test_decisions.py::DecisionsTests.test_stale_proposal_replan_and_human_override
+N008,ops/tests/test_impact.py::BrokerImpact.test_invalidated_clearance_points_to_the_source_and_affected_document
+N008,ops/tests/test_impact.py::FollowCommercial.test_price_delta_review_lock_replay_and_no_automatic_business_action
 N008,ops/tests/test_offers.py::CustomerQuotes.test_deadline_basis_and_suspended_price
 N008,ops/tests/test_recall.py::RecallTests.test_recheck_evidence_before_accepting_a_suggestion
 N008,ops/tests/test_referrals.py::Referrals.test_new_operational_evidence_requires_return_before_pricing
@@ -1062,6 +1073,8 @@ N009,ops/tests/test_agenda.py::Evidence.test_source_mismatch_becomes_one_owned_f
 N009,ops/tests/test_correspondence.py::Correspondence.test_amendment_invalidates_previous_offers_and_transfers_current_files
 N009,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 N009,ops/tests/test_decisions.py::DecisionsTests.test_stale_proposal_replan_and_human_override
+N009,ops/tests/test_impact.py::CarrierImpact.test_carrier_delay_has_one_managed_owner_and_blocks_stale_confirmation
+N009,ops/tests/test_impact.py::FollowCommercial.test_converted_business_keeps_original_confirmation_and_single_successor
 N009,ops/tests/test_referrals.py::Referrals.test_operations_handoff_preserves_facts_but_hides_restricted_replacement_and_its_output
 N009,ops/tests/test_schedule.py::ScheduleTests.test_preview_effect_confirm_replay_and_replacement
 N009,"web/tests/00-export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"

@@ -320,3 +320,38 @@ class Correspondence(BusinessCase):
         self.assertEqual(after["events"][0]["kind"], "supplement")
         self.assertTrue(after["offers"][0]["source_changed"])
         self.call("post", f"pipeline/{deal['id']}/sign", {}, 400, after["version"])
+
+    def test_updated_sources_continue_from_the_signed_task_without_replaying_manual_overrides(self):
+        self.create("rates", {**self.price, "transit_days": 2, "valid_from": str(self.today)})
+        mail = self.create("inbox", self.letter)
+        p = self.create("briefs", dict(source=mail["id"], fields={"weight": "180"}))
+        path = f"briefs/{p['id']}"
+        issued = self.call("post", path + "/execute", dict(choice="collect"), 200, 1)
+        reply = f"inbox/{mail['id']}"
+        amended = self.send(
+            dict(evidence="From Lumen", file=upload("packing.txt", "Volume: 1.5 CBM")),
+            reply + "/reply",
+            200,
+            1,
+        )
+        self.assertIsNone(self.call("get", path + "/changes")["token"])
+        self.call(
+            "post",
+            reply + "/review",
+            dict(fields=amended["fields"], customer=self.client_org["id"]),
+            200,
+            2,
+        )
+        view = self.call("get", path + "/changes")
+        self.assertEqual(view["operation"], "continue")
+        child = self.create(
+            path + "/follow",
+            dict(token=view["token"], reason="Verified new values"),
+            version=issued["version"],
+        )
+        self.assertEqual(child["previous"], p["id"])
+        self.assertEqual(child["brief"]["offers"][0]["carrier"], "Sun")
+        self.assertEqual(child["brief"]["facts"]["weight"], amended["fields"]["weight"])
+        self.assertFalse(child["inputs"]["fields"])
+        self.assertFalse(Quote.objects.exists())
+        self.assertEqual(Task.objects.count(), 1)

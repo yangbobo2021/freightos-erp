@@ -19,11 +19,12 @@ from ..money import unit_text
 from ..movement import LANE_FIELDS, TARIFF_FIELDS, UNITS, Basis, next_step
 from ..pricing import breakdown, totals
 from ..sales.offers import replacement_candidate
+from .basis import observe
 from .clarify import questions
 from .intake import extract_intake, resolve_subject, source_digest
 from .scoring import rank, reliability
 
-ENGINE = "portfold/decision-2"
+ENGINE = "portfold/decision-3"
 
 
 def native(data):
@@ -236,7 +237,7 @@ def inquiry_plan(request, inputs, item, actor, priced):
 def job_plan(request, inputs, item, priced):
     require(request, STAFF)
     job = workspace_job(request.workspace, pk=item.pk)
-    info = job_context(job, request)
+    info = job_context(job, request, shared=True)
     actions = []
     if job.stage not in (Stage.CLOSED, Stage.CANCELLED):
         for candidate in info["followups"]:
@@ -292,6 +293,7 @@ def job_plan(request, inputs, item, priced):
         "scheduled": notice_facts(info).get("sailing"),
         "block": "" if available else "clear",
         "versions": [[d.pk, d.version] for d in job.documents.all()],
+        "_watch": observe(job, info),
     }
 
 

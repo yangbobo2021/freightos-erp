@@ -169,14 +169,16 @@ def workspace_job(workspace, **where):
     return get_object_or_404(shipment_evidence(query), **where)
 
 
-def job_context(job, request):
+def job_context(job, request, *, shared=False):
     info = ShipmentDetail(job, context={"request": request}).data
     info.pop("cargo_lines", None)
     info.pop("legs", None)
     info["tasks"] = [
         {"number": t.number, "title": t.title, "due_on": t.due_on}
         for t in job.tasks.all()
-        if not t.completed_at and product.has_access(request.workspace, t.work_link)
+        if not t.completed_at
+        and (not shared or not t.managed)
+        and product.has_access(request.workspace, t.work_link)
     ][:12]
     info["documents"] = [
         {"number": d.number, "kind": d.kind, "fields": d.fields}
@@ -188,8 +190,22 @@ def job_context(job, request):
 
 def notice_facts(info):
     result = {k: info[k] for k in ("number", "origin", "destination", "stage")}
-    if info.get("sailing"):
+    air = info.get("air_plan")
+    sea = info.get("sea_plan")
+    unsettled = (
+        air
+        and air["phase"] != "confirmed"
+        or sea
+        and (sea["review"] or sea["state"] != "confirmed")
+        or any(r["state"] == "hold" for r in info.get("carrier_orders", []))
+        or any(r["state"] in ("hold", "change") for r in info.get("broker_cases", []))
+    )
+    if unsettled:
+        result["schedule_under_review"] = True
+    elif info.get("sailing"):
         result["sailing"] = {k: info["sailing"][k] for k in ("vessel", "voyage", "etd", "eta")}
+        if air:
+            result["sailing"].update(etd=air["etd"], eta=air["eta"])
     result["milestones"] = [
         {k: row[k] for k in ("stage", "occurred_on")} for row in info["milestones"]
     ]
@@ -222,6 +238,10 @@ def job_answer(info, question, en):
         else ("Schedule pending" if en else "班期待确认")
     )
     if NOTICE.search(question):
+        if info.get("schedule_under_review"):
+            if en:
+                return f"Subject: Shipment update · {number}\n\nHello,\n\nWe are verifying the latest timing for shipment {number} ({route}). The last recorded status is {status}. We will follow up once the schedule is confirmed.\n\nBest regards"
+            return f"主题：{number} 运输进度更新\n\n您好，\n\n您委托的 {route} 货物（{number}）最近登记的状态为「{status}」。我们正在核实最新安排，确认后会及时更新。\n\n顺祝商祺"
         if en:
             return f"Subject: Shipment update · {number}\n\nHello,\n\nShipment {number} ({route}) is currently marked as {status}. {schedule}. These are planned dates. We will update you if the schedule changes.\n\nBest regards"
         return f"主题：{number} 运输进度更新\n\n您好，\n\n您委托的 {route} 货物（{number}）目前状态为「{status}」。{schedule}。以上为当前计划，如有调整，我们会及时通知您。\n\n顺祝商祺"
@@ -412,9 +432,10 @@ class Assistant(Scoped, APIView):
                 info["job_profit"] = native_profit(workspace, target)
             actions = info.pop("followups", [])
             links.append({"kind": "shipments", "id": target.pk, "number": target.number})
-            answer = job_answer(info, question, en)
             if NOTICE.search(question):
                 info = notice_facts(info)
+            answer = job_answer(info, question, en)
+            if NOTICE.search(question):
                 instructions += " Draft only the customer-facing transport update. Use no facts besides the supplied shipment record. Do not include financial or internal information."
         elif RATE_INTENT.search(question):
             require(request, COMMERCIAL)

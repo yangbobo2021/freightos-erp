@@ -62,6 +62,7 @@ class BriefDetail(BriefSummary):
     def to_representation(self, obj):
         data = super().to_representation(obj)
         req = self.context["request"]
+        data["brief"] = {key: value for key, value in data["brief"].items() if key != "_watch"}
         goal = data["brief"].get("objective", {})
         hints = goal.get("learning") or {}
         ids = {v for v in (data.get("previous"), data.get("replacement_id")) if v}
@@ -125,6 +126,20 @@ class Briefs(ReadRecords):
         from .results import report
 
         return Response(report(request, self.get_object()))
+
+    @action(detail=True, methods=["get"])
+    @consistent_read
+    def changes(self, request, pk=None):
+        from .impact import live_check
+
+        return Response(live_check(request, self.get_object())[0])
+
+    @action(detail=True, methods=["post"])
+    def follow(self, request, pk=None):
+        from .impact import follow
+
+        new = follow(request, self.get_object())
+        return Response(self.get_serializer(new).data, status=201)
 
     @action(detail=True, methods=["post"])
     def assess(self, request, pk=None):
