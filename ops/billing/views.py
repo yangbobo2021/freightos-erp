@@ -8,8 +8,8 @@ from rest_framework.response import Response
 
 from ..access import FINANCE, positive_id
 from ..records import ReadRecords, text_input
-from . import service
-from .models import BillLine, FreightBill
+from . import contact, credits, service
+from .models import BillCredit, BillLine, FreightBill
 from .snapshot import header, line_data, totals
 
 
@@ -25,6 +25,8 @@ def bill_data(b, detail=True):
     )
     if detail:
         data["lines"] = rows
+        data["contacts"] = contact.list_contacts(b)
+        data["credits"] = credits.list_credits(b)
         data["history"] = [dict(edition=v.edition, at=v.created_at) for v in b.history.all()]
     else:
         for key in ("memo", "office", "evidence", "reason", "tax_id", "address"):
@@ -71,21 +73,54 @@ class Bills(ReadRecords):
         if pk := params.get("shipment"):
             q = q.filter(lines__charge__shipment_id=positive_id(pk), lines__edition=F("edition"))
         if params.get("pending") == "1":
-            q = q.filter(state="review").exclude(preparer=self.request.member)
+            q = q.filter(
+                Q(state="review") & ~Q(preparer=self.request.member)
+                | Q(
+                    state="adjusting",
+                    pk__in=BillCredit.objects.filter(
+                        state="pending", workspace=self.request.workspace
+                    )
+                    .exclude(prepared=self.request.member)
+                    .values("bill_id"),
+                )
+            )
         if params.get("overdue") == "1":
             q = q.filter(
-                state__in=("issued", "held"),
+                state__in=("issued", "held", "adjusting"),
                 due_on__lt=timezone.localdate(),
                 lines__reserved=True,
                 lines__charge__state="invoiced",
             )
         if params.get("open") == "1":
             q = q.filter(
-                state__in=("issued", "held"), lines__reserved=True, lines__charge__state="invoiced"
+                state__in=("issued", "held", "adjusting"),
+                lines__reserved=True,
+                lines__charge__state="invoiced",
             )
         if params.get("mine") == "1":
             q = q.filter(Q(preparer=self.request.member) | Q(reviewer=self.request.member))
         return q.distinct()
+
+    @action(detail=True, methods=["post"])
+    def contact(self, request, pk=None):
+        b = self.get_object()
+        contact.update(request, b)
+        return self.saved(b)
+
+    @action(detail=True, methods=["post"])
+    def credit(self, request, pk=None):
+        b = self.get_object()
+        credits.propose(request, b)
+        return self.saved(b)
+
+    @action(detail=True, methods=["post"])
+    def decide(self, request, pk=None):
+        b = self.get_object()
+        decision = serializers.ChoiceField(
+            choices=("approve", "reject", "withdraw")
+        ).run_validation(request.data.get("decision"))
+        credits.decide(request, b, decision, text_input(request, "reason"))
+        return self.saved(b)
 
     @action(detail=False, methods=["get"])
     def candidates(self, request):

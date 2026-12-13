@@ -539,6 +539,12 @@ G007,ops/tests/test_billing.py::FreightBills.test_same_party_direction_currency_
 G007,ops/tests/test_billing.py::FreightBills.test_supplier_review_back_to_preparer_and_edition_history
 G007,ops/tests/test_concurrency.py::ConcurrentOperations.test_two_drafts_compete_for_an_estimate
 G007,web/tests/billing.spec.ts::group shipments and review a bilingual bill before posting
+G008,ops/tests/test_settlement.py::Settlement.test_delivery_dispute_blocks_individual_and_batch_then_requires_release
+G008,ops/tests/test_settlement.py::Settlement.test_reduce_preserves_original_and_cannot_consume_applied_cash
+G008,ops/tests/test_settlement.py::Settlement.test_reverse_and_rebill_preserves_immutable_original_charge
+G010,ops/tests/test_settlement.py::Settlement.test_one_bank_payment_two_bills_reverse_checks_all_jobs_then_restores
+G010,ops/tests/test_settlement.py::Settlement.test_preview_orders_by_due_date_and_checks_exact_amount_before_posting
+G011,ops/tests/test_settlement.py::Settlement.test_reduce_preserves_original_and_cannot_consume_applied_cash
 K001,ops/tests/test_counts.py::CountTests.test_restricted_station_blind_rounds_and_release
 K001,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 K001,ops/tests/test_offices.py::OfficeTests.test_currency_lock_and_role_separation

@@ -9,9 +9,10 @@ from rest_framework.exceptions import ValidationError
 
 from . import product
 from .access import FINANCE, LEADS, record_event, revise, scoped
+from .billing import account
 from .billing.identity import check_reference
 from .charge_sources import ensure_editable, manual, origin, with_sources
-from .ledger import received, settle
+from .ledger import received, reverse_allocations, settle
 from .models import Charge, Payment
 from .money import AmountOutput, formatted, require_amount
 from .records import CreateRecords, RecordSerializer, ensure_open, text_input
@@ -151,7 +152,22 @@ class Charges(CreateRecords):
         due = serializers.DateField().run_validation(request.data.get("due_on"))
         check_reference(request.workspace, charge.direction, charge.party, invoice, manual=True)
         revise(charge, state="invoiced", invoice=invoice, due_on=due)
-        record_event(request, charge, "invoice", invoice=invoice, due=due, amount=charge.amount)
+        when = (
+            serializers.DateField().run_validation(request.data["issue_on"])
+            if request.data.get("issue_on")
+            else None
+        )
+        entry = account.invoice(request, charge, when)
+        record_event(
+            request,
+            charge,
+            "invoice",
+            invoice=invoice,
+            due=due,
+            amount=charge.amount,
+            issue_on=entry.effective_on,
+            inferred=entry.inferred,
+        )
         return self.saved(charge)
 
     @action(detail=True, methods=["post"])
@@ -172,36 +188,10 @@ class Charges(CreateRecords):
     def reverse(self, request, pk=None):
         charge = self.get_object()
         ensure_editable(charge)
-        if (
-            product.tracked(request.workspace, "customs")
-            and charge.pass_through
-            and (notice := getattr(charge, "duty_payable", None))
-        ):
-            if notice.moves.exclude(state__in=("void", "rejected")).exists():
-                raise ValidationError("该付款已进入消费税运输，请先核对关联依据。")
-        if (
-            product.tracked(request.workspace, "liner")
-            and charge.agency_movements.filter(voided="").exists()
-        ):
-            raise ValidationError("该核销已进入船代收支，须先核实原归集凭证。")
         payment = scoped(request, Payment, request.data.get("payment"))
         if payment.charge_id != charge.pk or payment.reversed_reason:
             raise ValidationError("核销流水不属于本账单或已冲销。")
-        reason = text_input(request, "reason")
-        revise(payment, reversed_reason=reason)
-        if payment.remittance_id:
-            record_event(
-                request,
-                payment.remittance,
-                "reverse",
-                amount=payment.amount,
-                charge=charge.number,
-                reason=reason,
-            )
-        revise(charge, state="invoiced")
-        record_event(
-            request, charge, "reverse", payment=payment.pk, reason=reason, amount=payment.amount
-        )
+        reverse_allocations(request, [payment], text_input(request, "reason"), payment.remittance)
         return self.saved(charge)
 
     @action(detail=True, methods=["post"])
@@ -211,6 +201,8 @@ class Charges(CreateRecords):
         ensure_editable(charge)
         if charge.state == "void" or received(charge):
             raise ValidationError("账单已作废或有未冲销流水。")
+        if charge.state == "invoiced":
+            account.write(request, charge, "void", -charge.amount)
         revise(charge, state="void", void_reason=text_input(request, "reason"))
         record_event(request, charge, "void", reason=charge.void_reason)
         return self.saved(charge)

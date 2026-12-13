@@ -1,0 +1,83 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+"""Post each balance change once, at the business date, in original currency."""
+
+from django.db.models import F
+from django.utils import timezone
+from rest_framework.exceptions import ValidationError
+
+from .models import AccountEntry, FreightBill
+
+
+def write(
+    req,
+    charge,
+    event,
+    delta,
+    *,
+    day=None,
+    tax=0,
+    payment=None,
+    key="original",
+    reference=None,
+    inferred=False,
+):
+    date = day or timezone.localdate()
+    if charge.workspace_id != req.workspace.pk or date > timezone.localdate():
+        raise ValidationError("请核对结算公司及入账日期。")
+    return AccountEntry.objects.create(
+        workspace=req.workspace,
+        actor=req.member,
+        charge=charge,
+        payment=payment,
+        event=event,
+        delta=delta,
+        tax_delta=tax,
+        key=key,
+        effective_on=date,
+        reference=reference or charge.invoice,
+        inferred=inferred,
+    )
+
+
+def invoice(req, c, day=None, tax=0):
+    if day and c.due_on < day:
+        raise ValidationError("到期日不能早于账单日期。")
+    return write(
+        req,
+        c,
+        "invoice",
+        c.amount,
+        tax=tax,
+        day=day or min(timezone.localdate(), c.due_on),
+        inferred=not day,
+    )
+
+
+def payment(req, p, reverse=False):
+    return write(
+        req,
+        p.charge,
+        "reversal" if reverse else "payment",
+        p.amount if reverse else -p.amount,
+        payment=p,
+        day=None if reverse else p.paid_on,
+        key=str(p.pk),
+        reference=p.reference,
+    )
+
+
+def new_payments(charges, paid_on):
+    if AccountEntry.objects.filter(
+        charge_id__in=[c.pk for c in charges],
+        event="invoice",
+        inferred=False,
+        effective_on__gt=paid_on,
+    ).exists():
+        raise ValidationError("收付日不能早于账单开立日，请核对预付款或日期。")
+
+
+def changed(charges):
+    # A view of a bill is stale as soon as any of its allocations changes.
+    FreightBill.objects.filter(
+        lines__charge_id__in=[c.pk for c in charges], lines__reserved=True
+    ).update(version=F("version") + 1, updated_at=timezone.now())

@@ -6,7 +6,7 @@ from hashlib import sha256
 
 from ..access import Conflict
 from ..models import Charge
-from .models import FreightBill
+from .models import BillCredit, FreightBill
 
 
 def key(value):
@@ -21,6 +21,10 @@ def check_reference(workspace, direction, party, ref, *, own=None, manual=False)
     digest = identity(direction, party, ref)
     if FreightBill.objects.filter(workspace=workspace, identity=digest).exclude(pk=own).exists():
         raise Conflict("该往来方的账单号已登记，请从原账单办理。")
+    if BillCredit.objects.filter(
+        workspace=workspace, identity=digest, state__in=["pending", "approved"]
+    ).exists():
+        raise Conflict("此编号已用于账单更正。")
     if not manual:
         # Legacy individual entries may share a reference within one physical statement.
         possible = (

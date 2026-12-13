@@ -156,6 +156,9 @@ def price(terms, plan, income=None, clearing=None):
         pass_through=False,
     ).exclude(state="void")
     if income:
+        from ..charge_sources import payable
+
+        payable(income)
         ensure(
             same.filter(
                 pk=income.pk,

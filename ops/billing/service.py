@@ -11,6 +11,7 @@ from ..access import Conflict, next_number, record_event, revise
 from ..charge_sources import ensure_editable, manual, with_sources
 from ..models import Charge
 from ..money import require_amount
+from . import account
 from .identity import check_reference
 from .models import BillEdition, BillLine, FreightBill
 from .snapshot import header, office_of, references
@@ -210,6 +211,7 @@ def review(req, b, reason=None):
     for line in rows:
         c = line.charge
         revise(c, state="invoiced", invoice=b.reference, due_on=b.due_on, amount=line.amount)
+        account.invoice(req, c, b.issue_on, line.tax)
         record_event(
             req,
             c,

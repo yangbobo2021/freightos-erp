@@ -78,3 +78,71 @@ class BillEdition(Record):
     class Meta:
         constraints = [m.UniqueConstraint(fields=["bill", "edition"], name="unique_bill_edition")]
         ordering = ["-edition"]
+
+
+class AccountEntry(Record):
+    """Signed change in the amount due to or by this office in one currency."""
+
+    charge = m.ForeignKey(Charge, on_delete=m.PROTECT, related_name="postings")
+    payment = m.ForeignKey("ops.Payment", on_delete=m.PROTECT, related_name="postings", null=True)
+    actor = m.ForeignKey(Membership, on_delete=m.PROTECT, null=True)
+    event = m.CharField(max_length=16)
+    key = m.CharField(max_length=80)
+    effective_on = m.DateField()
+    inferred = m.BooleanField(default=False)
+    reference = m.CharField(max_length=100)
+    delta = m.DecimalField(max_digits=17, decimal_places=3)
+    tax_delta = m.DecimalField(max_digits=17, decimal_places=3, default=0)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(fields=["charge", "event", "key"], name="account_change_once"),
+            m.CheckConstraint(condition=~m.Q(delta=0), name="account_nonzero"),
+        ]
+        indexes = [m.Index(fields=["workspace", "effective_on", "charge"])]
+
+
+class BillContact(Record):
+    bill = m.ForeignKey(FreightBill, on_delete=m.PROTECT, related_name="contacts")
+    event = m.CharField(max_length=16)
+    occurred_on = m.DateField()
+    channel = m.CharField(max_length=30)
+    party = m.CharField(max_length=160)
+    reason = m.CharField(max_length=300, blank=True)
+    evidence = m.CharField(max_length=300)
+    actor = m.ForeignKey(Membership, on_delete=m.PROTECT, related_name="+")
+    owner = m.ForeignKey(Membership, on_delete=m.PROTECT, related_name="+", null=True)
+    due_on = m.DateField(null=True)
+
+    class Meta:
+        ordering = ["-pk"]
+
+
+class BillCredit(Numbered):
+    bill = m.ForeignKey(FreightBill, on_delete=m.PROTECT, related_name="credits")
+    state = m.CharField(max_length=12, default="pending")
+    kind = m.CharField(max_length=12)
+    reason = m.CharField(max_length=300)
+    reference = m.CharField(max_length=100)
+    identity = m.CharField(max_length=64)
+    evidence = m.CharField(max_length=300)
+    issued_on = m.DateField()
+    lines = m.JSONField()
+    prepared = m.ForeignKey(Membership, on_delete=m.PROTECT, related_name="+")
+    reviewed = m.ForeignKey(Membership, on_delete=m.PROTECT, related_name="+", null=True)
+    decision = m.CharField(max_length=300, blank=True)
+    reviewed_at = m.DateTimeField(null=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["workspace", "identity"],
+                condition=m.Q(state__in=["pending", "approved"]),
+                name="bill_credit_unique_ref",
+            ),
+            m.UniqueConstraint(
+                fields=["bill"], condition=m.Q(state="pending"), name="bill_single_credit_request"
+            ),
+        ]
+        ordering = ["-pk"]

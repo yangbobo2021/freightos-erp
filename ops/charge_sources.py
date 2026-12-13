@@ -5,6 +5,7 @@ from django.db.models import Prefetch
 from rest_framework.exceptions import ValidationError
 
 from .access import record_event, revise
+from .billing import account as balance
 from .billing.identity import reservation
 from .billing.models import BillLine
 from .models import Charge
@@ -138,6 +139,7 @@ def issue(
         state="invoiced",
         pass_through=pass_through,
     )
+    balance.invoice(board.req, c)
     record_event(
         board.req, c, "invoice", source=source.number, invoice=invoice, due=due, amount=amount
     )
@@ -151,5 +153,6 @@ def withdraw(board, source, c, evidence):
     ensure_editable(c)
     if c.state == "void" or received(c):
         raise ValidationError("账单已作废或仍有核销流水，请先检查冲销凭证。")
+    balance.write(board.req, c, "void", -c.amount)
     revise(c, state="void", void_reason=evidence)
     record_event(board.req, c, "void", reason=evidence, source=source.number)

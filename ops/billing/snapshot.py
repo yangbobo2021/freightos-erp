@@ -70,7 +70,12 @@ def line_data(row, code, *, actual=True):
     )
     paid = sum((Decimal(p["amount"]) for p in payments if not p["reversed_reason"]), Decimal(0))
     due = c.amount - paid if actual and c.state == "invoiced" else 0
+    current = (
+        (0 if c.state == "void" else c.amount) if actual and c.state != "estimated" else row.amount
+    )
     return dict(
+        current=formatted(current, code),
+        credit=formatted(row.amount - current, code),
         sequence=row.sequence,
         charge=row.charge_id,
         number=c.number,
@@ -97,6 +102,16 @@ def totals(rows, code):
         jobs=len({line["shipment"]["id"] for line in rows}),
         **{
             k: formatted(sum(Decimal(r[k]) for r in rows), code)
-            for k in ("amount", "tax", "net", "estimate", "variance", "paid", "balance")
+            for k in (
+                "amount",
+                "tax",
+                "net",
+                "estimate",
+                "variance",
+                "paid",
+                "balance",
+                "credit",
+                "current",
+            )
         },
     )

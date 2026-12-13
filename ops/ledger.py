@@ -6,15 +6,18 @@ from decimal import Decimal
 from django.db.models import Q, Sum
 from django.utils import timezone
 from rest_framework import serializers
+from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .access import FINANCE, Conflict, Scoped, next_number, record_event, revise
+from . import product
+from .access import FINANCE, LEADS, Conflict, Scoped, next_number, record_event, revise
+from .billing import account, allocation
 from .charge_sources import ensure_editable, payable, with_sources
 from .models import CURRENCIES, Charge, Payment, Remittance
 from .money import AmountOutput, formatted, require_amount, rounded
-from .records import Pagination, ReadRecords, RecordSerializer
+from .records import Pagination, ReadRecords, RecordSerializer, text_input
 
 ZERO = Decimal("0.00")
 BUCKETS = ("current", "late30", "late60", "late90", "older")
@@ -29,6 +32,7 @@ def settle(request, entries, paid_on, reference, total):
     """Every entry has the same bank reference, direction, party and currency."""
     if paid_on > timezone.localdate():
         raise ValidationError("收付款日期不能晚于今天。")
+    account.new_payments([c for c, _ in entries], paid_on)
     balances = {}
     for charge, amount in entries:
         ensure_editable(charge)
@@ -72,6 +76,7 @@ def settle(request, entries, paid_on, reference, total):
             actor=request.member,
             remittance=group,
         )
+        account.payment(request, payment)
         revise(charge, state="paid" if amount == balances[charge.pk] else "invoiced")
         record_event(
             request,
@@ -83,6 +88,7 @@ def settle(request, entries, paid_on, reference, total):
             reference=reference,
             remittance=group.number,
         )
+    account.changed([c for c, _ in entries])
     record_event(
         request,
         group,
@@ -95,6 +101,50 @@ def settle(request, entries, paid_on, reference, total):
     return group
 
 
+def reverse_allocations(request, payments, reason, group):
+    if not payments:
+        raise ValidationError("此流水没有有效核销。")
+    for p in payments:
+        charge = p.charge
+        ensure_editable(charge)
+        if (
+            p.reversed_reason
+            or p.workspace_id != request.workspace.pk
+            or charge.workspace_id != request.workspace.pk
+            or charge.state not in ("invoiced", "paid")
+        ):
+            raise ValidationError("账单已撤销或核销已冲回。")
+        if (
+            product.tracked(request.workspace, "customs")
+            and charge.pass_through
+            and (notice := getattr(charge, "duty_payable", None))
+        ):
+            if notice.moves.exclude(state__in=("void", "rejected")).exists():
+                raise ValidationError("该付款已进入消费税运输，请先核对关联依据。")
+        if (
+            product.tracked(request.workspace, "liner")
+            and charge.agency_movements.filter(voided="").exists()
+        ):
+            raise ValidationError("该核销已进入船代收支，须先核实原归集凭证。")
+    for p in payments:
+        charge = p.charge
+        revise(p, reversed_reason=reason)
+        account.payment(request, p, reverse=True)
+        revise(charge, state="invoiced")
+        record_event(request, charge, "reverse", payment=p.pk, reason=reason, amount=p.amount)
+    if group:
+        revise(group)
+        record_event(
+            request,
+            group,
+            "reverse",
+            amount=sum(p.amount for p in payments),
+            charges=[p.charge.number for p in payments],
+            reason=reason,
+        )
+    account.changed([p.charge for p in payments])
+
+
 class Allocation(serializers.Serializer):
     charge = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
     version = serializers.IntegerField(min_value=1)
@@ -102,6 +152,7 @@ class Allocation(serializers.Serializer):
 
 
 class AllocationRequest(serializers.Serializer):
+    bills = allocation.Selection(many=True, allow_empty=False, max_length=100, required=False)
     paid_on = serializers.DateField()
     reference = serializers.CharField(max_length=100)
     amount = serializers.DecimalField(19, 3, min_value=Decimal("0.001"))
@@ -139,14 +190,30 @@ class Remittances(ReadRecords):
     )
     serializer_class = RemittanceSerializer
     write_roles = FINANCE
+    action_roles = {"reverse": LEADS}
     search_fields = ("number", "party", "reference")
     filters = {"direction": "direction", "currency": "currency", "party": "party"}
     order = ("-paid_on", "-id")
+
+    @action(detail=True, methods=["post"])
+    def reverse(self, request, pk=None):
+        group = self.get_object()
+        selected = [p for p in group.allocations.all() if not p.reversed_reason]
+        reverse_allocations(request, selected, text_input(request, "reason"), group)
+        return self.saved(group)
+
+    @action(detail=False, methods=["post"])
+    def suggest(self, request):
+        form = allocation.Preview(data=request.data)
+        form.is_valid(raise_exception=True)
+        return Response(allocation.plan(request, **form.validated_data))
 
     def create(self, request):
         form = AllocationRequest(data=request.data)
         form.is_valid(raise_exception=True)
         data = form.validated_data
+        if "bills" in data:
+            allocation.check(request, data)
         items = data["items"]
         ids = {row["charge"] for row in items}
         if len(ids) != len(items):

@@ -126,3 +126,4 @@ meta.md       规约的规约
 | [yardgate.md](packages/yardgate.md) | 现场队列与过磅 |
 | [scope.md](packages/scope.md) | 货代基本能力边界 |
 | [billing.md](packages/billing.md) | 货代账单 |
+| [settlement.md](packages/settlement.md) | 收付与账单更正 |

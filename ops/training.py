@@ -11,6 +11,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .access import record_event
+from .billing import account
 from .extraction import MAIL_KEYS, extract
 from .files import read_file
 from .models import (
@@ -287,6 +288,8 @@ def populate(space, user):
                 ),
                 age,
             )
+            if billed:
+                account.invoice(request, charge, min(day(-age), charge.due_on))
             if settled:
                 link = Remittance.objects.create(
                     workspace=space,
@@ -299,7 +302,7 @@ def populate(space, user):
                     reference=f"TR-{side}-{i}",
                     actor=member,
                 )
-                Payment.objects.create(
+                payment = Payment.objects.create(
                     workspace=space,
                     remittance=link,
                     charge=charge,
@@ -308,6 +311,7 @@ def populate(space, user):
                     reference=f"TR-{side}-{i}",
                     paid_on=day(-1),
                 )
+                account.payment(request, payment)
         if i in (0, 1, 2, 3, 5, 7):
             for kind in ["packing", "hbl"]:
                 n = units - 72 if i == 2 and kind == "hbl" else units
