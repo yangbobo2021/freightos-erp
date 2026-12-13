@@ -516,6 +516,7 @@ F103,ops/tests/test_credit_control.py::SeaCredit.test_one_held_customer_stops_jo
 F103,ops/tests/test_ledger.py::LedgerTests.test_due_bands_are_disjoint_and_use_the_open_amount
 F103,ops/tests/test_profit.py::Earnings.test_closing_aging_matches_period_statement_after_late_reversal_and_void
 F103,ops/tests/test_statements.py::PeriodTests.test_all_age_cutoffs_per_currency_even_when_paginated
+F103,"web/tests/billplans.spec.ts::Review the full AR account, record the actual promise, then track partial receipts from a phone"
 F103,web/tests/collections.spec.ts::follow a promise from a reminder draft through partial receipts and a reversal
 F103,web/tests/credit.spec.ts::release one booking without exposing a customer's limit to operations
 F104,ops/tests/test_billplans.py::BillDecisions.test_supplier_variance_partial_payment_and_pending_approval_are_separate
@@ -526,6 +527,7 @@ F104,ops/tests/test_funds.py::Payments.test_dispute_invalidates_prior_review_can
 F104,ops/tests/test_ledger.py::LedgerTests.test_batch_requires_same_scope_and_total
 F104,ops/tests/test_payables.py::SupplierBills.test_parse_match_cost_variance_and_record_after_independent_review
 F104,ops/tests/test_payables.py::SupplierBills.test_tabular_multirow_conflicts_duplicates_and_merged_allocation
+F104,"web/tests/billplans.spec.ts::Review a payable from the daily queue, request approval and revisit the booked payment"
 F104,web/tests/funds.spec.ts::request a supplier payment from a reviewed bill with mandatory approval
 F104,"web/tests/payables.spec.ts::read CSV charges, explain an AP variance and review the bill with its source"
 F106,ops/tests/test_dwell.py::DwellTests.test_us_import_invoice_review_and_filing_window
@@ -948,6 +950,8 @@ G018,ops/tests/test_creditnotes.py::Credits.test_two_originals_commit_once_and_c
 G018,ops/tests/test_payables.py::SupplierBills.test_missing_ambiguous_out_of_scope_and_learned_accounts
 G018,ops/tests/test_payables.py::SupplierBills.test_parse_match_cost_variance_and_record_after_independent_review
 G018,ops/tests/test_remitnotice.py::PaymentNotices.test_unverified_payer_advice_blocks_old_collection_and_does_not_replace_bank_proof
+G018,"web/tests/billplans.spec.ts::Review a payable from the daily queue, request approval and revisit the booked payment"
+G018,"web/tests/billplans.spec.ts::Review the full AR account, record the actual promise, then track partial receipts from a phone"
 G018,"web/tests/cashflow.spec.ts::reconcile a daily cash bar with underlying invoices, overdue obligations and export"
 G018,web/tests/collections.spec.ts::follow a promise from a reminder draft through partial receipts and a reversal
 G018,web/tests/creditnotes.spec.ts::match one supplier note to two AP bills and approve the full set independently
@@ -1067,6 +1071,7 @@ N007,ops/tests/test_referrals.py::Referrals.test_recheck_stale_rate_blocks_deleg
 N007,ops/tests/test_road_batch.py::BatchTests.test_preview_recheck_write_and_whole_batch_cancellation
 N007,ops/tests/test_teamwork.py::TeamTests.test_review_excludes_author_even_for_manager
 N007,web/tests/agenda.spec.ts::route a review to a second finance user and remove it when posted
+N007,"web/tests/billplans.spec.ts::Review a payable from the daily queue, request approval and revisit the booked payment"
 N007,"web/tests/referrals.spec.ts::Hand an unpriced air enquiry from operations to pricing, return and retry, then confirm a private draft"
 N008,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 N008,ops/tests/test_billplans.py::BillDecisions.test_supplier_reservations_dispute_advance_and_roles_block_repeated_payment
@@ -1097,6 +1102,7 @@ N009,ops/tests/test_referrals.py::Referrals.test_operations_handoff_preserves_fa
 N009,ops/tests/test_schedule.py::ScheduleTests.test_preview_effect_confirm_replay_and_replacement
 N009,"web/tests/00-export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
 N009,web/tests/00-export.spec.ts::turn a plain language request into an accountable follow-up and preserve feedback
+N009,"web/tests/billplans.spec.ts::Review the full AR account, record the actual promise, then track partial receipts from a phone"
 N009,"web/tests/impact.spec.ts::Inspect a revised sailing, trace the customer notice and retain the original estimates"
 N009,"web/tests/referrals.spec.ts::Hand an unpriced air enquiry from operations to pricing, return and retry, then confirm a private draft"
 N010,ops/tests/test_decisions.py::DecisionsTests.test_preferences_learn_only_from_explicit_useful_feedback

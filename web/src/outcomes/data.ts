@@ -49,6 +49,7 @@ type Balance = Fields & {
   pass_through: boolean
 }
 export type Outcome = {
+  bill?: import("./bills/data").Settlement
   selected: string
   decision: string
   feedback: string

@@ -17,7 +17,7 @@ import {
   Search,
 } from "lucide-react"
 import { useApp, useLang, useQuery, useDebounced, queryString } from "./api"
-import { desk, leads, staff, timestamp } from "./labels"
+import { desk, finance, leads, staff, timestamp } from "./labels"
 import { Heading, Load, Empty, Pager, Spinner, Flag } from "./ui"
 import { Card } from "./panels"
 import type { Page } from "./types"
@@ -70,12 +70,16 @@ export function Prepare({ input }: { input: Prompt }) {
   const { workspace } = useApp(),
     { t } = useLang()
   const { propose, busy, error } = usePropose()
-  if (!(input.shipment ? staff : desk).includes(workspace.role)) return null
+  if (!(input.bill ? finance : input.shipment ? staff : desk).includes(workspace.role)) return null
   return (
     <>
       <button className="btn ai" disabled={busy} onClick={() => propose(input)}>
         {busy ? <Spinner /> : <Sparkles size={15} />}
-        {input.shipment ? t("规划跟进", "Plan follow-up") : t("生成方案", "Plan options")}
+        {input.bill
+          ? t("研判账单", "Review balances")
+          : input.shipment
+            ? t("规划跟进", "Plan follow-up")
+            : t("生成方案", "Plan options")}
       </button>
       {error && <Flag danger>{error}</Flag>}
     </>

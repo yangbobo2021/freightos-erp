@@ -42,6 +42,14 @@ type Impact = {
   impacts: { purpose: string; to: string; records: { to: string; ref: string }[]; total: number }[]
 }
 const kinds: Vocabulary = {
+  billstate: ["账单及余额", "Bill and balance"],
+  line: ["未核销", "Open charge"],
+  order: ["付款申请", "Payment request"],
+  advance: ["预款余额", "Advance balance"],
+  reported: ["待核客户报付", "Payment advice"],
+  statement: ["对账单", "Statement"],
+  account: ["整户未结 / 可催", "Open / collectible"],
+  promise: ["兑现 / 承诺", "Paid / promised"],
   job: ["单票节点", "Shipment"],
   deadline: ["要求到达", "Required arrival"],
   target: ["到达与承诺", "Arrival vs commitment"],

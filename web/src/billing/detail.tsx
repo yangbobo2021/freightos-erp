@@ -14,6 +14,9 @@ import { Tag } from "./tag"
 import { FinancialDelivery } from "./portal"
 import { OriginalBill, type InvoiceCopy } from "../client/invoicecopy"
 import { Paper } from "./paper"
+import { Prepare } from "../studio"
+import type { Page } from "../types"
+import type { BriefRow } from "../decisions"
 
 function labels(t: T) {
   return {
@@ -253,6 +256,8 @@ export function BillDetails({ bill: live }: { bill: Bill }) {
   const history = useQuery<Bill>(earlier ? "bills/" + live.id + "/edition?number=" + edition : null)
   const b = earlier ? history.data : live
   const editor = finance.includes(workspace.role) && !earlier
+  const pending = useQuery<Page<BriefRow>>(editor ? "briefs?state=review&bill=" + live.id : null)
+  const proposal = pending.data?.results[0]
   const self = live.preparer === user.username
   const draft = ["draft", "returned"].includes(live.state)
   const review = live.state === "review"
@@ -320,6 +325,15 @@ export function BillDetails({ bill: live }: { bill: Bill }) {
           }
           actions={
             <>
+              {editor &&
+                live.approved_at &&
+                (proposal ? (
+                  <Link className="btn ai" to={"/studio/" + proposal.id}>
+                    {t("查看账单方案", "View bill plan")}
+                  </Link>
+                ) : (
+                  !pending.loading && <Prepare input={{ bill: live.id }} />
+                ))}
               {b && (
                 <button type="button" className="btn" onClick={() => window.print()}>
                   <Printer size={16} />

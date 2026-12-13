@@ -94,7 +94,7 @@ export type Decision = {
   managed?: boolean
   review: boolean
   refs: string[]
-  proposal?: { shipment?: number; source?: number }
+  proposal?: { shipment?: number; source?: number; bill?: number }
   task?: { path: string; id: number; number: string; title: string; due: string }
   plan?: { path: string; id: number; number: string }
 }

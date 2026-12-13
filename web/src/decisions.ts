@@ -42,7 +42,7 @@ export type Offer = {
 }
 export type Choice = {
   key: string
-  type: "quote" | "followup" | "collect"
+  type: "quote" | "followup" | "collect" | "finance"
   reference?: string
   recommended: boolean
   title?: [string, string]
@@ -54,6 +54,7 @@ export type Choice = {
   task?: number
 }
 export type Prompt = {
+  bill?: number
   text?: string
   customer?: number | null
   shipment?: number
@@ -124,7 +125,10 @@ export type Proposal = {
   next?: string
 }
 export interface BriefRow extends Row {
-  kind: "quote" | "job"
+  kind: "quote" | "job" | "bill"
+  bill: number | null
+  payout: number | null
+  collection: number | null
   state: string
   author: string
   reviewer: string

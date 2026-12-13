@@ -27,6 +27,7 @@ import { CustomerField, ReviewFields } from "./editor"
 import { fields, money, sales, staff, states, timestamp, type T } from "./labels"
 import { nameOf, describe, fieldLabel, modeLabel, bases } from "./movement"
 import { OutcomeCard } from "./outcomes"
+import { BillDecision } from "./outcomes/bills"
 import { ChangeCheck, useImpact } from "./outcomes/impact"
 import { Handover } from "./outcomes/referrals"
 import { BriefBadge } from "./studio"
@@ -821,7 +822,7 @@ function Decision({ row }: { row: Brief }) {
   const choice = data.actions.find((r) => r.key === selected)
   const can = staff.includes(workspace.role),
     edit = row.state === "review" && can && row.assignment.can_act
-  const check = useImpact(row, can)
+  const check = useImpact(row, can && row.kind !== "bill")
   const live = check.data?.status === "current" && check.data.version === row.version && !check.loading
   const hasOutput = !!row.quote || !!row.task
   return (
@@ -841,7 +842,7 @@ function Decision({ row }: { row: Brief }) {
                 <X size={15} />
                 {t("不采纳", "Decline")}
               </button>
-              {row.assignment.can_revise && (
+              {row.kind !== "bill" && row.assignment.can_revise && (
                 <button className="btn" onClick={() => show("replan")}>
                   <RotateCw size={15} />
                   {t("修订并重算", "Revise plan")}
@@ -851,136 +852,143 @@ function Decision({ row }: { row: Brief }) {
           )
         }
       />
-      <div className="workbench brief-inspect">
-        <div className="stack">
-          <section className="plan-result">
-            <div className="plan-mark">
-              <Sparkles size={17} />
-              {row.kind === "job" ? t("运输跟进", "Follow-up") : t("委托研判", "Freight enquiry")}
-            </div>
-            <div className="plan-goal">
-              <h2>
-                {data.facts.origin || "—"} <ArrowRight size={19} /> {data.facts.destination || "—"}
-              </h2>
-              <span>
-                {modeLabel(t, { mode: data.facts.mode || "—", direction: data.facts.direction || "—" })}
-              </span>
-            </div>
-            <p>
-              {[
-                data.facts.goods,
-                data.facts.quantity && data.facts.equipment
-                  ? data.facts.quantity + " × " + data.facts.equipment
-                  : "",
-                data.facts.weight ? Number(data.facts.weight) + " kg" : "",
-                data.facts.volume ? Number(data.facts.volume) + " m³" : "",
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-          </section>
-          <ChangeCheck row={row} check={check} />
-          <Handover row={row} />
-          {hasOutput && (
-            <Card
-              title={
-                <>
-                  <CircleCheck size={18} />
-                  {t("执行结果", "Result")}
-                </>
-              }
-            >
-              <div className="stack">
-                <div className="actions">
-                  {row.enquiry && (
-                    <Link className="btn" to={"/inbox/" + row.enquiry}>
-                      {t("查看委托", "Enquiry")}
-                    </Link>
+      {row.kind === "bill" ? (
+        <BillDecision row={row} review={show} />
+      ) : (
+        <div className="workbench brief-inspect">
+          <div className="stack">
+            <section className="plan-result">
+              <div className="plan-mark">
+                <Sparkles size={17} />
+                {row.kind === "job" ? t("运输跟进", "Follow-up") : t("委托研判", "Freight enquiry")}
+              </div>
+              <div className="plan-goal">
+                <h2>
+                  {data.facts.origin || "—"} <ArrowRight size={19} /> {data.facts.destination || "—"}
+                </h2>
+                <span>
+                  {modeLabel(t, {
+                    mode: data.facts.mode || "—",
+                    direction: data.facts.direction || "—",
+                  })}
+                </span>
+              </div>
+              <p>
+                {[
+                  data.facts.goods,
+                  data.facts.quantity && data.facts.equipment
+                    ? data.facts.quantity + " × " + data.facts.equipment
+                    : "",
+                  data.facts.weight ? Number(data.facts.weight) + " kg" : "",
+                  data.facts.volume ? Number(data.facts.volume) + " m³" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            </section>
+            <ChangeCheck row={row} check={check} />
+            <Handover row={row} />
+            {hasOutput && (
+              <Card
+                title={
+                  <>
+                    <CircleCheck size={18} />
+                    {t("执行结果", "Result")}
+                  </>
+                }
+              >
+                <div className="stack">
+                  <div className="actions">
+                    {row.enquiry && (
+                      <Link className="btn" to={"/inbox/" + row.enquiry}>
+                        {t("查看委托", "Enquiry")}
+                      </Link>
+                    )}
+                    {row.quote && (
+                      <Link className="btn primary" to={"/quotes/" + row.quote}>
+                        {row.quote_number} · {t(...states[row.quote_state])}
+                        <ArrowRight size={15} />
+                      </Link>
+                    )}
+                    {row.task && (
+                      <Link className="btn primary" to={"/tasks/" + row.task}>
+                        {row.task_number} ·{" "}
+                        {row.state === "withdrawn"
+                          ? t("已撤回", "Withdrawn")
+                          : row.task_complete
+                            ? t("已完成", "Done")
+                            : t("跟进中", "Open")}
+                        <ArrowRight size={15} />
+                      </Link>
+                    )}
+                  </div>
+                  {row.state === "done" && !row.outcome && can && (
+                    <div className="actions">
+                      <button className="btn" onClick={() => show("useful")}>
+                        <ThumbsUp size={15} />
+                        {t("建议有效", "Useful")}
+                      </button>
+                      <button className="btn" onClick={() => show("change")}>
+                        {t("需要改进", "Needs work")}
+                      </button>
+                      {!row.replacement_id &&
+                        !row.assessed &&
+                        (row.quote_state === "draft" || (row.task && !row.task_complete)) && (
+                          <button className="plain negative" onClick={() => show("withdraw")}>
+                            <Undo2 size={14} />
+                            {t("撤回行动", "Withdraw")}
+                          </button>
+                        )}
+                    </div>
                   )}
-                  {row.quote && (
-                    <Link className="btn primary" to={"/quotes/" + row.quote}>
-                      {row.quote_number} · {t(...states[row.quote_state])}
-                      <ArrowRight size={15} />
-                    </Link>
-                  )}
-                  {row.task && (
-                    <Link className="btn primary" to={"/tasks/" + row.task}>
-                      {row.task_number} ·{" "}
-                      {row.state === "withdrawn"
-                        ? t("已撤回", "Withdrawn")
-                        : row.task_complete
-                          ? t("已完成", "Done")
-                          : t("跟进中", "Open")}
-                      <ArrowRight size={15} />
-                    </Link>
+                  {row.state === "done" &&
+                    row.quote &&
+                    row.inputs.strategy &&
+                    sales.includes(workspace.role) && (
+                      <button className="plain link" onClick={() => show("reuse")}>
+                        {row.reuse_preference
+                          ? t("停止引用此案例", "Exclude example")
+                          : t("恢复引用此案例", "Allow example")}
+                      </button>
+                    )}
+                  {row.outcome && (
+                    <p className="hint">
+                      {row.outcome === "useful"
+                        ? t("已标为有效", "Marked useful")
+                        : t("已记录改进意见", "Feedback noted")}
+                    </p>
                   )}
                 </div>
-                {row.state === "done" && !row.outcome && can && (
-                  <div className="actions">
-                    <button className="btn" onClick={() => show("useful")}>
-                      <ThumbsUp size={15} />
-                      {t("建议有效", "Useful")}
-                    </button>
-                    <button className="btn" onClick={() => show("change")}>
-                      {t("需要改进", "Needs work")}
-                    </button>
-                    {!row.replacement_id &&
-                      !row.assessed &&
-                      (row.quote_state === "draft" || (row.task && !row.task_complete)) && (
-                        <button className="plain negative" onClick={() => show("withdraw")}>
-                          <Undo2 size={14} />
-                          {t("撤回行动", "Withdraw")}
-                        </button>
-                      )}
-                  </div>
-                )}
-                {row.state === "done" &&
-                  row.quote &&
-                  row.inputs.strategy &&
-                  sales.includes(workspace.role) && (
-                    <button className="plain link" onClick={() => show("reuse")}>
-                      {row.reuse_preference
-                        ? t("停止引用此案例", "Exclude example")
-                        : t("恢复引用此案例", "Allow example")}
-                    </button>
-                  )}
-                {row.outcome && (
-                  <p className="hint">
-                    {row.outcome === "useful"
-                      ? t("已标为有效", "Marked useful")
-                      : t("已记录改进意见", "Feedback noted")}
-                  </p>
-                )}
-              </div>
-            </Card>
-          )}
-          {hasOutput && <OutcomeCard id={row.id} />}
-          {row.kind === "quote" ? (
-            <Offers row={row} selected={selected} choose={choose} edit={edit} />
-          ) : (
-            <JobActions row={row} selected={selected} choose={choose} edit={edit} />
-          )}
-          {edit && live && choice && !choice.task && (
-            <div className="plan-execute">
-              <div>
-                <b>
+              </Card>
+            )}
+            {hasOutput && <OutcomeCard id={row.id} />}
+            {row.kind === "quote" ? (
+              <Offers row={row} selected={selected} choose={choose} edit={edit} />
+            ) : (
+              <JobActions row={row} selected={selected} choose={choose} edit={edit} />
+            )}
+            {edit && live && choice && !choice.task && (
+              <div className="plan-execute">
+                <div>
+                  <b>
+                    {choice.type === "quote"
+                      ? t("核实委托 → 报价草稿", "Verify → Draft quote")
+                      : t("创建内部跟进", "Create internal task")}
+                  </b>
+                  <small>{t("待你确认 · 不自动外发", "Review required · No automatic sending")}</small>
+                </div>
+                <button className="btn primary" onClick={() => show("execute")}>
                   {choice.type === "quote"
-                    ? t("核实委托 → 报价草稿", "Verify → Draft quote")
-                    : t("创建内部跟进", "Create internal task")}
-                </b>
-                <small>{t("待你确认 · 不自动外发", "Review required · No automatic sending")}</small>
+                    ? t("生成待审报价", "Prepare quote")
+                    : t("建立跟进任务", "Create follow-up")}
+                  <ArrowRight size={16} />
+                </button>
               </div>
-              <button className="btn primary" onClick={() => show("execute")}>
-                {choice.type === "quote"
-                  ? t("生成待审报价", "Prepare quote")
-                  : t("建立跟进任务", "Create follow-up")}
-                <ArrowRight size={16} />
-              </button>
-            </div>
-          )}
+            )}
+          </div>
+          <ProposalEvidence row={row} />
         </div>
-        <ProposalEvidence row={row} />
-      </div>
+      )}
       {review && <ReviewModal op={review} row={row} choice={choice} close={() => show(undefined)} />}
     </>
   )
