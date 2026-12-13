@@ -27,6 +27,7 @@ def dates(day):
     before = quarter - one
     return {
         "mtd": (first, day),
+        "lastyear": (first.replace(year=day.year - 1, month=1), first.replace(month=1) - one),
         "last": (last.replace(day=1), last),
         "qtd": (quarter, day),
         "quarter": (before.replace(day=1, month=before.month - 2), before),
@@ -38,16 +39,23 @@ def dates(day):
     }
 
 
-class Wording(BillCase):
+class Expectations:
     def setUp(self):
         super().setUp()
         self.owner_id = Membership.objects.get(user=self.owner, workspace=self.workspace).pk
-        self.charge()
 
-    def inspect(self, case):
+    def inspect(self, case, previous=None):
         text = case["text"]
         language = "zh" if any("\u3400" <= c <= "\u9fff" for c in text) else "en"
-        response = self.client.post("/api/assist/", dict(question=text, lang=language))
+        payload = dict(question=text, lang=language)
+        if previous and previous.get("context"):
+            payload["context"] = previous["context"]
+        if previous and (
+            job := previous.get("shipment") or (previous.get("plan") or {}).get("shipment")
+        ):
+            payload["shipment"] = job
+        self.latest = previous
+        response = self.client.post("/api/assist/", payload)
         expected = case["target"]
         if response.status_code != 200:
             if expected == "clarify" and response.status_code == 400:
@@ -55,6 +63,7 @@ class Wording(BillCase):
             return "status-" + str(response.status_code)
         data = response.json()
         proof = data.get("proof", {})
+        self.latest = proof
         report = proof.get("report")
         if expected == "clarify":
             if (
@@ -65,6 +74,8 @@ class Wording(BillCase):
             ):
                 return
             return "unexpected-answer"
+        if expected in ("account", "cost", "bill", "tracking"):
+            return self.reference(expected, data, proof)
         if not report:
             return "other-response"
         actual = report["scope"]
@@ -73,6 +84,9 @@ class Wording(BillCase):
         if dict(parse_qsl(urlsplit(proof["to"]).query, keep_blank_values=True)) != actual:
             return "different-link"
         expected_scope = case.get("scope", {}).copy()
+        for name, key in (("val", "value"), ("expanded", "expanded"), ("comparison", "comparison")):
+            if name in expected_scope and report.get(key) != expected_scope.pop(name):
+                return "different-" + key
         if period := expected_scope.pop("period", ""):
             first, last = dates(timezone.localdate())[period]
             expected_scope.update(from_on=str(first), through=str(last))
@@ -89,6 +103,12 @@ class Wording(BillCase):
             output["digest"],
         ):
             return "different-report"
+
+
+class Wording(Expectations, BillCase):
+    def setUp(self):
+        super().setUp()
+        self.charge()
 
     def group(self, name):
         group = [case for case in CASES if case["id"].startswith(name + "-")]
