@@ -8,6 +8,7 @@ import { Heading, Load, DetailList, Modal, Flag, Status, FormFooter, useSubmit }
 import { Card } from "../panels"
 import { names, Terms } from "./scope"
 import { statuses, reasons, type Packet, type Payload } from "./transfer"
+import { AirBatches } from "./prealert"
 import { Receive, Result } from "./receive"
 import { Compose } from "./compose"
 
@@ -109,6 +110,15 @@ export function Contents({ data: d, local }: { data: Payload; local?: (number | 
               [t("计划起讫", "ETD / ETA"), m.etd + " → " + m.eta],
             ]}
           />
+        )}
+        {m?.air && <AirBatches data={m.air} />}
+        {m && lane.mode === "air" && !m.air && (
+          <Flag>
+            {t(
+              "未附完整的已确认分批计划，本次仅共享主单资料。",
+              "No complete confirmed flight plan. Master information only.",
+            )}
+          </Flag>
         )}
         <div className="xl-houses">
           {d.houses.map((j, i) => (

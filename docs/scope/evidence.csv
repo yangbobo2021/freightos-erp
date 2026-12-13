@@ -946,12 +946,14 @@ K002,ops/tests/test_product.py::ProfileTests.test_profiles_are_independent_and_c
 K004,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_booking_lifecycle
 K004,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 K004,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
+K006,ops/tests/test_airtransfer.py::AirTransferTests.test_split_confirmed_bookings_create_tracking_only_and_reuse_local_service
 K006,ops/tests/test_arrivals.py::ArrivalTests.test_accepted_correction_compares_instead_of_replacing_existing_facts
 K006,ops/tests/test_arrivals.py::ArrivalTests.test_all_transport_modes_support_local_receipt_without_advancing_operations
 K006,ops/tests/test_connections.py::LinkTests.test_expiry_revalidation_and_revocation_leave_bilateral_records
 K006,ops/tests/test_connections.py::LinkTests.test_only_issuer_can_approve_reduced_scope_without_local_metadata
 K006,ops/tests/test_transfers.py::PacketTests.test_return_correction_supersession_recall_and_concurrent_review
 K006,ops/tests/test_transfers.py::PacketTests.test_whole_consol_exact_scope_independent_publication_and_privacy
+K006,web/tests/airtransfer.spec.ts::Partner air pre-alert binds the external AWB and two confirmed allocations to one local house
 K006,web/tests/arrivals.spec.ts::Receiver verifies matching local draft and creates the other job without revealing either
 K006,web/tests/connections.spec.ts::Two offices agree on a reduced scope before either can transfer freight
 K006,web/tests/transfers.spec.ts::Two-house packet stays private until review and retains the receiver's return

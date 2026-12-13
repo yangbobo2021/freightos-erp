@@ -14,6 +14,15 @@ class TransferCase(PartnerCase):
         self.client_org = self.create(
             "customers", dict(name="Private buyer", notes="Internal price 200")
         )
+        kind, source = self.transfer_source()
+        self.spec = {
+            "link": self.link["id"],
+            "kind": kind,
+            "source": source,
+            "fields": ["master", "parties", "references", "progress"],
+        }
+
+    def transfer_source(self):
         self.lane = {
             "mode": "ocean",
             "direction": "export",
@@ -34,12 +43,7 @@ class TransferCase(PartnerCase):
             ),
         )
         self.job = self.source_job("HO-101")
-        self.spec = {
-            "link": self.link["id"],
-            "kind": "shipment",
-            "source": self.job["id"],
-            "fields": ["master", "parties", "references", "progress"],
-        }
+        return "shipment", self.job["id"]
 
     def source_job(self, hbl="HO-102", **kw):
         data = dict(

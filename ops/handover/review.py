@@ -35,7 +35,7 @@ class Selection(serializers.Serializer):
 class Mapping(serializers.Serializer):
     direction = serializers.ChoiceField(choices=Direction)
     rows = Selection(many=True, allow_empty=False, max_length=MAX_HOUSES)
-    method = serializers.ChoiceField(choices=["jobs"], default="jobs")
+    method = serializers.ChoiceField(choices=["jobs", "air"], default="jobs")
 
 
 @dataclass

@@ -1,0 +1,111 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+from unittest.mock import patch
+
+from rest_framework.exceptions import ValidationError
+
+from ops.air.models import AirBooking, AirFile, Flight, Hop, Waybill
+from ops.air.planner import capacity
+from ops.models import Shipment
+
+from .air import AirCase
+from .packets import ArrivalCase
+
+
+class AirTransferTests(ArrivalCase, AirCase):
+    def transfer_source(self):
+        self.setup_file()
+        self.half = dict(
+            house=self.extra(self.file)["houses"][0]["id"], pieces=6, weight="60", volume="0.6"
+        )
+        return "consol", self.master_row["id"]
+
+    def order(self, flights, ref, part=None):
+        return self.book(
+            flights,
+            ref,
+            allocations=[part] if part else self.allocations,
+            recorded=True,
+            confirmation="private carrier reply",
+        )
+
+    def test_split_confirmed_bookings_create_tracking_only_and_reuse_local_service(self):
+        self.order(
+            [
+                self.flight("PN101", end="NRT", at=5, eta=9),
+                self.flight("PN102", start="NRT", at=12, eta=25),
+            ],
+            "Partial first",
+            self.half,
+        )
+        partial = self.draft()
+        self.assertNotIn("air", partial["data"]["master"])
+        self.act_on(partial, "discard")
+        self.order([self.flight("PN103", at=28, eta=48)], "Second", self.half)
+        x = self.publish(self.draft())
+        air = x["data"]["master"]["air"]
+        self.assertEqual([len(item["flights"]) for item in air["batches"]], [2, 1])
+        self.assertEqual(air["batches"][0]["loads"][0]["pieces"], 6)
+        for private in [
+            "private carrier",
+            "Partial first",
+            "Mirasol Air",
+            "Carrier release",
+            "PVG Office",
+        ]:
+            self.assertNotIn(private, str(x))
+        known = self.flight("PN103", at=28, eta=48)
+        p = self.read(x, method="air")
+        self.assertEqual(p["transport"]["existing"], 1)
+        self.receive(x, p, status=400, method="air")
+        result = self.receive(x, p, method="air", checked=True)
+        local = AirFile.objects.get(workspace=self.remote)
+        self.assertEqual(local.pk, result["arrival"]["created"]["id"])
+        self.assertTrue(local.waybill.external)
+        self.assertEqual(local.bookings.count(), 2)
+        self.assertEqual(local.origin_agent, "Origin agency")
+        self.assertEqual(Flight.objects.filter(workspace=self.remote, inventory=False).count(), 2)
+        self.assertEqual(capacity(Flight.objects.get(pk=known["id"])).pieces, 24)
+        self.assertEqual(
+            Hop.objects.filter(
+                workspace=self.remote, state="planned", partner=True, depart=None, accepted=None
+            ).count(),
+            3,
+        )
+        self.assertEqual(Shipment.objects.get(workspace=self.remote).stage, "draft")
+        self.assertEqual([load.pieces for load in local.houses.get().loads.all()], [6, 6])
+        self.assertFalse(
+            AirBooking.objects.filter(
+                workspace=self.remote, confirmation__contains="private"
+            ).exists()
+        )
+
+    def test_preview_rechecks_local_flight_and_rolls_back_an_incomplete_application(self):
+        self.order([self.flight("PN201")], "One")
+        x = self.publish(self.draft())
+        p = self.read(x, method="air")
+        self.flight("PN201")
+        self.receive(x, p, status=409, method="air", checked=True)
+        p = self.read(x, method="air")
+        with patch("ops.air.planner.build", side_effect=ValidationError("Policy blocked")):
+            self.receive(x, p, status=400, method="air", checked=True)
+        self.assertFalse(AirFile.objects.filter(workspace=self.remote).exists())
+        self.assertFalse(Shipment.objects.filter(workspace=self.remote).exists())
+        self.assertFalse(Waybill.objects.filter(workspace=self.remote).exists())
+        self.master(mbl=self.master_row["mbl"])
+        self.read(x, method="air", status=400)
+        self.receive(x, self.read(x))
+
+    def test_no_air_prealert_from_unconfirmed_or_changed_source(self):
+        order = self.book([self.flight()])
+        draft = self.draft()
+        self.assertNotIn("air", draft["data"]["master"])
+        self.act(order, "accept", dict(evidence="Confirmed by carrier"))
+        self.use(self.reviewer, self.workspace)
+        self.act_on(draft, "publish", 409)
+        self.act_on(draft, "discard")
+        self.use(self.owner, self.workspace)
+        draft = self.draft()
+        self.assertIn("air", draft["data"]["master"])
+        AirBooking.objects.filter(workspace=self.workspace).update(review=True)
+        self.use(self.reviewer, self.workspace)
+        self.act_on(draft, "publish", 409)

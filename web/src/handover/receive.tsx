@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { useState } from "react"
 import { useApp, useLang, useQuery } from "../api"
+import { AirBatches, ServiceReview } from "./prealert"
 import { CustomerField, ShipmentField } from "../editor"
 import { directions, type Vocabulary } from "../movement"
 import { fields, stages } from "../labels"
@@ -30,6 +31,7 @@ export function Result({ plan }: { plan: Decision }) {
       <b>
         {t("本地方向", "Local flow")} · {t(...directions[plan.direction])}
       </b>
+      {plan.transport && <ServiceReview plan={plan} />}
       <div className="xl-houses">
         {plan.rows.map((r) => (
           <article key={r.position} className="xl-house">
@@ -176,6 +178,8 @@ export function Receive({ x, close }: Props) {
 function Wizard({ x, close, hints }: Props & { hints: Hint[] }) {
   const { t } = useLang()
   const { api, refresh, notice } = useApp()
+  const available = x.data.master?.air ? "air" : ""
+  const [method, choose] = useState("jobs")
   const [direction, pick] = useState(x.data.lane.direction === "domestic" ? "domestic" : "import")
   const [fallback, select] = useState<number | null>(null)
   const [rows, update] = useState<Mapping[]>(() =>
@@ -210,6 +214,7 @@ function Wizard({ x, close, hints }: Props & { hints: Hint[] }) {
     const data = {
       rows: mapped,
       direction,
+      method,
       evidence: form.get("evidence"),
       snapshot: plan?.snapshot,
       checked: form.has("checked"),
@@ -247,7 +252,12 @@ function Wizard({ x, close, hints }: Props & { hints: Hint[] }) {
               {plan.confirmation && (
                 <label className="xl-check">
                   <input type="checkbox" name="checked" required />
-                  {t("已逐项核对差异和疑似重复项", "I checked discrepancies and possible duplicates")}
+                  {plan.transport
+                    ? t(
+                        "已核实代理实订、当地资料和差异，按预报建档",
+                        "I verified the partner booking and all local discrepancies",
+                      )
+                    : t("已逐项核对差异和疑似重复项", "I checked discrepancies and possible duplicates")}
                 </label>
               )}
               <label>
@@ -257,21 +267,59 @@ function Wizard({ x, close, hints }: Props & { hints: Hint[] }) {
             </>
           ) : (
             <>
-              <Flag>
-                {t(
-                  "请选择本地客户。关联已有单票时只补齐缺失项。新票保留待订舱状态。",
-                  "Choose local customers. Existing drafts only receive missing fields. New jobs remain drafts.",
-                )}
-              </Flag>
+              {available && (
+                <>
+                  <label>
+                    {t("接收方式", "Receive as")}
+                    <select
+                      value={method}
+                      name="method"
+                      onChange={(e) => {
+                        choose(e.target.value)
+                        if (
+                          e.target.value !== "jobs" &&
+                          !["import", "cross_trade", "transit"].includes(direction)
+                        )
+                          pick("import")
+                      }}
+                    >
+                      <option value="jobs">{t("仅核对单票", "Jobs only")}</option>
+                      <option value={available}>
+                        {t("按空运实订预报建档", "Air pre-alert with confirmed space")}
+                      </option>
+                    </select>
+                  </label>
+                  {method === "air" && x.data.master?.air && <AirBatches data={x.data.master.air} />}
+                </>
+              )}
+              {method === "jobs" ? (
+                <Flag>
+                  {t(
+                    "请选择本地客户。关联已有单票时只补齐缺失项。新票保留待订舱状态。",
+                    "Choose local customers. Existing drafts only receive missing fields. New jobs remain drafts.",
+                  )}
+                </Flag>
+              ) : (
+                <Flag>
+                  {t(
+                    "确认后创建外部主单和预报批次。新班次仅供跟踪，不占用本站舱位，也不生成实物交接。",
+                    "Creates an external master and partner batches. New flights are for tracking only. No local space or physical events are recorded.",
+                  )}
+                </Flag>
+              )}
               <div className="form-grid">
                 <label>
                   {t("本地方向", "Local flow")}
                   <select name="direction" value={direction} onChange={(e) => pick(e.target.value)}>
-                    {Object.entries(directions).map(([k, v]) => (
-                      <option value={k} key={k}>
-                        {t(...v)}
-                      </option>
-                    ))}
+                    {Object.entries(directions)
+                      .filter(
+                        ([k]) => method === "jobs" || ["import", "cross_trade", "transit"].includes(k),
+                      )
+                      .map(([k, v]) => (
+                        <option value={k} key={k}>
+                          {t(...v)}
+                        </option>
+                      ))}
                   </select>
                 </label>
                 {x.size > 1 && (

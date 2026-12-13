@@ -103,9 +103,9 @@ export async function colleague(browser: Browser, add: Add, role: string) {
   return peer
 }
 
-export async function currentRecord(p: Page, url: string) {
+export async function currentRecord(p: Page, url: string, officeId?: number) {
   const session: Session = await (await p.request.get("/api/session/")).json()
-  const space = session.workspaces.find((w) => w.name === company)!
+  const space = session.workspaces.find((w) => (officeId ? w.id === officeId : w.name === company))!
   const response = await p.request.get("/api" + url + "/", {
     headers: { "X-Workspace": String(space.id) },
   })

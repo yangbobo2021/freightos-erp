@@ -107,6 +107,11 @@ def build(w, link, kind, source, fields):
     }
     if "master" in fields:
         payload["master"] = shared_master(consol, jobs)
+        if record.mode == "air":
+            from .air import confirmed
+
+            if plan := confirmed(consol, jobs):
+                payload["master"]["air"] = plan
     basis = {
         "link": [link.pk, link.version],
         "master": [consol.pk, consol.version] if consol else None,

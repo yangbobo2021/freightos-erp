@@ -61,8 +61,18 @@ def prepare(request, x):
         "rows": [r.summary for r in rows],
         "confirmation": any(r.summary["overlaps"] or r.summary["differences"] for r in rows),
     }
-    stamp = canonical_digest(d, decision, x.digest, x.link.version, [r.facts for r in rows])
-    return decision, stamp, rows
+    plan = None
+    if d["method"] == "air":
+        from .air import prepare as air_plan
+
+        plan = air_plan(request, x, rows, d["direction"])
+    if plan:
+        decision["transport"] = plan.action
+        decision["confirmation"] = True
+    stamp = canonical_digest(
+        d, decision, x.digest, x.link.version, [r.facts for r in rows], plan.facts if plan else None
+    )
+    return decision, stamp, rows, plan
 
 
 class Preview(Scoped, APIView):
@@ -71,7 +81,7 @@ class Preview(Scoped, APIView):
     @consistent_read
     def post(self, request, pk):
         x = pending(request, pk)
-        decision, stamp, _ = prepare(request, x)
+        decision, stamp, _, _ = prepare(request, x)
         return Response({**decision, "snapshot": seal(Board(request), x, PURPOSE, stamp)})
 
 
@@ -126,11 +136,11 @@ class Receive(Scoped, APIView):
         token = request.data.get("snapshot")
         ensure(isinstance(token, str) and 0 < len(token) <= 2000, "请先预览本地接收结果。")
         expected = unseal(Board(request), x, PURPOSE, token)
-        decision, stamp, rows = prepare(request, x)
+        decision, stamp, rows, plan = prepare(request, x)
         if stamp != expected:
             raise Conflict("本地记录或接收计划已变化，请重新核对。")
         if decision["confirmation"]:
-            ensure(request.data.get("checked") is True, "请逐行核实差异和疑似重复项。")
-        jobs = accept_jobs(request, x, rows)
+            ensure(request.data.get("checked") is True, "请核实预报、差异和疑似重复项。")
+        jobs = plan.apply(x, rows, decision, proof) if plan else accept_jobs(request, x, rows)
         associate(request, x, rows, jobs, decision, proof)
         return Response(detail(request, x, True))

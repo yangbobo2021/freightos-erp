@@ -51,7 +51,26 @@ export type House = {
   consignee?: string
   reference?: string
 }
+export type Amount = { pieces: number; weight: string; volume: string }
+export type AirData = {
+  total: Amount
+  batches: {
+    batch: string
+    minimum: number
+    flights: {
+      origin: string
+      destination: string
+      code: string
+      carrier: string
+      aircraft: string
+      depart: string
+      arrive: string
+    }[]
+    loads: (Amount & { job: string })[]
+  }[]
+}
 export type Master = {
+  air?: AirData
   mbl: string
   carrier: string
   vessel: string
@@ -102,7 +121,18 @@ export type Mapping = {
   shipper: string
   consignee: string
 }
+type LocalRef = { id: number; number: string }
 export type Decision = {
+  transport?: {
+    mbl: string
+    count: number
+    total: Amount
+    etd: string
+    eta: string
+    warnings: string[]
+    existing: number
+  }
+  created?: LocalRef & { orders: LocalRef[] }
   method: string
   direction: string
   confirmation: boolean
