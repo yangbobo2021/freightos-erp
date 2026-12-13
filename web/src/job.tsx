@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { lazy, Suspense, useState } from "react"
-import { FlightPlan } from "./air/plan"
+import { FlightPlan, airNext } from "./air/plan"
 import { Commitment } from "./sales/journey"
 import { RelatedWork } from "./work/related"
 import { Prepare } from "./studio"
@@ -293,6 +293,7 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
   const [params, setParams] = useSearchParams()
   const next = job.itinerary[job.itinerary.indexOf(job.stage) + 1]
   const options = steps(t, job)
+  const pendingAir = airNext(t, job, next)
   const open = !["closed", "cancelled"].includes(job.stage)
   const credit = useQuery<CreditCheck>(open ? "shipments/" + job.id + "/credit" : null)
   const held =
@@ -368,7 +369,11 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
                   <Link
                     className="btn"
                     to={
-                      "/work/air-files?shipment=" + job.id + (job.consol ? "&consol=" + job.consol : "")
+                      job.air_plan
+                        ? "/work/air-files/" + job.air_plan.file
+                        : "/work/air-files?shipment=" +
+                          job.id +
+                          (job.consol ? "&consol=" + job.consol : "")
                     }
                   >
                     {t("航空档案", "Air files")}
@@ -382,12 +387,18 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
                 )}
                 {open && <Prepare input={{ shipment: job.id }} />}
                 {edit && <EditButton kind="shipments" row={job} />}
-                {allowed && (
-                  <button className="btn primary" disabled={held} onClick={() => advance(next)}>
-                    {options[next][0]}
-                    <ArrowRight size={16} />
-                  </button>
-                )}
+                {allowed &&
+                  (pendingAir ? (
+                    <Link className="btn primary" to={pendingAir.to}>
+                      {pendingAir.title}
+                      <ArrowRight size={16} />
+                    </Link>
+                  ) : (
+                    <button className="btn primary" disabled={held} onClick={() => advance(next)}>
+                      {options[next][0]}
+                      <ArrowRight size={16} />
+                    </button>
+                  ))}
               </>
             }
           />

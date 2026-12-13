@@ -150,3 +150,4 @@ meta.md       规约的规约
 | [airmatch.md](packages/airmatch.md) | 空运配舱与建档 |
 | [airadvice.md](packages/airadvice.md) | 空运预报与外部订舱 |
 | [station.md](packages/station.md) | 空运外包地勤交接 |
+| [airprogress.md](packages/airprogress.md) | 航空档案与整票进度 |

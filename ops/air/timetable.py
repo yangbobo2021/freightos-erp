@@ -121,6 +121,7 @@ def timetable(job):
 
     return dict(
         file=house.file_id,
+        file_state=house.file.state,
         number=house.file.number,
         label=house.label,
         house=house.pk,

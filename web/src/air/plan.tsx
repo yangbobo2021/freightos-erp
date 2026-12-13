@@ -2,13 +2,14 @@
 import { ArrowUpRight } from "lucide-react"
 import { Link } from "react-router-dom"
 import { useLang } from "../api"
-import { timestamp } from "../labels"
+import { timestamp, type T } from "../labels"
 import { nameOf, type Vocabulary } from "../movement"
 import type { Job } from "../types"
 import "./plan.css"
 
 export type AirPlan = {
   file: number
+  file_state: string
   house: number
   label: string
   number: string
@@ -57,6 +58,36 @@ const state: Vocabulary = {
   arrived: ["待理货", "At terminal"],
   completed: ["已交接", "Handed over"],
 }
+export function airNext(t: T, job: Job, next: string) {
+  const a = job.air_plan
+  if (!a) return null
+  const file = (title: string) => ({ title, to: "/work/air-files/" + a.file })
+  const booking = (id: number, title: string) => ({ title, to: "/work/air-bookings/" + id })
+  if (["delivered", "released"].includes(next) && !a.released)
+    return file(
+      a.file_state === "reconciled"
+        ? t("办理分单放货", "Release waybill")
+        : t("核对到货拆单", "Review breakdown"),
+    )
+  if (!["booked", "loaded", "departed", "arrived"].includes(next)) return null
+  const review = a.batches.find((b) => b.review)
+  if (review) return booking(review.id, t("核对航班变更", "Review flight changes"))
+  if (a.unassigned) return file(t("分配剩余舱位", "Book remaining cargo"))
+  const request = a.batches.find((b) => b.state === "requested")
+  if (request) return booking(request.id, t("核实订舱回执", "Verify booking response"))
+  if (next === "booked") return null
+  if (!a.reviewed) return file(t("复核运单", "Review waybill"))
+  for (const b of a.batches) {
+    const first = b.flights[0]
+    if (first?.handling === "planned") return booking(b.id, t("办理航段收运", "Record acceptance"))
+    if (next === "loaded") continue
+    if (!first?.departed) return booking(b.id, t("核实航段起飞", "Verify uplift"))
+    if (next === "arrived" && b.state !== "arrived")
+      return booking(b.id, t("核对航段交接", "Review handover"))
+  }
+  return null
+}
+
 export function FlightPlan({ job }: { job: Job }) {
   const { t } = useLang()
   const a = job.air_plan

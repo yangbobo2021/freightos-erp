@@ -24,9 +24,21 @@ from ..boards.forms import Lookup, area, choice, instant, proof, ref, text
 from ..freight import verify_cargo
 from ..models import Stage
 from ..movement import Direction, reached
+from ..planning import SNAPSHOT
 from ..product import tracked
-from . import advice, assembly
-from .common import ACTIVE, BOOKING, CONTROL, DIRECTIONS, FIELDS, PLANNING, Amount, demand, lane
+from . import advice, assembly, progress
+from .common import (
+    ACTIVE,
+    BOOKING,
+    CONTROL,
+    DIRECTIONS,
+    FIELDS,
+    GROUND,
+    PLANNING,
+    Amount,
+    demand,
+    lane,
+)
 from .guards import canonical
 from .models import AirCredential, AirFile, House, Waybill
 from .papers import papers
@@ -214,6 +226,7 @@ class AirFiles(Board):
                 [
                     "运单|Waybill",
                     "单票|Shipment",
+                    "下一步|Next",
                     "发货人|Shipper",
                     "收货人|Consignee",
                     "货量|Freight",
@@ -225,6 +238,7 @@ class AirFiles(Board):
                     [
                         h.label,
                         external(h.shipment, "shipments"),
+                        label(progress.first_status(h)) if r.state != "cancelled" else "—",
                         h.shipment.shipper,
                         h.shipment.consignee,
                         Amount.of(h).show(),
@@ -499,6 +513,32 @@ class AirFiles(Board):
     )
     def book(self, r, d):
         return "air-bookings", build(self, r, d)
+
+    def progress_fields(self, r):
+        return progress.fields(r)
+
+    @command(
+        "progress",
+        "核对整票进度|Review shipment progress",
+        "progress_fields",
+        roles=GROUND,
+        when=lambda r: r.state in ("open", "reconciled"),
+        preview=True,
+        style="ai",
+        help="按已确认的订舱和每批实绩核对单票节点。清关、放货和签收须另行登记。|Use confirmed bookings and actual movements. Record clearance, release and delivery separately.",
+    )
+    def milestones(self, r, d):
+        return progress.preview(self, r, d)
+
+    @command(
+        "post-progress",
+        "登记整票节点|Post shipment milestones",
+        [SNAPSHOT, proof("核对依据|Verification reference")],
+        roles=GROUND,
+        when=lambda r: r.state in ("open", "reconciled"),
+    )
+    def record_milestones(self, r, d):
+        progress.apply(self, r, d)
 
     @command(
         "reconcile",

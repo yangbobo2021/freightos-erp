@@ -364,6 +364,46 @@ def validate_step(job, target, day=None):
             raise ValidationError("仍有单证差异或未复核单证。")
 
 
+def stage_roles(target):
+    if target in FINAL:
+        return LEADS
+    if target in (Stage.CLEARED, Stage.RELEASED):
+        return (*OPERATIONS, Role.CUSTOMS)
+    if target == Stage.LOADED:
+        return (*OPERATIONS, Role.WAREHOUSE, Role.DISPATCH)
+    if target in (Stage.DEPARTED, Stage.ARRIVED, Stage.DELIVERED):
+        return (*OPERATIONS, Role.DISPATCH)
+    return OPERATIONS
+
+
+def record_stage(request, job, target, day, evidence):
+    require(request, stage_roles(target))
+    validate_step(job, target, day)
+    if day > timezone.localdate() or any(m.occurred_on > day for m in job.milestones.all()):
+        raise ValidationError("节点日期应不早于上一节点且不晚于今天。")
+    if target == Stage.ARRIVED and any(
+        timezone.localdate(leg.arrived_at) > day for leg in active(job.legs.all())
+    ):
+        raise ValidationError("到达日期不能早于末段到达。")
+    if target == Stage.CANCELLED:
+        cancel_related(request, job, evidence)
+    event = Milestone.objects.create(
+        workspace=request.workspace,
+        shipment=job,
+        stage=target,
+        actor=request.member,
+        evidence=evidence,
+        occurred_on=day,
+    )
+    revise(job, stage=target)
+    optional.milestone(request, job, target, day, evidence)
+    space.milestone(request, job, target, day, evidence)
+    ocean_progress(request, job, target)
+    trigger(request, job, day)
+    record_event(request, job, "advance", stage=target, evidence=evidence, date=day)
+    return event
+
+
 def cancel_related(request, job, evidence):
     for charge in job.charges.filter(state="estimated"):
         revise(charge, state="void", void_reason=evidence)
@@ -468,39 +508,8 @@ class Shipments(EditRecords):
         target = serializers.ChoiceField(choices=Stage.choices).run_validation(
             request.data.get("stage")
         )
-        if target in FINAL:
-            require(request, LEADS)
-        elif target in (Stage.CLEARED, Stage.RELEASED):
-            require(request, (*OPERATIONS, Role.CUSTOMS))
-        elif target == Stage.LOADED:
-            require(request, (*OPERATIONS, Role.WAREHOUSE, Role.DISPATCH))
-        elif target in (Stage.DEPARTED, Stage.ARRIVED, Stage.DELIVERED):
-            require(request, (*OPERATIONS, Role.DISPATCH))
-        else:
-            require(request, OPERATIONS)
+        require(request, stage_roles(target))
         day = serializers.DateField().run_validation(request.data.get("occurred_on"))
         evidence = text_input(request, "evidence", 300)
-        validate_step(job, target, day)
-        if day > timezone.localdate() or any(m.occurred_on > day for m in job.milestones.all()):
-            raise ValidationError("节点日期应不早于上一节点且不晚于今天。")
-        if target == Stage.ARRIVED and any(
-            timezone.localdate(leg.arrived_at) > day for leg in active(job.legs.all())
-        ):
-            raise ValidationError("到达日期不能早于末段到达。")
-        if target == Stage.CANCELLED:
-            cancel_related(request, job, evidence)
-        Milestone.objects.create(
-            workspace=request.workspace,
-            shipment=job,
-            stage=target,
-            actor=request.member,
-            evidence=evidence,
-            occurred_on=day,
-        )
-        revise(job, stage=target)
-        optional.milestone(request, job, target, day, evidence)
-        space.milestone(request, job, target, day, evidence)
-        ocean_progress(request, job, target)
-        trigger(request, job, day)
-        record_event(request, job, "advance", stage=target, evidence=evidence, date=day)
+        record_stage(request, job, target, day, evidence)
         return self.saved(job)

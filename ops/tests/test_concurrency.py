@@ -647,3 +647,79 @@ class ConcurrentOperations(TransactionTestCase):
             self.assertEqual(model.objects.count(), 1)
         self.assertEqual(Shipment.objects.filter(consol=None).count(), 1)
         self.assertEqual(AirBooking.objects.get().pieces, 5)
+
+    def test_verified_import_and_manual_booking_do_not_post_same_milestone_twice(self):
+        from ops.air.guards import waybill_code
+        from ops.models import Milestone, Rule, Task
+
+        self.post(self.owner, "customers", dict(name="Air client"))
+        now = timezone.now()
+        payload = dict(
+            mawb=waybill_code("903", 435),
+            carrier="Pine",
+            origin_agent="Origin",
+            destination_agent="Agent",
+            prealert="IN-115",
+            pieces=4,
+            weight="50",
+            volume="0.25",
+            confirmation="Confirmed air booking",
+            manifest="customer,hawb,shipper,consignee,pieces,weight,volume,goods,category,equipment,quantity\nAir client,H-451,Shipper,Client,4,50,0.25,Books,general,LOOSE,1",
+            sectors=[
+                dict(
+                    code="PN021",
+                    origin="PVG",
+                    destination="FRA",
+                    carrier="Pine",
+                    depart=(now + timedelta(hours=7)).isoformat(),
+                    arrive=(now + timedelta(hours=22)).isoformat(),
+                )
+            ],
+        )
+        original = self.post(self.owner, "work/air-files/0/read-advice", payload)
+        self.assertEqual(original.status_code, 200, original.data)
+        verified = original.json()["preview"]["options"][0]["values"]
+        file = self.post(
+            self.owner, "work/air-files/0/import-advice", dict(verified, evidence="Verified file")
+        ).json()
+        Rule.objects.create(workspace=self.space, stage="booked", title="Co-ordinate uplift")
+        link = file["link"].strip("/")
+        j = Shipment.objects.get()
+        # Both paths carry their own parent versions, so serializing the file alone would not suffice.
+        today = str((now - timedelta(days=1)).date())
+        proposed = self.post(
+            self.owner, link + "/progress", dict(booked_on=today), version=file["version"]
+        )
+        values = proposed.json()["preview"]["options"][0]["values"]
+        barrier = Barrier(2, timeout=10)
+
+        def write(item):
+            try:
+                barrier.wait()
+                return self.post(*item).status_code
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            codes = list(
+                pool.map(
+                    write,
+                    [
+                        (
+                            self.owner,
+                            link + "/post-progress",
+                            dict(values, evidence="Confirmed"),
+                            file["version"],
+                        ),
+                        (
+                            self.peer,
+                            f"shipments/{j.pk}/advance",
+                            dict(stage="booked", occurred_on=today, evidence="Manual"),
+                            j.version,
+                        ),
+                    ],
+                )
+            )
+        self.assertEqual(sorted(codes), [200, 409])
+        self.assertEqual(Milestone.objects.filter(shipment=j).count(), 1)
+        self.assertEqual(Task.objects.filter(shipment=j, title="Co-ordinate uplift").count(), 1)

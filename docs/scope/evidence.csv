@@ -16,6 +16,7 @@ A004,ops/tests/test_concurrency.py::ConcurrentOperations.test_two_planners_assem
 A004,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 A005,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_booking_lifecycle
 A005,ops/tests/test_airadvice.py::AdviceTests.test_independent_allotment_after_prealert_and_agent_rerouting
+A005,ops/tests/test_concurrency.py::ConcurrentOperations.test_verified_import_and_manual_booking_do_not_post_same_milestone_twice
 A005,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 A006,ops/tests/test_air.py::AirTests.test_waybill_ranges_issue_void_and_access
 A006,ops/tests/test_airmatch.py::Assemble.test_same_last_space_two_proposals_and_stock_assignment
@@ -34,6 +35,7 @@ A008,ops/tests/test_movement.py::MovementTests.test_air_intake_codes_and_operati
 A008,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 A009,ops/tests/test_handling.py::GroundTests.test_pack_units_across_houses_enforce_volume_seals_and_return
 A009,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through the assigned task and reconcile the master"
+A010,ops/tests/test_airprogress.py::ProgressTests.test_split_house_waits_for_final_batch_then_uses_latest_dates
 A010,ops/tests/test_airservice.py::AirService.test_different_houses_on_one_master_and_timezone_boundary
 A010,ops/tests/test_airservice.py::AirService.test_split_connection_compares_last_batch_to_customer_date_and_replans
 A010,ops/tests/test_handling.py::GroundTests.test_actual_misconnection_rebooks_only_unflown_leg
@@ -41,9 +43,11 @@ A010,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_dama
 A010,ops/tests/test_station.py::StationTests.test_withdraw_and_reaccept_before_uplift_and_recheck_each_leg
 A011,ops/tests/test_airadvice.py::AdviceTests.test_csv_reuse_quoted_job_plus_new_house_without_inventory_or_uplift
 A011,ops/tests/test_airadvice.py::AdviceTests.test_xlsx_direct_chinese_manifest_original_scope_and_integrity
+A011,ops/tests/test_airprogress.py::ProgressTests.test_inbound_several_jobs_one_review_stops_before_clearance_and_triggers_once
+A011,ops/tests/test_concurrency.py::ConcurrentOperations.test_verified_import_and_manual_booking_do_not_post_same_milestone_twice
 A011,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_damage_and_release
 A011,ops/tests/test_station.py::StationTests.test_release_honours_each_current_credit_exception_after_arrival
-A011,web/tests/airadvice.spec.ts::receive a partner pre-alert CSV without making airline capacity or recording physical movement
+A011,web/tests/airadvice.spec.ts::receive a partner pre-alert CSV and verify handler evidence through final delivery
 A011,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through the assigned task and reconcile the master"
 A012,ops/tests/test_handling.py::GroundTests.test_short_shipped_rebook_and_trace_recovery
 A012,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_damage_and_release
@@ -51,6 +55,7 @@ A012,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through th
 A013,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 A014,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 A014,ops/tests/test_airadvice.py::AdviceTests.test_independent_allotment_after_prealert_and_agent_rerouting
+A014,ops/tests/test_airprogress.py::ProgressTests.test_partner_changes_or_manual_progress_invalidate_previous_preview
 A014,ops/tests/test_airservice.py::AirService.test_split_connection_compares_last_batch_to_customer_date_and_replans
 A014,ops/tests/test_handling.py::GroundTests.test_actual_misconnection_rebooks_only_unflown_leg
 B001,ops/tests/test_riverfleet.py::RiverFleet.test_site_network_scope_approval_and_unique_ris
