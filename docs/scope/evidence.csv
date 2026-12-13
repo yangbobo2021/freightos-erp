@@ -912,12 +912,14 @@ G009,ops/tests/test_postings.py::Activity.test_receipt_of_prior_charge_and_its_l
 G009,ops/tests/test_postings.py::Activity.test_sales_credit_tax_and_issued_amounts_preserve_source_currency_and_date
 G009,ops/tests/test_profit.py::Earnings.test_closing_aging_matches_period_statement_after_late_reversal_and_void
 G009,ops/tests/test_profit.py::Earnings.test_snapshot_grain_closing_drill_and_missing_dates
+G009,ops/tests/test_questions.py::Reporting.test_followup_buckets_match_signed_balances_at_inclusive_boundaries
 G009,ops/tests/test_statements.py::PeriodTests.test_all_age_cutoffs_per_currency_even_when_paginated
 G009,ops/tests/test_statements.py::PeriodTests.test_frozen_revision_stale_snapshot_and_roles
 G009,ops/tests/test_statements.py::PeriodTests.test_inferred_day_can_only_move_backward_with_real_evidence
 G009,ops/tests/test_statements.py::PeriodTests.test_late_reversal_and_void_do_not_change_older_aging
 G009,ops/tests/test_statements.py::PeriodTests.test_same_deposit_only_contributes_to_cash_at_receipt_and_refund
 G009,ops/tests/test_statements.py::PeriodTests.test_workbook_exact_totals_references_and_no_formula_cells
+G009,ops/tests/test_turns.py::Conversation.test_money
 G009,ops/tests/test_volume.py::OfficeVolume.test_office_workload_balances_everyday_views_with_source_records
 G009,web/tests/aging.spec.ts::Select open charges across pages and recheck the whole account on a competing receipt
 G009,"web/tests/clientstatements.spec.ts::confirm a statement after a finance response, open a named bill and export in the phone layout"
@@ -932,6 +934,7 @@ G010,ops/tests/test_postings.py::Activity.test_deposits_offsets_refunds_and_rest
 G010,ops/tests/test_postings.py::Activity.test_questions_trace_allocations_not_unrelated_issues_and_keep_three_dates_distinct
 G010,ops/tests/test_postings.py::Activity.test_receipt_of_prior_charge_and_its_later_reversal_belong_to_different_days
 G010,ops/tests/test_postings.py::ValuedActivity.test_fixed_rate_uses_the_same_vouchers_and_requires_all_included_currencies
+G010,ops/tests/test_questions.py::AccountQuestions.test_payment_count_distinguishes_one_split_remittance_offset_and_reversal
 G010,ops/tests/test_remitnotice.py::PaymentNotices.test_only_exact_existing_receipt_qualifies_after_balances_change
 G010,ops/tests/test_remitnotice.py::PaymentNotices.test_payer_evidence_across_two_bills_post_once_and_report_reversals
 G010,ops/tests/test_settlement.py::Settlement.test_one_bank_payment_two_bills_reverse_checks_all_jobs_then_restores
@@ -1316,6 +1319,7 @@ N012,ops/tests/test_postings.py::Activity.test_questions_trace_allocations_not_u
 N012,ops/tests/test_questions.py::AccountQuestions.test_bill_and_invoice_shares_keep_separate_directions_currencies_and_reversal_proof
 N012,ops/tests/test_questions.py::AccountQuestions.test_context_cannot_be_replayed_after_role_or_company_change
 N012,ops/tests/test_questions.py::AccountQuestions.test_duplicate_invoice_reference_asks_for_disambiguation_without_issuing_orders
+N012,ops/tests/test_questions.py::AccountQuestions.test_payment_count_distinguishes_one_split_remittance_offset_and_reversal
 N012,ops/tests/test_questions.py::Clarification.test_mixed_asks_must_not_silently_become_inclusive_or_current
 N012,ops/tests/test_questions.py::Clarification.test_unknown_requests_do_not_send_or_return_an_office_summary
 N012,ops/tests/test_questions.py::Reporting.test_new_records_and_single_source_currency_are_recomputed
@@ -1325,6 +1329,10 @@ N012,ops/tests/test_tracequery.py::OceanReferences.test_dedicated_lookup_treats_
 N012,ops/tests/test_tracequery.py::OceanReferences.test_paging_over_reused_references_rechecks_distinct_membership_and_current_links
 N012,ops/tests/test_transport.py::OperationsTests.test_cancelled_or_closed_shipment_never_reports_ready_to_close
 N012,ops/tests/test_transport.py::OperationsTests.test_closeout_reuses_current_checks_and_preserves_role_and_office_scope
+N012,ops/tests/test_turns.py::Conversation.test_boundary
+N012,ops/tests/test_turns.py::Conversation.test_calendar
+N012,ops/tests/test_turns.py::Conversation.test_money
+N012,ops/tests/test_turns.py::Conversation.test_scope
 N012,ops/tests/test_variance.py::QuestionScope.test_headline_text_filter_grain_and_amounts_survive_both_directions
 N012,ops/tests/test_variance.py::QuestionScope.test_previous_only_group_outranks_current_first_page_with_both_record_links
 N012,ops/tests/test_variance.py::QuestionScope.test_rate_changes_preserve_percentage_points_and_undetermined_samples
@@ -1339,6 +1347,7 @@ N012,"web/tests/goal.spec.ts::Read a house, ask for a report and handle long inp
 N012,web/tests/jobresults.spec.ts::Reconcile one shipment in each currency and carry the same job and dates to analytics
 N012,"web/tests/questions.spec.ts::Ask for a job share, read the full bill and start a separate plan on a phone"
 N012,web/tests/questions.spec.ts::Ask from a filtered report and detect a posting made after the chart was opened
+N012,web/tests/questions.spec.ts::Clarify country at the point of use then remove one filter without losing the client
 N012,web/tests/questions.spec.ts::English reader can inspect a scoped result and clear it for the next question
 N012,web/tests/questions.spec.ts::English tracking keeps typed identifiers local and resets before analytics
 N012,web/tests/questions.spec.ts::Question to report keeps corrected filters and the exact live source rows
@@ -1382,6 +1391,7 @@ N016,ops/tests/test_wording.py::Wording.test_uncertain
 N016,web/tests/loadsheet.spec.ts::withhold a packing table with conflicting values and require review evidence
 N016,web/tests/provenance.spec.ts::Choose an annotated field and keep local measurements without a second provider submission
 N016,web/tests/provenance.spec.ts::Keep provider advice separate from inbox fields and retry locally after interruption
+N016,web/tests/questions.spec.ts::Clarify country at the point of use then remove one filter without losing the client
 N016,web/tests/reading.spec.ts::Compare pasted lines with the stated total on a phone before using it
 N017,ops/tests/test_billplans.py::BillDecisions.test_decision_report_separates_approvals_from_execution_and_reversal
 N017,ops/tests/test_decision_cycle.py::ForwardingLoop.test_two_air_exports_reconcile_the_exact_proposals_and_change_the_next_choice
@@ -1404,6 +1414,7 @@ N018,ops/tests/test_provenance.py::ProviderChecks.test_validate_quotes_scope_and
 N018,ops/tests/test_questions.py::AccountQuestions.test_duplicate_invoice_reference_asks_for_disambiguation_without_issuing_orders
 N018,ops/tests/test_questions.py::Clarification.test_mixed_asks_must_not_silently_become_inclusive_or_current
 N018,ops/tests/test_reading.py::PricingEvidence.test_model_cannot_resolve_disputes_or_undo_a_reviewed_omission
+N018,ops/tests/test_turns.py::Conversation.test_boundary
 N018,web/tests/goal.spec.ts::Keep the pasted enquiry intact from the dashboard to the plan and explain any reference override
 R001,ops/tests/test_railcards.py::RailCardsTests.test_gauge_and_rights_must_match_actual_custody_date
 R001,ops/tests/test_railcards.py::RailCardsTests.test_stations_cover_network_scope_rail_services_and_independent_approval

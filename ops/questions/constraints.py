@@ -47,10 +47,6 @@ ROUTE_LEFT = re.compile(
     r"\b(?:from|destination|origin|bound for|heading to)\s+[a-z0-9]|\bto\s+(?!date\b|today\b|the\b|last\b|this\b|delivery\b|usd\b|cny\b|eur\b|jpy\b)[a-z]{3,}\b",
     re.I,
 )
-FOLLOW = re.compile(
-    r"起运|始发|目的地|目的国|目的港|目的机场|贸易术语|由我|我负责|我的|\b(?:my|origin|destination|incoterm)\b",
-    re.I,
-)
 
 
 @lru_cache(maxsize=1)

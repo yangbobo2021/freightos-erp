@@ -22,6 +22,11 @@ EXTERNAL = re.compile(
 )
 AR = re.compile(r"应收|收款|客户付款|回款|\b(?:ar|receivables?|inbound payments?)\b", re.I)
 AP = re.compile(r"应付|供应商付款|承运商付款|\b(?:ap|payables?|supplier payments?)\b", re.I)
+COUNT_PAYMENTS = re.compile(
+    r"(?:已(?:经)?)?(?:收|付)(?:到|过|款|了|入|出|款了|到了)?(?:几|多少)笔|(?:收款|付款|收付|到账|流水)(?:笔数|次数)|"
+    r"\b(?:how many (?:receipts?|payments?|remittances?|transfers?)|(?:payment|receipt|remittance|transfer) count)\b",
+    re.I,
+)
 ACCOUNT = re.compile(
     r"账单|账款|收付|预估费|待开票|未开票|开账|欠款|未付|未结|未清|已付|已结|还欠|未收|核销|冲回|流水|到账|还差|分摊|欠多少|余额|账龄|收了多少|付了多少|账目|\b(?:bills?|invoices?|payments?|paid|balances?|outstanding|remittances?|reversals?|open items?|allocations?)\b",
     re.I,
@@ -52,7 +57,9 @@ def money(amount, currency):
 
 
 def wants(text):
-    return bool(ACCOUNT.search(text) or AR.search(text) or AP.search(text))
+    return bool(
+        ACCOUNT.search(text) or COUNT_PAYMENTS.search(text) or AR.search(text) or AP.search(text)
+    )
 
 
 def side(text):
@@ -152,6 +159,7 @@ def bill(q, b):
         )
     items = []
     payments = []
+    receipts, offsets, reversals = set(), set(), set()
     for line in data["lines"]:
         j = line["shipment"]
         items.append(
@@ -170,6 +178,15 @@ def bill(q, b):
             )
         )
         for p in line["payments"]:
+            movement = ("remittance", p["remittance"]) if p["remittance"] else ("payment", p["id"])
+            bucket = (
+                reversals
+                if p["reversed_reason"]
+                else offsets
+                if p["reference"].startswith(OFFSET)
+                else receipts
+            )
+            bucket.add(movement)
             label = (
                 t("已冲回", "Reversed")
                 if p["reversed_reason"]
@@ -187,7 +204,26 @@ def bill(q, b):
                     else f"/charges/{line['charge']}",
                 )
             )
-    if payments and re.search(r"流水|冲回|到账|收付|payment|reversal|remittance", q.text, re.I):
+    count = COUNT_PAYMENTS.search(q.text)
+    if count:
+        payment = t("收款", "receipts") if b.direction == "AR" else t("付款", "payments")
+        active = receipts | offsets
+        reversed_count = len(reversals - active)
+        answer.append(
+            t(
+                f"有效{payment} {len(receipts)} 笔，另有有效抵扣 {len(offsets)} 笔，已冲回 {reversed_count} 笔。",
+                f"Active {payment} {len(receipts)} · active offsets {len(offsets)} · reversed {reversed_count}.",
+            )
+        )
+        notes.append(
+            t(
+                "按本张账单涉及的收付单去重。无收付单的直接核销单独计数。下方金额按费用分摊。",
+                "Counted once per linked remittance, or individually for direct allocations. Amounts below are charge allocations.",
+            )
+        )
+    if payments and (
+        count or re.search(r"流水|冲回|到账|收付|payment|reversal|remittance", q.text, re.I)
+    ):
         rows = [*payments, *items]
     else:
         rows = [*items, *payments]
@@ -200,6 +236,15 @@ def bill(q, b):
         )
     options = [
         t("核对流水和冲回", "Check payments and reversals"),
+        *(
+            []
+            if count
+            else [
+                t("收了几笔？", "How many receipts?")
+                if b.direction == "AR"
+                else t("付了几笔？", "How many payments?")
+            ]
+        ),
         t("关联哪几票？", "Which shipments are included?"),
     ]
     return q.result(

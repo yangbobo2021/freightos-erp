@@ -346,3 +346,42 @@ test("Reconcile this week's air receipt against an earlier invoice and the rever
   await expect(answer).toContainText(party)
   await fit(p)
 })
+
+test("Clarify country at the point of use then remove one filter without losing the client", async ({
+  browser,
+  add,
+}) => {
+  const p = await colleague(browser, add, "manager")
+  try {
+    const { party, job, sea } = await office(add)
+    await p.goto("/shipments")
+    await button(p, "打开助手").click()
+    const chat = dialog(p),
+      messages = chat.locator(".answer-basis")
+    const base = "本月客户“" + party + "”的空运票量"
+    await typeQuery(p, base)
+    await expect(messages).toHaveCount(1)
+    await typeQuery(p, "按国家分组")
+    await expect(messages.last()).toContainText("选择国家口径")
+    await expect(messages.last().locator("li")).toHaveCount(0)
+    await button(chat, "按目的国").click()
+    await expect(messages).toHaveCount(3)
+    await expect(messages.last().locator(":scope > ul li b")).toHaveText(["AT"])
+    await typeQuery(p, "去掉运输方式限制，查看明细")
+    await expect(messages).toHaveCount(4)
+    await expect(messages.last().locator("details[open] a")).toHaveCount(2)
+    await expect(messages.last()).toContainText(job.number)
+    await expect(messages.last()).toContainText(sea.number)
+    const href = await link(messages.last(), "打开报表").getAttribute("href")
+    expect(href).toContain("group=to_country")
+    expect(href).toContain("f_customer=")
+    expect(href).not.toContain("f_mode=")
+    await p.setViewportSize({ width: 320, height: 740 })
+    await fit(p)
+    await typeQuery(p, "我想知道今天的天气")
+    await expect(chat.getByText(/未能核实这个范围/)).toBeVisible()
+    await expect(messages).toHaveCount(4)
+  } finally {
+    await p.close()
+  }
+})

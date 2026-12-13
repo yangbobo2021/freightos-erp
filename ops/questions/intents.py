@@ -111,7 +111,7 @@ METRICS = {
     "profit.margin_pct": r"利润率|业务毛利率|gross (?:profit )?margin|margin rate|毛利率|margin (?:%|percentage|ratio)|profit margin",
     "profit.estimated_profit": r"(?:未|待)开(?:账|票)?毛利|\bunbilled profit",
     "profit.billed_profit": r"已开账毛利|实开毛利|\bbilled profit",
-    "profit.negative": r"亏损(?:了)?(?:多少|几)票|多少(?:单|票)(?:业务)?亏损|loss.making shipments?|亏损票数|亏损单量|loss.making jobs",
+    "profit.negative": r"多少票(?:是)?亏损|亏损(?:了)?(?:多少|几)票|多少(?:单|票)(?:业务)?亏损|loss.making shipments?|亏损票数|亏损单量|loss.making jobs",
     "profit.profit": r"毛利|利润|gross profit|\bprofit\b|\bmargin\b",
     "profit.revenue": r"净收入|营收|net revenue",
     "profit.cost": r"净成本|net cost",
@@ -168,14 +168,14 @@ GROUPS = {
     "office": r"公司或分支|分支|office",
 }
 BY = {
-    "effective": r"按(?:凭证)?生效日|按凭证日期|by (?:effective|voucher) date",
+    "effective": r"(?:按|改回|换回|改成|换成)(?:凭证)?生效日|按凭证日期|by (?:effective|voucher) date",
     "issued": r"按开账日|by (?:invoice|issue) date",
     "created": r"按(?:开单|创建|建单|费用登记|费用创建)日|by charge (?:entry|creation) date|by creat(?:ion|ed) date",
     "etd": r"按(?:预计离港|计划离港|ETD)|by ETD",
     "eta": r"按(?:预计到达|计划到达|ETA)|by ETA",
     "depart": r"按实际(?:离港|出发)|by actual departure",
     "arrive": r"按实际(?:到港|到达)|by actual arrival",
-    "deliver": r"按签收日|by delivery date",
+    "deliver": r"(?:按|换成|改为|改看|改成)签收日|by delivery date",
     "due": r"按(?:账单)?到期日|by due date",
 }
 MODES = {k.value: re.escape(k.label) + "|\\b" + k.value + "\\b" for k in Mode}

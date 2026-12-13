@@ -60,6 +60,31 @@ class AccountQuestions(Ask, FollowCase):
         again = self.ask(job + " 的应收", fresh)
         self.assertIn("未结 165.78", again["answer"])
 
+    def test_payment_count_distinguishes_one_split_remittance_offset_and_reversal(self):
+        ar = self.approved([self.charge(), self.charge(1)], issue_on=self.date(-7))
+        initial = self.ask(ar["number"])
+        self.assertIn("有效收款 0 笔", self.ask("已经收了几笔？", initial)["answer"])
+        fees = [dict(charge=r["charge"], version=r["version"], amount="25.00") for r in ar["lines"]]
+        payment = self.create(
+            "remittances",
+            dict(reference="Group", paid_on=self.date(-4), amount="50.00", items=fees),
+        )
+        fresh = self.ask("收款笔数", initial)
+        self.assertIn("有效收款 1 笔", fresh["answer"])
+        self.assertEqual(len([r for r in fresh["proof"]["rows"] if r["label"] == "Group"]), 2)
+        advance = self.record(self.approve(self.advance(direction="AR")), day=self.date(-2))
+        current = self.call("get", "bills/" + str(ar["id"]))
+        line = current["lines"][0]
+        self.offset(
+            advance, dict(charge=line["charge"], version=line["version"], amount="12.00"), n=-1
+        )
+        later = self.ask("已经收了几笔？", fresh)
+        self.assertIn("有效收款 1 笔，另有有效抵扣 1 笔", later["answer"])
+        self.back(payment)
+        after = self.ask("How many receipts?", later, lang="en")
+        self.assertIn("Active receipts 0 · active offsets 1 · reversed 1", after["answer"])
+        self.assertEqual(after["proof"]["to"], "/bills/" + str(ar["id"]))
+
     def test_duplicate_invoice_reference_asks_for_disambiguation_without_issuing_orders(self):
         a = self.approved(reference="INV-144")
         b = self.approved([self.charge(direction="AP")], reference="INV-144", evidence="Document")
@@ -176,6 +201,55 @@ class Reporting(Ask, FollowCase):
         self.assertTrue(r["proof"]["to"].startswith("/performance?"))
         self.checked(r, "2")
 
+    def test_followup_buckets_match_signed_balances_at_inclusive_boundaries(self):
+        for n in (0, 1, 30, 31, 60, 61, 90, 91):
+            self.issue(ref=f"AR{n}", n=-n, amount=str(n + 1))
+        self.issue(ref="VENDOR", n=-91, amount="313.45", direction="AP")
+        r = self.ask("今日应收账龄按客户")
+        for question, key, value in (
+            ("未逾期的", "current", "1.00"),
+            ("1到30天", "late30", "33.00"),
+            ("31–60 days", "late60", "93.00"),
+            ("61-90 天", "late90", "153.00"),
+            ("超过90天的", "older", "92.00"),
+            ("Overdue payables over 90 days", "older", "313.45"),
+        ):
+            r = self.ask(question, r)
+            scope = self.checked(r, value)
+            self.assertEqual(scope["metric"], key)
+            self.assertEqual(scope["group"], "customer")
+            self.assertEqual(scope["report"], "payable_age" if "payables" in question else "aging")
+        for text in ("逾期91天以上", "逾期超过15天", "30–60天", "90天及以上", "1-30天和31-60天"):
+            self.ask(text, r, status=400)
+
+    def test_clear_one_dimension_keeps_others_and_asks_if_the_replacement_conflicts(self):
+        r = self.ask("本月海运出口票量按客户")
+        under = self.ask("去掉运输方式限制", r)
+        scope = self.checked(under, "2")
+        self.assertNotIn("f_mode", scope)
+        self.assertEqual(scope["f_direction"], "export")
+        self.ask("所有方向，只看进口", r, status=400)
+        ambiguous = self.ask("改成按国家分组", r)
+        self.assertNotIn("report", ambiguous["proof"])
+        self.assertEqual(ambiguous["proof"]["options"], ["改成按起运国", "改成按目的国"])
+        for option, key in zip(
+            ambiguous["proof"]["options"], ("from_country", "to_country"), strict=True
+        ):
+            confirmed = self.checked(self.ask(option, ambiguous), "2")
+            self.assertEqual(confirmed["group"], key)
+            self.assertEqual(confirmed["f_direction"], "export")
+        first = self.ask('客户 "Aster Forwarding" 本月票量按国家')
+        picked = self.checked(self.ask(first["proof"]["options"][1], first), "2")
+        self.assertEqual(
+            (picked["group"], picked["f_customer"]), ("to_country", str(self.customer["id"]))
+        )
+        unrecognized = self.ask("Show my travel allowance", r, lang="en")
+        self.assertNotIn("report", unrecognized["proof"])
+        self.assertFalse(unrecognized["proof"]["rows"])
+        self.assertNotIn(self.party, str(unrecognized))
+        self.checked(self.ask("刷新", unrecognized), "2")
+        self.ask("只看应收超过1000", r, status=400)
+
     def test_allowlist_and_eta_denominator(self):
         measures = {r.key + "." + m.key for r in REPORTS for m in r.measures}
         self.assertFalse(set(METRICS) - measures)
@@ -204,6 +278,11 @@ class Reporting(Ask, FollowCase):
         self.assertEqual(provider.call_args.args[1], dict(question=q))
         self.assertNotIn(self.party, str(provider.call_args))
         self.assertTrue(Audit.objects.filter(action="report_intent").exists())
+        provider.return_value = dict(metric="unknown", group="unknown")
+        vague = self.ask("其他运营报表", result, mode="openai")
+        self.assertNotIn("report", vague["proof"])
+        self.assertEqual(vague["proof"]["title"], "确认指标")
+        self.checked(self.ask("只看空运", vague), "0")
         provider.return_value = dict(metric="volume.jobs", group="mode", amount=200)
         self.ask(q, mode="openai", status=502)
         self.use(self.member(Role.OPS), self.workspace)

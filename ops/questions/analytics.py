@@ -15,15 +15,11 @@ from ..metrics.engine import evaluate
 from ..metrics.views import validated, visible
 from ..movement import Category, Direction, Mode
 from ..report_read import consistent_read
-from . import constraints, filters, intents, limits, variance
+from . import filters, finance, followups, intents, limits, variance
 from .sources import Sample
 
-SCOPE = r"按|各|分组|上月|近\d+天|累计|统计|上周|今年|上季|昨天|去年|总计|同比|环比|排行|[0-9]{4}[-年]|\b(?:total|per|report|by|last|previous|compare|breakdown|statistics|group)\b"
 REPORT = re.compile(
     r"报表|经营分析|统计|指标|数据分析|运营分析|\breport(s)?\b|\bkpi\b|\bmetrics?\b", re.I
-)
-SPECIFIC = re.compile(
-    r"^\s*(?:查看|查|show|review)?\s*(?:明细|来源|记录|details?|sources?|records?)", re.I
 )
 
 
@@ -122,9 +118,22 @@ def prompt(q, query=None, kind="measure", units=()):
 def analyze(q, remote):
     text = filters.cleaned(q.text)
     old = q.prior.get("query")
-    match = intents.QUOTED.sub(" ", text)
+    masked = intents.QUOTED.sub(lambda m: " " * len(m[0]), text)
+    if clarification := followups.choose_country(q, text, masked, old):
+        return clarification
+    text, band = finance.take_band(q, text, masked)
+    match, drop = followups.edits(intents.QUOTED.sub(" ", text))
     phrases = filters.strip_groups(match)
     found = intents.measure(phrases)
+    derived = finance.contextual(q, found, phrases, band, old or {})
+    if derived:
+        found = [derived]
+    if (
+        old
+        and old["report"] == "flights"
+        and re.fullmatch(r"\s*(?:换成|改为|改成|改看|只看)?(?:起飞|出发)准点率[?。]?\s*", phrases)
+    ):
+        found = ["flights.dep_ontime"]
     groups = intents.group(match)
     # Only these two named summaries may read the general dashboard.
     if (not old and limits.MARGIN.fullmatch(text)) or limits.OVERVIEW.fullmatch(text):
@@ -141,37 +150,19 @@ def analyze(q, remote):
         and re.search(r"单票编号|单票详情|shipment (?:number|status|reference|id)", text, re.I)
     ):
         return limits.clarify(q)
-    if (
-        old
-        and not found
-        and not (
-            groups
-            or filters.EDIT.search(match)
-            or filters.NATIVE.search(match)
-            or variance.REQUESTED.search(match)
-            or re.search(SCOPE, match, re.I)
-            or intents.matching(intents.CARGO, match)
-            or filters.currencies(match)
-            or filters.CLEAR.search(match)
-            or intents.QUOTED.search(text)
-            or filters.LANE.search(match)
-            or constraints.FOLLOW.search(match)
-            or constraints.TERMS.search(match)
-            or intents.matching(intents.MODES, match)
-            or intents.matching(intents.DIRECTIONS, match)
-            or REPORT.search(text)
-        )
-    ):
+    needs_metric = old and not found and not followups.can_continue(q, text, match, groups, drop)
+    if needs_metric:
         if RATE_INTENT.search(match):
             return None
-        return prompt(q, old)
+        if not remote or not REPORT.search(match):
+            return prompt(q, old)
     allowed = visible(q.req)
     if len(found) > 1:
         return prompt(q, old)
     group = filters.single(groups, q)
     mode = "local"
     model = None
-    if remote and (found or REPORT.search(match)):
+    if remote and not derived and (found or REPORT.search(match)):
         model = model_intent(q, allowed)
         mode = "openai"
         if found and model["metric"] not in (found[0], "unknown"):
@@ -182,6 +173,8 @@ def analyze(q, remote):
         key = found[0]
     elif model and model["metric"] != "unknown":
         key = model["metric"]
+    elif needs_metric:
+        return prompt(q, old)
     elif old:
         key = old["report"] + "." + old["metric"]
     else:
@@ -340,7 +333,11 @@ def render(q, report, metric, group, old, text, mode):
                 "Preview only. Open the report to check every record.",
             )
         )
-    options = [t("查看来源", "Show sources")] if not SPECIFIC.search(text) else []
+    options = (
+        [t("查看来源", "Show sources")]
+        if not followups.SPECIFIC.search(intents.QUOTED.sub(" ", text))
+        else []
+    )
     if not compare:
         options.append(t("哪些变化最大？", "Biggest changes?"))
     if args.money and args.money.sheet:
@@ -364,7 +361,7 @@ def render(q, report, metric, group, old, text, mode):
             metric=metric,
             total=values["current"]["count"],
             group=chosen,
-            expanded=bool(SPECIFIC.search(text)),
+            expanded=bool(followups.SPECIFIC.search(intents.QUOTED.sub(" ", text))),
             comparison=compare,
             measure=name,
             scope=values["scope"],

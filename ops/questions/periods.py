@@ -63,7 +63,11 @@ def recognize(q, text):
     week = today - timedelta(days=today.weekday())
     quarter = first.replace(month=(first.month - 1) // 3 * 3 + 1)
     year = first.replace(month=1)
-    masked = text
+    masked = re.sub(
+        r"(本月|本周|本季度?|今年|本年|这个月)(?:至今|到今天|至今日|到今日|至今天)", r"\1", text
+    )
+    masked = re.sub(r"\b(month|week|year|quarter) to date\b", r"this \1", masked, flags=re.I)
+    text = masked
 
     def take(pattern, compute, kind="period"):
         nonlocal masked

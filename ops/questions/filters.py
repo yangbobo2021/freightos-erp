@@ -12,7 +12,7 @@ from ..metrics.definitions import dim
 from ..models import CURRENCIES, Customer, Membership
 from ..movement import EQUIPMENT
 from ..teamwork.models import DeskTeam
-from . import constraints, intents, periods
+from . import constraints, followups, intents, periods
 
 CODES = frozenset(k for k, _ in CURRENCIES)
 UNITS = frozenset(k for k, _ in EQUIPMENT)
@@ -27,10 +27,6 @@ SYMBOLS = {
     "澳元": "AUD",
 }
 LANE = constraints.LANE
-EDIT = re.compile(
-    r"改(?:查|为|成|看|按)|换(?:为|成|看|按)|去掉|取消|只看|仅看|呢[？?]?$|还是|重新核对|上个?月|本月|这周|这个月|明年|今日|今天|昨天|上周|本周|近\d+天|明细|来源|重算|刷新|筛选|列出|展开|更多|\b(?:by|instead|only|change|same|what about|refresh|show|break down|today|yesterday|last|this|sources?|details?)\b",
-    re.I,
-)
 NATIVE = re.compile(
     r"原币|取消换算|(?:use |restore )?(?:native|original|source) currenc(?:y|ies)|no conversion",
     re.I,
@@ -167,6 +163,7 @@ def attributes(q, text):
 
 def criteria(q, text, report, metric, group, old):
     markers = intents.QUOTED.sub(" ", text)
+    markers, drop = followups.edits(markers)
     dates, undated = periods.recognize(q, markers)
     base, places = constraints.locations(q, strip_groups(undated))
     constraints.remaining(q, intents.residual(base))
@@ -199,10 +196,8 @@ def criteria(q, text, report, metric, group, old):
     conditions = {}
     if old and not CLEAR.search(markers):
         conditions = {k[2:]: v for k, v in old.items() if k.startswith("f_")}
-    if re.search(r"所有方式|全部方式|不限运输|all modes", base, re.I):
-        conditions.pop("mode", None)
-    if re.search(r"所有方向|全部方向|不限方向|all directions", base, re.I):
-        conditions.pop("direction", None)
+    for field in drop:
+        conditions.pop(field, None)
     selected = attributes(q, text)
     if constraints.MINE.search(base):
         mine = str(q.req.member.pk)
@@ -247,6 +242,7 @@ def criteria(q, text, report, metric, group, old):
         if report.key in ("air", "flights"):
             places.pop("mode")
     conditions.update(places)
+    followups.check(q, markers, drop, conditions)
     constraints.verify(q, conditions)
     if set(conditions) - set(report.dimensions):
         raise ValidationError(
