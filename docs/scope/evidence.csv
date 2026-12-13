@@ -10,15 +10,22 @@ A003,ops/tests/test_decisions.py::DecisionsTests.test_higher_break_not_authorize
 A003,ops/tests/test_money.py::MoneyTests.test_currency_scale_quote_surcharges_weight_breaks_and_history
 A003,web/tests/00-export.spec.ts::show each air break and print the applied sales weight without exposing purchase breaks
 A004,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_booking_lifecycle
+A004,ops/tests/test_airmatch.py::Assemble.test_group_quote_and_standalone_jobs_rank_routes_and_link_charges_once
 A004,ops/tests/test_concurrency.py::ConcurrentOperations.test_last_flight_space_between_two_airfiles
+A004,ops/tests/test_concurrency.py::ConcurrentOperations.test_two_planners_assemble_against_the_same_available_space
 A004,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 A005,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_booking_lifecycle
 A005,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 A006,ops/tests/test_air.py::AirTests.test_waybill_ranges_issue_void_and_access
+A006,ops/tests/test_airmatch.py::Assemble.test_same_last_space_two_proposals_and_stock_assignment
+A006,"web/tests/airmatch.spec.ts::plan from a shipment, retain the basis and commit a two-house space request once"
 A007,ops/tests/test_advance.py::ReportsTest.test_air_match_assignment_correction_and_version
 A007,ops/tests/test_air.py::AirTests.test_master_reconciliation_and_protected_originals
+A007,ops/tests/test_airmatch.py::Assemble.test_group_quote_and_standalone_jobs_rank_routes_and_link_charges_once
+A007,"web/tests/airmatch.spec.ts::plan from a shipment, retain the basis and commit a two-house space request once"
 A007,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 A008,ops/tests/test_air.py::AirTests.test_master_reconciliation_and_protected_originals
+A008,ops/tests/test_airmatch.py::Assemble.test_same_last_space_two_proposals_and_stock_assignment
 A008,ops/tests/test_movement.py::MovementTests.test_air_intake_codes_and_operational_handoffs
 A008,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 A009,ops/tests/test_handling.py::GroundTests.test_pack_units_across_houses_enforce_volume_seals_and_return
@@ -728,6 +735,7 @@ G015,ops/tests/test_profit.py::Earnings.test_provision_is_a_subset_then_clears_t
 G015,ops/tests/test_profit.py::Earnings.test_tax_credit_history_and_reissue_are_not_counted_twice
 G015,ops/tests/test_saved.py::Workbooks.test_slice_aging_exports_only_its_closing_balance_and_preserves_rates
 G015,web/tests/profit.spec.ts::verify two currencies against a reviewed rate table from one job to charge detail
+G016,ops/tests/test_airmatch.py::Assemble.test_group_quote_and_standalone_jobs_rank_routes_and_link_charges_once
 G016,ops/tests/test_airservice.py::AirService.test_split_connection_compares_last_batch_to_customer_date_and_replans
 G016,ops/tests/test_correspondence.py::Correspondence.test_missing_volume_customer_question_reply_and_deadline_rerank
 G016,ops/tests/test_offers.py::CustomerQuotes.test_question_reply_rate_comparison_repricing_and_actual_arrival_trace

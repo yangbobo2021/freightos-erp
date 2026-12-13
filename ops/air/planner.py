@@ -202,34 +202,27 @@ def itinerary_rows(flights, skip=None):
     )
 
 
-def plan(ws, file, d, order=None):
+def choices_for(
+    ws, origin, end, amount, d, *, after=None, flown=(), skip=None, prefer=None, ready=None
+):
+    """Compare feasible registered services before or after a document is opened."""
+    minutes = d["min_transfer"]
+    recorded = d["recorded"]
     earliest, latest = d["earliest"], d["latest"]
     demand(
         earliest < latest <= earliest + timedelta(days=45), "请提供先后正确且不超过 45 天的时间窗。"
     )
-    if order:
-        origin, after, flown = start_of(order)
-        skip = order.pk
-        amount = Amount.of(order)
-        payload = {}
-    else:
-        origin, after, flown = file.consol.origin, None, []
-        skip = None
-        pairs = allocations(file, d["allocations"])
-        amount = sum((p for _, p in pairs), Amount())
-        payload = {"allocations": [{"house": str(h.pk), **p.payload()} for h, p in pairs]}
-    minutes = d["min_transfer"]
-    recorded = d["recorded"]
-    end = file.consol.destination
     now = timezone.now()
     flights = list(flight_pool(ws, earliest, latest)[:4001])
     demand(len(flights) <= 4000, "窗口内航班超过 4000，请缩短查询时段。")
     valid = defaultdict(list)
-    excluded = {"cutoff": 0, "capacity": 0}
+    excluded = {"cutoff": 0, "capacity": 0, "ready": 0}
     found = []
     for f in flights:
         if f.cutoff <= now and not recorded:
             excluded["cutoff"] += 1
+        elif ready and f.origin == origin and timezone.localdate(f.cutoff) < ready:
+            excluded["ready"] += 1
         elif not amount.fits(capacity(f, skip)):
             excluded["capacity"] += 1
         else:
@@ -273,9 +266,36 @@ def plan(ws, file, d, order=None):
             "transfer": len(chain),
             "buffer": -margin if margin is not None else -100000,
         }[policy]
-        return (key, arrival, len(chain), tuple(f.pk for f in chain))
+        return (
+            prefer(chain) if prefer else (),
+            key,
+            arrival,
+            len(chain),
+            tuple(f.pk for f in chain),
+        )
 
     found.sort(key=score)
+    return found, buffer, excluded
+
+
+def plan(ws, file, d, order=None):
+    if order:
+        origin, after, flown = start_of(order)
+        skip = order.pk
+        amount = Amount.of(order)
+        payload = {}
+    else:
+        origin, after, flown = file.consol.origin, None, []
+        skip = None
+        pairs = allocations(file, d["allocations"])
+        amount = sum((p for _, p in pairs), Amount())
+        payload = {"allocations": [{"house": str(h.pk), **p.payload()} for h, p in pairs]}
+    minutes = d["min_transfer"]
+    recorded = d["recorded"]
+    end = file.consol.destination
+    found, buffer, excluded = choices_for(
+        ws, origin, end, amount, d, after=after, flown=flown, skip=skip
+    )
     choices = []
     for i, chain in enumerate(found[:12]):
         arrive = local_time(chain[-1].arrive, end)

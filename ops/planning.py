@@ -10,7 +10,8 @@ SNAPSHOT = text("snapshot", "方案凭据|Proposal", 400000, readonly=True)
 
 
 def context(board, obj):
-    return [board.ws.pk, board.req.member.pk, board.slug, obj.pk, obj.version]
+    actor = [board.ws.pk, board.req.member.pk, board.slug]
+    return actor + ([obj.pk, obj.version] if obj is not None else [None, None])
 
 
 def seal(board, obj, purpose, data):

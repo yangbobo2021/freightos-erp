@@ -572,3 +572,78 @@ class ConcurrentOperations(TransactionTestCase):
         self.assertEqual(sorted(r[0] for r in results), [201, 409], results)
         self.assertEqual(Opportunity.objects.get().shipment_id, Shipment.objects.get().pk)
         self.assertEqual(Charge.objects.count(), 2)
+
+    def test_two_planners_assemble_against_the_same_available_space(self):
+        from ops.air.guards import waybill_code
+        from ops.air.models import AirBooking, AirFile, Waybill
+        from ops.models import Consol
+
+        now = timezone.now()
+
+        def at(n):
+            return (now + timedelta(hours=n)).isoformat()
+
+        customer = self.post(self.owner, "customers", dict(name="Air")).json()
+        lane = dict(origin="CNPVG", destination="DEFRA")
+        flight = self.post(
+            self.owner,
+            "work/flights/0/new",
+            dict(
+                **lane,
+                pieces=5,
+                weight="50",
+                volume="0.8",
+                code="PT703",
+                carrier="Pine",
+                depart=at(8),
+                arrive=at(23),
+                cutoff=at(4),
+                aircraft="A330",
+                reference="Flight capacity",
+            ),
+        )
+        self.assertEqual(flight.status_code, 201)
+        commands = []
+        for i, user in enumerate((self.owner, self.peer)):
+            job = self.post(
+                user,
+                "shipments",
+                dict(
+                    **lane,
+                    mode="air",
+                    customer=customer["id"],
+                    direct=True,
+                    equipment="LOOSE",
+                    quantity=1,
+                    packages=5,
+                    weight="50",
+                    volume="0.8",
+                    goods="Pens",
+                ),
+            ).json()
+            selection = self.post(
+                user, "work/air-files/0/match", dict(jobs=[dict(shipment=job["id"])])
+            )
+            self.assertEqual(selection.status_code, 200, selection.data)
+            option = selection.json()["preview"]["options"][0]
+            commands.append(
+                (
+                    user,
+                    dict(
+                        option["values"],
+                        external=waybill_code("924", 17 + i),
+                        request_ref=f"P-{i}",
+                        origin_agent="P",
+                        destination_agent="D",
+                        prealert=f"Alert {i}",
+                        evidence="Instructions",
+                    ),
+                    None,
+                )
+            )
+        results = self.race("work/air-files/0/assemble", commands)
+        self.assertEqual(sorted(code for code, _ in results), [201, 409], results)
+        for model in (Waybill, AirFile, Consol, AirBooking):
+            self.assertEqual(model.objects.count(), 1)
+        self.assertEqual(Shipment.objects.filter(consol=None).count(), 1)
+        self.assertEqual(AirBooking.objects.get().pieces, 5)

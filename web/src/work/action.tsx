@@ -8,7 +8,7 @@ import { Block, Notes } from "./blocks"
 import { defaults, Fields } from "./inputs"
 import type { Contract, Option, Preview, Result, Values } from "./types"
 
-type Step = { code: string; initial?: Values }
+type Step = { code: string; initial?: Values; source?: Option; prev?: Step }
 type ActionProps = {
   path: string
   version?: number
@@ -80,7 +80,13 @@ function ActionInputs({
               option={o}
               pick={
                 preview.next || o.target
-                  ? () => show({ code: o.target || preview.next, initial: o.values })
+                  ? () =>
+                      show({
+                        code: o.target || preview.next,
+                        initial: o.values,
+                        source: o,
+                        prev: { ...step, initial: data },
+                      })
                   : undefined
               }
             />
@@ -109,6 +115,25 @@ function ActionInputs({
       <form onSubmit={submit.run} className="work-act">
         <div className="modal-body stack">
           {form.help[0] && <p className="hint">{t(...form.help)}</p>}
+          {step.source && step.prev && (
+            <div className="work-selection">
+              <details>
+                <summary>
+                  {t("已选", "Selected")} · {t(...step.source.title)}{" "}
+                  <small>{t("查看依据", "Basis")}</small>
+                </summary>
+                <Candidate option={step.source} />
+              </details>
+              <button
+                type="button"
+                className="link plain"
+                disabled={submit.busy}
+                onClick={() => show(step.prev!)}
+              >
+                {t("重新选择", "Change")}
+              </button>
+            </div>
+          )}
           <Fields
             fields={form.fields}
             path={path + "/"}

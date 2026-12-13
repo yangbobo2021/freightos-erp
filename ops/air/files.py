@@ -23,6 +23,7 @@ from ..boards.forms import Lookup, area, choice, instant, proof, ref, text
 from ..freight import verify_cargo
 from ..models import Stage
 from ..movement import Direction, reached
+from . import assembly
 from .common import ACTIVE, BOOKING, CONTROL, DIRECTIONS, FIELDS, PLANNING, Amount, demand, lane
 from .guards import canonical
 from .models import AirCredential, AirFile, House, Waybill
@@ -251,6 +252,29 @@ class AirFiles(Board):
                 "mawb": r.waybill.code,
             },
         )
+
+    @command(
+        "match",
+        "从单票配舱|Plan from shipments",
+        assembly.SELECT,
+        create=True,
+        preview=True,
+        style="ai",
+        help="直接选用未关联集运的同向单票。默认从现在和最晚备妥日起查 14 天，可调整到 45 天。可用舱位须先在航班与舱位登记。|Select unassigned jobs in one direction. Searches 14 days from now or readiness, up to 45 days. Uses registered capacity.",
+    )
+    def match(self, obj, d):
+        return assembly.propose(self, d)
+
+    @command(
+        "assemble",
+        "核对主单并申请舱位|Check MAWB and request space",
+        assembly.OPEN,
+        create=True,
+        style="hidden",
+        help="按已核对的分单汇总生成主单及舱位申请。请核实原始凭据。承运人确认需单独登记。|Create the master and request space from reviewed house totals. Check originals. Record a carrier response separately.",
+    )
+    def assemble(self, obj, d):
+        return assembly.assemble(self, d)
 
     @command(
         "new",

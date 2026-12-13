@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { lazy, Suspense, useState } from "react"
 import { FlightPlan } from "./air/plan"
 import { Commitment } from "./sales/journey"
 import { RelatedWork } from "./work/related"
@@ -150,9 +151,11 @@ function Progress({ job }: { job: Job }) {
   )
 }
 
+const AirPlanner = lazy(() => import("./air/pick"))
 function Sailing({ job, canEdit }: { job: Job; canEdit: boolean }) {
   const { t, lang } = useLang(),
     { open, ports } = useApp()
+  const [pick, select] = useState(false)
   const s = job.sailing
   const Icon = icons[job.mode]
   const start = () =>
@@ -182,14 +185,27 @@ function Sailing({ job, canEdit }: { job: Job; canEdit: boolean }) {
           </See>
         ) : (
           canEdit && (
-            <button className="plain link" onClick={start}>
-              <Plus size={15} />
-              {t("新建集运", "Create consolidation")}
-            </button>
+            <>
+              {job.mode === "air" && job.stage === "draft" && (
+                <button className="btn ai tiny" onClick={() => select(true)}>
+                  <Sparkles size={15} />
+                  {t("智能配舱", "Plan space")}
+                </button>
+              )}
+              <button className="plain link" onClick={start}>
+                <Plus size={15} />
+                {t("新建集运", "Create consolidation")}
+              </button>
+            </>
           )
         )
       }
     >
+      {pick && (
+        <Suspense fallback={<p>{t("正在读取航线", "Loading route")}</p>}>
+          <AirPlanner job={job} close={() => select(false)} />
+        </Suspense>
+      )}
       <div className="voyage-line">
         {[
           [job.origin, job.air_plan ? job.air_plan.etd : s?.etd, "ETD"],

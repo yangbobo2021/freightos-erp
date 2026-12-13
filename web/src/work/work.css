@@ -608,3 +608,35 @@
   object-fit: contain;
   border-radius: 8px;
 }
+.work-selection {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  border: 1px solid #cce1dc;
+  border-radius: 10px;
+  background: #f3f9f8;
+  flex-wrap: wrap;
+}
+.work-selection details {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.work-selection summary {
+  cursor: pointer;
+  color: var(--dark);
+  font-weight: 600;
+}
+.work-selection summary small {
+  margin-left: 5px;
+  color: var(--muted);
+}
+.work-selection article {
+  margin-top: 10px;
+  background: white;
+}
+.work-selection details[open] {
+  width: 100%;
+}

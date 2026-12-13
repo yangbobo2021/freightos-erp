@@ -52,7 +52,13 @@ class AirTargetCase(AirCase):
         )
 
     def update(self, job, **data):
-        return self.call("patch", f"shipments/{job['id']}", data, 200, self.call("get",f"shipments/{job['id']}")["version"])
+        return self.call(
+            "patch",
+            f"shipments/{job['id']}",
+            data,
+            200,
+            self.call("get", f"shipments/{job['id']}")["version"],
+        )
 
     def load_job(self, index=0):
         return self.call("get", f"shipments/{self.jobs[index]['id']}")
