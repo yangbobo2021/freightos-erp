@@ -10,6 +10,8 @@ const follow =
   /规划|跟进|拟好|行动|生成方案|处理异常|办理|制定|\b(?:plan|follow[ -]?up|resolve|prepare actions?)\b/i
 const metrics =
   /票量|转化率|毛利率?|经营分析|账龄|逾期|准点率|本月|上月|最近\d+天|按运输方式|按客户|营业额|收付|实收|应收|应付|回款|催收|待办|业务账|锁账|结案|本周|业绩|报表|\b(?:revenues?|balances?|this month|last month|margin|conversion|forecast|outstanding|overdue|task|KPI|report|closeout|shipments by|by (?:mode|customer)|payments?|billed|profit|receivables?|payables?|aging|punctuality)\b/i
+const reporting =
+  /(?:^|\s)(?:measure|metric)\s*["“「]|^指标\s*["“「]|运营分析|^(?:[^·\n]{2,60})\s+·\s+[^·\n]{1,120}$|净(?:现金|资金)流|现金净流量|资金(?:流入|流出)|实付|净收款|净付款|收款额|付款额|预收款|预付款|核销额|按(?:起运|目的|货类|客户|承运人|线路|负责人)|航班数|采纳率|建议成效|未结行数|\b(?:on[- ]time (?:arrivals?|departures?)|metrics?|adoption rate|deposits?|net cash|cash flows?|cash (?:inflows?|outflows?|received|paid)|(?:customer|bank) receipts?|payment count|quote conversion|flight count|overdue tasks?|by (?:carrier|owner|destination|origin|lane))\b/i
 const transport =
   /查件|查货|跟踪号|箱号|分单号|主单号|运单号|提单号|订舱号|客户参考号|航班进度|运输进度|\b(?:MAWB|HAWB|AWB|[MH]B\/?L|tracking|track|container|booking|waybill|bill of lading|client ref(?:erence)?)\b|^(?:\d{3}[- ]?\d{4} ?\d{4}|[a-z]{3}[ujz][- ]?\d{6}[- ]?\d|M\d{7,20})$/i
 const enquiry =
@@ -28,7 +30,7 @@ export function suggest(text: string, mode: GoalMode, desk: boolean): Route {
   if (mailRef.test(value) && desk) return "inbox"
   // Multi-line instructions can themselves include prices or tracking terms.
   if (desk && value.includes("\n") && enquiry.test(value)) return "quote"
-  if (metrics.test(value)) return "answer"
+  if (metrics.test(value) || reporting.test(value)) return "answer"
   if (
     transport.test(value) &&
     (!enquiry.test(value) || analysis.test(value) || /订舱号|客户参考号/.test(value))

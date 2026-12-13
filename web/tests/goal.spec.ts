@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { expect } from "@playwright/test"
-import { test, button, field, dialog, currentRecord, unique, fit } from "./support"
+import { test, button, field, dialog, currentRecord, unique, fit, colleague } from "./support"
 
 test("Keep the pasted enquiry intact from the dashboard to the plan and explain any reference override", async ({
   page: p,
@@ -75,4 +75,45 @@ test("Read a house, ask for a report and handle long input without creating a pl
   await expect(button(p.locator(".plan-box"), "生成方案")).toBeDisabled()
   expect((await currentRecord(p, "/briefs")).count).toBe(before)
   await fit(p)
+})
+
+test("Resolve duplicate captions and ask by visible groups from the homepage without preparing an enquiry", async ({
+  add,
+  browser,
+}) => {
+  const p = await colleague(browser, add, "manager")
+  try {
+    const before = (await currentRecord(p, "/briefs")).count
+    await p.goto("/")
+    const input = field(p, "instruction")
+    const method = p.getByLabel("处理方式", { exact: true }).locator("option:checked")
+    for (const text of [
+      "净现金流",
+      "按目的国分组",
+      "On-time departures",
+      "Net cash inflow",
+      "航司与航班 · 批次起飞准点率",
+    ]) {
+      await input.fill(text)
+      await expect(method).toContainText("查询业务")
+    }
+    await input.fill("海运订舱 CNSHA → NLRTM\n货名：展示品\n预付款 30%")
+    await expect(method).toContainText("委托方案")
+    await input.fill('Measure "On-time departures"')
+    await expect(method).toContainText("查询业务")
+    await input.press("Enter")
+    const chat = dialog(p)
+    await expect(chat).toContainText("多个报表都有这个指标")
+    await expect(chat.locator(".answer-basis code")).toHaveCount(0)
+    await button(chat, "航司与航班 · 批次起飞准点率").click()
+    await expect(chat.locator(".answer-basis code")).toHaveCount(1)
+    const box = chat.getByLabel("业务问题")
+    await box.fill("按机型")
+    await box.press("Enter")
+    await expect(chat.locator(".answer-basis code")).toHaveCount(2)
+    await expect(chat.locator(".answer-basis").last()).toContainText("批次起飞准点率 · 机型")
+    expect((await currentRecord(p, "/briefs")).count).toBe(before)
+  } finally {
+    await p.close()
+  }
 })

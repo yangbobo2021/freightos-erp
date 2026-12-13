@@ -160,3 +160,107 @@ for report in REPORTS:
             f"test_{report.key}_{offset}",
             check_batch(report, offset, min(length, offset + 20)),
         )
+
+
+class Names(CatalogCase):
+    def test_ambiguous_names_need_a_choice_in_each_language(self):
+        self.issue()
+        duplicate = self.ask("指标“期末未核销”")
+        self.assertEqual(
+            duplicate["proof"]["options"], ["应收账龄 · 期末未核销", "应付账龄 · 期末未核销"]
+        )
+        self.assertNotIn("report", duplicate["proof"])
+        self.checked(self.ask(duplicate["proof"]["options"][0], duplicate), "165.78")
+        self.checked(self.ask(duplicate["proof"]["options"][1], duplicate), "0.00")
+        first = self.ask("近30天票量")
+        multiple = self.ask('Measure "On-time departures"', first, lang="en")
+        views = {
+            self.checked(self.ask(title, multiple))["report"]
+            for title in multiple["proof"]["options"]
+        }
+        self.assertEqual(views, {"flights", "service"})
+        prior = self.pick(choice(REPORT["advice"], group="owner"), lang="en")
+        conflict = self.ask("By Decision", prior, lang="en")
+        self.assertEqual(
+            conflict["proof"]["options"], ["Group by Decision", "Date basis: Decision"]
+        )
+        for caption, field, key in [
+            ("Group by Decision", "group", "selection"),
+            ("Date basis: Decision", "by", "selected"),
+        ]:
+            self.assertEqual(self.checked(self.ask(caption, conflict))[field], key)
+        self.ask("应付账龄 · 应收核销", status=400)
+        self.use(self.member(Role.OPS), self.workspace)
+        self.ask("指标“期末未核销”", status=400)
+        self.ask("应付账龄 · 期末未核销", status=400)
+
+    def test_bilingual_groups_in_answers_match_the_live_workbook_labels(self):
+        from .test_saved import Workbooks
+
+        self.issue(n=-30)
+        self.issue("SECOND", -91)
+        for lang, expected in (
+            ("en", {"1–30 days", "Over 90 days"}),
+            ("zh", {"1–30 天", "超过 90 天"}),
+        ):
+            answer = self.ask("应收账龄 · 期末未核销", lang=lang)
+            result = self.ask("按账龄分档", answer, lang=lang)
+            labels = {row["label"] for row in result["proof"]["rows"]}
+            self.assertEqual(labels, expected)
+            scope = self.checked(result)
+            book = Workbooks.book(self, self.call("get", "performance", scope), lang)
+            try:
+                # The complete workbook also includes groups with prior rows only.
+                groups = book["Groups" if lang == "en" else "分组"]
+                labels_book = {
+                    row[0] for row in groups.iter_rows(min_row=3, values_only=True) if row[-2]
+                }
+                self.assertEqual(labels, labels_book)
+            finally:
+                book.close()
+        party = "Juno | Seatrade"
+        self.issue("THIRD", -5, party=party)
+        results = self.ask("按往来方", result)
+        self.assertIn(party, {r["label"] for r in results["proof"]["rows"]})
+
+    def test_same_report_keeps_the_client_for_group_and_date_captions(self):
+        base = self.ask("本月客户“" + self.party + "”的票量")
+        for message, column, expected in [
+            ("按起运国家或地区", "group", "from_country"),
+            ("By Destination country or region", "group", "to_country"),
+            ("日期口径：实际离港日", "by", "depart"),
+            ("By Latest ETA", "by", "eta"),
+            ("按签收日", "by", "deliver"),
+        ]:
+            base = self.ask(message, base)
+            values = self.checked(base)
+            self.assertEqual(values["f_customer"], str(self.customer["id"]))
+            self.assertEqual(values[column], expected)
+
+
+def check_titles(items):
+    def run(self):
+        for title, key, metric in items:
+            with self.subTest(title=title):
+                result = self.ask(title)
+                self.assertEqual(result["mode"], "local")
+                values = result["proof"]["report"]["scope"]
+                self.assertEqual((values["report"], values["metric"]), (key, metric))
+
+    return run
+
+
+def titles():
+    from ops.boards.forms import pair
+
+    for r in REPORTS:
+        for m in r.measures:
+            for report, metric in zip(pair(r.title), pair(m.title), strict=True):
+                yield report + " · " + metric, r.key, m.key
+
+
+labels = list(titles())
+for offset in range(0, len(labels), 25):
+    setattr(
+        CatalogGrid, f"test_bilingual_titles_{offset}", check_titles(labels[offset : offset + 25])
+    )

@@ -115,6 +115,11 @@ def without_names(text):
 def ask(req, text, codes, en, remote):
     routed = without_names(text)
     q = Question(req, routed, en)
+    if not codes:
+        from .catalog import named
+
+        if result := named(q, text):
+            return result
     result = resolve(q, codes)
     if result:
         if accounts.MUTATION.search(q.text):

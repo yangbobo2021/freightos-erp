@@ -1,11 +1,15 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Run a specific authorized measure without guessing intent from translated labels."""
 
+import re
 from datetime import timedelta
+from unicodedata import normalize
 
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
-from ..metrics.views import visible
+from ..boards.forms import pair
+from ..metrics.definitions import DIMENSIONS
+from ..metrics.views import REPORTS, visible
 from ..report_read import consistent_read
 from .analytics import render
 from .context import Question
@@ -98,7 +102,11 @@ def choose(req):
         or req.data.get("mode", "local") != "local"
     ):
         raise invalid(q)
-    report, params = select(q, choices, req.data.get("selection"))
+    return execute(q, choices, req.data.get("selection"))
+
+
+def execute(q, choices, selection):
+    report, params = select(q, choices, selection)
     return render(
         q,
         report,
@@ -108,4 +116,105 @@ def choose(req):
         "",
         "local",
         params=params,
+    )
+
+
+def folded(text):
+    return " ".join(normalize("NFKC", text).casefold().split())
+
+
+def aliases(title):
+    return {folded(t) for t in pair(title)}
+
+
+OFFICE_HEADINGS = {name for r in REPORTS for name in aliases(r.title)}
+NAMED = re.compile(r"""(?:指标|measure|metric)\s*["“「]([^"”」]{1,150})["”」]""")
+LABEL = re.compile(r"(分组:|按|改按|group by |by |日期口径:|date basis:)\s*(.{1,100})")
+
+
+def named(q, text):
+    """Resolve exact captions before treating 'booked by' as general free text."""
+    value = folded(text).rstrip("?.。")
+    if len(value) > 300:
+        return
+    prior = q.prior.get("query") or {}
+    if prior and (axis := LABEL.fullmatch(value)):
+        choices = visible(q.req)
+        report = choices.get(prior["report"])
+        if not report:
+            raise invalid(q)
+        operator, title = axis.groups()
+        axes = []
+        if operator not in {"日期口径:", "date basis:"}:
+            axes.extend(
+                ("group", key) for key in report.dimensions if title in aliases(DIMENSIONS[key])
+            )
+        if operator not in {"分组:", "group by "}:
+            axes.extend(("by", key) for key, name in report.dates.items() if title in aliases(name))
+        if len(axes) > 1:
+            return q.result(
+                q.t(
+                    "这里有两个同名口径。要按它分组，还是用作统计日期？",
+                    "Use this label as a group or as the date basis?",
+                ),
+                q.t("选择用途", "Choose a purpose"),
+                scope=q.prior,
+                options=[
+                    q.t("分组：" + pair(DIMENSIONS[k])[0], "Group by " + pair(DIMENSIONS[k])[1])
+                    if field == "group"
+                    else q.t(
+                        "日期口径：" + pair(report.dates[k])[0],
+                        "Date basis: " + pair(report.dates[k])[1],
+                    )
+                    for field, k in axes
+                ],
+            )
+        if axes:
+            field, key = axes[0]
+            selection = selection_for(report, prior["metric"], prior)
+            selection[field] = key
+            return execute(q, choices, selection)
+        if operator not in {"按", "改按", "by ", "group by "}:
+            raise invalid(q)
+    if needle := NAMED.fullmatch(value):
+        heading, title = "", needle[1]
+    elif (split := re.fullmatch(r"([^:·]+?)\s*[:·]\s*(.+)", value)) and split[1] in OFFICE_HEADINGS:
+        heading, title = split.groups()
+    else:
+        return
+    choices = visible(q.req)
+    matches = [
+        (report, m)
+        for report in choices.values()
+        if not heading or heading in aliases(report.title)
+        for m in report.measures
+        if title in aliases(m.title)
+    ]
+    if not matches:
+        raise invalid(q)
+    if len(matches) > 1:
+        return q.result(
+            q.t(
+                "多个报表都有这个指标。请选择业务口径。",
+                "More than one report has this measure. Choose a definition.",
+            ),
+            q.t("同名指标", "Matching measures"),
+            scope=q.prior or None,
+            options=[
+                pair(r.title)[int(q.en)] + " · " + pair(m.title)[int(q.en)] for r, m in matches
+            ],
+        )
+    report, m = matches[0]
+    return execute(q, choices, selection_for(report, m.key, prior))
+
+
+def selection_for(report, metric, prior):
+    return dict(
+        report=report.key,
+        metric=metric,
+        period="keep" if DATES <= prior.keys() else ("ahead" if report.future else "month"),
+        by=prior["by"]
+        if prior.get("report") == report.key and prior.get("by")
+        else next(iter(report.dates)),
+        group=prior["group"] if prior.get("group") in report.dimensions else report.group,
     )

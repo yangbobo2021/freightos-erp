@@ -9,26 +9,9 @@ from tempfile import SpooledTemporaryFile
 from rest_framework.exceptions import ValidationError
 
 from ..access import Conflict
-from ..models import Stage
-from ..movement import Category, Direction, Mode
 from ..reportbook import export
+from .captions import caption
 from .engine import evaluate
-
-CHOICES = {
-    "mode": dict(Mode.choices),
-    "direction": dict(Direction.choices),
-    "stage": dict(Stage.choices),
-    "category": dict(Category.choices),
-    "side": {"AR": "应收", "AP": "应付"},
-    "pass_through": {"yes": "代收代付", "no": "常规费用"},
-    "band": {
-        "current": "未逾期",
-        "late30": "1–30 天",
-        "late60": "31–60 天",
-        "late90": "61–90 天",
-        "older": "超过 90 天",
-    },
-}
 
 
 class Storage:
@@ -98,27 +81,7 @@ class AnalysisBook:
     def label(self, k, label):
         if not label:
             return self.t("未登记|Unspecified")
-        if k in (
-            "state",
-            "kind",
-            "service",
-            "relation",
-            "reply",
-            "channel",
-            "reply_channel",
-            "customer_reply",
-            "selection",
-            "strategy",
-            "factor",
-            "feedback",
-            "assessment",
-            "event",
-            "leg",
-        ):
-            return self.t(label)
-        if not self.en:
-            return CHOICES.get(k, {}).get(label, label)
-        return label
+        return caption(k, label, self.en)
 
     def table(self, name, columns, rows, subtitle=None):
         self.tables.append(

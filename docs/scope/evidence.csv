@@ -900,6 +900,7 @@ G008,"web/tests/clientbills.spec.ts::recipient confirms a bill, disputes an item
 G008,web/tests/clienthome.spec.ts::one client desk follows live shipments and drops signed invoices from the queue across languages
 G008,web/tests/creditnotes.spec.ts::match one supplier note to two AP bills and approve the full set independently
 G008,web/tests/journal.spec.ts::Lock a reviewed freight register then reopen it without changing the original evidence
+G009,ops/tests/test_catalog.py::Names.test_bilingual_groups_in_answers_match_the_live_workbook_labels
 G009,ops/tests/test_clientstatements.py::ClientPeriods.test_client_sheet_ties_frozen_balance_and_links_only_named_bills
 G009,ops/tests/test_clientstatements.py::ClientPeriods.test_opening_advance_must_belong_to_same_company
 G009,ops/tests/test_clientstatements.py::ClientPeriods.test_replacement_after_backdated_allocation_keeps_old_period
@@ -965,6 +966,7 @@ G011,web/tests/profit.spec.ts::verify two currencies against a reviewed rate tab
 G012,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
 G012,ops/tests/test_airservice.py::AirService.test_different_houses_on_one_master_and_timezone_boundary
 G012,ops/tests/test_catalog.py::MetricChoice.test_keep_filters_while_changing_metric_or_date_and_repeat_with_new_data
+G012,ops/tests/test_catalog.py::Names.test_same_report_keeps_the_client_for_group_and_date_captions
 G012,ops/tests/test_combinations.py::Combinations.test_all_freight_profiles_reconcile_to_report_across_borders
 G012,ops/tests/test_jobresults.py::Results.test_lane_and_customer_month_filters_are_distinct_and_exclude_cancelled
 G012,ops/tests/test_metrics.py::TrafficReports.test_local_date_comparison_and_drill_apply_the_same_filters_and_no_money
@@ -986,15 +988,18 @@ G013,ops/tests/test_activity.py::SeaActivity.test_written_reconciliation_does_no
 G013,ops/tests/test_airservice.py::AirService.test_confirmed_plan_retains_original_and_counts_delay_from_flight_in_ai
 G013,ops/tests/test_airservice.py::AirService.test_split_connection_compares_last_batch_to_customer_date_and_replans
 G013,ops/tests/test_carriage.py::HandoverKpis.test_followup_estimates_do_not_reset_original_pickup_or_delivery_promises
+G013,ops/tests/test_catalog.py::Names.test_ambiguous_names_need_a_choice_in_each_language
 G013,ops/tests/test_metrics.py::TrafficReports.test_service_initial_and_revised_schedule_missing_receipt_and_open_dwell
 G013,ops/tests/test_ocean_corridor.py::OceanCorridor.test_two_lcl_shipments_cross_offices_without_duplicate_equipment_or_imported_clearance
 G013,ops/tests/test_seaassembly.py::SeaAssemblyTests.test_sold_commitment_survives_the_move_from_inbox_to_space_request
 G013,ops/tests/test_seaprogress.py::OceanProgressTests.test_port_waiting_and_elapsed_units_deduplicate_one_box_with_two_jobs
 G013,web/tests/catalog.spec.ts::Switch from an individual shipment to office metrics without carrying private job scope
+G013,web/tests/goal.spec.ts::Resolve duplicate captions and ask by visible groups from the homepage without preparing an enquiry
 G013,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
 G014,ops/tests/test_carriage.py::HandoverKpis.test_followup_estimates_do_not_reset_original_pickup_or_delivery_promises
 G014,ops/tests/test_carriercost.py::CarrierCosts.test_matched_estimate_bill_variance_and_supplier_reversal_keep_both_amounts
 G014,ops/tests/test_catalog.py::MetricChoice.test_choose_by_role_and_check_explicit_scope_before_running
+G014,ops/tests/test_catalog.py::Names.test_bilingual_groups_in_answers_match_the_live_workbook_labels
 G014,ops/tests/test_jobresults.py::Results.test_lane_and_customer_month_filters_are_distinct_and_exclude_cancelled
 G014,ops/tests/test_jobresults.py::Results.test_unmixed_native_profit_matches_reports_after_credits_pass_throughs_and_provisions
 G014,ops/tests/test_metrics.py::TrafficReports.test_invalid_scopes_and_paginated_intersections
@@ -1311,6 +1316,9 @@ N012,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves
 N012,ops/tests/test_catalog.py::MetricChoice.test_choose_by_role_and_check_explicit_scope_before_running
 N012,ops/tests/test_catalog.py::MetricChoice.test_currency_clarification_survives_metric_and_date_changes
 N012,ops/tests/test_catalog.py::MetricChoice.test_keep_filters_while_changing_metric_or_date_and_repeat_with_new_data
+N012,ops/tests/test_catalog.py::Names.test_ambiguous_names_need_a_choice_in_each_language
+N012,ops/tests/test_catalog.py::Names.test_bilingual_groups_in_answers_match_the_live_workbook_labels
+N012,ops/tests/test_catalog.py::Names.test_same_report_keeps_the_client_for_group_and_date_captions
 N012,ops/tests/test_combinations.py::Combinations.test_all_forwarding_roles_check_finance_analytics_ai_and_cross_office_access
 N012,ops/tests/test_combinations.py::Combinations.test_all_freight_profiles_reconcile_to_report_across_borders
 N012,ops/tests/test_constraints.py::BusinessFilters.test_endpoint_country_changing_the_lane_and_clearing
@@ -1356,6 +1364,7 @@ N012,web/tests/catalog.spec.ts::Find a measure using English words in Chinese an
 N012,web/tests/catalog.spec.ts::Switch from an individual shipment to office metrics without carrying private job scope
 N012,web/tests/closeout.spec.ts::Recheck a delivered shipment after a finance colleague posts a last charge
 N012,"web/tests/goal.spec.ts::Read a house, ask for a report and handle long input without creating a plan"
+N012,web/tests/goal.spec.ts::Resolve duplicate captions and ask by visible groups from the homepage without preparing an enquiry
 N012,web/tests/jobresults.spec.ts::Reconcile one shipment in each currency and carry the same job and dates to analytics
 N012,"web/tests/questions.spec.ts::Ask for a job share, read the full bill and start a separate plan on a phone"
 N012,web/tests/questions.spec.ts::Ask from a filtered report and detect a posting made after the chart was opened
@@ -1400,6 +1409,7 @@ N016,ops/tests/test_road_intake.py::IntakeTests.test_address_similarity_time_and
 N016,ops/tests/test_road_intake.py::IntakeTests.test_reviewed_alias_customer_direction_and_withdrawal
 N016,ops/tests/test_wording.py::Wording.test_guard
 N016,ops/tests/test_wording.py::Wording.test_uncertain
+N016,web/tests/goal.spec.ts::Resolve duplicate captions and ask by visible groups from the homepage without preparing an enquiry
 N016,web/tests/loadsheet.spec.ts::withhold a packing table with conflicting values and require review evidence
 N016,web/tests/provenance.spec.ts::Choose an annotated field and keep local measurements without a second provider submission
 N016,web/tests/provenance.spec.ts::Keep provider advice separate from inbox fields and retry locally after interruption
