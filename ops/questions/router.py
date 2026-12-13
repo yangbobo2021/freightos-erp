@@ -7,20 +7,32 @@ from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import ValidationError
 
 from ..access import COMMERCIAL, positive_id, require
+from ..assistant import NOTICE
 from ..models import Shipment
 from ..report_read import consistent_read
 from . import accounts, closing, register
 from .context import Question
+from .lookup import lookup
+from .references import split
 
+DRAFT = re.compile(
+    r"邮件|通知|回复|写信|客户进度|mail|draft|customer (?:message|update)|update (?:the )?(?:customer|client)",
+    re.I,
+)
 GLOBAL = re.compile(r"全公司|全机构|全部单票|全体|全局|company.wide|all shipments|workspace", re.I)
 
 
 @consistent_read
 def resolve(q, codes):
     req = q.req
-    text = q.text
+    ref, text = split(q)
+    if ref:
+        q.text = text
+        codes = set(re.findall(r"(?<![A-Z0-9])S\d{7,20}(?![A-Z0-9])", text.upper()))
     refs = set(accounts.BILL.findall(text.upper()))
     external = accounts.EXTERNAL.findall(text)
+    if ref and (refs or external or GLOBAL.search(text) or register.wants(q)):
+        raise ValidationError(q.t("请先核对一个运输编号。", "Check one freight reference first."))
     if codes and (refs or external):
         raise ValidationError(
             q.t("请先选择一个单票或账单编号。", "Choose a job or bill reference first.")
@@ -34,6 +46,12 @@ def resolve(q, codes):
                 )
             )
         return register.answer(q)
+    if not (refs or external or GLOBAL.search(text)):
+        result = lookup(q, codes, ref, notice=bool(DRAFT.search(text)))
+        if result:
+            return result
+    if NOTICE.search(text):
+        return
     if closing.INTENT.search(text) and not GLOBAL.search(text):
         if refs or external:
             raise ValidationError(
@@ -75,14 +93,14 @@ def ask(req, text, codes, en, remote):
     q = Question(req, text, en)
     result = resolve(q, codes)
     if result:
-        if accounts.MUTATION.search(text):
+        if accounts.MUTATION.search(q.text):
             result["answer"] = (
                 q.t("本次仅查询记录，未办理任何业务。", "Read only. No action was taken.")
                 + "\n"
                 + result["answer"]
             )
         return result
-    if codes or req.data.get("shipment") and not GLOBAL.search(text):
+    if NOTICE.search(text) or codes or req.data.get("shipment") and not GLOBAL.search(text):
         return None
     from .analytics import analyze
 
