@@ -169,6 +169,10 @@ class ChildRecords(EditRecords):
     def touch(self, item):
         job = item.shipment
         revise(job)
+        if isinstance(item, CargoLine):
+            from .brokerage.service import on_job
+
+            on_job(self.request, job)
         record_event(
             self.request,
             job,

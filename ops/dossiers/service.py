@@ -27,6 +27,9 @@ def items(p):
 
 def update(req, p, state, evidence, **changes):
     revise(p, state=state, **changes)
+    from ..brokerage.service import on_pack
+
+    on_pack(req, p)
     resolve_action(req, pack_path(p), "handover", evidence)
     if state not in ("complete", "void"):
         request_action(
@@ -131,6 +134,9 @@ def invalidate(req, p, explanation, ids=None):
 
 
 def on_document(req, doc):
+    from ..brokerage.service import on_document as broker_document
+
+    broker_document(req, doc)
     related = (
         doc.deliverables.exclude(state="void")
         .exclude(dossier__state="void")

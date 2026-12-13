@@ -161,3 +161,4 @@ meta.md       规约的规约
 | [carriage.md](packages/carriage.md) | 外包提送与分段交接 |
 | [carriercost.md](packages/carriercost.md) | 承运比价与应付核对 |
 | [carriermetrics.md](packages/carriermetrics.md) | 承运商履约与成本分析 |
+| [brokerage.md](packages/brokerage.md) | 受托报关与放行核对 |

@@ -13,6 +13,7 @@ from ..air import files, flights, handling, incidents, stock, units  # noqa: F40
 from ..bonded import boards as bonded_stock  # noqa: F401
 from ..borders import profiles as border_profiles  # noqa: F401
 from ..borders import receipts as customs_filings  # noqa: F401
+from ..brokerage import board as broker_cases  # noqa: F401
 from ..care import boards as care_requests  # noqa: F401
 from ..carriage import board as carrier_orders  # noqa: F401
 from ..cds import board as cds_transmissions  # noqa: F401

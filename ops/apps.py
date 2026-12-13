@@ -13,6 +13,7 @@ class OpsConfig(AppConfig):
         from .billing import models as billing_models  # noqa: F401
         from .bonded import models as bond_models  # noqa: F401
         from .borders import models as border_models  # noqa: F401
+        from .brokerage import models as brokerage_models  # noqa: F401
         from .care import models as care_models  # noqa: F401
         from .carriage import models as carriage_models  # noqa: F401
         from .cds import models as cds_models  # noqa: F401

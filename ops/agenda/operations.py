@@ -364,7 +364,7 @@ def task_group(path):
         return "air"
     if slug.startswith(("ocean-", "sea-")):
         return "sea"
-    if slug in ("certificates", "dossiers", "screenings", "advance-reports"):
+    if slug in ("certificates", "dossiers", "screenings", "advance-reports", "broker-cases"):
         return "docs"
     return "task"
 

@@ -165,7 +165,11 @@ def transit_gate(job, kind, when):
         guard(job, kind, when)
 
 
-def customs_release(job, flow=None, at=None):
+def customs_release(job, flow=None, at=None, *, before_load=False):
+    if not before_load:
+        from .brokerage.guards import check_movement
+
+        check_movement(job, flow, at)
     if tracked(job.workspace, "customs"):
         from .entries.guards import guard
 

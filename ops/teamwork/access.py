@@ -37,7 +37,7 @@ def group(t):
             return "sea"
         if slug in ("certificates", "dossiers"):
             return "docs"
-        if slug in ("screenings", "advance-reports"):
+        if slug in ("screenings", "advance-reports", "broker-cases"):
             return "border"
         if slug.startswith("hub-"):
             return "hub"
@@ -109,6 +109,13 @@ def requirements(task):
         roles = tuple(r for r in command.roles or board.write if r in STAFF and r in board.read)
         return Eligibility(roles, tuple(sorted({n for n in blocked if n})), code, obj.version)
 
+    if slug == "broker-cases":
+        if obj.state == "review":
+            notice = obj.releases.filter(revision=obj.revision).first()
+            return need("review", notice.author_id) if notice else Eligibility()
+        return need(
+            {"hold": "resume", "lodged": "release", "released": "apply"}.get(obj.state, "lodge")
+        )
     if slug == "carrier-orders":
         from ..carriage.costs import SOURCE, current
         from ..carriage.service import next_action

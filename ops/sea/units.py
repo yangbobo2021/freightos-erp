@@ -134,6 +134,9 @@ def activity(board, u, target, d, *, transfer=False):
         ensure(not changed(u.booking), "请先核对订舱变更。")
         for j in jobs:
             ensure(j.stage not in (Stage.DRAFT, Stage.CANCELLED), "请先在单票确认订舱。")
+            from ..brokerage.guards import check_movement
+
+            check_movement(j, "export", at)
             validate_total(j)
     if target == "landed":
         ensure(

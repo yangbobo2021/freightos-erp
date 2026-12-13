@@ -722,6 +722,17 @@ G003,ops/tests/test_carriercost.py::CarrierCosts.test_deadline_and_multi_currenc
 G003,ops/tests/test_carriercost.py::CarrierCosts.test_observed_results_rank_carriers_and_rejected_offers_never_change_instructions
 G003,"web/tests/carriage.spec.ts::Carrier waybill, final mile exception and partial receipts close a parcel job without a fleet"
 G003,"web/tests/carriage.spec.ts::Compare provider offers before dispatch, get independent pricing approval and reuse an estimate"
+G004,ops/tests/test_brokerage.py::BrokerageCases.test_filing_basis_is_current_when_goods_or_references_change
+G004,ops/tests/test_brokerage.py::BrokerageCases.test_history_scoped_party_and_country
+G004,ops/tests/test_brokerage.py::BrokerageCases.test_holds_evidence_changes_supplements_and_multiple_regions
+G004,ops/tests/test_brokerage.py::BrokerageCases.test_import_stage_and_jurisdiction_on_cross_trade
+G004,ops/tests/test_brokerage.py::BrokerageCases.test_sea_origin_receipts_and_independent_post
+G004,"web/tests/brokerage.spec.ts::record a broker mandate, acknowledge documents and post clearance with independent evidence"
+G005,ops/tests/test_brokerage.py::BrokerBoarding.test_boarding_requires_effective_release_at_actual_time
+G005,ops/tests/test_brokerage.py::BrokerUplift.test_accept_freight_but_hold_uplift_for_origin_clearance
+G005,ops/tests/test_brokerage.py::BrokerageCases.test_holds_evidence_changes_supplements_and_multiple_regions
+G005,ops/tests/test_brokerage.py::BrokerageCases.test_import_stage_and_jurisdiction_on_cross_trade
+G005,ops/tests/test_brokerage.py::BrokerageCases.test_sea_origin_receipts_and_independent_post
 G005,ops/tests/test_carriage.py::CarrierOrders.test_import_delivery_requires_release_and_incidents_stop_receipt
 G005,ops/tests/test_seacollection.py::DestinationReleaseTests.test_active_credit_hold_checked_at_exit_without_exposing_the_limit
 G005,ops/tests/test_seacollection.py::DestinationReleaseTests.test_authorized_transfer_requires_separate_arrival_and_customer_release

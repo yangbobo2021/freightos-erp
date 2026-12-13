@@ -5,6 +5,7 @@ import { SeaProgress, seaNext } from "./sea/plan"
 import { Commitment } from "./sales/journey"
 import { RelatedWork } from "./work/related"
 import { Prepare } from "./studio"
+import { Brokerage, brokerNext } from "./brokerage"
 import { carrierNext } from "./carriage"
 import { FreightPanel } from "./freight"
 import { icons, stageName, waterMode, modeLabel, equipmentList } from "./movement"
@@ -298,7 +299,8 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
   const [params, setParams] = useSearchParams()
   const next = job.itinerary[job.itinerary.indexOf(job.stage) + 1]
   const options = steps(t, job)
-  const pendingWork = airNext(t, job, next) || seaNext(t, job) || carrierNext(t, job, next)
+  const pendingWork =
+    brokerNext(t, job, next) || airNext(t, job, next) || seaNext(t, job) || carrierNext(t, job, next)
   const open = !["closed", "cancelled"].includes(job.stage)
   const credit = useQuery<CreditCheck>(open ? "shipments/" + job.id + "/credit" : null)
   const held =
@@ -531,6 +533,7 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
               filters={link}
               allow={open && writers.documents.includes(role)}
             />
+            <Brokerage job={job} canEdit={edit || role === "customs"} />
           </>
         )}
         {current === "tasks" && (

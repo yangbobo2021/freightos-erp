@@ -10,6 +10,7 @@ from . import product
 from .access import DESK, LEADS, OPERATIONS, record_event, require, revise
 from .air.guards import protect_master, protect_milestone, protect_shipment
 from .air.models import AirFile
+from .brokerage import guards as brokerage
 from .care import flow as service_cases
 from .carriage import guards as carriage
 from .checks import discrepancies
@@ -112,6 +113,15 @@ class Consols(EditRecords):
     filters = {k: k for k in LANE_FIELDS}
     order = ("-etd", "-id")
 
+    def perform_update(self, serializer):
+        from .brokerage.service import on_job
+
+        before = serializer.instance.mbl
+        super().perform_update(serializer)
+        if before != serializer.instance.mbl:
+            for job in serializer.instance.shipments.filter(broker_cases__isnull=False).distinct():
+                on_job(self.request, job)
+
 
 class ContainerSerializer(RecordSerializer):
     shipment_number = serializers.CharField(source="shipment.number", read_only=True)
@@ -199,6 +209,7 @@ class ShipmentSerializer(DirectorySerializer):
             ensure_open(previous)
             service_cases.guard_edit(previous, attrs)
             carriage.protect(previous, attrs)
+            brokerage.protect(previous, attrs)
             fixed = set()
             if (
                 product.tracked(previous.workspace, "customs")
@@ -262,6 +273,13 @@ class ShipmentSerializer(DirectorySerializer):
 
 
 class ShipmentDetail(ShipmentSerializer):
+    broker_cases = serializers.SerializerMethodField()
+
+    def get_broker_cases(self, obj):
+        from .brokerage.panels import facts
+
+        return facts(obj)
+
     carrier_orders = serializers.SerializerMethodField()
 
     def get_carrier_orders(self, obj):
@@ -340,6 +358,7 @@ def validate_step(job, target, day=None, *, prospective=False):
     advance.guard_step(job, target, day)
     service_cases.guard_step(job, target)
     carriage.guard_step(job, target, day, prospective)
+    brokerage.guard_step(job, target, day)
     if (
         target in (Stage.CANCELLED, Stage.CLOSED)
         and job.funds.filter(state__in=["review", "approved", "available"]).exists()
@@ -431,6 +450,9 @@ def record_stage(request, job, target, day, evidence):
     optional.milestone(request, job, target, day, evidence)
     space.milestone(request, job, target, day, evidence)
     ocean_progress(request, job, target)
+    from .brokerage.service import milestone as broker_milestone
+
+    broker_milestone(request, job)
     trigger(request, job, day)
     record_event(request, job, "advance", stage=target, evidence=evidence, date=day)
     return event
@@ -529,6 +551,12 @@ class Shipments(EditRecords):
                 details=gates if request.commercial else None,
             )
         )
+
+    def perform_update(self, serializer):
+        from .brokerage.service import on_job
+
+        super().perform_update(serializer)
+        on_job(self.request, serializer.instance)
 
     def perform_create(self, serializer):
         super().perform_create(serializer)
