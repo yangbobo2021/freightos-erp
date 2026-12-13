@@ -389,6 +389,8 @@ F099,web/tests/energy.spec.ts::match fleet fuel purchases to readings and post t
 F099,web/tests/roadbills.spec.ts::settle a delivered trip with tolls and hold the balance on a disputed receipt
 F100,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 F101,ops/tests/test_agency.py::AgencyTests.test_multi_voyage_statement_exclusivity_and_transfer_reversal
+F102,ops/tests/test_accruals.py::CostRecognition.test_actual_supplier_cost_supersedes_accrual_only_for_billed_jobs
+F102,ops/tests/test_accruals.py::CostRecognition.test_followup_belongs_to_one_supplier_and_effective_day
 F103,ops/tests/test_ledger.py::LedgerTests.test_due_bands_are_disjoint_and_use_the_open_amount
 F104,ops/tests/test_ledger.py::LedgerTests.test_batch_requires_same_scope_and_total
 F104,ops/tests/test_payables.py::SupplierBills.test_parse_match_cost_variance_and_record_after_independent_review

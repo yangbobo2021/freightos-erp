@@ -128,3 +128,4 @@ meta.md       规约的规约
 | [billing.md](packages/billing.md) | 货代账单 |
 | [settlement.md](packages/settlement.md) | 收付与账单更正 |
 | [payables.md](packages/payables.md) | 供应商账单识别与匹配 |
+| [accruals.md](packages/accruals.md) | 成本预提与清理 |

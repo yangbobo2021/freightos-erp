@@ -133,6 +133,14 @@ class Charges(CreateRecords):
             query = query.filter(
                 state="estimated", shipment_id__isnull=False, pass_through=False
             ).exclude(bill_lines__reserved=True)
+        if not self.detail and self.request.query_params.get("unaccrued") == "1":
+            query = (
+                query.filter(
+                    state="estimated", shipment_id__isnull=False, pass_through=False, direction="AP"
+                )
+                .exclude(accruals__state="open")
+                .exclude(bill_lines__reserved=True)
+            )
         if not self.detail and self.request.query_params.get("charge"):
             from .access import positive_id
 
@@ -199,6 +207,8 @@ class Charges(CreateRecords):
         charge = self.get_object()
         manual(charge)
         ensure_editable(charge)
+        if charge.accruals.filter(state="open").exists():
+            raise ValidationError("撤回待收单预提前不能作废此费用。")
         if charge.state == "void" or received(charge):
             raise ValidationError("账单已作废或有未冲销流水。")
         if charge.state == "invoiced":

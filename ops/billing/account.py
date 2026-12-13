@@ -42,6 +42,10 @@ def write(
 def invoice(req, c, day=None, tax=0):
     if day and c.due_on < day:
         raise ValidationError("到期日不能早于账单日期。")
+    if c.direction == "AP":
+        from .accruals import clear
+
+        clear(req, c, day or min(timezone.localdate(), c.due_on))
     return write(
         req,
         c,

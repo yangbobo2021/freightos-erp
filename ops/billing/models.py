@@ -146,3 +146,34 @@ class BillCredit(Numbered):
             ),
         ]
         ordering = ["-pk"]
+
+
+class CostAccrual(Numbered):
+    charge = m.ForeignKey(Charge, on_delete=m.PROTECT, related_name="accruals")
+    state = m.CharField(max_length=12, default="open")
+    service_on = m.DateField()
+    due_on = m.DateField()
+    estimate = m.DecimalField(max_digits=17, decimal_places=3)
+    amount = m.DecimalField(max_digits=17, decimal_places=3)
+    actor = m.ForeignKey(Membership, on_delete=m.PROTECT, related_name="+")
+    evidence = m.CharField(max_length=300)
+    contacts = m.JSONField(default=list)
+    closed_on = m.DateField(null=True)
+    closed_by = m.ForeignKey(Membership, on_delete=m.PROTECT, null=True, related_name="+")
+    reason = m.CharField(max_length=300, blank=True)
+    actual = m.DecimalField(max_digits=17, decimal_places=3, null=True)
+    invoice = m.CharField(max_length=100, blank=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["charge"], condition=m.Q(state="open"), name="accrue_cost_once"
+            ),
+            m.CheckConstraint(condition=m.Q(amount__gt=0), name="positive_accrued_cost"),
+            m.CheckConstraint(
+                condition=m.Q(closed_on__isnull=True) | m.Q(closed_on__gte=m.F("service_on")),
+                name="accrual_effective_order",
+            ),
+        ]
+        indexes = [m.Index(fields=["workspace", "state", "due_on"])]
