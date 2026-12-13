@@ -394,6 +394,11 @@ export function DispatchChannel({
           {t("作业已变化，刷新运次", "Trip changed. Reload trip")}
         </button>
       )}
+      {crew && d.state === "active" && !changed && (
+        <a className="link" href={"/driver-kit/#prepare=" + workspace.id + "." + id}>
+          {t("准备离线作业", "Prepare offline records")}
+        </a>
+      )}
       {d.position && <Reading p={d.position} />}
       {active && d.more && (
         <button className="link" onClick={() => go(d.messages[0]?.id)}>

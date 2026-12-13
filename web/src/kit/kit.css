@@ -1,0 +1,147 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.kit {
+  width: min(100%, 680px);
+  margin: auto;
+  padding: 16px;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  padding-bottom: 6vh;
+}
+.kit > header,
+.kit > footer,
+.kit-row,
+.kit-actions,
+.kit-order,
+.kit-log summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.kit > header span:not(.brand-mark),
+.kit-row b,
+.kit-log b {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--dark);
+}
+.kit > header span:not(.brand-mark) {
+  margin-left: auto;
+}
+.kit > footer {
+  font-size: 13px;
+  color: var(--muted);
+}
+.kit > section {
+  background: white;
+  border-radius: 14px;
+  padding: 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 15px;
+  border: 1px solid var(--line);
+  box-shadow: var(--elevation);
+  overflow-wrap: anywhere;
+}
+.kit h1 {
+  font-size: 21px;
+  letter-spacing: -0.02em;
+}
+.kit h2 {
+  font-size: 17px;
+  margin-bottom: 3px;
+}
+.kit .btn {
+  min-height: 40px;
+}
+.kit .btn.primary {
+  min-height: 46px;
+}
+.kit p {
+  color: #4e626e;
+  line-height: 1.65;
+  font-size: 13px;
+}
+.kit small {
+  color: #526570;
+}
+.kit-entry {
+  margin: 4vh auto;
+  width: min(100%, 460px);
+}
+.kit-entry > svg {
+  color: var(--teal);
+}
+.kit-entry label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.kit-entry input,
+.kit-entry select {
+  width: 100%;
+  height: 46px;
+  font-size: 16px;
+}
+.kit-actions button {
+  flex: 1 1 auto;
+}
+.kit-order {
+  background: var(--tint);
+  border-radius: 8px;
+  padding: 13px;
+  color: var(--dark);
+  gap: 5px 10px;
+}
+.kit-order p {
+  flex-basis: 100%;
+}
+.kit-log details {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.kit-log summary {
+  font-size: 13px;
+  cursor: pointer;
+}
+.kit-log summary span:before {
+  content: "+";
+  margin-right: 8px;
+  font-weight: 600;
+}
+.kit-log details[open] summary span:before {
+  content: "−";
+}
+.kit-log details[open] summary {
+  margin-bottom: 8px;
+}
+.kit-log img {
+  display: block;
+  max-width: 100%;
+  max-height: 180px;
+}
+.kit-log b.unposted {
+  color: #9b551c;
+}
+.kit-log .negative,
+.kit p.negative {
+  color: var(--red);
+}
+@media (max-width: 500px) {
+  .kit {
+    padding: 12px;
+    gap: 12px;
+  }
+  .kit > section {
+    padding: 16px;
+  }
+  .kit .kit-actions button {
+    flex-basis: 100%;
+  }
+  .kit .kit-entry {
+    margin: 0;
+  }
+}

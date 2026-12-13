@@ -15,6 +15,7 @@ from .insights import Analytics, Decisions, History, Overview, Ports, Search
 from .ledger import Aging, Remittances
 from .offices import Geography, Locations, Offices
 from .road.field import FieldUpdates
+from .road.kit import DriverKit
 from .schedule import Schedule, SchedulePreview
 from .transport import Consols, Containers, Shipments
 from .workflow import Rules, Tasks
@@ -41,6 +42,8 @@ urlpatterns = (
     router.urls
     + board_urls
     + [
+        path("field/<int:pk>/kit/", DriverKit.as_view()),
+        path("field/<int:pk>/kit/<int:member>/<slug:action>/", DriverKit.as_view()),
         path("field/", FieldUpdates.as_view()),
         path("field/<int:pk>/", FieldUpdates.as_view()),
         path("studio/", Studio.as_view()),

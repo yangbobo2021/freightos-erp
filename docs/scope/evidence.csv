@@ -600,7 +600,14 @@ T015,web/tests/roadissues.spec.ts::a driver holds a partial pickup until indepen
 T016,ops/tests/test_roadproof.py::RoadProofTests.test_authority_image_capture_integrity_and_scoped_download
 T016,ops/tests/test_roadproof.py::RoadProofTests.test_reused_image_review_and_immutable_correction_versions
 T016,web/tests/trips.spec.ts::dispatch to one driver and reconcile station receipts and actual mileage on mobile
+T017,ops/tests/test_driverkit.py::DriverKitTests.test_only_assigned_active_crew_can_prepare_a_minimal_manifest
+T017,ops/tests/test_driverkit.py::DriverKitTests.test_ordered_replay_recovers_lost_ack_and_checks_business_invariants
+T017,ops/tests/test_driverkit.py::DriverKitTests.test_wrong_operator_and_newer_run_prevent_silent_rebase
 T017,ops/tests/test_trips.py::TripTests.test_weak_connection_replayed_receipt_does_not_duplicate_parts
+T017,web/tests/driverkit.spec.ts::correct a rejected offline timestamp before uploading dependent entries
+T017,web/tests/driverkit.spec.ts::do not post stored entries after switching the driver identity
+T017,web/tests/driverkit.spec.ts::hold later records if the live stop changed while disconnected
+T017,"web/tests/driverkit.spec.ts::reopen encrypted trip offline, then retry a lost receipt with one handover"
 T018,ops/tests/test_field.py::FieldTests.test_geofence_estimate_rejects_outliers_and_expires_without_arrival
 T018,ops/tests/test_field.py::FieldTests.test_only_authorised_fresh_driver_position_for_the_right_stop
 T018,"web/tests/field.spec.ts::share a scoped position, stop tracking, and exchange priority dispatch receipts"
@@ -616,6 +623,7 @@ T024,ops/tests/test_trips.py::TripTests.test_five_completed_runs_feed_next_forec
 T024,ops/tests/test_trips.py::TripTests.test_partial_pickup_and_delivery_replay_receipts_duty_and_actual_cost_basis
 T024,"web/tests/shifts.spec.ts::accept the assigned duty on mobile, inspect a vehicle and record driving time"
 T024,web/tests/trips.spec.ts::dispatch to one driver and reconcile station receipts and actual mileage on mobile
+T025,"web/tests/driverkit.spec.ts::reopen encrypted trip offline, then retry a lost receipt with one handover"
 T025,"web/tests/field.spec.ts::share a scoped position, stop tracking, and exchange priority dispatch receipts"
 V001,ops/tests/test_liner.py::LinerTests.test_rotation_copy_uses_local_day_and_assigns_a_new_identity
 V001,web/tests/liner.spec.ts::build a published rotation and confirm an optimized reefer request

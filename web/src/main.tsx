@@ -1,7 +1,16 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import "./base.css"
 import { createRoot } from "react-dom/client"
-import { useState, useEffect, useCallback, useMemo, Component, type ReactNode } from "react"
+import {
+  lazy,
+  Suspense,
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  Component,
+  type ReactNode,
+} from "react"
 import { BrowserRouter } from "react-router-dom"
 import { ArrowRight, Eye, EyeOff, Globe2, LockKeyhole } from "lucide-react"
 import { Locale, useLang, createClient, type Client } from "./api"
@@ -327,8 +336,15 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
     )
   }
 }
+const DriverKit = lazy(() => import("./kit"))
 createRoot(document.getElementById("root")!).render(
   <Boundary>
-    <App />
+    {location.pathname === "/driver-kit/" ? (
+      <Suspense fallback={<Load />}>
+        <DriverKit />
+      </Suspense>
+    ) : (
+      <App />
+    )}
   </Boundary>,
 )

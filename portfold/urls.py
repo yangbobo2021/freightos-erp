@@ -16,6 +16,14 @@ def index(request):
     return FileResponse(file.open("rb"), content_type="text/html; charset=utf-8")
 
 
+@never_cache
+def kit_worker(request):
+    script = settings.BASE_DIR / "web/dist/driver-kit/worker.js"
+    if not script.exists():
+        return HttpResponse("Build web assets first.", status=503)
+    return FileResponse(script.open("rb"), content_type="text/javascript; charset=utf-8")
+
+
 def health(request):
     with connection.cursor() as cursor:
         cursor.execute("SELECT 1")
@@ -23,6 +31,7 @@ def health(request):
 
 
 urlpatterns = [
+    path("driver-kit/worker.js", kit_worker),
     path("api/health/", health),
     path("api/session/", Session.as_view()),
     path("api/team/", Team.as_view()),
