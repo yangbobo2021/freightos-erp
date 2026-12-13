@@ -17,7 +17,7 @@ from ..movement import Direction, reached
 from ..road import proofs
 from ..transit.process import guard as transit
 from . import common as c
-from . import movements, orders
+from . import movements, orders, variances
 from .models import RiverMovement, RiverReceiptLot, RiverSignoff
 
 
@@ -140,6 +140,7 @@ def bundle(r):
                     packages=x.packages,
                     gross=num(x.weight),
                     seal=x.seal,
+                    discrepancies=variances.receipt(x.lot),
                 )
                 for x in doc.lines.all()
             ],

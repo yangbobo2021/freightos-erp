@@ -90,9 +90,12 @@ B011,ops/tests/test_riverchanges.py::LateCalls.test_alongside_extension_then_del
 B011,ops/tests/test_riverchanges.py::LateCalls.test_effect_on_reserved_cargo_and_nominations_is_visible
 B011,ops/tests/test_riverchanges.py::LateCalls.test_extension_cannot_overlap_another_boat
 B011,ops/tests/test_riverchanges.py::LateCalls.test_revision_requires_second_author_and_every_terminal_receipt
+B011,ops/tests/test_riverclaims.py::QuayShortage.test_transfer_carries_actual_signed_quantities_and_settlement
+B011,ops/tests/test_riverclaims.py::SealCheck.test_replacement_seal_respects_notice_and_original_box
 B011,ops/tests/test_riverrescue.py::RiverRescue.test_missed_connection_preserves_first_leg_and_custody
 B011,ops/tests/test_riverrescue.py::RiverRescue.test_occupancy_changes_invalidate_resume_and_exclude_original_voyage
 B011,ops/tests/test_riverrescue.py::RiverRescue.test_release_waits_for_terminal_cancellation_and_rebuilds_both_notices
+B011,web/tests/rivermoves.spec.ts::load and discharge a barge with terminal receipts and sign off an import
 E002,ops/tests/test_outbound.py::Releases.test_warehouse_choices_and_sales_channel_availability
 E006,ops/tests/test_outward.py::Shipping.test_sales_order_from_warehouse_through_signature
 E006,ops/tests/test_returns.py::ReturnTests.test_replacement_uses_only_accepted_goods_and_releases_on_void

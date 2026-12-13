@@ -5,9 +5,9 @@ from ..boards.freight import amount_text as num
 from ..boards.freight import qty
 from ..models import Role
 from ..road.proofs import CAPTURE
+from . import claim_board, receipts, variances
 from . import common as c
 from . import movements as m
-from . import receipts
 from .load_board import LoadActions
 from .models import RiverLoad, RiverLot, RiverMovement
 from .notice_batch import BatchHandling
@@ -18,7 +18,7 @@ VISIT = [count("seq", "挂靠序号|Call", 1, 24), code("visit", "访问号|Visi
 SAIL = [*VISIT, code("lead", "主船号|Lead vessel ID", 50), *TRACE]
 MEASURE = [
     count("packages", "货物件数|Packages", 0),
-    qty("weight", "含箱总重 kg|Gross including tare kg"),
+    qty("weight", "含箱总重 kg|Gross including tare kg", 0),
     code("seal", "封志|Seal", 40, False),
 ]
 LOT = Lookup(
@@ -124,6 +124,7 @@ def run_log(r):
             )
         )
     if r.state in ("moving", "done"):
+        result.append(claim_board.listing(load__hop__run=r))
         result.append(history(m.history(r)[:300]))
     return result
 
@@ -144,6 +145,17 @@ class Operations(BatchHandling):
     def unload(self, r, d):
         m.exchange(self, r, d, False)
 
+    @command(
+        "variance",
+        "登记卸船差异|Report discharge discrepancy",
+        [*transfer(False), *claim_board.DETAILS],
+        when=present,
+        roles=FIELD,
+        help="按卸船现场填报件重和当前封志，原委托保留。主管核准后再办理交接。|Report actual quantities and current seal. A supervisor reviews this before discharge.",
+    )
+    def variance(self, r, d):
+        return variances.report(self, r, d)
+
     @command("load", "登记装船|Load lot", transfer(True), when=present, roles=FIELD)
     def load(self, r, d):
         m.exchange(self, r, d)
@@ -162,6 +174,7 @@ def order_log(r):
         .order_by("-at", "-pk")
     )
     return [
+        claim_board.listing(load__lot__order=r),
         history(rows[:300]),
         table(
             "签收与接管|Proof of receipt",

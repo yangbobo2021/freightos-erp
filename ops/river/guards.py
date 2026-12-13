@@ -103,3 +103,7 @@ def guard_step(job, target, day):
         from .receipts import valid
 
         valid(rows, day)
+        if target == Stage.CLOSED:
+            from .variances import allow_close
+
+            allow_close(rows)

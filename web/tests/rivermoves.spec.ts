@@ -1,7 +1,18 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { readFileSync } from "node:fs"
 import { expect } from "@playwright/test"
-import { test, colleague, peerAccess, dialog, open, save, fit, lookup, currentRecord } from "./support"
+import {
+  test,
+  colleague,
+  peerAccess,
+  dialog,
+  field,
+  open,
+  save,
+  fit,
+  lookup,
+  currentRecord,
+} from "./support"
 import { loadedBarge, terminalEvents, evidence, containerId, hour } from "./river"
 import { advanceFile } from "./rail"
 
@@ -25,7 +36,13 @@ test("load and discharge a barge with terminal receipts and sign off an import",
     await add(path + "/apply_events", { ...plan.preview.options[0].values, ...evidence }, version)
     await advanceFile(p, add, job, ["booked", "departed"])
     await p.reload()
-    const act = async (label: string, h: number, step: number, isLot = false) => {
+    const act = async (
+      label: string,
+      h: number,
+      step: number,
+      isLot = false,
+      observed: Record<string, string> = {},
+    ) => {
       const extra: Record<string, string> = isLot
         ? {
             serial: "V" + s.id,
@@ -42,6 +59,7 @@ test("load and discharge a barge with terminal receipts and sign off an import",
         reference: "M" + step + h,
         counterparty: "Quay clerk",
         ...extra,
+        ...observed,
         ...evidence,
       })
       await dialog(p).getByLabel("实际时间 · 时区").selectOption("+00:00")
@@ -53,7 +71,24 @@ test("load and discharge a barge with terminal receipts and sign off an import",
     await act("登记离泊", -59.2, 1)
     await p.setViewportSize({ width: 390, height: 850 })
     await act("登记靠泊", -56, 2)
-    await act("登记卸船", -55.8, 2, true)
+    const measured = { packages: "9", weight: "13100", seal: "NEW-" + s.id }
+    await act("登记卸船差异", -55.95, 2, true, { ...measured, damage: "Wet carton", custody: "Berth A" })
+    await expect(p.locator("h1 .badge")).toHaveText("待交接复核")
+    await fit(p)
+    const claimUrl = p.url()
+    await peer.goto(claimUrl)
+    await open(peer, "复核处置", {
+      at: hour(-55.9),
+      claim: "CLM-" + s.id,
+      authority: "Principal approved",
+      ...evidence,
+    })
+    await field(dialog(peer), "decision").selectOption("accept")
+    await dialog(peer).getByLabel("实际时间 · 时区").selectOption("+00:00")
+    await save(peer)
+    await expect(peer.locator("h1 .badge")).toHaveText("按实测交接")
+    await p.goto(run.link)
+    await act("登记卸船", -55.8, 2, true, measured)
     await act("登记离泊", -55.2, 2)
     await expect(p.locator("h1 .badge")).toHaveText("已完成")
     await expect(p.getByRole("table", { name: "内河作业实绩" })).toContainText("UNIT-" + s.id)
@@ -66,9 +101,9 @@ test("load and discharge a barge with terminal receipts and sign off an import",
       authority: "Delivery order",
       reference: "POD" + s.id,
       place: "Gate 4",
-      "lines-0-packages": "10",
-      "lines-0-weight": "14300",
-      "lines-0-seal": "SEAL-" + s.id,
+      "lines-0-packages": measured.packages,
+      "lines-0-weight": measured.weight,
+      "lines-0-seal": measured.seal,
       ...evidence,
     })
     await dialog(p).getByLabel("实际时间 · 时区").selectOption("+00:00")
@@ -77,6 +112,12 @@ test("load and discharge a barge with terminal receipts and sign off an import",
     await expect(p.locator("h1 .badge")).toHaveText("已交清")
     await expect(p.getByRole("table", { name: "签收与接管" })).toContainText("POD" + s.id)
     await advanceFile(p, add, job, ["delivered"], 0)
+    await p.goto(claimUrl)
+    await open(p, "登记结案", { at: hour(-1), reference: "SET-" + s.id, ...evidence })
+    await field(dialog(p), "outcome").selectOption("settled")
+    await dialog(p).getByLabel("实际时间 · 时区").selectOption("+00:00")
+    await save(p)
+    await expect(p.locator("h1 .badge")).toHaveText("已结案")
     await fit(p)
   } finally {
     await peer.close()

@@ -506,3 +506,34 @@ class RiverRecovery(Reviewed):
             ),
             m.UniqueConstraint(fields=["order", "reference"], name="river_recovery_reference"),
         ]
+
+
+class RiverVariance(Reviewed):
+    load = m.ForeignKey(RiverLoad, on_delete=P, related_name="variances")
+    at = m.DateTimeField()
+    counterparty = m.CharField(max_length=140)
+    reference = m.CharField(max_length=100)
+    expected = m.JSONField()
+    packages = m.PositiveIntegerField()
+    weight = units()
+    seal = m.CharField(max_length=40, blank=True)
+    damage = m.CharField(max_length=300, blank=True)
+    custody = m.CharField(max_length=200)
+    claim = m.CharField(max_length=100, blank=True)
+    agreed = m.DateTimeField(null=True)
+    authority = m.CharField(max_length=200, blank=True)
+    movement = m.OneToOneField(RiverMovement, on_delete=P, related_name="variance", null=True)
+    outcome = m.CharField(max_length=24, blank=True)
+    resolved = m.DateTimeField(null=True)
+    closing = m.CharField(max_length=100, blank=True)
+    resolution = m.CharField(max_length=300, blank=True)
+    closed_by = m.ForeignKey(Membership, on_delete=P, related_name="+", null=True)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["load"], condition=~m.Q(state="rejected"), name="river_variance_current"
+            ),
+            m.UniqueConstraint(fields=["load", "reference"], name="river_variance_reference"),
+        ]

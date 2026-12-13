@@ -16,7 +16,7 @@ from ..controls.service import guard as screen
 from ..models import Stage
 from ..transit.process import guard as transit
 from . import common as c
-from . import fleet, notices, orders, quays, rotations
+from . import fleet, notices, orders, quays, rotations, variances
 from .models import RiverCall, RiverLoad, RiverMovement, RiverVoyage
 
 KINDS = {
@@ -182,7 +182,7 @@ def pre_load(item, at):
 
 
 def measured(lot):
-    return lot.packages, lot.gross, lot.seal
+    return variances.actual(lot)
 
 
 def exchange(board, r, d, loading=True):
@@ -194,8 +194,10 @@ def exchange(board, r, d, loading=True):
     at = d["at"]
     ensure(d["serial"] == item.vessel.serial and lot.code == d["box"], "实船或箱号不符。")
     orders.check_unit(lot)
+    case = None if loading else variances.discharge(item, at)
+    expected = variances.quantities(case) if case else measured(lot)
     ensure(
-        (d["packages"], d["weight"], d["seal"]) == measured(lot),
+        (d["packages"], d["weight"], d["seal"]) == expected,
         "件数、含箱重量或封志不符，请先处理差异。",
     )
     if loading:
@@ -221,6 +223,8 @@ def exchange(board, r, d, loading=True):
         box=lot.code,
         seal=d["seal"],
     )
+    if case:
+        variances.apply(board, case, e)
     if not loading and not item.hop.loads.filter(active=True).exclude(state="unloaded").exists():
         finish(board, item, e)
     else:
