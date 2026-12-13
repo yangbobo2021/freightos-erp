@@ -8,12 +8,15 @@ from rest_framework.views import APIView
 from ..access import STAFF, Conflict, Scoped, require
 from ..models import Role
 from ..report_read import consistent_read
+from .air import AIR, FLIGHTS
+from .desk import QUOTES, TASKS
 from .engine import evaluate
 from .jobs import SERVICE, VOLUME
+from .ocean import FORWARD, OCEAN
 from .query import parse
 
 READERS = (*STAFF, Role.AUDITOR, Role.VIEWER)
-REPORTS = (VOLUME, SERVICE)
+REPORTS = (VOLUME, SERVICE, TASKS, QUOTES, AIR, FLIGHTS, OCEAN, FORWARD)
 
 
 def visible(request):

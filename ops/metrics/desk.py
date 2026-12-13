@@ -1,0 +1,227 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+"""Peer review, actual conversion and owned work. Never infer a lost sale from internal rejection."""
+
+from decimal import Decimal
+
+from django.utils import timezone
+
+from .. import product
+from ..models import Quote, Stage, Task
+from .definitions import (
+    LANE,
+    TRADE,
+    Fact,
+    Measure,
+    Report,
+    count,
+    dim,
+    distinct,
+    extra,
+    lane,
+    mean,
+    rate,
+    who,
+)
+
+
+def hours(begin, end):
+    if begin is None or end is None or begin > end:
+        return None
+    span = end - begin
+    return (Decimal(span.days * 86400 + span.seconds) + Decimal(span.microseconds) / 1000000) / 3600
+
+
+def quotes(ws, q):
+    column = {"created": "created_at", "reviewed": "approved_at", "accepted": "accepted_at"}[q.by]
+    source = (
+        Quote.objects.filter(workspace=ws, **q.window(column, True))
+        .select_related("customer", "enquiry", "shipment", "approved_by__user")
+        .order_by("-" + column, "-pk")
+    )
+    for x in source.iterator(chunk_size=300):
+        job = getattr(x, "shipment", None)
+        won = x.state == "won" and x.accepted_at is not None and bool(job)
+        expired = x.state in ("approved", "draft") and x.valid_until < q.today
+        dims = dict(
+            **lane(x),
+            customer=dim(x.customer_id, x.customer_snapshot.get("name") or x.customer.name),
+            category=dim(x.category),
+            equipment=dim(x.equipment),
+            mode=dim(x.mode),
+            direction=dim(x.direction),
+            carrier=dim(x.carrier),
+            state=dim("expired" if expired else x.state),
+            reviewer=who(x.approved_by),
+        )
+        facts = dict(
+            enquiries=(x.enquiry_id,) if x.enquiry_id else (),
+            accepted=won,
+            conversion=won,
+            reviewed=x.approved_at is not None,
+            awaiting=x.state == "approved" and not expired,
+            declined=x.state == "rejected",
+            expired=expired,
+            void=x.state == "void",
+            cancelled=bool(job and job.stage == Stage.CANCELLED),
+            hours=hours(x.created_at, x.approved_at),
+            turnaround=hours(x.created_at, x.accepted_at),
+        )
+        notes = [
+            extra("客户|Customer", x.customer.name, f"/customers/{x.customer_id}"),
+            extra("线路|Lane", x.origin + " → " + x.destination),
+            extra("有效至|Valid through", x.valid_until),
+        ]
+        if x.enquiry_id:
+            notes.append(extra("询价|Inquiry", x.enquiry.number, f"/inbox/{x.enquiry_id}"))
+        if job:
+            notes.append(extra("单票|Job", job.number, f"/shipments/{job.pk}"))
+        yield Fact(
+            timezone.localdate(getattr(x, column)),
+            x.number,
+            f"/quotes/{x.pk}",
+            dims,
+            facts,
+            notes,
+            x.enquiry.number if x.enquiry_id else "",
+        )
+
+
+QUOTES = Report(
+    "quotes",
+    "报价转化|Quote conversion",
+    "以报价记录为单位，含同一询价的备选报价和已撤销版本。成交须有客户接受记录及已生成的单票。内部退回与客户拒绝分开。|Counts individual quotes, including alternatives and withdrawn offers. Conversion requires recorded customer acceptance and a job. Internal rejection is not a customer decision.",
+    {"created": "报价建单日|Created", "reviewed": "审核日|Reviewed", "accepted": "成交日|Accepted"},
+    (*TRADE, "state", "reviewer"),
+    (
+        count("offers", "报价数|Quotes"),
+        distinct("enquiries", "关联询价|Inquiries"),
+        Measure("accepted", "成交报价|Converted"),
+        rate(
+            "conversion",
+            "报价转化率|Conversion rate",
+            "成交报价占所选报价记录的比例。|Converted quotes divided by selected quotes.",
+        ),
+        Measure("reviewed", "已审核|Reviewed"),
+        Measure("awaiting", "已批待接受|Approved, awaiting acceptance"),
+        Measure("declined", "内部退回|Internally rejected"),
+        Measure("expired", "过期未成交|Expired"),
+        Measure("void", "已撤销|Withdrawn"),
+        Measure("cancelled", "成交后取消|Jobs cancelled after acceptance"),
+        mean("hours", "平均审核用时|Review time", "h"),
+        mean("turnaround", "平均成交用时|Time to acceptance", "h"),
+    ),
+    quotes,
+    "customer",
+    "conversion",
+    commercial=True,
+)
+
+
+def origin(task):
+    for prefix, key, label in (
+        ("sailing-", "schedule", "计划变更|Schedule change"),
+        ("issue-", "issue", "异常建议|Suggested follow-up"),
+        ("rule-", "rule", "业务规则|Business rule"),
+        ("brief-", "brief", "智能作业|Decision"),
+        ("flight-", "flight", "航班变更|Flight change"),
+        ("air-incident-", "air", "空运异常|Air incident"),
+    ):
+        if task.source.startswith(prefix):
+            return dim(key, label)
+    if task.managed:
+        return dim("workflow", "业务流程|Workflow")
+    return dim("other", "其他|Other") if task.source else dim("manual", "人工|Manual")
+
+
+def tasks(ws, q):
+    field = {"created": "created_at", "due": "due_on", "completed": "completed_at"}[q.by]
+    source = product.tasks(
+        ws, Task.objects.filter(workspace=ws, **q.window(field, field != "due_on"))
+    )
+    for r in (
+        source.select_related("shipment", "owner__user")
+        .order_by("-" + field, "-pk")
+        .iterator(chunk_size=300)
+    ):
+        start = timezone.localdate(r.created_at)
+        end = timezone.localdate(r.completed_at) if r.completed_at else None
+        pending = end is None
+        late = pending and r.due_on < q.today
+        values = dict(
+            pending=pending,
+            overdue=late,
+            urgent=pending and r.priority == "high",
+            unassigned=pending and not r.owner_id,
+            inactive=bool(pending and r.owner_id and not r.owner.active),
+            managed=r.managed,
+            finished=not pending,
+            ontime=end <= r.due_on if end else None,
+            age=(q.today - start).days if pending else None,
+            late_days=(q.today - r.due_on).days if late else None,
+            elapsed=hours(r.created_at, r.completed_at),
+            jobs=(r.shipment_id,) if r.shipment_id else (),
+        )
+        j = r.shipment
+        dims = dict(
+            owner=who(r.owner),
+            kind=origin(r),
+            priority=dim(r.priority),
+            state=dim("overdue", "逾期未完成|Overdue")
+            if late
+            else dim("pending", "待办|Pending")
+            if pending
+            else dim("done", "已完成|Completed"),
+        )
+        dims.update(lane(j) if j else {k: dim(None) for k in LANE})
+        dims.update(
+            mode=dim(j.mode if j else None),
+            direction=dim(j.direction if j else None),
+            customer=dim(j.customer_id, j.customer_name) if j else dim(None),
+        )
+        notes = [
+            extra("创建|Created", start),
+            extra("到期|Due", r.due_on),
+            extra("完成|Completed", end),
+        ]
+        if j:
+            notes.append(extra("单票|Job", j.number, f"/shipments/{j.pk}"))
+        yield Fact(
+            {"created": start, "completed": end, "due": r.due_on}[q.by],
+            r.number,
+            f"/tasks/{r.pk}",
+            dims,
+            values,
+            notes,
+            j.number if j else "",
+        )
+
+
+TASKS = Report(
+    "tasks",
+    "待办与异常|Tasks & exceptions",
+    "以可见任务为单位，含人工和系统任务。同一异常可关联多项任务。逾期与未完成按今天判断，历史区间也反映最新处理结果。|Visible tasks, including manual work. One exception can involve multiple tasks. Overdue and open status reflect today, even for past cohorts.",
+    {"due": "到期日|Due date", "created": "创建日|Created", "completed": "完成日|Completed"},
+    ("owner", "kind", "state", "priority", "mode", "direction", "customer", *LANE),
+    (
+        count("tasks", "任务数|Tasks"),
+        Measure("pending", "未完成|Open"),
+        Measure("overdue", "已逾期|Overdue"),
+        Measure("urgent", "未完成紧急项|Urgent open"),
+        Measure("unassigned", "未分派待办|Unassigned"),
+        Measure("inactive", "原负责人停用|Inactive owner"),
+        Measure("managed", "受流程约束|Managed by workflow"),
+        distinct("jobs", "关联单票|Linked jobs"),
+        Measure("finished", "已完成|Completed"),
+        rate("ontime", "按期完成率|On time", "仅含已完成任务。|Among completed tasks."),
+        mean("elapsed", "平均处理用时|Time to completion", "h"),
+        mean("age", "待办平均天数|Open age"),
+        mean(
+            "late_days",
+            "平均逾期天数|Days overdue",
+            note="仅统计逾期未处理项。|Overdue open tasks only.",
+        ),
+    ),
+    tasks,
+    "owner",
+    "overdue",
+)

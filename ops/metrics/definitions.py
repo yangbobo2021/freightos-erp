@@ -10,6 +10,14 @@ from ..money import rounded
 
 MISSING = "~"
 DIMENSIONS = {
+    "relation": "办理关系|Relationship",
+    "channel": "申请方式|Submission channel",
+    "reply_channel": "回执方式|Reply channel",
+    "reply": "承运回复|Carrier response",
+    "aircraft": "机型|Aircraft",
+    "leg": "航段类型|Leg type",
+    "flight": "航班号|Flight code",
+    "reviewer": "审核人|Reviewer",
     "mode": "运输方式|Mode",
     "direction": "业务方向|Direction",
     "category": "货类|Cargo type",

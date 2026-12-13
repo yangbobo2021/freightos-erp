@@ -67,6 +67,8 @@ class SeaPart(Record):
 
 
 class CarrierRequest(Record):
+    submitted_via = m.CharField(max_length=12, default="unknown")
+    replied_via = m.CharField(max_length=12, default="unknown")
     booking = m.ForeignKey(Booking, on_delete=P, related_name="requests")
     kind = m.CharField(max_length=16)
     seq = m.PositiveIntegerField()

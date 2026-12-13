@@ -49,6 +49,7 @@ from .models import RELEASED, Booking
 from .planning import CHOICES, attach, current, due, suggest, summary, total
 from .service import (
     BOOKING,
+    CHANNELS,
     RELATION,
     REPLY,
     REQUEST,
@@ -66,9 +67,15 @@ HANDLERS = (*OPERATIONS, Role.SERVICE, Role.DISPATCH)
 RESPONSE = [
     instant("at", "实际回执时间|Response time"),
     text("reference", "承运确认号|Carrier reference", 80, False),
+    choice("via", "回复方式|Reply channel", CHANNELS, default="unknown"),
     proof("回执依据|Response evidence"),
 ]
-REQUEST_INPUT = [instant("at", "实际申请时间|Requested at"), proof("申请凭证|Request evidence")]
+REQUEST_INPUT = [
+    instant("at", "实际申请时间|Requested at"),
+    choice("via", "提交方式|Submission channel", CHANNELS, default="unknown"),
+    proof("申请凭证|Request evidence"),
+]
+REPORT_CHANNELS = {**CHANNELS, "verified": "书面补认|Reconciled"}
 SPACE = [
     count("slots", "约定箱位或批次数|Slots or lots", 1, 999, default=1),
     number("max_weight", "每箱或批次可用货重 kg|Payload per slot kg"),
@@ -112,6 +119,7 @@ def response_sheet(events):
             "类型|Request",
             "发起|At",
             "经办|Filed by",
+            "提交方式|Submission channel",
             "申请依据|Evidence",
             "计划出发|ETD",
             "件数|Pieces",
@@ -119,6 +127,7 @@ def response_sheet(events):
             "答复|Reply",
             "回执|At",
             "承运编号|Reference",
+            "回复方式|Reply channel",
             "凭证|Receipt",
         ],
         [
@@ -127,6 +136,7 @@ def response_sheet(events):
                 label(REQUEST[v.kind]),
                 stamp(v.at),
                 v.actor.user.username,
+                label(REPORT_CHANNELS[v.submitted_via]),
                 v.evidence,
                 v.snapshot["etd"],
                 v.snapshot["total"]["packages"],
@@ -134,6 +144,7 @@ def response_sheet(events):
                 state(v.reply, REPLY),
                 stamp(v.reply_time),
                 v.reference,
+                label(REPORT_CHANNELS[v.replied_via]) if v.reply_time else "",
                 v.response,
             ]
             for v in events

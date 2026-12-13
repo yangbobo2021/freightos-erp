@@ -39,6 +39,12 @@ REPLY = {
     "change": "补正|Update required",
     "reject": "拒绝|Rejected",
 }
+CHANNELS = {
+    "unknown": "未知|Unknown",
+    "manual": "人工邮件或电话|Email or phone",
+    "portal": "人工平台操作|Manual portal",
+    "exchange": "外部自动交换（凭据）|External automation (attested)",
+}
 REQUEST = {"book": "订舱|Booking", "amend": "变更|Amendment", "cancel": "取消|Cancellation"}
 DEVIATION = "sea-change"
 AWAITING = "sea-response"
@@ -159,6 +165,7 @@ def open_request(board, r, d, cancel=False):
         at=at,
         evidence=d["evidence"],
         snapshot=booking_data(r),
+        submitted_via=d["via"],
     )
     revise(r, revision=v.seq, state="cancelling" if cancel else "requested")
     resolve_action(board.req, path(r), DEVIATION, "已修订并重新提交")
@@ -220,6 +227,7 @@ def response(board, r, d):
         v,
         reply=reply,
         reply_time=at,
+        replied_via=d["via"],
         reference=d["reference"],
         response=d["evidence"],
         replied_by=board.req.member,
@@ -282,6 +290,8 @@ def reconcile(req, r, evidence):
         at=timezone.now(),
         evidence=evidence,
         snapshot=preserve,
+        submitted_via="verified",
+        replied_via="verified",
         reply="accept",
         reply_time=timezone.now(),
         reference=r.carrier_ref,
