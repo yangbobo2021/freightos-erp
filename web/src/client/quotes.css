@@ -1,0 +1,74 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.cq-offer,
+.cq-options {
+  display: grid;
+  gap: 22px;
+  padding: 24px;
+  overflow-wrap: anywhere;
+  grid-template-columns: minmax(0, 1fr);
+}
+.cq-offer .portal-line {
+  padding: 0 0 20px;
+  border-bottom: 1px solid var(--line);
+}
+.cq-offer h2 {
+  margin: 6px 0 10px;
+}
+.cq-offer p {
+  white-space: pre-wrap;
+}
+.cq-offer .details {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.cq-offer .cp-total {
+  margin: 0;
+  padding-top: 6px;
+}
+.cq-options .actions {
+  flex-wrap: wrap;
+}
+@media (max-width: 720px) {
+  .cq-offer,
+  .cq-options {
+    gap: 16px;
+    padding: 16px;
+  }
+  .cq-offer .details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media print {
+  .portal-shell .portal-nav,
+  .portal-shell .portal-top,
+  .portal-shell .portal-toast,
+  .portal-shell .portal-foot,
+  .portal-shell .portal-heading {
+    display: none !important;
+  }
+  .portal-shell,
+  .portal-shell .portal-container,
+  .portal-shell .portal-page {
+    background: white;
+    width: 100%;
+    min-height: 0;
+    padding: 0;
+    display: block;
+  }
+  .portal-shell .portal-sheet {
+    box-shadow: none;
+    border: 0;
+  }
+  .portal-shell .cq-offer {
+    display: block;
+    padding: 0;
+  }
+  .cq-offer > *,
+  .cq-offer .cp-total > div {
+    margin-bottom: 5mm;
+    break-inside: avoid;
+  }
+  .cq-offer .cp-total {
+    break-inside: auto;
+    margin-bottom: 5mm;
+  }
+}

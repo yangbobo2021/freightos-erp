@@ -89,6 +89,10 @@ class QuoteRelease(Record):
     issued_by = m.ForeignKey(Membership, on_delete=P, related_name="+")
     issued_on = m.DateField()
     version_sent = m.PositiveIntegerField()
+    portal = m.ForeignKey("ClientAccess", on_delete=P, null=True, related_name="offers")
+    hidden_at = m.DateTimeField(null=True)
+    hidden_by = m.ForeignKey(Membership, on_delete=P, null=True, related_name="+")
+    reason = m.CharField(max_length=300, blank=True)
     recipient = m.CharField(max_length=240)
     channel = m.CharField(max_length=20)
     presentation = m.JSONField()
@@ -122,7 +126,8 @@ class QuoteRelease(Record):
 
 class QuoteContact(Record):
     release = m.ForeignKey(QuoteRelease, on_delete=P, related_name="timeline")
-    actor = m.ForeignKey(Membership, on_delete=P)
+    actor = m.ForeignKey(Membership, on_delete=P, null=True)
+    portal = m.ForeignKey("ClientAccess", on_delete=P, null=True, related_name="+")
     kind = m.CharField(max_length=16)
     channel = m.CharField(max_length=20)
     event_on = m.DateField()
@@ -132,9 +137,14 @@ class QuoteContact(Record):
     class Meta:
         ordering = ["-event_on", "-id"]
         constraints = [
+            m.CheckConstraint(
+                condition=m.Q(actor=None, portal__isnull=False)
+                | m.Q(actor__isnull=False, portal=None),
+                name="customer_offer_actor",
+            ),
             m.UniqueConstraint(
                 fields=["release"],
                 condition=m.Q(kind__in=("accepted", "change", "declined")),
                 name="unique_quote_verdict",
-            )
+            ),
         ]

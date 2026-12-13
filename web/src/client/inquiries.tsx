@@ -10,6 +10,7 @@ import { usePortal, useClientData } from "./runtime"
 import { PageTitle, Pages, SearchField, Views, Reset, useFilters, type Listing } from "./listing"
 import { ClientFile } from "./actions"
 import { Service, type Price } from "./prices"
+import { type ClientQuote, QuoteLink } from "./quotes"
 import "./inquiries.css"
 
 type Summary = {
@@ -22,6 +23,7 @@ type Summary = {
 }
 type Original = { id: number; name: string; checksum: string; reply: number | null; current: boolean }
 type Detail = Summary & {
+  offers: ClientQuote[]
   body: string
   price: string
   questions: { id: number; sent: string; message: string; answered: number | null }[]
@@ -357,6 +359,13 @@ function History({ id }: { id: number }) {
           )
         }
       />
+      {!!r.offers.length && (
+        <div className="portal-sheet">
+          {r.offers.map((v) => (
+            <QuoteLink item={v} key={v.id} />
+          ))}
+        </div>
+      )}
       {active &&
         r.questions
           .filter((q) => !q.answered)

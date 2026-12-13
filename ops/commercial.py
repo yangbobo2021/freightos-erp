@@ -378,6 +378,28 @@ class Quotes(EditRecords):
             },
         )
 
+    @action(detail=True)
+    def recipients(self, request, pk=None):
+        from .portal.quotes import recipients
+
+        return Response(recipients(request, self.get_object()))
+
+    @action(detail=True, methods=["post"])
+    def publish(self, request, pk=None):
+        from .portal.quotes import publish
+
+        q = self.get_object()
+        publish(request, q)
+        return self.saved(q)
+
+    @action(detail=True, methods=["post"])
+    def hide(self, request, pk=None):
+        from .portal.quotes import hide
+
+        q = self.get_object()
+        hide(request, q)
+        return self.saved(q)
+
     @action(detail=True, methods=["post"])
     def issue(self, request, pk=None):
         quote = self.get_object()

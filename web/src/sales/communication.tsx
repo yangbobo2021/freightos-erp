@@ -3,7 +3,7 @@ import { useState } from "react"
 import { Link } from "react-router-dom"
 import { MessagesSquare, Check, ArrowRight, Send, ClipboardCheck } from "lucide-react"
 import { day, sales, timestamp, type T } from "../labels"
-import { useApp, useLang } from "../api"
+import { useApp, useLang, useQuery } from "../api"
 import { nameOf, type Vocabulary } from "../movement"
 import { DownloadButton, Modal, FormFooter, Flag, DetailList, useSubmit } from "../ui"
 import { Card } from "../panels"
@@ -279,7 +279,7 @@ function RecordExchange({ q, mode, close }: { q: Quote; mode: FormMode; close: (
 function History({ release: r }: { release: Publication }) {
   const { t } = useLang(),
     { members } = useApp()
-  const actor = (id: number) => members.find((m) => m.id === id)?.name || "—"
+  const actor = (id: number | null) => members.find((m) => m.id === id)?.name || "—"
   return (
     <>
       <DetailList
@@ -298,7 +298,7 @@ function History({ release: r }: { release: Publication }) {
             </span>
             <p>{v.evidence}</p>
             <small title={timestamp(v.logged_at)}>
-              {nameOf(t, { ...channels, ...special }, v.channel)} · {actor(v.actor)}{" "}
+              {nameOf(t, { ...channels, ...special }, v.channel)} · {v.client || actor(v.actor)}{" "}
               {v.follow_on && " → " + v.follow_on}
             </small>
           </div>
@@ -309,6 +309,115 @@ function History({ release: r }: { release: Publication }) {
   )
 }
 
+type Recipient = { id: number; version: number; label: string }
+function Handoff({ q, targets, close }: { q: Quote; targets: Recipient[]; close: () => void }) {
+  const { t } = useLang(),
+    { api, refresh, notice } = useApp(),
+    hide = !!q.exchange.release
+  const [selected, choose] = useState(targets.length === 1 ? String(targets[0].id) : "")
+  const title = hide
+    ? t("收回门户查阅", "Remove portal access")
+    : t("发布到客户门户", "Publish to client portal")
+  const save = useSubmit(async (form, key) => {
+    const recipient = targets.find((v) => String(v.id) === selected)
+    if (!hide && !recipient) throw Error(t("请重新确认接收人。", "Verify the recipient again."))
+    const data = {
+      ...Object.fromEntries(form),
+      ...(hide
+        ? {}
+        : { contact: recipient?.id, contact_version: recipient?.version, digest: q.exchange.digest }),
+    }
+    await api("quotes/" + q.id + (hide ? "/hide" : "/publish"), { data, key, version: q.version })
+    refresh()
+    notice(
+      hide ? t("已收回查阅", "Portal access removed") : t("已向客户发布报价", "Published to client"),
+    )
+    close()
+  })
+  return (
+    <Modal title={title} close={close} locked={save.busy}>
+      <form onSubmit={save.run}>
+        <div className="modal-body stack">
+          <div className="exchange-summary">
+            <strong>
+              {q.number} · {q.customer_snapshot.name}
+            </strong>
+            <span>
+              {q.origin} → {q.destination} · {q.carrier}
+            </span>
+            <b>{totalText(q.totals, "sell", true)}</b>
+            <small>
+              {t("报价有效至", "Valid through")} {q.valid_until}
+            </small>
+          </div>
+          {hide ? (
+            <>
+              <strong>{q.exchange.release?.recipient}</strong>
+              <Flag danger>
+                {t(
+                  "门户即刻停止查阅和回复。已下载的文件、回执和报价状态保持不变。",
+                  "Portal access and replies will stop. Downloaded copies, replies and quote status remain.",
+                )}
+              </Flag>
+              <label>
+                {t("收回原因", "Reason")}
+                <textarea required name="reason" maxLength={300} />
+              </label>
+            </>
+          ) : (
+            <>
+              <Flag>
+                {t(
+                  "选定联系人将立即看到此版报价和服务条款，可下载并答复。",
+                  "The selected contact can immediately read, download and respond to this offer and its terms.",
+                )}
+              </Flag>
+              <label>
+                {t("接收人", "Recipient")}
+                <select
+                  name="recipient"
+                  value={selected}
+                  required
+                  onChange={(e) => choose(e.target.value)}
+                >
+                  <option value="">{t("请选择", "Select a contact")}</option>
+                  {targets.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t("跟进日期", "Follow up on")}
+                <input
+                  type="date"
+                  name="follow_on"
+                  defaultValue={day()}
+                  min={day()}
+                  max={q.valid_until}
+                  required
+                />
+              </label>
+              <label>
+                {t("核对依据 · 仅内部可见", "Review evidence · internal only")}
+                <textarea name="evidence" maxLength={300} required />
+              </label>
+              <div className="file-hash">SHA-256 · {q.exchange.digest}</div>
+            </>
+          )}
+        </div>
+        <FormFooter
+          busy={save.busy}
+          error={save.error}
+          close={close}
+          danger={hide}
+          submit={hide ? t("确认收回", "Remove access") : t("确认发布", "Publish offer")}
+        />
+      </form>
+    </Modal>
+  )
+}
 export function CustomerContact({ q }: { q: Quote }) {
   const { t } = useLang(),
     { workspace, open } = useApp()
@@ -317,6 +426,9 @@ export function CustomerContact({ q }: { q: Quote }) {
   const x = q.exchange,
     r = x.release
   const active = seller && q.state === "approved"
+  const [publish, toggle] = useState(false)
+  const available = active && !r && !hold(q) && q.valid_until >= day()
+  const targets = useQuery<Recipient[]>(available ? "quotes/" + q.id + "/recipients" : null)
   const reprice = r?.status === "change" && !r.abandoned_at && !x.replacement && seller
   const revise = () =>
     open({
@@ -384,7 +496,31 @@ export function CustomerContact({ q }: { q: Quote }) {
             {t("已登记客户同意，仍需核实转单。", "Customer accepted. Conversion is pending.")}
           </Flag>
         )}
-        {active && !r && !hold(q) && q.valid_until >= day() && (
+        {publish && <Handoff q={q} targets={targets.data || []} close={() => toggle(false)} />}
+        {available && !!targets.data?.length && (
+          <button className="btn primary" onClick={() => toggle(true)}>
+            <Send size={15} />
+            {t("发布到客户门户", "Publish to client portal")}
+          </button>
+        )}
+        {available && targets.error && (
+          <button className="link" onClick={targets.retry}>
+            {t("重新加载门户联系人", "Reload portal contacts")}
+          </button>
+        )}
+        {r?.channel === "portal" &&
+          (r.hidden_at ? (
+            <span className="hint">
+              {t("已收回门户查阅", "Portal access removed")} · {timestamp(r.hidden_at)}
+            </span>
+          ) : (
+            seller && (
+              <button className="btn" onClick={() => toggle(true)}>
+                {t("收回门户查阅", "Remove portal access")}
+              </button>
+            )
+          ))}
+        {available && (
           <button className="btn" onClick={() => set("issue")}>
             <Send size={15} />
             {t("登记出具报价", "Record issue")}

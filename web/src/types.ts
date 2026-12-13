@@ -315,7 +315,8 @@ export type ShipmentCommitment = {
 }
 export type OfferEvent = {
   id: number
-  actor: number
+  client: string
+  actor: number | null
   kind: string
   channel: string
   on: string
@@ -324,6 +325,7 @@ export type OfferEvent = {
   follow_on: string | null
 }
 export type Publication = {
+  hidden_at: string | null
   id: number
   owner: number
   sent_by: number

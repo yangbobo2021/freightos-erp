@@ -452,9 +452,12 @@ F082,ops/tests/test_clientrates.py::PriceAccess.test_read_role_cannot_open_or_vi
 F082,ops/tests/test_inquiries.py::LinkedInquiry.test_quote_request_checks_current_tariff_and_carries_selected_route
 F082,web/tests/clientrates.spec.ts::client uses released tariff with live estimates and old visibility ends on withdrawal
 F086,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
+F089,ops/tests/test_clientquotes.py::ClientQuotes.test_receipt_then_acceptance_awaits_conversion
+F089,ops/tests/test_clientquotes.py::ClientQuotes.test_source_contact_correction_blocks_acceptance_and_reopens_repricing
 F089,ops/tests/test_inquiries.py::LinkedInquiry.test_quote_request_checks_current_tariff_and_carries_selected_route
 F089,ops/tests/test_inquiries.py::PortalInquiry.test_preflight_without_persisting_and_separation_of_internal_mail
 F089,ops/tests/test_inquiries.py::PortalInquiry.test_staff_questions_corrections_replacement_and_quote_staleness
+F089,web/tests/clientquotes.spec.ts::a buyer follows a released air tariff back to the request and accepts before conversion
 F089,web/tests/clientrates.spec.ts::client uses released tariff with live estimates and old visibility ends on withdrawal
 F089,web/tests/inquiries.spec.ts::a client checks an air request and answers a specific question from operations
 F094,ops/tests/test_supply.py::SupplyTests.test_channel_sale_and_incremental_factory_handovers

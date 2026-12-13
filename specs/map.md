@@ -169,3 +169,4 @@ meta.md       规约的规约
 | [submissions.md](packages/submissions.md) | 客户补件与收件 |
 | [clientrates.md](packages/clientrates.md) | 客户专属价与运费试算 |
 | [inquiries.md](packages/inquiries.md) | 客户询价与资料核实 |
+| [clientquotes.md](packages/clientquotes.md) | 门户报价与回执 |

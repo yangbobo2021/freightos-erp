@@ -20,7 +20,7 @@ from ..decisions.intake import REQUIRED
 from ..documents import conflicts
 from ..models import Enquiry
 from ..records import text_input
-from . import prices
+from . import prices, quotes
 from .access import ClientEndpoint
 from .destinations import named
 from .models import ClientAccess, ClientQuestion
@@ -145,6 +145,7 @@ def detail(item, req):
     ]
     return dict(
         **summary(item),
+        offers=quotes.from_inquiry(req, item),
         body=item.body,
         price=item.client_price.presentation["rate"] if item.client_price_id else "",
         questions=[

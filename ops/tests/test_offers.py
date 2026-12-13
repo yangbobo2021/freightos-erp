@@ -13,7 +13,7 @@ from ops.sales.presentation import checksum
 from .base import BusinessCase
 
 
-class CustomerQuotes(BusinessCase):
+class QuoteTools:
     def setUp(self):
         super().setUp()
         self.c = self.create("customers", dict(name="Sunbeam", email="procurement@sample.test"))
@@ -78,6 +78,8 @@ class CustomerQuotes(BusinessCase):
     def report(self, **kw):
         return self.call("get", "performance", dict(report="quotes", **kw))["current"]["measures"]
 
+
+class CustomerQuotes(QuoteTools, BusinessCase):
     def test_sales_copy_keeps_billing_units_and_omits_purchase_only_costs(self):
         fees = [
             dict(

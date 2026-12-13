@@ -30,14 +30,28 @@ class Issue(Contact):
     digest = serializers.CharField(max_length=64)
 
 
+class Publish(Issue):
+    channel = serializers.ChoiceField(choices=["portal"])
+
+
 class Reply(Contact):
     kind = serializers.ChoiceField(choices=(*DECIDED, "follow", "received"))
 
 
-def checked(req, q, release=None):
+def checked(req, q, release=None, *, portal=None):
     if q.state != "approved":
         raise ValidationError("请选择有效的已批报价。")
-    form = (Reply if release else Issue)(data=req.data)
+    if portal:
+        form = Publish(
+            data={
+                **req.data,
+                "recipient": portal.contact + " · " + portal.username,
+                "channel": "portal",
+                "event_on": timezone.localdate(),
+            }
+        )
+    else:
+        form = (Reply if release else Issue)(data=req.data)
     form.is_valid(raise_exception=True)
     data = form.validated_data
     when = data["event_on"]
@@ -86,6 +100,7 @@ def describe(q):
         dict(
             id=act.pk,
             actor=act.actor_id,
+            client=act.portal.contact if act.portal_id else "",
             kind=act.kind,
             channel=act.channel,
             on=act.event_on,
@@ -93,10 +108,11 @@ def describe(q):
             evidence=act.evidence,
             follow_on=act.next_on,
         )
-        for act in release.timeline.all()
+        for act in release.timeline.select_related("portal")
     ]
     summary["release"] = dict(
         id=release.pk,
+        hidden_at=release.hidden_at,
         owner=release.owner_id,
         sent_by=release.issued_by_id,
         issued_on=release.issued_on,
@@ -120,7 +136,8 @@ def record(req, q, release, kind, data):
         workspace=req.workspace,
         release=release,
         kind=kind,
-        actor=req.member,
+        actor=getattr(req, "member", None),
+        portal=getattr(req, "portal", None),
         event_on=data["event_on"],
         evidence=data["evidence"],
         channel=data["channel"],
@@ -140,10 +157,10 @@ def record(req, q, release, kind, data):
     )
 
 
-def issue(req, q):
+def issue(req, q, *, portal=None):
     if hasattr(q, "publication"):
         raise Conflict("已登记该版本的报价，请通过跟进记录后续沟通。")
-    data = checked(req, q)
+    data = checked(req, q, portal=portal)
     presentation.current(q)
     space.confirm(q)
     terms = presentation.projection(q)
@@ -155,6 +172,7 @@ def issue(req, q):
         quote=q,
         owner=data["owner"],
         issued_by=req.member,
+        portal=portal,
         issued_on=data["event_on"],
         recipient=data["recipient"],
         channel=data["channel"],
