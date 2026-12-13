@@ -10,6 +10,7 @@ from rest_framework.exceptions import ValidationError
 
 from ..access import scoped
 from ..airports import airport_code
+from ..checks import normalize
 from ..directory.match import identify as identify_customer
 from ..documents import conflicts
 from ..extraction import DUE, MAIL_KEYS, extract, normalize_fields
@@ -177,6 +178,19 @@ def extract_intake(request, inputs, subject, actor):
         if corrected.get(key) != facts.get(key):
             changes[key] = [facts.get(key), corrected.get(key)]
             origins[key] = "user"
+    sheet_sources = {}
+    if subject:
+        for key in ("packages", "weight", "volume"):
+            matches = [
+                {"source": option["source"], "digest": option["loadsheet"]}
+                for option in subject.candidates.get(key, [])
+                if option.get("loadsheet")
+                and normalize(key, option["value"]) == normalize(key, corrected.get(key))
+            ]
+            if matches:
+                sheet_sources[key] = matches
+                if origins.get(key) == "source":
+                    origins[key] = "loadsheet"
     unresolved = conflicts(subject) if subject and not subject.reviewed_by_id else []
     missing = [k for k in REQUIRED if not corrected.get(k)]
     if not firm:
@@ -218,6 +232,7 @@ def extract_intake(request, inputs, subject, actor):
     return {
         "facts": corrected,
         "sources": origins,
+        **({"sheet_sources": sheet_sources} if sheet_sources else {}),
         "changes": changes,
         "reading": provider,
         "hints": proposals,

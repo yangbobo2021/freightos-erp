@@ -18,6 +18,9 @@ from .directory.match import by_mail
 from .dossiers.service import on_document
 from .extraction import MAIL_KEYS, extract, normalize_fields
 from .files import limited, read_file
+from .loadsheet.calculation import suggestions
+from .loadsheet.reader import analyze
+from .loadsheet.review import confirmation, rescan
 from .models import Attachment, Audit, Customer, Document, Enquiry, EnquiryReply, Shipment, Task
 from .recall import recommend, validate_recall
 from .records import ReadRecords, RecordSerializer, ensure_open, text_input
@@ -237,7 +240,13 @@ class Inbound(ReadRecords):
         file = scoped(request, Attachment, request.query_params.get("id"))
         if file.enquiry_id != item.pk:
             raise ValidationError("附件不属于该委托。")
-        return Response({"text": file.text, "checksum": file.checksum})
+        return Response(
+            {
+                "text": file.text,
+                "checksum": file.checksum,
+                "loadsheet": rescan(file) if file.loadsheet else None,
+            }
+        )
 
     @action(detail=True, methods=["post"])
     def review(self, request, pk=None):
@@ -277,6 +286,7 @@ class Inbound(ReadRecords):
             "before": item.fields,
             "after": fields,
             **proposal_evidence(request, item, fields),
+            **confirmation(request, item.attachments.all(), fields),
         }
         revise(
             item,
@@ -328,7 +338,10 @@ def inherit_attachments(request, enquiry, job):
             checksum=file.checksum,
             data=file.data,
             text=file.text,
-            fields=extract(
+            loadsheet=file.loadsheet,
+            fields=suggestions(file.loadsheet)
+            if file.loadsheet
+            else extract(
                 correspondence.source_lines({"filename": file.filename, "text": file.text})
             ),
         )
@@ -391,13 +404,14 @@ class Documents(ReadRecords):
             if not filename.lower().endswith(".txt"):
                 filename += ".txt"
             file = read_file(filename, content.encode())
+        grid = analyze(file)
         document = Document.objects.create(
             **file,
             workspace=request.workspace,
             shipment=job,
             kind=kind,
             number=next_number(request.workspace, "D"),
-            fields=extract(file["text"]),
+            fields=suggestions(grid) if grid else extract(file["text"]),
         )
         record_event(
             request,
@@ -414,6 +428,10 @@ class Documents(ReadRecords):
     def original(self, request, pk=None):
         return download(self.get_object())
 
+    @action(detail=True)
+    def packing(self, request, pk=None):
+        return Response(rescan(self.get_object()))
+
     @action(detail=True, methods=["post"])
     def review(self, request, pk=None):
         doc = self.get_object()
@@ -426,6 +444,7 @@ class Documents(ReadRecords):
         before = doc.fields
         fields = normalize_fields(request.data.get("fields"), FIELDS)
         evidence = proposal_evidence(request, doc, fields)
+        evidence.update(confirmation(request, [doc], fields, "note"))
         method = "review"
         note = text_input(
             request, "note", 300, required=not fields or (doc.reviewed_by_id and fields != before)

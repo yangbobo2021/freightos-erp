@@ -525,6 +525,7 @@ class Task(Numbered):
 
 
 class Document(Numbered):
+    loadsheet = models.JSONField(default=dict, blank=True, editable=False)
     shipment = models.ForeignKey(Shipment, on_delete=models.PROTECT, related_name="documents")
     kind = models.CharField(
         max_length=20,
@@ -599,6 +600,7 @@ class EnquiryReply(Record):
 
 
 class Attachment(Record):
+    loadsheet = models.JSONField(default=dict, blank=True, editable=False)
     reply = models.ForeignKey(
         EnquiryReply, on_delete=models.PROTECT, related_name="attachments", null=True
     )

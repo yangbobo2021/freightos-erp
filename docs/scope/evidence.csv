@@ -1,4 +1,5 @@
 id,test
+A001,ops/tests/test_loadsheet.py::Sheets.test_air_intake_requires_checked_sheet_for_ai_pricing_and_document
 A001,ops/tests/test_movement.py::MovementTests.test_air_intake_codes_and_operational_handoffs
 A001,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 A002,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_and_conversion
@@ -209,6 +210,7 @@ F019,ops/tests/test_correspondence.py::Correspondence.test_local_scan_attributio
 F019,ops/tests/test_correspondence.py::Correspondence.test_packet_integrity_atomicity_dedup_and_standalone
 F019,ops/tests/test_documents.py::DocumentTests.test_email_to_quote_to_job
 F019,ops/tests/test_entries.py::DeclarationTests.test_invoice_match_extracts_rows_freezes_approval_and_export
+F019,ops/tests/test_loadsheet.py::Sheets.test_air_intake_requires_checked_sheet_for_ai_pricing_and_document
 F019,"web/tests/entries.spec.ts::prepare, reconcile, return and approve a versioned customs invoice"
 F020,ops/tests/test_saved.py::Preferences.test_private_scope_role_changes_rename_archive_and_stale_version
 F020,ops/tests/test_saved.py::Preferences.test_published_operations_view_never_contains_rates_or_other_role_filters
@@ -996,6 +998,7 @@ G016,ops/tests/test_airservice.py::AirService.test_split_connection_compares_las
 G016,ops/tests/test_correspondence.py::Correspondence.test_missing_volume_customer_question_reply_and_deadline_rerank
 G016,ops/tests/test_correspondence.py::Correspondence.test_updated_sources_continue_from_the_signed_task_without_replaying_manual_overrides
 G016,ops/tests/test_impact.py::FollowCommercial.test_converted_business_keeps_original_confirmation_and_single_successor
+G016,ops/tests/test_loadsheet.py::Sheets.test_air_intake_requires_checked_sheet_for_ai_pricing_and_document
 G016,ops/tests/test_offers.py::CustomerQuotes.test_question_reply_rate_comparison_repricing_and_actual_arrival_trace
 G016,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
 G016,"web/tests/impact.spec.ts::Review a new air rate, recalculate and continue from a confirmed quote to a verified job plan"
@@ -1138,10 +1141,13 @@ L007,web/tests/rivermoves.spec.ts::load and discharge a barge with terminal rece
 L008,"web/tests/field.spec.ts::share a scoped position, stop tracking, and exchange priority dispatch receipts"
 N001,ops/tests/test_correspondence.py::Correspondence.test_packet_integrity_atomicity_dedup_and_standalone
 N001,ops/tests/test_documents.py::DocumentTests.test_email_to_quote_to_job
+N001,ops/tests/test_loadsheet.py::Sheets.test_air_intake_requires_checked_sheet_for_ai_pricing_and_document
+N001,ops/tests/test_loadsheet.py::Sheets.test_imperial_excel_and_physical_line_numbers
 N001,ops/tests/test_road_intake.py::IntakeTests.test_email_workbook_disagreement_and_stale_preview_block_posting
 N001,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
 N002,ops/tests/test_correspondence.py::Correspondence.test_packet_integrity_atomicity_dedup_and_standalone
 N002,ops/tests/test_documents.py::DocumentTests.test_source_conflict_and_review_snapshot_survive_inbox_edits
+N002,ops/tests/test_loadsheet.py::Sheets.test_correction_retains_evidence_and_rechecks_only_current_files
 N002,ops/tests/test_road_intake.py::IntakeTests.test_email_workbook_disagreement_and_stale_preview_block_posting
 N002,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
 N003,ops/tests/test_recall.py::RecallTests.test_learn_only_from_independent_matches_and_audit_edits
@@ -1274,6 +1280,7 @@ N017,web/tests/00-export.spec.ts::turn a plain language request into an accounta
 N017,"web/tests/results.spec.ts::Compare the accepted air plan against live payments, then revisit the original assessment after a reversal"
 N018,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N018,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
+N018,ops/tests/test_loadsheet.py::Sheets.test_excel_formula_hidden_multiple_sheets_and_duplicate_headers
 N018,ops/tests/test_questions.py::AccountQuestions.test_duplicate_invoice_reference_asks_for_disambiguation_without_issuing_orders
 R001,ops/tests/test_railcards.py::RailCardsTests.test_gauge_and_rights_must_match_actual_custody_date
 R001,ops/tests/test_railcards.py::RailCardsTests.test_stations_cover_network_scope_rail_services_and_independent_approval

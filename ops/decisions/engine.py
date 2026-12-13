@@ -172,11 +172,15 @@ def compare(workspace, report):
 
 
 def inquiry_plan(request, inputs, item, actor, priced):
+    from ..loadsheet.review import needs_review
+
     require(request, DESK)
     data = extract_intake(request, inputs, item, actor)
     data.update(offers=[], actions=[], block="", unrated=0)
     if data["conflicts"]:
         data["block"] = "conflict"
+    elif needs_review(item, data["facts"]):
+        data["block"] = "loadsheet"
     elif item and item.edition and not item.reviewed_by_id:
         data["block"] = "amendment"
     elif item and item.quotes.exclude(state="void").exists():
@@ -205,7 +209,7 @@ def inquiry_plan(request, inputs, item, actor, priced):
         "brief-"
         + digest([item.source_hash if item else source_digest(inputs["text"]), "collect"])[:36]
     )
-    if data["block"] and data["block"] not in ("existing", "conflict", "amendment"):
+    if data["block"] and data["block"] not in ("existing", "conflict", "amendment", "loadsheet"):
         current = Task.objects.filter(
             workspace=request.workspace, source=source, completed_at=None
         ).first()

@@ -1778,5 +1778,9 @@
   "请由原申请人撤回账期申请。": "Only the applicant may withdraw the request.",
   "账期申请必须由另一位主管复核。": "A different manager must review the period request.",
   "请先选择往来单位和币种。": "Select a counterparty and currency first.",
-  "未结明细有变化，请刷新核对后重新输出。": "The open items have changed. Refresh and review them before printing or exporting."
+  "未结明细有变化，请刷新核对后重新输出。": "The open items have changed. Refresh and review them before printing or exporting.",
+  "这份原件没有可核对的装箱表。": "There is no recognized packing table in this original.",
+  "装箱原件与识别记录不一致，请重新核实原件。": "The packing list and the reading differ. Recheck the original.",
+  "请逐份核对装箱表的原件、逐行换算与合计。": "Check each packing sheet against its original, line conversions and totals.",
+  "装箱表有异常或采用值不同，请说明核实经过。": "Explain your review of packing issues or differences from calculated totals."
 }

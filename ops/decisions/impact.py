@@ -281,7 +281,7 @@ def live_check(req, p):
         job.stage in (Stage.CANCELLED, Stage.CLOSED) or not rows and not answer["open_actions"]
     ):
         return answer, None
-    elif current.get("block") in ("existing", "conflict", "amendment"):
+    elif current.get("block") in ("existing", "conflict", "amendment", "loadsheet"):
         return answer, None
     elif not job and not answer["open_actions"]:
         return answer, None

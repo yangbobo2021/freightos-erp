@@ -16,6 +16,8 @@ from .access import Conflict, positive_id, record_event, revise
 from .checks import normalize
 from .extraction import MAIL_KEYS, extract
 from .files import MAX_BYTES, limited, parse_email, read_file
+from .loadsheet.calculation import suggestions
+from .loadsheet.reader import analyze
 from .models import Attachment, Enquiry, EnquiryReply, Task
 from .records import text_input
 
@@ -129,12 +131,15 @@ def collect_fields(subject, body, attachments, *, edition=0):
     fields = {}
     candidates = {}
 
-    def add(source, text, checksum=None):
-        for k, v in extract(text, MAIL_KEYS).items():
+    def add(source, text, checksum=None, grid=None):
+        values = suggestions(grid) if grid else extract(text, MAIL_KEYS)
+        for k, v in values.items():
             fields.setdefault(k, v)
             opt = {"source": source, "value": v}
             if checksum:
                 opt["checksum"] = checksum
+            if grid:
+                opt["loadsheet"] = grid["digest"]
             if edition:
                 opt["edition"] = edition
             candidates.setdefault(k, []).append(opt)
@@ -150,7 +155,11 @@ def collect_fields(subject, body, attachments, *, edition=0):
         label = file["filename"]
         if names.count(label) > 1 or label in ("subject", "body", "mail", "previous"):
             label = f"#{n} · {label}"
-        add(label, source_lines(file), file["checksum"])
+        if grid := analyze(file):
+            name = f"{label} · {grid['sheet']} · {grid['first']}–{grid['last']}"
+            add(name, "", file["checksum"], grid)
+        else:
+            add(label, source_lines(file), file["checksum"])
     return fields, candidates
 
 
@@ -238,8 +247,8 @@ def amend(request, item):
     )
     for id in replace:
         revise(current[id], replaced_by=reply)
-    attach(request, item, files, reply)
     fields, candidates = merge(item, reply, files, [current[id] for id in replace])
+    attach(request, item, files, reply)
     prior = item.reviewed_by_id
     revise(
         item,

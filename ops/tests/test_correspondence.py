@@ -16,7 +16,7 @@ def upload(name, raw):
     return SimpleUploadedFile(name, raw if isinstance(raw, bytes) else raw.encode())
 
 
-class Correspondence(BusinessCase):
+class IntakeCase(BusinessCase):
     def setUp(self):
         super().setUp()
         self.today = timezone.localdate()
@@ -72,6 +72,8 @@ class Correspondence(BusinessCase):
             },
         )
 
+
+class Correspondence(IntakeCase):
     def test_packet_integrity_atomicity_dedup_and_standalone(self):
         self.send(
             {"file": [upload("P.txt", "Packages: 14"), upload("bad.pdf", "Bad PDF")]}, code=400

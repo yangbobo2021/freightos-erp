@@ -120,6 +120,13 @@ function ProposalEvidence({ row }: { row: Brief }) {
                   {fieldValue(key, String(value), t)}
                   <small>
                     {nameOf(t, origins, data.sources?.[key] || "source")}
+                    {data.source &&
+                      data.sheet_sources?.[key]?.map((entry) => (
+                        <Link className="link" key={entry.digest} to={"/inbox/" + data.source?.id}>
+                          {" "}
+                          · {entry.source}
+                        </Link>
+                      ))}
                     {data.memory?.suggestions[key]?.examples.map((r) => (
                       <Link className="link" key={r.id} to={"/inbox/" + r.id}>
                         {" "}
@@ -325,7 +332,8 @@ function Offers({
                   ))}
                 </div>
               ) : null}
-              {(data.conflicts?.length || data.block === "amendment") && row.enquiry ? (
+              {(data.conflicts?.length || data.block === "amendment" || data.block === "loadsheet") &&
+              row.enquiry ? (
                 <Link className="link" to={"/inbox/" + row.enquiry}>
                   {" "}
                   {t("去复核", "Review")}

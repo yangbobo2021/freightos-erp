@@ -108,6 +108,7 @@ export type Proposal = {
   conflicts?: string[]
   changes?: Record<string, [string | null, string | null]>
   sources?: Record<string, string>
+  sheet_sources?: Record<string, { source: string; digest: string }[]>
   offers?: Offer[]
   unrated?: number
   alternatives_missing?: string[]
@@ -189,6 +190,10 @@ export const briefStates: Vocabulary = {
   withdrawn: ["已撤回", "Withdrawn"],
 }
 export const blocks: Vocabulary = {
+  loadsheet: [
+    "请先在委托中核实装箱资料及报价所用的件重尺。",
+    "Review the packing sheet and pricing totals in the inbox first.",
+  ],
   amendment: ["委托已补件。请核对回复后再比价。", "Review new evidence in the inbox before repricing."],
   conflict: [
     "来件与附件有差异。请先在收件箱逐项确认。",
@@ -228,6 +233,7 @@ export const kinds: Vocabulary = {
 }
 export const origins: Vocabulary = {
   source: ["来源记录", "Record"],
+  loadsheet: ["装箱验算", "Packing totals"],
   text: ["委托原文", "Source"],
   memory: ["历史参考", "History"],
   user: ["人工核定", "Operator"],
