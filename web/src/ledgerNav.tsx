@@ -22,6 +22,7 @@ export function LedgerNav() {
       )}
       <NavLink to="/aging">{t("账龄与对账", "Open accounts")}</NavLink>
       <NavLink to="/statements">{t("期间对账", "Statements")}</NavLink>
+      <NavLink to="/credit">{t("客户授信", "Credit")}</NavLink>
       <NavLink to="/remittances">{t("收付流水", "Remittances")}</NavLink>
     </nav>
   )

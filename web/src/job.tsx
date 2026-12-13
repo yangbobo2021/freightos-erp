@@ -16,7 +16,9 @@ import {
   ArrowUpRight,
   FileCheck2,
 } from "lucide-react"
-import { useApp, useLang } from "./api"
+import { useApp, useLang, useQuery } from "./api"
+import { CreditStatus } from "./credit/status"
+import type { Check as CreditCheck } from "./credit/data"
 import { day, ops, leads, stages, writers, port, timestamp, type T } from "./labels"
 import { Heading, Lane, DetailList, ObjectDetails, Status, Flag } from "./ui"
 import {
@@ -267,6 +269,11 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
   const next = job.itinerary[job.itinerary.indexOf(job.stage) + 1]
   const options = steps(t, job)
   const open = !["closed", "cancelled"].includes(job.stage)
+  const credit = useQuery<CreditCheck>(open ? "shipments/" + job.id + "/credit" : null)
+  const held =
+    next === "booked"
+      ? credit.data?.blocked.includes("booking")
+      : next === "delivered" && credit.data?.blocked.includes("release")
   const edit = open && ops.includes(role),
     manager = leads.includes(role)
   const allowed =
@@ -346,7 +353,7 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
                 {open && <Prepare input={{ shipment: job.id }} />}
                 {edit && <EditButton kind="shipments" row={job} />}
                 {allowed && (
-                  <button className="btn primary" onClick={() => advance(next)}>
+                  <button className="btn primary" disabled={held} onClick={() => advance(next)}>
                     {options[next][0]}
                     <ArrowRight size={16} />
                   </button>
@@ -356,6 +363,7 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
           />
         </div>
         <section className="card">
+          <CreditStatus check={credit.data} job={job.id} customer={job.customer} />
           <Progress job={job} />
           {open && (
             <div className="guidance">

@@ -398,6 +398,7 @@ F103,ops/tests/test_credit_control.py::CreditDecisions.test_waiver_scope_and_rev
 F103,ops/tests/test_credit_control.py::SeaCredit.test_one_held_customer_stops_joint_sea_request_then_release
 F103,ops/tests/test_ledger.py::LedgerTests.test_due_bands_are_disjoint_and_use_the_open_amount
 F103,ops/tests/test_statements.py::PeriodTests.test_all_age_cutoffs_per_currency_even_when_paginated
+F103,web/tests/credit.spec.ts::release one booking without exposing a customer's limit to operations
 F104,ops/tests/test_funds.py::Payments.test_apply_for_selected_bills_review_settle_then_partially_reverse
 F104,ops/tests/test_funds.py::Payments.test_company_policy_for_all_payment_routes_but_not_receipts
 F104,ops/tests/test_funds.py::Payments.test_dispute_invalidates_prior_review_cancel_and_reapply

@@ -51,6 +51,11 @@ function CustomerView({ row }: PanelProps<Customer>) {
         actions={
           <>
             <EditButton kind="customers" row={row} />
+            {commercial.includes(workspace.role) && (
+              <Link className="btn" to={"/credit?customer=" + row.id}>
+                {t("客户授信", "Credit")}
+              </Link>
+            )}
             {row.active && sales.includes(workspace.role) && (
               <Add onClick={() => open({ kind: "quotes", initial: filter })}>
                 {t("新建报价", "New quote")}
