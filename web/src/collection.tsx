@@ -641,6 +641,11 @@ export function Collection({ kind }: { kind: Kind }) {
                 {t("团队分派", "Team assignments")}
               </Link>
             )}
+            {kind === "quotes" && (
+              <Link className="btn" to="/pipeline">
+                {t("销售机会", "Opportunities")}
+              </Link>
+            )}
             {kind === "customers" && (
               <Link className="btn" to="/directory/sites">
                 {t("网点与货品", "Sites and commodities")}

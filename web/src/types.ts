@@ -290,6 +290,7 @@ export interface Surcharge {
 }
 export type QuoteTotals = Record<string, { buy: string; sell: string; margin: string }>
 export interface Quote extends Pricing {
+  opportunity?: { id: number; number: string; version: number; title: string; commitment: string } | null
   contract_snapshot?: Partial<QuotaBasis>
   weight: string | null
   volume: string | null
@@ -513,6 +514,7 @@ export interface Recall {
   >
 }
 export interface Mail extends Row {
+  opportunity?: { id: number; number: string; phase: string; version: number } | null
   recall: Recall | null
   subject: string
   sender: string

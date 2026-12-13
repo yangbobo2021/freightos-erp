@@ -3,6 +3,7 @@
 
 from django.utils import timezone
 
+from ..sales.service import opportunities
 from .operations import air, desk, documents_and_dates, open_tasks, plans
 from .settlement import finance
 from .signals import Context, select
@@ -62,6 +63,7 @@ def entries(ctx):
             row.pop("proposal", None)
             row["plan"] = plan
         yield row
+    yield from opportunities(ctx)
     yield from air(ctx)
     yield from finance(ctx)
 

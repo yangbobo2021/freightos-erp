@@ -31,6 +31,7 @@ from .offices import Geography, Locations, Offices
 from .payables.views import PacketReader, Packets
 from .road.field import FieldUpdates
 from .road.kit import DriverKit
+from .sales.views import Opportunities
 from .schedule import Schedule, SchedulePreview
 from .teamwork import views as team
 from .transport import Consols, Containers, Shipments
@@ -60,6 +61,7 @@ router.register("sites", Sites)
 router.register("products", Products)
 router.register("rates", Rates)
 router.register("quotes", Quotes)
+router.register("pipeline", Opportunities)
 router.register("documents", Documents)
 router.register("inbox", Inbound)
 router.register("audit", History)

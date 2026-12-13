@@ -142,3 +142,5 @@ meta.md       规约的规约
 | [agenda.md](packages/agenda.md) | 按岗位处理业务 |
 | [routingdesk.md](packages/routingdesk.md) | 业务团队与任务分派 |
 | [directory.md](packages/directory.md) | 往来单位、网点与常用货品 |
+| [pipeline.md](packages/pipeline.md) | 运输需求与销售机会 |
+| [care.md](packages/care.md) | 客户服务与追加作业 |

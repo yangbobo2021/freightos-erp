@@ -33,7 +33,6 @@ import type {
 } from "./types"
 import { Sources } from "./directory/picker"
 import { Relations } from "./directory/relations"
-import "./detail.css"
 
 function CustomerView({ row }: PanelProps<Customer>) {
   const { open, workspace } = useApp(),
@@ -74,6 +73,18 @@ function CustomerView({ row }: PanelProps<Customer>) {
           />
         </Card>
         <Relations row={row} />
+        {commercial.includes(workspace.role) && (
+          <div className="actions">
+            <Link className="btn" to={"/pipeline?phase=all&customer=" + row.id}>
+              {t("销售机会", "Opportunities")}
+            </Link>
+            {row.active && sales.includes(workspace.role) && (
+              <Link className="btn" to={"/pipeline?new=1&customer=" + row.id}>
+                {t("新建销售机会", "New opportunity")}
+              </Link>
+            )}
+          </div>
+        )}
         <RelatedWork scope="customers" id={row.id} />
         <RelatedCard kind="shipments" filters={filter} allow={row.active} />
         {commercial.includes(workspace.role) && (

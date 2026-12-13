@@ -9,7 +9,7 @@ import type { AnyRow, Customer, Consol, Shipment, Draft, Kind, Page, Rate, RateB
 import { bases, modes, directions, categories, fieldLabel, nameOf, unitOptions } from "./movement"
 import type { Airport } from "./types"
 import { ExtraEditor, BandEditor, bands } from "./prices"
-import type { Surcharge } from "./types"
+import type { Quote, Surcharge } from "./types"
 import { company, incoming, toReferences, type Reuse, type Entry } from "./directory/data"
 import { Profile } from "./directory/party"
 import { Picker } from "./directory/picker"
@@ -621,6 +621,12 @@ function defaults(kind: Kind) {
 }
 function readOnly(request: FormRequest, key: string) {
   const { kind, edit, initial } = request
+  if (
+    kind === "quotes" &&
+    key === "customer" &&
+    (initial?.opportunity || (edit as Quote | undefined)?.opportunity)
+  )
+    return true
   if (initial?.shipment && key === "shipment" && request.stay) return true
   if (!edit) return false
   if (key === "shipment") return true
@@ -832,6 +838,10 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
     if (kind === "quotes") {
       body.rate = draft.rate || null
       if (draft.rate && draft.rate_version) body.rate_version = draft.rate_version
+      if (!edit && initial?.opportunity) {
+        body.opportunity = initial.opportunity
+        body.opportunity_version = initial.opportunity_version
+      }
       if (!edit && initial?.enquiry) {
         body.enquiry = initial.enquiry
         body.enquiry_version = initial.enquiry_version

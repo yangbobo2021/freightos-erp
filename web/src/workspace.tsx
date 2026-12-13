@@ -33,6 +33,7 @@ import {
   Sparkles,
   Users,
   Workflow,
+  Target,
   X,
   ChartNoAxesCombined,
   type LucideIcon,
@@ -54,6 +55,7 @@ import { Dashboard, Analytics, NetworkPage } from "./overview"
 import { Collection } from "./collection"
 import { Editor } from "./editor"
 import { Assistant } from "./assistant"
+import "./detail.css"
 import "./workspace.css"
 
 import Studio from "./studio"
@@ -63,6 +65,7 @@ const Settings = lazy(() => import("./settings").then((m) => ({ default: m.Setti
 const Remittances = lazy(() => import("./ledger").then((m) => ({ default: m.Remittances })))
 const RemittanceView = lazy(() => import("./ledger").then((m) => ({ default: m.RemittanceView })))
 const Aging = lazy(() => import("./ledger").then((m) => ({ default: m.Aging })))
+const Pipeline = lazy(() => import("./sales"))
 const Catalogue = lazy(() => import("./directory/catalogue"))
 const Teamwork = lazy(() => import("./teamwork"))
 const Performance = lazy(() => import("./metrics"))
@@ -122,6 +125,7 @@ function navigation(
         entry("customers", Users),
         ...(billing
           ? ([
+              ["/pipeline", Target, t("销售机会", "Opportunities")],
               entry("rates", BookOpenCheck),
               entry("quotes", FileSpreadsheet),
               entry("charges", ReceiptText),
@@ -517,6 +521,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                   }
                 />
                 <Route path="/decisions" element={<Decisions />} />
+                {billing && <Route path="/pipeline/:id?" element={<Pipeline key={pathname} />} />}
                 <Route path="/directory/:kind" element={<Catalogue />} />
                 {leads.includes(workspace.role) && <Route path="/teamwork" element={<Teamwork />} />}
                 <Route path="/map" element={<NetworkPage />} />

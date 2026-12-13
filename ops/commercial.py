@@ -16,6 +16,7 @@ from .models import Charge, Quote, Rate, Shipment
 from .money import digits, unit_text
 from .movement import TARIFF_FIELDS
 from .records import EditRecords, RecordSerializer, text_input
+from .sales import service as pipeline
 from .workflow import trigger
 
 
@@ -92,6 +93,32 @@ class Rates(EditRecords):
 
 
 class QuoteSerializer(PriceSerializer):
+    opportunity = serializers.SerializerMethodField()
+
+    def get_opportunity(self, obj):
+        item = pipeline.related(obj)
+        if item:
+            return dict(
+                id=item.pk,
+                version=item.version,
+                number=item.number,
+                title=item.title,
+                commitment=item.commitment,
+            )
+
+    def create(self, validated_data):
+        quote = super().create(validated_data)
+        pipeline.on_quote_create(self.context["request"], quote, self.initial_data)
+        return quote
+
+    def update(self, instance, validated_data):
+        if item := pipeline.related(instance):
+            if validated_data.get("customer", instance.customer).pk != item.customer_id:
+                raise ValidationError("不可更改已关联机会的报价客户。")
+        quote = super().update(instance, validated_data)
+        pipeline.changed(self.context["request"], quote, "amend")
+        return quote
+
     breakdown = serializers.SerializerMethodField()
 
     def get_breakdown(self, instance):
@@ -216,6 +243,7 @@ def convert(request, quote, evidence):
     enquiry = quote.enquiry
     if enquiry and enquiry.state in ("won", "archived"):
         raise ValidationError("该委托已转单或归档。")
+    opportunity = pipeline.validate_conversion(request, quote)
     contract = space.confirm(quote)
     workspace = request.workspace
     cargo = dict(quote.cargo_snapshot)
@@ -278,6 +306,7 @@ def convert(request, quote, evidence):
             )
     revise(quote, state="won", acceptance=evidence, accepted_at=timezone.now())
     record_event(request, quote, "accept", shipment=job.number, evidence=evidence)
+    pipeline.conversion(request, opportunity, quote, job, evidence)
     if enquiry:
         inherit_attachments(request, enquiry, job)
         revise(enquiry, state="won")
@@ -294,9 +323,9 @@ class Quotes(EditRecords):
     write_roles = SALES
     action_roles = {"review": LEADS}
     prefix = "Q"
-    queryset = Quote.objects.select_related("shipment", "customer", "enquiry").defer(
-        "enquiry__original"
-    )
+    queryset = Quote.objects.select_related(
+        "shipment", "customer", "enquiry", "offer__opportunity"
+    ).defer("enquiry__original")
     serializer_class = QuoteSerializer
     filters = {
         "state": "state",
@@ -348,6 +377,7 @@ class Quotes(EditRecords):
             currency=quote.currency,
             totals=pricing.totals(quote),
         )
+        pipeline.changed(request, quote, decision)
         return self.saved(quote)
 
     @action(detail=True, methods=["post"])
@@ -364,4 +394,5 @@ class Quotes(EditRecords):
         note = text_input(request, "reason")
         revise(quote, state="void")
         record_event(request, quote, "void", reason=note)
+        pipeline.changed(request, quote, "withdraw")
         return self.saved(quote)

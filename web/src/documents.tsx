@@ -235,13 +235,16 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
           quantity: "",
           equipment: "",
           ...row.fields,
+          opportunity: row.opportunity?.id,
+          opportunity_version: row.opportunity?.version,
           enquiry: row.id,
           enquiry_version: row.version,
           customer: row.customer,
         },
       })
   }
-  const canConvert = isMail && active && sales.includes(workspace.role)
+  const canConvert =
+    isMail && active && row.opportunity?.phase !== "lost" && sales.includes(workspace.role)
   const image = !isMail && ["image/jpeg", "image/png"].includes(row.mime)
   const text = isMail ? row.body : row.text
   return (
@@ -302,11 +305,29 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
                 {t("归档", "Archive")}
               </button>
             )}
-            {isMail && active && <Prepare input={{ source: row.id }} />}
+            {isMail && active && row.opportunity?.phase !== "lost" && (
+              <Prepare input={{ source: row.id }} />
+            )}
             {isMail && row.source_name && (
               <DownloadButton name={row.source_name} path={path + "/original"} />
             )}
             {!isMail && <DownloadButton name={row.filename} path={path + "/original"} />}
+            {isMail && row.opportunity ? (
+              <Link className="btn" to={"/pipeline/" + row.opportunity.id}>
+                {t("销售机会", "Opportunity")} · {row.opportunity.number}
+              </Link>
+            ) : (
+              isMail &&
+              canConvert &&
+              row.customer &&
+              row.reviewed_at &&
+              !dirty &&
+              !changed && (
+                <Link className="btn" to={"/pipeline?new=1&enquiry=" + row.id}>
+                  {t("新建销售机会", "New opportunity")}
+                </Link>
+              )
+            )}
             {canConvert && (
               <button
                 className="btn primary"

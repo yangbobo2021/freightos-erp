@@ -447,11 +447,23 @@ F113,ops/tests/test_hubs.py::TransferTests.test_missed_connection_reroutes_remai
 F113,ops/tests/test_hubs.py::TransferTests.test_recount_and_cancel_downstream
 F113,ops/tests/test_schedule.py::ScheduleTests.test_preview_effect_confirm_replay_and_replacement
 F115,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
+F115,ops/tests/test_pipeline.py::Pipeline.test_alternatives_are_mutually_exclusive_with_one_operating_job
+F115,ops/tests/test_pipeline.py::Pipeline.test_reviewed_source_and_ai_offer_share_one_opportunity
 F115,ops/tests/test_pricing.py::PricingTests.test_approval_snapshot_duplicate_requests_and_conversion
+F115,web/tests/pipeline.spec.ts::qualify an opportunity and follow an air quote through approval into a shipment
 F116,ops/tests/test_pricing.py::PricingTests.test_approval_snapshot_duplicate_requests_and_conversion
 F117,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
 F117,ops/tests/test_allotments.py::ContractTests.test_contract_only_for_assigned_customer_and_versioned_independent_approval
 F117,web/tests/pricing.spec.ts::publish restricted terms with a second reviewer and carry the required service into a quote
+F118,ops/tests/test_concurrency.py::ConcurrentOperations.test_two_alternative_offers_can_only_create_one_job
+F118,ops/tests/test_pipeline.py::AgreementResult.test_dedicated_agreement_signature_cannot_count_as_two_wins_or_booked_revenue
+F118,ops/tests/test_pipeline.py::Pipeline.test_alternatives_are_mutually_exclusive_with_one_operating_job
+F118,ops/tests/test_pipeline.py::Pipeline.test_loss_compares_displaced_prices_and_reopens_without_reviving_offers
+F118,ops/tests/test_pipeline.py::Pipeline.test_owner_followup_turnover_and_commercial_visibility
+F118,ops/tests/test_pipeline.py::Pipeline.test_pipeline_cohort_uses_customer_owner_and_actual_decisions
+F118,ops/tests/test_pipeline.py::Pipeline.test_reviewed_source_and_ai_offer_share_one_opportunity
+F118,web/tests/pipeline.spec.ts::qualify an opportunity and follow an air quote through approval into a shipment
+F118,web/tests/pipeline.spec.ts::record a lost customer decision and reopen without reviving a void offer
 F119,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
 F119,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 F119,ops/tests/test_hauling.py::HaulTests.test_approval_precision_and_matching_scope_do_not_silently_tie_break

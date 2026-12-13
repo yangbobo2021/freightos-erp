@@ -9,6 +9,7 @@ from ..commercial import QuoteSerializer
 from ..documents import collect_fields
 from ..models import Brief, Customer, Enquiry, Membership, Rate, Task
 from ..recall import validate_recall
+from ..sales import service as pipeline
 from ..workflow import TaskSerializer
 from .engine import build, candidate_values
 from .intake import source_digest, validate_payload
@@ -247,6 +248,7 @@ def withdraw(request, plan, reason):
             raise Conflict("报价已有后续处理，不能撤回。")
         revise(quote, state="void")
         record_event(request, quote, "void", reason=reason, plan=plan.number)
+        pipeline.changed(request, quote, "withdraw")
         mail = plan.enquiry
         if mail and mail.state == "quoted" and not mail.quotes.exclude(state="void").exists():
             revise(mail, state="reviewed")

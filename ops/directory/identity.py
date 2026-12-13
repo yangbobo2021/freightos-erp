@@ -190,6 +190,8 @@ def preview(req):
 
 def protection(ws, source):
     # Do not use a new identity to change a live obligation or soften a credit gate.
+    if source.opportunities.exclude(phase__in=["won", "lost"]).exists():
+        return "原单位有跟进中的销售机会。"
     if source.subsidiaries.exists() or source.duplicates.exists():
         return "请先核实下级单位与已指向本单位的重复记录。"
     if (

@@ -123,6 +123,7 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
             run({
               title: t("确认成交并转单", "Confirm & convert"),
               path: route + "accept",
+              values: { opportunity_version: row.opportunity?.version },
               version: row.version,
               inputs: [
                 { key: "evidence", type: "area", label: t("客户确认凭据", "Customer confirmation") },
@@ -130,8 +131,8 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
               body: (
                 <Flag>
                   {t(
-                    "将创建单票及应收、应付预估，带入委托附件并作废同一委托的其他报价。",
-                    "Create the shipment, estimates and documents. Other quotes for the enquiry will be voided.",
+                    "将创建单票及应收、应付预估，带入委托附件并作废同一委托或销售机会的其他报价。",
+                    "Create the shipment, estimates and documents. Other offers on this enquiry or opportunity will be voided.",
                   )}
                 </Flag>
               ),
@@ -182,6 +183,18 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
                 }
               >
                 <div className="stack">
+                  {row.opportunity && (
+                    <div>
+                      <Link className="link" to={"/pipeline/" + row.opportunity.id}>
+                        {row.opportunity.number} · {row.opportunity.title}
+                      </Link>
+                      {row.opportunity.commitment && (
+                        <p>
+                          {t("服务承诺", "Service commitments")} · {row.opportunity.commitment}
+                        </p>
+                      )}
+                    </div>
+                  )}
                   <QuoteFigures totals={row.totals} />
                   <Sources data={row.directory} />
                   {row.contract_snapshot?.quota && (

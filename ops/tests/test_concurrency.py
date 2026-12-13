@@ -516,3 +516,59 @@ class ConcurrentOperations(TransactionTestCase):
         responses = self.race(path + "assign", commands)
         self.assertEqual(sorted(r[0] for r in responses), [200, 409])
         self.assertEqual(TaskAllocation.objects.filter(member=member).count(), 1)
+
+    def test_two_alternative_offers_can_only_create_one_job(self):
+        from ops.sales.models import Opportunity
+
+        today = timezone.localdate()
+        customer = self.post(self.owner, "customers", {"name": "Oakton"}).json()
+        item = self.post(
+            self.owner,
+            "pipeline",
+            dict(
+                customer=customer["id"],
+                source="Buyer request",
+                title="DDP",
+                requirement="Port to door",
+                next_on=str(today),
+                next_step="Wait for written confirmation",
+            ),
+        ).json()
+        paths = {}
+        for contact, carrier in [(self.owner, "One"), (self.peer, "Two")]:
+            quote = self.post(
+                contact,
+                "quotes",
+                dict(
+                    customer=customer["id"],
+                    origin="CNSHA",
+                    destination="NLRTM",
+                    carrier=carrier,
+                    quantity=1,
+                    equipment="20GP",
+                    currency="USD",
+                    buy="900",
+                    sell="1000",
+                    valid_until=str(today + timedelta(days=2)),
+                    opportunity=item["id"],
+                    opportunity_version=Opportunity.objects.get().version,
+                ),
+            )
+            self.assertEqual(quote.status_code, 201, quote.data)
+            key = f"quotes/{quote.json()['id']}"
+            self.assertEqual(
+                self.post(contact, key + "/review", {"decision": "approved"}).status_code, 200
+            )
+            paths[contact.pk] = key + "/accept"
+        rev = Opportunity.objects.get().version
+        results = self.race(
+            lambda actor: paths[actor.pk],
+            [
+                (actor, dict(evidence="Booking confirmed", opportunity_version=rev), None)
+                for actor in [self.owner, self.peer]
+            ],
+            2,
+        )
+        self.assertEqual(sorted(r[0] for r in results), [201, 409], results)
+        self.assertEqual(Opportunity.objects.get().shipment_id, Shipment.objects.get().pk)
+        self.assertEqual(Charge.objects.count(), 2)

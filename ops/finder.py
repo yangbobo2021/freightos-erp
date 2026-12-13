@@ -32,6 +32,7 @@ from .models import (
     Task,
 )
 from .payables.models import SupplierPacket
+from .sales.models import Opportunity
 
 
 @dataclass(frozen=True)
@@ -148,6 +149,14 @@ COMMERCIAL = (
         "customer__name",
         "carrier origin destination",
         reference="carrier",
+    ),
+    Index(
+        "money",
+        "pipeline",
+        "销售机会|Opportunity",
+        Opportunity,
+        "title",
+        "customer__name enquiry__number shipment__number",
     ),
     Index("money", "rates", "运价|Rate", Rate, "carrier", "origin destination equipment"),
 )

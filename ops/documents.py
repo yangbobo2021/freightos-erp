@@ -22,6 +22,7 @@ from .files import limited, parse_email, read_file
 from .models import Attachment, Audit, Customer, Document, Enquiry, Shipment
 from .recall import recommend, validate_recall
 from .records import ReadRecords, RecordSerializer, ensure_open, text_input
+from .sales.service import protect_mail
 
 
 def proposal_evidence(request, record, fields):
@@ -87,6 +88,13 @@ def conflicts(item):
 
 
 class MailDetail(MailSerializer):
+    opportunity = serializers.SerializerMethodField()
+
+    def get_opportunity(self, obj):
+        req = self.context.get("request")
+        if req and req.commercial and (item := getattr(obj, "opportunity", None)):
+            return dict(id=item.pk, version=item.version, number=item.number, phase=item.phase)
+
     recall = serializers.SerializerMethodField()
 
     def get_recall(self, obj):
@@ -215,6 +223,7 @@ class Inbound(ReadRecords):
             and item.cartage.exclude(state="void").exclude(customer=customer).exists()
         ):
             raise ValidationError("已生成提送委托，请核对对应客户。")
+        protect_mail(item, customer)
         recalled, evidence = validate_recall(request.data.get("recall"), item, customer, fields)
         changes = {
             **evidence,
@@ -243,6 +252,7 @@ class Inbound(ReadRecords):
         if item.state in ("won", "archived") or item.quotes.exclude(state="void").exists():
             raise ValidationError("委托已结束或存在有效报价。")
         reason = text_input(request, "reason")
+        protect_mail(item, archive=True)
         revise(item, state="archived")
         record_event(request, item, "archive", reason=reason)
         return self.saved(item)
