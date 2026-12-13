@@ -404,7 +404,12 @@ export function ChargeView({ row, run }: PanelProps<Charge>) {
               {["invoiced", "paid"].includes(row.state) && (
                 <PrintButton text={t("打印对账单", "Print statement")} />
               )}
-              {canPay && row.state === "estimated" && (
+              {canPay && !row.origin && row.state === "estimated" && (
+                <Link className="btn" to={"/bills/new?charge=" + row.id}>
+                  {t("合并制单", "Create grouped bill")}
+                </Link>
+              )}
+              {canPay && !row.origin && row.state === "estimated" && (
                 <button
                   className="btn primary"
                   onClick={() =>

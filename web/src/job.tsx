@@ -3,7 +3,7 @@ import { RelatedWork } from "./work/related"
 import { Prepare } from "./studio"
 import { FreightPanel } from "./freight"
 import { icons, stageName, waterMode, modeLabel } from "./movement"
-import { commercial } from "./labels"
+import { commercial, finance } from "./labels"
 import { Link, useSearchParams } from "react-router-dom"
 import {
   ArrowRight,
@@ -487,6 +487,17 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
         )}
         {current === "charges" && (
           <>
+            <div className="actions">
+              <Link className="btn" to={"/bills?shipment=" + job.id}>
+                {t("关联账单", "Related bills")}
+              </Link>
+              {open && finance.includes(role) && (
+                <Link className="btn" to={"/bills/new?shipment=" + job.id}>
+                  <Plus size={16} />
+                  {t("从本票制单", "Bill this shipment")}
+                </Link>
+              )}
+            </div>
             <Card title={t("预计收支", "Expected P&L")} flush>
               <BalanceTable totals={job.totals} />
             </Card>

@@ -62,6 +62,7 @@ import { Aging, Remittances, RemittanceView } from "./ledger"
 import "./workspace.css"
 
 import Studio from "./studio"
+const Billing = lazy(() => import("./billing"))
 const Work = lazy(() => import("./work"))
 const BriefView = lazy(() => import("./brief"))
 type Navigation = [string, LucideIcon, string, number?]
@@ -129,7 +130,9 @@ function Finder({ close }: { close: () => void }) {
   const [input, set] = useState("")
   const { t } = useLang()
   const term = useDebounced(input)
-  const result = useQuery<Ref[]>(term.trim() ? "search?q=" + encodeURIComponent(term) : null)
+  const result = useQuery<(Omit<Ref, "kind"> & { kind: Kind | "bills" })[]>(
+    term.trim() ? "search?q=" + encodeURIComponent(term) : null,
+  )
   return (
     <Modal size="finder" title={t("全局搜索", "Search workspace")} close={close}>
       <div className="search-line">
@@ -147,7 +150,9 @@ function Finder({ close }: { close: () => void }) {
         ) : result.data?.length ? (
           result.data.map((row) => (
             <Link key={row.kind + row.id} to={"/" + row.kind + "/" + row.id} onClick={close}>
-              <span className="hint">{t(...labels[row.kind])}</span>
+              <span className="hint">
+                {row.kind === "bills" ? t("账单", "Bill") : t(...labels[row.kind])}
+              </span>
               <b>{row.number}</b>
               <span>{row.label}</span>
               <ArrowRight size={15} />
@@ -215,7 +220,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
       (kind !== "audit" || auditors.includes(workspace.role)) &&
       (billing || !["rates", "quotes", "charges"].includes(kind)),
   )
-  const section = /^\/(aging|remittances)/.test(pathname) ? "charges" : pathname.split("/")[1]
+  const section = /^\/(aging|remittances|bills)/.test(pathname) ? "charges" : pathname.split("/")[1]
   const current = groups.flatMap((g) => g[1]).find(([path]) => path === "/" + section)
   const title = gate
     ? t("场站门岗", "Gate desk")
@@ -541,6 +546,14 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                   <>
                     <Route path="/analytics" element={<Analytics />} />
                     <Route path="/aging" element={<Aging />} />
+                    <Route
+                      path="/bills/:id?/:mode?"
+                      element={
+                        <Suspense fallback={<Load />}>
+                          <Billing />
+                        </Suspense>
+                      }
+                    />
                     <Route path="/remittances" element={<Remittances />} />
                     <Route path="/remittances/:id" element={<RemittanceView />} />
                   </>
@@ -559,7 +572,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </main>
-            {pathname !== "/" && !pathname.startsWith("/studio") && (
+            {pathname !== "/" && !pathname.startsWith("/studio") && !pathname.startsWith("/bills") && (
               <button
                 className="floating-ai"
                 type="button"
