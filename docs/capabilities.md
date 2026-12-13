@@ -12,13 +12,13 @@
 
 2026-12-12 以公开页面的表格行建立 [指纹索引](scope/sources.csv)。共 821 行，包含不同套餐重复的功能、培训和托管服务。相同内容可以指向同一目标。行号以每个页面从上到下的数据行计，不含标题。该索引不代表厂商内部清单。
 
-另行核对[班轮船代](https://www.cargowise.com/solutions/cargowise-carrier/liner-and-agency/)、[仓储作业](https://www.cargowise.com/solutions/cargowise-warehouse/product-warehouse/)、[公路运输](https://www.cargowise.com/solutions/cargowise-transport/asset-based-transport-management/)、[铁路运输](https://www.cit-rail.org/en/freight-traffic/cim-smgs/)、[航空](https://www.cargowise.com/solutions/cargowise-forwarding/air/)、[陆运](https://www.cargowise.com/solutions/cargowise-transport/)、[包裹](https://www.cargowise.com/solutions/cargowise-parcel/)、[企业](https://www.cargowise.com/solutions/cargowise-enterprise/)及本产品的智能作业场景。岗位为负责方，实际可读写范围由所属公司和操作权限决定。
+另行核对[班轮船代](https://www.cargowise.com/solutions/cargowise-carrier/liner-and-agency/)、[仓储作业](https://www.cargowise.com/solutions/cargowise-warehouse/product-warehouse/)、[公路运输](https://www.cargowise.com/solutions/cargowise-transport/asset-based-transport-management/)、[铁路运输](https://www.cit-rail.org/en/freight-traffic/cim-smgs/)、[内河运输](https://www.portbase.com/en/services/hinterland-container-notification-barge/)、[航空](https://www.cargowise.com/solutions/cargowise-forwarding/air/)、[陆运](https://www.cargowise.com/solutions/cargowise-transport/)、[包裹](https://www.cargowise.com/solutions/cargowise-parcel/)、[企业](https://www.cargowise.com/solutions/cargowise-enterprise/)及本产品的智能作业场景。岗位为负责方，实际可读写范围由所属公司和操作权限决定。
 
 ### 如何复查
 
 运行 `python scripts/reference_scope.py` 检查清单、测试路径和本页是否同步。加 `--compare` 从上面的四张公开表核对新增及变化项。加 `--render` 重建本页。使用 `--release --confirmations review.csv` 时，还需要同一提交通过独立验收的私有记录。格式见 [核查说明](benchmark.md)。
 
-登记 367 项结果，其中 235 项有关联场景。没有场景的条目保留为待核。
+登记 380 项结果，其中 238 项有关联场景。没有场景的条目保留为待核。
 
 ## 货代
 
@@ -551,3 +551,21 @@
 | R018 | 核对欧洲铁路信息标准版本、接入方标识和实际回执 | 伙伴 | 对接 | 10 |
 | R019 | 与北美铁路设备登记、运单和状态网络真实交互 | 伙伴 | 对接 | 10 |
 | R020 | 与中国铁路承运方及国际联运电子运单平台实际对接 | 伙伴 | 对接 | 12 |
+
+## 内河运输
+
+| 编号 | 业务结果 | 主责 | 类型 | 测试 |
+|---|---|---|---|---|
+| B001 | 区分经营方和水陆节点，核对装卸货类、接驳方式和当地时区 | 码头操作 | 业务 | 1 |
+| B002 | 识别内河船号、船型，核对自有或租入船驳和有效期 | 船务 | 业务 | 2 |
+| B003 | 按承运人授权组合自航或拖推船和驳船，逐船管理可用商载 | 调度 | 业务 | 3 |
+| B004 | 按码头和泊位管理作业窗口、吞吐及停用时段 | 码头计划 | 业务 | 待核 |
+| B005 | 优化多靠港次序、时段和运力占用，处理确认、改约与撤回 | 调度 | 业务 | 待核 |
+| B006 | 进出口与内贸水运委托、整箱、散货、空箱及分段接驳 | 订舱 | 业务 | 待核 |
+| B007 | 按船驳、航段、货类和装卸能力核实配载和转驳 | 配载 | 业务 | 待核 |
+| B008 | 核对提箱授权、被指定承运人、码头状态与有效时间 | 客服 | 业务 | 待核 |
+| B009 | 预报提送、核对码头回执及撤销、变更和重新预报 | 码头操作 | 业务 | 待核 |
+| B010 | 按实绩跟踪到离泊、装卸、转船及在途交接 | 船务 | 业务 | 待核 |
+| B011 | 管理甩载、短少、晚靠和替代安排，保留追踪记录 | 异常处理 | 业务 | 待核 |
+| B012 | 按欧洲 ERI 标准核验航次、货物和回执，追踪版本与拒绝 | 申报 | 业务 | 待核 |
+| B013 | 与当地港口社区、驳运协同和航次申报网络实际对接 | 网络运营 | 对接 | 待核 |

@@ -39,6 +39,7 @@ from ..rail import order_board, price_board, stay_board, train_board  # noqa: F4
 from ..railnet import boards as rail_exchange  # noqa: F401
 from ..railnet import ecn_board as ecn_exchange  # noqa: F401
 from ..railnet import instruction_board as rail_carload  # noqa: F401
+from ..river import cards as river_equipment  # noqa: F401
 from ..road import (  # noqa: F401
     batches,
     bill_board,
@@ -77,6 +78,7 @@ MODULES = {
     "stock": "仓库与库存|Warehouse & stock",
     "road": "公路与车队|Road & fleet",
     "rail": "铁路与车皮|Rail & wagons",
+    "river": "内河与驳船|Inland waterways",
     "supply": "采购与订单|Orders & supply",
     "ocean": "海运运营|Ocean operations",
     "hubs": "联运枢纽|Transfer hubs",

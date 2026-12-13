@@ -33,6 +33,12 @@ A012,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through th
 A013,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 A014,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 A014,ops/tests/test_handling.py::GroundTests.test_actual_misconnection_rebooks_only_unflown_leg
+B001,ops/tests/test_riverfleet.py::RiverFleet.test_site_network_scope_approval_and_unique_ris
+B002,ops/tests/test_riverfleet.py::RiverFleet.test_identifier_scope_contract_deadline_and_format
+B002,ops/tests/test_riverfleet.py::RiverFleet.test_unavailable_or_inconsistent_vessel_cannot_gain_capacity
+B003,ops/tests/test_riverfleet.py::RiverFleet.test_hold_recheck_and_retire_in_dependency_order
+B003,ops/tests/test_riverfleet.py::RiverFleet.test_per_vessel_limits_and_combination_term
+B003,ops/tests/test_riverfleet.py::RiverFleet.test_unavailable_or_inconsistent_vessel_cannot_gain_capacity
 E002,ops/tests/test_outbound.py::Releases.test_warehouse_choices_and_sales_channel_availability
 E006,ops/tests/test_outward.py::Shipping.test_sales_order_from_warehouse_through_signature
 E006,ops/tests/test_returns.py::ReturnTests.test_replacement_uses_only_accepted_goods_and_releases_on_void

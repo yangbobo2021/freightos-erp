@@ -28,6 +28,7 @@ class OpsConfig(AppConfig):
         from .ncts import models as transit_packets  # noqa: F401
         from .rail import models as rail_models  # noqa: F401
         from .railnet import models as rail_exchange_models  # noqa: F401
+        from .river import models as river_models  # noqa: F401
         from .road import models as road_models  # noqa: F401
         from .sea import models as sea_models  # noqa: F401
         from .supply import models as supply_models  # noqa: F401

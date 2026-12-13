@@ -25,6 +25,7 @@ import {
   Users,
   Warehouse,
   Wallet,
+  Waves,
   type LucideIcon,
 } from "lucide-react"
 import { useLang, useQuery, useDebounced, useApp } from "../api"
@@ -49,6 +50,7 @@ const symbols: Record<string, LucideIcon> = {
   land: Truck,
   road: Truck,
   rail: TrainFront,
+  river: Waves,
   stock: Warehouse,
   customs: FileCheck2,
   services: Users,
