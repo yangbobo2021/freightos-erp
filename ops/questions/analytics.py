@@ -8,13 +8,14 @@ from django.conf import settings
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from ..access import record_event
+from ..advice import RATE_INTENT
 from ..boards.forms import pair
 from ..metrics.definitions import DIMENSIONS
 from ..metrics.engine import evaluate
 from ..metrics.views import validated, visible
 from ..movement import Category, Direction, Mode
 from ..report_read import consistent_read
-from . import filters, intents, variance
+from . import filters, intents, limits, variance
 
 SCOPE = r"按|各|分组|上月|近\d+天|累计|统计|上周|今年|上季|昨天|去年|总计|同比|环比|排行|[0-9]{4}[-年]|\b(?:total|per|report|by|last|previous|compare|breakdown|statistics|group)\b"
 REPORT = re.compile(
@@ -106,25 +107,21 @@ def analyze(q, remote):
     phrases = filters.strip_groups(match)
     found = intents.measure(phrases)
     groups = intents.group(match)
-    # The quick monthly profit summary compares native currencies separately.
-    if (
-        found == ["profit.profit"]
-        and not old
-        and re.fullmatch(
-            r"(?:请问|查看|查)?(?:本月|这个月)?的?(?:预计|预估)?(?:业务)?(?:毛利|利润)(?:是多少|如何|有多少|多少)?[?。!]?|(?:gross profit|profit|margin)(?: this month)?(?: by currency)?[?!.]?",
-            text,
-            re.I,
-        )
-    ):
+    # Only these two named summaries may read the general dashboard.
+    if (not old and limits.MARGIN.fullmatch(text)) or limits.OVERVIEW.fullmatch(text):
         return None
     if not found and not old and not REPORT.search(text):
-        return None
+        if RATE_INTENT.search(match):
+            return None
+        visible(q.req)
+        return limits.clarify(q)
+    limits.check(q, match)
     if (
         found == ["volume.jobs"]
         and not groups
         and re.search(r"单票编号|单票详情|shipment (?:number|status|reference|id)", text, re.I)
     ):
-        return None
+        return limits.clarify(q)
     if (
         old
         and not found
@@ -144,7 +141,7 @@ def analyze(q, remote):
             or REPORT.search(text)
         )
     ):
-        if re.search(r"运价|比价|今天优先|工作台|rates?|attention today", text, re.I):
+        if RATE_INTENT.search(match):
             return None
         return prompt(q, old)
     allowed = visible(q.req)

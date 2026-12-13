@@ -41,10 +41,6 @@ SET_GROUPS = {
     k: re.compile(intents.GROUP_PREFIX + "(?:" + v + ")", re.I) for k, v in intents.GROUPS.items()
 }
 CURRENCY_WORDS = re.compile(r"(?<![A-Z])([A-Z]{3})(?![A-Z])")
-NEGATIVE = re.compile(
-    r"排除|剔除|不要|不含|除了|除外|except|\bexclude\b|excluding|without|instead of|rather than|大于|小于|高于|低于|至少|[<>≥≤]",
-    re.I,
-)
 
 
 def cleaned(text):
@@ -115,13 +111,6 @@ def attributes(q, text):
 
 def criteria(q, text, report, metric, group, old):
     markers = intents.QUOTED.sub(" ", text)
-    if NEGATIVE.search(markers):
-        raise ValidationError(
-            q.t(
-                "此查询不能可靠处理排除或阈值，请打开报表逐项筛选。",
-                "Open the report to check exclusions or thresholds.",
-            )
-        )
     base = strip_groups(markers)
     route = LANE.findall(base)
     base = LANE.sub(" ", base)

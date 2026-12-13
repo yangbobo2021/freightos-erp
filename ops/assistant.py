@@ -126,7 +126,10 @@ def model_response(instructions, context, *, keys=(), image=None, schema=None):
         raise ProviderError() from error
 
 
-NOTICE = re.compile(r"邮件|通知|回复|写信|客户进度|mail|draft|update|customer message", re.I)
+NOTICE = re.compile(
+    r"邮件(?!货|运量|件数|票量)|通知|回复|写信|客户进度|\b(?:e-?mail|mail)\b(?!\s+(?:shipments?|cargo|volume|jobs))|draft|update|customer message",
+    re.I,
+)
 
 
 RESULTS = re.compile(

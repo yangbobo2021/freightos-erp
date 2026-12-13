@@ -281,3 +281,54 @@ class Reporting(Ask, FollowCase):
         self.assertNotIn("job_profit", records)
         self.assertNotIn("charges", records)
         self.assertNotIn("context", provider.call_args.args[1])
+
+
+class Clarification(Ask, FollowCase):
+    @override_settings(OPENAI_API_KEY="not-used-in-contract-tests")
+    @patch("ops.assistant.model_response", side_effect=AssertionError)
+    @patch("ops.assistant.overview", side_effect=AssertionError)
+    def test_unknown_requests_do_not_send_or_return_an_office_summary(self, _, provider):
+        self.issue()
+        self.call("post", "team", {"action": "ai", "active": True})
+        for message in (
+            "明天天气怎样",
+            "Who's coming to lunch?",
+            "列出未支持的业务",
+            "供应商余额预测",
+        ):
+            answer = self.ask(message, mode="openai")
+            self.assertEqual(answer["mode"], "local")
+            self.assertFalse(answer["sources"])
+            self.assertNotIn("165.78", str(answer))
+            self.assertNotIn(self.party, str(answer))
+            self.assertTrue(answer["proof"]["options"])
+            self.assertFalse(answer["proof"]["context"])
+        provider.assert_not_called()
+        self.assertFalse(Audit.objects.filter(action="model_answer").exists())
+
+    def test_mixed_asks_must_not_silently_become_inclusive_or_current(self):
+        for message in (
+            "本月非海运毛利",
+            "本月不是进口的票量",
+            "请看上月应收，排除逾期",
+            "How many shipments other than exports?",
+            "Import shipments worth more than 1000",
+            "Pay overdue receivables now",
+            "本月签收量大于100票的客户票量",
+            "本月应付与去年同比",
+        ):
+            with self.subTest(message=message):
+                self.ask(message, status=400)
+        self.assertFalse(Payment.objects.exists())
+
+    def test_cargo_mail_and_overview_requests_are_separate(self):
+        outcome = self.ask("空运邮件货票量")["proof"]["report"]
+        self.assertEqual(outcome["scope"]["f_category"], "mail")
+        self.assertEqual(outcome["scope"]["f_mode"], "air")
+        for message, language in (
+            ("今天优先处理什么？", "zh"),
+            ("What needs attention today?", "en"),
+        ):
+            overview = self.ask(message, lang=language)
+            self.assertNotIn("proof", overview)
+            self.assertIn("open shipments" if language == "en" else "活跃业务", overview["answer"])
