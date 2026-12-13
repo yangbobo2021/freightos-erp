@@ -1,0 +1,138 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.change-check {
+  display: grid;
+  gap: 10px;
+  padding: 13px 16px;
+  border-radius: 10px;
+  border: 1px solid #cde4dd;
+  background: #f6fbf9;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  color: var(--teal);
+}
+.change-check.warn {
+  background: #fffbf3;
+  border-color: #f1dfbc;
+  color: #87510e;
+}
+.change-head,
+.change-footer,
+.change-duty,
+.change-fact > div,
+.change-impact {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.change-head strong,
+.change-head a,
+.change-head button,
+.change-check .link,
+.change-impact a,
+.change-duty span:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.change-head button {
+  margin-inline-start: auto;
+  color: inherit;
+  font-size: 12px;
+}
+.change-check p {
+  margin: 0;
+  line-height: 1.6;
+}
+.change-check summary {
+  font-weight: 600;
+  line-height: 1.6;
+  cursor: pointer;
+}
+.change-check summary span {
+  display: inline-block;
+  font-weight: 400;
+  margin-inline-start: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.change-content {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  color: var(--ink);
+  min-width: 0;
+}
+.change-fact {
+  padding-top: 9px;
+  border-top: 1px solid #10291b19;
+  display: grid;
+  grid-template-columns: minmax(110px, 28%) 1fr;
+  align-items: baseline;
+  gap: 12px;
+  line-height: 1.5;
+}
+.change-fact > div {
+  font-variant-numeric: tabular-nums;
+}
+.change-fact s,
+.change-fact small,
+.change-footer span {
+  color: var(--muted);
+}
+.change-fact s {
+  text-decoration-color: #89989280;
+}
+.change-fact.warning span {
+  font-weight: 600;
+  color: #87510e;
+}
+.change-impact,
+.change-duty {
+  background: #fff;
+  border: 1px solid var(--line);
+  padding: 10px 12px;
+  border-radius: 7px;
+  line-height: 1.5;
+}
+.change-impact a:first-child {
+  font-weight: 600;
+  flex: 1 0 min(100%, 220px);
+}
+.change-impact a:first-child,
+.change-duty {
+  color: var(--teal);
+}
+.change-duty span:last-child {
+  font-size: 12px;
+  color: var(--muted);
+}
+.change-footer,
+.change-duty {
+  justify-content: space-between;
+}
+.change-footer span {
+  font-size: 12px;
+}
+@media (max-width: 650px) {
+  .change-fact {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+  .change-check {
+    padding: 12px;
+  }
+  .change-head {
+    gap: 6px;
+  }
+  .change-content {
+    font-size: 12px;
+  }
+  .change-impact {
+    padding: 9px;
+  }
+  .change-check summary span {
+    margin-inline-start: 4px;
+  }
+}

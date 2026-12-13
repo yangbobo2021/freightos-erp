@@ -27,6 +27,7 @@ import { CustomerField, ReviewFields } from "./editor"
 import { fields, money, sales, staff, states, timestamp, type T } from "./labels"
 import { nameOf, describe, fieldLabel, modeLabel, bases } from "./movement"
 import { OutcomeCard } from "./outcomes"
+import { ChangeCheck, useImpact } from "./outcomes/impact"
 import { Handover } from "./outcomes/referrals"
 import { BriefBadge } from "./studio"
 import {
@@ -205,7 +206,7 @@ function ProposalEvidence({ row }: { row: Brief }) {
           )}
           {row.replacement_id && (
             <Link className="link" to={"/studio/" + row.replacement_id}>
-              {t("查看修订版", "Revision")}
+              {row.state === "done" ? t("查看后续方案", "Next plan") : t("查看修订版", "Revision")}
               <ArrowRight size={14} />
             </Link>
           )}
@@ -820,6 +821,8 @@ function Decision({ row }: { row: Brief }) {
   const choice = data.actions.find((r) => r.key === selected)
   const can = staff.includes(workspace.role),
     edit = row.state === "review" && can && row.assignment.can_act
+  const check = useImpact(row, can)
+  const live = check.data?.status === "current" && check.data.version === row.version && !check.loading
   const hasOutput = !!row.quote || !!row.task
   return (
     <>
@@ -876,6 +879,7 @@ function Decision({ row }: { row: Brief }) {
                 .join(" · ")}
             </p>
           </section>
+          <ChangeCheck row={row} check={check} />
           <Handover row={row} />
           {hasOutput && (
             <Card
@@ -920,7 +924,8 @@ function Decision({ row }: { row: Brief }) {
                     <button className="btn" onClick={() => show("change")}>
                       {t("需要改进", "Needs work")}
                     </button>
-                    {!row.assessed &&
+                    {!row.replacement_id &&
+                      !row.assessed &&
                       (row.quote_state === "draft" || (row.task && !row.task_complete)) && (
                         <button className="plain negative" onClick={() => show("withdraw")}>
                           <Undo2 size={14} />
@@ -955,7 +960,7 @@ function Decision({ row }: { row: Brief }) {
           ) : (
             <JobActions row={row} selected={selected} choose={choose} edit={edit} />
           )}
-          {edit && choice && !choice.task && (
+          {edit && live && choice && !choice.task && (
             <div className="plan-execute">
               <div>
                 <b>

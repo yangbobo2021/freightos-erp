@@ -913,6 +913,7 @@ G016,ops/tests/test_correspondence.py::Correspondence.test_updated_sources_conti
 G016,ops/tests/test_impact.py::FollowCommercial.test_converted_business_keeps_original_confirmation_and_single_successor
 G016,ops/tests/test_offers.py::CustomerQuotes.test_question_reply_rate_comparison_repricing_and_actual_arrival_trace
 G016,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
+G016,"web/tests/impact.spec.ts::Review a new air rate, recalculate and continue from a confirmed quote to a verified job plan"
 G016,"web/tests/offers.spec.ts::record an issued offer, reprice with approval and trace customer consent to the shipment"
 G017,ops/tests/test_dispatches.py::NoticeTests.test_change_task_and_delivery_receipt_are_distinct
 G017,ops/tests/test_dispatches.py::NoticeTests.test_replaced_pack_obsolete_text_and_corrupt_attachment_cannot_be_used
@@ -922,6 +923,7 @@ G017,ops/tests/test_impact.py::CarrierImpact.test_carrier_delay_has_one_managed_
 G017,ops/tests/test_impact.py::NoticeImpact.test_notice_acknowledgements_are_hidden_from_pricing
 G017,ops/tests/test_sailingchange.py::FilingChanges.test_completed_advance_filing_returns_for_authorized_review_without_altering_it
 G017,ops/tests/test_sailingchange.py::SwitchTests.test_draft_bill_and_booking_must_follow_changed_vessel_without_overwriting_original
+G017,"web/tests/impact.spec.ts::Inspect a revised sailing, trace the customer notice and retain the original estimates"
 G017,web/tests/ocean.spec.ts::plan co-loading from an ocean job and check additions before creating the master
 G018,ops/tests/test_agenda.py::FinancialAgenda.test_pending_cost_and_payment_review_remove_duplicate_intent
 G018,ops/tests/test_agenda.py::FinancialAgenda.test_unbroken_promise_suppresses_contact_and_invoice_has_no_duplicate
@@ -1069,6 +1071,7 @@ N008,ops/tests/test_roadissues.py::RecoveryTests.test_redelivery_stages_only_the
 N008,ops/tests/test_routing.py::RoutingTests.test_breaks_waiting_and_stale_versions
 N008,ops/tests/test_teamwork.py::TeamTests.test_team_ownership_cross_workspace_revocation_and_commit_conflict
 N008,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
+N008,"web/tests/impact.spec.ts::Review a new air rate, recalculate and continue from a confirmed quote to a verified job plan"
 N009,ops/tests/test_agenda.py::Evidence.test_source_mismatch_becomes_one_owned_followup
 N009,ops/tests/test_correspondence.py::Correspondence.test_amendment_invalidates_previous_offers_and_transfers_current_files
 N009,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
@@ -1079,6 +1082,7 @@ N009,ops/tests/test_referrals.py::Referrals.test_operations_handoff_preserves_fa
 N009,ops/tests/test_schedule.py::ScheduleTests.test_preview_effect_confirm_replay_and_replacement
 N009,"web/tests/00-export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
 N009,web/tests/00-export.spec.ts::turn a plain language request into an accountable follow-up and preserve feedback
+N009,"web/tests/impact.spec.ts::Inspect a revised sailing, trace the customer notice and retain the original estimates"
 N009,"web/tests/referrals.spec.ts::Hand an unpriced air enquiry from operations to pricing, return and retry, then confirm a private draft"
 N010,ops/tests/test_decisions.py::DecisionsTests.test_preferences_learn_only_from_explicit_useful_feedback
 N010,ops/tests/test_decisions.py::DecisionsTests.test_stale_proposal_replan_and_human_override
