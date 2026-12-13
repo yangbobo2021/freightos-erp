@@ -12,8 +12,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from . import product
-from .access import FINANCE, LEADS, Conflict, Scoped, next_number, record_event, revise
-from .billing import account, allocation
+from .access import FINANCE, LEADS, Conflict, Scoped, record_event, revise
+from .billing import account, allocation, payment_rules
 from .charge_sources import ensure_editable, payable, with_sources
 from .models import CURRENCIES, Charge, Payment, Remittance
 from .money import AmountOutput, formatted, require_amount, rounded
@@ -28,10 +28,11 @@ def received(charge):
     return sum((p.amount for p in charge.payments.all() if not p.reversed_reason), ZERO)
 
 
-def settle(request, entries, paid_on, reference, total):
+def settle(request, entries, paid_on, reference, total, *, order=None):
     """Every entry has the same bank reference, direction, party and currency."""
     if paid_on > timezone.localdate():
         raise ValidationError("收付款日期不能晚于今天。")
+    payment_rules.check(request, entries, order)
     account.new_payments([c for c, _ in entries], paid_on)
     balances = {}
     for charge, amount in entries:
@@ -50,21 +51,15 @@ def settle(request, entries, paid_on, reference, total):
     if total != sum(amount for _, amount in entries):
         raise ValidationError("本次实收付金额与分摊合计不符。")
     first = entries[0][0]
-    identity = dict(
-        workspace=request.workspace,
-        direction=first.direction,
-        party=first.party,
-        currency=first.currency,
-        reference=reference,
-    )
-    if Remittance.objects.filter(**identity).exists():
-        raise Conflict("本单位该方向、币种的流水参考号已登记。")
-    group = Remittance.objects.create(
-        **identity,
-        number=next_number(request.workspace, "TX"),
-        amount=total,
-        actor=request.member,
-        paid_on=paid_on,
+    group = payment_rules.bank_entry(
+        request,
+        first.direction,
+        first.party,
+        first.currency,
+        reference,
+        total,
+        paid_on,
+        internal=order is not None and order.kind == "advance",
     )
     for charge, amount in entries:
         payment = Payment.objects.create(
@@ -133,6 +128,7 @@ def reverse_allocations(request, payments, reason, group):
         revise(charge, state="invoiced")
         record_event(request, charge, "reverse", payment=p.pk, reason=reason, amount=p.amount)
     if group:
+        payment_rules.reversed_group(request, group, payments, reason)
         revise(group)
         record_event(
             request,
@@ -172,6 +168,17 @@ class RemittanceSerializer(AmountOutput, RecordSerializer):
     actor_name = serializers.CharField(source="actor.user.username", read_only=True)
     allocations = Allocated(many=True, read_only=True)
     effective = serializers.SerializerMethodField()
+    source = serializers.CharField(source="funds_move.kind", default="bank", read_only=True)
+    funds = serializers.IntegerField(source="funds_move.order_id", default=None, read_only=True)
+    cash = serializers.SerializerMethodField()
+
+    def get_cash(self, obj):
+        move = getattr(obj, "funds_move", None)
+        if move and move.kind == "offset":
+            return formatted(0, obj.currency)
+        if move and move.kind in ("advance", "refund"):
+            return formatted(obj.amount, obj.currency)
+        return self.get_effective(obj)
 
     def get_effective(self, obj):
         return formatted(
@@ -185,7 +192,7 @@ class RemittanceSerializer(AmountOutput, RecordSerializer):
 
 class Remittances(ReadRecords):
     commercial_only = True
-    queryset = Remittance.objects.select_related("actor__user").prefetch_related(
+    queryset = Remittance.objects.select_related("actor__user", "funds_move").prefetch_related(
         "allocations__charge"
     )
     serializer_class = RemittanceSerializer

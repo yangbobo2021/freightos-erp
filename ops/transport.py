@@ -283,6 +283,11 @@ def validate_step(job, target, day=None):
     from .advance import guards as advance
 
     advance.guard_step(job, target, day)
+    if (
+        target in (Stage.CANCELLED, Stage.CLOSED)
+        and job.funds.filter(state__in=["review", "approved", "available"]).exists()
+    ):
+        raise ValidationError("该票仍有待处理的预款申请或余额。")
     if target == Stage.CANCELLED:
         if (
             job.stage not in (Stage.DRAFT, Stage.BOOKED)

@@ -393,12 +393,18 @@ F102,ops/tests/test_accruals.py::CostRecognition.test_actual_supplier_cost_super
 F102,ops/tests/test_accruals.py::CostRecognition.test_followup_belongs_to_one_supplier_and_effective_day
 F102,"web/tests/accruals.spec.ts::recognize a service, prepare a supplier note and recover the month-end balance"
 F103,ops/tests/test_ledger.py::LedgerTests.test_due_bands_are_disjoint_and_use_the_open_amount
+F104,ops/tests/test_funds.py::Payments.test_apply_for_selected_bills_review_settle_then_partially_reverse
+F104,ops/tests/test_funds.py::Payments.test_company_policy_for_all_payment_routes_but_not_receipts
+F104,ops/tests/test_funds.py::Payments.test_dispute_invalidates_prior_review_cancel_and_reapply
 F104,ops/tests/test_ledger.py::LedgerTests.test_batch_requires_same_scope_and_total
 F104,ops/tests/test_payables.py::SupplierBills.test_parse_match_cost_variance_and_record_after_independent_review
 F104,ops/tests/test_payables.py::SupplierBills.test_tabular_multirow_conflicts_duplicates_and_merged_allocation
 F104,"web/tests/payables.spec.ts::read CSV charges, explain an AP variance and review the bill with its source"
 F106,ops/tests/test_dwell.py::DwellTests.test_us_import_invoice_review_and_filing_window
 F111,ops/tests/test_agency.py::AgencyTests.test_disbursement_controls_and_fx
+F111,ops/tests/test_concurrency.py::ConcurrentOperations.test_refund_races_offset_without_using_same_deposit_twice
+F111,ops/tests/test_funds.py::Payments.test_advance_available_after_bank_proof_and_refund_in_opposite_direction
+F111,ops/tests/test_funds.py::Payments.test_customer_deposit_offsets_across_lines_and_reversal_restores_funds
 F111,"web/tests/principal.spec.ts::reconcile funds, agency fees and partial principal payments through two desks"
 F112,ops/tests/test_decisions.py::DecisionsTests.test_missing_data_and_conflicts
 F113,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
@@ -549,6 +555,7 @@ G008,ops/tests/test_settlement.py::Settlement.test_delivery_dispute_blocks_indiv
 G008,ops/tests/test_settlement.py::Settlement.test_reduce_preserves_original_and_cannot_consume_applied_cash
 G008,ops/tests/test_settlement.py::Settlement.test_reverse_and_rebill_preserves_immutable_original_charge
 G008,"web/tests/billing.spec.ts::resolve a dispute, credit one line and reverse a payment across bills"
+G010,ops/tests/test_funds.py::Payments.test_customer_deposit_offsets_across_lines_and_reversal_restores_funds
 G010,ops/tests/test_settlement.py::Settlement.test_one_bank_payment_two_bills_reverse_checks_all_jobs_then_restores
 G010,ops/tests/test_settlement.py::Settlement.test_preview_orders_by_due_date_and_checks_exact_amount_before_posting
 G010,"web/tests/billing.spec.ts::resolve a dispute, credit one line and reverse a payment across bills"

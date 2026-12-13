@@ -25,6 +25,7 @@ class Workspace(models.Model):
     version = models.PositiveIntegerField(default=1)
     training = models.BooleanField(default=False)
     ai_enabled = models.BooleanField(default=False)
+    payment_review = models.BooleanField(default=False)
     extensions = models.JSONField(default=list, blank=True)
     retained_extensions = models.JSONField(default=list, blank=True)
     sequence = models.PositiveIntegerField(default=0)

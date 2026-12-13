@@ -96,6 +96,7 @@ def session_data(request):
                     "roles": product.roles(m.workspace),
                     "extensions": m.workspace.extensions,
                     "training": m.workspace.training,
+                    "payment_review": m.workspace.payment_review,
                     "vision": vision.enabled(),
                     "ai": bool(m.workspace.ai_enabled and settings.OPENAI_API_KEY),
                     "provider": bool(settings.OPENAI_API_KEY),
@@ -232,6 +233,17 @@ class Team(Scoped, APIView):
 
     def post(self, request):
         op = request.data.get("action")
+        if op == "payment_review":
+            active = serializers.BooleanField().run_validation(request.data.get("active"))
+            from .records import text_input
+
+            reason = text_input(request, "reason")
+            request.workspace.payment_review = active
+            request.workspace.save(update_fields=["payment_review"])
+            record_event(
+                request, request.workspace, "payment_review", enabled=active, reason=reason
+            )
+            return Response(session_data(request))
         if op == "ai":
             active = serializers.BooleanField().run_validation(request.data.get("active"))
             if active and not settings.OPENAI_API_KEY:

@@ -5,6 +5,7 @@ from rest_framework.routers import SimpleRouter
 from .airports import Airports
 from .assistant import Assistant
 from .billing.accruals import Accruals
+from .billing.fund_views import Funds
 from .billing.views import Bills
 from .boards.related import Backlog
 from .boards.views import urlpatterns as board_urls
@@ -28,6 +29,7 @@ router = SimpleRouter()
 router.register("briefs", Briefs)
 router.register("bills", Bills)
 router.register("accruals", Accruals)
+router.register("funds", Funds)
 router.register("payables", Packets)
 router.register("shipments", Shipments)
 router.register("cargo", Cargo)

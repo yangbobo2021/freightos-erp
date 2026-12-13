@@ -129,6 +129,8 @@ class Charges(CreateRecords):
 
     def filter_queryset(self, query):
         query = super().filter_queryset(query)
+        if not self.detail and self.request.query_params.get("payable") == "1":
+            query = query.filter(state="invoiced").exclude(funds_lines__active=True)
         if not self.detail and self.request.query_params.get("available") == "1":
             query = query.filter(
                 state="estimated", shipment_id__isnull=False, pass_through=False
@@ -207,6 +209,8 @@ class Charges(CreateRecords):
         charge = self.get_object()
         manual(charge)
         ensure_editable(charge)
+        if charge.funds_lines.filter(active=True).exists():
+            raise ValidationError("请先撤回此费用的付款申请。")
         if charge.accruals.filter(state="open").exists():
             raise ValidationError("撤回待收单预提前不能作废此费用。")
         if charge.state == "void" or received(charge):

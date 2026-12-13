@@ -112,6 +112,8 @@ def adjustments(b, kind, items, day):
 
 def propose(req, b):
     check_state(b, ("held", "issued"))
+    if b.funds_lines.filter(active=True).exists():
+        raise ValidationError("请先撤回该账单的待办付款申请。")
     form = RequestCredit(data=req.data)
     form.is_valid(raise_exception=True)
     d = dict(form.validated_data)

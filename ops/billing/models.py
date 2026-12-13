@@ -177,3 +177,87 @@ class CostAccrual(Numbered):
             ),
         ]
         indexes = [m.Index(fields=["workspace", "state", "due_on"])]
+
+
+class FundsOrder(Numbered):
+    kind = m.CharField(max_length=12)
+    state = m.CharField(max_length=12, default="review")
+    shipment = m.ForeignKey("ops.Shipment", null=True, on_delete=m.PROTECT, related_name="funds")
+    source = m.ForeignKey("self", null=True, on_delete=m.PROTECT, related_name="refunds")
+    party = m.CharField(max_length=160)
+    direction = m.CharField(max_length=2, choices=[("AR", "应收"), ("AP", "应付")])
+    currency = m.CharField(max_length=3)
+    amount = m.DecimalField(max_digits=19, decimal_places=3)
+    remaining = m.DecimalField(max_digits=19, decimal_places=3, default=0)
+    planned_on = m.DateField()
+    last_on = m.DateField(null=True)
+    reason = m.CharField(max_length=300)
+    evidence = m.CharField(max_length=300)
+    applicant = m.ForeignKey(Membership, on_delete=m.PROTECT, related_name="+")
+    reviewer = m.ForeignKey(Membership, null=True, on_delete=m.PROTECT, related_name="+")
+    reviewed_at = m.DateTimeField(null=True)
+    opinion = m.CharField(max_length=300, blank=True)
+    cancelled_by = m.ForeignKey(Membership, null=True, on_delete=m.PROTECT, related_name="+")
+    cancellation = m.CharField(max_length=300, blank=True)
+    cancelled_at = m.DateTimeField(null=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.CheckConstraint(
+                condition=m.Q(amount__gt=0, remaining__gte=0, remaining__lte=m.F("amount")),
+                name="funds_amounts",
+            ),
+            m.CheckConstraint(
+                condition=m.Q(reviewer=None) | ~m.Q(reviewer=m.F("applicant")),
+                name="funds_maker_checker",
+            ),
+            m.UniqueConstraint(
+                fields=["source"],
+                condition=m.Q(state__in=("review", "approved")),
+                name="open_refund_once",
+            ),
+        ]
+        indexes = [
+            m.Index(fields=["workspace", "state", "planned_on"]),
+            m.Index(fields=["shipment", "state"]),
+        ]
+
+
+class ReservedPayment(Record):
+    order = m.ForeignKey(FundsOrder, on_delete=m.PROTECT, related_name="lines")
+    charge = m.ForeignKey(Charge, on_delete=m.PROTECT, related_name="funds_lines")
+    charge_version = m.PositiveIntegerField()
+    bill = m.ForeignKey(FreightBill, on_delete=m.PROTECT, null=True, related_name="funds_lines")
+    bill_version = m.PositiveIntegerField(null=True)
+    amount = m.DecimalField(max_digits=17, decimal_places=3)
+    open_amount = m.DecimalField(max_digits=17, decimal_places=3)
+    active = m.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(
+                fields=["charge"], condition=m.Q(active=True), name="one_active_payout"
+            ),
+            m.UniqueConstraint(fields=["order", "charge"], name="one_pending_charge_line"),
+            m.CheckConstraint(
+                condition=m.Q(amount__gt=0, amount__lte=m.F("open_amount")),
+                name="positive_order_line",
+            ),
+        ]
+        ordering = ["id"]
+
+
+class FundsMovement(Record):
+    order = m.ForeignKey(FundsOrder, on_delete=m.PROTECT, related_name="moves")
+    remittance = m.OneToOneField("ops.Remittance", on_delete=m.PROTECT, related_name="funds_move")
+    kind = m.CharField(max_length=12)
+    evidence = m.CharField(max_length=300)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(
+                fields=["order"], condition=~m.Q(kind="offset"), name="single_bank_event"
+            )
+        ]
+        ordering = ["id"]

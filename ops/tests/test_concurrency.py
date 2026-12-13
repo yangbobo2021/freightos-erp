@@ -442,3 +442,54 @@ class ConcurrentOperations(TransactionTestCase):
         self.assertEqual(sorted(code for code, _ in results), [201, 400], results)
         self.assertEqual(Charge.objects.get().bill_lines.filter(reserved=True).count(), 1)
         self.assertEqual(Audit.objects.filter(resource="freightbill", action="create").count(), 1)
+
+    def test_refund_races_offset_without_using_same_deposit_twice(self):
+        from ops.billing.models import FundsOrder
+
+        today = str(timezone.localdate())
+        customer = self.post(self.owner, "customers", dict(name="Buyer")).json()
+        job = self.post(
+            self.owner,
+            "shipments",
+            dict(
+                customer=customer["id"],
+                origin="CNSHA",
+                destination="NLRTM",
+                quantity=1,
+                equipment="20GP",
+            ),
+        ).json()
+        identity = dict(shipment=job["id"], party="Buyer", direction="AR", currency="EUR")
+        details = dict(amount="120", planned_on=today, evidence="Freight agreed", reason="Deposit")
+        fee = self.post(
+            self.owner, "charges", dict(**identity, amount="120", item="FREIGHT")
+        ).json()
+        self.post(
+            self.owner,
+            f"charges/{fee['id']}/invoice",
+            dict(invoice="TEST", issue_on=today, due_on=today),
+        )
+        req = self.post(self.owner, "funds", dict(kind="advance", **details, **identity)).json()
+        url = f"funds/{req['id']}"
+        self.post(self.peer, url + "/decide", dict(approve=True, opinion="Agreed"))
+        saved = self.post(
+            self.owner,
+            url + "/record",
+            dict(amount="120", reference="BANK", paid_on=today, evidence="Received"),
+            version=2,
+        )
+        self.assertEqual(saved.status_code, 200, saved.json())
+        apply = dict(
+            items=[dict(charge=fee["id"], version=2, amount="120")],
+            applied_on=today,
+            evidence="Delivery",
+        )
+        results = self.race(
+            lambda u: url + ("/refund" if u == self.owner else "/offset"),
+            [(self.owner, details, None), (self.peer, apply, None)],
+            version=3,
+        )
+        self.assertIn(sorted(code for code, _ in results), [[200, 409], [201, 409]], results)
+        parent = FundsOrder.objects.get(pk=req["id"])
+        self.assertEqual(Payment.objects.count() + parent.refunds.count(), 1)
+        self.assertEqual(parent.remaining, 120 if parent.refunds.exists() else 0)
