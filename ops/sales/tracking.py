@@ -5,6 +5,7 @@ from datetime import date
 
 from django.utils import timezone
 
+from ..air.timetable import facts
 from ..models import Shipment, Stage
 from ..movement import CONTAINERS, next_step
 
@@ -19,7 +20,11 @@ def status(job):
     )
     planned = job.consol.eta if job.consol_id else None
     basis = "consol" if planned else ""
-    if last and last.destination == job.destination:
+    air = facts(job)
+    if air:
+        planned = air["eta"]
+        basis = "air_" + air["phase"]
+    elif last and last.destination == job.destination:
         planned = timezone.localdate(last.arrive_at)
         basis = "leg"
     arrived = dates.get(Stage.ARRIVED)

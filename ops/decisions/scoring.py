@@ -10,6 +10,7 @@ from decimal import Decimal
 
 from django.utils import timezone
 
+from ..air.timetable import plan_day
 from ..models import Brief, Milestone, Stage
 
 # Short, deliberately bilingual seed utterances. User corrections remain inside the account.
@@ -148,20 +149,23 @@ def reliability(workspace, fields, carriers):
             shipment__consol__carrier__in=carriers,
         )
         .exclude(shipment__stage=Stage.CANCELLED)
+        .annotate(effective_eta=plan_day("eta", "shipment__"))
         .order_by("-occurred_on", "-id")
         .values(
             "shipment_id",
             "shipment__number",
             "shipment__consol__carrier",
-            "shipment__consol__eta",
+            "effective_eta",
             "occurred_on",
         )
     )
     samples = {name: {"n": 0, "late": 0, "examples": [], "risk": None} for name in carriers}
     for r in reports.iterator():
+        if r["effective_eta"] is None:
+            continue
         result = samples[r["shipment__consol__carrier"]]
         result["n"] += 1
-        gap = (r["occurred_on"] - r["shipment__consol__eta"]).days
+        gap = (r["occurred_on"] - r["effective_eta"]).days
         result["late"] += int(gap > 0)
         if len(result["examples"]) < 4:
             result["examples"].append(

@@ -9,6 +9,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from .access import Conflict
+from .air.timetable import facts
 from .checks import discrepancies
 from .models import Stage
 from .movement import CONTAINERS, next_step
@@ -52,7 +53,17 @@ def followups(job):
     stage = job.stage
     upcoming = next_step(job)
     voyage = job.consol
-    cutoff = voyage.cutoff if voyage else None
+    air = facts(job)
+    cutoff = air["cutoff"] if air else voyage.cutoff if voyage else None
+    eta = air["eta"] if air else voyage.eta if voyage else None
+    etd = air["etd"] if air else voyage.etd if voyage else None
+    service = (
+        " / ".join(" → ".join(h["code"] for h in b["flights"]) for b in air["batches"])
+        if air
+        else f"{voyage.vessel} {voyage.voyage}"
+        if voyage
+        else ""
+    )
     if issues:
         detail = " / ".join(
             issue["field"]
@@ -76,17 +87,26 @@ def followups(job):
     ):
         add(
             "cutoff",
-            "确认截关前的装箱和放行安排",
+            "核实截运前的配载与放行" if air else "确认截关前的装箱和放行安排",
             "Check loading and release before cut-off",
             "overview",
-            f"{voyage.number} · {voyage.vessel} {voyage.voyage} · Cut-off {cutoff}",
+            f"{voyage.number} · {service} · Cut-off {cutoff}",
             due=cutoff,
         )
     if stage == Stage.DRAFT:
         detail = (
             job.origin + " → " + job.destination + " · " + str(job.quantity) + " × " + job.equipment
         )
-        if not voyage or not job.booking:
+        if air and air["phase"] != "confirmed":
+            add(
+                "booking",
+                "核实未确认的空运舱位",
+                "Check unconfirmed air space",
+                "overview",
+                f"{air['number']} · {air['confirmed']}/{air['pieces']} · {service}",
+                due=job.ready_on,
+            )
+        elif not voyage or not job.booking:
             add(
                 "booking",
                 "核对进口预报和主运单"
@@ -138,16 +158,16 @@ def followups(job):
             "Check house and master bills",
             "overview",
             f"HBL {job.hbl or '—'} · MBL {(voyage.mbl if voyage else '') or '—'}",
-            due=voyage.etd if voyage else None,
+            due=etd,
         )
-    if stage == Stage.DEPARTED and voyage and voyage.eta <= today + timedelta(days=2):
+    if stage == Stage.DEPARTED and eta and eta <= today + timedelta(days=2):
         add(
             "arrival",
             "向目的地代理确认到达状态",
             "Confirm arrival with destination agent",
             "overview",
-            f"{voyage.vessel} {voyage.voyage} · ETA {voyage.eta}",
-            due=voyage.eta,
+            f"{service} · ETA {eta}",
+            due=eta,
         )
     if upcoming in (Stage.CLEARED, Stage.RELEASED) and stage == Stage.ARRIVED:
         add(

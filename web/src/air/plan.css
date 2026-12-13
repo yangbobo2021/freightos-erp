@@ -1,0 +1,62 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.house-flight {
+  font-size: 13px;
+  margin: 0 0 18px;
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.house-flight > div,
+.house-flight article > div {
+  display: flex;
+  gap: 4px 10px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.house-flight > div b,
+.house-flight article span:last-of-type {
+  margin-left: auto;
+}
+.house-flight article {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin: 9px 0;
+  overflow: hidden;
+}
+.house-flight article > div {
+  padding: 8px 11px;
+}
+.house-flight article > div + div {
+  border-top: 1px solid var(--line);
+}
+.house-flight article > div:first-child {
+  background: var(--canvas);
+}
+.house-flight article a,
+.house-flight .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--dark);
+  font-weight: 650;
+}
+.house-flight article a:hover {
+  text-decoration: underline;
+}
+.house-flight .changed {
+  color: var(--red);
+}
+.house-flight p {
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.house-flight small {
+  display: block;
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--muted);
+}
+.house-flight p b {
+  color: var(--dark);
+}

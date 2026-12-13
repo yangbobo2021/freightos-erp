@@ -18,21 +18,24 @@ test("assemble two airwaybills, preview cargo labels, search from capacity and r
     eta: day(3),
     mbl: "947-12345675",
   })
+  const jobs = []
   for (const suffix of ["A", "B"])
-    await add("shipments", {
-      ...lane,
-      consol: c.id,
-      customer: customer.id,
-      hbl: "BLC-" + suffix,
-      quantity: 1,
-      equipment: "LOOSE",
-      goods: "Books",
-      weight: "100",
-      volume: "1.2",
-      packages: 4,
-      shipper: "J. Lee",
-      consignee: "M. Klein",
-    })
+    jobs.push(
+      await add("shipments", {
+        ...lane,
+        consol: c.id,
+        customer: customer.id,
+        hbl: "BLC-" + suffix,
+        quantity: 1,
+        equipment: "LOOSE",
+        goods: "Books",
+        weight: "100",
+        volume: "1.2",
+        packages: 4,
+        shipper: "J. Lee",
+        consignee: "M. Klein",
+      }),
+    )
   await p.goto("/")
   await link(p, "空运中心").click()
   await link(p, "航班与舱位").click()
@@ -98,6 +101,16 @@ test("assemble two airwaybills, preview cargo labels, search from capacity and r
   await p.locator(".work-scroll").getByRole("link", { name: "PN721" }).first().click()
   await expect(p.locator(".work-stats div").first().locator("dd")).toHaveText("2")
   await fit(p)
+  await p.goto("/shipments/" + jobs[0].id)
+  const air = p.locator(".house-flight")
+  await expect(air).toContainText("4 / 4")
+  await expect(air).toContainText("BLC-A")
+  await expect(air).not.toContainText("BLC-B")
+  await expect(p.locator(".voyage-line")).toContainText("ETA · " + day(2))
+  await expect(air).toContainText(day(3))
+  await fit(p)
+  await air.getByRole("link", { name: /^AB/ }).click()
+  await expect(p.locator("h1 .badge")).toHaveText("已确认")
 })
 
 test("build a ULD, record a shortage, recover through the assigned task and reconcile the master", async ({

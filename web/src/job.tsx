@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { FlightPlan } from "./air/plan"
 import { Commitment } from "./sales/journey"
 import { RelatedWork } from "./work/related"
 import { Prepare } from "./studio"
@@ -191,8 +192,8 @@ function Sailing({ job, canEdit }: { job: Job; canEdit: boolean }) {
     >
       <div className="voyage-line">
         {[
-          [job.origin, s?.etd, "ETD"],
-          [job.destination, s?.eta, "ETA"],
+          [job.origin, job.air_plan ? job.air_plan.etd : s?.etd, "ETD"],
+          [job.destination, job.air_plan ? job.air_plan.eta : s?.eta, "ETA"],
         ].map(([code, date, label]) => (
           <div key={label}>
             <small>{code}</small>
@@ -207,7 +208,13 @@ function Sailing({ job, canEdit }: { job: Job; canEdit: boolean }) {
         </div>
       </div>
       {s ? (
-        <ObjectDetails data={s} keys={["carrier", "cutoff", "vessel", "voyage", "mbl"]} />
+        <>
+          <FlightPlan job={job} />
+          <ObjectDetails
+            data={s}
+            keys={job.air_plan ? ["carrier", "mbl"] : ["carrier", "cutoff", "vessel", "voyage", "mbl"]}
+          />
+        </>
       ) : (
         <p className="hint">
           {t(
@@ -559,7 +566,15 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
             "ready_on",
           ]}
         />
-        {job.sailing && <ObjectDetails data={job.sailing} keys={["vessel", "voyage", "etd", "eta"]} />}
+        {job.sailing &&
+          (job.air_plan ? (
+            <ObjectDetails
+              data={{ ...job.sailing, etd: job.air_plan.etd, eta: job.air_plan.eta }}
+              keys={["mbl", "carrier", "etd", "eta"]}
+            />
+          ) : (
+            <ObjectDetails data={job.sailing} keys={["vessel", "voyage", "etd", "eta"]} />
+          ))}
         {job.requires_boxes && (
           <DetailList items={[[t("在用箱号", "Active containers"), job.boxes.join(", ")]]} />
         )}

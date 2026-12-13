@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 
 from . import product
 from .access import COMMERCIAL, LEADS, Scoped, positive_id, require
+from .air.timetable import plan_day
 from .models import (
     Audit,
     Charge,
@@ -155,9 +156,8 @@ def overview(request):
         "boxes": boxes.union(aboard).count(),
         "tasks": tasks.count(),
         "due": tasks.filter(Q(due_on__lte=today) | Q(target_at__date__lte=today)).count(),
-        "departures": current.filter(
-            consol__etd=today, stage__in=[Stage.BOOKED, Stage.LOADED, Stage.CLEARED]
-        )
+        "departures": current.alias(effective_etd=plan_day("etd"))
+        .filter(effective_etd=today, stage__in=[Stage.BOOKED, Stage.LOADED, Stage.CLEARED])
         .exclude(direction="import", stage=Stage.CLEARED)
         .count(),
         "routes": sailings,

@@ -8,6 +8,7 @@ from decimal import Decimal
 from django.db.models import OuterRef, Subquery
 from django.utils import timezone
 
+from ..air.timetable import plan_day
 from ..models import Audit, Container, Milestone, Shipment, Stage
 from ..movement import CONTAINERS
 from ..sea.models import Stuffing
@@ -39,6 +40,9 @@ TEU = {"20": Decimal(1), "40": Decimal(2), "45": Decimal("2.25")}
 
 def jobs(ws, query):
     q = Shipment.objects.filter(workspace=ws).exclude(stage=Stage.CANCELLED)
+    keys = {"etd", "eta"} if query.report.key == "service" else {query.by} & {"etd", "eta"}
+    if keys:
+        q = q.annotate(**{"plan_" + k: plan_day(k) for k in sorted(keys)})
     if query.by == "created":
         q = q.filter(**query.window("created_at", True))
         order = "created_at"
@@ -51,7 +55,7 @@ def jobs(ws, query):
         )
         order = "cohort"
     else:
-        order = "consol__" + query.by
+        order = "plan_" + query.by
         q = q.filter(**query.window(order))
     if query.report.financial:
         q = q.select_related("quote")
@@ -64,7 +68,7 @@ def day(j, by, dates):
         return timezone.localdate(j.created_at)
     if by in EVENTS:
         return dates[EVENTS[by]]
-    return getattr(j.consol, by)
+    return getattr(j, "plan_" + by)
 
 
 def timeline(ws, ids):
@@ -194,10 +198,10 @@ def service(ws, q):
         for j in batch:
             marks = dates[j.pk]
             c = j.consol
-            etd, eta = (c.etd, c.eta) if c else (None, None)
+            etd, eta = j.plan_etd, j.plan_eta
             initial = original[j.pk]
-            first_etd = initial.get("etd", etd)
-            first_eta = initial.get("eta", eta)
+            first_etd = initial.get("etd", c.etd if c else None)
+            first_eta = initial.get("eta", c.eta if c else None)
             dep, arr, end = (marks.get(s) for s in EVENTS.values())
             missed_dep = bool(etd and etd < q.today and not dep)
             missed_arr = bool(eta and eta < q.today and not arr)
@@ -208,7 +212,8 @@ def service(ws, q):
                 eta_hit=punctual(arr, first_eta),
                 current_etd_hit=punctual(dep, etd),
                 current_eta_hit=punctual(arr, eta),
-                changed=bool(initial),
+                changed=bool(initial) or bool(eta and (etd, eta) != (first_etd, first_eta)),
+                pending_plan=bool(c and eta is None),
                 dep_delay=lag(dep, first_etd),
                 arr_delay=lag(arr, first_eta),
                 missing_dep=missed_dep,
@@ -289,7 +294,7 @@ VOLUME = Report(
 SERVICE = Report(
     "service",
     "准点与停留|Service & dwell",
-    "按单票的集运计划与实际节点比较。原计划取该票首次改期前日期，缺失实际或计划的票不计入准点率。逾期待登记按最新计划判断。|Job milestones compared with the master schedule before the first recorded change. Missing plans and actuals are excluded from punctuality. Overdue flags use the latest plan.",
+    "按单票比较全程节点与计划。原计划取最初集运日期，空运建档后以全量确认的最后一批为最新计划。缺少实际或对应计划时不计其准点率。|Compare milestones with the original master schedule and current dates. Air files use the final batch once all space is confirmed. Rates require both an actual and the relevant plan.",
     {"eta": DATES["eta"], **DATES},
     JOBS,
     (
@@ -320,6 +325,7 @@ SERVICE = Report(
         Measure("missing_dep", "离港逾期待登记|Departure overdue"),
         Measure("changed", "曾改期|Rescheduled"),
         Measure("no_plan", "未关联集运|No consolidation"),
+        Measure("pending_plan", "整票计划待确认|Plan pending confirmation"),
         Measure("delivered", "已签收|Delivered"),
         mean("dwell", "抵港至签收|Arrival to delivery"),
         Measure("awaiting", "已抵未签收|Arrived, undelivered"),

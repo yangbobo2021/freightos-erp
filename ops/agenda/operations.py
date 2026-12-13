@@ -1,16 +1,17 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Transportation, unreviewed evidence and the open work that owns it."""
 
-from datetime import timedelta
+from datetime import date, timedelta
 from itertools import islice
 
-from django.db.models import F, Prefetch, Q
+from django.db.models import Exists, F, Prefetch, Q
 from django.utils import timezone
 
 from .. import product
 from ..access import DESK, LEADS, SALES, STAFF
 from ..air.common import GROUND, PLANNING
 from ..air.models import AirBooking, Hop
+from ..air.timetable import live, plan_day
 from ..boards.related import permitted_batch
 from ..checks import discrepancies
 from ..decisions.visibility import visible
@@ -27,13 +28,14 @@ def documents_and_dates(ctx):
     jobs = (
         Shipment.objects.filter(workspace=ctx.ws)
         .exclude(stage__in=FINAL)
+        .annotate(effective_eta=plan_day("eta"), formal_air=Exists(live()))
         .filter(
             Q(documents__archived_reason="")
             | Q(
                 stage__in=(Stage.BOOKED, Stage.LOADED),
                 consol__cutoff__lte=today + timedelta(days=2),
             )
-            | Q(stage=Stage.DEPARTED, consol__eta__lt=today)
+            | Q(stage=Stage.DEPARTED, effective_eta__lt=today)
         )
         .distinct()
         .order_by("pk")
@@ -100,6 +102,7 @@ def documents_and_dates(ctx):
         if (
             job.stage in (Stage.BOOKED, Stage.LOADED)
             and job.direction != "import"
+            and not job.formal_air
             and c.cutoff
             and c.cutoff <= today + timedelta(days=2)
         ):
@@ -116,7 +119,7 @@ def documents_and_dates(ctx):
                 refs=refs,
                 **basics,
             )
-        elif job.stage == Stage.DEPARTED and c.eta < today:
+        elif job.stage == Stage.DEPARTED and job.effective_eta and job.effective_eta < today:
             yield ctx.signal(
                 job,
                 "eta",
@@ -125,14 +128,57 @@ def documents_and_dates(ctx):
                 path,
                 "计划到达日已过，尚无实际到达节点。|The ETA has passed without a recorded arrival.",
                 "与目的地代理核实到达时间和后续安排。|Confirm arrival and onward handling with the destination agent.",
-                due=c.eta,
+                due=job.effective_eta,
                 priority=1,
                 refs=refs,
                 **basics,
             )
 
 
+def air_targets(ctx):
+    if ctx.role not in DESK:
+        return
+    jobs = (
+        Shipment.objects.filter(workspace=ctx.ws, mode="air", quote__isnull=False)
+        .exclude(stage__in=(*FINAL, Stage.ARRIVED, Stage.RELEASED, Stage.DELIVERED))
+        .exclude(direction="import", stage=Stage.CLEARED)
+        .filter(Exists(live()))
+        .annotate(effective_eta=plan_day("eta"))
+        .select_related("consol", "quote")
+        .only("number", "customer_name", "owner_id", "hbl", "quote__timing", "consol__mbl")
+    )
+    for j in jobs.iterator(chunk_size=250):
+        if not (requested := j.quote.timing.get("requested")):
+            continue
+        deadline = date.fromisoformat(requested)
+        overdue = deadline < ctx.today
+        eta = j.effective_eta
+        if not overdue and (not eta or eta <= deadline):
+            continue
+        yield ctx.signal(
+            j,
+            "air_target",
+            "air",
+            "到达要求已过|Arrival target passed"
+            if overdue
+            else "航班晚于客户要求|Flight misses target",
+            f"/shipments/{j.pk}",
+            [
+                f"客户要求 {deadline} · 整票计划 {eta or '待确认'}，尚无到达记录。",
+                f"Requested {deadline} · current ETA {eta or 'unconfirmed'}. Arrival is outstanding.",
+            ],
+            "核实各批次实际航班与交接，评估改配或告知客户。|Check each batch and handover. Evaluate rebooking or update the customer.",
+            due=deadline,
+            priority=0 if overdue or deadline <= ctx.today + timedelta(days=1) else 1,
+            owner=j.owner_id,
+            customer=j.customer_name,
+            shipment=j.pk,
+            refs=[j.hbl, j.consol.mbl, deadline, eta],
+        )
+
+
 def air(ctx):
+    yield from air_targets(ctx)
     if ctx.role not in GROUND:
         return
     active = (

@@ -44,7 +44,11 @@ export function Commitment({ info, job = false }: { info: ShipmentCommitment; jo
         )}
         {info.result && (
           <strong>
-            {nameOf(t, progress, info.result)}
+            {info.result === "pending" && info.basis === "air_review"
+              ? t("班期变更待核", "Review flight change")
+              : info.result === "pending" && info.basis === "air_pending"
+                ? t("等待全量确认", "Waiting for all space")
+                : nameOf(t, progress, info.result)}
             {info.delta != null && info.delta > 0 && " +" + info.delta + t(" 天", " d")}
           </strong>
         )}
@@ -64,7 +68,11 @@ export function Commitment({ info, job = false }: { info: ShipmentCommitment; jo
         )}
         {info.planned && (
           <div>
-            <dt>{t("当前计划", "Schedule")}</dt>
+            <dt>
+              {info.basis === "air_confirmed"
+                ? t("最后一批预计到达", "Last batch ETA")
+                : t("当前计划", "Schedule")}
+            </dt>
             <dd>{info.planned}</dd>
           </div>
         )}

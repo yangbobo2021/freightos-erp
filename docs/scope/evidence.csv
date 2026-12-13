@@ -23,6 +23,8 @@ A008,ops/tests/test_movement.py::MovementTests.test_air_intake_codes_and_operati
 A008,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 A009,ops/tests/test_handling.py::GroundTests.test_pack_units_across_houses_enforce_volume_seals_and_return
 A009,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through the assigned task and reconcile the master"
+A010,ops/tests/test_airservice.py::AirService.test_different_houses_on_one_master_and_timezone_boundary
+A010,ops/tests/test_airservice.py::AirService.test_split_connection_compares_last_batch_to_customer_date_and_replans
 A010,ops/tests/test_handling.py::GroundTests.test_actual_misconnection_rebooks_only_unflown_leg
 A010,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_damage_and_release
 A011,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_damage_and_release
@@ -32,6 +34,7 @@ A012,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_dama
 A012,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through the assigned task and reconcile the master"
 A013,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 A014,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
+A014,ops/tests/test_airservice.py::AirService.test_split_connection_compares_last_batch_to_customer_date_and_replans
 A014,ops/tests/test_handling.py::GroundTests.test_actual_misconnection_rebooks_only_unflown_leg
 B001,ops/tests/test_riverfleet.py::RiverFleet.test_site_network_scope_approval_and_unique_ris
 B002,ops/tests/test_riverfleet.py::RiverFleet.test_identifier_scope_contract_deadline_and_format
@@ -686,6 +689,7 @@ G011,ops/tests/test_profit.py::Earnings.test_provision_is_a_subset_then_clears_t
 G011,ops/tests/test_profit.py::Earnings.test_tax_credit_history_and_reissue_are_not_counted_twice
 G011,ops/tests/test_settlement.py::Settlement.test_reduce_preserves_original_and_cannot_consume_applied_cash
 G011,web/tests/profit.spec.ts::verify two currencies against a reviewed rate table from one job to charge detail
+G012,ops/tests/test_airservice.py::AirService.test_different_houses_on_one_master_and_timezone_boundary
 G012,ops/tests/test_metrics.py::TrafficReports.test_local_date_comparison_and_drill_apply_the_same_filters_and_no_money
 G012,ops/tests/test_metrics.py::TrafficReports.test_one_shared_box_distinct_globally_and_within_either_customer
 G012,ops/tests/test_metrics.py::TrafficReports.test_separate_units_weights_countries_missing_and_cancelled_jobs
@@ -696,6 +700,8 @@ G013,ops/tests/test_activity.py::SeaActivity.test_operational_work_omits_disable
 G013,ops/tests/test_activity.py::SeaActivity.test_quote_denominator_includes_alternatives_but_access_is_commercial
 G013,ops/tests/test_activity.py::SeaActivity.test_report_initial_acceptance_automation_and_future_reference_is_not_self
 G013,ops/tests/test_activity.py::SeaActivity.test_written_reconciliation_does_not_count_as_instant_reply
+G013,ops/tests/test_airservice.py::AirService.test_confirmed_plan_retains_original_and_counts_delay_from_flight_in_ai
+G013,ops/tests/test_airservice.py::AirService.test_split_connection_compares_last_batch_to_customer_date_and_replans
 G013,ops/tests/test_metrics.py::TrafficReports.test_service_initial_and_revised_schedule_missing_receipt_and_open_dwell
 G014,ops/tests/test_metrics.py::TrafficReports.test_invalid_scopes_and_paginated_intersections
 G014,ops/tests/test_metrics.py::TrafficReports.test_local_date_comparison_and_drill_apply_the_same_filters_and_no_money
@@ -722,6 +728,7 @@ G015,ops/tests/test_profit.py::Earnings.test_provision_is_a_subset_then_clears_t
 G015,ops/tests/test_profit.py::Earnings.test_tax_credit_history_and_reissue_are_not_counted_twice
 G015,ops/tests/test_saved.py::Workbooks.test_slice_aging_exports_only_its_closing_balance_and_preserves_rates
 G015,web/tests/profit.spec.ts::verify two currencies against a reviewed rate table from one job to charge detail
+G016,ops/tests/test_airservice.py::AirService.test_split_connection_compares_last_batch_to_customer_date_and_replans
 G016,ops/tests/test_correspondence.py::Correspondence.test_missing_volume_customer_question_reply_and_deadline_rerank
 G016,ops/tests/test_offers.py::CustomerQuotes.test_question_reply_rate_comparison_repricing_and_actual_arrival_trace
 G016,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
