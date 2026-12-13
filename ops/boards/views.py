@@ -71,6 +71,7 @@ from ..warehouse import replenish as replenishment  # noqa: F401
 from ..warehouse import sites as storage_sites  # noqa: F401
 from ..warehouse import stock as stock_events  # noqa: F401
 from ..warehouse import transfers as stock_transfers  # noqa: F401
+from ..yard import boards as yard_resources  # noqa: F401
 from .base import BOARDS, resolve
 from .forms import pair
 from .related import Related
@@ -79,6 +80,7 @@ MODULES = {
     "trade": "商务与运力|Contracts & capacity",
     "stock": "仓库与库存|Warehouse & stock",
     "road": "公路与车队|Road & fleet",
+    "yard": "场站与堆场|Yards & depots",
     "rail": "铁路与车皮|Rail & wagons",
     "river": "内河与驳船|Inland waterways",
     "supply": "采购与订单|Orders & supply",

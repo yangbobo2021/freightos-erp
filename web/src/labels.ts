@@ -43,6 +43,7 @@ export const roles: Record<Role, [string, string]> = {
   counter: ["盘点员", "Stock counter"],
   driver: ["司机", "Driver"],
   handler: ["搬运员", "Material handler"],
+  gate: ["门岗", "Gate clerk"],
   dispatch: ["运输调度", "Dispatch"],
   accountant: ["会计", "Accounting"],
   auditor: ["审计", "Audit"],

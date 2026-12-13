@@ -120,3 +120,4 @@ meta.md       规约的规约
 | [riverrescue.md](packages/riverrescue.md) | 驳运甩载与改配 |
 | [riverclaims.md](packages/riverclaims.md) | 驳运货差与索赔 |
 | [rivereri.md](packages/rivereri.md) | 欧洲内河电子报告 |
+| [yards.md](packages/yards.md) | 场站与堆场资源 |

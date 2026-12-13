@@ -115,6 +115,7 @@ STATION_BOARDS = {
     Role.DRIVER: ("driver-duties", "road-runs", "driver-statements"),
     Role.COUNTER: ("stock-counts",),
     Role.HANDLER: ("handling-jobs",),
+    Role.GATE: ("yards", "yard-points", "yard-visits"),
 }
 
 

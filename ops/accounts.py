@@ -265,6 +265,10 @@ class Team(Scoped, APIView):
             )
             member.active = serializers.BooleanField().run_validation(request.data.get("active"))
             member.save()
+            if previous["role"] == Role.GATE and (not member.active or member.role != Role.GATE):
+                from .yard.resources import end_assignments
+
+                end_assignments(request, member)
             record_event(
                 request,
                 member,

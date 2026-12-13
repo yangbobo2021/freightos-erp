@@ -12,13 +12,13 @@
 
 2026-12-12 以公开页面的表格行建立 [指纹索引](scope/sources.csv)。共 821 行，包含不同套餐重复的功能、培训和托管服务。相同内容可以指向同一目标。行号以每个页面从上到下的数据行计，不含标题。该索引不代表厂商内部清单。
 
-另行核对[班轮船代](https://www.cargowise.com/solutions/cargowise-carrier/liner-and-agency/)、[仓储作业](https://www.cargowise.com/solutions/cargowise-warehouse/product-warehouse/)、[公路运输](https://www.cargowise.com/solutions/cargowise-transport/asset-based-transport-management/)、[铁路运输](https://www.cit-rail.org/en/freight-traffic/cim-smgs/)、[内河运输](https://www.portbase.com/en/services/hinterland-container-notification-barge/)、[航空](https://www.cargowise.com/solutions/cargowise-forwarding/air/)、[陆运](https://www.cargowise.com/solutions/cargowise-transport/)、[包裹](https://www.cargowise.com/solutions/cargowise-parcel/)、[企业](https://www.cargowise.com/solutions/cargowise-enterprise/)及本产品的智能作业场景。岗位为负责方，实际可读写范围由所属公司和操作权限决定。
+另行核对[班轮船代](https://www.cargowise.com/solutions/cargowise-carrier/liner-and-agency/)、[仓储作业](https://www.cargowise.com/solutions/cargowise-warehouse/product-warehouse/)、[公路运输](https://www.cargowise.com/solutions/cargowise-transport/asset-based-transport-management/)、[铁路运输](https://www.cit-rail.org/en/freight-traffic/cim-smgs/)、[内河运输](https://www.portbase.com/en/services/hinterland-container-notification-barge/)、[场站与堆场](https://www.cargowise.com/solutions/cargowise-forwarding/container-freight-station/)、[航空](https://www.cargowise.com/solutions/cargowise-forwarding/air/)、[陆运](https://www.cargowise.com/solutions/cargowise-transport/)、[包裹](https://www.cargowise.com/solutions/cargowise-parcel/)、[企业](https://www.cargowise.com/solutions/cargowise-enterprise/)及本产品的智能作业场景。岗位为负责方，实际可读写范围由所属公司和操作权限决定。
 
 ### 如何复查
 
 运行 `python scripts/reference_scope.py` 检查清单、测试路径和本页是否同步。加 `--compare` 从上面的四张公开表核对新增及变化项。加 `--render` 重建本页。使用 `--release --confirmations review.csv` 时，还需要同一提交通过独立验收的私有记录。格式见 [核查说明](benchmark.md)。
 
-登记 380 项结果，其中 247 项有关联场景。没有场景的条目保留为待核。
+登记 396 项结果，其中 251 项有关联场景。没有场景的条目保留为待核。
 
 ## 货代
 
@@ -81,7 +81,7 @@
 | F035 | 装箱与拆箱数量可追溯 | 仓储 | 业务 | 6 |
 | F036 | 需专业监管的货品归类与证明核验 | 仓储 | 监管 | 4 |
 | F037 | 输出装载清单并核对实际装载 | 仓储 | 业务 | 6 |
-| F038 | 管理门岗、堆位、月台与占用时段 | 仓储 | 业务 | 待核 |
+| F038 | 管理门岗、堆位、月台与占用时段 | 仓储 | 业务 | 2 |
 | F039 | 预约车辆进出并阻止时隙冲突 | 仓储 | 业务 | 待核 |
 
 ## 自动化
@@ -569,3 +569,24 @@
 | B011 | 管理甩载、短少、晚靠和替代安排，保留追踪记录 | 异常处理 | 业务 | 10 |
 | B012 | 按欧洲 ERI 标准核验航次、货物和回执，追踪版本与拒绝 | 申报 | 业务 | 5 |
 | B013 | 与当地港口社区、驳运协同和航次申报网络实际对接 | 网络运营 | 对接 | 待核 |
+
+## 场站与堆场
+
+| 编号 | 业务结果 | 主责 | 类型 | 测试 |
+|---|---|---|---|---|
+| Y001 | 按场站、门岗、月台、停车位、衡器和堆位配置可用能力与临时关闭 | 主管 | 业务 | 3 |
+| Y002 | 按当前场站分配岗位并控制预约和交接记录的可见范围 | 门岗 | 业务 | 3 |
+| Y003 | 核实车牌、司机、收发目的、箱货来源和跨场站的驾驶员与车辆冲突 | 调度 | 业务 | 待核 |
+| Y004 | 按预计等待与历史服务时长比较可行时段并按资源重验后确认 | 调度 | 业务 | 待核 |
+| Y005 | 处理爽约、提前、迟到和取消，改约时保留版本 | 调度 | 业务 | 待核 |
+| Y006 | 核验预约和交接凭据，记录实际到达、入闸、排队和离场 | 门岗 | 业务 | 待核 |
+| Y007 | 对接月台、场内待位、空重称量与重量偏差核验 | 场站 | 业务 | 待核 |
+| Y008 | 按车、箱、底盘、挂车、散货或托盘登记收发和实际保管责任 | 场站 | 业务 | 待核 |
+| Y009 | 跟踪箱位层级、堆叠限制、翻箱、移位和冷箱服务 | 场站 | 业务 | 1 |
+| Y010 | 逐件核对在场清单，复核差异、实占和滞留 | 场站 | 业务 | 待核 |
+| Y011 | 按多票分批装箱与拆箱，关联实际件重与放行文件 | 理货 | 业务 | 待核 |
+| Y012 | 保留设备交接时的箱况、封志、凭据和收发双方确认 | 场站 | 业务 | 待核 |
+| Y013 | 估算清洗、检验与维修费用，记录批准、进度和完工验收 | 箱管 | 业务 | 待核 |
+| Y014 | 比较进口空箱和出口用箱，按双边授权办理复用、还箱及取消 | 箱管 | 业务 | 待核 |
+| Y015 | 按进出、吊移、维修和保管时长计价、核准与对账 | 计费 | 业务 | 待核 |
+| Y016 | 与箱主、港口、司机终端、地磅及外部堆场系统实际交换信息 | 场站 | 对接 | 待核 |

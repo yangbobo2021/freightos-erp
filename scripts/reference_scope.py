@@ -129,6 +129,7 @@ TYPES = {"core": "业务", "network": "对接", "regional": "监管", "assurance
 LABELS = {"forward": "货代", "customs": "关务", "warehouse": "合同仓", "land": "陆运"}
 BASIS = {"forward": 229, "customs": 199, "warehouse": 195, "land": 198}
 REQUIRED = {
+    "Y": 16,
     "B": 13,
     "R": 20,
     "T": 25,
@@ -142,6 +143,7 @@ REQUIRED = {
     "F": 233,
 }
 LINKS = {
+    "Y": "https://www.cargowise.com/solutions/cargowise-forwarding/container-freight-station/",
     "B": "https://www.portbase.com/en/services/hinterland-container-notification-barge/",
     "R": "https://www.cit-rail.org/en/freight-traffic/cim-smgs/",
     "T": "https://www.cargowise.com/solutions/cargowise-transport/asset-based-transport-management/",
@@ -293,6 +295,7 @@ def report(targets, rows, evidence):
                 ("T", "公路运输"),
                 ("R", "铁路运输"),
                 ("B", "内河运输"),
+                ("Y", "场站与堆场"),
                 ("A", "航空"),
                 ("L", "陆运"),
                 ("E", "包裹"),

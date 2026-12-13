@@ -203,6 +203,8 @@ F037,ops/tests/test_sea_units.py::ContainerTests.test_cross_house_outturn_shorta
 F037,ops/tests/test_sea_units.py::ContainerTests.test_fcl_actual_units_match_all_promised_boxes
 F037,ops/tests/test_sea_units.py::ContainerTests.test_fcl_identifier_tare_unique_assignment_and_cancellation_gates
 F037,"web/tests/ocean.spec.ts::process an FCL loading list, verified mass, carrier and terminal receipts"
+F038,ops/tests/test_yards.py::YardFacilities.test_downtime_is_half_open_audited_and_withdrawn_by_lead
+F038,ops/tests/test_yards.py::YardFacilities.test_site_links_location_schedule_services_and_limits
 F040,ops/tests/test_ocean.py::BookingTests.test_actual_application_amendment_confirmation_and_schedule_reconciliation
 F040,ops/tests/test_transport.py::OperationsTests.test_booking_to_closure
 F040,web/tests/ocean.spec.ts::combine two shipments for co-loading and record a carrier reply before booking
@@ -988,3 +990,10 @@ W018,ops/tests/test_equipment.py::HandlingTests.test_exception_holds_both_ends_u
 W019,ops/tests/test_equipment.py::HandlingTests.test_epcis_against_published_gs1_json_schema
 W019,ops/tests/test_equipment.py::HandlingTests.test_verified_whole_plate_epcis_event
 W019,web/tests/equipment.spec.ts::verify handheld ticket scans on a phone without submitting on Enter
+Y001,ops/tests/test_yards.py::YardFacilities.test_downtime_is_half_open_audited_and_withdrawn_by_lead
+Y001,ops/tests/test_yards.py::YardFacilities.test_site_links_location_schedule_services_and_limits
+Y001,ops/tests/test_yards.py::YardFacilities.test_stack_register_prevents_invalid_support_alias_or_power
+Y002,ops/tests/test_yards.py::YardFacilities.test_clerk_sees_only_explicit_sites_and_loses_access_immediately
+Y002,ops/tests/test_yards.py::YardFacilities.test_role_change_expires_grants_and_another_workspace_cannot_assign
+Y002,web/tests/yards.spec.ts::limit gate access to the assigned yard and withdraw it on the same shift
+Y009,ops/tests/test_yards.py::YardFacilities.test_stack_register_prevents_invalid_support_alias_or_power

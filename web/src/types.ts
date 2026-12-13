@@ -17,6 +17,7 @@ export type Role =
   | "hr"
   | "counter"
   | "handler"
+  | "gate"
   | "driver"
 export type Geography = {
   countries: Record<string, { zh: string; en: string; currency: string | null; zones: string[] }>
