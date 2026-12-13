@@ -10,6 +10,7 @@ from .billing.collection_views import Collections
 from .billing.credit_control import CreditControls
 from .billing.fund_views import Funds
 from .billing.journal_views import Periods
+from .billing.open_accounts import Aging
 from .billing.statements import Statements
 from .billing.views import Bills
 from .boards.related import Backlog
@@ -26,7 +27,7 @@ from .freight import Cargo, Legs
 from .handover.urls import urlpatterns as handover_urls
 from .imports import Imports, SheetPreview
 from .insights import Analytics, Decisions, History, Overview, Ports
-from .ledger import Aging, Remittances
+from .ledger import Remittances
 from .metrics.saved import SavedViews
 from .metrics.views import Operations
 from .offices import Geography, Locations, Offices

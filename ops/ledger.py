@@ -3,22 +3,20 @@
 
 from decimal import Decimal
 
-from django.db.models import Q, Sum
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
-from rest_framework.views import APIView
 
 from . import product
-from .access import FINANCE, LEADS, Conflict, Scoped, record_event, revise
+from .access import FINANCE, LEADS, Conflict, record_event, revise
 from .billing import account, allocation, payment_rules
 from .charge_sources import ensure_editable, payable, with_sources
 from .localization import message as localized
-from .models import CURRENCIES, Charge, Payment, Remittance
-from .money import AmountOutput, formatted, require_amount, rounded
-from .records import Pagination, ReadRecords, RecordSerializer, text_input
+from .models import Charge, Payment, Remittance
+from .money import AmountOutput, formatted, require_amount
+from .records import ReadRecords, RecordSerializer, text_input
 
 ZERO = Decimal("0.00")
 BUCKETS = ("current", "late30", "late60", "late90", "older")
@@ -238,114 +236,9 @@ class Remittances(ReadRecords):
         return Response(self.get_serializer(self.get_queryset().get(pk=group.pk)).data, status=201)
 
 
-def outstanding(request, direction, currency, party):
-    query = Charge.objects.filter(
-        workspace=request.workspace, state="invoiced", direction=direction
-    )
-    if currency:
-        query = query.filter(currency=currency)
-    if party:
-        query = query.filter(party=party)
-    elif term := request.query_params.get("q", "").strip():
-        query = query.filter(party__icontains=term[:160])
-    return (
-        query.values(
-            "id",
-            "version",
-            "number",
-            "shipment",
-            "shipment__number",
-            "item",
-            "currency",
-            "party",
-            "due_on",
-            "invoice",
-            "amount",
-        )
-        .annotate(
-            paid=Sum("payments__amount", filter=Q(payments__reversed_reason=""), default=ZERO)
-        )
-        .order_by("due_on", "id")
-    )
-
-
 def age_band(days):
     if days <= 0:
         return "current"
     if days > 90:
         return "older"
     return BUCKETS[1 + (days - 1) // 30]
-
-
-class Aging(Scoped, APIView):
-    commercial_only = True
-
-    def get(self, request):
-        today = timezone.localdate()
-        direction = serializers.ChoiceField(choices=DIRECTIONS).run_validation(
-            request.query_params.get("direction", "AR")
-        )
-        currency = request.query_params.get("currency", "")
-        party = request.query_params.get("party", "")
-        if currency:
-            currency = serializers.ChoiceField(choices=CURRENCIES).run_validation(currency)
-        if party and not currency:
-            raise ValidationError("对账单必须指定币种。")
-        groups = {}
-        totals = {}
-        lines = []
-
-        def fresh():
-            return {"count": 0, "balance": ZERO, **dict.fromkeys(BUCKETS, ZERO)}
-
-        for row in outstanding(request, direction, currency, party).iterator(chunk_size=500):
-            code = row["currency"]
-            days = (today - row["due_on"]).days
-            bucket = age_band(days)
-            paid = rounded(row["paid"], 3)
-            balance = row["amount"] - paid
-            group = groups.setdefault(
-                (row["party"], code), {"party": row["party"], "currency": code, **fresh()}
-            )
-            for unit in (group, totals.setdefault(code, fresh())):
-                unit[bucket] += balance
-                unit["balance"] += balance
-                unit["count"] += 1
-            if party:
-                if len(lines) >= 3000:
-                    raise ValidationError(
-                        "当前往来单位未结记录超过 3000 条，请先在费用列表分批处理。"
-                    )
-                lines.append(
-                    {
-                        **row,
-                        "amount": formatted(row["amount"], code),
-                        "paid": formatted(paid, code),
-                        "balance": formatted(balance, code),
-                        "days": days,
-                    }
-                )
-
-        def as_money(data, currency):
-            return {
-                k: formatted(v, currency) if isinstance(v, Decimal) else v for k, v in data.items()
-            }
-
-        rows = sorted(
-            (as_money(g, g["currency"]) for g in groups.values()),
-            key=lambda g: (g["currency"], -Decimal(g["balance"]), g["party"]),
-        )
-        pager = Pagination()
-        portion = pager.paginate_queryset(rows, request)
-        return Response(
-            {
-                "count": len(rows),
-                "results": portion,
-                "totals": {k: as_money(v, k) for k, v in totals.items()},
-                "date": today,
-                "direction": direction,
-                "party": party,
-                "currency": currency,
-                "lines": lines,
-            }
-        )

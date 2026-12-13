@@ -36,6 +36,7 @@ class OpenCharge(NamedTuple):
     shipment_id: int | None
     job: str
     direction: str
+    amount: Decimal
     bill: CurrentBill | None
 
 
@@ -61,6 +62,7 @@ def operational_items(ws, query):
             c.shipment_id,
             c.shipment.number if c.shipment_id else "",
             c.direction,
+            c.amount,
             bill,
         )
         yield item, c.amount - received(c), bool(link.get("held"))
@@ -127,6 +129,7 @@ def freight_items(query):
             shipment,
             job or "",
             direction,
+            amount,
             bill,
         )
         received_total = sum((row[-1] or ZERO for row in group), payment or ZERO)

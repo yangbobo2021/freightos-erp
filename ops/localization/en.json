@@ -1060,7 +1060,6 @@
   "账单信息已变化，请刷新并重新分配。": "Billing details have changed. Refresh and allocate again.",
   "对账单必须指定币种。": "Select a currency for the statement.",
   "该付款已进入消费税运输，请先核对关联依据。": "This payment is recorded on an excise movement. Check the linked evidence first.",
-  "当前往来单位未结记录超过 3000 条，请先在费用列表分批处理。": "This counterparty has over 3,000 open entries. Process them in batches from Charges first.",
   "请使用清单列名，不得重复或包含未知列。至少包含客户、分单号、件数、毛重和体积。": "Use recognized manifest columns once each. Include at least the customer, house number, piece count, gross weight and volume.",
   "请核实分单号。直单应留空。": "Check the house document number. Leave it blank for direct shipments.",
   "原单票已订舱或关联集运。": "The original shipment is booked or linked to a consolidation.",
@@ -1777,5 +1776,7 @@
   "账期内有推定日期，请先核实并确认。": "Check and acknowledge the inferred dates in this period.",
   "期间数据已变化，请退回或撤回后重新申请。": "Period data changed. Reject or withdraw this request and submit a new copy.",
   "请由原申请人撤回账期申请。": "Only the applicant may withdraw the request.",
-  "账期申请必须由另一位主管复核。": "A different manager must review the period request."
+  "账期申请必须由另一位主管复核。": "A different manager must review the period request.",
+  "请先选择往来单位和币种。": "Select a counterparty and currency first.",
+  "未结明细有变化，请刷新核对后重新输出。": "The open items have changed. Refresh and review them before printing or exporting."
 }

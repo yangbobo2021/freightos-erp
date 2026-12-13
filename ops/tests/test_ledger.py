@@ -1,10 +1,13 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 from datetime import timedelta
+from decimal import Decimal
+from io import BytesIO
 from uuid import uuid4
 
 from django.utils import timezone
+from openpyxl import load_workbook
 
-from ops.models import Payment, Remittance
+from ops.models import Charge, Payment, Remittance
 
 from .base import BusinessCase
 
@@ -94,6 +97,69 @@ class LedgerTests(BusinessCase):
         self.use(self.owner, self.remote)
         self.call("get", f"remittances/{group['id']}", status=404)
         self.assertEqual(self.call("get", "aging")["count"], 0)
+
+    def test_large_account_line_filters_export_and_stale_print(self):
+        params = dict(party="Client A", currency="USD", direction="AR")
+        query = dict(**params, limit=50)
+        primary = self.billed(9)
+        self.billed(9, party="Client B")
+        self.billed(9, currency="JPY", amount="200")
+        self.billed(2, direction="AP")
+        Charge.objects.bulk_create(
+            [
+                Charge(
+                    workspace=self.workspace,
+                    shipment_id=self.job["id"],
+                    number=f"X{i:06}",
+                    **params,
+                    amount=Decimal("1.02"),
+                    item="Origin",
+                    state="invoiced",
+                    invoice=f"=REF{i:05}",
+                    due_on=self.today,
+                )
+                for i in range(3001)
+            ]
+        )
+        first = self.call("get", "aging", query)
+        self.assertEqual(first["matched"]["count"], 3002)
+        self.assertEqual(first["matched"]["balance"], "3161.14")
+        self.assertEqual(first["lines"][0]["id"], primary["charge"])
+        last = self.call("get", "aging", dict(query, page=61))
+        self.assertEqual([r["number"] for r in last["lines"]], ["X002999", "X003000"])
+        self.assertEqual(last["digest"], first["digest"])
+        hit = self.call("get", "aging", dict(query, q="REF03000 origin"))
+        self.assertEqual(hit["matched"]["balance"], "1.02")
+        self.assertEqual(hit["totals"]["USD"]["balance"], "3161.14")
+        self.assertEqual(hit["digest"], first["digest"])
+        self.assertEqual(self.call("get", "aging", dict(query, view="late"))["matched"]["count"], 1)
+        args = dict(query, digest=hit["digest"], q="REF03000", page=61, view="late")
+        printable = self.call("get", "aging", dict(args, output="print"))
+        self.assertEqual(len(printable["lines"]), 3002)
+        self.assertEqual(len({r["id"] for r in printable["lines"]}), 3002)
+        file = self.client.get("/api/aging/", dict(args, output="xlsx", lang="en"))
+        self.assertEqual(file.status_code, 200)
+        book = load_workbook(BytesIO(b"".join(file.streaming_content)), read_only=True)
+        self.assertEqual(book["Aging"]["G3"].value, 3161.14)
+        rows = list(book["Open items"].rows)
+        self.assertEqual(len(rows), 3004)
+        self.assertEqual(rows[-1][0].value, "=REF03000")
+        self.assertEqual(rows[-1][0].data_type, "s")
+        book.close()
+        self.call(
+            "post",
+            f"charges/{primary['charge']}/pay",
+            dict(amount="20.14", reference="Received", paid_on=str(self.today)),
+            version=2,
+        )
+        for output in ("print", "xlsx"):
+            self.call("get", "aging", dict(args, output=output), 409)
+        fresh = self.call("get", "aging", query)
+        self.assertNotEqual(fresh["digest"], first["digest"])
+        self.assertEqual(fresh["matched"]["balance"], "3141.00")
+        self.call("get", "aging", dict(output="xlsx"), 400)
+        self.use(self.owner, self.remote)
+        self.call("get", "aging", dict(args, output="print"), 409)
 
     def test_due_bands_are_disjoint_and_use_the_open_amount(self):
         for days in [-3, 0, 1, 30, 31, 60, 61, 90, 91]:

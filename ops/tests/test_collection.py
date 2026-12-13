@@ -155,6 +155,10 @@ class Collections(FollowCase):
             for ref in ("IN-REVIEW", "PAID", "AP77", "JPN81", "TODAY", "LATER"):
                 self.assertNotIn(ref, mail)
         self.assertEqual(self.queue("held")["count"], 1)
+        held = self.call("get", "aging", dict(self.params, view="held"))
+        self.assertEqual(held["matched"]["count"], 1)
+        self.assertTrue(held["lines"][0]["held"])
+        self.assertEqual(held["lines"][0]["bill"], bill["id"])
         self.assertEqual(self.queue("all", q="Aster")["count"], 2)
         self.assertEqual(self.queue("all", currency="USD")["count"], 1)
         self.assertEqual(self.queue("all", q="unknown")["count"], 0)

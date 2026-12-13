@@ -883,6 +883,7 @@ G009,ops/tests/test_clientstatements.py::ClientPeriods.test_replacement_after_ba
 G009,ops/tests/test_journal.py::FreightJournal.test_gross_tax_and_partial_credit_balance_by_currency_and_statement
 G009,ops/tests/test_journal.py::FreightJournal.test_register_access_precision_and_archived_workbook
 G009,ops/tests/test_journal.py::PeriodControls.test_cross_page_review_finds_last_charge_and_rechecks_archived_vouchers
+G009,ops/tests/test_ledger.py::LedgerTests.test_large_account_line_filters_export_and_stale_print
 G009,ops/tests/test_profit.py::Earnings.test_closing_aging_matches_period_statement_after_late_reversal_and_void
 G009,ops/tests/test_profit.py::Earnings.test_snapshot_grain_closing_drill_and_missing_dates
 G009,ops/tests/test_statements.py::PeriodTests.test_all_age_cutoffs_per_currency_even_when_paginated
@@ -976,6 +977,7 @@ G014,web/tests/questions.spec.ts::Question to report keeps corrected filters and
 G014,web/tests/saved.spec.ts::block export of an obsolete result and refresh before downloading
 G014,web/tests/saved.spec.ts::share an operations preset and re-open its filters as another role without private views
 G015,ops/tests/test_carriercost.py::CarrierCosts.test_matched_estimate_bill_variance_and_supplier_reversal_keep_both_amounts
+G015,ops/tests/test_ledger.py::LedgerTests.test_large_account_line_filters_export_and_stale_print
 G015,ops/tests/test_profit.py::Earnings.test_incomplete_rate_is_rejected_before_totals_for_current_and_previous
 G015,ops/tests/test_profit.py::Earnings.test_line_valuation_and_frozen_exchange_inputs
 G015,ops/tests/test_profit.py::Earnings.test_one_currency_and_explicit_rate_scope_per_role
