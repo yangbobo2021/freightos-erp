@@ -37,6 +37,8 @@ test("Use the airport clock at both ends and disambiguate a repeated hour", asyn
   await expect(feedback("arrive")).toContainText("-04:00 / -05:00")
   await fill(form, { destination: "KTM" })
   await expect(feedback("arrive")).toContainText("UTC+05:45")
+  await fill(form, { destination: "CNJFK" })
+  await expect(feedback("arrive")).toContainText("请先填写有效的机场代码")
   await fill(form, { destination: "JFK" })
   await expect(feedback("arrive")).toContainText("-04:00 / -05:00")
   await form.getByLabel("计划到达 · 时区").selectOption("-05:00")

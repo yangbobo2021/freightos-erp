@@ -276,6 +276,7 @@ export function DownloadButton({ path, name, label }: { path: string; name: stri
 }
 export function FormFooter({
   busy,
+  waiting,
   close,
   submit,
   error,
@@ -286,6 +287,7 @@ export function FormFooter({
   submit?: Slot
   error?: string
   danger?: boolean
+  waiting?: string
 }) {
   const { t } = useLang()
   return (
@@ -295,9 +297,17 @@ export function FormFooter({
         <button disabled={busy} type="button" className="btn" onClick={close}>
           {t("取消", "Cancel")}
         </button>
-        <button type="submit" disabled={busy} className={"btn " + (danger ? "destructive" : "primary")}>
-          {busy ? <Spinner /> : <Check size={17} />}
-          {submit || t("保存", "Save")}
+        <button
+          type="submit"
+          disabled={busy || !!waiting}
+          className={"btn " + (danger ? "destructive" : "primary")}
+        >
+          {busy || waiting ? (
+            <LoaderCircle size={17} className="spin" aria-hidden />
+          ) : (
+            <Check size={17} />
+          )}
+          {waiting || submit || t("保存", "Save")}
         </button>
       </div>
     </footer>

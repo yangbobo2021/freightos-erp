@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { CalendarClock } from "lucide-react"
 import { AppState, useLang, useQuery } from "../api"
 import type { Airport } from "../types"
+import type { Field, Values } from "./types"
 import { atStation, offsetsAt, offsetLabel } from "./time"
 
 type Props = {
@@ -17,28 +18,33 @@ type Props = {
 const offsets = Array.from({ length: 105 }, (_, i) => offsetLabel(i * 15 - 720))
 const suffix = /(Z|[+-]\d\d:\d\d)$/
 
-export function TimeInput(props: Props) {
-  return props.station === undefined ? <Clock {...props} /> : <Station {...props} />
+export const Stations = createContext<{ data?: Airport[]; loading: boolean; error?: string }>({
+  loading: false,
+})
+
+export function stationCode(key: string | undefined, values: Values) {
+  if (!key) return undefined
+  return String(values[key] ?? (/^[A-Z]{5}$/.test(key) ? key : ""))
+    .trim()
+    .toUpperCase()
 }
 
-function Station(props: Props) {
-  const code = (props.station || "").toUpperCase().trim()
-  const valid = /^([A-Z]{3}|[A-Z]{5})$/.test(code)
-  const query = useQuery<Airport[]>(valid ? "airports?exact=" + encodeURIComponent(code) : null)
-  const station = query.data?.find((a) => a.code === code || a.iata === code)
-  return <Clock {...props} loading={query.loading} airport={station} />
+export function useStations(fields: Field[], values: Values) {
+  const codes = new Set<string>()
+  for (const f of fields) {
+    const code = stationCode(f.station, values)
+    // Blur may expand JFK to USJFK. Fetch once by IATA and check the full
+    // code in TimeInput so a mismatched country never inherits the clock.
+    if (code && /^([A-Z]{3}|[A-Z]{5})$/.test(code)) codes.add(code.slice(-3))
+  }
+  const params = new URLSearchParams()
+  for (const code of codes) params.append("exact", code)
+  return useQuery<Airport[]>(codes.size ? "airports?" + params.toString() : null)
 }
 
-function Clock({
-  value,
-  name,
-  title,
-  required,
-  update,
-  station,
-  airport,
-  loading,
-}: Props & { airport?: Airport; loading?: boolean }) {
+export function TimeInput({ value, name, title, required, update, station }: Props) {
+  const { data, loading, error } = useContext(Stations)
+  const airport = data?.find((a) => a.iata === station || a.code === station)
   const { t } = useLang()
   const office = useContext(AppState)?.workspace.time_zone
   const info = useId()
@@ -63,7 +69,12 @@ function Clock({
     mode === "station" && !airport
       ? loading
         ? t("正在核对机场时区…", "Checking the airport time zone…")
-        : t("请先填写有效的机场代码。", "Enter a valid airport first.")
+        : error
+          ? t(
+              "无法读取机场时区，请重试或明确选择 UTC 偏移。",
+              "Airport lookup failed. Retry or choose a UTC offset.",
+            )
+          : t("请先填写有效的机场代码。", "Enter a valid airport first.")
       : automatic && wall && !choice
         ? !matches
           ? t("无法核实时区，请指定 UTC 偏移。", "Unable to verify this time zone. Choose a UTC offset.")

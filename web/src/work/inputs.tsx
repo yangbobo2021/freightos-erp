@@ -2,7 +2,7 @@
 import { useState, useRef, useEffect, useId } from "react"
 import { ChevronDown, Plus, Trash2, X } from "lucide-react"
 import { useLang, useQuery, useDebounced } from "../api"
-import { TimeInput } from "./time-input"
+import { TimeInput, stationCode } from "./time-input"
 import { AirportField } from "../editor"
 import { ScanInput } from "./scan"
 import { PhotoInput, SignatureInput } from "./proof"
@@ -462,9 +462,7 @@ export function Fields({
           const props = {
             f,
             current: data[f.name],
-            station: f.station
-              ? String(data[f.station] ?? (/^[A-Z]{5}$/.test(f.station) ? f.station : ""))
-              : undefined,
+            station: stationCode(f.station, data),
             path: path + f.name,
             name: prefix + f.name,
             update: (v: Value) => change(f.name, v),

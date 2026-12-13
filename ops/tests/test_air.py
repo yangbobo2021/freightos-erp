@@ -12,6 +12,8 @@ class AirTests(AirCase):
         hits = self.call("get", "airports", {"exact": "JFK"})
         self.assertEqual([row["time_zone"] for row in hits], ["America/New_York"])
         self.assertEqual(self.call("get", "airports", dict(exact="usjfk")), hits)
+        pair = self.call("get", "airports", {"exact": ["CNPVG", "NRT"]})
+        self.assertEqual([a["time_zone"] for a in pair], ["Asia/Shanghai", "Asia/Tokyo"])
         for wrong in ("", "CNJFK", "New York", "JFK1"):
             self.assertEqual(self.call("get", "airports", dict(exact=wrong)), [])
         form = self.call("get", "work/flights/0/new")

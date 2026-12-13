@@ -6,6 +6,7 @@ import { useApp, useLang, useQuery } from "../api"
 import { FormFooter, Load, Modal, useSubmit } from "../ui"
 import { Block, Notes } from "./blocks"
 import { defaults, Fields } from "./inputs"
+import { Stations, useStations } from "./time-input"
 import type { Contract, Option, Preview, Result, Values } from "./types"
 
 type Step = { code: string; initial?: Values; source?: Option; prev?: Step }
@@ -53,6 +54,7 @@ function ActionInputs({
   const navigate = useNavigate()
   const [data, update] = useState<Values>(() => defaults(form.fields, step.initial))
   const [preview, render] = useState<Preview>()
+  const stations = useStations(form.fields, data)
   const submit = useSubmit(async (_, key) => {
     const result = await api<Result>(path, { data, key, version: form.version })
     if ("preview" in result) {
@@ -112,7 +114,10 @@ function ActionInputs({
       size={form.fields.length > 5 || form.fields.some((f) => f.kind === "lines") ? "large" : ""}
       locked={submit.busy}
     >
-      <form onSubmit={submit.run} className="work-act">
+      <form
+        onSubmit={stations.loading ? (event) => event.preventDefault() : submit.run}
+        className="work-act"
+      >
         <div className="modal-body stack">
           {form.help[0] && <p className="hint">{t(...form.help)}</p>}
           {step.source && step.prev && (
@@ -134,12 +139,14 @@ function ActionInputs({
               </button>
             </div>
           )}
-          <Fields
-            fields={form.fields}
-            path={path + "/"}
-            data={data}
-            change={(name, v) => update((old) => ({ ...old, [name]: v }))}
-          />
+          <Stations.Provider value={stations}>
+            <Fields
+              fields={form.fields}
+              path={path + "/"}
+              data={data}
+              change={(name, v) => update((old) => ({ ...old, [name]: v }))}
+            />
+          </Stations.Provider>
           {!form.preview && step.initial?.snapshot && (
             <p className="hint">
               {t(
@@ -152,6 +159,7 @@ function ActionInputs({
         <FormFooter
           close={close}
           busy={submit.busy}
+          waiting={stations.loading ? t("正在核对机场时区", "Checking airport times") : undefined}
           error={submit.error}
           danger={form.style === "danger"}
           submit={
