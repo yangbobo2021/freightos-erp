@@ -175,3 +175,73 @@ class RailAdvice(Reviewed):
                 name="rail_live_advice",
             ),
         ]
+
+
+class RailHandover(Reviewed):
+    note = m.ForeignKey("ops.RailNote", on_delete=P, related_name="handovers")
+    partner = m.ForeignKey(Customer, on_delete=P, related_name="rail_handovers")
+    channel = m.CharField(max_length=24)
+    agreement = m.CharField(max_length=200)
+    mandate = m.CharField(max_length=220)
+    coverage = m.JSONField()
+    authority = m.JSONField()
+    source = m.CharField(max_length=64)
+    checksum = m.CharField(max_length=64)
+    file = m.BinaryField()
+    format = m.CharField(max_length=16)
+    issued = m.DateTimeField()
+    sent = m.DateTimeField(null=True)
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+", null=True)
+    reference = m.CharField(max_length=100, blank=True)
+    dispatch = m.JSONField(default=dict)
+    cancellation = m.JSONField(default=dict)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["note"],
+                condition=m.Q(
+                    state__in=("draft", "ready", "sent", "disputed", "matched", "accepted")
+                ),
+                name="rail_one_handover",
+            ),
+            m.UniqueConstraint(
+                fields=["workspace", "partner", "channel", "reference"],
+                condition=~m.Q(reference=""),
+                name="rail_handover_once",
+            ),
+        ]
+
+
+class RailOriginal(Reviewed):
+    handover = m.ForeignKey(RailHandover, on_delete=P, related_name="originals")
+    document = m.ForeignKey("ops.Document", on_delete=P, null=True, related_name="rail_originals")
+    checksum = m.CharField(max_length=64)
+    file = m.BinaryField()
+    format = m.CharField(max_length=16)
+    findings = m.JSONField()
+    report = m.CharField(max_length=64)
+    reference = m.CharField(max_length=100)
+    received = m.DateTimeField()
+    counterparty = m.CharField(max_length=140)
+    custody = m.CharField(max_length=300)
+    signature = m.CharField(max_length=240)
+    approved = m.DateTimeField(null=True)
+    supplement = m.CharField(max_length=300, blank=True)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(fields=["handover", "reference"], name="rail_original_reply_id"),
+            m.UniqueConstraint(
+                fields=["handover"],
+                condition=m.Q(state__in=("draft", "matched", "accepted")),
+                name="rail_review_copy",
+            ),
+            m.UniqueConstraint(
+                fields=["workspace", "checksum"],
+                condition=m.Q(state__in=("draft", "matched", "accepted")),
+                name="rail_live_copy_hash",
+            ),
+        ]

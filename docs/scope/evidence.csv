@@ -573,13 +573,22 @@ R008,ops/tests/test_railpaths.py::RailPaths.test_through_wagon_follows_both_trai
 R008,ops/tests/test_railpaths.py::RailPaths.test_through_wagon_or_authorized_reload_and_gauge_change
 R008,ops/tests/test_railrecovery.py::Recoveries.test_historic_delay_reorders_recovery_under_tight_deadline
 R008,"web/tests/railpaths.spec.ts::inspect a rail route with limited history, reserve it and release all sectors"
+R009,ops/tests/test_railexchange.py::ElectronicRail.test_corrupt_or_incomplete_worksheet_and_replacement
+R009,ops/tests/test_railexchange.py::ElectronicRail.test_domestic_return_preserves_identifier_and_blocks_direct_signature
 R009,ops/tests/test_railnotes.py::RailNotes.test_cn_local_and_na_inputs_enforce_scope_and_fields
+R010,ops/tests/test_railexchange.py::ElectronicRail.test_common_note_xml_and_carrier_sections
+R010,ops/tests/test_railexchange.py::ElectronicRail.test_reconsignment_links_original_across_two_profiles
 R010,ops/tests/test_railnotes.py::RailNotes.test_common_note_needs_intermediate_station_and_commodity_code
 R010,ops/tests/test_railnotes.py::RailNotes.test_reconsignment_chain_requires_predecessor_and_releases_downstream_first
 R010,ops/tests/test_railnotes.py::RailNotes.test_split_by_lot_versus_multiple_wagon_agreement
 R010,ops/tests/test_railops.py::RailOperations.test_carrier_interchange_transfer_and_new_document_are_separate
 R010,ops/tests/test_railrecovery.py::Recoveries.test_later_consignment_after_movement_and_missed_connection
+R010,"web/tests/railexchange.spec.ts::compare returned interline XML, review it on mobile and record acceptance"
 R010,"web/tests/railnotes.spec.ts::prepare a scoped rail consignment, verify independently and track the original"
+R011,ops/tests/test_railexchange.py::ElectronicRail.test_cancellation_and_isolation
+R011,ops/tests/test_railexchange.py::ElectronicRail.test_document_reference_conflict_and_custody_protection
+R011,ops/tests/test_railexchange.py::ElectronicRail.test_domestic_return_preserves_identifier_and_blocks_direct_signature
+R011,ops/tests/test_railexchange.py::ElectronicRail.test_reconsignment_links_original_across_two_profiles
 R011,ops/tests/test_railnotes.py::RailNotes.test_accepted_address_recall_never_replays_contract_or_permit
 R011,ops/tests/test_railnotes.py::RailNotes.test_draft_review_attachment_protection_receipt_and_replacement_history
 R011,ops/tests/test_railnotes.py::RailNotes.test_reconsignment_chain_requires_predecessor_and_releases_downstream_first
@@ -638,6 +647,12 @@ R019,ops/tests/test_railx12.py::Carload.test_out_of_order_and_duplicate_advice_c
 R019,ops/tests/test_railx12.py::Carload.test_refused_instruction_needs_a_new_control_and_verified_reply
 R019,ops/tests/test_railx12.py::Carload.test_southbound_pro_forma_conditions_and_value
 R019,web/tests/railx12.spec.ts::approve a carload 404 and import the matching functional acknowledgement
+R020,ops/tests/test_railexchange.py::ElectronicRail.test_common_note_xml_and_carrier_sections
+R020,ops/tests/test_railexchange.py::ElectronicRail.test_corrupt_or_incomplete_worksheet_and_replacement
+R020,ops/tests/test_railexchange.py::ElectronicRail.test_document_reference_conflict_and_custody_protection
+R020,ops/tests/test_railexchange.py::ElectronicRail.test_domestic_return_preserves_identifier_and_blocks_direct_signature
+R020,ops/tests/test_railexchange.py::ElectronicRail.test_reconsignment_links_original_across_two_profiles
+R020,"web/tests/railexchange.spec.ts::compare returned interline XML, review it on mobile and record acceptance"
 T001,ops/tests/test_fleet.py::FleetTests.test_owned_and_contract_carriers_validate_distinct_resources
 T001,ops/tests/test_fleet.py::FleetTests.test_region_driver_category_approval_withdrawal_and_inactive_partner
 T002,ops/tests/test_fleet.py::FleetTests.test_local_expiry_includes_last_operating_day_and_rechecks_at_midnight

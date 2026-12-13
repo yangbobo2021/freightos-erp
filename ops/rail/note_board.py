@@ -20,6 +20,7 @@ from ..boards.base import (
 from ..boards.forms import Lookup, area, choice, code, count, day, lines, pair, proof, ref, text
 from ..models import Document
 from ..planning import SNAPSHOT
+from ..railnet import handoff_board as handoff
 from . import common as c
 from . import notes as n
 from . import papers as p
@@ -311,7 +312,7 @@ def receipt(n):
 
 
 @register
-class Notes(c.RailBoard):
+class Notes(handoff.HandoverActions):
     model = RailNote
     slug = c.NOTES
     title = "铁路运单|Rail consignment notes"
@@ -424,6 +425,11 @@ class Notes(c.RailBoard):
                 ],
             ),
             *sections,
+            handoff.register_view(r)
+            if r.medium == "electronic"
+            and r.profile in ("cn", "smgs", "joint", "cim")
+            and self.req.member.role in handoff.READ
+            else None,
             ledger(r.instructions.all())
             if r.profile == "na" and self.req.member.role in READ
             else None,
@@ -454,7 +460,7 @@ class Notes(c.RailBoard):
             text("signature", "签认或电子认证依据|Signature authority", 240),
             text("original", "原件保管或系统引用|Original location or system ref", 300),
         ],
-        when=lambda r: r.state == "verified",
+        when=lambda r: r.state == "verified" and not handoff.pending(r),
         style="primary",
     )
     def accept(self, r, d):

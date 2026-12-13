@@ -226,11 +226,13 @@ def review(board, n, d):
     revise(n.plan.order)
 
 
-def accept(board, n, d):
+def accept(board, n, d, returned=None):
+    from ..railnet.handoff import gate
     from ..railnet.instructions import conclusion
 
     fresh(n)
     conclusion(n, d["at"], True)
+    gate(n, returned)
     since = n.plan.order.confirmed_at
     if n.predecessor_id:
         since = max(since, n.predecessor.accepted_at)
@@ -262,9 +264,11 @@ def accept(board, n, d):
 
 
 def revoke(board, n, d):
+    from ..railnet import handoff
     from ..railnet.instructions import conclusion
 
     conclusion(n, d["at"], False)
+    handoff.revoke(board, n, d)
     ensure(not n.reconsigned.filter(state__in=p.LIVE).exists(), "请先处理重办的后程运单。")
     ensure(
         not n.coverage.filter(active=True).exclude(load__state="planned").exists(),
@@ -284,6 +288,9 @@ def revoke(board, n, d):
 
 
 def protect(doc):
+    from ..railnet import handoff
+
+    handoff.protect(doc)
     ensure(
         not doc.rail_attachments.filter(note__state__in=p.LIVE).exists(),
         "文件已随铁路运单使用，须先按原凭据处理更正。",

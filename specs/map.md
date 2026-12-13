@@ -105,3 +105,4 @@ meta.md       规约的规约
 | [railrecovery.md](packages/railrecovery.md) | 铁路运行中断与改配 |
 | [railtel.md](packages/railtel.md) | 欧洲铁路信息交换 |
 | [railx12.md](packages/railx12.md) | 北美铁路托运指令与回执 |
+| [railexchange.md](packages/railexchange.md) | 中国与国际铁路电子单证交接 |
