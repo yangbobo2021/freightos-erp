@@ -738,6 +738,22 @@ class Leg(Record):
         ordering = ["sequence", "id"]
 
 
+class DecisionReview(Record):
+    """A manager's assessment tied to the observed evidence at review time."""
+
+    plan = models.ForeignKey("Brief", on_delete=models.PROTECT, related_name="assessments")
+    reviewer = models.ForeignKey(Membership, on_delete=models.PROTECT, related_name="+")
+    verdict = models.CharField(max_length=16)
+    reason = models.CharField(max_length=16)
+    comment = models.CharField(max_length=600)
+    evidence = models.JSONField()
+    digest = models.CharField(max_length=64)
+
+    class Meta:
+        ordering = ["-pk"]
+        indexes = [models.Index(fields=["workspace", "plan", "-id"])]
+
+
 class Brief(Numbered):
     """A versioned, human-readable decision with source data and a reversible local result."""
 

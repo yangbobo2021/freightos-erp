@@ -242,7 +242,7 @@ def execute(request, plan, key, reason):
 
 
 def withdraw(request, plan, reason):
-    if plan.state != "done" or plan.outcome:
+    if plan.state != "done" or plan.outcome or plan.assessments.exists():
         raise ValidationError("仅可撤回尚未评价且未被后续采用的执行结果。")
     if plan.quote_id:
         require(request, SALES)

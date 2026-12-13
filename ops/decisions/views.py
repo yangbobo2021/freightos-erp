@@ -11,10 +11,11 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from .. import assistant
-from ..access import DESK, STAFF, Scoped, record_event, require, revise
+from ..access import DESK, LEADS, STAFF, Scoped, record_event, require, revise
 from ..extraction import MAIL_KEYS
 from ..models import Brief, Enquiry, Shipment
 from ..records import ReadRecords, text_input
+from ..report_read import consistent_read
 from .actions import execute, propose, withdraw
 from .intake import resolve_subject, source_digest, source_text, validate_payload
 from .visibility import visible
@@ -41,10 +42,15 @@ class BriefSummary(serializers.ModelSerializer):
         )
 
     def get_task_complete(self, obj):
-        return bool(obj.task_id and obj.task.completed_at)
+        return bool(obj.state == "done" and obj.task_id and obj.task.completed_at)
 
 
 class BriefDetail(BriefSummary):
+    assessed = serializers.SerializerMethodField()
+
+    def get_assessed(self, obj):
+        return obj.assessments.exists()
+
     replacement_id = serializers.IntegerField(source="replacement.pk", default=None)
 
     class Meta(BriefSummary.Meta):
@@ -57,7 +63,7 @@ class Briefs(ReadRecords):
     )
     serializer_class = BriefDetail
     write_roles = STAFF
-    action_roles = {"withdraw": STAFF}
+    action_roles = {"withdraw": STAFF, "assess": LEADS}
     search_fields = (
         "number",
         "title",
@@ -83,6 +89,19 @@ class Briefs(ReadRecords):
     def create(self, request):
         plan = propose(request)
         return Response(self.get_serializer(plan).data, status=201)
+
+    @action(detail=True, methods=["get"])
+    @consistent_read
+    def results(self, request, pk=None):
+        from .results import report
+
+        return Response(report(request, self.get_object()))
+
+    @action(detail=True, methods=["post"])
+    def assess(self, request, pk=None):
+        from .results import assess
+
+        return Response(assess(request, self.get_object()))
 
     @action(detail=True, methods=["post"])
     def execute(self, request, pk=None):
