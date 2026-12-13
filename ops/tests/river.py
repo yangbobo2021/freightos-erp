@@ -325,3 +325,26 @@ class RiverCase(BoardCase):
     def contract(self, r, h=-110):
         self.act(r, "submit", self.receipt(h - 1, "S" + r["number"]))
         return self.act(r, "accept", self.receipt(h, "A" + r["number"]))
+
+    def choices(self, r, **kw):
+        return self.act(r, "routes", kw)["preview"]
+
+    def allocate(self, r, **kw):
+        p = self.choices(r, **kw)
+        self.assertTrue(p["options"], p)
+        return self.act(r, "assign", dict(p["options"][0]["values"], **PROOF))
+
+    def dry_run(self, sites=None, h=-60, voyage="VOY-1", loose=50000, **kw):
+        sites = sites or [self.a, self.b, self.c]
+        stops = [
+            dict(terminal=t["id"], moves=0, loose=loose, sail=120 if i else 0)
+            for i, t in enumerate(sites)
+        ]
+        return self.booked(sites, h=h, voyage=voyage, stops=stops, **kw)
+
+    def dry_order(self, tag="J1", origin="NLRTM", destination="DEDUI", **kw):
+        job = self.job(tag, origin=origin, destination=destination)
+        order = self.order(job, "ORDER-" + tag, **kw)
+        self.lot(order)
+        self.contract(order)
+        return job, order

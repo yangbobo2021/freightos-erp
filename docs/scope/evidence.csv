@@ -54,6 +54,14 @@ B006,ops/tests/test_riverorders.py::RiverBooking.test_multimodal_handoff_uses_pe
 B006,ops/tests/test_riverorders.py::RiverBooking.test_per_line_split_across_orders_and_exact_remainder
 B006,ops/tests/test_riverorders.py::RiverBooking.test_rejection_removal_and_cancel_requires_acknowledgement
 B006,ops/tests/test_riverorders.py::RiverBooking.test_seal_tare_and_box_ownership_locked_across_workbenches
+B006,web/tests/riverloads.spec.ts::allocate a sealed import container and recover capacity without releasing its seal
+B007,ops/tests/test_riverloads.py::RiverLoads.test_history_buffer_with_and_without_five_preexisting_observations
+B007,ops/tests/test_riverloads.py::RiverLoads.test_transfer_requires_same_terminal_and_local_connection_time
+B007,ops/tests/test_riverloads.py::RiverLoads.test_turnover_is_reserved_at_both_ends_and_released_once
+B007,ops/tests/test_riverloads.py::SectionCapacity.test_contract_and_vessel_limits_are_distinct
+B007,ops/tests/test_riverloads.py::SectionCapacity.test_discharge_releases_next_section_and_reuses_same_vessel
+B007,ops/tests/test_riverloads.py::SectionCapacity.test_power_and_teu_are_both_binding
+B007,web/tests/riverloads.spec.ts::allocate a sealed import container and recover capacity without releasing its seal
 E002,ops/tests/test_outbound.py::Releases.test_warehouse_choices_and_sales_channel_availability
 E006,ops/tests/test_outward.py::Shipping.test_sales_order_from_warehouse_through_signature
 E006,ops/tests/test_returns.py::ReturnTests.test_replacement_uses_only_accepted_goods_and_releases_on_void
@@ -503,6 +511,9 @@ L005,ops/tests/test_railcards.py::RailCardsTests.test_stations_cover_network_sco
 L005,ops/tests/test_railstays.py::Placement.test_container_occupancy_continues_after_wagon_release
 L005,"web/tests/railcards.spec.ts::validate a lease, review a wagon independently and confirm station custody"
 L007,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
+L007,ops/tests/test_riverloads.py::RiverLoads.test_transfer_requires_same_terminal_and_local_connection_time
+L007,ops/tests/test_riverloads.py::RiverLoads.test_turnover_is_reserved_at_both_ends_and_released_once
+L007,web/tests/riverloads.spec.ts::allocate a sealed import container and recover capacity without releasing its seal
 L008,"web/tests/field.spec.ts::share a scoped position, stop tracking, and exchange priority dispatch receipts"
 N001,ops/tests/test_documents.py::DocumentTests.test_email_to_quote_to_job
 N001,ops/tests/test_road_intake.py::IntakeTests.test_email_workbook_disagreement_and_stale_preview_block_posting

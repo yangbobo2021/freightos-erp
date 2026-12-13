@@ -293,3 +293,51 @@ class RiverOrderLog(Record):
     reference = m.CharField(max_length=100)
     evidence = m.CharField(max_length=300)
     details = m.JSONField(default=dict)
+
+
+class RiverAllocation(Numbered):
+    order = m.ForeignKey(RiverOrder, on_delete=P, related_name="plans")
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    policy = m.CharField(max_length=16)
+    fingerprint = m.CharField(max_length=64)
+    evidence = m.CharField(max_length=300)
+    reason = m.CharField(max_length=300, blank=True)
+    state = m.CharField(max_length=16, default="active")
+    start = m.DateTimeField()
+    end = m.DateTimeField()
+    expected = m.DateTimeField()
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["order"], condition=m.Q(state="active"), name="river_active_allocation"
+            ),
+        ]
+
+
+class RiverHop(Record):
+    plan = m.ForeignKey(RiverAllocation, on_delete=P, related_name="hops")
+    seq = m.PositiveIntegerField()
+    run = m.ForeignKey(RiverVoyage, on_delete=P, related_name="hops")
+    first = m.ForeignKey(RiverCall, on_delete=P, related_name="loads_out")
+    last = m.ForeignKey(RiverCall, on_delete=P, related_name="loads_in")
+    delay = m.PositiveIntegerField()
+    samples = m.PositiveIntegerField()
+
+    class Meta:
+        constraints = [m.UniqueConstraint(fields=["plan", "seq"], name="river_plan_step")]
+
+
+class RiverLoad(Record):
+    hop = m.ForeignKey(RiverHop, on_delete=P, related_name="loads")
+    lot = m.ForeignKey(RiverLot, on_delete=P, related_name="allocations")
+    vessel = m.ForeignKey(RiverCraft, on_delete=P, related_name="loads")
+    active = m.BooleanField(default=True)
+    state = m.CharField(max_length=16, default="reserved")
+    loaded = m.DateTimeField(null=True)
+    unloaded = m.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [m.UniqueConstraint(fields=["hop", "lot"], name="river_load_lot")]
+        indexes = [m.Index(fields=["vessel", "active"])]

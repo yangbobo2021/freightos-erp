@@ -80,6 +80,10 @@ def guard_step(job, target, day):
                 orders.validate(r)
     if target == Stage.DEPARTED:
         ensure(all(x.state == "planned" for x in rows), "请先确认驳运配载。")
+        from .routes import check_allocated
+
+        for r in rows:
+            check_allocated(r)
     if target == Stage.ARRIVED:
         ensure(all(x.state in ("arrived", "done") for x in rows), "请先完成内河到站交接。")
     if target in (Stage.DELIVERED, Stage.CLOSED):

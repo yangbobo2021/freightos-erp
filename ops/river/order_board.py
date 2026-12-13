@@ -8,6 +8,7 @@ from ..models import CargoLine, Container
 from ..movement import CONTAINERS
 from . import common as c
 from . import orders as o
+from .load_board import LoadActions, plans
 from .models import RiverLot, RiverOrder
 
 BOX = Lookup(
@@ -60,7 +61,7 @@ ITEMS = lines(
 
 
 @register
-class Orders(c.RiverBoard):
+class Orders(LoadActions):
     slug = c.ORDERS
     model = RiverOrder
     title = "驳运委托|Barge orders"
@@ -194,6 +195,7 @@ class Orders(c.RiverBoard):
             )
             if r.shipment_id
             else None,
+            *plans(r),
             table(
                 "承运记录|Carrier log",
                 [
@@ -222,6 +224,7 @@ class Orders(c.RiverBoard):
             extra=dict(
                 state=r.state,
                 booking=r.booking,
+                plans=list(r.plans.values("id", "number", "state", "start", "end", "expected")),
                 lots=[
                     dict(id=x.pk, mark=x.mark, code=x.code, gross=num(x.gross), teu=num(x.teu))
                     for x in live

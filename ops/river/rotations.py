@@ -166,6 +166,7 @@ def respond(board, r, d):
 
 
 def unbound(r):
+    ensure(not r.hops.filter(loads__active=True).exists(), "该航次已有配载，请先核实并释放。")
     ensure(not r.calls.filter(arrived__isnull=False).exists(), "航次已经开始。")
 
 

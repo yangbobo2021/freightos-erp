@@ -9,6 +9,7 @@ from ..controls.registers import CODES, Reviewable
 from . import common as c
 from . import quays, solver
 from . import rotations as rot
+from .load_board import free_space
 from .models import RiverVoyage, RiverWindow
 
 
@@ -305,6 +306,7 @@ class Voyages(c.RiverBoard):
                     for x in r.logs.select_related("call", "actor__user").order_by("-pk")[:200]
                 ],
             ),
+            *free_space(r, calls),
             visits("历史挂靠|Prior calls", previous) if r.revision > 1 else None,
             metrics=[
                 ("挂靠|Calls", len(calls)),
