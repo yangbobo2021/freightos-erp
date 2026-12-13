@@ -312,8 +312,10 @@ class Dispatches(Board):
     def load(self, r, d):
         job = r.shipment
         from ..rail.guards import uncommitted
+        from ..river.guards import uncommitted as river_free
 
         uncommitted(job)
+        river_free(job)
         ensure_open(job)
         ensure(job.stage in (Stage.DRAFT, Stage.BOOKED), "请在进入运输节点前核对。")
         ensure(d["at"] <= timezone.now(), "实装时刻尚未到达。")

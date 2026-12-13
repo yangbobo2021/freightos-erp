@@ -49,6 +49,11 @@ B005,ops/tests/test_rivercalls.py::RiverRotations.test_hold_followup_and_revalid
 B005,ops/tests/test_rivercalls.py::RiverRotations.test_shared_barge_blocks_different_contract_and_berth
 B005,ops/tests/test_rivercalls.py::RiverRotations.test_ticket_is_scoped_and_recalculated
 B005,web/tests/rivercalls.spec.ts::optimise a rotation and retain the other berth until recall is acknowledged
+B006,ops/tests/test_riverorders.py::RiverBooking.test_empty_reposition_excludes_live_boxes_and_invalid_digits
+B006,ops/tests/test_riverorders.py::RiverBooking.test_multimodal_handoff_uses_per_leg_balance_and_rejects_skipped_river_leg
+B006,ops/tests/test_riverorders.py::RiverBooking.test_per_line_split_across_orders_and_exact_remainder
+B006,ops/tests/test_riverorders.py::RiverBooking.test_rejection_removal_and_cancel_requires_acknowledgement
+B006,ops/tests/test_riverorders.py::RiverBooking.test_seal_tare_and_box_ownership_locked_across_workbenches
 E002,ops/tests/test_outbound.py::Releases.test_warehouse_choices_and_sales_channel_availability
 E006,ops/tests/test_outward.py::Shipping.test_sales_order_from_warehouse_through_signature
 E006,ops/tests/test_returns.py::ReturnTests.test_replacement_uses_only_accepted_goods_and_releases_on_void

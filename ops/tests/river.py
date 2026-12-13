@@ -199,3 +199,129 @@ class RiverCase(BoardCase):
             self.answer(r, x["seq"], when=h - 8)
         self.assertEqual(self.extra(r)["state"], "booked")
         return r
+
+    def job(
+        self, tag="J1", mode="river", origin="NLRTM", destination="DEDUI", direction="export", **kw
+    ):
+        lane = dict(mode=mode, origin=origin, destination=destination, direction=direction)
+        master = self.create(
+            "consols",
+            dict(
+                lane,
+                carrier="River Lines",
+                vessel="Aster",
+                voyage=tag,
+                mbl="MB-" + tag,
+                etd=self.date(-5),
+                eta=self.date(8),
+            ),
+        )
+        return self.create(
+            "shipments",
+            dict(
+                dict(
+                    lane,
+                    consol=master["id"],
+                    customer=self.shipper["id"],
+                    equipment="BULK",
+                    quantity=1,
+                    hbl="HB-" + tag,
+                    shipper="Delta",
+                    consignee="Rhine",
+                    booking="BOOK-" + tag,
+                    goods="Pellets",
+                    weight=24000,
+                    packages=12,
+                    volume=12,
+                ),
+                **kw,
+            ),
+        )
+
+    def leg(self, j, seq, mode, origin, destination, h1, h2):
+        return self.create(
+            "legs",
+            dict(
+                shipment=j["id"],
+                sequence=seq,
+                mode=mode,
+                origin=origin,
+                destination=destination,
+                carrier="Provider",
+                service=f"Leg{seq}",
+                depart_at=self.at(h1),
+                arrive_at=self.at(h2),
+            ),
+        )
+
+    def step_job(self, j, stage, code=200, day=-5):
+        path = f"shipments/{j['id']}"
+        return self.call(
+            "post",
+            path + "/advance",
+            dict(stage=stage, occurred_on=self.date(day), **PROOF),
+            code,
+            self.call("get", path)["version"],
+        )
+
+    def terms(self, ref="IW1", **kw):
+        return dict(
+            dict(
+                operator=self.carrier["id"],
+                reference=ref,
+                origin=self.a["id"],
+                destination=self.c["id"],
+                ready=self.at(-85),
+                deadline=self.at(32),
+                **PROOF,
+            ),
+            **kw,
+        )
+
+    def order(self, j, ref="IW1", code=201, **kw):
+        return self.add(
+            "river-orders", dict(dict(self.terms(ref), shipment=j["id"], service="dry"), **kw), code
+        )
+
+    def reposition(self, ref="E1", **kw):
+        return self.add(
+            "river-orders", dict(self.terms(ref, **kw), customer=self.shipper["id"]), 201, "empty"
+        )
+
+    def box(self, j, number="CSQU3054383", seal="SEA-95"):
+        return self.create("containers", dict(shipment=j["id"], code=number, seal=seal))
+
+    def unit(self, r, number="CSQU3054383", code=200, **kw):
+        return self.act(
+            r,
+            "unit",
+            dict(
+                dict(
+                    mark="M-" + number,
+                    code=number,
+                    equipment="40HQ",
+                    tare=2500,
+                    gross_limit=30000,
+                    owner=self.operator["id"],
+                    **PROOF,
+                ),
+                **kw,
+            ),
+            code,
+        )
+
+    def pack(self, r, mark="LOT"):
+        return self.act(r, "remaining", dict(mark=mark))["preview"]["options"][0]["values"]
+
+    def lot(self, r, box=None, code=200, mark="LOT", **kw):
+        extra = (
+            dict(box=box["id"], tare=2500, gross_limit=30000, owner=self.operator["id"])
+            if box
+            else {}
+        )
+        data = dict(mark=mark, items=[dict(packages=12, weight=24000, volume=12)], **extra, **PROOF)
+        return self.act(r, "lot", dict(data, **kw), code)
+
+    def contract(self, r, h=-110):
+        self.act(r, "submit", self.receipt(h - 1, "S" + r["number"]))
+        return self.act(r, "accept", self.receipt(h, "A" + r["number"]))

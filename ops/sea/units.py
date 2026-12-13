@@ -22,6 +22,7 @@ from ..boards.forms import choice, code, flag, instant, number, pair, proof, tex
 from ..boards.freight import amount_text as fmt
 from ..boards.freight import ensure
 from ..models import Stage
+from ..river.guards import protect_box as river_check
 from . import weighing
 from .loads import (
     EVENTS,
@@ -153,6 +154,7 @@ def activity(board, u, target, d):
             from ..road.cartage import protect_box
 
             rail_check(u.container)
+            river_check(u.container)
             protect_box(u.container)
             revise(u.container, returned=True)
             record_event(
@@ -421,6 +423,7 @@ class Units(weighing.Weighing):
                 from ..rail.guards import protect_box
 
                 protect_box(u.container)
+                river_check(u.container)
             revise(u.container, seal=d["seal"])
             record_event(self.req, u.container, "seal", u.code, seal=d["seal"])
         event(self, u, "sealed", d["at"], d["evidence"], seal=d["seal"], extras=fmt(d["extras"]))
@@ -451,6 +454,7 @@ class Units(weighing.Weighing):
             from ..rail.guards import protect_box
 
             protect_box(u.container)
+            river_check(u.container)
             revise(u.container, seal="")
         event(self, u, "reopen", d["at"], d["evidence"])
         weighing.clear(self.req, u, d["evidence"])
@@ -526,6 +530,7 @@ class Units(weighing.Weighing):
             from ..road.cartage import protect_box
 
             rail_check(u.container)
+            river_check(u.container)
             protect_box(u.container)
             revise(u.container, returned=True)
             record_event(self.req, u.container, "release", u.code, reason=d["evidence"])

@@ -142,6 +142,12 @@ def review(board, r, d):
 def retire(board, r, d):
     if isinstance(r, RiverTerminal):
         ensure(not r.windows.filter(CURRENT).exists(), "请先撤销码头窗口。")
+        ensure(
+            not any(
+                q.exclude(state__in=("void", "done")).exists() for q in (r.arrivals, r.departures)
+            ),
+            "仍有在用内河委托。",
+        )
     if isinstance(r, RiverSet):
         ensure(not r.voyages.exclude(state__in=("void", "done")).exists(), "仍有未关闭航次。")
     if isinstance(r, RiverCraft):

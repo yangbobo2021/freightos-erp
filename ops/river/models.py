@@ -2,7 +2,7 @@
 from django.db import models as m
 
 from ..controls.models import Reviewed
-from ..models import Customer, Membership, Numbered, Record
+from ..models import CargoLine, Container, Customer, Leg, Membership, Numbered, Record, Shipment
 from ..supply.models import units
 
 P = m.PROTECT
@@ -195,5 +195,101 @@ class RiverRotationLog(Record):
     kind = m.CharField(max_length=20)
     at = m.DateTimeField()
     reference = m.CharField(max_length=100, blank=True)
+    evidence = m.CharField(max_length=300)
+    details = m.JSONField(default=dict)
+
+
+class RiverOrder(Numbered):
+    author = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    shipment = m.ForeignKey(Shipment, on_delete=P, null=True, related_name="river_orders")
+    leg = m.ForeignKey(Leg, on_delete=P, null=True, related_name="river_orders")
+    customer = m.ForeignKey(Customer, on_delete=P, related_name="river_orders")
+    operator = m.ForeignKey(Customer, on_delete=P, related_name="river_contracts")
+    reference = m.CharField(max_length=100)
+    origin = m.ForeignKey(RiverTerminal, on_delete=P, related_name="departures")
+    destination = m.ForeignKey(RiverTerminal, on_delete=P, related_name="arrivals")
+    ready = m.DateTimeField()
+    deadline = m.DateTimeField()
+    transfers = m.PositiveIntegerField()
+    service = m.CharField(max_length=16)
+    instructions = m.CharField(max_length=500, blank=True)
+    evidence = m.CharField(max_length=300)
+    state = m.CharField(max_length=16, default="draft")
+    booking = m.CharField(max_length=100, blank=True)
+    confirmed = m.DateTimeField(null=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["workspace", "customer", "reference"],
+                condition=~m.Q(state="void"),
+                name="river_order_ref",
+            ),
+            m.UniqueConstraint(
+                fields=["workspace", "operator", "booking"],
+                condition=~m.Q(state="void") & ~m.Q(booking=""),
+                name="river_order_booking",
+            ),
+            m.CheckConstraint(condition=m.Q(deadline__gt=m.F("ready")), name="river_order_times"),
+        ]
+        indexes = [m.Index(fields=["workspace", "state", "ready"])]
+
+
+class RiverLot(Record):
+    order = m.ForeignKey(RiverOrder, on_delete=P, related_name="lots")
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    mark = m.CharField(max_length=70)
+    box = m.ForeignKey(Container, on_delete=P, related_name="river_lots", null=True)
+    code = m.CharField(max_length=11, blank=True)
+    owner = m.ForeignKey(Customer, on_delete=P, related_name="river_boxes", null=True)
+    equipment = m.CharField(max_length=12, blank=True)
+    seal = m.CharField(max_length=40, blank=True)
+    tare = units(default=0)
+    extras = units(default=0)
+    gross_limit = units(default=0)
+    teu = units(default=0)
+    powered = m.BooleanField(default=False)
+    packages = m.PositiveIntegerField(default=0)
+    weight = units(default=0)
+    volume = units(default=0)
+    categories = m.JSONField(default=list)
+    reason = m.CharField(max_length=300, blank=True)
+    evidence = m.CharField(max_length=300)
+
+    @property
+    def gross(self):
+        return self.weight + self.tare + self.extras
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(
+                fields=["order", "mark"], condition=m.Q(reason=""), name="river_lot_mark"
+            ),
+            m.UniqueConstraint(
+                fields=["order", "code"],
+                condition=m.Q(reason="") & ~m.Q(code=""),
+                name="river_lot_code",
+            ),
+        ]
+        indexes = [m.Index(fields=["workspace", "code"])]
+
+
+class RiverPart(Record):
+    lot = m.ForeignKey(RiverLot, on_delete=P, related_name="parts")
+    cargo = m.ForeignKey(CargoLine, on_delete=P, related_name="river_parts", null=True)
+    goods = m.CharField(max_length=200)
+    category = m.CharField(max_length=16)
+    packages = m.PositiveIntegerField()
+    weight = units()
+    volume = units()
+
+
+class RiverOrderLog(Record):
+    order = m.ForeignKey(RiverOrder, on_delete=P, related_name="logs")
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    kind = m.CharField(max_length=20)
+    at = m.DateTimeField()
+    reference = m.CharField(max_length=100)
     evidence = m.CharField(max_length=300)
     details = m.JSONField(default=dict)
