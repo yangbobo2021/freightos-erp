@@ -104,6 +104,7 @@ export default function Performance() {
                   ask({
                     report: {
                       context: r.question_context,
+                      preset: r.scope,
                       title: text(t, m.title) + " · " + text(t, r.report.dimensions[r.scope.group]),
                       intro:
                         interval(r.scope.from_on, r.scope.through) +

@@ -118,7 +118,7 @@ export type MenuRequest = {
   question?: string
   shipment?: number
   number?: string
-  report?: { context: string; title: string; intro: string }
+  report?: { context: string; title: string; intro: string; preset: Record<string, string> }
 }
 export type Notice = { text: string; error?: boolean }
 

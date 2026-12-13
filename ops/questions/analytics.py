@@ -193,8 +193,9 @@ def analyze(q, remote):
 
 
 @consistent_read
-def render(q, report, metric, group, old, text, mode):
-    params = filters.criteria(q, text, report, metric, group, old)
+def render(q, report, metric, group, old, text, mode, *, params=None):
+    if params is None:
+        params = filters.criteria(q, text, report, metric, group, old)
     request = q.req
     args = validated(request, params)
     t = q.t

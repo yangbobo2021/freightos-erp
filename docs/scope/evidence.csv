@@ -964,6 +964,7 @@ G011,web/tests/jobresults.spec.ts::Reconcile one shipment in each currency and c
 G011,web/tests/profit.spec.ts::verify two currencies against a reviewed rate table from one job to charge detail
 G012,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
 G012,ops/tests/test_airservice.py::AirService.test_different_houses_on_one_master_and_timezone_boundary
+G012,ops/tests/test_catalog.py::MetricChoice.test_keep_filters_while_changing_metric_or_date_and_repeat_with_new_data
 G012,ops/tests/test_combinations.py::Combinations.test_all_freight_profiles_reconcile_to_report_across_borders
 G012,ops/tests/test_jobresults.py::Results.test_lane_and_customer_month_filters_are_distinct_and_exclude_cancelled
 G012,ops/tests/test_metrics.py::TrafficReports.test_local_date_comparison_and_drill_apply_the_same_filters_and_no_money
@@ -973,6 +974,7 @@ G012,ops/tests/test_questions.py::Reporting.test_source_counts_and_filter_correc
 G012,ops/tests/test_seaprogress.py::OceanProgressTests.test_port_waiting_and_elapsed_units_deduplicate_one_box_with_two_jobs
 G012,ops/tests/test_variance.py::QuestionScope.test_previous_only_group_outranks_current_first_page_with_both_record_links
 G012,ops/tests/test_volume.py::OfficeVolume.test_office_workload_balances_everyday_views_with_source_records
+G012,web/tests/catalog.spec.ts::Find a measure using English words in Chinese and reuse only compatible report filters
 G012,web/tests/jobresults.spec.ts::Reconcile one shipment in each currency and carry the same job and dates to analytics
 G012,web/tests/metrics.spec.ts::filter trade flow and trace a data point to its two contributing freight records
 G013,ops/tests/test_activity.py::AirActivity.test_accepted_rejected_and_pending_request_times
@@ -988,9 +990,11 @@ G013,ops/tests/test_metrics.py::TrafficReports.test_service_initial_and_revised_
 G013,ops/tests/test_ocean_corridor.py::OceanCorridor.test_two_lcl_shipments_cross_offices_without_duplicate_equipment_or_imported_clearance
 G013,ops/tests/test_seaassembly.py::SeaAssemblyTests.test_sold_commitment_survives_the_move_from_inbox_to_space_request
 G013,ops/tests/test_seaprogress.py::OceanProgressTests.test_port_waiting_and_elapsed_units_deduplicate_one_box_with_two_jobs
+G013,web/tests/catalog.spec.ts::Switch from an individual shipment to office metrics without carrying private job scope
 G013,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
 G014,ops/tests/test_carriage.py::HandoverKpis.test_followup_estimates_do_not_reset_original_pickup_or_delivery_promises
 G014,ops/tests/test_carriercost.py::CarrierCosts.test_matched_estimate_bill_variance_and_supplier_reversal_keep_both_amounts
+G014,ops/tests/test_catalog.py::MetricChoice.test_choose_by_role_and_check_explicit_scope_before_running
 G014,ops/tests/test_jobresults.py::Results.test_lane_and_customer_month_filters_are_distinct_and_exclude_cancelled
 G014,ops/tests/test_jobresults.py::Results.test_unmixed_native_profit_matches_reports_after_credits_pass_throughs_and_provisions
 G014,ops/tests/test_metrics.py::TrafficReports.test_invalid_scopes_and_paginated_intersections
@@ -1012,6 +1016,8 @@ G014,ops/tests/test_variance.py::QuestionScope.test_headline_text_filter_grain_a
 G014,ops/tests/test_variance.py::QuestionScope.test_rate_changes_preserve_percentage_points_and_undetermined_samples
 G014,"web/tests/carriage.spec.ts::Compare provider offers before dispatch, get independent pricing approval and reuse an estimate"
 G014,"web/tests/cashflow.spec.ts::reconcile a daily cash bar with underlying invoices, overdue obligations and export"
+G014,web/tests/catalog.spec.ts::Find a measure using English words in Chinese and reuse only compatible report filters
+G014,web/tests/catalog.spec.ts::Switch from an individual shipment to office metrics without carrying private job scope
 G014,web/tests/jobresults.spec.ts::Reconcile one shipment in each currency and carry the same job and dates to analytics
 G014,web/tests/metrics.spec.ts::filter trade flow and trace a data point to its two contributing freight records
 G014,web/tests/metrics.spec.ts::switch the operational date basis and retain an empty report without inventing on-time records
@@ -1022,6 +1028,7 @@ G014,web/tests/questions.spec.ts::Question to report keeps corrected filters and
 G014,web/tests/saved.spec.ts::block export of an obsolete result and refresh before downloading
 G014,web/tests/saved.spec.ts::share an operations preset and re-open its filters as another role without private views
 G015,ops/tests/test_carriercost.py::CarrierCosts.test_matched_estimate_bill_variance_and_supplier_reversal_keep_both_amounts
+G015,ops/tests/test_catalog.py::MetricChoice.test_currency_clarification_survives_metric_and_date_changes
 G015,ops/tests/test_jobresults.py::Results.test_unmixed_native_profit_matches_reports_after_credits_pass_throughs_and_provisions
 G015,ops/tests/test_ledger.py::LedgerTests.test_large_account_line_filters_export_and_stale_print
 G015,ops/tests/test_profit.py::Earnings.test_incomplete_rate_is_rejected_before_totals_for_current_and_previous
@@ -1301,6 +1308,9 @@ N010,ops/tests/test_road_intake.py::IntakeTests.test_reviewed_alias_customer_dir
 N010,"web/tests/learning.spec.ts::Use customer evidence, opt out on revision and remove an exceptional case from subsequent ranking"
 N011,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 N012,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
+N012,ops/tests/test_catalog.py::MetricChoice.test_choose_by_role_and_check_explicit_scope_before_running
+N012,ops/tests/test_catalog.py::MetricChoice.test_currency_clarification_survives_metric_and_date_changes
+N012,ops/tests/test_catalog.py::MetricChoice.test_keep_filters_while_changing_metric_or_date_and_repeat_with_new_data
 N012,ops/tests/test_combinations.py::Combinations.test_all_forwarding_roles_check_finance_analytics_ai_and_cross_office_access
 N012,ops/tests/test_combinations.py::Combinations.test_all_freight_profiles_reconcile_to_report_across_borders
 N012,ops/tests/test_constraints.py::BusinessFilters.test_endpoint_country_changing_the_lane_and_clearing
@@ -1342,6 +1352,8 @@ N012,ops/tests/test_wording.py::Wording.test_operations
 N012,ops/tests/test_wording.py::Wording.test_selection
 N012,web/tests/00-export.spec.ts::turn a plain language request into an accountable follow-up and preserve feedback
 N012,web/tests/billplans.spec.ts::An accountant can paste a supplier bill at workbench and review it without an accidental enquiry
+N012,web/tests/catalog.spec.ts::Find a measure using English words in Chinese and reuse only compatible report filters
+N012,web/tests/catalog.spec.ts::Switch from an individual shipment to office metrics without carrying private job scope
 N012,web/tests/closeout.spec.ts::Recheck a delivered shipment after a finance colleague posts a last charge
 N012,"web/tests/goal.spec.ts::Read a house, ask for a report and handle long input without creating a plan"
 N012,web/tests/jobresults.spec.ts::Reconcile one shipment in each currency and carry the same job and dates to analytics

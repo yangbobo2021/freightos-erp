@@ -338,6 +338,10 @@ class Assistant(Scoped, APIView):
             if not request.workspace.ai_enabled or not settings.OPENAI_API_KEY:
                 raise PermissionDenied("请先在工作空间启用模型。")
         purpose = request.data.get("purpose", "answer")
+        if purpose == "metric":
+            from .questions.catalog import choose
+
+            return Response(choose(request))
         if purpose == "track":
             from .questions.router import locate
 

@@ -70,6 +70,8 @@ class Question:
         **details,
     ):
         handle = token(self.req, scope) if scope else ""
+        if scope and scope.get("query") and not details.get("report"):
+            details["preset"] = scope["query"]
         if scope and ("matches" in scope or "transport" in scope):
             details["tracking"] = True
         return dict(

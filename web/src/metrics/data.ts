@@ -111,7 +111,7 @@ export function useTitles() {
             late30: t("1–30 天", "1–30 days"),
             late60: t("31–60 天", "31–60 days"),
             late90: t("61–90 天", "61–90 days"),
-            older: t("90 天以上", "Over 90 days"),
+            older: t("超过 90 天", "Over 90 days"),
           } as Attr
         )[label] || label
       )

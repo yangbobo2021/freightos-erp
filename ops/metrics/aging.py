@@ -112,7 +112,7 @@ def aging(key, title):
             amount("late30", "逾期 1–30 天|1–30 days"),
             amount("late60", "逾期 31–60 天|31–60 days"),
             amount("late90", "逾期 61–90 天|61–90 days"),
-            amount("older", "逾期 90 天以上|Over 90 days"),
+            amount("older", "逾期超过 90 天|Over 90 days"),
             Measure("inferred", "推定开账日行数|Lines with inferred dates"),
             count("charges", "未结行数|Open lines"),
         ),

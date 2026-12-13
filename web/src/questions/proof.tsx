@@ -25,6 +25,7 @@ export interface Proof {
   as_of: string
   to: string
   context: string
+  preset?: Record<string, string>
   notes: string[]
   rows: Evidence[]
   options: string[]

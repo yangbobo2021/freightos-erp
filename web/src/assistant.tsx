@@ -3,7 +3,16 @@ import { staff } from "./labels"
 import { commercial, leads } from "./labels"
 import { useState, useEffect, useRef } from "react"
 import { Link } from "react-router-dom"
-import { ArrowUp, ArrowUpRight, PackageSearch, Ship, Sparkles, ShieldCheck, X } from "lucide-react"
+import {
+  ArrowUp,
+  ArrowUpRight,
+  ChartColumn,
+  PackageSearch,
+  Ship,
+  Sparkles,
+  ShieldCheck,
+  X,
+} from "lucide-react"
 import { useApp, useLang, type MenuRequest } from "./api"
 import { money, sales } from "./labels"
 import { Flag, Modal, Spinner } from "./ui"
@@ -13,6 +22,7 @@ import { Followups } from "./followups"
 import type { Followup, Decision, Ref, RateOffer } from "./types"
 import "./assistant.css"
 import { EvidencePanel, type Proof } from "./questions/proof"
+import { MetricCatalog } from "./questions/catalog"
 import { TrackingForm, type TrackingKey } from "./questions/tracking"
 
 interface Answer {
@@ -114,9 +124,14 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
   const [query, set] = useState(context.question || "")
   const [results, record] = useState<Entry[]>([])
   const [remote, enable] = useState(false)
+  const [catalog, browse] = useState(false)
+  const entry = useRef<HTMLButtonElement>(null)
   const [tracking, setTracking] = useState<TrackingKey>()
   const [scope, setScope] = useState<
-    (Pick<Proof, "title" | "options" | "context" | "tracking"> & { intro?: string }) | undefined
+    | (Pick<Proof, "title" | "options" | "context" | "tracking" | "preset" | "report"> & {
+        intro?: string
+      })
+    | undefined
   >(
     context.report
       ? {
@@ -168,28 +183,44 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
     if (context.runLocally && context.question) void request(context.question)
     return () => controller.current?.abort()
   }, [])
-  async function request(text: string, key?: TrackingKey) {
+  async function runMetric(title: string, selection: Record<string, string>, carry: boolean) {
+    await request(title, undefined, { selection, carry })
+  }
+  async function request(
+    text: string,
+    key?: TrackingKey,
+    metric?: { selection: Record<string, string>; carry: boolean },
+  ) {
     const question = text.trim()
     if (busy || !question) return
     toggle(true)
-    if (!key) set("")
+    if (!key && !metric) set("")
     const ctrl = new AbortController()
     controller.current = ctrl
     try {
       const data = await api<Answer>("assist", {
         signal: ctrl.signal,
-        data: key
-          ? { ...key, lang, purpose: "track", mode: "local" }
-          : {
-              question,
+        data: metric
+          ? {
+              selection: metric.selection,
               lang,
-              context: scope?.context || undefined,
-              shipment: job?.shipment,
-              mode: remote && enabled && !scope?.tracking ? "openai" : "local",
-            },
+              purpose: "metric",
+              mode: "local",
+              context: metric.carry ? scope?.context : undefined,
+            }
+          : key
+            ? { ...key, lang, purpose: "track", mode: "local" }
+            : {
+                question,
+                lang,
+                context: scope?.context || undefined,
+                shipment: job?.shipment,
+                mode: remote && enabled && !scope?.tracking ? "openai" : "local",
+              },
       })
       if (!ctrl.signal.aborted) {
         record((items) => [...items, { query: question, data }])
+        if (metric) browse(false)
         setScope(data.proof)
         setTracking(undefined)
         const match = data.sources.find((s) => s.kind === "shipments" && !("path" in s))
@@ -199,6 +230,7 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
         } else if (match) setJob({ shipment: match.id, number: match.number })
       }
     } catch (e) {
+      if (metric) throw e
       if (!ctrl.signal.aborted)
         record((items) => [...items, { query: question, error: (e as Error).message }])
     } finally {
@@ -216,7 +248,20 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
       }
       close={close}
     >
-      <div className="copilot">
+      {catalog && (
+        <MetricCatalog
+          busy={busy}
+          office={ws.name}
+          prior={scope?.report?.scope ?? scope?.preset}
+          from={scope?.title || job?.number}
+          back={() => {
+            browse(false)
+            requestAnimationFrame(() => entry.current?.focus())
+          }}
+          submit={runMetric}
+        />
+      )}
+      <div className="copilot" style={catalog ? { display: "none" } : undefined}>
         <div className="context-line">
           <button
             disabled={!enabled || busy || !!tracking || scope?.tracking}
@@ -366,6 +411,16 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
                 >
                   <PackageSearch size={14} />
                   {t("按编号查件", "Track by reference")}
+                </button>
+                <button
+                  ref={entry}
+                  type="button"
+                  className="source trace-open"
+                  disabled={busy}
+                  onClick={() => browse(true)}
+                >
+                  <ChartColumn size={14} />
+                  {t("查找指标", "Find a measure")}
                 </button>
                 {(scope?.options.length || scope?.tracking ? scope.options : prompts).map((text) => (
                   <button className="source" key={text} disabled={busy} onClick={() => request(text)}>
