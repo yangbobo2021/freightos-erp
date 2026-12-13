@@ -893,6 +893,7 @@ G009,ops/tests/test_statements.py::PeriodTests.test_late_reversal_and_void_do_no
 G009,ops/tests/test_statements.py::PeriodTests.test_same_deposit_only_contributes_to_cash_at_receipt_and_refund
 G009,ops/tests/test_statements.py::PeriodTests.test_workbook_exact_totals_references_and_no_formula_cells
 G009,ops/tests/test_volume.py::OfficeVolume.test_office_workload_balances_everyday_views_with_source_records
+G009,web/tests/aging.spec.ts::Select open charges across pages and recheck the whole account on a competing receipt
 G009,"web/tests/clientstatements.spec.ts::confirm a statement after a finance response, open a named bill and export in the phone layout"
 G009,web/tests/journal.spec.ts::Lock a reviewed freight register then reopen it without changing the original evidence
 G009,web/tests/statements.spec.ts::recalculate after a backdated payment while preserving the printed statement

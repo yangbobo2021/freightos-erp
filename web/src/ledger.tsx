@@ -1,13 +1,12 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { useState } from "react"
-import { Link, useNavigate, useSearchParams, useParams } from "react-router-dom"
-import { ArrowRight, CheckCheck, Printer, Search } from "lucide-react"
+import { Link, useSearchParams, useParams } from "react-router-dom"
+import { ArrowRight, Search } from "lucide-react"
 import { queryString, useApp, useDebounced, useLang, useQuery } from "./api"
-import { money, finance, day, leads } from "./labels"
-import { Brand, Empty, Heading, Load, Pager, DetailList, FormFooter, Modal, Flag, useSubmit } from "./ui"
+import { money, finance, leads } from "./labels"
+import { Empty, Heading, Load, Pager, DetailList, FormFooter, Modal, Flag, useSubmit } from "./ui"
 import { Card, See } from "./panels"
-import { precision } from "./labels"
-import { milli, amount } from "./prices"
+import { OpenAccount } from "./openAccount"
 import type { Page, Payment } from "./types"
 import { LedgerNav } from "./ledgerNav"
 
@@ -15,27 +14,12 @@ type Side = "AR" | "AP"
 const buckets = ["current", "late30", "late60", "late90", "older", "balance"] as const
 type Summary = { count: number } & Record<(typeof buckets)[number], string>
 type Account = Summary & { party: string; currency: string }
-type Line = {
-  id: number
-  version: number
-  shipment: number | null
-  shipment__number: string | null
-  invoice: string
-  item: string
-  amount: string
-  paid: string
-  balance: string
-  number: string
-  due_on: string
-  days: number
-}
 type Sheet = Page<Account> & {
   totals: Record<string, Summary>
   date: string
   direction: Side
   currency: string
   party: string
-  lines: Line[]
 }
 type Entry = {
   funds: number | null
@@ -170,251 +154,6 @@ function Groups({
   )
 }
 
-function Allocate({ lines, data, close }: { lines: Line[]; data: Sheet; close: () => void }) {
-  const { t } = useLang(),
-    { api, refresh, notice } = useApp(),
-    navigate = useNavigate()
-  const [values, set] = useState<Record<number, string>>(() =>
-    Object.fromEntries(lines.map((r) => [r.id, r.balance])),
-  )
-  const sum = amount(
-    lines.reduce((a, r) => a + milli(values[r.id]), 0n),
-    precision(data.currency),
-  )
-  const [actual, change] = useState(sum)
-  const submit = useSubmit(async (form, key) => {
-    if (milli(actual) !== milli(sum))
-      throw Error(t("实收付金额与分摊合计不符。", "Match the amount to the allocations."))
-    const result = await api<Entry>("remittances", {
-      key,
-      data: {
-        paid_on: form.get("paid_on"),
-        reference: form.get("reference"),
-        amount: actual,
-        items: lines.map((r) => ({ charge: r.id, version: r.version, amount: values[r.id] })),
-      },
-    })
-    refresh()
-    close()
-    notice(t("已登记收付流水", "Remittance recorded"))
-    navigate("/remittances/" + result.id)
-  })
-  return (
-    <Modal title={t("合并核销", "Allocate a payment")} close={close} locked={submit.busy} size="large">
-      <form onSubmit={submit.run}>
-        <div className="modal-body stack">
-          <Flag>
-            {data.party} · {data.direction} · {data.currency} ·{" "}
-            {t("按已发生的交易登记核销。", "For payments already made.")}
-          </Flag>
-          <div className="form-grid">
-            <label>
-              {t("流水参考号", "Bank reference")}
-              <input name="reference" required maxLength={100} />
-            </label>
-            <label>
-              {t("收付日期", "Payment date")}
-              <input name="paid_on" required type="date" defaultValue={day()} max={day()} />
-            </label>
-          </div>
-          <div className="settle-items">
-            {lines.map((r) => (
-              <label key={r.id}>
-                <span>
-                  {r.invoice} · {r.item}
-                  <small>
-                    {r.number} · {t("未结", "Open")} {money(r.balance, data.currency)}
-                  </small>
-                </span>
-                <input
-                  required
-                  aria-label={r.number}
-                  type="number"
-                  step={10 ** -precision(data.currency)}
-                  min={10 ** -precision(data.currency)}
-                  max={r.balance}
-                  value={values[r.id]}
-                  onChange={(e) => set({ ...values, [r.id]: e.target.value })}
-                />
-              </label>
-            ))}
-          </div>
-          <div className="form-grid">
-            <label>
-              {t("实收付总额", "Amount paid")}
-              <input
-                name="amount"
-                required
-                type="number"
-                step={10 ** -precision(data.currency)}
-                min={10 ** -precision(data.currency)}
-                value={actual}
-                onChange={(e) => change(e.target.value)}
-              />
-            </label>
-            <div>
-              <small>{t("本次分摊合计", "Allocated")}</small>
-              <h2 className={milli(sum) === milli(actual) ? "accent" : "negative"}>
-                {data.currency} {money(sum, data.currency)}
-              </h2>
-            </div>
-          </div>
-        </div>
-        <FormFooter
-          busy={submit.busy}
-          close={close}
-          submit={t("确认核销", "Apply payment")}
-          error={submit.error}
-        />
-      </form>
-    </Modal>
-  )
-}
-
-function Statement({ data }: { data: Sheet }) {
-  const { t } = useLang(),
-    { workspace } = useApp()
-  const [checked, select] = useState<Set<number>>(new Set())
-  const [dialog, show] = useState<Line[]>()
-  const lines = data.lines.filter((r) => checked.has(r.id))
-  const total = data.totals[data.currency]
-  const needsReview =
-    workspace.payment_review && data.direction === "AP" && finance.includes(workspace.role)
-  const canPay = finance.includes(workspace.role) && !needsReview
-  const all = data.lines.length <= 100 && lines.length === data.lines.length
-  const toggle = (id: number) => {
-    const set = new Set(checked)
-    if (set.has(id)) set.delete(id)
-    else if (set.size < 100) set.add(id)
-    select(set)
-  }
-  if (!total)
-    return (
-      <Empty>{t("该组账单已结清或已作废。", "All charges here have been settled or voided.")}</Empty>
-    )
-  return (
-    <>
-      <section className="card statement">
-        <div className="only-print">
-          <Brand />
-          <h1>{t("未结费用对账单", "Open statement")}</h1>
-          <p>
-            {workspace.name} · {data.date}
-          </p>
-        </div>
-        <div className="card-header">
-          <div>
-            <h2>{data.party}</h2>
-            <small>
-              {data.direction} · {data.date} · {total.count} {t("笔", "entries")}
-            </small>
-          </div>
-          <div className="actions">
-            <button className="btn" onClick={() => window.print()}>
-              <Printer size={15} />
-              {t("打印对账单", "Print statement")}
-            </button>
-            {needsReview && (
-              <Link
-                className="btn primary"
-                to={
-                  "/funds?" + queryString({ view: "fees", party: data.party, currency: data.currency })
-                }
-              >
-                {t("申请付款", "Request payment")}
-              </Link>
-            )}
-            {canPay && (
-              <button className="btn primary" disabled={!lines.length} onClick={() => show(lines)}>
-                <CheckCheck size={16} />
-                {t("合并核销", "Allocate payment")} · {lines.length}
-              </button>
-            )}
-          </div>
-        </div>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                {canPay && (
-                  <th className="noprint">
-                    <input
-                      type="checkbox"
-                      aria-label={t("全选", "Select all")}
-                      disabled={data.lines.length > 100}
-                      checked={all}
-                      onChange={() => select(all ? new Set() : new Set(data.lines.map((r) => r.id)))}
-                    />
-                  </th>
-                )}
-                <th>{t("账单号", "Invoice")}</th>
-                <th>{t("业务编号", "Shipment")}</th>
-                <th>{t("项目", "Item")}</th>
-                <th>{t("到期日", "Due")}</th>
-                <th className="numeric">{t("金额", "Amount")}</th>
-                <th className="numeric">{t("已核销", "Settled")}</th>
-                <th className="numeric">
-                  {t("未结", "Open")} · {data.currency}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.lines.map((line) => (
-                <tr key={line.id}>
-                  {canPay && (
-                    <td className="noprint">
-                      <input
-                        type="checkbox"
-                        aria-label={line.invoice + " · " + line.number}
-                        checked={checked.has(line.id)}
-                        disabled={!checked.has(line.id) && checked.size >= 100}
-                        onChange={() => toggle(line.id)}
-                      />
-                    </td>
-                  )}
-                  <td>
-                    <Link className="link" to={"/charges/" + line.id} title={line.number}>
-                      {line.invoice}
-                    </Link>
-                  </td>
-                  <td>
-                    {line.shipment ? (
-                      <Link className="link" to={"/shipments/" + line.shipment + "?tab=charges"}>
-                        {line.shipment__number}
-                      </Link>
-                    ) : (
-                      t("独立服务", "Service")
-                    )}
-                  </td>
-                  <td>{line.item}</td>
-                  <td className={line.days > 0 ? "negative" : ""}>{line.due_on}</td>
-                  <td className="numeric">{money(line.amount, data.currency)}</td>
-                  <td className="numeric">{money(line.paid, data.currency)}</td>
-                  <td className="numeric strong">{money(line.balance, data.currency)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="card-header">
-          <small className="noprint">
-            {canPay
-              ? t(
-                  "勾选明细后分摊一笔收付款，单次最多 100 行。",
-                  "Select up to 100 lines to allocate one payment.",
-                )
-              : ""}
-          </small>
-          <h2>
-            {t("未结合计", "Outstanding")} · {data.currency} {money(total.balance, data.currency)}
-          </h2>
-        </div>
-      </section>
-      {dialog && <Allocate lines={dialog} data={data} close={() => show(undefined)} />}
-    </>
-  )
-}
-
 export function Aging() {
   const { workspace } = useApp()
   const { t } = useLang()
@@ -431,7 +170,7 @@ export function Aging() {
     currency: params.get("currency"),
     q: party ? "" : term,
   })
-  const result = useQuery<Sheet>("aging?" + args)
+  const result = useQuery<Sheet>(party ? null : "aging?" + args)
   return (
     <>
       <div className="noprint">
@@ -471,11 +210,12 @@ export function Aging() {
       </div>
       <LedgerNav />
       {party ? (
-        result.data ? (
-          <Statement key={args} data={result.data} />
-        ) : (
-          <Load {...result} />
-        )
+        <OpenAccount
+          key={JSON.stringify([workspace.id, side, party, params.get("currency")])}
+          party={party}
+          direction={side}
+          currency={params.get("currency") || ""}
+        />
       ) : (
         <section className="card">
           <div className="card-header">

@@ -100,3 +100,156 @@
     padding-block: 7px;
   }
 }
+.open-account {
+  scroll-margin-top: 76px;
+}
+.open-account .card-header > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.open-account .account-tools {
+  border-top: 1px solid var(--line);
+}
+.account-stale {
+  padding: 0 18px 14px;
+}
+.account-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 20px;
+  background: #eaf7f4;
+  color: #126c62;
+  font-weight: 550;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.open-account .account-tools small {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.open-account td small {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+}
+.open-account td small a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+@media screen {
+  .open-account .account-pick td {
+    background: #f0faf8;
+  }
+}
+@media (max-width: 740px) {
+  .open-account .account-tools small {
+    margin-left: 0;
+  }
+  .open-account .account-tools select {
+    width: auto;
+  }
+  .open-account .card-header .actions {
+    gap: 6px;
+  }
+  .open-account .card-header .actions .btn {
+    font-size: 12px;
+  }
+}
+@media screen and (max-width: 780px) {
+  .open-lines,
+  .open-lines tbody,
+  .open-lines thead {
+    display: block;
+    white-space: normal;
+  }
+  .open-lines thead tr {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: #f7f9fa;
+    border-block: 1px solid var(--line);
+    padding: 10px 16px;
+  }
+  .open-lines th {
+    padding: 0;
+    border: 0;
+  }
+  .open-lines th:not(.noprint):not(:nth-last-child(7)):not(:last-child) {
+    display: none;
+  }
+  .open-lines th.noprint {
+    flex: 0 0 20px;
+    padding: 0;
+  }
+  .open-lines th:last-child {
+    margin-left: auto;
+  }
+  .open-lines input[type="checkbox"] {
+    width: 19px;
+    height: 19px;
+    display: block;
+    margin: 0;
+  }
+  .open-lines tbody tr {
+    display: grid;
+    grid-template-areas: "invoice balance" "job due" "item item" "gross paid";
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 7px 12px;
+    padding: 14px 16px;
+  }
+  .open-lines.allocating tbody tr {
+    grid-template-areas: "pick invoice balance" "pick job due" "pick item item" "pick gross paid";
+    grid-template-columns: 20px minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .open-lines tbody tr + tr {
+    border-top: 1px solid var(--line);
+  }
+  .open-lines tbody td {
+    display: block;
+    min-width: 0;
+    max-width: none;
+    height: auto;
+    padding: 0;
+    overflow-wrap: anywhere;
+    border: 0;
+  }
+  .open-lines tbody td.noprint {
+    grid-area: pick;
+  }
+  .open-lines .open-invoice {
+    grid-area: invoice;
+  }
+  .open-lines .open-job {
+    grid-area: job;
+  }
+  .open-lines .open-item {
+    grid-area: item;
+  }
+  .open-lines .open-due {
+    grid-area: due;
+    text-align: right;
+    font-size: 12px;
+  }
+  .open-lines .open-gross {
+    grid-area: gross;
+    text-align: left;
+  }
+  .open-lines .open-paid {
+    grid-area: paid;
+  }
+  .open-lines .open-balance {
+    grid-area: balance;
+    font-size: 16px;
+  }
+  .open-lines td[data-label]::before {
+    content: attr(data-label) " ";
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .open-lines .account-pick {
+    background: #f0faf8;
+  }
+}
