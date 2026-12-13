@@ -159,8 +159,22 @@ def on(x, seq):
     return x.first.seq <= seq < x.last.seq
 
 
+def charged(train):
+    from .models import RailLoad
+
+    data = defaultdict(int)
+    q = RailLoad.objects.filter(hop__train=train).exclude(state="void")
+    for slot, first, last, weight, tare in q.values_list(
+        "slot_id", "hop__first__seq", "hop__last__seq", "lot__weight", "lot__tare"
+    ):
+        for seq in range(first, last):
+            data[slot, seq] += weight + tare
+    return data
+
+
 def sectors(stops, slots, loads=None, *, validate=False):
-    loads = loads or {}
+    if loads is None:
+        loads = charged(stops[0].train_id)
     result = {}
     for s in stops[:-1]:
         row = [x for x in slots if on(x, s.seq) and x.state != "void"]
@@ -211,6 +225,13 @@ def held_task(board, train):
 
 
 def remove(board, train, slots, reason):
+    ensure(
+        not TrainWagon.objects.filter(pk__in=[x.pk for x in slots])
+        .exclude(loads__isnull=True)
+        .filter(loads__state__in=("planned", "loaded", "moving"))
+        .exists(),
+        "请先撤回该车皮的配载。",
+    )
     dependencies(slots, train)
     for x in slots:
         ensure(x.state == "planned", "只可撤回计划车皮。")
@@ -220,6 +241,7 @@ def remove(board, train, slots, reason):
 
 
 def change(board, train, d, cancel=False):
+    ensure(not train.hops.exclude(state="void").exists(), "已有承运安排，请先核实铁路委托和改配。")
     stops = calls(train)
     slots = lineup(train)
     start = d.get("first", 1)

@@ -554,10 +554,21 @@ R006,ops/tests/test_railorders.py::RailBookings.test_multimodal_quantities_indep
 R006,ops/tests/test_railorders.py::RailBookings.test_operator_revisions_keep_manifest_and_wait_for_release_before_rebooking
 R006,ops/tests/test_railorders.py::RailBookings.test_sources_balance_by_leg_and_recheck_recommendation_after_other_booking
 R006,"web/tests/railorders.spec.ts::ship cargo balances by rail, keep the receipt and read its frozen version"
+R007,ops/tests/test_railpaths.py::RailPaths.test_box_layout_accounts_for_existing_boxes_and_exclusive_train
+R007,ops/tests/test_railpaths.py::RailPaths.test_recommendation_never_writes_stale_identity_and_release_returns_capacity
+R007,ops/tests/test_railpaths.py::RailPaths.test_shared_net_weight_segment_reuse_and_competing_approvals
+R007,ops/tests/test_railpaths.py::RailPaths.test_through_wagon_or_authorized_reload_and_gauge_change
 R007,ops/tests/test_railruns.py::RailRunTests.test_segments_reuse_positions_only_after_detach_and_limit_decimal_weight
 R007,ops/tests/test_railruns.py::RailRunTests.test_solver_explains_constraints_layouts_and_goal
 R007,ops/tests/test_railruns.py::RailRunTests.test_solver_saves_unique_qualified_wagon_for_restricted_slot_and_rechecks
+R007,"web/tests/railpaths.spec.ts::inspect a rail route with limited history, reserve it and release all sectors"
 R007,"web/tests/railruns.spec.ts::recommend wagons on a train, check segment capacity and trace a timetable change"
+R008,ops/tests/test_railpaths.py::RailPaths.test_deadline_booking_reply_cutoff_permission_and_timeout
+R008,ops/tests/test_railpaths.py::RailPaths.test_historical_ranking_uses_prior_actuals_only_and_rechecks_inputs
+R008,ops/tests/test_railpaths.py::RailPaths.test_recommendation_never_writes_stale_identity_and_release_returns_capacity
+R008,ops/tests/test_railpaths.py::RailPaths.test_through_wagon_follows_both_trains_before_empty_wagon_and_carrier_limits
+R008,ops/tests/test_railpaths.py::RailPaths.test_through_wagon_or_authorized_reload_and_gauge_change
+R008,"web/tests/railpaths.spec.ts::inspect a rail route with limited history, reserve it and release all sectors"
 R014,ops/tests/test_railorders.py::RailBookings.test_multimodal_quantities_independent_across_two_rail_legs
 R015,ops/tests/test_railorders.py::RailBookings.test_operator_revisions_keep_manifest_and_wait_for_release_before_rebooking
 R015,ops/tests/test_railruns.py::RailRunTests.test_changes_preserve_handoffs_reservations_and_remember_previous_timetable

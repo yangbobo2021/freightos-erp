@@ -21,6 +21,7 @@ from . import marshalling as m
 from . import timetable as t
 from .cards import REVIEWED, scope
 from .models import RailTrain, TrainWagon
+from .path_board import cargo
 
 SEQUENCE = [
     count("position", "车序起点|Starting position", 1, 9999),
@@ -263,7 +264,14 @@ class Trains(c.RailBoard):
         "calls__station__code",
         "slots__wagon__serial",
     )
-    filters = {"customer": "carrier_id", "station": "calls__station_id", "wagon": "slots__wagon_id"}
+    filters = {
+        "shipment": "hops__plan__order__shipment_id",
+        "container": "hops__loads__lot__box_id",
+        "consol": "hops__plan__order__shipment__consol_id",
+        "customer": "carrier_id",
+        "station": "calls__station_id",
+        "wagon": "slots__wagon_id",
+    }
     select = (*REVIEWED, "origin", "destination", "carrier")
     write = c.DISPATCH
 
@@ -290,6 +298,7 @@ class Trains(c.RailBoard):
             timetable(stops),
             segment_table(stops, capacity),
             manifest(slots),
+            cargo(r),
             changes(r),
             scope(r),
             c.decisions(r),

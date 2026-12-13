@@ -98,3 +98,4 @@ meta.md       规约的规约
 | [railcards.md](packages/railcards.md) | 铁路场站和车辆档案 |
 | [railruns.md](packages/railruns.md) | 班列与调车 |
 | [railorders.md](packages/railorders.md) | 铁路委托与分批 |
+| [railpaths.md](packages/railpaths.md) | 铁路路径与分段配载 |

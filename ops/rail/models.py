@@ -312,3 +312,56 @@ class RailMessage(Record):
                 fields=["order", "action", "reference"], name="rail_booking_reply_unique"
             )
         ]
+
+
+class RailPlan(Numbered):
+    order = m.ForeignKey(RailOrder, on_delete=P, related_name="plans")
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    policy = m.CharField(max_length=16)
+    state = m.CharField(max_length=16, default="active")
+    analysis = m.JSONField()
+    evidence = m.CharField(max_length=300)
+    reason = m.CharField(max_length=300, blank=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["order"],
+                condition=m.Q(state__in=["active", "moving"]),
+                name="one_active_rail_plan",
+            ),
+        ]
+        indexes = [m.Index(fields=["workspace", "state"])]
+
+
+class RailHop(Record):
+    plan = m.ForeignKey(RailPlan, on_delete=P, related_name="hops")
+    train = m.ForeignKey(RailTrain, on_delete=P, related_name="hops")
+    seq = m.PositiveIntegerField()
+    first = m.ForeignKey(RailCall, on_delete=P, related_name="boardings")
+    last = m.ForeignKey(RailCall, on_delete=P, related_name="alightings")
+    state = m.CharField(max_length=16, default="planned")
+    loaded_at = m.DateTimeField(null=True)
+    departed_at = m.DateTimeField(null=True)
+    arrived_at = m.DateTimeField(null=True)
+    unloaded_at = m.DateTimeField(null=True)
+
+    class Meta:
+        ordering = ("seq",)
+        constraints = [
+            m.UniqueConstraint(fields=["plan", "seq"], name="rail_hop_once"),
+            m.UniqueConstraint(fields=["plan", "train"], name="distinct_plan_train"),
+        ]
+
+
+class RailLoad(Record):
+    hop = m.ForeignKey(RailHop, on_delete=P, related_name="loads")
+    lot = m.ForeignKey(RailLot, on_delete=P, related_name="loads")
+    slot = m.ForeignKey(TrainWagon, on_delete=P, related_name="loads")
+    transfer = m.CharField(max_length=16)
+    state = m.CharField(max_length=16, default="planned")
+
+    class Meta:
+        constraints = [m.UniqueConstraint(fields=["hop", "lot"], name="rail_lot_per_hop")]
+        indexes = [m.Index(fields=["workspace", "state", "slot"])]

@@ -11,6 +11,7 @@ from ..models import CargoLine, Container, Customer
 from . import common as c
 from . import orders as o
 from .models import RailLot, RailOrder, RailStation
+from .path_board import PathActions, reservations
 
 BOX = Lookup(
     Container,
@@ -230,7 +231,7 @@ def messages(r):
 
 
 @register
-class Orders(c.RailBoard):
+class Orders(PathActions):
     model = RailOrder
     slug = c.BOOKINGS
     title = "铁路委托|Rail bookings"
@@ -287,6 +288,7 @@ class Orders(c.RailBoard):
         lots = list(o.lots(r))
         return page(
             order_details(r),
+            *reservations(r),
             content_table(r),
             ledger(r) if r.state != "void" else None,
             messages(r),

@@ -198,3 +198,32 @@ export async function acceptedOrder(
   order = await add(path + "submit", handoff(-146, "APP" + setup.id), order.version)
   return add(path + "reply", handoff(-144, "CF" + setup.id, { decision: "confirm" }), order.version)
 }
+
+export async function plannedTrain(
+  add: Add,
+  setup: Awaited<ReturnType<typeof railway>>,
+  options: Parameters<typeof schedule>[2] = {},
+  car?: Awaited<ReturnType<Add>>,
+) {
+  const train = await schedule(add, setup, options)
+  const wagon = car ?? (await setup.wagon("WX"))
+  return add(
+    train.link.slice(1) + "/assign",
+    { rows: [{ wagon: wagon.id, position: 1, last: options?.route?.length ?? 2 }], ...verification },
+    train.version,
+  )
+}
+
+export async function routeOrder(
+  add: Add,
+  order: Awaited<ReturnType<Add>>,
+  train: Awaited<ReturnType<Add>>,
+) {
+  const path = order.link.slice(1) + "/"
+  const preview = (await add(
+    path + "routes",
+    { trains: [{ train: train.id }] },
+    order.version,
+  )) as unknown as { preview: { options: { values: object }[] } }
+  return add(path + "allocate", { ...preview.preview.options[0].values, ...verification }, order.version)
+}

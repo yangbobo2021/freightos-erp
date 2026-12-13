@@ -280,3 +280,16 @@ class RailCase(BoardCase):
         self.act(r, "submit", self.trace(at - 1, ref))
         self.act(r, "reply", self.trace(at, number, decision="confirm"))
         return r
+
+    def routes(self, r, trains=(), **kw):
+        return self.act(r, "routes", dict(trains=[dict(train=run["id"]) for run in trains], **kw))[
+            "preview"
+        ]
+
+    def path(self, r, trains=(), **kw):
+        result = self.routes(r, trains, **kw)
+        self.assertTrue(result["options"], result)
+        return result["options"][0]["values"] | self.proof
+
+    def allocate(self, r, trains=(), **kw):
+        return self.act(r, "allocate", self.path(r, trains, **kw))
