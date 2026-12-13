@@ -36,7 +36,9 @@ export default defineConfig({
   webServer: {
     command: "../.venv/bin/python ../scripts/browser_server.py",
     url: baseURL + "/api/health/",
-    timeout: 600000,
+    // The server creates a new database and applies every migration before binding.
+    // Budget this separately from each interaction's timeout on a shared CI worker.
+    timeout: 20 * 60 * 1000,
     reuseExistingServer: false,
     gracefulShutdown: { signal: "SIGTERM", timeout: 3000 },
   },

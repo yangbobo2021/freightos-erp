@@ -6,7 +6,34 @@ import os
 import signal
 import sys
 import tempfile
+import time
 from pathlib import Path
+
+
+class MigrationProgress:
+    """Report periodic schema milestones without logging database or application data."""
+
+    def __init__(self):
+        self.start = time.monotonic()
+        self.applied = 0
+        self.progress("begin")
+
+    def progress(self, step):
+        duration = time.monotonic() - self.start
+        print(
+            f"Browser schema {step} ({self.applied} applied, {duration:.1f}s)",
+            file=sys.stderr,
+            flush=True,
+        )
+
+    def write(self, chunk):
+        if chunk.strip() == "OK":
+            self.applied += 1
+            if self.applied % 25 == 0:
+                self.progress("migrating")
+
+    def flush(self):
+        pass
 
 
 def stop(*_):
@@ -39,7 +66,9 @@ def main():
             from django.conf import settings
 
             settings.MIGRATION_MODULES = {a.label: None for a in apps.get_app_configs()}
-        call_command("migrate", interactive=False, verbosity=0, run_syncdb=quick)
+        progress = MigrationProgress()
+        call_command("migrate", interactive=False, verbosity=1, stdout=progress, run_syncdb=quick)
+        progress.progress("ready")
         extended = os.environ.get("PORTFOLD_BROWSER_PROFILE") == "operator"
         if extended:
             from django.db.models.signals import post_save
