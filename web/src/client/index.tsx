@@ -9,6 +9,16 @@ import type { Session } from "../types"
 import { type CustomerGrant, range, labels, explain } from "./scope"
 import { PortalContext, type Environment, useClientData, usePortal } from "./runtime"
 import "./portal.css"
+import { Shipments, Shipment } from "./track"
+import { type Permission } from "./scope"
+
+const modules: {
+  to: string
+  permission: Permission
+  label: [string, string]
+  main: React.ComponentType
+  detail?: React.ComponentType
+}[] = [{ to: "jobs", permission: "track", label: labels.track, main: Shipments, detail: Shipment }]
 
 type Props = { session: Session; logout: () => Promise<void>; reload: () => void }
 
@@ -109,6 +119,8 @@ function Active({
     [lang, session.csrf, id, version],
   )
   const refresh = useCallback(() => setRevision((v) => v + 1), [])
+  const menu = modules.filter((v) => grant.permissions.includes(v.permission))
+  const home = "/client/" + (menu[0]?.to || "access")
   const context: Environment = { grant, api, revision, refresh, notice }
   useEffect(() => {
     if (!message) return
@@ -180,14 +192,28 @@ function Active({
         ) : (
           <div className="portal-container">
             <nav className="portal-nav" aria-label={t("客户功能", "Client tools")}>
-              <NavLink end to="/client/">
+              {menu.map((v) => (
+                <NavLink key={v.to} to={"/client/" + v.to}>
+                  {t(...v.label)}
+                </NavLink>
+              ))}
+              <NavLink end to="/client/access">
                 {t("我的授权", "Access")}
               </NavLink>
             </nav>
             <main>
               <Routes>
-                <Route path="/client" element={<Profile />} />
-                <Route path="*" element={<Navigate to="/client/" replace />} />
+                {menu.map(({ to, main: Page }) => (
+                  <Route key={to} path={"/client/" + to} element={<Page />} />
+                ))}
+                {menu.map(
+                  ({ to, detail: Page }) =>
+                    Page && (
+                      <Route key={to + "/detail"} path={"/client/" + to + "/:id"} element={<Page />} />
+                    ),
+                )}
+                <Route path="/client/access" element={<Profile />} />
+                <Route path="*" element={<Navigate to={home} replace />} />
               </Routes>
             </main>
           </div>

@@ -432,6 +432,11 @@ F073,ops/tests/test_inventory.py::InventoryTests.test_large_conversion_review_an
 F073,ops/tests/test_inventory.py::InventoryTests.test_serial_batch_expiry_temperature_quotas_and_plate_checks
 F073,ops/tests/test_inventory.py::InventoryTests.test_trace_owner_site_bin_rules_and_visibility
 F073,web/tests/inventory.spec.ts::post opening lots with an independent supervisor and follow the owner ledger
+F075,ops/tests/test_tracking.py::CarrierTracking.test_last_mile_exception_does_not_turn_arrival_into_delivery
+F075,ops/tests/test_tracking.py::FlightTracking.test_split_air_shows_partial_confirmations_and_last_eta_with_deferred_review
+F075,ops/tests/test_tracking.py::OceanTracking.test_shared_box_identifies_only_customer_share_and_public_events
+F075,ops/tests/test_tracking.py::TrackingTests.test_selected_scope_search_and_reassignment
+F075,"web/tests/tracking.spec.ts::client tracks their own freight across languages, filters and mobile"
 F086,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 F094,ops/tests/test_supply.py::SupplyTests.test_channel_sale_and_incremental_factory_handovers
 F094,ops/tests/test_supply.py::SupplyTests.test_qualify_products_order_changes_and_two_responses

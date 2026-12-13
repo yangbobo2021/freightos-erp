@@ -265,3 +265,117 @@
     width: max-content;
   }
 }
+
+.portal-heading > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.portal-heading .actions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.portal-heading .link {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+.client-filters,
+.client-views,
+.client-views button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.client-filters {
+  padding: 21px 24px 0;
+  flex-wrap: wrap;
+}
+.client-filters input,
+.client-filters select {
+  height: 40px;
+  font-size: 14px;
+  min-width: 0;
+  width: auto;
+  max-width: 100%;
+  background-color: #fff;
+  border: 1px solid #d5dfe4;
+  border-radius: 8px;
+  padding: 7px 12px;
+  color: var(--ink);
+}
+.client-filters select {
+  padding-right: 28px;
+}
+.client-filters input:focus,
+.client-filters select:focus {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 2px #0fa59518;
+}
+.client-search {
+  flex: 1 1 235px;
+  min-width: 0;
+  position: relative;
+}
+.client-search input {
+  width: 100%;
+  padding-right: 44px;
+  display: block;
+}
+.client-search button {
+  position: absolute;
+  width: 39px;
+  right: 1px;
+  top: 1px;
+  height: 38px;
+  color: var(--dark);
+  border-radius: 7px;
+}
+.client-search button:hover {
+  background: var(--tint);
+}
+.client-views {
+  gap: 7px;
+  padding: 17px 24px;
+  flex-wrap: wrap;
+}
+.client-views button {
+  color: #587280;
+  font-size: 13px;
+  font-weight: 550;
+  gap: 7px;
+  padding: 7px 11px;
+  border-radius: 8px;
+}
+.client-views button span {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.client-views button:hover {
+  background: #eef5f6;
+}
+.client-views button[aria-pressed="true"] {
+  background: var(--tint);
+  color: #005e56;
+}
+@media (max-width: 760px) {
+  .client-filters {
+    padding: 15px 15px 0;
+    gap: 8px;
+  }
+  .client-search {
+    flex-basis: 100%;
+  }
+  .client-filters select {
+    flex: 1 0 auto;
+    font-size: 13px;
+    padding-left: 9px;
+  }
+  .client-views {
+    padding: 11px 12px;
+    gap: 4px;
+  }
+  .client-views button {
+    padding: 7px;
+    gap: 4px;
+  }
+}

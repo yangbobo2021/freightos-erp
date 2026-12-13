@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
+from datetime import timedelta
 from uuid import uuid4
 
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from ops.portal.models import ClientAccess
@@ -8,7 +10,10 @@ from ops.portal.models import ClientAccess
 from .trade import TradeCase
 
 
-class PortalCase(TradeCase):
+class ClientTools:
+    def expiry(self):
+        return str(timezone.localdate() + timedelta(days=30))
+
     permission_set = ["track", "documents", "booking", "quotes", "service", "billing"]
 
     def invite(self, org=None, code=201, **kw):
@@ -19,7 +24,7 @@ class PortalCase(TradeCase):
             username="trader@example.org",
             contact="Sora",
             permissions=self.permission_set,
-            until=self.date(30),
+            until=self.expiry(),
             evidence="Confirmed at dispatch desk",
         )
         return self.call("post", "client-access", dict(data, **kw), code)
@@ -84,7 +89,8 @@ class PortalCase(TradeCase):
         }
         if version:
             headers["HTTP_IF_MATCH"] = str(version)
-        path = "/api/client/" + (resource.strip("/") + "/" if resource else "")
+        part, sep, query = resource.partition("?")
+        path = "/api/client/" + (part.strip("/") + "/" if part else "") + sep + query
         r = getattr(visitor, method)(path, data, **{**headers, **extra})
         self.assertEqual(r.status_code, code, getattr(r, "data", r.status_code))
         if getattr(r, "streaming", False):
@@ -102,3 +108,7 @@ class PortalCase(TradeCase):
     @property
     def grant_model(self):
         return ClientAccess.objects.get(pk=self.access["id"])
+
+
+class PortalCase(ClientTools, TradeCase):
+    pass

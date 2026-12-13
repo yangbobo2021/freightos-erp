@@ -49,6 +49,7 @@ test("invite a named customer for a selected shipment, verify identity and revok
     await save(p, "确认身份并开通")
     await expect(row).toContainText("已开通")
     if (await button(guest, "刷新授权").isVisible()) await button(guest, "刷新授权").click()
+    await link(guest, "我的授权").click()
     await expect(guest.locator(".portal-ok")).toContainText("身份已核实")
     await expect(guest.locator(".portal-sheet")).toContainText("单证交接")
     await expect(guest.locator(".portal-sheet")).not.toContainText("账单核对")
