@@ -1,0 +1,161 @@
+// SPDX-FileCopyrightText: 2026 yangbobo2021
+import { useApp, useLang } from "../api"
+import { stages, states, type T } from "../labels"
+import { modes, directions, categories } from "../movement"
+
+export type Measure = {
+  key: string
+  title: string
+  mode: string
+  note: string
+  places: number
+  unit: string
+}
+export type Report = {
+  key: string
+  title: string
+  note: string
+  group: string
+  metric: string
+  future: boolean
+  commercial: boolean
+  measures: Measure[]
+  dimensions: Record<string, string>
+  dates: Record<string, string>
+}
+export type Datum = { value: string | null; n: number; sum?: string; denominator?: string }
+export type Total = { count: number; measures: Record<string, Datum> }
+export type Pair = { current: Datum; previous: Datum; count: number; previous_count: number }
+export type Period = Pair & { start: string; end: string; previous_start: string; previous_end: string }
+export type Dim = { key: string; label: string }
+export type Group = Pair & Dim
+export type Item = {
+  day: string
+  number: string
+  href: string
+  reference: string
+  details: [string, string, string][]
+  values: Record<string, string | null>
+  dimensions: Record<string, Dim>
+}
+export type Attr = Record<string, string>
+export type Result = {
+  version: string
+  office: string
+  zone: string
+  today: string
+  scope: Attr
+  selection: Attr
+  previous_from: string
+  previous_through: string
+  report: Report
+  current: Total
+  previous: Total
+  selected: Total
+  facets: Record<string, { count: number; choices: (Dim & { count: number })[] }>
+  trend: Period[]
+  groups: Group[]
+  group_count: number
+  selected_label: string | null
+  results: Item[]
+  digest: string
+}
+export type Change = (values: Attr, reset?: boolean) => void
+
+export function text(t: T, value?: string) {
+  if (!value) return ""
+  const split = value.indexOf("|")
+  return split < 0 ? value : t(value.slice(0, split), value.slice(split + 1))
+}
+export function useTitles() {
+  const { t, lang } = useLang(),
+    { geography } = useApp()
+  return (field: string, label: string) => {
+    if (!label) return t("未登记", "Unspecified")
+    if (field === "from_country" || field === "to_country") {
+      const name = geography?.countries[label]?.[lang]
+      return name ? label + " · " + name : label
+    }
+    const vocab =
+      field === "mode"
+        ? modes
+        : field === "category"
+          ? categories
+          : field === "direction"
+            ? directions
+            : field === "stage"
+              ? stages
+              : null
+    if (vocab && Object.hasOwn(vocab, label)) return t(...vocab[label])
+    if (["priority", "state"].includes(field) && Object.hasOwn(states, label)) return t(...states[label])
+    if (field === "priority" && label === "normal") return t("普通", "Normal")
+    if (
+      ["state", "kind", "service", "relation", "reply", "channel", "reply_channel", "leg"].includes(
+        field,
+      )
+    )
+      return text(t, label)
+    return label
+  }
+}
+
+export const measure = (r: Result) => r.report.measures.find((m) => m.key === r.scope.metric)!
+export function number(value: string | null | undefined) {
+  if (value == null) return "—"
+  const [units, frac] = value.split(".")
+  return units.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (frac ? "." + frac : "")
+}
+export function format(m: Measure, v: string | null | undefined, t: T, units = true) {
+  const u = text(t, m.unit)
+  return number(v) + (v != null && units && u ? (u === "%" ? "" : " ") + u : "")
+}
+
+function decimal(n: string, places: number) {
+  const [a, f = ""] = n.replace(/^-/, "").split(".")
+  return BigInt(a + f.padEnd(places, "0")) * (n.startsWith("-") ? -1n : 1n)
+}
+export function difference(m: Measure, value: string | null, before: string | null, t: T) {
+  if (value === null || before === null) return "—"
+  const p = Math.max(m.places, (value.split(".")[1] || "").length, (before.split(".")[1] || "").length)
+  const n = decimal(value, p) - decimal(before, p)
+  const d = (n >= 0n ? n : -n).toString().padStart(p + 1, "0")
+  const raw = p ? d.slice(0, -p) + "." + d.slice(-p) : d
+  return (n > 0n ? "+" : n < 0n ? "−" : "") + number(raw) + (m.unit === "%" ? t(" 个百分点", " pp") : "")
+}
+export function base(r: Datum, t: T, m: Measure) {
+  if (!r.n) return t("无有效样本", "No observations")
+  if (m.mode === "rate") return t("符合 ", "Matched ") + number(r.sum) + " / " + number(r.denominator)
+  if (m.mode === "mean" && r.sum !== undefined) {
+    if (m.unit === "%") return t("样本 ", "Observed ") + r.n
+    const v = new Intl.NumberFormat("en-US", { maximumFractionDigits: m.places }).format(Number(r.sum))
+    return t("共 ", "Total ") + v + " " + text(t, m.unit) + " · " + t("样本 ", "n = ") + r.n
+  }
+  if (m.mode === "ratio") return number(r.sum) + " / " + number(r.denominator)
+  return t("样本 ", "Observed ") + r.n
+}
+export function interval(start: string, end: string) {
+  return start === end ? start : start + " – " + end
+}
+export const titles = (t: T) => ({
+  day: t("日", "Day"),
+  week: t("周", "Week"),
+  month: t("月", "Month"),
+})
+export const picks = (t: T): Attr => ({
+  all: t("全部记录", "All records"),
+  present: t("有值样本", "Observed"),
+  absent: t("缺失或不适用", "Missing or N/A"),
+  positive: t("大于零", "Above zero"),
+  zero: t("等于零", "Zero"),
+  negative: t("小于零", "Below zero"),
+})
+export function selectedCaption(data: Result, title: (k: string, v: string) => string, t: T) {
+  const point = data.trend.find((i) => i.start === data.selection.slice)
+  return [
+    data.selection.segment ? title(data.scope.group, data.selected_label || "") : "",
+    point ? interval(point.start, point.end) : "",
+    data.selection.include !== "all" ? picks(t)[data.selection.include] : "",
+  ]
+    .filter(Boolean)
+    .join(" · ")
+}

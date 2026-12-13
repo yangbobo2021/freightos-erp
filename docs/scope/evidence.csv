@@ -474,12 +474,14 @@ F144,ops/tests/test_activity.py::SeaActivity.test_report_initial_acceptance_auto
 F145,ops/tests/test_activity.py::SeaActivity.test_report_initial_acceptance_automation_and_future_reference_is_not_self
 F145,ops/tests/test_activity.py::SeaActivity.test_written_reconciliation_does_not_count_as_instant_reply
 F146,ops/tests/test_metrics.py::TrafficReports.test_service_initial_and_revised_schedule_missing_receipt_and_open_dwell
+F146,web/tests/metrics.spec.ts::switch the operational date basis and retain an empty report without inventing on-time records
 F147,ops/tests/test_ports.py::PortTests.test_actual_sequence_service_negotiation_and_interruption
 F147,ops/tests/test_ports.py::PortTests.test_forecast_separates_estimate_operator_override_and_actual
 F149,ops/tests/test_activity.py::AirActivity.test_prior_confirmation_has_no_response_interval_and_replaced_segment_excluded
 F149,ops/tests/test_activity.py::AirActivity.test_split_house_shared_flight_counted_once
 F150,ops/tests/test_metrics.py::TrafficReports.test_one_shared_box_distinct_globally_and_within_either_customer
 F150,ops/tests/test_metrics.py::TrafficReports.test_separate_units_weights_countries_missing_and_cancelled_jobs
+F150,web/tests/metrics.spec.ts::filter trade flow and trace a data point to its two contributing freight records
 F153,ops/tests/test_allotments.py::ContractTests.test_shared_balance_guarantees_partial_release_and_consumption
 F153,web/tests/ocean.spec.ts::combine two shipments for co-loading and record a carrier reply before booking
 F153,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment
@@ -597,6 +599,7 @@ G011,ops/tests/test_settlement.py::Settlement.test_reduce_preserves_original_and
 G012,ops/tests/test_metrics.py::TrafficReports.test_local_date_comparison_and_drill_apply_the_same_filters_and_no_money
 G012,ops/tests/test_metrics.py::TrafficReports.test_one_shared_box_distinct_globally_and_within_either_customer
 G012,ops/tests/test_metrics.py::TrafficReports.test_separate_units_weights_countries_missing_and_cancelled_jobs
+G012,web/tests/metrics.spec.ts::filter trade flow and trace a data point to its two contributing freight records
 G013,ops/tests/test_activity.py::AirActivity.test_accepted_rejected_and_pending_request_times
 G013,ops/tests/test_activity.py::AirActivity.test_prior_confirmation_has_no_response_interval_and_replaced_segment_excluded
 G013,ops/tests/test_activity.py::SeaActivity.test_operational_work_omits_disabled_extensions_and_tracks_resolution
@@ -608,6 +611,8 @@ G014,ops/tests/test_metrics.py::TrafficReports.test_invalid_scopes_and_paginated
 G014,ops/tests/test_metrics.py::TrafficReports.test_local_date_comparison_and_drill_apply_the_same_filters_and_no_money
 G014,ops/tests/test_metrics.py::TrafficReports.test_one_shared_box_distinct_globally_and_within_either_customer
 G014,"web/tests/cashflow.spec.ts::reconcile a daily cash bar with underlying invoices, overdue obligations and export"
+G014,web/tests/metrics.spec.ts::filter trade flow and trace a data point to its two contributing freight records
+G014,web/tests/metrics.spec.ts::switch the operational date basis and retain an empty report without inventing on-time records
 G018,ops/tests/test_cashflow.py::Outlook.test_partial_promise_allocated_by_oldest_and_no_past_day_in_forecast
 G018,ops/tests/test_collection.py::Collections.test_drafts_and_queue_exclude_unbilled_paid_ap_disputed_and_current
 G018,ops/tests/test_collection.py::Collections.test_offset_is_not_new_cash_and_requires_review

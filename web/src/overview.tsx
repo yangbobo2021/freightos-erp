@@ -524,7 +524,8 @@ export function Analytics() {
   return (
     <>
       <Heading
-        title={t("经营分析", "Analytics")}
+        title={t("区间简报", "Period summary")}
+        back="/analytics"
         subtitle={t(
           "按当前机构的本地日期统计建单、出运与新增费用。",
           "Bookings, departures and charges by office date.",

@@ -64,6 +64,7 @@ const Settings = lazy(() => import("./settings").then((m) => ({ default: m.Setti
 const Remittances = lazy(() => import("./ledger").then((m) => ({ default: m.Remittances })))
 const RemittanceView = lazy(() => import("./ledger").then((m) => ({ default: m.RemittanceView })))
 const Aging = lazy(() => import("./ledger").then((m) => ({ default: m.Aging })))
+const Performance = lazy(() => import("./metrics"))
 const CashFlow = lazy(() => import("./cashflow"))
 const Collections = lazy(() => import("./collections"))
 const Credit = lazy(() => import("./credit"))
@@ -81,6 +82,7 @@ function navigation(
   audit: boolean,
   billing: boolean,
   planning: boolean,
+  reporting: boolean,
 ): [string, Navigation[]][] {
   const entry = (kind: Kind, icon: LucideIcon, count?: number): Navigation => [
     "/" + kind,
@@ -108,6 +110,9 @@ function navigation(
         entry("containers", Container),
         entry("documents", FileCheck2),
         ["/map", Map, t("航线地图", "Route map")],
+        ...(!billing && reporting
+          ? [["/performance", ChartNoAxesCombined, t("运营分析", "Operations analytics")] as Navigation]
+          : []),
       ],
     ],
     [
@@ -217,12 +222,15 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
   const { pathname } = useLocation()
   const user = session.user!
   const billing = commercial.includes(workspace.role)
+  const reporting =
+    staff.includes(workspace.role) || workspace.role === "viewer" || workspace.role === "auditor"
   const groups = navigation(
     t,
     info.data,
     auditors.includes(workspace.role),
     billing,
     staff.includes(workspace.role),
+    reporting,
   )
   const accessible = (Object.keys(labels) as Kind[]).filter(
     (kind) =>
@@ -556,6 +564,20 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                 />
                 <Route path="/decisions" element={<Decisions />} />
                 <Route path="/map" element={<NetworkPage />} />
+                {reporting && (
+                  <Route
+                    path="/performance"
+                    element={
+                      billing ? (
+                        <Navigate to={"/analytics" + window.location.search} replace />
+                      ) : (
+                        <Suspense fallback={<Load />}>
+                          <Performance />
+                        </Suspense>
+                      )
+                    }
+                  />
+                )}
                 {billing && (
                   <>
                     {(finance.includes(workspace.role) || workspace.role === "auditor") && (
@@ -614,7 +636,15 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                         }
                       />
                     )}
-                    <Route path="/analytics" element={<Analytics />} />
+                    <Route
+                      path="/analytics"
+                      element={
+                        <Suspense fallback={<Load />}>
+                          <Performance />
+                        </Suspense>
+                      }
+                    />
+                    <Route path="/analytics/summary" element={<Analytics />} />
                     <Route
                       path="/accruals"
                       element={
@@ -678,16 +708,18 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </main>
-            {pathname !== "/" && !pathname.startsWith("/studio") && section !== "charges" && (
-              <button
-                className="floating-ai"
-                type="button"
-                aria-label={t("打开助手", "Assistant")}
-                onClick={() => ask()}
-              >
-                <Sparkles size={19} />
-              </button>
-            )}
+            {pathname !== "/" &&
+              !pathname.startsWith("/studio") &&
+              !["charges", "analytics", "performance"].includes(section) && (
+                <button
+                  className="floating-ai"
+                  type="button"
+                  aria-label={t("打开助手", "Assistant")}
+                  onClick={() => ask()}
+                >
+                  <Sparkles size={19} />
+                </button>
+              )}
           </div>
           {search && <Finder close={() => setSearch(false)} />}
           {editor && (
