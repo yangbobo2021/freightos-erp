@@ -265,6 +265,8 @@ def issue(board, r, d):
 
 
 def notify(r):
+    for x in r.advices.filter(withdrawn=None):
+        revise(x)
     for x in r.postings.select_related("charge"):
         revise(x.charge)
 
@@ -305,6 +307,7 @@ def confirm(board, r, d):
 
 
 def dispute(board, r, d):
+    ensure(not r.disputes.filter(reference=d["reference"]).exists(), "该异议编号已登记。")
     board.add(RoadDispute, "HDS", bill=r, author=board.req.member, state="open", **d)
     revise(r, state="disputed")
     notify(r)
@@ -320,6 +323,7 @@ def cancel(board, r, d):
         charge_sources.withdraw(board, r, x.charge, d["evidence"])
     release(r)
     revise(r, state="void", reason=d["evidence"], recheck=False)
+    notify(r)
     for key in ("haul-review", "haul-proof"):
         resolve_action(board.req, path(r), key, d["evidence"])
 

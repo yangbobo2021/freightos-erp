@@ -22,8 +22,8 @@ from ..boards.base import (
 from ..boards.forms import area, choice, code, day, lines, proof, text
 from ..boards.freight import money
 from ..money import formatted
+from . import advice, cartage, common, hauling, plans, quotation, tariff_board
 from . import billing as a
-from . import cartage, common, hauling, plans, quotation, tariff_board
 from .models import RoadBill
 
 READ = tariff_board.READ
@@ -70,30 +70,6 @@ def extra_table(d):
             for x in d["extras"]
         ],
     )
-
-
-def statement(r):
-    d = r.facts
-    summary = group(
-        "对账信息|Statement",
-        [
-            ("单号|Number", r.number),
-            ("账单|Invoice", r.invoice),
-            ("运次|Trip", d["run"]),
-            ("服务日|Service date", d["date"]),
-            ("委托|Order", d["order"]),
-            ("司机|Driver", d["driver"]),
-            ("往来方|Account", d["party"]),
-            ("合计|Total", r.currency + " " + d["amount"]),
-            ("到期|Due", r.due),
-        ],
-    )
-    items = table(
-        "另计杂费|Accessorials",
-        ["类别|Type", "凭据号|Voucher", "金额|Amount"],
-        [[label(a.EXTRAS[x["kind"]]), x["reference"], x["amount"]] for x in d["extras"]],
-    )
-    return [summary, quotation.results(d)[1], items]
 
 
 def history(d):
@@ -253,6 +229,7 @@ class Settlements(common.RoadBoard):
             ),
             rated[0],
             history(d),
+            *(advice.releases(r) or ()),
             extras,
             *rated[1:],
             group(
@@ -322,7 +299,7 @@ class Settlements(common.RoadBoard):
                 dict(
                     title=["公路运输对账单", "Haulage statement"],
                     code=r.invoice,
-                    sections=statement(r),
+                    sections=advice.statement(r),
                     footer=["以正式账单为准", "Reconcile against the issued invoice"],
                 )
             ]
@@ -402,6 +379,32 @@ class Settlements(common.RoadBoard):
     )
     def issue(self, r, d):
         a.issue(self, r, d)
+
+    @command(
+        "publish",
+        "发布给签约司机|Share with contractor",
+        [
+            text("username", "核对当班账号|Confirm assigned username", 150),
+            proof("发布授权|Release authorisation"),
+        ],
+        when=lambda r: (
+            r.tariff.side == "driver"
+            and advice.issuable(r)
+            and not r.advices.filter(withdrawn=None).exists()
+        ),
+        help="在本人账号展示已核准的费用项目和核销进度。请先核对司机与收款方。|Share issued items and payment progress in the driver's account. Verify driver and payee first.",
+    )
+    def publish(self, r, d):
+        advice.publish(self, r, d)
+
+    @command(
+        "recall",
+        "收回司机访问|Revoke statement access",
+        [proof()],
+        when=lambda r: r.tariff.side == "driver" and r.advices.filter(withdrawn=None).exists(),
+    )
+    def recall(self, r, d):
+        advice.withdraw(self, r, d)
 
     @command(
         "cancel",

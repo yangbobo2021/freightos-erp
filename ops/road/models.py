@@ -788,3 +788,25 @@ class RoadBillCheck(Record):
     reviewer = m.ForeignKey(Membership, on_delete=P, related_name="+")
     proofs = m.JSONField()
     evidence = m.CharField(max_length=300)
+
+
+class RoadPayAdvice(Numbered):
+    bill = m.ForeignKey(RoadBill, on_delete=P, related_name="advices")
+    payee = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    publisher = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    evidence = m.CharField(max_length=300)
+    acknowledged = m.DateTimeField(null=True)
+    receipt = m.CharField(max_length=300, blank=True)
+    withdrawn = m.DateTimeField(null=True)
+    withdrawn_by = m.ForeignKey(Membership, on_delete=P, related_name="+", null=True)
+    reason = m.CharField(max_length=300, blank=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["bill"],
+                condition=m.Q(withdrawn__isnull=True),
+                name="one_current_road_advice",
+            ),
+        ]

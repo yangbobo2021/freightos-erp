@@ -112,7 +112,7 @@ def fingerprint(request):
 
 
 STATION_BOARDS = {
-    Role.DRIVER: ("driver-duties", "road-runs"),
+    Role.DRIVER: ("driver-duties", "road-runs", "driver-statements"),
     Role.COUNTER: ("stock-counts",),
     Role.HANDLER: ("handling-jobs",),
 }

@@ -70,7 +70,8 @@ class DutyTests(ShiftCase):
         self.party(user)
         directory = self.call("get", "work")
         self.assertCountEqual(
-            [x["slug"] for m in directory for x in m["boards"]], ["driver-duties", "road-runs"]
+            [x["slug"] for m in directory for x in m["boards"]],
+            ["driver-duties", "road-runs", "driver-statements"],
         )
         for url in (
             "work/drivers",

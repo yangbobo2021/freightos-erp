@@ -265,3 +265,111 @@ class RoadSettlementTests(HaulCase):
         self.review(r)
         self.issue(r, "INV-1", 400)
         self.issue(r, "INV-6")
+
+    def posted_for_driver(self):
+        vendor = self.create("customers", dict(name="A driver payee"))
+        self.tariff(
+            side="driver",
+            party=vendor["id"],
+            fleet=self.fleet["id"],
+            driver=self.driver["id"],
+            terms=[rule("base", "122.51")],
+        )
+        self.tariff("CONFIDENTIAL", terms=[rule("base", "2030.15")])
+        user = self.bind()
+        self.mount()
+        self.party(user)
+        self.accept(self.duty)
+        self.party()
+        self.do("offer", -186)
+        self.party(user)
+        self.start_run()
+        self.delivered()
+        self.finish(self.duty, km=32024)
+        self.party()
+        customer = self.issued()
+        pay = self.issued(selection="driver")
+        return user, pay, customer
+
+    def test_authorized_driver_statement_excludes_other_services_and_rebinding(self):
+        user, bill, other = self.posted_for_driver()
+        stranger = self.member(Role.DRIVER, "later_driver")
+        data = dict(username=user.username, evidence="Internal contract permission")
+        self.act(other, "publish", data, 400)
+        self.act(bill, "publish", dict(data, username=stranger.username), 400)
+        self.act(bill, "publish", data)
+        self.act(bill, "publish", data, 400)
+        self.party(user)
+        listing = self.call("get", "work/driver-statements")
+        self.assertEqual(listing["count"], 1)
+        pk = listing["rows"][0]["id"]
+        item = dict(link=f"/work/driver-statements/{pk}")
+        self.assertEqual(self.extra(item)["balance"], "122.51")
+        doc = str(self.view(item))
+        for hidden in [
+            "2030.15",
+            "CONFIDENTIAL",
+            self.proof["evidence"],
+            data["evidence"],
+            other["number"],
+            "Greenhouse Books",
+        ]:
+            self.assertNotIn(hidden, doc)
+        self.act(item, "acknowledge", dict(evidence="Seen"))
+        self.act(item, "acknowledge", dict(evidence="Repeated"), 400)
+        self.assertTrue(self.extra(item)["confirmed"])
+        self.assertEqual(self.extra(item)["balance"], "122.51")
+        self.party(stranger)
+        self.call("get", item["link"][1:], status=404)
+        self.party()
+        self.call("get", item["link"][1:], status=403)
+        self.act(bill, "recall", self.proof)
+        self.party(user)
+        self.call("get", item["link"][1:], status=404)
+        self.party()
+        self.act(bill, "publish", data)
+        self.act(self.driver, "bind", self.proof)
+        self.bind(stranger)
+        for actor in [user, stranger]:
+            self.party(actor)
+            self.assertEqual(self.call("get", "work/driver-statements")["count"], 0)
+        self.party()
+        self.act(bill, "recall", self.proof)
+        self.act(bill, "publish", dict(data, username=stranger.username), 400)
+
+    def test_driver_dispute_controls_payments_and_shows_reversal_without_internal_notes(self):
+        user, bill, _ = self.posted_for_driver()
+        self.act(bill, "publish", dict(username=user.username, **self.proof))
+        url = "charges/" + str(self.extra(bill)["charges"][0])
+        self.pay(url, "10")
+        self.party(user)
+        item = dict(
+            link="/work/driver-statements/"
+            + str(self.call("get", "work/driver-statements")["rows"][0]["id"])
+        )
+        self.assertEqual(self.extra(item)["balance"], "112.51")
+        self.act(item, "object", dict(reference="X44", evidence="Duration missing"))
+        self.assertEqual(self.extra(item)["state"], "disputed")
+        self.party()
+        self.assertIn("Duration missing", str(self.view(bill)))
+        self.pay(url, 1, 400, "B2")
+        self.resolve(bill)
+        self.party(user)
+        self.assertIn("维持原单", str(self.view(item)))
+        self.assertNotIn(self.proof["evidence"], str(self.view(item)))
+        self.act(item, "object", dict(reference="X44", evidence="Reused"), 400)
+        self.act(item, "object", dict(reference="X45", evidence="Unresolved"))
+        self.party()
+        c = self.call("get", url)
+        self.call(
+            "post",
+            url + "/reverse",
+            dict(payment=c["payments"][0]["id"], reason="Correction"),
+            200,
+            c["version"],
+        )
+        self.resolve(bill, "cancel")
+        self.party(user)
+        self.assertEqual(self.extra(item)["balance"], "0.00")
+        self.assertFalse(self.view(item)["commands"])
+        self.assertFalse(self.view(item)["content"]["prints"])
