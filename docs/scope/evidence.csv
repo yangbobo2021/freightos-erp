@@ -39,6 +39,16 @@ B002,ops/tests/test_riverfleet.py::RiverFleet.test_unavailable_or_inconsistent_v
 B003,ops/tests/test_riverfleet.py::RiverFleet.test_hold_recheck_and_retire_in_dependency_order
 B003,ops/tests/test_riverfleet.py::RiverFleet.test_per_vessel_limits_and_combination_term
 B003,ops/tests/test_riverfleet.py::RiverFleet.test_unavailable_or_inconsistent_vessel_cannot_gain_capacity
+B004,ops/tests/test_rivercalls.py::QuayWindows.test_quay_shift_edges_and_conflicts
+B004,ops/tests/test_rivercalls.py::RiverRotations.test_hold_followup_and_revalidation
+B005,ops/tests/test_rivercalls.py::QuayWindows.test_directed_reorder_or_report_infeasibility
+B005,ops/tests/test_rivercalls.py::QuayWindows.test_wait_reduction_and_setup_buffer
+B005,ops/tests/test_rivercalls.py::RiverRotations.test_confirm_each_call_matching_times_then_recall
+B005,ops/tests/test_rivercalls.py::RiverRotations.test_decline_holds_other_requests_until_final_receipt_then_new_revision
+B005,ops/tests/test_rivercalls.py::RiverRotations.test_hold_followup_and_revalidation
+B005,ops/tests/test_rivercalls.py::RiverRotations.test_shared_barge_blocks_different_contract_and_berth
+B005,ops/tests/test_rivercalls.py::RiverRotations.test_ticket_is_scoped_and_recalculated
+B005,web/tests/rivercalls.spec.ts::optimise a rotation and retain the other berth until recall is acknowledged
 E002,ops/tests/test_outbound.py::Releases.test_warehouse_choices_and_sales_channel_availability
 E006,ops/tests/test_outward.py::Shipping.test_sales_order_from_warehouse_through_signature
 E006,ops/tests/test_returns.py::ReturnTests.test_replacement_uses_only_accepted_goods_and_releases_on_void

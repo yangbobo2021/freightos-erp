@@ -2,7 +2,7 @@
 from django.db import models as m
 
 from ..controls.models import Reviewed
-from ..models import Customer, Record
+from ..models import Customer, Membership, Numbered, Record
 from ..supply.models import units
 
 P = m.PROTECT
@@ -108,3 +108,92 @@ class RiverMember(Record):
             m.UniqueConstraint(fields=["formation", "position"], name="river_member_order"),
             m.UniqueConstraint(fields=["formation", "vessel"], name="river_member_one"),
         ]
+
+
+class RiverWindow(Reviewed):
+    terminal = m.ForeignKey(RiverTerminal, on_delete=P, related_name="windows")
+    berth = m.CharField(max_length=70)
+    start = m.DateTimeField()
+    end = m.DateTimeField()
+    setup = m.PositiveIntegerField()
+    moves_hour = m.PositiveIntegerField()
+    kg_hour = m.PositiveIntegerField()
+    held = m.BooleanField(default=False)
+    reference = m.CharField(max_length=100)
+
+    class Meta(Reviewed.Meta):
+        indexes = [m.Index(fields=["terminal", "berth", "start", "end"])]
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.CheckConstraint(condition=m.Q(end__gt=m.F("start")), name="river_window_order"),
+        ]
+
+
+class RiverVoyage(Numbered):
+    formation = m.ForeignKey(RiverSet, on_delete=P, related_name="voyages")
+    author = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    voyage = m.CharField(max_length=70)
+    revision = m.PositiveIntegerField(default=1)
+    state = m.CharField(max_length=16, default="planned")
+    start = m.DateTimeField()
+    end = m.DateTimeField()
+    latest = m.DateTimeField()
+    requested = m.DateTimeField(null=True)
+    reference = m.CharField(max_length=100, blank=True)
+    evidence = m.CharField(max_length=300)
+    plan = m.JSONField()
+
+    class Meta(Numbered.Meta):
+        indexes = [m.Index(fields=["workspace", "start", "end"])]
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["workspace", "formation", "voyage"],
+                condition=~m.Q(state="void"),
+                name="river_voyage_no",
+            ),
+            m.CheckConstraint(condition=m.Q(end__gt=m.F("start")), name="river_voyage_order"),
+        ]
+
+
+class RiverCall(Record):
+    run = m.ForeignKey(RiverVoyage, on_delete=P, related_name="calls")
+    revision = m.PositiveIntegerField()
+    seq = m.PositiveIntegerField()
+    window = m.ForeignKey(RiverWindow, on_delete=P, related_name="calls")
+    terminal = m.ForeignKey(RiverTerminal, on_delete=P, related_name="calls")
+    start = m.DateTimeField()
+    end = m.DateTimeField()
+    sail = m.PositiveIntegerField()
+    idle = m.PositiveIntegerField()
+    moves = m.PositiveIntegerField()
+    loose = units()
+    state = m.CharField(max_length=16, default="planned")
+    held = m.BooleanField(default=True)
+    visit = m.CharField(max_length=100, blank=True)
+    arrived = m.DateTimeField(null=True)
+    departed = m.DateTimeField(null=True)
+
+    class Meta:
+        indexes = [m.Index(fields=["window", "held", "start", "end"])]
+        constraints = [
+            m.UniqueConstraint(fields=["run", "revision", "seq"], name="river_visit_ordinal"),
+            m.UniqueConstraint(
+                fields=["terminal", "visit"],
+                condition=~m.Q(visit="") & m.Q(held=True),
+                name="river_visit_id",
+            ),
+            m.CheckConstraint(condition=m.Q(end__gt=m.F("start")), name="river_call_order"),
+        ]
+
+
+class RiverRotationLog(Record):
+    run = m.ForeignKey(RiverVoyage, on_delete=P, related_name="logs")
+    revision = m.PositiveIntegerField()
+    call = m.ForeignKey(RiverCall, on_delete=P, null=True, related_name="logs")
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    kind = m.CharField(max_length=20)
+    at = m.DateTimeField()
+    reference = m.CharField(max_length=100, blank=True)
+    evidence = m.CharField(max_length=300)
+    details = m.JSONField(default=dict)

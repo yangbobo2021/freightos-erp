@@ -40,6 +40,7 @@ from ..railnet import boards as rail_exchange  # noqa: F401
 from ..railnet import ecn_board as ecn_exchange  # noqa: F401
 from ..railnet import instruction_board as rail_carload  # noqa: F401
 from ..river import cards as river_equipment  # noqa: F401
+from ..river import schedules as river_schedules  # noqa: F401
 from ..road import (  # noqa: F401
     batches,
     bill_board,

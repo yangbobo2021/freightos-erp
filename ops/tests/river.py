@@ -124,3 +124,78 @@ class RiverCase(BoardCase):
                 ),
             )
         )
+
+    def dock(self, site, lo=-96, hi=96, berth="Q1", **kw):
+        return dict(
+            dict(
+                terminal=site["id"],
+                berth=berth,
+                start=self.at(lo),
+                end=self.at(hi),
+                setup=10,
+                moves_hour=12,
+                kg_hour=100000,
+                reference="LEASE",
+                **PROOF,
+            ),
+            **kw,
+        )
+
+    def window(self, *args, **kw):
+        return self.review(self.add("river-windows", self.dock(*args, **kw)))
+
+    def canal(self):
+        self.route()
+        self.wa, self.wb, self.wc = [self.window(t) for t in (self.a, self.b, self.c)]
+
+    def intent(self, sites=None, voyage="VOY-1", h=-60, **kw):
+        sites = sites or [self.a, self.b, self.c]
+        return dict(
+            dict(
+                voyage=voyage,
+                formation=self.set["id"],
+                earliest=self.at(h),
+                latest=self.at(h + 24),
+                stops=[
+                    dict(terminal=t["id"], sail=120 if i else 0, moves=10)
+                    for i, t in enumerate(sites)
+                ],
+            ),
+            **kw,
+        )
+
+    def propose(self, *args, **kw):
+        return self.add("river-voyages", self.intent(*args, **kw), 200, "plan")["preview"]
+
+    def reserve(self, *args, **kw):
+        p = self.propose(*args, **kw)
+        self.assertTrue(p["options"], p)
+        return self.add("river-voyages", dict(p["options"][0]["values"], **PROOF))
+
+    def answer(self, r, i, when=-68, **kw):
+        x = self.extra(r)["calls"][i - 1]
+        self.act(
+            r,
+            "reply",
+            dict(
+                self.receipt(
+                    when,
+                    f"REPLY-{i}",
+                    seq=i,
+                    visit=f"{r['id']}-V{i}",
+                    response="accept",
+                    start=x["start"],
+                    end=x["end"],
+                ),
+                **kw,
+            ),
+        )
+
+    def booked(self, *args, **kw):
+        h = kw.get("h", -60)
+        r = self.reserve(*args, **kw)
+        self.act(r, "request", self.receipt(h - 10))
+        for x in self.extra(r)["calls"]:
+            self.answer(r, x["seq"], when=h - 8)
+        self.assertEqual(self.extra(r)["state"], "booked")
+        return r
