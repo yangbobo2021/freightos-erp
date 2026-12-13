@@ -16,6 +16,7 @@ from ..boards.forms import Lookup, choice, code, count, flag, instant, lines, pr
 from ..boards.freight import CATEGORIES, PARTIES, qty
 from ..boards.freight import amount_text as num
 from ..planning import SNAPSHOT
+from ..railnet.boards import contacts
 from . import common as c
 from . import marshalling as m
 from . import timetable as t
@@ -307,6 +308,7 @@ class Trains(IncidentActions):
             receipt_table(r.events.all()) if r.last_at else None,
             controls(RailAuthority.objects.filter(call__train=r)) if r.current else None,
             references(train=r),
+            contacts(r) if self.req.member.role in (*c.OFFICE, c.Role.AUDITOR) else None,
             changes(r),
             scope(r),
             c.decisions(r),

@@ -87,3 +87,21 @@
 * 比较已核准、同承运方的替代班列。当前流程限原车继续、从交接站始发、沿相同站序到原卸货及交还站。核对截单、区间余量、车辆使用权和后续衔接。比较最早 60 趟候选，最多展示 5 项，也能单选。优先减少在途历史晚点第 80 百分位对应的预计缺口，样本不足时只看计划余量。外部更换承运人、改变合同路线、拆分同一委托下的部分车皮需另案核对。
 * 由未登记异常的主管重新核对、取得承运改配和运单变更凭据再确认。原承运区间留在运单依据里，改配单独记录。接续车辆重新办理编入，途中分离不再次计为装车，涉及未完成的出境和转换要在替代车次核实。新班若又有异常，沿委托和车次可查每次处置。
 * 整列在始发站实际退回，可登记卸回委托数量、退编车数和依据，保留回执再恢复开放。撤销原运单、释放配载、办理停开分别核对。已发车服务不可使用这项操作。
+
+## 欧洲铁路报文约定
+
+来源为 [ERA Telematics Applications TSI](https://www.era.europa.eu/domains/technical-specifications-interoperability-tsis/telematics-applications-tsi) 所指的[官方技术库固定修订](https://gitlab.com/era-europa-eu/public/era-telematics-tsi/tsi_telematics/-/tree/2daa71cfb37b87ee16b5e85352a365fde9a3dc91/TD_105_xsd)。[欧盟 2026/253](https://eur-lex.europa.eu/eli/reg_impl/2026/253/oj) 及双方实际交换协议决定适用性。安装时检验四份文件的 SHA-256，再从本地编译。此修订中的 [TD105](https://gitlab.com/era-europa-eu/public/era-telematics-tsi/tsi_telematics/-/blob/2daa71cfb37b87ee16b5e85352a365fde9a3dc91/pdf/ERA_TD_105.pdf) 为 4.0，主 XSD 的版本为 4.0.0，命名空间使用 4.0。消息头沿用双方约定的 4.0 或 4.0.0，技术库版本属于独立字段。
+
+```sh
+.venv/bin/python manage.py rail_schemas --install
+.venv/bin/python manage.py rail_schemas
+```
+
+离线安装可使用 `rail_schemas --source /path/to/TD_105_xsd`。生产环境为每个应用实例提供核准目录，业务请求不联网下载规范。未安装时拒绝启动此通道。
+
+1. 在「欧洲铁路报文约定」按已核准班列登记两方机构、协议、接口实例、运行号和逐站主位置码，主管独立复核。按 [ERA 机构与地点代码说明](https://www.era.europa.eu/can-we-help-you/faq/tel-tsi-codes-and-reference-data) 查对正式登记，渠道身份及发送权限需有实际依据。本地的代码格式核对不能替代登记。
+2. 收件支持 4004 运行预计、4005 运行实绩、4006 运行中断、5020 车皮事件、2007 收件通知、9000 差错和接口技术确认。此约定接收带时区的 XML。车皮报告须含直接报送企业、EVN、运行号和位置码。差错须关联原消息。收件时保留原文与摘要，检查发送机构、时间、约定版本及重复。
+3. 主管核对后，另一位有权限的人员可以采用原始到发报告。登记人不能自行核准或采用。预计、途经和中断均不自动写入到发。相同到发点出现更正、撤回或时间不一致时，先查清原始记录，再回到班列按现场凭证办理。已经入账的实绩保留原记录。
+4. 经授权可从实际到发准备 4005 或每份至多 500 辆的 5020，在适用时准备 2007。核准后在实际外部通道交出，回填时间与凭证。[TD104 共同接口第 29–30 页](https://gitlab.com/era-europa-eu/public/era-telematics-tsi/tsi_telematics/-/blob/2daa71cfb37b87ee16b5e85352a365fde9a3dc91/pdf/ERA_TD_104.pdf) 解释了技术回复。本约定核验 Appendix E 格式的 Web Service 回复，要求按原报头引用两端代码、消息类型、版本、编号和时间。ACK、收件通知及处理警告仍需追踪业务结果，NACK 和处理失败另作退回。按真实业务答复核对结果。
+
+当前实现校验与交接文件，未运行欧洲伙伴的共同接口，也没有通过 ERA 或伙伴的互操作性认证。

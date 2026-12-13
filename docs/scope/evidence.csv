@@ -618,6 +618,16 @@ R016,ops/tests/test_railreceipts.py::RailReceiving.test_refusal_return_does_not_
 R016,ops/tests/test_railreceipts.py::RailReceiving.test_short_quantity_and_damaged_release_under_independent_settlement
 R016,ops/tests/test_railreceipts.py::RailReceiving.test_surplus_quarantines_extra_pieces_outside_customer_release
 R016,"web/tests/railops.spec.ts::marshal and unload a rail consignment, preserving wagon custody through arrival"
+R018,ops/tests/test_railtel.py::Catalogue.test_real_era_catalogue_checks_children_and_namespace
+R018,ops/tests/test_railtel.py::Telematics.test_channel_scope_and_frozen_schedule
+R018,ops/tests/test_railtel.py::Telematics.test_forecast_modification_and_interruptions_remain_evidence
+R018,ops/tests/test_railtel.py::Telematics.test_inbound_actual_requires_correct_station_service_and_independent_execution
+R018,ops/tests/test_railtel.py::Telematics.test_negative_transport_response_and_processing_error
+R018,ops/tests/test_railtel.py::Telematics.test_originating_actual_and_wagons_go_through_schema_and_handoff
+R018,ops/tests/test_railtel.py::Telematics.test_partner_wagon_event_matches_real_train_and_unique_vehicle
+R018,ops/tests/test_railtel.py::Telematics.test_positive_technical_ack_and_receipt_do_not_decide_business_outcome
+R018,ops/tests/test_railtel.py::Telematics.test_unresolved_or_confirmed_revision_stops_adoption_of_initial_report
+R018,web/tests/railtel.spec.ts::verify a European partner report before posting an actual movement
 T001,ops/tests/test_fleet.py::FleetTests.test_owned_and_contract_carriers_validate_distinct_resources
 T001,ops/tests/test_fleet.py::FleetTests.test_region_driver_category_approval_withdrawal_and_inactive_partner
 T002,ops/tests/test_fleet.py::FleetTests.test_local_expiry_includes_last_operating_day_and_rechecks_at_midnight

@@ -35,6 +35,7 @@ from ..models import Role
 from ..ncts import boards as ncts_exchanges  # noqa: F401
 from ..rail import cards as rail_equipment  # noqa: F401
 from ..rail import order_board, train_board  # noqa: F401
+from ..railnet import boards as rail_exchange  # noqa: F401
 from ..road import (  # noqa: F401
     batches,
     bill_board,

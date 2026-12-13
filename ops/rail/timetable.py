@@ -257,6 +257,9 @@ def remove(board, train, slots, reason):
 
 
 def change(board, train, d, cancel=False):
+    from ..railnet.flow import guard_change
+
+    guard_change(train)
     ensure(not train.hops.exclude(state="void").exists(), "已有承运安排，请先核实铁路委托和改配。")
     stops = calls(train)
     slots = lineup(train)

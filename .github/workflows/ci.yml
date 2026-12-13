@@ -41,6 +41,9 @@ jobs:
           .venv/bin/python manage.py cds_schemas --version-cds 1.0 --install
           .venv/bin/python manage.py cds_schemas --version-cds 2.0 --install
           .venv/bin/python manage.py ncts_schemas --install
+      - name: Verify and install the ERA railway schema catalogue
+        if: matrix.surface != 'postgres'
+        run: .venv/bin/python manage.py rail_schemas --install
       - name: Fetch GS1 schema for the pinned EPCIS contract test
         if: matrix.surface == 'sqlite'
         run: |
