@@ -471,6 +471,7 @@ L004,ops/tests/test_roadissues.py::RecoveryTests.test_rejected_balance_returned_
 L004,ops/tests/test_trips.py::TripTests.test_partial_pickup_and_delivery_replay_receipts_duty_and_actual_cost_basis
 L004,web/tests/trips.spec.ts::dispatch to one driver and reconcile station receipts and actual mileage on mobile
 L007,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
+L008,"web/tests/field.spec.ts::share a scoped position, stop tracking, and exchange priority dispatch receipts"
 N001,ops/tests/test_documents.py::DocumentTests.test_email_to_quote_to_job
 N001,ops/tests/test_road_intake.py::IntakeTests.test_email_workbook_disagreement_and_stale_preview_block_posting
 N002,ops/tests/test_documents.py::DocumentTests.test_source_conflict_and_review_snapshot_survive_inbox_edits
@@ -579,6 +580,8 @@ T013,ops/tests/test_trips.py::TripTests.test_atomic_reassignment_rechecks_new_te
 T013,ops/tests/test_trips.py::TripTests.test_decline_releases_order_and_revoke_blocks_departure
 T013,web/tests/routing.spec.ts::compare duty routes inspect live stop data reserve and release a run
 T013,web/tests/trips.spec.ts::dispatch to one driver and reconcile station receipts and actual mileage on mobile
+T014,ops/tests/test_field.py::FieldTests.test_channels_are_isolated_by_role_tenant_and_duty
+T014,ops/tests/test_field.py::FieldTests.test_message_retry_and_two_way_ack_do_not_invalidate_driver_actions
 T014,ops/tests/test_roadissues.py::RecoveryTests.test_redelivery_stages_only_the_remaining_goods_and_replays_deadlines
 T014,ops/tests/test_roadissues.py::RecoveryTests.test_unplanned_stop_records_actual_distance_before_rerouting
 T014,ops/tests/test_shifts.py::DutyTests.test_two_drivers_must_confirm_separately_and_not_submit_for_each_other
@@ -586,6 +589,7 @@ T014,ops/tests/test_trips.py::TripTests.test_decline_releases_order_and_revoke_b
 T014,ops/tests/test_trips.py::TripTests.test_driver_scope_hides_unreleased_runs_costs_customer_and_other_teams
 T014,ops/tests/test_trips.py::TripTests.test_partial_pickup_and_delivery_replay_receipts_duty_and_actual_cost_basis
 T014,ops/tests/test_trips.py::TripTests.test_weak_connection_replayed_receipt_does_not_duplicate_parts
+T014,"web/tests/field.spec.ts::share a scoped position, stop tracking, and exchange priority dispatch receipts"
 T014,web/tests/roadissues.spec.ts::a driver holds a partial pickup until independent approval of the balance
 T014,"web/tests/shifts.spec.ts::accept the assigned duty on mobile, inspect a vehicle and record driving time"
 T014,web/tests/trips.spec.ts::dispatch to one driver and reconcile station receipts and actual mileage on mobile
@@ -597,6 +601,9 @@ T016,ops/tests/test_roadproof.py::RoadProofTests.test_authority_image_capture_in
 T016,ops/tests/test_roadproof.py::RoadProofTests.test_reused_image_review_and_immutable_correction_versions
 T016,web/tests/trips.spec.ts::dispatch to one driver and reconcile station receipts and actual mileage on mobile
 T017,ops/tests/test_trips.py::TripTests.test_weak_connection_replayed_receipt_does_not_duplicate_parts
+T018,ops/tests/test_field.py::FieldTests.test_geofence_estimate_rejects_outliers_and_expires_without_arrival
+T018,ops/tests/test_field.py::FieldTests.test_only_authorised_fresh_driver_position_for_the_right_stop
+T018,"web/tests/field.spec.ts::share a scoped position, stop tracking, and exchange priority dispatch receipts"
 T019,ops/tests/test_routing.py::RoutingTests.test_directed_matrix_review_and_import_checks
 T023,ops/tests/test_roadproof.py::RoadProofTests.test_authority_image_capture_integrity_and_scoped_download
 T023,ops/tests/test_roadproof.py::RoadProofTests.test_reused_image_review_and_immutable_correction_versions
@@ -609,6 +616,7 @@ T024,ops/tests/test_trips.py::TripTests.test_five_completed_runs_feed_next_forec
 T024,ops/tests/test_trips.py::TripTests.test_partial_pickup_and_delivery_replay_receipts_duty_and_actual_cost_basis
 T024,"web/tests/shifts.spec.ts::accept the assigned duty on mobile, inspect a vehicle and record driving time"
 T024,web/tests/trips.spec.ts::dispatch to one driver and reconcile station receipts and actual mileage on mobile
+T025,"web/tests/field.spec.ts::share a scoped position, stop tracking, and exchange priority dispatch receipts"
 V001,ops/tests/test_liner.py::LinerTests.test_rotation_copy_uses_local_day_and_assigns_a_new_identity
 V001,web/tests/liner.spec.ts::build a published rotation and confirm an optimized reefer request
 V002,ops/tests/test_liner.py::LinerTests.test_per_segment_capacity_and_scoped_allotments

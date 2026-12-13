@@ -29,6 +29,7 @@ import {
 import { useLang, useQuery, useDebounced, useApp } from "../api"
 import { timestamp } from "../labels"
 import { Heading, Load, Empty, Pager, DownloadButton } from "../ui"
+import { DispatchChannel, WaitingMessages } from "./channel"
 import { Action } from "./action"
 import { Block, Grid, Measures, Notes, ValueView } from "./blocks"
 import { PrintCopies } from "./print"
@@ -236,6 +237,7 @@ function Listing({ slug }: { slug: string }) {
       <div className="stack">
         {data && (
           <>
+            {(slug === "road-runs" || slug === "driver-duties") && <WaitingMessages />}
             <Measures values={data.overview.metrics} />
             <Notes notes={data.overview.notes} />
             {data.overview.sections.map((s, i) => (
@@ -356,6 +358,9 @@ function RecordView({ slug, id }: { slug: string; id: string }) {
           <>
             <Measures values={page.metrics} />
             <Notes notes={page.notes} />
+            {slug === "road-runs" && (
+              <DispatchChannel id={id} version={data.version} reload={record.retry} />
+            )}
             {slug === "cartons" && !!page.extra.layout && (
               <CartonView key={id} layout={page.extra.layout as Layout} />
             )}

@@ -1,0 +1,120 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.channel {
+  border: 1px solid #cde1df;
+  background: white;
+  border-radius: 12px;
+  padding: 14px 18px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  box-shadow: var(--elevation);
+  font-size: 13px;
+}
+.channel header,
+.channel header button,
+.channel small,
+.channel label,
+.channel.waiting,
+.channel strong,
+.field-fix,
+.field-write,
+.field-location {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.channel header {
+  justify-content: space-between;
+  gap: 10px;
+}
+.channel header button:first-child {
+  font-weight: 650;
+  color: var(--dark);
+  font-size: 14px;
+}
+.channel header b {
+  font-size: 11px;
+  color: #a33b2b;
+  background: #fdf0e9;
+  border-radius: 9px;
+  padding: 1px 6px;
+}
+.channel small {
+  font-size: 12px;
+  color: #596d79;
+  gap: 4px;
+}
+.channel input[type="checkbox"] {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--teal);
+}
+.channel label {
+  flex-wrap: nowrap;
+  cursor: pointer;
+  line-height: 1.6;
+}
+.field-fix {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  gap: 4px 14px;
+}
+.field-fix small,
+.field-location small,
+.field-location label {
+  flex-basis: 100%;
+}
+.field-write input:not([type="checkbox"]) {
+  flex: 1 1 210px;
+  height: 38px;
+  min-width: 0;
+}
+.field-write,
+.field-location {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.channel article {
+  justify-self: start;
+  min-width: 0;
+  max-width: 90%;
+  padding: 10px 15px;
+  border-radius: 4px 12px 12px;
+  background: #f1f5f8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.channel article.sent {
+  background: #edf8f3;
+  border-radius: 12px 4px 12px 12px;
+  justify-self: end;
+}
+.channel article.urgent {
+  box-shadow: inset 3px 0 0 #d78341;
+}
+.channel article p {
+  padding: 4px 0 5px;
+  font-size: 14px;
+}
+.channel.waiting strong {
+  color: var(--dark);
+}
+@media (max-width: 620px) {
+  .channel {
+    padding: 14px;
+  }
+  .field-write input:not([type="checkbox"]) {
+    flex-basis: 100%;
+  }
+  .field-write button {
+    margin-left: auto;
+  }
+  .channel button.link {
+    min-height: 32px;
+  }
+  .channel article {
+    max-width: 100%;
+  }
+}

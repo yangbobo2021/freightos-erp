@@ -658,3 +658,36 @@ class RoadIssue(Numbered):
                 fields=["run"], condition=m.Q(state="open"), name="road_incident_open"
             ),
         ]
+
+
+class RoadDispatchNote(Record):
+    run = m.ForeignKey(RoadRun, on_delete=P, related_name="messages")
+    author = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    from_crew = m.BooleanField()
+    body = m.CharField(max_length=600)
+    priority = m.BooleanField()
+    receipt = m.ForeignKey(Membership, on_delete=P, related_name="+", null=True)
+    seen = m.DateTimeField(null=True)
+
+    class Meta:
+        indexes = [
+            m.Index(fields=["workspace", "from_crew", "seen", "run"]),
+            m.Index(fields=["run", "id"]),
+        ]
+
+
+class RoadSignal(Record):
+    """Last indication per stop. Device coordinates are transient inputs only."""
+
+    stop = m.OneToOneField(RoadStop, on_delete=P, related_name="indication")
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    at = m.DateTimeField()
+    mode = m.CharField(max_length=12)
+    meters = m.PositiveIntegerField()
+    radius = m.PositiveIntegerField()
+    accuracy = m.PositiveIntegerField()
+    fence = m.CharField(max_length=12)
+    entered = m.DateTimeField(null=True)
+    eta = m.DateTimeField(null=True)
+    status = m.CharField(max_length=24)
+    basis = m.JSONField()

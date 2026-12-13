@@ -332,12 +332,13 @@ def dashboard(q):
     rows = []
     from django.db.models import F
 
+    from .field import FENCE, latest
     from .models import RoadStop
 
     by_run = {
         x.run_id: x
         for x in RoadStop.objects.filter(run__in=trips, sequence=F("run__current")).select_related(
-            "place"
+            "place", "indication"
         )
     }
     for r in trips:
@@ -345,6 +346,10 @@ def dashboard(q):
         if not x:
             continue
         t = r.start if not r.began else (x.arrival if not x.arrived else x.end)
+        signal = latest(r, x)
+        zone = ""
+        if signal:
+            zone = label("读数过期|Stale" if signal["stale"] else FENCE[signal["fence"]])
         rows.append(
             [
                 link(r, plans.RUNS),
@@ -356,7 +361,13 @@ def dashboard(q):
                 label(routing.STOPS[x.kind]),
                 state(x.state, a.STATES),
                 stamp(t),
-                label("待核实|Review", "blocked")
+                zone,
+                stamp(signal["eta"]) if signal else "",
+                label("位置需核实|Check position", "blocked")
+                if signal and not signal["stale"] and signal["status"] in ("mismatch", "review")
+                else label("预估超窗|At risk", "blocked")
+                if signal and not signal["stale"] and signal["status"] == "late"
+                else label("待核实|Review", "blocked")
                 if r.shift.flagged
                 or (r.plan.state == "warning" and r.latest.get("checked_plan") != r.plan.version)
                 else label("已超时|Overdue", "blocked")
@@ -377,6 +388,8 @@ def dashboard(q):
                 "作业|Task",
                 "进度|Progress",
                 "计划时刻|Planned",
+                "位置判断|Position",
+                "预估到站|Live ETA",
                 "提示|Alert",
             ],
             rows,

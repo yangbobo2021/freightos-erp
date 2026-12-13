@@ -14,6 +14,7 @@ from .imports import Imports, SheetPreview
 from .insights import Analytics, Decisions, History, Overview, Ports, Search
 from .ledger import Aging, Remittances
 from .offices import Geography, Locations, Offices
+from .road.field import FieldUpdates
 from .schedule import Schedule, SchedulePreview
 from .transport import Consols, Containers, Shipments
 from .workflow import Rules, Tasks
@@ -40,6 +41,8 @@ urlpatterns = (
     router.urls
     + board_urls
     + [
+        path("field/", FieldUpdates.as_view()),
+        path("field/<int:pk>/", FieldUpdates.as_view()),
         path("studio/", Studio.as_view()),
         path("studio/read/", ReadInstruction.as_view()),
         path("airports/", Airports.as_view()),
