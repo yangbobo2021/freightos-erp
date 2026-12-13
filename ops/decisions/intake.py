@@ -3,7 +3,6 @@
 
 import hashlib
 import re
-from datetime import date
 from unicodedata import normalize as normalized_text
 
 from rest_framework import serializers
@@ -14,7 +13,7 @@ from ..airports import airport_code
 from ..checks import normalize
 from ..directory.match import identify as identify_customer
 from ..documents import conflicts
-from ..extraction import DUE, MAIL_KEYS, extract, normalize_fields
+from ..extraction import MAIL_KEYS, extract, normalize_fields, observations
 from ..models import Audit, Customer, Enquiry, Shipment
 from ..questions.accounts import BILL, EXTERNAL
 from ..recall import recommend
@@ -148,11 +147,37 @@ def source_text(inputs, subject):
     return (subject.subject + "\n" + subject.body) if subject else inputs["text"]
 
 
+def source_facts(text, subject):
+    if subject:
+        pending = conflicts(subject) if not subject.reviewed_by_id else []
+        known = {key: value for key, value in subject.fields.items() if key not in pending}
+        return known, subject.candidates, pending
+    rows = observations(text)
+    proof = {k: [{"source": "paste", **row} for row in choices] for k, choices in rows.items()}
+    return (
+        {k: opts[0]["value"] for k, opts in rows.items() if len(opts) == 1},
+        proof,
+        [k for k, opts in rows.items() if len(opts) > 1],
+    )
+
+
+def source_summary(choices):
+    """Bound signatures on long reply chains. Full provenance stays on the enquiry."""
+    summary = {}
+    for key, rows in choices.items():
+        if not rows:
+            continue
+        if len(rows) > 12:
+            rows = [*rows[:6], *rows[-6:-1], {**rows[-1], "truncated": True}]
+        summary[key] = rows
+    return summary
+
+
 def extract_intake(request, inputs, subject, actor):
     if subject and subject.state in ("won", "archived"):
         raise ValidationError("来件已转单或已归档。")
     text = source_text(inputs, subject)
-    facts = dict(subject.fields) if subject else extract(text, MAIL_KEYS)
+    facts, choices, pending = source_facts(text, subject)
     origins = {k: "source" if subject else "text" for k in facts}
     firm, method = customer_link(request, inputs, subject, text)
     proposals = {}
@@ -168,13 +193,13 @@ def extract_intake(request, inputs, subject, actor):
         provider = reading.changes["model"]
         proposals = reading.changes["fields"]
         for key, value in proposals.items():
-            if not facts.get(key):
+            if not facts.get(key) and key not in choices:
                 origins[key] = "model"
                 facts[key] = value
     memory = recommend(subject) if subject and inputs.get("use_history", True) else None
     if memory and firm and memory["customer"]["id"] == firm.pk:
         for key, detail in memory["suggestions"].items():
-            if not facts.get(key):
+            if not facts.get(key) and key not in choices:
                 origins[key] = "memory"
                 facts[key] = detail["value"]
     else:
@@ -203,24 +228,13 @@ def extract_intake(request, inputs, subject, actor):
                 sheet_sources[key] = matches
                 if origins.get(key) == "source":
                     origins[key] = "loadsheet"
-    unresolved = conflicts(subject) if subject and not subject.reviewed_by_id else []
+    unresolved = pending if subject else [key for key in pending if not corrected.get(key)]
     missing = [k for k in REQUIRED if not corrected.get(k)]
     if not firm:
         missing.append("customer")
     due = inputs.get("deadline")
-    if "deadline" not in inputs:
-        dates = set(
-            DUE.findall(
-                inputs["text"]
-                if subject and subject.reviewed_by_id
-                else text + "\n" + inputs["text"]
-            )
-        )
-        if len(dates) == 1:
-            try:
-                due = date.fromisoformat(dates.pop()).isoformat()
-            except ValueError:
-                due = None
+    if subject and inputs["text"] and "deadline" not in inputs and inputs["text"] != text:
+        due = extract(inputs["text"], ("deliver_by",)).get("deliver_by")
     if requested := corrected.get("deliver_by"):
         due = min(due, requested) if due else requested
     update = None
@@ -244,6 +258,7 @@ def extract_intake(request, inputs, subject, actor):
     return {
         "facts": corrected,
         "sources": origins,
+        "source_values": source_summary(choices),
         **({"sheet_sources": sheet_sources} if sheet_sources else {}),
         "changes": changes,
         "reading": provider,

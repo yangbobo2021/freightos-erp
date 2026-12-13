@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from ..air.timetable import plan_day
 from ..models import Milestone, Stage
+from ..reading.labels import DATE
 
 # Short, deliberately bilingual seed utterances. User corrections remain inside the account.
 EXAMPLES = {
@@ -52,6 +53,9 @@ NEGATIVE = re.compile(
 
 def recognize(text):
     # Keep an explicit negative or contradictory request out of the preference fallback.
+    # Date labels such as 最晚到达 and Delivery by constrain eligibility.
+    # Their n-grams alone do not express a preference for speed or reliability.
+    text = DATE.sub(" ", text[:4096])
     positive, uncertain = {}, set()
     for part in re.split(
         r"[。！？,，；;\n]|(?:但是|而是|改为|改用)|\b(?:but|instead)\b", text[:4096], flags=re.I

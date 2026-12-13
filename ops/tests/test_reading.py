@@ -4,10 +4,12 @@
 import io
 import json
 from contextlib import redirect_stdout
+from datetime import timedelta
 from unittest.mock import patch
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 
+from ops.models import Audit, Enquiry, Quote, Shipment, Task
 from ops.movement import Direction, Mode
 from scripts import check_intake
 
@@ -209,3 +211,129 @@ class AnnotatedLetters(SimpleTestCase):
         self.assertIn("weight/missed", out.getvalue())
         self.assertNotIn(secret, out.getvalue())
         self.assertNotIn("Another name", out.getvalue())
+
+
+class PricingEvidence(IntakeCase):
+    def setUp(self):
+        super().setUp()
+        self.create("rates", dict(self.price, transit_days=2, valid_from=str(self.today)))
+        self.text = (
+            self.letter["subject"]
+            + "\n"
+            + self.letter["body"]
+            + "\n体积：0.5 CBM\n更正，毛重 120 磅"
+        )
+        self.prompt = dict(text=self.text, customer=self.client_org["id"])
+
+    def test_paste_holds_disputed_mass_until_manual_repricing(self):
+        original = self.create("briefs", self.prompt)
+        plan = original["brief"]
+        self.assertEqual(plan["block"], "conflict")
+        self.assertEqual(plan["conflicts"], ["weight"])
+        self.assertEqual(plan["actions"], [])
+        self.assertNotIn("weight", plan["facts"])
+        self.assertEqual(
+            [v["fragment"] for v in plan["source_values"]["weight"]],
+            ["毛重：100 kg", "毛重 120 磅"],
+        )
+        path = "briefs/" + str(original["id"])
+        self.call("post", path + "/execute", dict(choice="collect"), 400, 1)
+        self.assertFalse(Enquiry.objects.exists() or Task.objects.exists())
+        child = self.create(
+            path + "/replan", dict(self.prompt, fields={"weight": "54.431"}), version=1
+        )
+        b = child["brief"]
+        self.assertEqual(b["changes"]["weight"], [None, "54.431"])
+        self.assertEqual(b["sources"]["weight"], "user")
+        self.assertFalse(b["conflicts"])
+        self.assertEqual(b["offers"][0]["carrier"], "Sun")
+        self.assertFalse(Enquiry.objects.exists() or Quote.objects.exists())
+        choice = b["actions"][0]["key"]
+        self.call("post", path + "/execute", dict(choice=choice), 409, 2)
+        done = self.call("post", f"briefs/{child['id']}/execute", dict(choice=choice), 200, 1)
+        self.assertEqual(done["state"], "done")
+        self.assertFalse(Shipment.objects.exists())
+        mail = Enquiry.objects.get()
+        self.assertEqual(mail.fields["weight"], "54.431")
+        self.assertEqual(len(mail.candidates["weight"]), 2)
+        self.assertEqual(len(mail.candidates["origin"]), 1)
+        proof = Audit.objects.get(action="review", resource="enquiry", target=mail.pk)
+        self.assertEqual(proof.changes["confirmed"], ["weight"])
+        self.assertEqual(proof.changes["manual"]["weight"], [None, "54.431"])
+        q = Quote.objects.get()
+        self.assertEqual(q.state, "draft")
+        self.assertEqual(str(q.weight), "54.431")
+
+    def test_source_correction_requires_inbox_review_even_when_overridden(self):
+        mail = self.create("inbox", dict(self.letter, body=self.text))
+        brief = self.create("briefs", dict(source=mail["id"], fields=dict(weight="100")))["brief"]
+        self.assertEqual(brief["block"], "conflict")
+        self.assertFalse(brief["offers"])
+        self.assertFalse(brief["actions"])
+        self.assertFalse(Quote.objects.exists())
+
+    def test_explicit_delivery_replaces_old_date_and_excludes_invoice_terms(self):
+        past = str(self.today - timedelta(days=4))
+        first = str(self.today + timedelta(days=1))
+        last = str(self.today + timedelta(days=7))
+        terms = self.letter["body"] + f"\nInvoice payment due {past}\nVolume 0.7 CBM"
+        reply = self.create("inbox", dict(self.letter, body=terms))
+        clean = self.create("briefs", dict(source=reply["id"]))["brief"]
+        self.assertIsNone(clean["deadline"])
+        self.assertTrue(clean["actions"])
+        moved = dict(
+            self.prompt,
+            text=self.text + f"\nDelivery by {first} changed to {last}",
+            fields={"weight": "100"},
+        )
+        blocked = self.create("briefs", moved)["brief"]
+        self.assertEqual(blocked["conflicts"], ["deliver_by"])
+        self.assertIsNone(blocked["deadline"])
+        revised = dict(moved, fields={"weight": "100", "deliver_by": last})
+        plan = self.create("briefs", revised)["brief"]
+        self.assertEqual(plan["deadline"], last)
+        self.assertTrue(plan["offers"][0]["eligible"])
+        urgent = self.create("briefs", dict(revised, deadline=first))["brief"]
+        self.assertEqual(urgent["deadline"], first)
+        self.assertEqual(urgent["block"], "deadline")
+
+    def test_independent_deadline_and_service_preference(self):
+        latest = str(self.today + timedelta(days=8))
+        for label in ("最晚到达", "Delivery by", "Arrival date"):
+            for goal, strategy in (
+                ("", "balanced"),
+                ("最快优先", "speed"),
+                ("不能晚到", "reliability"),
+                ("lowest cost", "cost"),
+            ):
+                request = dict(
+                    self.prompt,
+                    text=self.letter["subject"] + "\n" + label + " " + latest + "\n" + goal,
+                )
+                report = self.create("briefs", request)["brief"]
+                with self.subTest(label=label, goal=goal):
+                    self.assertEqual(report["deadline"], latest)
+                    self.assertEqual(report["objective"]["strategy"], strategy)
+                    self.assertEqual(
+                        report["objective"]["source"], "instruction" if goal else "default"
+                    )
+
+    @override_settings(OPENAI_API_KEY="contract-test-only")
+    @patch("ops.assistant.model_response", return_value={"weight": "100"})
+    def test_model_cannot_resolve_disputes_or_undo_a_reviewed_omission(self, model):
+        self.call("post", "team", {"action": "ai", "active": True})
+        reading = self.call("post", "studio/read", dict(text=self.text, use_model=True))
+        held = self.create("briefs", dict(self.prompt, reading=reading["reading"]))["brief"]
+        self.assertEqual(held["block"], "conflict")
+        self.assertNotIn("weight", held["facts"])
+        mail = self.create("inbox", self.letter)
+        path = "inbox/" + str(mail["id"])
+        fields = {k: v for k, v in mail["fields"].items() if k != "weight"}
+        self.call(
+            "post", path + "/review", dict(fields=fields, customer=self.client_org["id"]), 200, 1
+        )
+        reading = self.call("post", "studio/read", dict(source=mail["id"], use_model=True))
+        plan = self.create("briefs", dict(source=mail["id"], reading=reading["reading"]))["brief"]
+        self.assertNotIn("weight", plan["facts"])
+        self.assertFalse(plan["offers"])
+        self.assertEqual(model.call_count, 2)

@@ -10,10 +10,6 @@ from .checks import FIELDS, NUMERIC
 from .movement import EQUIPMENT, Category, Direction, Mode
 from .reading import Evidence, labels, measures, profile, routes
 
-DUE = re.compile(
-    r"(?:最迟|不晚于|到达期限|最晚(?:到达)?|最迟到达|交付日|到货期限|arriv(?:e|al) by|deliver(?:y)? by|due|deadline)\s*[:：]?\s*(20\d\d-\d{2}-\d{2})",
-    re.I,
-)
 MAIL_KEYS = (
     "mode",
     "direction",

@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { ReadingChoices, ReadingDetails } from "./reading"
 import { WeightApplied } from "./prices"
 import { useState } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
@@ -134,6 +135,7 @@ function ProposalEvidence({ row }: { row: Brief }) {
                       </Link>
                     ))}
                   </small>
+                  <ReadingDetails options={data.source_values?.[key]} />
                 </dd>
               </div>
             ) : null,
@@ -324,7 +326,17 @@ function Offers({
           </div>
           {!!data.block && (
             <Flag danger={!!data.conflicts?.length}>
-              {nameOf(t, blocks, data.block)}
+              {data.block === "conflict" && !row.enquiry ? (
+                <>
+                  {t(
+                    "原文有不同取值。打开「修订并重算」，逐项选择或填写核实值后再比价。",
+                    "The text contains conflicting values. Use Revise plan to choose or enter verified values before pricing.",
+                  )}
+                  <ReadingChoices keys={data.conflicts} proof={data.source_values} values={data.facts} />
+                </>
+              ) : (
+                nameOf(t, blocks, data.block)
+              )}
               {data.missing?.length ? (
                 <div className="needs">
                   {data.missing.map((k) => (
@@ -778,6 +790,23 @@ function ReviewModal({
                     {t("参考客户历史", "Use customer history")}
                   </label>
                   <CustomerField value={customer} update={select} />
+                  {!row.enquiry && !!b.conflicts?.length && (
+                    <>
+                      <h3>{t("核对原文取值", "Resolve source values")}</h3>
+                      <p className="hint">
+                        {t(
+                          "可点选原文中的候选，或在下方填写核实后的值。",
+                          "Pick a value below or enter your verified value in the fields. Continue when every conflict is resolved.",
+                        )}
+                      </p>
+                      <ReadingChoices
+                        keys={b.conflicts}
+                        proof={b.source_values}
+                        values={values}
+                        change={change}
+                      />
+                    </>
+                  )}
                   <ReviewFields mail data={values} change={change} />
                 </>
               )}

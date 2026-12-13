@@ -212,8 +212,10 @@ F019,ops/tests/test_correspondence.py::Correspondence.test_packet_integrity_atom
 F019,ops/tests/test_documents.py::DocumentTests.test_email_to_quote_to_job
 F019,ops/tests/test_entries.py::DeclarationTests.test_invoice_match_extracts_rows_freezes_approval_and_export
 F019,ops/tests/test_loadsheet.py::Sheets.test_air_intake_requires_checked_sheet_for_ai_pricing_and_document
+F019,ops/tests/test_reading.py::AnnotatedLetters.test_both_local_evidence_paths_across_modes_and_directions
 F019,"web/tests/entries.spec.ts::prepare, reconcile, return and approve a versioned customs invoice"
 F019,web/tests/loadsheet.spec.ts::review row totals through air pricing and import only the checked cargo
+F019,web/tests/reading.spec.ts::Review two lines in the same incoming original including unlabelled units
 F020,ops/tests/test_saved.py::Preferences.test_private_scope_role_changes_rename_archive_and_stale_version
 F020,ops/tests/test_saved.py::Preferences.test_published_operations_view_never_contains_rates_or_other_role_filters
 F020,ops/tests/test_saved.py::Preferences.test_role_shortcuts_resolve_under_the_current_membership
@@ -1176,21 +1178,29 @@ N001,ops/tests/test_documents.py::DocumentTests.test_email_to_quote_to_job
 N001,ops/tests/test_inquiries.py::PortalInquiry.test_client_packing_totals_before_submission_and_desk_review
 N001,ops/tests/test_loadsheet.py::Sheets.test_air_intake_requires_checked_sheet_for_ai_pricing_and_document
 N001,ops/tests/test_loadsheet.py::Sheets.test_imperial_excel_and_physical_line_numbers
+N001,ops/tests/test_reading.py::AnnotatedLetters.test_both_local_evidence_paths_across_modes_and_directions
+N001,ops/tests/test_reading.py::IntakeEvidence.test_air_subject_resolves_body_codes_and_source_locations
 N001,ops/tests/test_road_intake.py::IntakeTests.test_email_workbook_disagreement_and_stale_preview_block_posting
 N001,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
 N001,web/tests/goal.spec.ts::Keep the pasted enquiry intact from the dashboard to the plan and explain any reference override
 N001,web/tests/loadsheet.spec.ts::review row totals through air pricing and import only the checked cargo
+N001,web/tests/reading.spec.ts::Review two lines in the same incoming original including unlabelled units
 N002,ops/tests/test_correspondence.py::Correspondence.test_packet_integrity_atomicity_dedup_and_standalone
 N002,ops/tests/test_documents.py::DocumentTests.test_source_conflict_and_review_snapshot_survive_inbox_edits
 N002,ops/tests/test_loadsheet.py::Sheets.test_correction_retains_evidence_and_rechecks_only_current_files
+N002,ops/tests/test_reading.py::IntakeEvidence.test_air_subject_resolves_body_codes_and_source_locations
+N002,ops/tests/test_reading.py::PricingEvidence.test_paste_holds_disputed_mass_until_manual_repricing
 N002,ops/tests/test_road_intake.py::IntakeTests.test_email_workbook_disagreement_and_stale_preview_block_posting
 N002,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
 N002,web/tests/loadsheet.spec.ts::withhold a packing table with conflicting values and require review evidence
+N002,web/tests/reading.spec.ts::Resolve pasted mass and delivery evidence before preparing an air quote
+N002,web/tests/reading.spec.ts::Review two lines in the same incoming original including unlabelled units
 N003,ops/tests/test_recall.py::RecallTests.test_learn_only_from_independent_matches_and_audit_edits
 N004,ops/tests/test_correspondence.py::Correspondence.test_missing_volume_customer_question_reply_and_deadline_rerank
 N004,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N004,ops/tests/test_decisions.py::DecisionsTests.test_missing_data_and_conflicts
 N004,ops/tests/test_learning.py::CustomerLearning.test_ambiguous_price_needs_verified_reason_and_latest_reply_outranks_the_first_request
+N004,ops/tests/test_reading.py::PricingEvidence.test_independent_deadline_and_service_preference
 N004,"web/tests/00-export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
 N004,web/tests/goal.spec.ts::Keep the pasted enquiry intact from the dashboard to the plan and explain any reference override
 N004,"web/tests/learning.spec.ts::Use customer evidence, opt out on revision and remove an exceptional case from subsequent ranking"
@@ -1243,6 +1253,7 @@ N008,ops/tests/test_routing.py::RoutingTests.test_breaks_waiting_and_stale_versi
 N008,ops/tests/test_teamwork.py::TeamTests.test_team_ownership_cross_workspace_revocation_and_commit_conflict
 N008,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
 N008,"web/tests/impact.spec.ts::Review a new air rate, recalculate and continue from a confirmed quote to a verified job plan"
+N008,web/tests/reading.spec.ts::Resolve pasted mass and delivery evidence before preparing an air quote
 N009,ops/tests/test_agenda.py::Evidence.test_source_mismatch_becomes_one_owned_followup
 N009,ops/tests/test_correspondence.py::Correspondence.test_amendment_invalidates_previous_offers_and_transfers_current_files
 N009,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
@@ -1320,6 +1331,8 @@ N015,ops/tests/test_insights.py::InsightsTests.test_external_model_requires_opt_
 N015,ops/tests/test_questions.py::Reporting.test_model_can_name_only_authorized_metrics_without_business_record_context
 N016,ops/tests/test_decisions.py::DecisionsTests.test_missing_data_and_conflicts
 N016,ops/tests/test_learning.py::CustomerLearning.test_ambiguous_price_needs_verified_reason_and_latest_reply_outranks_the_first_request
+N016,ops/tests/test_reading.py::PricingEvidence.test_model_cannot_resolve_disputes_or_undo_a_reviewed_omission
+N016,ops/tests/test_reading.py::PricingEvidence.test_paste_holds_disputed_mass_until_manual_repricing
 N016,ops/tests/test_recall.py::RecallTests.test_source_scope_or_explicit_values_block_guesses
 N016,ops/tests/test_road_intake.py::IntakeTests.test_address_similarity_time_and_unsupported_units
 N016,ops/tests/test_road_intake.py::IntakeTests.test_reviewed_alias_customer_direction_and_withdrawal
@@ -1339,6 +1352,7 @@ N018,ops/tests/test_decisions.py::DecisionsTests.test_workbench_scopes_reference
 N018,ops/tests/test_loadsheet.py::Sheets.test_excel_formula_hidden_multiple_sheets_and_duplicate_headers
 N018,ops/tests/test_loadsheet.py::Transfer.test_roles_rollback_and_mismatched_goods
 N018,ops/tests/test_questions.py::AccountQuestions.test_duplicate_invoice_reference_asks_for_disambiguation_without_issuing_orders
+N018,ops/tests/test_reading.py::PricingEvidence.test_model_cannot_resolve_disputes_or_undo_a_reviewed_omission
 N018,web/tests/goal.spec.ts::Keep the pasted enquiry intact from the dashboard to the plan and explain any reference override
 R001,ops/tests/test_railcards.py::RailCardsTests.test_gauge_and_rights_must_match_actual_custody_date
 R001,ops/tests/test_railcards.py::RailCardsTests.test_stations_cover_network_scope_rail_services_and_independent_approval

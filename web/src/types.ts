@@ -616,7 +616,20 @@ export interface Recall {
     { value: string; examples: { number: string; id: number; version: number; similarity: number }[] }
   >
 }
-export type SourceValue = { source: string; value: string; edition?: number; checksum?: string }
+export type SourceValue = {
+  source: string
+  value: string
+  edition?: number
+  checksum?: string
+  fragment?: string
+  line?: number
+  preview_line?: number
+  assumed?: string
+  unit?: string
+  amount?: string
+  truncated?: boolean
+  loadsheet?: string
+}
 export interface EnquiryReply extends Row {
   edition: number
   body: string

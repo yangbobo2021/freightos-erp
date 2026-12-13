@@ -3,25 +3,11 @@ import { useEffect, useState } from "react"
 import { Paperclip, FileUp, MessageSquarePlus, CornerDownRight } from "lucide-react"
 import { Link } from "react-router-dom"
 import { useApp, useLang, useQuery } from "./api"
-import type { Mail, SourceValue, Attachment } from "./types"
+import type { Mail, Attachment } from "./types"
 import { timestamp, documents, type T } from "./labels"
 import { DownloadButton, Flag, Modal, FormFooter, Load, useSubmit } from "./ui"
 import { Card } from "./panels"
 import "./inbound.css"
-
-export function sourceLabel(t: T, v: SourceValue) {
-  const label =
-    v.source === "body"
-      ? t("正文", "Body")
-      : v.source === "subject"
-        ? t("主题", "Subject")
-        : v.source === "mail"
-          ? t("邮件", "Email")
-          : v.source === "previous"
-            ? t("补件前", "Prior value")
-            : v.source
-  return v.edition ? t("补件 ", "Reply ") + v.edition + " · " + label : label
-}
 
 export function inputFiles(form: FormData, t: T, required: boolean) {
   const files = form.getAll("file").filter((f): f is File => f instanceof File && !!f.name)

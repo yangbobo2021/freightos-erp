@@ -1,0 +1,71 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.reading-snip {
+  display: block;
+  margin-top: 4px;
+  white-space: pre-wrap;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.55;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.reading-snip strong,
+.reading-details summary strong {
+  margin-inline-start: 0.5em;
+  color: #9d4d29;
+  font-weight: 600;
+}
+.reading-details {
+  flex-basis: 100%;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.reading-details summary {
+  color: var(--dark);
+  cursor: pointer;
+}
+.reading-details[open] > div {
+  margin-top: 6px;
+  background: var(--canvas);
+  border-radius: 7px;
+  padding: 8px 10px;
+  overflow-wrap: anywhere;
+}
+.reading-choices {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0;
+  color: var(--ink);
+  min-width: 0;
+}
+.reading-choices > div {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.reading-pick,
+.reading-row {
+  min-width: 0;
+  text-align: start;
+  padding: 9px 12px;
+  background: white;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.reading-pick {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.reading-pick:hover,
+.reading-pick[aria-pressed="true"] {
+  border-color: var(--dark);
+  color: var(--dark);
+  background: #f1faf8;
+}
+.reading-choices > div > small {
+  color: var(--dark);
+}

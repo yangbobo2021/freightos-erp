@@ -52,7 +52,8 @@ def persist_source(request, plan):
     if not original:
         text = plan.instruction
         subject = text.splitlines()[0][:220]
-        fields, candidates = collect_fields(subject, text, [])
+        # The title mirrors the first line. Do not count that line as a second source.
+        fields, candidates = collect_fields("", text, [])
         original = Enquiry.objects.create(
             workspace=request.workspace,
             number=next_number(request.workspace, "E"),
@@ -93,6 +94,11 @@ def make_quote(request, plan, choice):
         customer_after=customer.pk,
         plan=plan.number,
         manual=plan.brief["changes"],
+        confirmed=[
+            k
+            for k in plan.brief["changes"]
+            if len(plan.brief.get("source_values", {}).get(k, [])) > 1
+        ],
         **evidence,
     )
     revise(

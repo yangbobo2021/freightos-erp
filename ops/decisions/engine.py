@@ -319,7 +319,9 @@ def build(request, inputs, actor, priced=None):
         if priced is None:
             priced = request.member.role in SALES
         title, data = inquiry_plan(request, inputs, item, actor, priced)
-    data.update(day=timezone.localdate(), engine=ENGINE)
+    data.update(
+        day=timezone.localdate(), engine="portfold/decision-4" if kind == "quote" else ENGINE
+    )
     data = native(data)
     signature = digest(
         [request.workspace.pk, request.workspace.version, inputs, kind, priced, title, data]

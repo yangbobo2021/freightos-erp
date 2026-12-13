@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import type { Row, Lang, RatedWeight, QuotaBasis } from "./types"
+import type { Row, Lang, RatedWeight, QuotaBasis, SourceValue } from "./types"
 import type { Vocabulary } from "./movement"
 export type Strategy = "balanced" | "speed" | "cost" | "reliability"
 export type Performance = {
@@ -109,6 +109,7 @@ export type Proposal = {
   conflicts?: string[]
   changes?: Record<string, [string | null, string | null]>
   sources?: Record<string, string>
+  source_values?: Record<string, SourceValue[]>
   sheet_sources?: Record<string, { source: string; digest: string }[]>
   offers?: Offer[]
   unrated?: number
@@ -197,7 +198,7 @@ export const blocks: Vocabulary = {
   ],
   amendment: ["委托已补件。请核对回复后再比价。", "Review new evidence in the inbox before repricing."],
   conflict: [
-    "来件与附件有差异。请先在收件箱逐项确认。",
+    "同一字段有不同取值。请先在收件箱逐项确认。",
     "Resolve conflicting source values in the inbox.",
   ],
   existing: [

@@ -1,18 +1,12 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { SourceLine, sourceLabel } from "./reading"
 import { SheetPanel } from "./loadsheet/panel"
 import { needsNote } from "./loadsheet/data"
 import { Journey } from "./sales/journey"
 import { Prepare } from "./studio"
 import { commercial } from "./labels"
 import { useState } from "react"
-import {
-  OriginalImage,
-  sourceLabel,
-  Thread,
-  AskClient,
-  ReplyButton,
-  AttachmentEvidence,
-} from "./inbound"
+import { OriginalImage, Thread, AskClient, ReplyButton, AttachmentEvidence } from "./inbound"
 import { Link, useNavigate } from "react-router-dom"
 import { Archive, Check, FileText, Paperclip, Sparkles, ArrowRight, RotateCcw } from "lucide-react"
 import { useApp, useLang, useQuery } from "./api"
@@ -480,6 +474,7 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
                         {items.map((v, i) => (
                           <p key={i}>
                             {v.value} <span>{sourceLabel(t, v)}</span>
+                            <SourceLine item={v} />
                           </p>
                         ))}
                       </div>
@@ -657,6 +652,13 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
                                 }}
                               >
                                 {sourceLabel(t, v)} · {v.value}
+                                {v.line && (
+                                  <small>
+                                    {t("第 ", "Line ")}
+                                    {v.line}
+                                    {t(" 行", "")}
+                                  </small>
+                                )}
                               </button>
                             ))}
                             {values[key] &&
