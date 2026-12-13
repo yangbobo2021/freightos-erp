@@ -84,11 +84,15 @@ B010,ops/tests/test_rivermoves.py::BargeMovement.test_import_delivery_requires_r
 B010,ops/tests/test_rivermoves.py::BargeMovement.test_load_requires_actual_approval_seal_and_time
 B010,ops/tests/test_rivermoves.py::MultiCall.test_actual_sequence_transfer_and_partial_delivery
 B010,ops/tests/test_rivermoves.py::MultiCall.test_multimodal_segment_waits_for_previous_and_all_shares
+B010,ops/tests/test_riverrescue.py::RiverRescue.test_missed_connection_preserves_first_leg_and_custody
 B010,web/tests/rivermoves.spec.ts::load and discharge a barge with terminal receipts and sign off an import
 B011,ops/tests/test_riverchanges.py::LateCalls.test_alongside_extension_then_delay_remaining_port_only
 B011,ops/tests/test_riverchanges.py::LateCalls.test_effect_on_reserved_cargo_and_nominations_is_visible
 B011,ops/tests/test_riverchanges.py::LateCalls.test_extension_cannot_overlap_another_boat
 B011,ops/tests/test_riverchanges.py::LateCalls.test_revision_requires_second_author_and_every_terminal_receipt
+B011,ops/tests/test_riverrescue.py::RiverRescue.test_missed_connection_preserves_first_leg_and_custody
+B011,ops/tests/test_riverrescue.py::RiverRescue.test_occupancy_changes_invalidate_resume_and_exclude_original_voyage
+B011,ops/tests/test_riverrescue.py::RiverRescue.test_release_waits_for_terminal_cancellation_and_rebuilds_both_notices
 E002,ops/tests/test_outbound.py::Releases.test_warehouse_choices_and_sales_channel_availability
 E006,ops/tests/test_outward.py::Shipping.test_sales_order_from_warehouse_through_signature
 E006,ops/tests/test_returns.py::ReturnTests.test_replacement_uses_only_accepted_goods_and_releases_on_void

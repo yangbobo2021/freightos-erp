@@ -136,6 +136,14 @@ def arrive(board, r, d):
 
 def pre_load(item, at):
     order = item.lot.order
+    ensure(not order.recoveries.filter(state="draft").exists(), "请先处理待审甩载或误接。")
+    rescue = getattr(item.hop.plan, "rescue", None)
+    if rescue and item.hop.seq == 1:
+        ensure(
+            max(rescue.ready, rescue.booked) <= at
+            and item.hop.first.terminal_id == rescue.terminal_id,
+            "改配确认、接管时间或中转地点不符。",
+        )
     ensure(
         order.state in ("planned", "moving") and at >= max(order.ready, order.confirmed),
         "尚未到委托就绪时间或委托未配载。",

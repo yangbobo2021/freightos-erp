@@ -26,6 +26,7 @@ STATES = {
     "cancelling": "待撤销|Cancellation pending",
     "planned": "已配载|Allocated",
     "moving": "运输中|Moving",
+    "stranded": "待改配|Awaiting recovery",
     "arrived": "已到站|Arrived",
     "done": "已交清|Delivered",
     "void": "已撤销|Cancelled",
@@ -42,7 +43,7 @@ ACTIONS = {
 DIMS = ("packages", "weight", "volume")
 OPEN = (Stage.DRAFT, Stage.BOOKED)
 BOOKED = ("confirmed", "planned", "moving", "arrived", "done")
-LIVE = ("draft", "sent", "confirmed", "cancelling", "planned", "moving", "arrived")
+LIVE = ("draft", "sent", "confirmed", "cancelling", "planned", "moving", "stranded", "arrived")
 ZERO = (0, 0, 0)
 
 

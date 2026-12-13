@@ -117,3 +117,4 @@ meta.md       规约的规约
 | [riveralerts.md](packages/riveralerts.md) | 内河箱务授权与预报 |
 | [rivermoves.md](packages/rivermoves.md) | 驳运实绩与签收 |
 | [riverchanges.md](packages/riverchanges.md) | 晚靠与改泊 |
+| [riverrescue.md](packages/riverrescue.md) | 驳运甩载与改配 |

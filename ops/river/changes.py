@@ -103,6 +103,12 @@ def impact(r, changes, allocations):
     issues = []
     for p in allocations:
         order = p.order
+        rescue = getattr(p, "rescue", None)
+        ready, deadline = (
+            (max(rescue.ready, rescue.booked), rescue.deadline)
+            if rescue
+            else (max(order.ready, order.confirmed), order.deadline)
+        )
         hops = list(
             p.hops.filter(loads__active=True)
             .distinct()
@@ -114,12 +120,12 @@ def impact(r, changes, allocations):
             start = by_call.get(h.first_id, h.first).start
             end = by_call.get(h.last_id, h.last).end + timedelta(minutes=h.delay)
             if prior is None:
-                if start < max(order.ready, order.confirmed):
+                if start < ready:
                     issues.append((order.number, "ready"))
             elif prior + timedelta(minutes=h.first.terminal.transfer) > start:
                 issues.append((order.number, "transfer"))
             prior = end
-        if prior and prior > order.deadline:
+        if prior and prior > deadline:
             issues.append((order.number, "due"))
     updates = (
         RiverNotice.objects.filter(call_id__in=by_call, load__active=True)

@@ -154,7 +154,7 @@ class Operations(BatchHandling):
 
 
 def order_log(r):
-    if r.state not in ("planned", "moving", "arrived", "done"):
+    if r.state not in ("planned", "moving", "stranded", "arrived", "done"):
         return []
     rows = (
         RiverMovement.objects.filter(load__lot__order=r)

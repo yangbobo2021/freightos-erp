@@ -10,8 +10,9 @@ from . import common as c
 from . import orders as o
 from .load_board import plans
 from .models import RiverLot, RiverNotice, RiverOrder
-from .move_board import Handover, order_log
+from .move_board import order_log
 from .notice_board import handling
+from .recovery_board import Disruption, register_log
 
 BOX = Lookup(
     Container,
@@ -63,7 +64,7 @@ ITEMS = lines(
 
 
 @register
-class Orders(Handover):
+class Orders(Disruption):
     slug = c.ORDERS
     model = RiverOrder
     title = "驳运委托|Barge orders"
@@ -198,6 +199,7 @@ class Orders(Handover):
             if r.shipment_id
             else None,
             *plans(r),
+            register_log(r),
             *order_log(r),
             handling(
                 RiverNotice.objects.filter(load__lot__order=r, load__active=True)

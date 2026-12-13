@@ -473,3 +473,36 @@ class RiverChange(Reviewed):
             ),
             m.UniqueConstraint(fields=["run", "reference"], name="river_change_ref"),
         ]
+
+
+class RiverRecovery(Reviewed):
+    order = m.ForeignKey(RiverOrder, on_delete=P, related_name="recoveries")
+    previous = m.ForeignKey(RiverAllocation, on_delete=P, related_name="interruptions")
+    replacement = m.OneToOneField(RiverAllocation, on_delete=P, related_name="rescue", null=True)
+    hop = m.ForeignKey(RiverHop, on_delete=P, related_name="interruptions")
+    kind = m.CharField(max_length=16)
+    reference = m.CharField(max_length=100)
+    at = m.DateTimeField()
+    custody = m.CharField(max_length=200)
+    terminal = m.ForeignKey(RiverTerminal, on_delete=P, related_name="recoveries")
+    ready = m.DateTimeField()
+    deadline = m.DateTimeField()
+    transfers = m.PositiveIntegerField()
+    authority = m.CharField(max_length=200)
+    released = m.DateTimeField(null=True)
+    release_ref = m.CharField(max_length=100, blank=True)
+    booked = m.DateTimeField(null=True)
+    new_ref = m.CharField(max_length=100, blank=True)
+    booking_evidence = m.CharField(max_length=300, blank=True)
+    extensions = m.JSONField(default=list)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["order"],
+                condition=m.Q(state__in=("draft", "active")),
+                name="river_recovery_open",
+            ),
+            m.UniqueConstraint(fields=["order", "reference"], name="river_recovery_reference"),
+        ]

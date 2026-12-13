@@ -93,24 +93,30 @@ def score(seq, policy):
     return seq[-1].expected, len(seq), end
 
 
-def find(r, d):
+def find(r, d, rescue=None):
     lots = orders.validate(r)
     ensure(len(lots) <= 1000, "请将超过千批的业务拆分委托。")
     kinds = orders.categories(r)
     counts = Counter()
     threshold = max(r.ready, r.confirmed)
+    start_id, deadline, transfers = r.origin_id, r.deadline, r.transfers
+    if rescue:
+        start_id, deadline, transfers = rescue.terminal_id, rescue.deadline, rescue.transfers
+        threshold = max(threshold, rescue.ready, rescue.released)
     pool = (
         RiverVoyage.objects.filter(
             workspace=r.workspace,
             state="booked",
             formation__operator=r.operator,
             end__gt=threshold,
-            start__lt=r.deadline,
+            start__lt=deadline,
         )
         .select_related("formation__operator")
         .order_by("start", "pk")
     )
-    if d["run"] and r.transfers == 0:
+    if rescue:
+        pool = pool.exclude(pk=rescue.hop.run_id)
+    if d["run"] and transfers == 0:
         pool = pool.filter(pk=d["run"].pk)
     runs = list(pool[: MAX_RUNS + 1])
     if len(runs) > MAX_RUNS:
@@ -130,7 +136,7 @@ def find(r, d):
             if x.start >= threshold and terminals(r, x, kinds):
                 start_at[x.terminal_id].append((run, x))
     learn = delays(r, threshold)
-    queue = deque([(r.origin_id, threshold, ())])
+    queue = deque([(start_id, threshold, ())])
     paths = []
     memo = {}
     checks = 0
@@ -154,16 +160,16 @@ def find(r, d):
                 if direct and d["via"] and all(x.last.terminal_id != d["via"].pk for x in path):
                     continue
                 if not direct and (
-                    len(path) >= r.transfers
+                    len(path) >= transfers
                     or "transfer" not in last.terminal.services
-                    or last.terminal_id in {r.origin_id, *[x.last.terminal_id for x in path]}
+                    or last.terminal_id in {start_id, *[x.last.terminal_id for x in path]}
                 ):
                     counts["transfer"] += 1
                     continue
                 n, delay = learn.get(last.terminal_id, (0, 0))
                 if d["policy"] != "reliable":
                     delay = 0
-                if last.end + timedelta(minutes=delay) > r.deadline:
+                if last.end + timedelta(minutes=delay) > deadline:
                     counts["late"] += 1
                     continue
                 pair = (first.pk, last.pk)
@@ -195,6 +201,7 @@ def find(r, d):
         counts["limited"] += 1
     facts = canonical_digest(
         context(r, d),
+        [rescue.pk, rescue.version] if rescue else [],
         r.pk,
         r.version,
         r.booking,
@@ -207,12 +214,13 @@ def find(r, d):
     return choices, counts
 
 
-def preview(board, r, d):
-    choices, counts = find(r, d)
+def preview(board, r, d, rescue=None):
+    choices, counts = find(r, d, rescue)
+    origin, deadline = (rescue.terminal, rescue.deadline) if rescue else (r.origin, r.deadline)
     options = []
     for key, seq in choices:
-        title = " → ".join([r.origin.code, *[x.last.terminal.code for x in seq]])
-        margin = int((r.deadline - seq[-1].expected).total_seconds() // 60)
+        title = " → ".join([origin.code, *[x.last.terminal.code for x in seq]])
+        margin = int((deadline - seq[-1].expected).total_seconds() // 60)
         rows = []
         for i, x in enumerate(seq, 1):
             rows.append(
@@ -277,15 +285,15 @@ def preview(board, r, d):
             )
         )
     return suggestions(
-        "assign",
+        "resume" if rescue else "assign",
         options,
         "逐批核验每艘船与船组的全程余量，按预约核算码头吞吐。|Checked each lot against vessel and convoy space on every section and against terminal turnover.",
         notes,
     )
 
 
-def reserve(board, r, d):
-    paths, _ = find(r, d)
+def reserve(board, r, d, rescue=None):
+    paths, _ = find(r, d, rescue)
     seq = next((seq for key, seq in paths if key == d["snapshot"]), None)
     ensure(seq, "配载依据已变化，请重新测算。")
     plan = board.add(
@@ -320,11 +328,16 @@ def reserve(board, r, d):
         notices.build(hop)
         revise(x.run)
         record_event(board.req, x.run, "barge_allocated", plan=plan.number, order=r.number)
-    revise(r, state="planned")
+    revise(r, state="moving" if rescue and rescue.terminal_id != r.origin_id else "planned")
+    return plan
 
 
 def clear(board, r, d):
     plan = r.plans.get(state="active")
+    ensure(
+        not r.recoveries.filter(state="draft").exists() and not hasattr(plan, "rescue"),
+        "请在甩载与接续中核实改配。",
+    )
     loads = RiverLoad.objects.filter(hop__plan=plan, active=True)
     ensure(not loads.exclude(state="reserved").exists(), "请先处理实绩交接。")
     ensure(not r.shipment_id or r.shipment.stage != "departed", "全程已启运，请按异常处理。")
@@ -343,7 +356,7 @@ def clear(board, r, d):
 
 def check_allocated(r):
     plan = r.plans.filter(state="active").first()
-    ensure(plan, "请核对在用配载。")
+    ensure(plan and not r.recoveries.filter(state="draft").exists(), "请核对在用配载。")
     for hop in plan.hops.select_related("run__formation"):
         ensure(
             hop.run.state in ("booked", "moving") and hop.first.state in ("accepted", "arrived"),
