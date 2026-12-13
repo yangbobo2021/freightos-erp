@@ -7,9 +7,8 @@ from ..boards.forms import choice, code, count, instant, proof, ref, text
 from ..boards.freight import amount_text as num
 from ..controls.registers import CODES, Reviewable
 from . import common as c
-from . import quays, solver
+from . import eri_board, quays, solver
 from . import rotations as rot
-from .change_board import Rescheduling
 from .change_board import log as changes_log
 from .load_board import free_space
 from .models import RiverVoyage, RiverWindow
@@ -212,7 +211,7 @@ def visits(title, items):
 
 
 @register
-class Voyages(Rescheduling):
+class Voyages(eri_board.Reporting):
     slug = c.RUNS
     model = RiverVoyage
     title = "驳运联合排程|Barge rotations"
@@ -287,6 +286,7 @@ class Voyages(Rescheduling):
                 ],
             ),
             changes_log(r),
+            eri_board.log(self, r),
             *run_log(r),
             visits("本次挂靠|Current calls", calls),
             table(

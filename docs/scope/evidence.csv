@@ -96,6 +96,11 @@ B011,ops/tests/test_riverrescue.py::RiverRescue.test_missed_connection_preserves
 B011,ops/tests/test_riverrescue.py::RiverRescue.test_occupancy_changes_invalidate_resume_and_exclude_original_voyage
 B011,ops/tests/test_riverrescue.py::RiverRescue.test_release_waits_for_terminal_cancellation_and_rebuilds_both_notices
 B011,web/tests/rivermoves.spec.ts::load and discharge a barge with terminal receipts and sign off an import
+B012,ops/tests/test_rivereri.py::ERI.test_erinot_generation_for_goods_and_external_acceptance
+B012,ops/tests/test_rivereri.py::ERI.test_rejection_replacement_and_cancellation_keep_accepted_version_until_ack
+B012,ops/tests/test_rivereri.py::ERI.test_response_linkage_scope_dates_and_schema
+B012,ops/tests/test_rivereri.py::ERI.test_voyage_plan_requires_isrs_and_separate_ack
+B012,web/tests/rivereri.spec.ts::prepare ERINOT from a live allocation and verify the checked file before external handoff
 E002,ops/tests/test_outbound.py::Releases.test_warehouse_choices_and_sales_channel_availability
 E006,ops/tests/test_outward.py::Shipping.test_sales_order_from_warehouse_through_signature
 E006,ops/tests/test_returns.py::ReturnTests.test_replacement_uses_only_accepted_goods_and_releases_on_void

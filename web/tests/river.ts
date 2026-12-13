@@ -8,7 +8,7 @@ export const hour = (offset: number) =>
   new Date(Date.now() + 3600000 * offset).toISOString().slice(0, 16)
 export const utc = (offset: number) => hour(offset) + ":00Z"
 
-export async function canal(add: Add, approve: Add) {
+export async function canal(add: Add, approve: Add, eni = "") {
   const id = unique()
   const carrier = await add("customers", { name: "Inland " + id })
   const accept = async (slug: string, fields: object) => {
@@ -22,6 +22,7 @@ export async function canal(add: Add, approve: Add) {
       name: "Quay " + k + id,
       operator: carrier.id,
       place,
+      ris: eni ? place + "00001TEST100001" : "",
       zone: "Europe/Amsterdam",
       address: "Harbour " + id,
       transfer: 30,
@@ -52,9 +53,9 @@ export async function canal(add: Add, approve: Add) {
     reference: "CH" + id,
   }
   const boat = await accept("fleet", {
-    scheme: "local",
+    scheme: eni ? "eni" : "local",
     authority: "Registry " + id,
-    serial: "V" + id,
+    serial: eni || "V" + id,
     name: "Arrow " + id,
     flag: "NL",
     owner: carrier.id,
@@ -176,8 +177,8 @@ export async function activeOrder(add: Add, r: Awaited<ReturnType<Add>>, id: str
   return add(path + "/accept", proofAt(-95, "CON" + id), sent.version)
 }
 
-export async function loadedBarge(p: Page, add: Add, approve: Add) {
-  const s = await canal(add, approve)
+export async function loadedBarge(p: Page, add: Add, approve: Add, eni = "") {
+  const s = await canal(add, approve, eni)
   const run = await connection(p, add, s)
   const data = await riverFreight(add, s)
   const path = data.r.link.slice(1)

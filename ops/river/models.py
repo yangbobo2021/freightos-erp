@@ -537,3 +537,59 @@ class RiverVariance(Reviewed):
             ),
             m.UniqueConstraint(fields=["load", "reference"], name="river_variance_reference"),
         ]
+
+
+class RiverReport(Reviewed):
+    run = m.ForeignKey(RiverVoyage, on_delete=P, related_name="reports")
+    message = m.CharField(max_length=6)
+    section = m.PositiveIntegerField()
+    usage = m.CharField(max_length=8)
+    sender = m.CharField(max_length=25)
+    receiver = m.CharField(max_length=25)
+    sequence = m.PositiveIntegerField()
+    function = m.CharField(max_length=2)
+    previous = m.ForeignKey("self", on_delete=P, related_name="revisions", null=True)
+    common = m.CharField(max_length=35)
+    generated = m.DateTimeField()
+    original = m.TextField()
+    checksum = m.CharField(max_length=64)
+    facts = m.JSONField()
+    params = m.JSONField()
+    snapshot = m.CharField(max_length=64)
+    reviewed = m.DateTimeField(null=True)
+    sent = m.DateTimeField(null=True)
+    reference = m.CharField(max_length=100, blank=True)
+    sent_by = m.ForeignKey(Membership, on_delete=P, related_name="+", null=True)
+    dispatch = m.CharField(max_length=300, blank=True)
+    received = m.DateTimeField(null=True)
+    receipt = m.CharField(max_length=100, blank=True)
+    received_by = m.ForeignKey(Membership, on_delete=P, related_name="+", null=True)
+    response = m.TextField(blank=True)
+    digest = m.CharField(max_length=64, blank=True)
+    resolution = m.CharField(max_length=300, blank=True)
+    outcome = m.CharField(max_length=2, blank=True)
+    details = m.JSONField(default=dict)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["run", "message", "section", "usage", "receiver", "sequence"],
+                name="river_report_edition",
+            ),
+            m.UniqueConstraint(
+                fields=["run", "message", "section", "usage", "receiver"],
+                condition=m.Q(state__in=("draft", "approved", "sent")),
+                name="river_report_working",
+            ),
+            m.UniqueConstraint(
+                fields=["run", "message", "section", "usage", "receiver"],
+                condition=m.Q(state="accepted"),
+                name="river_report_active",
+            ),
+            m.UniqueConstraint(
+                fields=["workspace", "usage", "receiver", "receipt"],
+                condition=~m.Q(receipt=""),
+                name="river_report_response",
+            ),
+        ]

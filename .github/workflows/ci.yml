@@ -46,6 +46,9 @@ jobs:
           .venv/bin/python manage.py cds_schemas --version-cds 1.0 --install
           .venv/bin/python manage.py cds_schemas --version-cds 2.0 --install
           .venv/bin/python manage.py ncts_schemas --install
+      - name: Verify and install CESNI ES-RIS 2025/1
+        if: matrix.surface != 'postgres'
+        run: .venv/bin/python manage.py eri_schemas --install
       - name: Check the optional CIT consignment note edition
         if: github.event_name == 'workflow_dispatch' && inputs.ecn
         run: .venv/bin/python manage.py ecn_schemas --install
