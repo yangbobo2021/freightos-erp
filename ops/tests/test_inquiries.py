@@ -27,6 +27,40 @@ class PortalInquiry(PortalCase):
         item = self.call("get", office)
         return self.call("post", office + "/ask", dict(message=message), code, item["version"])
 
+    def test_client_packing_totals_before_submission_and_desk_review(self):
+        def contents():
+            return dict(
+                self.data,
+                file=[
+                    upload(
+                        "packing.csv",
+                        "Goods,Packages,Gross weight per package kg,CBM\nA,3,20,.450\nB,2,20,.300\nTotal,5,100,.750",
+                    )
+                ],
+            )
+
+        preview = self.post("inquiries/preview", contents(), 200, format="multipart")
+        self.assertEqual(preview["fields"]["packages"], "5")
+        self.assertEqual(preview["fields"]["volume"], "0.750")
+        self.assertFalse(preview["conflicts"])
+        self.assertFalse(Enquiry.objects.exists())
+        client, desk = self.mail(contents())
+        item = self.call("get", desk)
+        grid = item["attachments"][0]["loadsheet"]
+        self.assertTrue(grid["usable"])
+        payload = dict(fields=item["fields"], sheet_note="Verified directly with the sender")
+        self.call("post", desk + "/review", payload, 400, item["version"])
+        self.call(
+            "post",
+            desk + "/review",
+            dict(payload, checked_sheets=[grid["digest"]]),
+            200,
+            item["version"],
+        )
+        customer = self.retrieve(client)
+        self.assertEqual(customer["status"], "reviewed")
+        self.assertNotIn(payload["sheet_note"], str(customer))
+
     def test_preflight_without_persisting_and_separation_of_internal_mail(self):
         def contents():
             return dict(self.data, file=[upload("update.txt", "Weight: 90 kg")])

@@ -653,6 +653,21 @@ class Location(Record):
 
 
 class CargoLine(Record):
+    origin_document = models.ForeignKey(
+        Document, null=True, editable=False, on_delete=models.PROTECT, related_name="imported_lines"
+    )
+    origin_row = models.PositiveIntegerField(null=True, editable=False)
+    planned_unit = models.PositiveSmallIntegerField(
+        null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(999)]
+    )
+    net = models.DecimalField(
+        max_digits=13,
+        decimal_places=3,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0.001"))],
+    )
+    marks = models.CharField(max_length=110, blank=True)
     directory = models.JSONField(default=dict, blank=True, editable=False)
     shipment = models.ForeignKey(Shipment, on_delete=models.PROTECT, related_name="cargo_lines")
     goods = models.CharField(max_length=200)
@@ -704,6 +719,22 @@ class CargoLine(Record):
     clearance_ref = models.CharField(max_length=180, blank=True)
     notes = models.CharField(max_length=500, blank=True)
     void_reason = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(net__isnull=True)
+                | (models.Q(net__gt=0) & models.Q(net__lte=models.F("weight"))),
+                name="line_net_mass_within_gross",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(origin_document__isnull=True, origin_row__isnull=True)
+                | models.Q(
+                    origin_document__isnull=False, origin_row__isnull=False, origin_row__gt=0
+                ),
+                name="line_origin_has_both_keys",
+            ),
+        ]
 
 
 class Leg(Record):

@@ -118,7 +118,7 @@ def table(sheet, rows, issues):
             if unsafe:
                 issues.append((n, "", "formula"))
             if cells[0] == "unit":
-                from ..portal.packing import COLUMNS
+                from .manifest import COLUMNS
 
                 if [s for s in cells if s] == list(COLUMNS):
                     for col in cols:

@@ -485,6 +485,7 @@ F088,"web/tests/clientservices.spec.ts::customer accepts additional work, disput
 F089,ops/tests/test_clientquotes.py::ClientQuotes.test_receipt_then_acceptance_awaits_conversion
 F089,ops/tests/test_clientquotes.py::ClientQuotes.test_source_contact_correction_blocks_acceptance_and_reopens_repricing
 F089,ops/tests/test_inquiries.py::LinkedInquiry.test_quote_request_checks_current_tariff_and_carries_selected_route
+F089,ops/tests/test_inquiries.py::PortalInquiry.test_client_packing_totals_before_submission_and_desk_review
 F089,ops/tests/test_inquiries.py::PortalInquiry.test_preflight_without_persisting_and_separation_of_internal_mail
 F089,ops/tests/test_inquiries.py::PortalInquiry.test_staff_questions_corrections_replacement_and_quote_staleness
 F089,web/tests/clientquotes.spec.ts::a buyer follows a released air tariff back to the request and accepts before conversion
@@ -1141,6 +1142,7 @@ L007,web/tests/rivermoves.spec.ts::load and discharge a barge with terminal rece
 L008,"web/tests/field.spec.ts::share a scoped position, stop tracking, and exchange priority dispatch receipts"
 N001,ops/tests/test_correspondence.py::Correspondence.test_packet_integrity_atomicity_dedup_and_standalone
 N001,ops/tests/test_documents.py::DocumentTests.test_email_to_quote_to_job
+N001,ops/tests/test_inquiries.py::PortalInquiry.test_client_packing_totals_before_submission_and_desk_review
 N001,ops/tests/test_loadsheet.py::Sheets.test_air_intake_requires_checked_sheet_for_ai_pricing_and_document
 N001,ops/tests/test_loadsheet.py::Sheets.test_imperial_excel_and_physical_line_numbers
 N001,ops/tests/test_road_intake.py::IntakeTests.test_email_workbook_disagreement_and_stale_preview_block_posting
@@ -1281,6 +1283,7 @@ N017,"web/tests/results.spec.ts::Compare the accepted air plan against live paym
 N018,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N018,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
 N018,ops/tests/test_loadsheet.py::Sheets.test_excel_formula_hidden_multiple_sheets_and_duplicate_headers
+N018,ops/tests/test_loadsheet.py::Transfer.test_roles_rollback_and_mismatched_goods
 N018,ops/tests/test_questions.py::AccountQuestions.test_duplicate_invoice_reference_asks_for_disambiguation_without_issuing_orders
 R001,ops/tests/test_railcards.py::RailCardsTests.test_gauge_and_rights_must_match_actual_custody_date
 R001,ops/tests/test_railcards.py::RailCardsTests.test_stations_cover_network_scope_rail_services_and_independent_approval

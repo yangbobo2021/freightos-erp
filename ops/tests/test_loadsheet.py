@@ -5,8 +5,8 @@ from io import BytesIO
 
 from openpyxl import Workbook
 
+from ops.loadsheet.manifest import COLUMNS
 from ops.models import Attachment, Audit, CargoLine, Document, Quote, Shipment
-from ops.portal.packing import COLUMNS
 
 from .test_correspondence import IntakeCase, upload
 
@@ -108,7 +108,9 @@ class Sheets(IntakeCase):
         doc = Document.objects.get()
         self.assertEqual(doc.loadsheet["digest"], proof["digest"])
         self.assertEqual(doc.fields, dict(packages="5", weight="100.000", volume="0.750"))
-        self.assertEqual(self.call("get", f"documents/{doc.pk}/packing"), proof)
+        detail = self.call("get", f"documents/{doc.pk}/packing")
+        self.assertIn("review", detail.pop("transfer")["blocked"])
+        self.assertEqual(detail, proof)
         self.assertIsNone(doc.reviewed_by_id)
 
     def test_imperial_excel_and_physical_line_numbers(self):
@@ -258,3 +260,217 @@ class Sheets(IntakeCase):
         Attachment.objects.update(data=CSV.replace(",3,", ",4,").encode())
         self.call("post", f"inbox/{item['id']}/review", self.checked(item), 409, 1)
         self.assertFalse(Audit.objects.filter(action="review").exists())
+
+
+PACKING = """Goods,Packages,Gross weight (kg),Net kg,CBM,Marks,Country,Package type,Unit
+Wool,3,60,45,0.45,A,CN,Box,1
+Fabric,2,40,29,0.3,B,,,
+"""
+
+
+class Transfer(IntakeCase):
+    def job(self, **extra):
+        data = dict(
+            origin="CNPVG",
+            destination="DEFRA",
+            mode="air",
+            direction="import",
+            customer=self.client_org["id"],
+            equipment="LOOSE",
+            quantity=2,
+            goods="Textiles",
+            weight="100",
+            volume="0.75",
+            packages=5,
+        )
+        return self.create("shipments", dict(data, **extra))
+
+    def form(self, raw=PACKING, kind="packing", **job_data):
+        job = self.job(**job_data)
+        doc = self.send(
+            dict(shipment=job["id"], kind=kind, file=upload("list.csv", raw)), "documents"
+        )
+        self.doc = doc
+        self.path = f"documents/{doc['id']}"
+        summary = doc["loadsheet"]
+        self.review = dict(fields=doc["fields"], checked_sheets=[summary["digest"]])
+        self.draft = dict(
+            job_version=job["version"],
+            source=summary["digest"],
+            evidence="Packing original reconciled",
+        )
+        self.key = f"shipments/{job['id']}"
+        return job
+
+    def confirm(self):
+        self.call("post", self.path + "/review", self.review, 200, 1)
+
+    def preview(self, code=200, **kwargs):
+        return self.call("post", self.path + "/prepare_cargo", dict(self.draft, **kwargs), code, 2)
+
+    def adopt(self, proof, code=200, version=2, **kwargs):
+        return self.call(
+            "post",
+            self.path + "/adopt",
+            dict(self.draft, digest=proof["digest"], **kwargs),
+            code,
+            version,
+        )
+
+    def test_fill_in_blanks_and_preserve_original_cargo_link(self):
+        from uuid import uuid4
+
+        job = self.form()
+        self.assertEqual(self.doc["fields"], dict(packages="5", weight="100.000", volume="0.750"))
+        self.draft.update(
+            defaults=dict(country="nl", unit=1, package_type="CTN"), rows={"3": {"unit": 2}}
+        )
+        self.call("post", self.path + "/prepare_cargo", self.draft, 400, 1)
+        self.call("post", self.path + "/review", dict(fields=self.doc["fields"]), 400, 1)
+        self.confirm()
+        proof = self.preview()
+        self.assertEqual(proof["rows"], [2, 3])
+        self.assertEqual(proof["lines"][0]["country"], "CN")
+        self.assertEqual(proof["lines"][1]["country"], "NL")
+        self.assertEqual(proof["lines"][1]["unit"], 2)
+        self.assertEqual(len(proof["changes"]), 1)
+        self.assertFalse(CargoLine.objects.exists())
+        for rows in (
+            {"2": {"unit": 2}},
+            {"3": {"weight": 200}},
+            {"2": {"country": "CA"}},
+            {"4": {}},
+            {"3": {"unit": 3}},
+        ):
+            self.preview(400, rows=rows)
+        self.adopt(proof, 409, version=1)
+        self.adopt(proof, 409, job_version=999)
+        self.adopt(proof, 409, source="future")
+        self.adopt(proof, 409, rows={"3": {"unit": 1}})
+        self.adopt(proof, 409, evidence="Change evidence")
+        self.assertFalse(CargoLine.objects.exists())
+        key = str(uuid4())
+        for _ in range(2):
+            out = self.call(
+                "post",
+                self.path + "/adopt",
+                dict(self.draft, digest=proof["digest"]),
+                200,
+                2,
+                HTTP_IDEMPOTENCY_KEY=key,
+            )
+            self.assertEqual(len(out["created"]), 2)
+        current = self.call("get", self.key)
+        self.assertEqual(current["stage"], "draft")
+        self.assertEqual(current["version"], job["version"] + 1)
+        self.assertEqual(current["cargo_summary"]["packages"], 5)
+        self.assertEqual(current["cargo_summary"]["weight"], "100.000")
+        a, b = current["cargo_lines"]
+        self.assertEqual((a["net"], a["planned_unit"], a["marks"]), ("45.000", 1, "A"))
+        self.assertEqual((b["net"], b["planned_unit"], b["marks"]), ("29.000", 2, "B"))
+        self.assertEqual((b["origin_document"], b["origin_row"]), (self.doc["id"], 3))
+        self.assertIn(self.doc["number"], b["notes"])
+        self.assertEqual(
+            Audit.objects.get(action="adopt_packing").changes["changes"], proof["changes"]
+        )
+        info = self.call("get", self.path + "/packing")
+        self.assertIn("existing", info["transfer"]["blocked"])
+        self.adopt(proof, 400, job_version=current["version"])
+        entry = f"cargo/{b['id']}"
+        self.call("patch", entry, dict(net="41"), 400, 1)
+        self.call("patch", entry, dict(weight="14"), 400, 1)
+        self.call("patch", entry, dict(planned_unit=3), 400, 1)
+        self.call("patch", self.key, dict(quantity=1), 400, current["version"])
+        edited = self.call(
+            "patch", entry, dict(net="25", origin_document=None, origin_row=99), 200, 1
+        )
+        self.assertEqual(edited["origin_document"], self.doc["id"])
+        self.assertEqual(edited["origin_row"], 3)
+        self.assertEqual(edited["net"], "25.000")
+
+    def test_roles_rollback_and_mismatched_goods(self):
+        from unittest.mock import patch
+
+        from rest_framework.exceptions import ValidationError
+
+        self.form(CSV)
+        self.confirm()
+        proof = self.preview()
+        self.use(self.member("sales"), self.workspace)
+        self.preview(403)
+        self.adopt(proof, 403)
+        self.use(self.member("ops"), self.workspace)
+        self.adopt(proof, 409)
+        proof = self.preview()
+        with patch("ops.loadsheet.transfer.on_job", side_effect=ValidationError("late failure")):
+            self.adopt(proof, 400)
+        self.assertFalse(CargoLine.objects.exists())
+        self.assertFalse(Audit.objects.filter(resource="cargoline").exists())
+        self.assertEqual(Shipment.objects.get().version, self.draft["job_version"])
+        self.adopt(proof)
+        self.assertEqual(CargoLine.objects.count(), 2)
+        self.use(self.owner, self.remote)
+        self.preview(404)
+        self.use(self.owner, self.workspace)
+        self.form(CSV, weight="99")
+        self.confirm()
+        self.preview(400)
+        status = self.call("get", self.path + "/packing")["transfer"]
+        self.assertEqual(status["differences"], ["weight"])
+        self.form(CSV, kind="invoice")
+        self.confirm()
+        self.preview(400)
+        self.form(CSV)
+        self.review.update(
+            fields=dict(self.doc["fields"], weight="99"), note="Weight corrected in letter"
+        )
+        self.confirm()
+        self.preview(400)
+        self.assertEqual(self.call("get", self.path + "/packing")["transfer"]["checks"], ["weight"])
+
+    def test_clearance_and_stage_change(self):
+        self.form(CSV, category="valuable")
+        self.confirm()
+        self.preview(400)
+        self.draft["clearance"] = "Reviewed by handling lead"
+        proof = self.preview()
+        self.adopt(proof)
+        self.assertEqual(CargoLine.objects.filter(clearance_ref=self.draft["clearance"]).count(), 2)
+        job = self.form(CSV)
+        self.confirm()
+        proof = self.preview()
+        Shipment.objects.filter(pk=job["id"]).update(stage="departed")
+        self.adopt(proof, 400)
+        self.assertFalse(CargoLine.objects.filter(shipment_id=job["id"]).exists())
+
+    def test_original_and_review_stale_and_optional_data_cannot_supply_missing_totals(self):
+        self.form(CSV)
+        self.confirm()
+        proof = self.preview()
+        self.call("post", self.path + "/archive", dict(reason="Replacement"), 200, 2)
+        self.adopt(proof, 409)
+        self.adopt(proof, 400, version=3)
+        self.form(CSV)
+        self.confirm()
+        proof = self.preview()
+        Document.objects.filter(pk=self.doc["id"]).update(data=b"stale")
+        self.adopt(proof, 409)
+        self.form("Goods,Packages,Gross weight (kg)\nCoat,3,60\nSocks,2,40")
+        self.confirm()
+        self.preview(400)
+        self.assertIn("incomplete", self.call("get", self.path + "/packing")["transfer"]["blocked"])
+        self.assertFalse(CargoLine.objects.exists())
+
+    def test_maximum_table_has_bounded_database_work(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        rows = "\n".join(f"SKU-{i:03},1,400,.003,CN,Box,1" for i in range(250))
+        self.form("Goods,Packages,Gross weight g,CBM,COO,Package type,Unit\n" + rows, packages=250)
+        self.confirm()
+        proof = self.preview()
+        with CaptureQueriesContext(connection) as queries:
+            self.adopt(proof)
+        self.assertLess(len(queries), 100)
+        self.assertEqual(CargoLine.objects.count(), 250)
+        self.assertEqual(Audit.objects.filter(resource="cargoline", action="create").count(), 250)

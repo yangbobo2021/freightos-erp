@@ -2,7 +2,6 @@
 """Review the original packing list without giving a customer operational authority."""
 
 from django.utils import timezone
-from rest_framework.exceptions import ValidationError
 
 from ..access import OPERATIONS, record_event, revise
 from ..boards.base import (
@@ -20,8 +19,7 @@ from ..boards.base import (
 )
 from ..boards.forms import area, choice, count, proof
 from ..boards.freight import ensure
-from ..brokerage.service import on_job
-from ..freight import CargoSerializer, verify_cargo
+from ..loadsheet import manifest as m
 from ..models import Role, Stage
 from ..movement import REVIEWED
 from ..sales.service import stale
@@ -38,37 +36,9 @@ def criteria(r):
 
 
 def adopt(req, job, v, clearance):
-    ensure(
-        not job.cargo_lines.filter(void_reason="").exists(),
-        "已有货物明细，请逐行核对，避免重复转入。",
-    )
-    created = []
-    for i, item in enumerate(v.manifest["lines"], 1):
-        data = {
-            k: val
-            for k, val in item.items()
-            if k in p.COLUMNS and k not in ("unit", "net", "marks")
-        }
-        if item["category"] in REVIEWED:
-            data["clearance_ref"] = clearance
-        data.update(
-            shipment=job.pk,
-            notes=f"{v.load.number} V{v.revision} · #{i} · {item['unit']} · "
-            + item.get("marks", ""),
-        )
-        serializer = CargoSerializer(data=data, context={"request": req})
-        if not serializer.is_valid():
-            raise ValidationError({f"第 {i} 行": serializer.errors})
-        row = serializer.save(workspace=req.workspace)
-        record_event(
-            req, row, "create", job.number, source=v.load.number, revision=v.revision, line=i
-        )
-        created.append([row.pk, row.version])
-    verify_cargo(job)
-    revise(job)
-    on_job(req, job)
-    record_event(req, job, "items", source=v.load.number, revision=v.revision, lines=created)
-    return created
+    from ..loadsheet.transfer import save_lines
+
+    return save_lines(req, job, v.manifest["lines"], v.load.number, v.revision, clearance)
 
 
 def accept(req, r, d):
@@ -282,7 +252,7 @@ class PackDesk(Board):
                         a["weight"],
                         a.get("net"),
                         a["volume"],
-                        " × ".join(a[k] for k in p.DIM if k in a),
+                        " × ".join(a[k] for k in m.DIM if k in a),
                         a.get("lot"),
                         a.get("serial"),
                         a.get("marks"),

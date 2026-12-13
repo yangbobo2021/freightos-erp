@@ -18,6 +18,7 @@ from .directory.match import by_mail
 from .dossiers.service import on_document
 from .extraction import MAIL_KEYS, extract, normalize_fields
 from .files import limited, read_file
+from .freight import Cargo
 from .loadsheet.calculation import suggestions
 from .loadsheet.reader import analyze
 from .loadsheet.review import confirmation, rescan
@@ -364,6 +365,7 @@ class Original(DocumentSerializer):
 
 
 class Documents(ReadRecords):
+    action_roles = {"prepare_cargo": Cargo.write_roles, "adopt": Cargo.write_roles}
     write_roles = (*DESK, "warehouse", "dispatch", "customs")
     queryset = Document.objects.select_related("shipment").defer("data")
     serializer_class = DocumentSerializer
@@ -430,7 +432,23 @@ class Documents(ReadRecords):
 
     @action(detail=True)
     def packing(self, request, pk=None):
-        return Response(rescan(self.get_object()))
+        from .loadsheet.transfer import state
+
+        doc = self.get_object()
+        grid = rescan(doc)
+        return Response(dict(**grid, transfer=state(request, doc, grid)))
+
+    @action(detail=True, methods=["post"])
+    def prepare_cargo(self, request, pk=None):
+        from .loadsheet.transfer import prepare
+
+        return Response(prepare(request, self.get_object()))
+
+    @action(detail=True, methods=["post"])
+    def adopt(self, request, pk=None):
+        from .loadsheet.transfer import transfer
+
+        return Response(transfer(request, self.get_object()))
 
     @action(detail=True, methods=["post"])
     def review(self, request, pk=None):

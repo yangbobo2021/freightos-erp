@@ -1782,5 +1782,9 @@
   "这份原件没有可核对的装箱表。": "There is no recognized packing table in this original.",
   "装箱原件与识别记录不一致，请重新核实原件。": "The packing list and the reading differ. Recheck the original.",
   "请逐份核对装箱表的原件、逐行换算与合计。": "Check each packing sheet against its original, line conversions and totals.",
-  "装箱表有异常或采用值不同，请说明核实经过。": "Explain your review of packing issues or differences from calculated totals."
+  "装箱表有异常或采用值不同，请说明核实经过。": "Explain your review of packing issues or differences from calculated totals.",
+  "只能补录原件缺少的品名、原产地、包装类型或单元序号。": "Only missing descriptions, origins, package types and unit numbers may be filled in.",
+  "请核实装箱原件行号。": "Check the packing sheet row numbers.",
+  "请核实单证、件重尺和已有装载资料，当前不能转入。": "Check document status, shipment totals and existing packing records before importing.",
+  "请先预览本次转入的明细，确认后再提交。": "Preview the current cargo lines and confirm before submitting."
 }

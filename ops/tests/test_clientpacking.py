@@ -141,6 +141,8 @@ class ClientPacking(PortalCase):
         )
         self.assertNotIn("INTERNAL", str(r))
         self.assertEqual(CargoLine.objects.count(), 2)
+        row = CargoLine.objects.order_by("pk").first()
+        self.assertEqual((row.planned_unit, str(row.net), row.marks), (1, "85.000", "K-1"))
         self.assertEqual(Shipment.objects.get().stage, "booked")
         self.assertFalse(Task.objects.filter(source="packing-plans", completed_at=None).exists())
         self.labels(409, digest="wrong")

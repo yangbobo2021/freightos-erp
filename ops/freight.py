@@ -117,6 +117,10 @@ class CargoSerializer(ChildSerializer):
         def get(key):
             return self.value(attrs, key)
 
+        if get("net") is not None and get("net") > get("weight"):
+            raise ValidationError({"net": "净重不能大于毛重。"})
+        if get("planned_unit") is not None and get("planned_unit") > get("shipment").quantity:
+            raise ValidationError({"planned_unit": "单元序号应在本票计划数量内。"})
         if get("country") not in COUNTRY_CODES:
             raise ValidationError({"country": "请选择原产地。"})
         if bool(get("currency")) != (get("value") is not None):

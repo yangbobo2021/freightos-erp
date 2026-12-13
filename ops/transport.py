@@ -266,6 +266,13 @@ class ShipmentSerializer(DirectorySerializer):
                 raise ValidationError("请先释放当前分配的货柜才能更改装载单元。")
             if previous.containers.filter(returned=False).count() > self.value(attrs, "quantity"):
                 raise ValidationError("计划箱量不能少于已分配的货柜数。")
+            if (
+                self.value(attrs, "quantity") < previous.quantity
+                and previous.cargo_lines.filter(
+                    void_reason="", planned_unit__gt=self.value(attrs, "quantity")
+                ).exists()
+            ):
+                raise ValidationError("单元序号应在本票计划数量内。")
         customer = self.value(attrs, "customer")
         if not previous or customer.pk != previous.customer_id:
             if not customer.active:

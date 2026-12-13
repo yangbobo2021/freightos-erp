@@ -12,6 +12,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from ..access import Conflict, check_version, positive_id, record_event
 from ..boards.freight import ensure
 from ..files import limited
+from ..loadsheet import manifest as m
 from ..models import Stage
 from ..records import text_input
 from ..reportbook import export
@@ -66,7 +67,7 @@ def detail(job, r):
         revision=r.revision if r else 0,
         closing=r.closing_note if r else "",
         reopening=r.reopening if r else "",
-        draft=p.inputs(r.draft["lines"]) if r and r.draft else [],
+        draft=m.inputs(r.draft["lines"]) if r and r.draft else [],
         draft_reference=r.draft.get("reference") if r else None,
         draft_note=r.draft.get("note") if r else None,
         current=v.manifest if v else None,
@@ -101,8 +102,8 @@ def source(req, job):
     files = req.FILES.getlist("file")
     ensure(len(files) == 1, "请提交一份 CSV 或 XLSX。")
     file = files[0]
-    table = read_table(file.name, limited(file), p.COLUMNS, p.MANDATORY)
-    return dict(lines=p.inputs(p.normalized(job, [row for _, row in table])))
+    table = read_table(file.name, limited(file), m.COLUMNS, m.MANDATORY)
+    return dict(lines=m.inputs(m.normalized(job, [row for _, row in table])))
 
 
 def workbook(r, v):
@@ -110,12 +111,12 @@ def workbook(r, v):
     info = v.approved["shipment"]
     ref = f"{r.number}-V{v.revision}"
     columns = [("first", 10), ("last", 10)] + [
-        (k, 24 if k in ("goods", "marks") else 18) for k in p.COLUMNS
+        (k, 24 if k in ("goods", "marks") else 18) for k in m.COLUMNS
     ]
 
     def typed(row, k):
         value = row.get(k)
-        if value is not None and k in ("weight", "volume", "net", "temp_min", "temp_max", *p.DIM):
+        if value is not None and k in ("weight", "volume", "net", "temp_min", "temp_max", *m.DIM):
             return Decimal(value)
         return value
 
@@ -210,7 +211,7 @@ class Template(Access):
         from ..imports import blank_table
 
         return blank_table(
-            "packing", request.query_params.get("lang") == "en", p.COLUMNS, p.MANDATORY
+            "packing", request.query_params.get("lang") == "en", m.COLUMNS, m.MANDATORY
         )
 
 
