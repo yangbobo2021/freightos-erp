@@ -189,6 +189,7 @@ export async function acceptedOrder(
   setup: Awaited<ReturnType<typeof railway>>,
   job: Awaited<ReturnType<Add>>,
   extra: object = {},
+  packing = "Case",
 ) {
   let order = await railOrder(add, setup, job, extra)
   const path = order.link.slice(1) + "/"
@@ -196,7 +197,7 @@ export async function acceptedOrder(
     path + "lot",
     {
       mark: "LOT" + setup.id,
-      items: [{ packing: "Case", packages: 30, weight: "20000", volume: 10 }],
+      items: [{ packing, packages: 30, weight: "20000", volume: 10 }],
       ...verification,
     },
     order.version,

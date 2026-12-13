@@ -397,6 +397,7 @@ class Notes(handoff.HandoverActions):
         return json.dumps(contents, ensure_ascii=False, indent=2).encode(), "application/json"
 
     def display(self, r):
+        from ..railnet import ecn_board
         from ..railnet.instruction_board import READ, ledger
 
         sections = [
@@ -429,6 +430,11 @@ class Notes(handoff.HandoverActions):
             if r.medium == "electronic"
             and r.profile in ("cn", "smgs", "joint", "cim")
             and self.req.member.role in handoff.READ
+            else None,
+            ecn_board.register_view(r)
+            if r.profile == "joint"
+            and r.medium == "electronic"
+            and self.req.member.role in ecn_board.READ
             else None,
             ledger(r.instructions.all())
             if r.profile == "na" and self.req.member.role in READ

@@ -576,6 +576,9 @@ R008,"web/tests/railpaths.spec.ts::inspect a rail route with limited history, re
 R009,ops/tests/test_railexchange.py::ElectronicRail.test_corrupt_or_incomplete_worksheet_and_replacement
 R009,ops/tests/test_railexchange.py::ElectronicRail.test_domestic_return_preserves_identifier_and_blocks_direct_signature
 R009,ops/tests/test_railnotes.py::RailNotes.test_cn_local_and_na_inputs_enforce_scope_and_fields
+R010,ops/tests/test_railecn.py::ElectronicConsignment.test_published_uti_pattern_is_retained
+R010,ops/tests/test_railecn.py::ElectronicConsignment.test_receiving_side_corrected_notification_acknowledges_exact_version
+R010,ops/tests/test_railecn.py::ElectronicConsignment.test_semantic_conflicts_after_schema_and_dossier_reconciliation
 R010,ops/tests/test_railexchange.py::ElectronicRail.test_common_note_xml_and_carrier_sections
 R010,ops/tests/test_railexchange.py::ElectronicRail.test_reconsignment_links_original_across_two_profiles
 R010,ops/tests/test_railnotes.py::RailNotes.test_common_note_needs_intermediate_station_and_commodity_code
@@ -583,8 +586,11 @@ R010,ops/tests/test_railnotes.py::RailNotes.test_reconsignment_chain_requires_pr
 R010,ops/tests/test_railnotes.py::RailNotes.test_split_by_lot_versus_multiple_wagon_agreement
 R010,ops/tests/test_railops.py::RailOperations.test_carrier_interchange_transfer_and_new_document_are_separate
 R010,ops/tests/test_railrecovery.py::Recoveries.test_later_consignment_after_movement_and_missed_connection
+R010,web/tests/railecn.spec.ts::verify an ECN file then match partner acknowledgement at the conversion station
 R010,"web/tests/railexchange.spec.ts::compare returned interline XML, review it on mobile and record acceptance"
 R010,"web/tests/railnotes.spec.ts::prepare a scoped rail consignment, verify independently and track the original"
+R011,ops/tests/test_railecn.py::ElectronicConsignment.test_receiving_side_corrected_notification_acknowledges_exact_version
+R011,ops/tests/test_railecn.py::ElectronicConsignment.test_semantic_conflicts_after_schema_and_dossier_reconciliation
 R011,ops/tests/test_railexchange.py::ElectronicRail.test_cancellation_and_isolation
 R011,ops/tests/test_railexchange.py::ElectronicRail.test_document_reference_conflict_and_custody_protection
 R011,ops/tests/test_railexchange.py::ElectronicRail.test_domestic_return_preserves_identifier_and_blocks_direct_signature
@@ -593,12 +599,15 @@ R011,ops/tests/test_railnotes.py::RailNotes.test_accepted_address_recall_never_r
 R011,ops/tests/test_railnotes.py::RailNotes.test_draft_review_attachment_protection_receipt_and_replacement_history
 R011,ops/tests/test_railnotes.py::RailNotes.test_reconsignment_chain_requires_predecessor_and_releases_downstream_first
 R011,ops/tests/test_railnotes.py::RailNotes.test_split_by_lot_versus_multiple_wagon_agreement
+R011,web/tests/railecn.spec.ts::verify an ECN file then match partner acknowledgement at the conversion station
 R011,"web/tests/railnotes.spec.ts::prepare a scoped rail consignment, verify independently and track the original"
 R012,ops/tests/test_railops.py::RailOperations.test_actual_container_pair_requires_approved_combination_and_both_seal_receipts
 R012,ops/tests/test_railops.py::RailOperations.test_crossing_controls_actual_arrival_independent_of_import_permission
 R012,ops/tests/test_railops.py::RailOperations.test_previous_leg_and_rail_event_write_through_block_manual_duplicates
 R012,ops/tests/test_railops.py::RailOperations.test_terminal_custody_load_acceptance_rollback_and_milestone_gates
 R012,"web/tests/railops.spec.ts::marshal and unload a rail consignment, preserving wagon custody through arrival"
+R013,ops/tests/test_railecn.py::ElectronicConsignment.test_partner_reply_controls_physical_transition
+R013,ops/tests/test_railecn.py::ElectronicConsignment.test_test_exchange_cannot_satisfy_active_production_agreement
 R013,ops/tests/test_railnotes.py::RailNotes.test_reconsignment_chain_requires_predecessor_and_releases_downstream_first
 R013,ops/tests/test_railops.py::RailOperations.test_carrier_interchange_transfer_and_new_document_are_separate
 R013,ops/tests/test_railops.py::RailOperations.test_crossing_controls_actual_arrival_independent_of_import_permission
@@ -620,6 +629,7 @@ R015,ops/tests/test_railrecovery.py::Recoveries.test_whole_group_and_crossing_co
 R015,ops/tests/test_railruns.py::RailRunTests.test_changes_preserve_handoffs_reservations_and_remember_previous_timetable
 R015,web/tests/railrecovery.spec.ts::recover a missed wagon under a separately confirmed continuation
 R015,"web/tests/railruns.spec.ts::recommend wagons on a train, check segment capacity and trace a timetable change"
+R016,ops/tests/test_railecn.py::ElectronicConsignment.test_delivery_advice_cannot_replace_physical_release
 R016,ops/tests/test_railreceipts.py::RailReceiving.test_complete_shortage_requires_settlement_without_claiming_a_delivery
 R016,ops/tests/test_railreceipts.py::RailReceiving.test_prior_refusal_actor_cannot_approve_a_later_pooled_resolution
 R016,ops/tests/test_railreceipts.py::RailReceiving.test_recount_refusal_restore_with_evidence_and_download
@@ -647,11 +657,17 @@ R019,ops/tests/test_railx12.py::Carload.test_out_of_order_and_duplicate_advice_c
 R019,ops/tests/test_railx12.py::Carload.test_refused_instruction_needs_a_new_control_and_verified_reply
 R019,ops/tests/test_railx12.py::Carload.test_southbound_pro_forma_conditions_and_value
 R019,web/tests/railx12.spec.ts::approve a carload 404 and import the matching functional acknowledgement
+R020,ops/tests/test_railecn.py::ElectronicConsignment.test_delivery_advice_cannot_replace_physical_release
+R020,ops/tests/test_railecn.py::ElectronicConsignment.test_partner_reply_controls_physical_transition
+R020,ops/tests/test_railecn.py::ElectronicConsignment.test_published_uti_pattern_is_retained
+R020,ops/tests/test_railecn.py::ElectronicConsignment.test_receiving_side_corrected_notification_acknowledges_exact_version
+R020,ops/tests/test_railecn.py::ElectronicConsignment.test_semantic_conflicts_after_schema_and_dossier_reconciliation
 R020,ops/tests/test_railexchange.py::ElectronicRail.test_common_note_xml_and_carrier_sections
 R020,ops/tests/test_railexchange.py::ElectronicRail.test_corrupt_or_incomplete_worksheet_and_replacement
 R020,ops/tests/test_railexchange.py::ElectronicRail.test_document_reference_conflict_and_custody_protection
 R020,ops/tests/test_railexchange.py::ElectronicRail.test_domestic_return_preserves_identifier_and_blocks_direct_signature
 R020,ops/tests/test_railexchange.py::ElectronicRail.test_reconsignment_links_original_across_two_profiles
+R020,web/tests/railecn.spec.ts::verify an ECN file then match partner acknowledgement at the conversion station
 R020,"web/tests/railexchange.spec.ts::compare returned interline XML, review it on mobile and record acceptance"
 T001,ops/tests/test_fleet.py::FleetTests.test_owned_and_contract_carriers_validate_distinct_resources
 T001,ops/tests/test_fleet.py::FleetTests.test_region_driver_category_approval_withdrawal_and_inactive_partner

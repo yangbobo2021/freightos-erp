@@ -138,6 +138,10 @@ def approve(board, train, d):
         ensure(d["effect"] == "confirmed", "交接需要实际核准。")
     order = hop.plan.order
     c.chronological(d["at"], order.confirmed_at)
+    if kind == "transition":
+        from ..railnet import ecn_flow
+
+        ecn_flow.transition(hop, stops[train.current - 1].station, d["at"])
     if kind in HANDOFF:
         ensure(hop.state in ("planned", "moving"), "请核对交接顺序。")
         if kind in ("transition", "reissue"):

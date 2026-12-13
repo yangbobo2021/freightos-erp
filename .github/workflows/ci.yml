@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      ecn:
+        description: Check ECN 1.4 from the pinned public catalogue
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -41,6 +46,9 @@ jobs:
           .venv/bin/python manage.py cds_schemas --version-cds 1.0 --install
           .venv/bin/python manage.py cds_schemas --version-cds 2.0 --install
           .venv/bin/python manage.py ncts_schemas --install
+      - name: Check the optional CIT consignment note edition
+        if: github.event_name == 'workflow_dispatch' && inputs.ecn
+        run: .venv/bin/python manage.py ecn_schemas --install
       - name: Verify and install the ERA railway schema catalogue
         if: matrix.surface != 'postgres'
         run: .venv/bin/python manage.py rail_schemas --install

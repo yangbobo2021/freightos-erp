@@ -264,10 +264,11 @@ def accept(board, n, d, returned=None):
 
 
 def revoke(board, n, d):
-    from ..railnet import handoff
+    from ..railnet import ecn_flow, handoff
     from ..railnet.instructions import conclusion
 
     conclusion(n, d["at"], False)
+    ecn_flow.revoke(board, n, d["at"])
     handoff.revoke(board, n, d)
     ensure(not n.reconsigned.filter(state__in=p.LIVE).exists(), "请先处理重办的后程运单。")
     ensure(

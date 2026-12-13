@@ -245,3 +245,76 @@ class RailOriginal(Reviewed):
                 name="rail_live_copy_hash",
             ),
         ]
+
+
+class RailEcn(Reviewed):
+    note = m.ForeignKey("ops.RailNote", on_delete=P, related_name="ecn_links")
+    partner = m.ForeignKey(Customer, on_delete=P, related_name="ecn_links")
+    agreement = m.CharField(max_length=180)
+    usage = m.CharField(max_length=1)
+    side = m.CharField(max_length=12)
+    local = m.CharField(max_length=4)
+    remote = m.CharField(max_length=4)
+    own = m.CharField(max_length=4)
+    other = m.CharField(max_length=4)
+    dossier = m.CharField(max_length=19)
+    terms = m.JSONField()
+    basis = m.CharField(max_length=64)
+    edition = m.IntegerField(default=-1)
+    payload = m.CharField(max_length=64, blank=True)
+    last_at = m.DateTimeField(null=True)
+    exchanged = m.DateTimeField(null=True)
+    termination = m.JSONField(default=dict)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["workspace", "usage", "dossier"],
+                condition=~m.Q(state="rejected"),
+                name="rail_ecn_dossier_unique",
+            ),
+            m.UniqueConstraint(
+                fields=["note", "usage"],
+                condition=~m.Q(state__in=("rejected", "void")),
+                name="rail_ecn_contract_once",
+            ),
+        ]
+
+
+class RailEcnMessage(Reviewed):
+    agreement = m.ForeignKey(RailEcn, on_delete=P, related_name="messages")
+    inbound = m.BooleanField()
+    usage = m.CharField(max_length=1)
+    sender = m.CharField(max_length=4)
+    identifier = m.CharField(max_length=13)
+    message = m.CharField(max_length=5)
+    reference = m.CharField(max_length=18)
+    edition = m.PositiveSmallIntegerField()
+    prepared = m.DateTimeField()
+    received = m.DateTimeField()
+    original = m.TextField()
+    checksum = m.CharField(max_length=64)
+    payload = m.CharField(max_length=64)
+    facts = m.JSONField()
+    reply_to = m.ForeignKey("self", on_delete=P, related_name="replies", null=True)
+    dispatch = m.JSONField(default=dict)
+    sent = m.DateTimeField(null=True)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["workspace", "sender", "usage", "identifier"],
+                name="rail_ecn_interchange_once",
+            ),
+            m.UniqueConstraint(
+                fields=["workspace", "sender", "usage", "reference"], name="rail_ecn_message_once"
+            ),
+            m.UniqueConstraint(
+                fields=["agreement"],
+                condition=m.Q(state__in=("draft", "ready")),
+                name="rail_one_ecn_pending",
+            ),
+        ]
+        indexes = [m.Index(fields=["workspace", "state", "message"])]
