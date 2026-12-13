@@ -3,14 +3,17 @@
 
 import re
 from collections import defaultdict
+from itertools import islice
 
+from django.core import signing
 from django.db.models import CharField, Q, Value
 from django.db.models.functions import Cast
 from django.http import Http404
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from ..access import Scoped, scoped
+from ..access import STAFF, Scoped, require, scoped
 from ..models import Consol, Container, Customer, Shipment, Task
 from .base import BOARDS, route
 from .forms import pair
@@ -86,23 +89,88 @@ class Related(Scoped, APIView):
         return Response(list(sets_for(request, key, pk)))
 
 
-def pending(request):
+def permitted_batch(request, tasks):
+    """Resolve all visible work targets once per batch, keeping task order."""
+    targets = defaultdict(set)
+    for item in tasks:
+        match = re.fullmatch(r"/work/([a-z0-9-]+)/([1-9][0-9]{0,17})", item.work_link)
+        cls = BOARDS.get(match[1]) if match else None
+        if cls and request.member.role in cls.read:
+            targets[cls].add(int(match[2]))
+    queries = [
+        cls(request)
+        .query()
+        .filter(pk__in=ids)
+        .order_by()
+        .values_list(Value(cls.slug, output_field=CharField()), "pk")
+        for cls, ids in targets.items()
+    ]
+    if queries:
+        allowed = {route(slug, pk) for slug, pk in queries[0].union(*queries[1:], all=True)}
+        yield from (item for item in tasks if item.work_link in allowed)
+
+
+def pending(request, q="", mine=False, after=None):
     tasks = Task.objects.filter(
         workspace=request.workspace, managed=True, completed_at=None, work_link__startswith="/work/"
     ).order_by("due_on", "priority", "pk")
-    for item in tasks[:60]:
-        match = re.fullmatch(r"/work/([a-z0-9-]+)/([1-9][0-9]{0,17})", item.work_link)
-        cls = BOARDS.get(match[1]) if match else None
-        if not cls or request.member.role not in cls.read:
-            continue
-        if not cls(request).query().filter(pk=int(match[2])).exists():
-            continue
-        yield dict(
-            type="operation",
-            id=item.pk,
-            number=item.number,
-            label=item.title,
-            kind="action",
-            due=item.due_on,
-            link=item.work_link,
+    if mine:
+        tasks = tasks.filter(owner=request.member)
+    if q:
+        tasks = tasks.filter(
+            Q(title__icontains=q) | Q(number__icontains=q) | Q(shipment__number__icontains=q)
         )
+    if after:
+        due, priority, pk = after
+        tasks = tasks.filter(
+            Q(due_on__gt=due)
+            | Q(due_on=due, priority__gt=priority)
+            | Q(due_on=due, priority=priority, pk__gt=pk)
+        )
+    stream = tasks.only("number", "title", "work_link", "due_on", "priority", "owner_id").iterator(
+        chunk_size=40
+    )
+    while batch := list(islice(stream, 40)):
+        for item in permitted_batch(request, batch):
+            yield dict(
+                type="operation",
+                id=item.pk,
+                number=item.number,
+                label=item.title,
+                kind="action",
+                due=item.due_on,
+                link=item.work_link,
+                mine=item.owner_id == request.member.pk,
+                priority=item.priority,
+            )
+
+
+class Backlog(Scoped, APIView):
+    salt = "ops.work.backlog"
+    size = 12
+
+    def get(self, request):
+        require(request, STAFF)
+        q = request.query_params.get("q", "").strip()
+        mine = request.query_params.get("mine") == "1"
+        if len(q) > 150:
+            raise ValidationError("请输入 150 字以内的任务或业务编号。")
+        scope = [request.member.pk, request.member.role, q, mine]
+        after = None
+        if cursor := request.query_params.get("after"):
+            try:
+                if len(cursor) > 2048:
+                    raise signing.BadSignature()
+                ctx, after = signing.loads(cursor, salt=self.salt)
+                if ctx != scope:
+                    raise signing.BadSignature()
+            except signing.BadSignature as exc:
+                raise ValidationError("查询条件已更改，请返回首页。") from exc
+        batch = list(islice(pending(request, q, mine, after), self.size + 1))
+        next_key = ""
+        if len(batch) > self.size:
+            batch.pop()
+            last = batch[-1]
+            key = [str(last["due"]), last["priority"], last["id"]]
+            next_key = signing.dumps([scope, key], salt=self.salt)
+        return Response({"queue": batch, "next": next_key})

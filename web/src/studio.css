@@ -575,3 +575,28 @@
     font-size: 11px;
   }
 }
+.plan-search.queue-search {
+  padding-inline: 15px;
+}
+.queue-search input {
+  min-width: 0;
+  flex: 1;
+}
+.queue-search select {
+  width: auto;
+  font-size: 12px;
+  height: 30px;
+  padding: 3px 24px 3px 7px;
+}
+.queue-pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding: 12px 17px;
+  color: var(--muted);
+}
+.queue-pages button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

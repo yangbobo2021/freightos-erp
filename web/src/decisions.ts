@@ -141,6 +141,8 @@ export type Signals = {
     id: number
     type: "shipment" | "source" | "operation"
     link?: string
+    mine?: boolean
+    priority?: string
     label: string
     kind: string
     number: string

@@ -64,10 +64,13 @@ test("combine two shipments for co-loading and record a carrier reply before boo
   await save(p)
   await expect(p.locator("h1 .badge")).toHaveText("待回执")
   const booking = p.url()
+  const ref = (await p.locator("h1").innerText()).replace("待回执", "").trim()
   await p.goto("/studio")
+  await p.getByLabel("待办范围").selectOption("mine")
+  await p.getByRole("searchbox", { name: "搜索业务待办" }).fill(ref)
   await p
     .getByRole("button", { name: /核对订舱回执/ })
-    .first()
+    .filter({ hasText: ref })
     .click()
   await expect(p).toHaveURL(booking)
   await open(p, "登记订舱回执", {

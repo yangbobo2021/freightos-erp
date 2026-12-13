@@ -4,6 +4,7 @@ from rest_framework.routers import SimpleRouter
 
 from .airports import Airports
 from .assistant import Assistant
+from .boards.related import Backlog
 from .boards.views import urlpatterns as board_urls
 from .commercial import Customers, Quotes, Rates
 from .decisions.views import Briefs, ReadInstruction, Studio
@@ -47,6 +48,7 @@ urlpatterns = (
         path("field/", FieldUpdates.as_view()),
         path("field/<int:pk>/", FieldUpdates.as_view()),
         path("studio/", Studio.as_view()),
+        path("studio/backlog/", Backlog.as_view()),
         path("studio/read/", ReadInstruction.as_view()),
         path("airports/", Airports.as_view()),
         path("offices/", Offices.as_view()),

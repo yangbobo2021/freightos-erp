@@ -209,7 +209,20 @@ function Worklist({ signals }: { signals: Signals }) {
   const { t } = useLang()
   const { propose, busy, error } = usePropose()
   const navigate = useNavigate()
-  const queue = signals.queue
+  const { workspace } = useApp()
+  const canSearch = staff.includes(workspace.role)
+  const [mode, setMode] = useState("")
+  const [input, setInput] = useState("")
+  const [history, setHistory] = useState<string[]>([])
+  const q = useDebounced(input.trim())
+  const finding = Boolean(mode || input.trim())
+  const result = useQuery<Pick<Signals, "queue"> & { next: string }>(
+    finding && q === input.trim()
+      ? "studio/backlog?" + queryString({ q, mine: mode === "mine" ? "1" : "", after: history.at(-1) })
+      : null,
+  )
+  const queue = finding ? result.data?.queue || [] : signals.queue
+  const next = result.data?.next
   return (
     <Card
       title={
@@ -226,8 +239,40 @@ function Worklist({ signals }: { signals: Signals }) {
       }
       flush
     >
-      {queue.length ? (
-        <div className="plan-queue">
+      {canSearch && (
+        <div className="plan-search queue-search">
+          <Search size={15} />
+          <input
+            type="search"
+            maxLength={150}
+            aria-label={t("搜索业务待办", "Search operations")}
+            placeholder={t("任务、单号", "Task or reference")}
+            value={input}
+            onChange={(e) => {
+              setInput(e.target.value)
+              if (e.target.value.trim() && !mode) setMode("all")
+              setHistory([])
+            }}
+          />
+          <select
+            aria-label={t("待办范围", "Queue scope")}
+            value={mode}
+            onChange={(e) => {
+              setMode(e.target.value)
+              if (!e.target.value) setInput("")
+              setHistory([])
+            }}
+          >
+            <option value="">{t("优先事项", "Highlights")}</option>
+            <option value="all">{t("全部待办", "All tasks")}</option>
+            <option value="mine">{t("我负责的", "Mine")}</option>
+          </select>
+        </div>
+      )}
+      {finding && !result.data ? (
+        <Load {...result} />
+      ) : queue.length ? (
+        <div className="plan-queue" key={history.length}>
           {queue.map((s) => (
             <button
               className="plan-signal"
@@ -241,6 +286,7 @@ function Worklist({ signals }: { signals: Signals }) {
               <span>
                 <strong>{s.label}</strong>
                 <small>
+                  {s.mine && t("我的 · ", "Mine · ")}
                   {s.number} · {nameOf(t, kinds, s.kind)} {s.due || ""}
                 </small>
               </span>
@@ -250,11 +296,32 @@ function Worklist({ signals }: { signals: Signals }) {
         </div>
       ) : (
         <Empty>
-          {t(
-            "有新委托或运输异常时，可在这里生成处理方案。",
-            "New enquiries and exceptions appear here.",
-          )}
+          {finding
+            ? t("未找到符合条件的待办。", "No matching tasks.")
+            : t(
+                "有新委托或运输异常时，可在这里生成处理方案。",
+                "New enquiries and exceptions appear here.",
+              )}
         </Empty>
+      )}
+      {finding && (history.length > 0 || next) && (
+        <div className="queue-pages">
+          <button
+            className="plain link"
+            disabled={!history.length}
+            onClick={() => setHistory(history.slice(0, -1))}
+          >
+            {t("上一页", "Previous")}
+          </button>
+          <small>{history.length + 1}</small>
+          <button
+            className="plain link"
+            disabled={!next}
+            onClick={() => next && setHistory([...history, next])}
+          >
+            {t("下一页", "Next")}
+          </button>
+        </div>
       )}
       {!!error && (
         <div className="studio-pad">

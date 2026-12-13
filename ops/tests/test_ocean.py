@@ -140,3 +140,54 @@ class BookingTests(SeaCase):
         self.request(r, variance="Gate authority")
         self.response(r)
         self.assertEqual(self.extra(r)["state"], "confirmed")
+
+    def test_backlog_search_respects_assignee_and_reaches_late_tasks_in_busy_workspaces(self):
+        r = self.booking()
+        j = self.job()
+        self.attach(r, j)
+        self.request(r)
+        original = Task.objects.get(managed=True, work_link=r["link"])
+        Task.objects.bulk_create(
+            [
+                Task(
+                    workspace=self.workspace,
+                    number=f"T-CHECK-{i:03d}",
+                    title="Before this booking",
+                    shipment_id=j["id"],
+                    managed=True,
+                    work_link=r["link"] if i >= 65 else "/work/ocean-bookings/9999999",
+                    priority="high" if i % 2 == 0 else "normal",
+                    due_on=self.date(-1),
+                )
+                for i in range(90)
+            ]
+        )
+
+        def search(**kw):
+            return self.call("get", "studio/backlog", kw)
+
+        top = self.call("get", "studio")["queue"]
+        self.assertEqual(len([x for x in top if x["type"] == "operation"]), 8)
+        self.assertNotIn(original.pk, [x["id"] for x in top])
+        first = search()
+        self.assertEqual(len(first["queue"]), 12)
+        self.assertTrue(all(x["priority"] == "high" for x in first["queue"]))
+        second = search(after=first["next"])
+        third = search(after=second["next"])
+        self.assertFalse(third["next"])
+        self.assertEqual(
+            len({x["id"] for rows in [first, second, third] for x in rows["queue"]}), 26
+        )
+        self.assertEqual(third["queue"][-1]["id"], original.pk)
+        self.assertEqual(search(q=j["number"])["queue"], search(q="T-CHECK")["queue"])
+        self.assertEqual(search(q=r["number"])["queue"], search(mine="1")["queue"])
+        self.assertEqual(search(mine="1")["queue"][0]["link"], r["link"])
+        self.call("get", "studio/backlog", dict(mine="1", after=first["next"]), 400)
+        self.response(r)
+        self.assertFalse(search(q=r["number"])["queue"])
+        self.use(self.member(Role.MANAGER), self.workspace)
+        self.call("get", "studio/backlog", dict(after=first["next"]), 400)
+        self.use(self.member(Role.VIEWER), self.workspace)
+        self.call("get", "studio/backlog", status=403)
+        self.use(self.owner, self.remote)
+        self.assertFalse(search()["queue"])
