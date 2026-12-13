@@ -21,6 +21,12 @@ DIMENSIONS = {
     "channel": "申请方式|Submission channel",
     "reply_channel": "回执方式|Reply channel",
     "reply": "承运回复|Carrier response",
+    "selection": "选择结果|Decision",
+    "feedback": "经办反馈|Staff feedback",
+    "assessment": "最新复盘|Latest assessment",
+    "factor": "主要因素|Main factor",
+    "strategy": "比选策略|Objective",
+    "engine": "建议引擎|Decision engine",
     "booked_by": "订舱方|Booked by",
     "aircraft": "机型|Aircraft",
     "leg": "航段类型|Leg type",
@@ -198,6 +204,10 @@ class Report:
     future: bool = False
     financial: bool = False
     snapshot: bool = False
+    roles: tuple = ()
+
+    def available(self, role, commercial):
+        return (not self.roles or role in self.roles) and (not self.commercial or commercial)
 
     def metadata(self):
         return dict(

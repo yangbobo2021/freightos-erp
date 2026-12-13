@@ -128,9 +128,22 @@ export function useTitles() {
     if (["priority", "state"].includes(field) && Object.hasOwn(states, label)) return t(...states[label])
     if (field === "priority" && label === "normal") return t("普通", "Normal")
     if (
-      ["state", "kind", "service", "relation", "reply", "channel", "reply_channel", "leg"].includes(
-        field,
-      )
+      [
+        "state",
+        "kind",
+        "service",
+        "relation",
+        "reply",
+        "channel",
+        "reply_channel",
+        "customer_reply",
+        "leg",
+        "selection",
+        "strategy",
+        "factor",
+        "feedback",
+        "assessment",
+      ].includes(field)
     )
       return text(t, label)
     return label

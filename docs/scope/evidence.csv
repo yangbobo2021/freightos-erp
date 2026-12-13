@@ -930,6 +930,9 @@ G018,"web/tests/cashflow.spec.ts::reconcile a daily cash bar with underlying inv
 G018,web/tests/collections.spec.ts::follow a promise from a reminder draft through partial receipts and a reversal
 G018,web/tests/creditnotes.spec.ts::match one supplier note to two AP bills and approve the full set independently
 G018,"web/tests/payables.spec.ts::read CSV charges, explain an AP variance and review the bill with its source"
+G019,ops/tests/test_effectiveness.py::RecommendationReport.test_decision_denominators_and_different_outcomes_by_strategy
+G019,ops/tests/test_effectiveness.py::RecommendationReport.test_direct_conversion_and_late_arrival_are_distinct_from_subjective_feedback
+G019,ops/tests/test_effectiveness.py::RecommendationReport.test_private_report_preserves_role_filter_and_workbook_evidence
 G019,ops/tests/test_results.py::OutcomeTests.test_completed_task_is_not_evidence_of_resolution_and_withdrawals_do_not_count
 G019,ops/tests/test_results.py::OutcomeTests.test_live_receivables_reconcile_by_currency_after_reversal_and_cancellation
 G019,ops/tests/test_results.py::OutcomeTests.test_override_repricing_and_conversion_belong_to_the_exact_version
@@ -1078,6 +1081,8 @@ N016,ops/tests/test_recall.py::RecallTests.test_source_scope_or_explicit_values_
 N016,ops/tests/test_road_intake.py::IntakeTests.test_address_similarity_time_and_unsupported_units
 N016,ops/tests/test_road_intake.py::IntakeTests.test_reviewed_alias_customer_direction_and_withdrawal
 N017,ops/tests/test_decisions.py::DecisionsTests.test_preferences_learn_only_from_explicit_useful_feedback
+N017,ops/tests/test_effectiveness.py::RecommendationReport.test_decision_denominators_and_different_outcomes_by_strategy
+N017,ops/tests/test_effectiveness.py::RecommendationReport.test_direct_conversion_and_late_arrival_are_distinct_from_subjective_feedback
 N017,ops/tests/test_results.py::OutcomeTests.test_override_repricing_and_conversion_belong_to_the_exact_version
 N017,ops/tests/test_results.py::OutcomeTests.test_prior_evidence_survives_events_and_only_independent_roles_can_access_reviews
 N017,web/tests/00-export.spec.ts::turn a plain language request into an accountable follow-up and preserve feedback

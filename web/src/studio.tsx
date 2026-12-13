@@ -17,7 +17,7 @@ import {
   Search,
 } from "lucide-react"
 import { useApp, useLang, useQuery, useDebounced, queryString } from "./api"
-import { desk, staff, timestamp } from "./labels"
+import { desk, leads, staff, timestamp } from "./labels"
 import { Heading, Load, Empty, Pager, Spinner, Flag } from "./ui"
 import { Card } from "./panels"
 import type { Page } from "./types"
@@ -412,6 +412,7 @@ function History() {
 
 export default function Studio() {
   const info = useQuery<Signals>("studio")
+  const { workspace } = useApp()
   const { t } = useLang()
   return (
     <>
@@ -422,10 +423,17 @@ export default function Studio() {
           "Review actions grounded in enquiries and exceptions before applying them.",
         )}
         actions={
-          <button className="btn" onClick={() => info.retry()}>
-            <RotateCw size={14} />
-            {t("刷新", "Refresh")}
-          </button>
+          <>
+            {(leads.includes(workspace.role) || workspace.role === "auditor") && (
+              <Link className="btn" to="/analytics?report=advice">
+                {t("建议成效分析", "Decision outcomes")} <ArrowUpRight size={15} />
+              </Link>
+            )}
+            <button className="btn" onClick={() => info.retry()}>
+              <RotateCw size={14} />
+              {t("刷新", "Refresh")}
+            </button>
+          </>
         }
       />
       <div className="workbench">

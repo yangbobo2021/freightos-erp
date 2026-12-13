@@ -170,7 +170,7 @@ def allowed(params, role):
     return bool(
         spec
         and role in READERS
-        and (not spec.commercial or role in COMMERCIAL)
+        and spec.available(role, role in COMMERCIAL)
         and (not params.get("sheet") or role in REVIEW)
     )
 

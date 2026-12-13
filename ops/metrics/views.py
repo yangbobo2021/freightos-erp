@@ -18,6 +18,7 @@ from .ocean import FORWARD, OCEAN
 from .porttime import PORT_TIME
 from .profit import COSTS, PROFIT
 from .query import parse
+from .recommendations import EFFECTIVENESS
 from .valuation import bind
 from .workbook import download
 
@@ -38,12 +39,13 @@ REPORTS = (
     PORT_TIME,
     CARRIAGE,
     CARRIER_COST,
+    EFFECTIVENESS,
 )
 
 
 def visible(request):
     require(request, READERS)
-    return {r.key: r for r in REPORTS if not r.commercial or request.commercial}
+    return {r.key: r for r in REPORTS if r.available(request.member.role, request.commercial)}
 
 
 def validated(request, params):

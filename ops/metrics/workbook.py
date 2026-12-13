@@ -106,6 +106,12 @@ class AnalysisBook:
             "reply",
             "channel",
             "reply_channel",
+            "customer_reply",
+            "selection",
+            "strategy",
+            "factor",
+            "feedback",
+            "assessment",
             "leg",
         ):
             return self.t(label)
