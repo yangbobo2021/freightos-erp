@@ -681,8 +681,10 @@ F151,ops/tests/test_directory.py::DirectoryTests.test_product_scope_dimensions_a
 F151,ops/tests/test_directory.py::DirectoryTests.test_quote_rate_job_charge_and_bill_share_original_party_and_goods
 F151,web/tests/directory.spec.ts::reuse a customer site and saved cargo on a shipment from the directory
 F153,ops/tests/test_allotments.py::ContractTests.test_shared_balance_guarantees_partial_release_and_consumption
+F153,ops/tests/test_tracequery.py::AirReferences.test_master_has_two_houses_but_individual_booking_covers_one
 F153,web/tests/loadsheet.spec.ts::review row totals through air pricing and import only the checked cargo
 F153,web/tests/ocean.spec.ts::combine two shipments for co-loading and record a carrier reply before booking
+F153,"web/tests/questions.spec.ts::Track freight by client reference, choose the right house, check release and open the source"
 F153,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment
 F155,ops/tests/test_directory.py::DirectoryTests.test_group_hierarchy_aliases_international_phone_and_scope
 F156,ops/tests/test_directory.py::DirectoryTests.test_distinct_registration_and_outstanding_account_are_not_merged
@@ -825,6 +827,8 @@ G005,ops/tests/test_brokerage.py::BrokerageCases.test_holds_evidence_changes_sup
 G005,ops/tests/test_brokerage.py::BrokerageCases.test_import_stage_and_jurisdiction_on_cross_trade
 G005,ops/tests/test_brokerage.py::BrokerageCases.test_sea_origin_receipts_and_independent_post
 G005,ops/tests/test_carriage.py::CarrierOrders.test_import_delivery_requires_release_and_incidents_stop_receipt
+G005,ops/tests/test_journey.py::ReleaseReview.test_broker_signoff_and_credit_hold_are_distinct_no_financials_in_transport_answer
+G005,ops/tests/test_journey.py::SeaTransit.test_expired_delivery_order_and_actual_terminal_exit_are_not_a_delivery
 G005,ops/tests/test_seacollection.py::DestinationReleaseTests.test_active_credit_hold_checked_at_exit_without_exposing_the_limit
 G005,ops/tests/test_seacollection.py::DestinationReleaseTests.test_authorized_transfer_requires_separate_arrival_and_customer_release
 G005,ops/tests/test_seacollection.py::DestinationReleaseTests.test_fcl_requires_destination_and_both_orders_live_at_collection
@@ -1244,10 +1248,18 @@ N012,ops/tests/test_combinations.py::Combinations.test_all_forwarding_roles_chec
 N012,ops/tests/test_combinations.py::Combinations.test_all_freight_profiles_reconcile_to_report_across_borders
 N012,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 N012,ops/tests/test_insights.py::InsightsTests.test_explicit_job_overrides_context_and_limits_email_facts
+N012,ops/tests/test_journey.py::AirTransit.test_ask_after_air_schedule_change_omits_old_timing_until_confirmed
+N012,ops/tests/test_journey.py::Delivery.test_elapsed_plan_without_arrival_does_not_claim_that_the_cargo_was_late_or_received
+N012,ops/tests/test_journey.py::Delivery.test_partial_signature_and_pause_never_imply_final_delivery
+N012,ops/tests/test_journey.py::ReleaseReview.test_broker_signoff_and_credit_hold_are_distinct_no_financials_in_transport_answer
+N012,ops/tests/test_journey.py::SeaTransit.test_expired_delivery_order_and_actual_terminal_exit_are_not_a_delivery
 N012,ops/tests/test_questions.py::AccountQuestions.test_bill_and_invoice_shares_keep_separate_directions_currencies_and_reversal_proof
 N012,ops/tests/test_questions.py::AccountQuestions.test_context_cannot_be_replayed_after_role_or_company_change
 N012,ops/tests/test_questions.py::AccountQuestions.test_duplicate_invoice_reference_asks_for_disambiguation_without_issuing_orders
 N012,ops/tests/test_questions.py::Reporting.test_new_records_and_single_source_currency_are_recomputed
+N012,ops/tests/test_tracequery.py::AirReferences.test_master_has_two_houses_but_individual_booking_covers_one
+N012,ops/tests/test_tracequery.py::OceanReferences.test_dedicated_lookup_treats_the_entire_reference_as_literal_data
+N012,ops/tests/test_tracequery.py::OceanReferences.test_paging_over_reused_references_rechecks_distinct_membership_and_current_links
 N012,ops/tests/test_transport.py::OperationsTests.test_cancelled_or_closed_shipment_never_reports_ready_to_close
 N012,ops/tests/test_transport.py::OperationsTests.test_closeout_reuses_current_checks_and_preserves_role_and_office_scope
 N012,ops/tests/test_variance.py::QuestionScope.test_headline_text_filter_grain_and_amounts_survive_both_directions
@@ -1258,7 +1270,9 @@ N012,web/tests/closeout.spec.ts::Recheck a delivered shipment after a finance co
 N012,"web/tests/questions.spec.ts::Ask for a job share, read the full bill and start a separate plan on a phone"
 N012,web/tests/questions.spec.ts::Ask from a filtered report and detect a posting made after the chart was opened
 N012,web/tests/questions.spec.ts::English reader can inspect a scoped result and clear it for the next question
+N012,web/tests/questions.spec.ts::English tracking keeps typed identifiers local and resets before analytics
 N012,web/tests/questions.spec.ts::Question to report keeps corrected filters and the exact live source rows
+N012,"web/tests/questions.spec.ts::Track freight by client reference, choose the right house, check release and open the source"
 N013,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
 N013,ops/tests/test_questions.py::Reporting.test_model_can_name_only_authorized_metrics_without_business_record_context
 N014,ops/tests/test_concurrency.py::ConcurrentOperations.test_two_different_tasks_compete_for_last_team_seat

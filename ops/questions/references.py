@@ -159,7 +159,15 @@ def split(q):
             q.t("请一次核对一个运输编号。", "Check one freight reference at a time.")
         )
     if not refs:
-        if NEEDS_VALUE.search(text):
+        if (
+            NEEDS_VALUE.search(text)
+            or re.search(
+                r"^(?:查件|查货|查单|箱号|主单号|分单号|客户参考号|跟踪号|运单号|订舱号|(?:track|[mh]awb|[mh]bl|tracking number|container no\.?)\b)",
+                text,
+                re.I | re.ASCII,
+            )
+            and not re.search(r"(?:S|BI|VB)\d{7,20}", text, re.I)
+        ):
             raise ValidationError(
                 q.t(
                     "请附完整编号，含空格时用引号括起。",
@@ -180,7 +188,7 @@ def normalized(ref):
             if re.fullmatch(BOX, ref.value, re.I)
             else ref.value,
         )
-    if ref.kind == "mawb" and re.fullmatch(AIR_NUMBER, ref.value):
+    if ref.kind == "mawb" and re.fullmatch(r"[0-9 -]+", ref.value):
         return Reference(ref.kind, canonical(ref.value))
     return ref
 
@@ -198,6 +206,8 @@ def connected(ws, ref):
     def related(rows, field="shipment_id"):
         return Q(pk__in=rows.order_by().values(field))
 
+    if broad:
+        target |= Q(number__iexact=value)
     if broad or kind == "consol":
         target |= Q(consol__number__iexact=value)
     if broad or kind == "customer":
@@ -224,8 +234,9 @@ def connected(ws, ref):
             variants |= related(parts.filter(bill__reference__iexact=value))
         target |= variants
     if broad or kind == "container":
-        target |= related(Container.objects.filter(workspace=ws, code__iexact=value))
-        units = SeaUnit.objects.filter(workspace=ws, code__iexact=value).exclude(state="void")
+        unit_code = normalized(Reference("container", value)).value
+        target |= related(Container.objects.filter(workspace=ws, code__iexact=unit_code))
+        units = SeaUnit.objects.filter(workspace=ws, code__iexact=unit_code).exclude(state="void")
         target |= related(units.filter(part__in=parts), "part__shipment_id")
         contents = Stuffing.objects.filter(workspace=ws, part__in=parts, unit__in=units, voided="")
         target |= related(contents, "part__shipment_id")

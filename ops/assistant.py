@@ -332,6 +332,10 @@ class Assistant(Scoped, APIView):
             if not request.workspace.ai_enabled or not settings.OPENAI_API_KEY:
                 raise PermissionDenied("请先在工作空间启用模型。")
         purpose = request.data.get("purpose", "answer")
+        if purpose == "track":
+            from .questions.router import locate
+
+            return Response(locate(request))
         if purpose == "followup":
             require(request, STAFF)
             job = workspace_job(request.workspace, pk=positive_id(request.data.get("shipment")))

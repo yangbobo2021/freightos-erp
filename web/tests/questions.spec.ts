@@ -199,3 +199,91 @@ test("Ask from a filtered report and detect a posting made after the chart was o
   await expect(chat.locator("details[open] a")).toHaveCount(2)
   await fit(p)
 })
+
+test("Track freight by client reference, choose the right house, check release and open the source", async ({
+  page: p,
+  add,
+}) => {
+  const ref = 'PO "EAST" ' + unique()
+  const customer = await add("customers", { name: "Waverley " + unique() })
+  const jobs = []
+  for (const hbl of ["KA-" + unique(), "KB-" + unique()]) {
+    jobs.push(
+      await add("shipments", {
+        customer: customer.id,
+        mode: "air",
+        direction: "import",
+        origin: "ATVIE",
+        destination: "CNPVG",
+        equipment: "LOOSE",
+        quantity: 1,
+        packages: 12,
+        weight: "89.45",
+        reference: ref,
+        hbl,
+      }),
+    )
+  }
+  await p.goto("/shipments")
+  await button(p, "打开助手").click()
+  const chat = dialog(p)
+  const last = chat.locator(".answer-basis").last()
+  await p.setViewportSize({ width: 360, height: 760 })
+  await button(chat, "按编号查件").click()
+  await expect(chat).toContainText("查件仅在本机构进行")
+  await chat.getByLabel("编号类型").selectOption("customer")
+  const key = chat.getByLabel("运输编号")
+  await key.fill(ref)
+  await expect(button(chat, "查件")).toBeEnabled()
+  await key.press("Enter")
+  await expect(last).toContainText(jobs[0].number)
+  await expect(last).toContainText(jobs[1].number)
+  await button(chat, "追问 第 2 票").click()
+  await expect(last).toContainText(jobs[0].number + " · 运输查询")
+  await expect(last).not.toContainText(jobs[1].number)
+  await expect(chat.locator(".answer .prose").last()).toContainText("待预报")
+  await button(chat, "核实放行和交接").click()
+  await expect(last).toContainText("目的地放行节点")
+  await expect(last).toContainText("不能代替提货授权")
+  await button(chat, "草拟客户进度邮件").click()
+  await expect(last).toContainText("未发送")
+  await expect(chat.locator(".answer .prose").last()).not.toContainText(ref)
+  await button(chat, "运输进度").click()
+  await expect(last).toContainText("单据与节点")
+  await last.locator("summary").click()
+  await expect(last.locator("details")).toContainText(ref)
+  expect(
+    await chat.evaluate((el) =>
+      Array.from(el.querySelectorAll(".context-line,.chatlog,.chat-footer,.answer-basis")).every(
+        (n) => n.scrollWidth <= n.clientWidth + 1,
+      ),
+    ),
+  ).toBe(true)
+  await fit(p)
+  await button(chat, "查看本票收付").click()
+  await expect(last).toContainText("仅含本票分摊")
+  await link(last, "打开原记录").click()
+  await expect(p).toHaveURL(new RegExp("/shipments/" + jobs[0].id + "\\?tab=charges"))
+  await expect(chat).toHaveCount(0)
+})
+
+test("English tracking keeps typed identifiers local and resets before analytics", async ({
+  page: p,
+  add,
+}) => {
+  const { job } = await office(add)
+  await p.goto("/shipments")
+  await button(p, "个人菜单").click()
+  await button(p, "English").click()
+  await button(p, "Assistant").click()
+  const chat = dialog(p)
+  await button(chat, "Track by reference").click()
+  await chat.getByLabel("Freight reference").fill(job.number)
+  await button(chat, "Track").click()
+  await expect(chat.locator(".answer-basis")).toContainText(job.number + " · Shipment tracking")
+  await button(chat, "Which exceptions and tasks?").click()
+  await expect(chat.locator(".answer-basis").last()).toContainText("Suggested check")
+  await button(chat, "Clear context").click()
+  await button(chat, "Shipment volume this month by mode").click()
+  await expect(chat.locator(".answer-basis").last().locator("code")).toBeVisible()
+})

@@ -3,7 +3,7 @@ import { staff } from "./labels"
 import { commercial, leads } from "./labels"
 import { useState, useEffect, useRef } from "react"
 import { Link } from "react-router-dom"
-import { ArrowUp, ArrowUpRight, Ship, Sparkles, ShieldCheck, X } from "lucide-react"
+import { ArrowUp, ArrowUpRight, PackageSearch, Ship, Sparkles, ShieldCheck, X } from "lucide-react"
 import { useApp, useLang, type MenuRequest } from "./api"
 import { money, sales } from "./labels"
 import { Flag, Modal, Spinner } from "./ui"
@@ -13,6 +13,7 @@ import { Followups } from "./followups"
 import type { Followup, Decision, Ref, RateOffer } from "./types"
 import "./assistant.css"
 import { EvidencePanel, type Proof } from "./questions/proof"
+import { TrackingForm, type TrackingKey } from "./questions/tracking"
 
 interface Answer {
   proof?: Proof
@@ -113,8 +114,9 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
   const [query, set] = useState(context.question || "")
   const [results, record] = useState<Entry[]>([])
   const [remote, enable] = useState(false)
+  const [tracking, setTracking] = useState<TrackingKey>()
   const [scope, setScope] = useState<
-    (Pick<Proof, "title" | "options" | "context"> & { intro?: string }) | undefined
+    (Pick<Proof, "title" | "options" | "context" | "tracking"> & { intro?: string }) | undefined
   >(
     context.report
       ? {
@@ -137,6 +139,8 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
   const enabled = ws.ai && staff.includes(ws.role)
   const prompts = job
     ? [
+        t("运输进度", "Shipment status"),
+        t("核实放行和交接", "Check release and handover"),
         t("这票还有哪些待办和风险？", "Review this job and its risks"),
         ...(leads.includes(ws.role) ? [t("这票能结案吗？", "Can I close this shipment?")] : []),
         t("草拟客户进度邮件", "Draft a status email"),
@@ -160,30 +164,33 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
     else bottom.current?.scrollIntoView({ block: "end" })
   }, [results, busy])
   useEffect(() => () => controller.current?.abort(), [])
-  async function request(text: string) {
+  async function request(text: string, key?: TrackingKey) {
     const question = text.trim()
     if (busy || !question) return
     toggle(true)
-    set("")
+    if (!key) set("")
     const ctrl = new AbortController()
     controller.current = ctrl
     try {
       const data = await api<Answer>("assist", {
         signal: ctrl.signal,
-        data: {
-          question,
-          lang,
-          context: scope?.context || undefined,
-          shipment: job?.shipment,
-          mode: remote && enabled ? "openai" : "local",
-        },
+        data: key
+          ? { ...key, lang, purpose: "track", mode: "local" }
+          : {
+              question,
+              lang,
+              context: scope?.context || undefined,
+              shipment: job?.shipment,
+              mode: remote && enabled && !scope?.tracking ? "openai" : "local",
+            },
       })
       if (!ctrl.signal.aborted) {
         record((items) => [...items, { query: question, data }])
         setScope(data.proof)
+        setTracking(undefined)
         const match = data.sources.find((s) => s.kind === "shipments" && !("path" in s))
         if (data.proof) {
-          const shipment = data.proof.plan?.shipment
+          const shipment = data.proof.shipment ?? data.proof.plan?.shipment
           setJob(shipment ? { shipment, number: data.proof.title } : undefined)
         } else if (match) setJob({ shipment: match.id, number: match.number })
       }
@@ -208,13 +215,19 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
       <div className="copilot">
         <div className="context-line">
           <button
-            disabled={!enabled || busy}
-            className={remote && enabled ? "selected" : ""}
+            disabled={!enabled || busy || !!tracking || scope?.tracking}
+            className={remote && enabled && !tracking && !scope?.tracking ? "selected" : ""}
             title={!enabled ? t("管理员尚未启用或无使用权限", "Disabled or unavailable") : ""}
             onClick={() => enable(!remote)}
           >
-            {remote && enabled ? ws.model : t("本地规则", "Local rules")}
-            {enabled && <span> · {remote ? t("切回本地", "Local") : t("切到 AI", "Use AI")}</span>}
+            {tracking || scope?.tracking
+              ? t("本地查件", "Local tracking")
+              : remote && enabled
+                ? ws.model
+                : t("本地规则", "Local rules")}
+            {enabled && !tracking && !scope?.tracking && (
+              <span> · {remote ? t("切回本地", "Local") : t("切到 AI", "Use AI")}</span>
+            )}
           </button>
           {scope ? (
             <button
@@ -269,11 +282,14 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
                     "Check milestones, discrepancies and tasks, or draft a customer update.",
                   )
                 ) : !commercial.includes(ws.role) ? (
-                  t("查看异常或输入单票编号查询进度。", "Review exceptions or enter a shipment ID.")
+                  t(
+                    "查看异常，或用主分单、客户参考号和箱号追查进度。",
+                    "Review exceptions or track a shipment by waybill, customer reference or container.",
+                  )
                 ) : (
                   t(
-                    "查看运营指标、比较运价，或输入单票和账单编号追查明细。",
-                    "Check performance, compare freight rates, or look up a shipment or bill.",
+                    "用主分单、箱号或客户参考号查件，也可以核对账单、比较运价和分析经营指标。",
+                    "Track a shipment by waybill, container or client reference. Check bills, compare rates or review performance.",
                   )
                 )}
               </p>
@@ -333,59 +349,79 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
           <div ref={bottom} />
         </div>
         <div className="chat-footer">
-          <div className="sources suggested-steps">
-            {(scope?.options.length ? scope.options : prompts).map((text) => (
-              <button className="source" key={text} disabled={busy} onClick={() => request(text)}>
-                {text}
-              </button>
-            ))}
-          </div>
-          <form
-            ref={form}
-            onSubmit={(e) => {
-              e.preventDefault()
-              void request(query)
-            }}
-          >
-            <textarea
-              aria-label={t("业务问题", "Business question")}
-              value={query}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+          {tracking ? (
+            <TrackingForm current={tracking} busy={busy} change={setTracking} submit={request} />
+          ) : (
+            <>
+              <div className="sources suggested-steps">
+                <button
+                  type="button"
+                  className="source trace-open"
+                  disabled={busy}
+                  onClick={() => setTracking({ kind: "any", value: "" })}
+                >
+                  <PackageSearch size={14} />
+                  {t("按编号查件", "Track by reference")}
+                </button>
+                {(scope?.options.length || scope?.tracking ? scope.options : prompts).map((text) => (
+                  <button className="source" key={text} disabled={busy} onClick={() => request(text)}>
+                    {text}
+                  </button>
+                ))}
+              </div>
+              <form
+                ref={form}
+                onSubmit={(e) => {
                   e.preventDefault()
-                  form.current?.requestSubmit()
-                }
-              }}
-              maxLength={1500}
-              onChange={(e) => set(e.target.value)}
-              placeholder={
-                scope?.context
-                  ? t("追问业务或更正条件…", "Follow up or change filters…")
-                  : job
-                    ? t("询问这票业务…", "Ask about this shipment…")
-                    : t("输入业务编号或问题…", "Shipment number or question…")
-              }
-            />
-            <button
-              type="submit"
-              className="btn primary"
-              aria-label={t("提问", "Ask")}
-              disabled={busy || !query.trim()}
-            >
-              <ArrowUp size={18} />
-            </button>
-          </form>
+                  void request(query)
+                }}
+              >
+                <textarea
+                  aria-label={t("业务问题", "Business question")}
+                  value={query}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                      e.preventDefault()
+                      form.current?.requestSubmit()
+                    }
+                  }}
+                  maxLength={1500}
+                  onChange={(e) => set(e.target.value)}
+                  placeholder={
+                    scope?.context
+                      ? t("追问业务或更正条件…", "Follow up or change filters…")
+                      : job
+                        ? t("询问这票业务…", "Ask about this shipment…")
+                        : t("输入业务编号或问题…", "Shipment number or question…")
+                  }
+                />
+                <button
+                  type="submit"
+                  className="btn primary"
+                  aria-label={t("提问", "Ask")}
+                  disabled={busy || !query.trim()}
+                >
+                  <ArrowUp size={18} />
+                </button>
+              </form>
+            </>
+          )}
           <small>
             <ShieldCheck size={14} />
-            {remote && enabled
+            {tracking || scope?.tracking
               ? t(
-                  "将向 OpenAI 发送问题和相关资料。报表识别仅发送问题，账单核对在本地进行。",
-                  "OpenAI receives your question and context. Reports send the question only. Bill checks stay local.",
+                  "查件仅在本机构进行。不会修改记录或发送通知。",
+                  "Local records only. No changes or notifications.",
                 )
-              : t(
-                  "仅查询本空间记录。不会修改数据或发送邮件。",
-                  "Read-only workspace analysis. No emails sent.",
-                )}
+              : remote && enabled
+                ? t(
+                    "将向 OpenAI 发送问题和相关资料。报表识别仅发送问题，账单核对在本地进行。",
+                    "OpenAI receives your question and context. Reports send the question only. Bill checks stay local.",
+                  )
+                : t(
+                    "仅查询本空间记录。不会修改数据或发送邮件。",
+                    "Read-only workspace analysis. No emails sent.",
+                  )}
           </small>
         </div>
       </div>

@@ -119,6 +119,30 @@ class OceanReferences(Ask, BoxCase):
             self.assertNotIn("draft", response["proof"]["title"].lower())
         model.assert_not_called()
 
+    @patch("ops.assistant.model_response", side_effect=AssertionError)
+    def test_dedicated_lookup_treats_the_entire_reference_as_literal_data(self, model):
+        ref = 'PAY "BILL" 123 顾客 A'
+        j = self.job(reference=ref)
+
+        def track(kind, value, code=200):
+            return self.call("post", "assist", dict(purpose="track", kind=kind, value=value), code)
+
+        for kind, value in [
+            ("customer", ref),
+            ("any", j["number"].lower()),
+            ("any", ref),
+            ("house", j["hbl"]),
+        ]:
+            result = track(kind, value)
+            self.assertTrue(result["proof"]["tracking"])
+            self.assertEqual(result["proof"]["shipment"], j["id"])
+            self.assertEqual(result["mode"], "local")
+        track("no_such_key", ref, 400)
+        track("customer", "no\nno", 400)
+        track("customer", "X" * 161, 400)
+        track("mawb", "911-12", 400)
+        model.assert_not_called()
+
     def test_one_job_switch_to_finance_rechecks_role_without_dispatching(self):
         job = self.job(reference="YF-123")
         chosen = self.ask("请直接办理提货，客户参考号 YF-123")

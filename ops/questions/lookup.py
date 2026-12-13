@@ -19,13 +19,13 @@ MORE = re.compile(r"下一页|再看一页|next page|more matches", re.I)
 BACK = re.compile(r"上一页|previous page", re.I)
 OTHERS = re.compile(r"同号其他单票|同一编号|全部匹配|other matches|all matches", re.I)
 STATUS = re.compile(
-    r"查货|查件|运输进度|货物进度|物流进度|运输状态|单票进度|到哪|在哪里|航班|船期|航段|改期|放行|交接|提货|到货|签收|起飞|卸船|开船|提离|交期|到港|什么时候到|到了吗|在途|查进度"
-    r"|\b(?:track(?:ing)?|where|shipment status|transit status|transport status|handover|flights?|voyage|customs|release[d]?|pick.?up|delivered|arriv\w+|depart\w+|eta|etd)\b",
+    r"查货|查件|运输进度|货物进度|物流进度|运输状态|单票进度|海关|放货|换单|清关|关务|可提|报关|拿货|哪天到|进港|货在哪|核对交期|到哪|在哪里|航班|船期|航段|改期|放行|交接|提货|到货|签收|起飞|卸船|开船|提离|交期|到港|什么时候到|到了吗|在途|查进度"
+    r"|\b(?:track(?:ing)?|where|shipment status|transit status|transport status|handover|clearance|collection|delivery|pod|flights?|voyage|customs|release[d]?|pick.?up|delivered|arriv\w+|depart\w+|eta|etd)\b",
     re.I,
 )
 AGAIN = re.compile(
-    r"进度|发生什么|异常|延误|待办|接下来|下一步|重查|刷新|凭据|证据|催|问题|收货|交货|分批|情况|动态|更新"
-    r"|\b(?:updates?|progress|status|next|exceptions?|tasks?|delayed?|check again|refresh|handover|evidence|batches)\b",
+    r"进度|到达|预计|估计|还要多久|几天|多久|截至|时刻|风险|谁负责|跟进|发生什么|异常|延误|待办|接下来|下一步|重查|刷新|凭据|证据|催|问题|收货|交货|分批|情况|动态|更新"
+    r"|\b(?:updates?|progress|status|next|exceptions?|tasks?|risks?|actions?|problems?|attention|delays?|delayed|when|how long|check again|refresh|handover|evidence|batches)\b",
     re.I,
 )
 WRITE = re.compile(
@@ -35,12 +35,19 @@ WRITE = re.compile(
 )
 
 
-def stage(job, q):
-    if job.direction == "import" and job.stage == Stage.DRAFT:
+def stage(job, q, code=None):
+    code = code or job.stage
+    if job.direction == "import" and code == Stage.DRAFT:
         return q.t("待预报", "Awaiting pre-alert")
-    if job.stage == Stage.LOADED and job.mode == "air":
+    if code == Stage.LOADED and job.mode not in ("ocean", "river"):
         return q.t("已装载", "Loaded")
-    return q.t(*LABELS[job.stage])
+    if code == Stage.CLEARED:
+        return (
+            q.t("进口放行已记录", "Import clearance recorded")
+            if job.direction == "import"
+            else q.t("起运地放行已记录", "Origin clearance recorded")
+        )
+    return q.t(*LABELS[code])
 
 
 def choices(q, ref, page, query):
@@ -152,10 +159,8 @@ def lookup(q, codes, ref, *, notice=False):
                     q.t("请选择本页列出的单票。", "Select a shipment shown on this page.")
                 )
             job = scoped(q, ref, match["ids"][index])
-        elif STATUS.search(text) or AGAIN.search(text) or accounts.wants(text) or notice:
-            return choices(q, ref, page, connected(q.ws, ref))
         else:
-            return
+            return choices(q, ref, page, connected(q.ws, ref))
     elif current and not codes and (not key or positive_id(key) == q.prior["job"]):
         if not (
             STATUS.search(text)
@@ -165,7 +170,12 @@ def lookup(q, codes, ref, *, notice=False):
             or closing.INTENT.search(text)
             or OTHERS.fullmatch(text)
         ):
-            return
+            raise ValidationError(
+                q.t(
+                    "请指定运输进度、交接、待办或结算。询问其他主题前请清除查件范围。",
+                    "Ask about progress, handover, tasks or billing. Clear tracking before changing topics.",
+                )
+            )
         require(req, INTERNAL)
         if current.get("ref"):
             ref = Reference(**current["ref"])
@@ -187,10 +197,10 @@ def lookup(q, codes, ref, *, notice=False):
     else:
         return
 
-    if closing.INTENT.search(text):
+    if closing.INTENT.search(text) and not notice:
         return closing.answer(q, {job.number})
     question = re.sub(r"\bbill of lading\b", "", text, flags=re.I)
-    if accounts.wants(question):
+    if accounts.wants(question) and not notice:
         require(req, COMMERCIAL)
         return accounts.job_account(q, job, accounts.side(question))
     from .transit import progress

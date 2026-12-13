@@ -143,3 +143,61 @@
   font-size: 12px;
   font-weight: 500;
 }
+.copilot .trace-open {
+  color: var(--teal);
+  background: var(--tint);
+  border-color: #bdded7;
+  font-weight: 600;
+}
+.copilot .tracking-form {
+  margin: 0 0 12px;
+}
+.copilot .tracking-form > div,
+.copilot .tracking-form b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.copilot .tracking-form > div {
+  justify-content: space-between;
+}
+.copilot .tracking-form b {
+  color: var(--teal);
+  font-size: 13px;
+}
+.copilot .tracking-form button {
+  position: static;
+  padding: 7px 10px;
+}
+.copilot .tracking-form .plain {
+  display: flex;
+  align-items: center;
+}
+.copilot .tracking-form .tracking-fields {
+  margin-top: 7px;
+  display: grid;
+  grid-template-columns: minmax(0, 34%) minmax(0, 1fr) auto;
+}
+.tracking-fields input,
+.tracking-fields select {
+  min-width: 0;
+  padding: 9px;
+  font-size: 13px;
+}
+.tracking-fields .btn {
+  min-height: 38px;
+}
+.answer-basis .change-note {
+  color: #845209;
+  background: #fff7df;
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+@media (max-width: 410px) {
+  .copilot .tracking-form .tracking-fields {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .tracking-fields select {
+    grid-column: 1/-1;
+  }
+}

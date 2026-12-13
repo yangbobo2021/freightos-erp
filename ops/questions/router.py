@@ -2,6 +2,7 @@
 """Route read-only questions before the general assistant. The UI sends no earlier conversations."""
 
 import re
+from unicodedata import normalize
 
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import ValidationError
@@ -9,17 +10,28 @@ from rest_framework.exceptions import ValidationError
 from ..access import COMMERCIAL, positive_id, require
 from ..assistant import NOTICE
 from ..models import Shipment
+from ..records import text_input
 from ..report_read import consistent_read
 from . import accounts, closing, register
 from .context import Question
 from .lookup import lookup
-from .references import split
+from .references import KINDS, Reference, normalized, split
 
 DRAFT = re.compile(
     r"邮件|通知|回复|写信|客户进度|mail|draft|customer (?:message|update)|update (?:the )?(?:customer|client)",
     re.I,
 )
 GLOBAL = re.compile(r"全公司|全机构|全部单票|全体|全局|company.wide|all shipments|workspace", re.I)
+
+
+@consistent_read
+def locate(req):
+    q = Question(req, "", req.data.get("lang") == "en")
+    kind = text_input(req, "kind", 15)
+    value = normalize("NFKC", text_input(req, "value", 160))
+    if kind not in KINDS or not value.isprintable() or len(value) > 160:
+        raise ValidationError(q.t("请核对编号和类型。", "Check the reference and its type."))
+    return lookup(q, set(), normalized(Reference(kind, value)))
 
 
 @consistent_read

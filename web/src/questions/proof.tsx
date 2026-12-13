@@ -17,6 +17,9 @@ type Evidence = {
 
 export interface Proof {
   title: string
+  shipment?: number
+  tracking?: boolean
+  changed?: boolean
   office: string
   zone: string
   as_of: string
@@ -103,16 +106,26 @@ export function EvidencePanel({
         <b>{proof.title}</b>
       </div>
       {proof.rows.length > 0 && lines(proof.rows)}
-      {report && !!proof.records?.length && (
-        <details open={report.expanded}>
+      {(report || proof.tracking) && !!proof.records?.length && (
+        <details open={report?.expanded}>
           <summary>
-            {t("业务来源", "Source records")} · {proof.records.length} / {report.total}
+            {report ? (
+              <>
+                {t("业务来源", "Source records")} · {proof.records.length} / {report.total}
+              </>
+            ) : (
+              <>
+                {t("单据与节点", "Documents and milestones")} · {proof.records.length}
+              </>
+            )}
           </summary>
           {lines(proof.records)}
         </details>
       )}
       {proof.notes.map((s, i) => (
-        <p key={i}>{s}</p>
+        <p className={proof.changed && !i ? "change-note" : ""} key={i}>
+          {s}
+        </p>
       ))}
       <p className="basis-at">
         {proof.office} · {proof.as_of.slice(0, 16).replace("T", " ")} · {proof.zone}
