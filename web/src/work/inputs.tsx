@@ -74,7 +74,16 @@ function Reference({
     input.current?.focus()
     show(false)
   }
-  const message = initial.error || items.error
+  const missing = id && id !== selected?.id && !initial.loading && !value
+  const message =
+    initial.error ||
+    items.error ||
+    (missing
+      ? t(
+          "原引用已不可选，请清除或重新选择。",
+          "The linked record is no longer available. Clear it or choose again.",
+        )
+      : undefined)
   const loading = term !== query || items.loading
   const choices = useOptions({
     open,
@@ -97,7 +106,8 @@ function Reference({
             if (!id) show(true)
           }}
           onClick={() => show(true)}
-          required={required && !id}
+          required={required && (!id || !!missing)}
+          aria-invalid={!!missing}
           placeholder={
             initial.loading ? t("加载中", "Loading") : t("输入编号或名称查找", "Type a name or number")
           }

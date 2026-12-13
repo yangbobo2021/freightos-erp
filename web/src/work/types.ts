@@ -24,7 +24,14 @@ export type Field = {
   station?: string
   readonly?: boolean
 }
-export type Command = { code: string; title: Phrase; preview: boolean; style: string; help: Phrase }
+export type Command = {
+  initial?: Values
+  code: string
+  title: Phrase
+  preview: boolean
+  style: string
+  help: Phrase
+}
 export type Contract = Command & { version?: number; fields: Field[] }
 type Scalar = Simple | Phrase
 export type Formatted = { value: Scalar; to: string; hint: string; tone: string; kind: string }
@@ -91,6 +98,10 @@ export type Result =
   | { preview: Preview }
   | { link: string; id: number; version: number; slug: string; number: string; at: string }
 export type Index = Heading & {
+  context?: {
+    sources: { key: string; title: Phrase; number: string; summary: string; to: string }[]
+    invalid: boolean
+  } | null
   count: number
   page: number
   limit: number

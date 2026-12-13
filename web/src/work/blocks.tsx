@@ -100,7 +100,7 @@ export function Grid({ columns, rows, title }: { columns: Phrase[]; rows: Cell[]
           {rows.map((r, i) => (
             <tr key={i}>
               {r.map((v, k) => (
-                <td key={k}>
+                <td key={k} data-col={columns[k] ? t(...columns[k]) : undefined}>
                   <ValueView cell={v} />
                 </td>
               ))}

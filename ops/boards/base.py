@@ -258,6 +258,8 @@ class Board:
         return results.order_by(*self.order)
 
     def index(self):
+        from .context import resolve_context
+
         limit = serializers.IntegerField(min_value=1, max_value=100).run_validation(
             self.req.query_params.get("limit", 35)
         )
@@ -266,9 +268,12 @@ class Board:
         )
         start = limit * (position - 1)
         results = self.results()
+        commands = self.visible(None)
+        context = resolve_context(self, commands)
         return {
             **self.info(),
-            "commands": self.visible(None),
+            "commands": commands,
+            "context": context,
             "count": results.count(),
             "page": position,
             "limit": limit,

@@ -167,15 +167,7 @@ function BoardNav({ group: g }: { group: Module }) {
 }
 
 type Choice = { code: string; initial?: Values }
-function Commands({
-  items,
-  select,
-  init,
-}: {
-  items: Command[]
-  select: (s: Choice) => void
-  init?: Values
-}) {
+function Commands({ items, select }: { items: Command[]; select: (s: Choice) => void }) {
   const { t } = useLang()
   return (
     <>
@@ -185,7 +177,7 @@ function Commands({
           <button
             key={c.code}
             className={"btn " + (c.style === "danger" ? "negative" : c.style)}
-            onClick={() => select({ code: c.code, initial: init })}
+            onClick={() => select({ code: c.code, initial: c.initial })}
           >
             {c.style === "ai" ? (
               <Sparkles size={16} />
@@ -204,13 +196,13 @@ function Commands({
 function Listing({ slug }: { slug: string }) {
   const { t } = useLang()
   const [params, set] = useSearchParams()
-  const [search, type] = useState(params.get("q") || "")
+  const search = params.get("q") || ""
   const q = useDebounced(search)
   const url = "work/" + slug
   const request = new URLSearchParams(params)
   request.delete("q")
   if (q) request.set("q", q)
-  const records = useQuery<Index>(url + "?" + request.toString())
+  const records = useQuery<Index>(q === search ? url + "?" + request.toString() : null)
   const data = records.data
   const [active, show] = useState<Choice>()
   const scope = Object.fromEntries(
@@ -234,13 +226,35 @@ function Listing({ slug }: { slug: string }) {
             <button className="btn" onClick={records.retry} aria-label={t("刷新", "Refresh")}>
               <RefreshCw size={15} />
             </button>
-            {data && <Commands items={data.commands} select={show} init={scope} />}
+            {data && <Commands items={data.commands} select={show} />}
           </>
         }
       />
       <div className="stack">
         {data && (
           <>
+            {data.context && (
+              <section className="work-origin" aria-label={t("关联筛选", "Linked records")}>
+                {data.context.sources.map((s) => (
+                  <div key={s.key}>
+                    <span>{t(...s.title)}</span>
+                    <Link className="link" to={s.to}>
+                      {s.number}
+                      <ArrowUpRight size={14} />
+                    </Link>
+                    <span>{s.summary}</span>
+                  </div>
+                ))}
+                {data.context.invalid && (
+                  <p role="alert">
+                    {t(
+                      "来源不可用或关联已变化，请核实来源或清除筛选后重新选择。",
+                      "A link is unavailable or the records no longer match. Check the source or clear the filter and select again.",
+                    )}
+                  </p>
+                )}
+              </section>
+            )}
             {(slug === "road-runs" || slug === "driver-duties") && <WaitingMessages />}
             <Measures values={data.overview.metrics} />
             <Notes notes={data.overview.notes} />
@@ -256,8 +270,8 @@ function Listing({ slug }: { slug: string }) {
               <input
                 type="search"
                 value={search}
+                maxLength={140}
                 onChange={(e) => {
-                  type(e.target.value)
                   filter("q", e.target.value)
                 }}
                 placeholder={t("按编号、参考号或关键字查找", "Search by number, reference or keyword")}
@@ -265,7 +279,7 @@ function Listing({ slug }: { slug: string }) {
               />
             </label>
             {Object.keys(scope).length > 0 && (
-              <Link className="link" to={"/work/" + slug} onClick={() => type("")}>
+              <Link className="link" to={"/work/" + slug}>
                 {t("清除关联筛选", "Clear linked filter")}
               </Link>
             )}
