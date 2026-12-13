@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { useEffect, useState, useLayoutEffect, useRef } from "react"
+import { useEffect, useState } from "react"
+import { useStrip, moveOnStrip } from "../navigation"
 import { Link, useSearchParams } from "react-router-dom"
 import { Info, RefreshCw, Sparkles } from "lucide-react"
 import { useApp, useLang, useQuery } from "../api"
@@ -21,30 +22,9 @@ export default function Performance() {
   const meta = useQuery<{ reports: Report[] }>("performance?meta=1")
   const reports = meta.data?.reports
   const selected = params.get("report") || "volume"
-  const tabs = useRef<HTMLElement>(null)
-  const [overflow, indicate] = useState(false)
-  useLayoutEffect(() => {
-    const nav = tabs.current
-    if (!nav?.parentElement || !reports) return
-    const observer = new ResizeObserver(() => {
-      const items = Array.from(nav.children) as HTMLElement[]
-      const needed =
-        items.reduce((w, el) => w + el.getBoundingClientRect().width, 0) +
-        Math.max(items.length - 1, 0) * parseFloat(getComputedStyle(nav).columnGap)
-      indicate(needed > nav.parentElement!.clientWidth)
-    })
-    observer.observe(nav.parentElement)
-    for (const item of Array.from(nav.children)) observer.observe(item)
-    return () => observer.disconnect()
-  }, [reports, lang])
-  useLayoutEffect(() => {
-    const nav = tabs.current,
-      current = nav?.querySelector<HTMLElement>("[aria-pressed=true]")
-    if (!nav || !current || !nav.clientWidth) return
-    const delta = current.getBoundingClientRect().left - nav.getBoundingClientRect().left
-    if (delta < 0 || delta + current.clientWidth > nav.clientWidth)
-      nav.scrollLeft += delta - (nav.clientWidth - current.clientWidth) / 2
-  }, [reports, selected, overflow])
+  const { ref: tabs, overflow } = useStrip<HTMLElement>(
+    [selected, lang, reports?.map((item) => item.key).join("-")].join("|"),
+  )
   const key = [workspace.id, user.id, workspace.role, selected].join(":")
   const query = new URLSearchParams(params)
   query.set("limit", "25")
@@ -159,7 +139,12 @@ export default function Performance() {
         }
       />
       <div className="mt-reports">
-        <nav ref={tabs} className="mt-tabs" aria-label={t("分析报表", "Reports")}>
+        <nav
+          ref={tabs}
+          onKeyDown={moveOnStrip}
+          className="mt-tabs"
+          aria-label={t("分析报表", "Reports")}
+        >
           {reports?.map((item) => (
             <button key={item.key} aria-pressed={selected === item.key} onClick={() => switchTo(item)}>
               {text(t, item.title)}

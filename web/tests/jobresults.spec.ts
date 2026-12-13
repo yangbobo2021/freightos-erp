@@ -107,7 +107,11 @@ test("Reconcile one shipment in each currency and carry the same job and dates t
   expect(q.get("by")).toBe("created")
   const peer = await colleague(browser, add, "ops")
   try {
-    await peer.goto(path)
+    await peer.setViewportSize({ width: 360, height: 820 })
+    await peer.goto(path + "?tab=charges")
+    const jump = peer.getByLabel("选择单票栏目")
+    await expect(jump).toHaveValue("overview")
+    await expect(jump.locator("option[value=charges]")).toHaveCount(0)
     await button(peer, "履约结果").click()
     const summary = peer.locator(".job-results")
     await expect(summary).toContainText("运输时效")

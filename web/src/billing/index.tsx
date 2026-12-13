@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { useState } from "react"
+import { useStrip, moveOnStrip } from "../navigation"
 import { Cash, compatible } from "./cash"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { ArrowRight, FilePlus2, FilterX, Search } from "lucide-react"
@@ -50,7 +51,8 @@ function BillList() {
       }),
   )
   const can = finance.includes(workspace.role)
-  const show = bills.data
+  const show = query === q && !bills.loading ? bills.data : undefined
+  const views = useStrip<HTMLDivElement>(workspace.role + "-" + view)
   const list = [
     ["", t("全部账单", "All bills")],
     ...(can ? [["pending", t("待我复核", "My reviews")]] : []),
@@ -108,7 +110,7 @@ function BillList() {
         </div>
       )}
       <section className="card">
-        <div className="bill-tabs">
+        <div className="bill-tabs" ref={views.ref} onKeyDown={moveOnStrip}>
           {list.map(([key, text]) => (
             <button key={key} aria-pressed={view === key} onClick={() => filter("view", key)}>
               {text}

@@ -5,6 +5,7 @@ import { FlightPlan, airNext } from "./air/plan"
 import { SeaProgress, seaNext } from "./sea/plan"
 import { Closeout } from "./closeout"
 import { Readiness } from "./readiness"
+import { useStrip, moveOnStrip } from "./navigation"
 import { Commitment } from "./sales/journey"
 import { RelatedWork } from "./work/related"
 import { Prepare } from "./studio"
@@ -22,6 +23,7 @@ import {
   Anchor,
   Boxes,
   Sparkles,
+  ChevronDown,
   Clock3,
   ArrowUpRight,
   FileCheck2,
@@ -130,6 +132,7 @@ function Progress({ job }: { job: Job }) {
   const { t } = useLang()
   const sequence = job.itinerary
   const current = sequence.indexOf(job.stage)
+  const progress = useStrip<HTMLOListElement>(job.id + "-" + job.stage + "-" + sequence.join("-"))
   if (job.stage === "cancelled")
     return (
       <Flag danger>
@@ -137,7 +140,12 @@ function Progress({ job }: { job: Job }) {
       </Flag>
     )
   return (
-    <ol className="job-progress">
+    <ol
+      ref={progress.ref}
+      className="job-progress"
+      aria-label={t("运输进度", "Shipment progress")}
+      tabIndex={progress.overflow ? 0 : undefined}
+    >
       {sequence.map((stage, index) => {
         const milestone = job.milestones.find((m) => m.stage === stage)
         return (
@@ -360,7 +368,10 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
     ...(commercial.includes(role) ? [["charges", t("费用", "Charges")]] : []),
     ["tasks", t("待办", "Tasks") + " · " + job.pending_tasks],
   ]
-  const current = tabs.some(([key]) => params.get("tab") === key) ? params.get("tab") : "overview"
+  const current = tabs.find(([key]) => params.get("tab") === key)?.[0] || "overview"
+  const sections = useStrip<HTMLElement>(
+    job.id + "-" + current + "-" + tabs.map(([, title]) => title).join("|"),
+  )
   const change = (tab: string) => setParams({ tab })
   const currency = params.get("currency")
   const filterCurrency =
@@ -476,17 +487,40 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
           )}
         </section>
         {job.commitment && <Commitment info={job.commitment} job />}
-        <div className="job-tabs">
-          {tabs.map(([key, title]) => (
-            <button
-              key={key}
-              onClick={() => change(key)}
-              aria-current={key === current ? "page" : undefined}
-            >
-              {title}
-              {key === "documents" && job.discrepancies.length > 0 && <i />}
-            </button>
-          ))}
+        <div className="job-sections">
+          <nav
+            className="job-tabs"
+            aria-label={t("单票栏目", "Shipment sections")}
+            ref={sections.ref}
+            onKeyDown={moveOnStrip}
+          >
+            {tabs.map(([key, title]) => (
+              <button
+                key={key}
+                onClick={() => change(key)}
+                aria-current={key === current ? "page" : undefined}
+              >
+                {title}
+                {key === "documents" && job.discrepancies.length > 0 && <i />}
+              </button>
+            ))}
+          </nav>
+          {sections.overflow && (
+            <label className="job-jump" title={t("选择单票栏目", "Choose section")}>
+              <ChevronDown size={17} aria-hidden="true" />
+              <select
+                aria-label={t("选择单票栏目", "Choose section")}
+                value={current}
+                onChange={(e) => change(e.target.value)}
+              >
+                {tabs.map(([key, title]) => (
+                  <option key={key} value={key}>
+                    {title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
         {current === "results" && (
           <Suspense fallback={<Load />}>
