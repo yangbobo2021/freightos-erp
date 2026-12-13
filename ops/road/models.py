@@ -719,3 +719,72 @@ class RoadTariff(Reviewed):
             m.UniqueConstraint(fields=["workspace", "reference"], name="road_tariff_ref"),
         ]
         indexes = [m.Index(fields=["workspace", "state", "party", "start", "end"])]
+
+
+class RoadBill(Reviewed):
+    run = m.ForeignKey(RoadRun, on_delete=P, related_name="bills")
+    order = m.ForeignKey(RoadOrder, on_delete=P, related_name="bills", null=True)
+    tariff = m.ForeignKey(RoadTariff, on_delete=P, related_name="bills")
+    selection = m.CharField(max_length=16)
+    scope = m.CharField(max_length=64)
+    currency = m.CharField(max_length=3)
+    direction = m.CharField(max_length=2)
+    amount = m.DecimalField(max_digits=17, decimal_places=3)
+    snapshot = m.CharField(max_length=64)
+    facts = m.JSONField()
+    review_note = m.CharField(max_length=300, blank=True)
+    invoice = m.CharField(max_length=100, blank=True)
+    due = m.DateField(null=True)
+    issued = m.DateTimeField(null=True)
+    issued_by = m.ForeignKey(Membership, on_delete=P, null=True, related_name="+")
+    posting = m.CharField(max_length=300, blank=True)
+    recheck = m.BooleanField(default=False)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["run", "scope"],
+                condition=~m.Q(state__in=["rejected", "void"]),
+                name="one_active_road_settlement",
+            ),
+        ]
+        indexes = [m.Index(fields=["workspace", "tariff", "state", "issued"])]
+
+
+class RoadVoucher(Record):
+    bill = m.ForeignKey(RoadBill, on_delete=P, related_name="vouchers")
+    issuer = m.CharField(max_length=100)
+    reference = m.CharField(max_length=100)
+    direction = m.CharField(max_length=2)
+    active = m.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(
+                fields=["workspace", "direction", "issuer", "reference"],
+                condition=m.Q(active=True),
+                name="once_per_voucher_side",
+            )
+        ]
+
+
+class RoadPosting(Record):
+    bill = m.ForeignKey(RoadBill, on_delete=P, related_name="postings")
+    order = m.ForeignKey(RoadOrder, on_delete=P, related_name="postings")
+    charge = m.OneToOneField("ops.Charge", on_delete=P, related_name="road_posting")
+
+    class Meta:
+        constraints = [m.UniqueConstraint(fields=["bill", "order"], name="one_road_share")]
+
+
+class RoadDispute(Reviewed):
+    bill = m.ForeignKey(RoadBill, on_delete=P, related_name="disputes")
+    reference = m.CharField(max_length=100)
+
+
+class RoadBillCheck(Record):
+    bill = m.ForeignKey(RoadBill, on_delete=P, related_name="checks")
+    reviewer = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    proofs = m.JSONField()
+    evidence = m.CharField(max_length=300)

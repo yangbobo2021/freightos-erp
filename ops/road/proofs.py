@@ -217,6 +217,10 @@ def create(board, event, d, previous=None):
         review_needed=duplicated,
         **files,
     )
+    if previous:
+        from .billing import proof_changed
+
+        proof_changed(board, event.stop)
     if previous or duplicated:
         request_action(
             board.req,

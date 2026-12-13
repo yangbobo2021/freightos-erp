@@ -129,6 +129,16 @@ def guard_step(job, target, day):
     if not stages:
         return
     q = active(job).filter(purpose__in=stages)
+    if target == Stage.CLOSED:
+        from .models import RoadBill
+
+        involved = RoadBill.objects.filter(Q(order__in=q) | Q(order=None, run__stops__order__in=q))
+        ensure(
+            not involved.filter(
+                Q(state__in=["draft", "approved", "disputed"]) | Q(recheck=True)
+            ).exists(),
+            "请先核对未结公路账单或签收更正。",
+        )
     ensure(not q.exclude(state="complete").exists(), "存在未完成的陆侧委托。")
     ensure(
         not q.exclude(disposition__in=("signed", "handed")).exists(), "有退回或未确认的陆侧交付。"

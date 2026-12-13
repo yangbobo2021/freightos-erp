@@ -305,6 +305,9 @@ F097,ops/tests/test_supply.py::SupplyTests.test_backfilled_loads_reconcile_every
 F097,ops/tests/test_supply.py::SupplyTests.test_load_variance_must_release_hub_commitment
 F097,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment
 F099,ops/tests/test_money.py::MoneyTests.test_three_place_billing_partial_payment_aging_and_reversal
+F099,ops/tests/test_roadbills.py::RoadSettlementTests.test_customer_job_tracks_disputes_and_new_receipt_holds_existing_postings
+F099,ops/tests/test_roadbills.py::RoadSettlementTests.test_pooled_carrier_payables_reverse_together_and_vouchers_are_unique_per_side
+F099,web/tests/roadbills.spec.ts::settle a delivered trip with tolls and hold the balance on a disputed receipt
 F100,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 F101,ops/tests/test_agency.py::AgencyTests.test_multi_voyage_statement_exclusivity_and_transfer_reversal
 F103,ops/tests/test_ledger.py::LedgerTests.test_due_bands_are_disjoint_and_use_the_open_amount
@@ -621,11 +624,18 @@ T021,ops/tests/test_hauling.py::HaulTests.test_driver_uses_attributed_minutes_an
 T021,ops/tests/test_hauling.py::HaulTests.test_shared_laden_meters_are_conserved_for_mixed_weight_shipments
 T021,ops/tests/test_hauling.py::HaulTests.test_subcontracted_run_allocates_empty_and_loaded_costs_once
 T021,ops/tests/test_hauling.py::HaulTests.test_subminute_and_early_arrival_follow_agreed_clock
+T021,ops/tests/test_roadbills.py::RoadSettlementTests.test_proof_holds_price_revalidation_rejection_and_reuse_after_cancellation
+T021,ops/tests/test_roadbills.py::RoadSettlementTests.test_recent_comparables_flag_a_material_change_and_retain_historical_basis
 T021,ops/tests/test_roadissues.py::RecoveryTests.test_redelivery_stages_only_the_remaining_goods_and_replays_deadlines
 T021,ops/tests/test_roadissues.py::RecoveryTests.test_rejected_balance_returned_to_sender_with_fresh_receipt
 T021,web/tests/hauling.spec.ts::match road contract and compare each waiting stop against its allowance
 T022,ops/tests/test_hauling.py::HaulTests.test_driver_uses_attributed_minutes_and_cannot_post_with_missing_proof
 T022,ops/tests/test_hauling.py::HaulTests.test_subcontracted_run_allocates_empty_and_loaded_costs_once
+T022,ops/tests/test_roadbills.py::RoadSettlementTests.test_customer_job_tracks_disputes_and_new_receipt_holds_existing_postings
+T022,ops/tests/test_roadbills.py::RoadSettlementTests.test_driver_pay_requires_closed_duty_and_uses_contracted_payee
+T022,ops/tests/test_roadbills.py::RoadSettlementTests.test_pooled_carrier_payables_reverse_together_and_vouchers_are_unique_per_side
+T022,ops/tests/test_roadbills.py::RoadSettlementTests.test_proof_holds_price_revalidation_rejection_and_reuse_after_cancellation
+T022,web/tests/roadbills.spec.ts::settle a delivered trip with tolls and hold the balance on a disputed receipt
 T023,ops/tests/test_roadproof.py::RoadProofTests.test_authority_image_capture_integrity_and_scoped_download
 T023,ops/tests/test_roadproof.py::RoadProofTests.test_reused_image_review_and_immutable_correction_versions
 T023,ops/tests/test_trips.py::TripTests.test_driver_scope_hides_unreleased_runs_costs_customer_and_other_teams
@@ -633,6 +643,7 @@ T023,ops/tests/test_trips.py::TripTests.test_partial_pickup_and_delivery_replay_
 T024,ops/tests/test_fleet.py::FleetTests.test_meter_history_fuel_and_planned_maintenance_block_only_relevant_intervals
 T024,ops/tests/test_hauling.py::HaulTests.test_actual_wait_per_visit_and_increment_tiers_match_preview_base
 T024,ops/tests/test_hauling.py::HaulTests.test_shared_laden_meters_are_conserved_for_mixed_weight_shipments
+T024,ops/tests/test_roadbills.py::RoadSettlementTests.test_recent_comparables_flag_a_material_change_and_retain_historical_basis
 T024,ops/tests/test_routing.py::RoutingTests.test_pooling_cost_payload_stop_order_and_withdrawal
 T024,ops/tests/test_shifts.py::DutyTests.test_equipment_overrun_and_unknown_driving_are_not_silently_cleared
 T024,ops/tests/test_trips.py::TripTests.test_five_completed_runs_feed_next_forecast_without_shrinking_limits

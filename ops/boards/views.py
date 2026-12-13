@@ -35,6 +35,7 @@ from ..models import Role
 from ..ncts import boards as ncts_exchanges  # noqa: F401
 from ..road import (  # noqa: F401
     batches,
+    bill_board,
     duty_board,
     issue_board,  # noqa: F401
     matrix,
