@@ -691,3 +691,31 @@ class RoadSignal(Record):
     eta = m.DateTimeField(null=True)
     status = m.CharField(max_length=24)
     basis = m.JSONField()
+
+
+class RoadTariff(Reviewed):
+    reference = m.CharField(max_length=120)
+    side = m.CharField(max_length=16)
+    party = m.ForeignKey(Customer, on_delete=P, related_name="haul_tariffs")
+    fleet = m.ForeignKey(Fleet, on_delete=P, null=True, related_name="tariffs")
+    driver = m.ForeignKey(RoadDriver, on_delete=P, null=True, related_name="tariffs")
+    loading = m.ForeignKey(RoadPlace, on_delete=P, null=True, related_name="+")
+    unloading = m.ForeignKey(RoadPlace, on_delete=P, null=True, related_name="+")
+    vehicle = m.CharField(max_length=20, blank=True)
+    kind = m.CharField(max_length=16, blank=True)
+    category = m.CharField(max_length=16, blank=True)
+    currency = m.CharField(max_length=3)
+    priority = m.PositiveSmallIntegerField()
+    start = m.DateField()
+    end = m.DateField()
+    minimum = m.DecimalField(max_digits=17, decimal_places=3)
+    documents = m.CharField(max_length=16)
+    terms = m.JSONField()
+    scope = m.CharField(max_length=64)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(fields=["workspace", "reference"], name="road_tariff_ref"),
+        ]
+        indexes = [m.Index(fields=["workspace", "state", "party", "start", "end"])]

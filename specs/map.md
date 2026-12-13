@@ -91,3 +91,4 @@ meta.md       规约的规约
 | [roadissues.md](packages/roadissues.md) | 交接异常、重投与回送 |
 | [field.md](packages/field.md) | 运次通讯与前台定位 |
 | [driverkit.md](packages/driverkit.md) | 司机离线记录与补传 |
+| [hauling.md](packages/hauling.md) | 公路合同价与运次计价 |

@@ -325,12 +325,15 @@ F117,ops/tests/test_allotments.py::ContractTests.test_contract_only_for_assigned
 F117,web/tests/pricing.spec.ts::publish restricted terms with a second reviewer and carry the required service into a quote
 F119,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
 F119,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
+F119,ops/tests/test_hauling.py::HaulTests.test_approval_precision_and_matching_scope_do_not_silently_tie_break
 F119,ops/tests/test_insights.py::InsightsTests.test_select_by_price_and_time_across_currencies
+F119,web/tests/hauling.spec.ts::match road contract and compare each waiting stop against its allowance
 F120,ops/tests/test_allotments.py::ContractTests.test_contract_only_for_assigned_customer_and_versioned_independent_approval
 F120,ops/tests/test_allotments.py::ContractTests.test_kg_allocation_changes_and_old_quotes_blocked_by_calendar
 F120,ops/tests/test_imports.py::ImportTests.test_rate_rows_permissions_and_date_validation
 F121,ops/tests/test_imports.py::ImportTests.test_rate_rows_permissions_and_date_validation
 F123,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
+F123,ops/tests/test_hauling.py::HaulTests.test_approval_precision_and_matching_scope_do_not_silently_tie_break
 F123,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_and_conversion
 F123,web/tests/pricing.spec.ts::publish restricted terms with a second reviewer and carry the required service into a quote
 F125,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
@@ -612,11 +615,24 @@ T018,ops/tests/test_field.py::FieldTests.test_geofence_estimate_rejects_outliers
 T018,ops/tests/test_field.py::FieldTests.test_only_authorised_fresh_driver_position_for_the_right_stop
 T018,"web/tests/field.spec.ts::share a scoped position, stop tracking, and exchange priority dispatch receipts"
 T019,ops/tests/test_routing.py::RoutingTests.test_directed_matrix_review_and_import_checks
+T021,ops/tests/test_hauling.py::HaulTests.test_actual_wait_per_visit_and_increment_tiers_match_preview_base
+T021,ops/tests/test_hauling.py::HaulTests.test_approval_precision_and_matching_scope_do_not_silently_tie_break
+T021,ops/tests/test_hauling.py::HaulTests.test_driver_uses_attributed_minutes_and_cannot_post_with_missing_proof
+T021,ops/tests/test_hauling.py::HaulTests.test_shared_laden_meters_are_conserved_for_mixed_weight_shipments
+T021,ops/tests/test_hauling.py::HaulTests.test_subcontracted_run_allocates_empty_and_loaded_costs_once
+T021,ops/tests/test_hauling.py::HaulTests.test_subminute_and_early_arrival_follow_agreed_clock
+T021,ops/tests/test_roadissues.py::RecoveryTests.test_redelivery_stages_only_the_remaining_goods_and_replays_deadlines
+T021,ops/tests/test_roadissues.py::RecoveryTests.test_rejected_balance_returned_to_sender_with_fresh_receipt
+T021,web/tests/hauling.spec.ts::match road contract and compare each waiting stop against its allowance
+T022,ops/tests/test_hauling.py::HaulTests.test_driver_uses_attributed_minutes_and_cannot_post_with_missing_proof
+T022,ops/tests/test_hauling.py::HaulTests.test_subcontracted_run_allocates_empty_and_loaded_costs_once
 T023,ops/tests/test_roadproof.py::RoadProofTests.test_authority_image_capture_integrity_and_scoped_download
 T023,ops/tests/test_roadproof.py::RoadProofTests.test_reused_image_review_and_immutable_correction_versions
 T023,ops/tests/test_trips.py::TripTests.test_driver_scope_hides_unreleased_runs_costs_customer_and_other_teams
 T023,ops/tests/test_trips.py::TripTests.test_partial_pickup_and_delivery_replay_receipts_duty_and_actual_cost_basis
 T024,ops/tests/test_fleet.py::FleetTests.test_meter_history_fuel_and_planned_maintenance_block_only_relevant_intervals
+T024,ops/tests/test_hauling.py::HaulTests.test_actual_wait_per_visit_and_increment_tiers_match_preview_base
+T024,ops/tests/test_hauling.py::HaulTests.test_shared_laden_meters_are_conserved_for_mixed_weight_shipments
 T024,ops/tests/test_routing.py::RoutingTests.test_pooling_cost_payload_stop_order_and_withdrawal
 T024,ops/tests/test_shifts.py::DutyTests.test_equipment_overrun_and_unknown_driving_are_not_silently_cleared
 T024,ops/tests/test_trips.py::TripTests.test_five_completed_runs_feed_next_forecast_without_shrinking_limits

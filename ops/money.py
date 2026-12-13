@@ -53,12 +53,18 @@ def require_amount(value, code, *, positive=True):
 
 
 def distribute(value, weights, code):
-    amount = require_amount(value, code, positive=False)
+    return apportion(require_amount(value, code, positive=False), weights, digits(code))
+
+
+def apportion(amount, weights, places):
+    """Conserve quantities in the specified precision, including costs and shared road distance."""
+    amount = Decimal(amount)
+    if amount != rounded(amount, places):
+        raise ValidationError("请先核对计量精度。")
     basis = [Fraction(w) for w in weights]
     total = sum(basis)
     if total <= 0 or any(w < 0 for w in basis):
         raise ValidationError("分摊权重应非负且合计大于零。")
-    places = digits(code)
     units = int(abs(amount).scaleb(places))
     parts = [w * units / total for w in basis]
     whole = [int(x) for x in parts]

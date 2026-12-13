@@ -5,10 +5,16 @@ from ops.models import Shipment, Stage
 from ops.road.cartage import guard_step
 from ops.road.models import RoadIssue, RoadOrder, RoadStop
 
-from .trips import TripCase
+from .haul import HaulCase, rule
 
 
-class RecoveryTests(TripCase):
+class RecoveryTests(HaulCase):
+    def rate_exception(self):
+        self.tariff(
+            terms=[rule("pieces", "1"), rule("km", "1"), rule("return", "10"), rule("repeat", "7")]
+        )
+        return self.cost()["title"][0]
+
     def issue(self, seq=2, minute=-94, kind="refused", **kw):
         self.point("report", seq, minute, kind=kind, **kw)
         self.assertEqual(self.extra(self.trip)["state"], "hold")
@@ -69,6 +75,7 @@ class RecoveryTests(TripCase):
         self.assertEqual(self.extra(self.trip)["state"], "complete")
         self.assertEqual(RoadStop.objects.get(sequence=2).packages, 2)
         self.assertEqual(RoadStop.objects.get(sequence=3).kind, "return")
+        self.assertIn("GBP 32.00", self.rate_exception())
 
     def test_redelivery_stages_only_the_remaining_goods_and_replays_deadlines(self):
         self.partial()
@@ -98,6 +105,8 @@ class RecoveryTests(TripCase):
             [2, 3],
         )
         self.assertEqual(self.extra(self.trip)["state"], "complete")
+
+        self.assertIn("GBP 43.00", self.rate_exception())
 
     def test_short_delivery_requires_review_and_is_never_marked_signed(self):
         job = self.create(
