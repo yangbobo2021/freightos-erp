@@ -573,6 +573,7 @@ F111,ops/tests/test_concurrency.py::ConcurrentOperations.test_refund_races_offse
 F111,ops/tests/test_funds.py::Payments.test_advance_available_after_bank_proof_and_refund_in_opposite_direction
 F111,ops/tests/test_funds.py::Payments.test_customer_deposit_offsets_across_lines_and_reversal_restores_funds
 F111,ops/tests/test_journal.py::FreightJournal.test_deposits_offset_reversal_and_refund_do_not_inflate_cash
+F111,ops/tests/test_postings.py::Activity.test_deposits_offsets_refunds_and_restored_allocations_balance_separately
 F111,"web/tests/funds.spec.ts::prepay from a job, match a later invoice, return a residual and reconcile cash"
 F111,"web/tests/principal.spec.ts::reconcile funds, agency fees and partial principal payments through two desks"
 F112,ops/tests/test_care.py::Requests.test_request_can_be_completed_after_missing_details_and_verified_handover
@@ -905,6 +906,8 @@ G009,ops/tests/test_journal.py::FreightJournal.test_gross_tax_and_partial_credit
 G009,ops/tests/test_journal.py::FreightJournal.test_register_access_precision_and_archived_workbook
 G009,ops/tests/test_journal.py::PeriodControls.test_cross_page_review_finds_last_charge_and_rechecks_archived_vouchers
 G009,ops/tests/test_ledger.py::LedgerTests.test_large_account_line_filters_export_and_stale_print
+G009,ops/tests/test_postings.py::Activity.test_receipt_of_prior_charge_and_its_later_reversal_belong_to_different_days
+G009,ops/tests/test_postings.py::Activity.test_sales_credit_tax_and_issued_amounts_preserve_source_currency_and_date
 G009,ops/tests/test_profit.py::Earnings.test_closing_aging_matches_period_statement_after_late_reversal_and_void
 G009,ops/tests/test_profit.py::Earnings.test_snapshot_grain_closing_drill_and_missing_dates
 G009,ops/tests/test_statements.py::PeriodTests.test_all_age_cutoffs_per_currency_even_when_paginated
@@ -923,6 +926,9 @@ G010,ops/tests/test_clientbills.py::CustomerBills.test_live_cash_credits_reversa
 G010,ops/tests/test_funds.py::Payments.test_customer_deposit_offsets_across_lines_and_reversal_restores_funds
 G010,ops/tests/test_journal.py::FreightJournal.test_deposits_offset_reversal_and_refund_do_not_inflate_cash
 G010,ops/tests/test_journal.py::PeriodControls.test_newer_reversals_keep_closed_original_allocations_and_saved_version
+G010,ops/tests/test_postings.py::Activity.test_deposits_offsets_refunds_and_restored_allocations_balance_separately
+G010,ops/tests/test_postings.py::Activity.test_receipt_of_prior_charge_and_its_later_reversal_belong_to_different_days
+G010,ops/tests/test_postings.py::ValuedActivity.test_fixed_rate_uses_the_same_vouchers_and_requires_all_included_currencies
 G010,ops/tests/test_remitnotice.py::PaymentNotices.test_only_exact_existing_receipt_qualifies_after_balances_change
 G010,ops/tests/test_remitnotice.py::PaymentNotices.test_payer_evidence_across_two_bills_post_once_and_report_reversals
 G010,ops/tests/test_settlement.py::Settlement.test_one_bank_payment_two_bills_reverse_checks_all_jobs_then_restores

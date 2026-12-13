@@ -144,6 +144,7 @@ export function useTitles() {
         "factor",
         "feedback",
         "assessment",
+        "event",
       ].includes(field)
     )
       return text(t, label)

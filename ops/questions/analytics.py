@@ -33,6 +33,24 @@ def label(q, value):
 def titles(q, kind, value):
     if value == "~" or not value:
         return q.t("未记录", "Not recorded")
+    if (
+        kind
+        in {
+            "event",
+            "kind",
+            "state",
+            "service",
+            "reply",
+            "channel",
+            "feedback",
+            "assessment",
+            "strategy",
+            "selection",
+            "leg",
+        }
+        and "|" in value
+    ):
+        return label(q, value)
     if kind in {"mode", "direction", "category"}:
         options = {"mode": Mode, "direction": Direction, "category": Category}[kind]
         return value.replace("_", " ").title() if q.en else dict(options.choices).get(value, value)

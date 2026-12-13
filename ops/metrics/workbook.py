@@ -112,6 +112,7 @@ class AnalysisBook:
             "factor",
             "feedback",
             "assessment",
+            "event",
             "leg",
         ):
             return self.t(label)

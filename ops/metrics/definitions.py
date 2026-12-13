@@ -11,6 +11,7 @@ from ..money import formatted, rounded
 MISSING = "~"
 DIMENSIONS = {
     "party": "往来方|Counterparty",
+    "event": "凭证类型|Voucher event",
     "side": "收付方向|Account side",
     "item": "费用项目|Charge item",
     "currency": "费用原币|Source currency",

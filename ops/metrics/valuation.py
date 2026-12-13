@@ -9,6 +9,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
 from ..access import FINANCE, require
+from ..billing.models import AccountEntry, FundsMovement
 from ..exchange.models import RateSheet
 from ..exchange.service import verify
 from ..models import Charge, Role
@@ -33,25 +34,44 @@ def sheet_note(s):
     )
 
 
+def available_units(ws, report):
+    if report.key == "postings":
+        # Retain prior issues of since-voided charges and standalone advances.
+        fees = (
+            AccountEntry.objects.filter(workspace=ws)
+            .order_by()
+            .values_list("charge__currency", flat=True)
+            .distinct()
+        )
+        advances = (
+            FundsMovement.objects.filter(workspace=ws, kind__in=("advance", "refund"))
+            .order_by()
+            .values_list("remittance__currency", flat=True)
+            .distinct()
+        )
+        return sorted(set(fees).union(advances))
+    codes = Charge.objects.filter(workspace=ws)
+    if report.snapshot:
+        codes = codes.filter(direction="AR" if report.key == "aging" else "AP")
+    if report.key == "carriercost":
+        codes = codes.filter(carrier_prices__state="posted")
+    elif not report.snapshot:
+        codes = codes.exclude(state="void")
+    if report.key == "profit":
+        codes = codes.filter(pass_through=False, shipment__isnull=False)
+    return list(
+        codes.values("currency")
+        .annotate(n=Count("pk"))
+        .order_by("-n", "currency")
+        .values_list("currency", flat=True)
+    )
+
+
 class Valuation:
     def __init__(self, request, q, params):
         ws = request.workspace
         self.may_convert = request.member.role in REVIEW
-        codes = Charge.objects.filter(workspace=ws)
-        if q.report.snapshot:
-            codes = codes.filter(direction="AR" if q.report.key == "aging" else "AP")
-        if q.report.key == "carriercost":
-            codes = codes.filter(carrier_prices__state="posted")
-        elif not q.report.snapshot:
-            codes = codes.exclude(state="void")
-        if q.report.key == "profit":
-            codes = codes.filter(pass_through=False, shipment__isnull=False)
-        self.units = list(
-            codes.values("currency")
-            .annotate(n=Count("pk"))
-            .order_by("-n", "currency")
-            .values_list("currency", flat=True)
-        )
+        self.units = available_units(ws, q.report)
         self.native_units = tuple(self.units)
         default = (
             ws.base_currency if ws.base_currency in self.units or not self.units else self.units[0]

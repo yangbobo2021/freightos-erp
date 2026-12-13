@@ -23,6 +23,7 @@ const highlights: Record<string, string[]> = {
   service: ["eta_hit", "etd_hit", "missing_arr", "dwell"],
   tasks: ["overdue", "pending", "urgent", "ontime"],
   profit: ["profit", "margin_pct", "revenue", "cost"],
+  postings: ["cash", "cash_AR", "settled_AR", "settled_AP"],
   costs: ["unpaid_AR", "unpaid_AP", "overdue_AR", "overdue_AP"],
   aging: ["balance", "overdue", "late30", "older"],
   payable_age: ["balance", "overdue", "late30", "older"],

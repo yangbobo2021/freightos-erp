@@ -17,6 +17,7 @@ from .engine import evaluate
 from .jobs import SERVICE, VOLUME
 from .ocean import FORWARD, OCEAN
 from .porttime import PORT_TIME
+from .postings import POSTINGS
 from .profit import COSTS, PROFIT
 from .query import parse
 from .recommendations import EFFECTIVENESS
@@ -31,6 +32,7 @@ REPORTS = (
     QUOTES,
     PROFIT,
     COSTS,
+    POSTINGS,
     AGING,
     PAYABLE_AGE,
     AIR,

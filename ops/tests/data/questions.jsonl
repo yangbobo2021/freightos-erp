@@ -31,9 +31,9 @@
 {"id":"finance-3","text":"Net revenue by carrier last month in USD","target":"profit.revenue","scope":{"group":"carrier","currency":"USD","period":"last"}}
 {"id":"finance-4","text":"本月的报价毛利有多少美元","target":"profit.quoted_profit","scope":{"period":"mtd","currency":"USD"}}
 {"id":"finance-5","text":"本月亏损票数按业务方向","target":"profit.negative","scope":{"period":"mtd","group":"direction"}}
-{"id":"finance-6","text":"本月已开票的应收按费用项目，用美元","target":"costs.billed_AR","scope":{"period":"mtd","group":"item","currency":"USD"}}
-{"id":"finance-7","text":"上月应付税额按供应商，欧元","target":"costs.ap_tax","scope":{"group":"party","currency":"EUR","period":"last"}}
-{"id":"finance-8","text":"这月应收已经核销了多少，人民币","target":"costs.settled_AR","scope":{"period":"mtd","currency":"CNY"}}
+{"id":"finance-6","text":"本月已开票的应收按费用项目，用美元","target":"postings.billed_AR","scope":{"period":"mtd","group":"item","currency":"USD","by":"effective"}}
+{"id":"finance-7","text":"上月应付税额按供应商，欧元","target":"postings.tax_AP","scope":{"group":"party","currency":"EUR","period":"last","by":"effective"}}
+{"id":"finance-8","text":"这月应收已经核销了多少，人民币","target":"postings.settled_AR","scope":{"period":"mtd","currency":"CNY","by":"effective"}}
 {"id":"finance-9","text":"还有多少应付没核销？按美元","target":"payable_age.balance","scope":{"currency":"USD"}}
 {"id":"finance-10","text":"截至昨天客户还欠我们多少美元？","target":"aging.balance","scope":{"period":"yesterday","currency":"USD"}}
 {"id":"finance-11","text":"谁欠款逾期最多，按美元看","target":"aging.overdue","scope":{"group":"party","currency":"USD","sort":"high"}}
