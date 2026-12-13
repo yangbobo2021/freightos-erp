@@ -51,6 +51,8 @@ test("read CSV charges, explain an AP variance and review the bill with its sour
   const url = p.url()
   await expect(field(p, "amount-1")).toHaveValue("184")
   await field(p, "ref-1").focus()
+  await field(p, "amount-0").hover()
+  await expect(field(p, "ref-1")).toBeFocused()
   await expect(p.locator(".ap-text .marked")).toContainText(jobs[1].number)
   await button(p, "匹配应付预估").click()
   await expect(p.locator(".ap-winner")).toHaveCount(2)

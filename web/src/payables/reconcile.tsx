@@ -19,6 +19,17 @@ import {
   type Proposal,
 } from "./data"
 
+// Scrolling a focused input beneath a stationary pointer also fires mouse-enter.
+// Keep the keyboard's source row until focus leaves the line editor.
+export function trackSource(focus: (n?: number | null) => void, n?: number | null) {
+  return {
+    onFocus: () => focus(n),
+    onMouseEnter: () => {
+      if (!document.activeElement?.closest(".ap-editline,.ap-pair")) focus(n)
+    },
+  }
+}
+
 const blank = (): SourceLine => ({ ref: "", item: "", amount: "", tax: "" })
 
 function Lookup({
@@ -209,12 +220,7 @@ function Match({
           const info = r.options.find((y) => y.id === c?.id)
           const valid = (o: Candidate) => o.currency === code && o.party === doc.vendor
           return (
-            <section
-              key={i}
-              className="ap-pair"
-              onMouseEnter={() => focus(x.extracted.lines[i]?.source)}
-              onFocus={() => focus(x.extracted.lines[i]?.source)}
-            >
+            <section key={i} className="ap-pair" {...trackSource(focus, x.extracted.lines[i]?.source)}>
               <div className="ap-title">
                 <b>
                   {i + 1}. {line.item}
@@ -432,12 +438,7 @@ export function Reconcile({ packet: x, focus }: { packet: Source; focus: (n?: nu
         ))}
       </div>
       {values.lines.map((r, i) => (
-        <div
-          key={i}
-          className="ap-editline"
-          onMouseEnter={() => focus(r.source)}
-          onFocus={() => focus(r.source)}
-        >
+        <div key={i} className="ap-editline" {...trackSource(focus, r.source)}>
           <div className="ap-title">
             <b>
               {t("费用", "Charge")} {i + 1}
