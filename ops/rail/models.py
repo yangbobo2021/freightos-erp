@@ -444,3 +444,54 @@ class RailAttachment(Record):
                 fields=["note", "reference", "label"], name="rail_note_attachment_once"
             )
         ]
+
+
+class RailEvent(Numbered):
+    train = m.ForeignKey(RailTrain, on_delete=P, related_name="events")
+    call = m.ForeignKey(RailCall, on_delete=P, related_name="events")
+    hop = m.ForeignKey(RailHop, on_delete=P, null=True, related_name="events")
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    kind = m.CharField(max_length=20)
+    at = m.DateTimeField()
+    reference = m.CharField(max_length=100)
+    counterparty = m.CharField(max_length=140)
+    evidence = m.CharField(max_length=300)
+    details = m.JSONField(default=dict)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["call", "hop", "kind", "reference"], name="hop_event_reference"
+            ),
+            m.UniqueConstraint(
+                fields=["call", "kind", "reference"],
+                condition=m.Q(hop__isnull=True),
+                name="train_event_reference",
+            ),
+        ]
+        indexes = [m.Index(fields=["workspace", "train", "at"])]
+
+
+class RailAuthority(Record):
+    hop = m.ForeignKey(RailHop, on_delete=P, related_name="authorities")
+    call = m.ForeignKey(RailCall, on_delete=P, related_name="authorities")
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    kind = m.CharField(max_length=20)
+    at = m.DateTimeField()
+    reference = m.CharField(max_length=100)
+    counterparty = m.CharField(max_length=140)
+    evidence = m.CharField(max_length=300)
+    point = m.CharField(max_length=160)
+    effect = m.CharField(max_length=12)
+    withdrawal = m.JSONField(default=dict)
+    active = m.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(
+                fields=["hop", "call", "kind"],
+                condition=m.Q(active=True),
+                name="rail_authority_once",
+            )
+        ]

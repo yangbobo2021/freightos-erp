@@ -96,3 +96,13 @@ export async function colleague(browser: Browser, add: Add, role: string) {
   expect(result.ok()).toBeTruthy()
   return peer
 }
+
+export async function currentRecord(p: Page, url: string) {
+  const session: Session = await (await p.request.get("/api/session/")).json()
+  const space = session.workspaces.find((w) => w.name === company)!
+  const response = await p.request.get("/api" + url + "/", {
+    headers: { "X-Workspace": String(space.id) },
+  })
+  expect(response.ok(), url).toBeTruthy()
+  return response.json()
+}

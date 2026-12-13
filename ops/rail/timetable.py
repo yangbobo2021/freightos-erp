@@ -238,6 +238,8 @@ def remove(board, train, slots, reason):
         revise(x, state="void", reason=reason)
         record_event(board.req, x, "unassign", x.wagon.serial, train=train.number, reason=reason)
     held_task(board, train)
+    if not train.slots.filter(state__in=LIVE).exists():
+        resolve_action(board.req, route(c.TRAINS, train.pk), "rail-connect", reason)
 
 
 def change(board, train, d, cancel=False):

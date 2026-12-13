@@ -359,3 +359,51 @@ class RailCase(BoardCase):
             status,
         )
         return n
+
+    def ready_train(self, tag="J1", start=-82):
+        j, r, t, w = self.planned(tag, start)
+        n = self.signed(self.prepare(r, self.paper(r), ref="WB" + tag))
+        self.launch_job(j)
+        return j, r, t, w, n
+
+    def launch_job(self, j):
+        self.step_job(j, "booked")
+        if j["direction"] != "import":
+            self.step_job(j, "loaded")
+            if j["direction"] != "domestic":
+                self.step_job(j, "cleared")
+        self.step_job(j, "departed")
+
+    def hop(self, r, seq=1):
+        from ops.rail.models import RailHop
+
+        return RailHop.objects.get(
+            plan__order_id=r["id"], seq=seq, plan__state__in=("active", "moving", "done")
+        )
+
+    def train_event(self, t, key, n, code=200, wagons=1, **kw):
+        attrs = {"wagons": wagons} if key in ("couple", "depart", "arrive", "detach") else {}
+        return self.act(t, key, self.trace(n, key + str(n), **(attrs | kw)), code)
+
+    def board_hop(self, t, r, n, seq=1, key="load", code=200, **kw):
+        return self.train_event(
+            t, key, n, code, **dict(dict(hop=self.hop(r, seq).pk, packages=12, weight=24000), **kw)
+        )
+
+    def train_out(self, t, r, start=-82, seq=1):
+        self.train_event(t, "activate", start)
+        self.train_event(t, "couple", start + 0.25)
+        self.board_hop(t, r, start + 0.5, seq)
+        self.train_event(t, "depart", start + 1)
+
+    def train_in(self, t, r, at=-77, seq=1):
+        self.train_event(t, "arrive", at)
+        self.board_hop(t, r, at + 0.25, seq, key="unload")
+        self.train_event(t, "detach", at + 0.5)
+        self.train_event(t, "finish", at + 1)
+
+    def authority(self, t, r, n, kind, seq=1, code=200, **kw):
+        key = "crossing" if kind in ("entry", "exit") else "transfer"
+        return self.train_event(
+            t, key, n, code, kind=kind, hop=self.hop(r, seq).pk, point="Carrier check", **kw
+        )

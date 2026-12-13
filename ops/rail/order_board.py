@@ -12,6 +12,7 @@ from . import common as c
 from . import orders as o
 from .models import RailLot, RailOrder, RailStation
 from .note_board import NoteActions, register_notes
+from .operation_board import order_movement
 from .path_board import reservations
 
 BOX = Lookup(
@@ -291,6 +292,7 @@ class Orders(NoteActions):
             order_details(r),
             *reservations(r),
             register_notes(r),
+            *order_movement(r),
             content_table(r),
             ledger(r) if r.state != "void" else None,
             messages(r),

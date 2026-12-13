@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Protect source facts even when changed through another workbench."""
 
+from django.utils import timezone
+
 from ..boards.freight import ensure
 from ..models import Stage
 from ..movement import LANE_FIELDS
@@ -75,7 +77,35 @@ def guard_step(job, target, day):
                 orders.balances(r, complete=True)
             for r in rows:
                 orders.validate_booking(r)
+    if target == Stage.DEPARTED:
+        ensure(all(r.state == "planned" for r in rows), "请先复核全部铁路配载。")
+        from .models import RailLoad
+
+        for r in rows:
+            first = RailLoad.objects.filter(
+                hop__plan__order=r, hop__plan__state="active", hop__seq=1
+            )
+            expected = first.count()
+            ensure(
+                expected
+                and first.filter(coverage__active=True, coverage__note__state="accepted").count()
+                == expected,
+                "铁路首段仍有待签认的运单。",
+            )
     if target == Stage.ARRIVED:
+        if day:
+            from .models import RailHop
+
+            ensure(
+                not any(
+                    timezone.localdate(at) > day
+                    for at in RailHop.objects.filter(
+                        plan__order__in=rows, state="done"
+                    ).values_list("unloaded_at", flat=True)
+                    if at
+                ),
+                "全程到达早于铁路交清。",
+            )
         ensure(all(r.state in ("arrived", "done") for r in rows), "请先完成铁路到站交接。")
     if target in (Stage.DELIVERED, Stage.CLOSED):
         ensure(all(r.state == "done" for r in rows), "铁路委托尚未交付。")

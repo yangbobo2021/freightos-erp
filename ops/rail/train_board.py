@@ -20,7 +20,8 @@ from . import common as c
 from . import marshalling as m
 from . import timetable as t
 from .cards import REVIEWED, scope
-from .models import RailTrain, TrainWagon
+from .models import RailAuthority, RailTrain, TrainWagon
+from .operation_board import Operations, controls, receipt_table, work
 from .path_board import cargo
 
 SEQUENCE = [
@@ -239,7 +240,7 @@ def changes(train):
 
 
 @register
-class Trains(c.RailBoard):
+class Trains(Operations):
     slug = c.TRAINS
     model = RailTrain
     title = "班列与调车|Trains & wagons"
@@ -294,11 +295,14 @@ class Trains(c.RailBoard):
         capacity = t.sectors(stops, current)
         held = any(x.wagon.held and x.state in t.LIVE for x in current)
         return page(
+            *work(r, stops),
             profile(r, stops),
             timetable(stops),
             segment_table(stops, capacity),
             manifest(slots),
             cargo(r),
+            receipt_table(r.events.all()) if r.current else None,
+            controls(RailAuthority.objects.filter(call__train=r)) if r.current else None,
             changes(r),
             scope(r),
             c.decisions(r),

@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { unique, type Add } from "./support"
+import { type Page } from "@playwright/test"
+import { currentRecord, unique, type Add } from "./support"
 import { day } from "../src/labels"
 
 export const verification = { evidence: "Station duty officer checklist" }
@@ -268,4 +269,27 @@ export async function railConsignment(
     handoff(-101, "REC" + id, { signature: "Certified", original: "Records vault" }),
     verified.version,
   )
+}
+
+export async function advanceFile(
+  p: Page,
+  add: Add,
+  job: Awaited<ReturnType<Add>>,
+  stages: string[],
+  delta = -5,
+) {
+  const path = "/shipments/" + job.id
+  for (const stage of stages) {
+    const version = (await currentRecord(p, path)).version
+    await add(path.slice(1) + "/advance", { stage, occurred_on: day(delta), ...verification }, version)
+  }
+}
+export async function activeRail(p: Page, add: Add, approve: Add) {
+  const setup = await railway(add, approve)
+  const train = await plannedTrain(add, setup, { start: -82 })
+  const job = await wayJob(add, setup)
+  const order = await routeOrder(add, await acceptedOrder(add, setup, job), train)
+  const note = await railConsignment(add, approve, order, setup.id)
+  await advanceFile(p, add, job, ["booked", "loaded", "departed"])
+  return { setup, train, order, note, job }
 }
