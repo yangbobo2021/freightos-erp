@@ -24,7 +24,6 @@ from ..boards.forms import (
     count,
     instant,
     lines,
-    number,
     pair,
     proof,
     ref,
@@ -40,14 +39,16 @@ from ..boards.freight import (
 )
 from ..boards.freight import amount_text as fmt
 from ..models import Consol, Role, Stage
-from ..movement import CONTAINERS, WATER, Mode
+from ..movement import CONTAINERS, WATER
 from ..planning import SNAPSHOT
 from . import (
     advice,
+    assembly,
     bills,  # noqa: F401
     origin,
     progress,
 )
+from .assembly import SPACE, WATER_MODES
 from .instructions import ShippingPapers, paper_table
 from .loads import HANDLERS as WAREHOUSE
 from .loads import open_unit
@@ -68,7 +69,6 @@ from .service import (
 )
 from .units import unit_fields, unit_table
 
-WATER_MODES = (Mode.OCEAN, Mode.RIVER, Mode.MULTIMODAL)
 HANDLERS = (*OPERATIONS, Role.SERVICE, Role.DISPATCH)
 RESPONSE = [
     instant("at", "实际回执时间|Response time"),
@@ -82,11 +82,6 @@ REQUEST_INPUT = [
     proof("申请凭证|Request evidence"),
 ]
 REPORT_CHANNELS = {**CHANNELS, "verified": "书面补认|Reconciled"}
-SPACE = [
-    count("slots", "约定箱位或批次数|Slots or lots", 1, 999, default=1),
-    number("max_weight", "每箱或批次可用货重 kg|Payload per slot kg"),
-    number("max_volume", "每箱或批次可用体积 m³|Usable volume per slot m³"),
-]
 
 
 def available_masters(q, req, r):
@@ -381,6 +376,25 @@ class SeaBookings(ShippingPapers):
         return advice.download(self, r, key)
 
     @command(
+        "match",
+        "从委托预配|Plan from jobs",
+        assembly.SELECT,
+        roles=OPERATIONS,
+        create=True,
+        preview=True,
+        style="ai",
+        help="选择同线委托，输入实际船期和每箱或每批可用容量。拼箱请选实际箱型。|Select jobs on one lane. Enter the sailing and real capacity per slot. Specify a container for LCL.",
+    )
+    def match(self, r, d):
+        return assembly.preview(self, d)
+
+    @command(
+        "assemble", "保存海运预配|Save sea plan", assembly.CONFIRM, roles=OPERATIONS, create=True
+    )
+    def assemble(self, r, d):
+        return assembly.assemble(self, d)
+
+    @command(
         "read-advice",
         "核对海运预报|Review sea pre-alert",
         advice.READ,
@@ -463,7 +477,9 @@ class SeaBookings(ShippingPapers):
                     text("party_ref", "同行或代理编号|Partner reference", 120, False),
                 ],
             ),
-            text("variance", "截点或交期例外依据|Timing exception authority", 300, False),
+            text(
+                "variance", "时限或承运人例外依据|Timing or carrier exception authority", 300, False
+            ),
             text("snapshot", "预配版本|Proposal reference", 64, False, readonly=True),
             proof("预配依据|Planning basis"),
         ],
@@ -505,7 +521,7 @@ class SeaBookings(ShippingPapers):
     @command(
         "request",
         "登记订舱申请|Record booking request",
-        [*REQUEST_INPUT, text("variance", "例外授权|Timing exception authority", 300, False)],
+        [*REQUEST_INPUT, text("variance", "例外授权|Exception authority", 300, False)],
         when=lambda r: r.state in ("draft", "change"),
         style="primary",
         help="登记实际申请及送达凭证，留待对方确认。|Log the actual request and evidence. A separate carrier response is required.",

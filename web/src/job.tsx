@@ -5,7 +5,7 @@ import { Commitment } from "./sales/journey"
 import { RelatedWork } from "./work/related"
 import { Prepare } from "./studio"
 import { FreightPanel } from "./freight"
-import { icons, stageName, waterMode, modeLabel } from "./movement"
+import { icons, stageName, waterMode, modeLabel, equipmentList } from "./movement"
 import { commercial, finance, staff } from "./labels"
 import { Link, useSearchParams } from "react-router-dom"
 import {
@@ -151,11 +151,13 @@ function Progress({ job }: { job: Job }) {
   )
 }
 
-const AirPlanner = lazy(() => import("./air/pick"))
+const SpacePlanner = lazy(() => import("./work/space"))
 function Sailing({ job, canEdit }: { job: Job; canEdit: boolean }) {
   const { t, lang } = useLang(),
     { open, ports } = useApp()
   const [pick, select] = useState(false)
+  const water =
+    waterMode(job.mode) || (job.mode === "multimodal" && equipmentList("ocean").includes(job.equipment))
   const s = job.sailing
   const Icon = icons[job.mode]
   const start = () =>
@@ -186,10 +188,10 @@ function Sailing({ job, canEdit }: { job: Job; canEdit: boolean }) {
         ) : (
           canEdit && (
             <>
-              {job.mode === "air" && job.stage === "draft" && (
+              {(job.mode === "air" || water) && job.stage === "draft" && (
                 <button className="btn ai tiny" onClick={() => select(true)}>
                   <Sparkles size={15} />
-                  {t("智能配舱", "Plan space")}
+                  {water ? t("从委托预配", "Plan from job") : t("智能配舱", "Plan space")}
                 </button>
               )}
               <button className="plain link" onClick={start}>
@@ -203,7 +205,7 @@ function Sailing({ job, canEdit }: { job: Job; canEdit: boolean }) {
     >
       {pick && (
         <Suspense fallback={<p>{t("正在读取航线", "Loading route")}</p>}>
-          <AirPlanner job={job} close={() => select(false)} />
+          <SpacePlanner job={job} close={() => select(false)} />
         </Suspense>
       )}
       <div className="voyage-line">

@@ -17,7 +17,9 @@ from ..models import Shipment, Stage
 from ..movement import CONTAINERS, LANE_FIELDS
 from .models import SeaPart
 
+EXCEPTIONS = ("cut", "due", "unknown", "quoted")
 REASONS = {
+    "quoted": "与报价承运人不同|Different quoted carrier",
     "incomplete": "缺件重体或品名|Missing package, weight, volume or commodity",
     "condition": "货类或箱型不符|Different class or equipment",
     "cut": "备货晚于截点|Ready past cutoff",
@@ -83,14 +85,17 @@ def total(jobs):
 def current(r):
     return list(
         r.parts.filter(active=True)
-        .select_related("shipment__customer")
+        .select_related("shipment__customer", "shipment__quote")
         .prefetch_related("shipment__order_batches", "shipment__allotments__quota__pool")
         .order_by("pk")
     )
 
 
 def due(j):
-    return min((d.deadline for d in j.order_batches.all() if d.state != "void"), default=None)
+    dates = [d.deadline for d in j.order_batches.all() if d.state != "void" and d.deadline]
+    if j.quote_id and (requested := j.quote.timing.get("requested")):
+        dates.append(date.fromisoformat(requested))
+    return min(dates, default=None)
 
 
 def format_load(x, r):
@@ -113,13 +118,18 @@ def condition(r, j):
                 or not p.start <= r.consol.etd <= p.end
             ):
                 return "carrier"
+    return next(variances(r, j), "")
+
+
+def variances(r, j):
+    if j.quote_id and j.quote.carrier and j.quote.carrier.casefold() != r.consol.carrier.casefold():
+        yield "quoted"
     if not j.ready_on:
-        return "unknown"
-    if j.ready_on > (r.consol.cutoff or r.consol.etd):
-        return "cut"
-    if due(j) and due(j) < r.consol.eta:
-        return "due"
-    return ""
+        yield "unknown"
+    elif j.ready_on > (r.consol.cutoff or r.consol.etd):
+        yield "cut"
+    if (deadline := due(j)) and deadline < r.consol.eta:
+        yield "due"
 
 
 def matches(r, j):
@@ -147,7 +157,7 @@ def eligible(q, req, r):
         .filter(Q(consol_id=None) | Q(consol_id=r.consol_id))
         .exclude(sea_parts__active=True)
         .exclude(airhouses__file__state="open")
-        .select_related("customer")
+        .select_related("customer", "quote")
         .prefetch_related("order_batches", "allotments__quota__pool")
     )
     return q.filter(customer_id=r.customer_id) if r.customer_id else q
@@ -338,8 +348,8 @@ def attach(board, r, d):
         j = row["shipment"]
         ensure(not exclusive(r, previous, j), "直单必须独占集运。")
         reason = condition(r, j)
-        if reason and reason in ("unknown", "cut", "due"):
-            ensure(d["variance"], "超过截点、交期或未知备货日，请提供经授权的例外说明。")
+        if reason in EXCEPTIONS:
+            ensure(d["variance"], "承运人、截点、交期或备货日有偏差，请提供经授权的例外说明。")
         elif reason:
             ensure(False, REASONS[reason].split("|")[0] + " · " + j.number)
         for draw in j.allotments.all():

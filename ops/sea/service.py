@@ -8,7 +8,7 @@ from ..boards.duties import request_action, resolve_action
 from ..boards.freight import ensure
 from ..models import Milestone, Stage
 from .models import CarrierRequest
-from .planning import condition, current, measure, total
+from .planning import EXCEPTIONS, condition, current, measure, total
 
 BOOKING = {
     "draft": "预配中|Planning",
@@ -111,8 +111,8 @@ def require_fit(r, variance=""):
     for j in jobs:
         issue = condition(r, j)
         ensure(
-            not issue or issue in ("due", "cut", "unknown") and variance,
-            "请检查客户、线路、截点、交期、件重体和例外说明。",
+            not issue or issue in EXCEPTIONS and variance,
+            "请检查客户、线路、承运人、截点、交期、件重体和例外说明。",
         )
     return parts
 

@@ -215,3 +215,54 @@ test("process an FCL loading list, verified mass, carrier and terminal receipts"
     await lead.close()
   }
 })
+
+test("plan co-loading from an ocean job and check additions before creating the master", async ({
+  page: p,
+  add,
+}) => {
+  const token = unique()
+  const customer = await add("customers", { name: "Booking " + token })
+  const lane = {
+    origin: "CNSHA",
+    destination: "NLRTM",
+    customer: customer.id,
+    equipment: "LCL",
+    quantity: 1,
+    packages: 10,
+    weight: 450,
+    volume: 5,
+    goods: "Notebooks",
+    ready_on: day(),
+  }
+  const seed = await add("shipments", { ...lane, hbl: "HO-" + token, reference: "REF-" + token })
+  const other = await add("shipments", { ...lane, hbl: "HT-" + token })
+  await p.goto("/shipments/" + seed.id)
+  await open(p, "从委托预配", {
+    vessel: "Dolomite",
+    voyage: "BK2",
+    carrier: "Line 2",
+    cutoff: day(2),
+    etd: day(3),
+    eta: day(20),
+    max_weight: "2500",
+    max_volume: "12",
+  })
+  await field(dialog(p), "container").selectOption("20GP")
+  await button(dialog(p), "查看方案").click()
+  await expect(p.locator(".work-choice")).toHaveCount(2)
+  await expect(p.locator(".work-choice").first()).toContainText(seed.number)
+  await expect(p.locator(".work-choice").first()).toContainText(other.number)
+  await expect(p.locator(".work-choice").last()).not.toContainText(other.number)
+  await button(dialog(p), "核对方案").first().click()
+  await expect(field(dialog(p), "service_ref")).toHaveValue("REF-" + token)
+  await fill(dialog(p), { shipper: "Sun", consignee: "Moon", evidence: "Instructions" })
+  await save(p)
+  await expect(p).toHaveURL(/\/work\/ocean-bookings\/\d+$/)
+  await expect(p.locator("h1 .badge")).toHaveText("预配中")
+  const chosen = p.locator(".work-block").filter({ hasText: "已关联单票" })
+  await expect(chosen).toContainText(other.number)
+  await expect(chosen).toContainText(seed.number)
+  await expect(button(p, "登记订舱申请")).toBeVisible()
+  await p.setViewportSize({ width: 390, height: 844 })
+  await fit(p)
+})

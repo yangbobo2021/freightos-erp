@@ -134,9 +134,13 @@ E006,ops/tests/test_returns.py::ReturnTests.test_short_receipt_refund_authority_
 F001,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 F001,ops/tests/test_sea_bills.py::BillTests.test_paper_house_surrender_releases_individually_after_master_gate
 F001,ops/tests/test_sea_units.py::ContainerTests.test_bulk_zero_volume_has_no_mass_or_empty_return_obligation
+F001,ops/tests/test_seaassembly.py::SeaAssemblyTests.test_fcl_and_non_container_job_inherit_physical_type
+F001,ops/tests/test_seaassembly.py::SeaAssemblyTests.test_proposals_keep_selected_lcl_and_separate_direct_or_infeasible_jobs
+F001,ops/tests/test_seaassembly.py::SeaAssemblyTests.test_sold_commitment_survives_the_move_from_inbox_to_space_request
 F001,ops/tests/test_seaprogress.py::OceanProgressTests.test_export_confirmation_uses_carrier_reply_and_last_complete_seal
 F001,ops/tests/test_transport.py::OperationsTests.test_booking_to_closure
 F001,"web/tests/00-export.spec.ts::record a booking, load a box, review source files, advance events and gate closing"
+F001,web/tests/ocean.spec.ts::plan co-loading from an ocean job and check additions before creating the master
 F002,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 F002,ops/tests/test_ocean.py::BookingTests.test_import_full_container_for_forwarder_cancel_after_booking
 F002,ops/tests/test_oceanadvice.py::OceanAdviceTests.test_agent_lcl_split_and_shared_mixed_containers_without_local_events
@@ -149,6 +153,7 @@ F002,ops/tests/test_seaprogress.py::OceanProgressTests.test_actual_arrival_does_
 F002,"web/tests/00-export.spec.ts::rate an air import by chargeable weight, reconcile cold cargo and clear after arrival"
 F002,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and verify origin loading"
 F003,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
+F003,ops/tests/test_seaassembly.py::SeaAssemblyTests.test_fcl_and_non_container_job_inherit_physical_type
 F004,ops/tests/test_hubs.py::TransferTests.test_consolidate_split_and_hold_one_bill
 F004,ops/tests/test_hubs.py::TransferTests.test_missed_connection_reroutes_remainder
 F004,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
@@ -157,6 +162,7 @@ F005,ops/tests/test_ocean.py::BookingTests.test_actual_application_amendment_con
 F005,ops/tests/test_ocean.py::BookingTests.test_co_load_proposals_exclude_cutoff_and_full_capacity_and_recheck_versions
 F005,ops/tests/test_ocean.py::BookingTests.test_import_full_container_for_forwarder_cancel_after_booking
 F005,ops/tests/test_ocean.py::BookingTests.test_non_containerized_specific_account_and_explicit_timing_exception
+F005,ops/tests/test_seaassembly.py::SeaAssemblyTests.test_proposals_keep_selected_lcl_and_separate_direct_or_infeasible_jobs
 F005,web/tests/ocean.spec.ts::combine two shipments for co-loading and record a carrier reply before booking
 F006,ops/tests/test_dwell.py::DwellTests.test_eligibility_overlap_projection_and_live_events
 F006,ops/tests/test_dwell.py::DwellTests.test_split_reversal_dispute_and_reissue
@@ -165,9 +171,12 @@ F006,"web/tests/fees.spec.ts::compare gate dates before assessment, approve actu
 F007,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_booking_lifecycle
 F007,ops/tests/test_ocean.py::BookingTests.test_co_load_proposals_exclude_cutoff_and_full_capacity_and_recheck_versions
 F007,ops/tests/test_ocean.py::BookingTests.test_master_exclusivity_and_preexisting_assignments
+F007,ops/tests/test_seaassembly.py::SeaAssemblyTests.test_proposals_keep_selected_lcl_and_separate_direct_or_infeasible_jobs
 F007,web/tests/ocean.spec.ts::combine two shipments for co-loading and record a carrier reply before booking
+F007,web/tests/ocean.spec.ts::plan co-loading from an ocean job and check additions before creating the master
 F008,ops/tests/test_ocean.py::BookingTests.test_co_load_proposals_exclude_cutoff_and_full_capacity_and_recheck_versions
 F008,ops/tests/test_sea_units.py::ContainerTests.test_cross_container_split_and_stale_allocation_with_cargo_rows
+F008,ops/tests/test_seaassembly.py::SeaAssemblyTests.test_proposals_keep_selected_lcl_and_separate_direct_or_infeasible_jobs
 F008,web/tests/ocean.spec.ts::combine two shipments for co-loading and record a carrier reply before booking
 F009,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
 F009,ops/tests/test_allotments.py::ContractTests.test_kg_allocation_changes_and_old_quotes_blocked_by_calendar
@@ -746,6 +755,7 @@ G013,ops/tests/test_activity.py::SeaActivity.test_written_reconciliation_does_no
 G013,ops/tests/test_airservice.py::AirService.test_confirmed_plan_retains_original_and_counts_delay_from_flight_in_ai
 G013,ops/tests/test_airservice.py::AirService.test_split_connection_compares_last_batch_to_customer_date_and_replans
 G013,ops/tests/test_metrics.py::TrafficReports.test_service_initial_and_revised_schedule_missing_receipt_and_open_dwell
+G013,ops/tests/test_seaassembly.py::SeaAssemblyTests.test_sold_commitment_survives_the_move_from_inbox_to_space_request
 G013,ops/tests/test_seaprogress.py::OceanProgressTests.test_port_waiting_and_elapsed_units_deduplicate_one_box_with_two_jobs
 G013,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and verify origin loading"
 G014,ops/tests/test_metrics.py::TrafficReports.test_invalid_scopes_and_paginated_intersections
@@ -795,6 +805,7 @@ G018,"web/tests/cashflow.spec.ts::reconcile a daily cash bar with underlying inv
 G018,web/tests/collections.spec.ts::follow a promise from a reminder draft through partial receipts and a reversal
 G018,web/tests/creditnotes.spec.ts::match one supplier note to two AP bills and approve the full set independently
 G018,"web/tests/payables.spec.ts::read CSV charges, explain an AP variance and review the bill with its source"
+G020,web/tests/ocean.spec.ts::plan co-loading from an ocean job and check additions before creating the master
 G020,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and verify origin loading"
 K001,ops/tests/test_counts.py::CountTests.test_restricted_station_blind_rounds_and_release
 K001,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
