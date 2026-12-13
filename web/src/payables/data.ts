@@ -3,6 +3,7 @@ import type { Row } from "../types"
 import type { T } from "../labels"
 
 export type SourceLine = {
+  original?: string
   ref: string
   item: string
   amount: string
@@ -20,6 +21,7 @@ export type Fields = {
   lines: SourceLine[]
 }
 export type FileInfo = Row & {
+  kind: "invoice" | "credit"
   filename: string
   checksum: string
   mime: string
@@ -46,6 +48,7 @@ export type Assigned = {
 export type Source = FileInfo & {
   text: string
   extracted: Fields & { calculated?: string }
+  corrections: Correction[]
   results: {
     number: string
     bill: number
@@ -59,6 +62,41 @@ export type Source = FileInfo & {
     amended: string[]
     created_at: string
   }[]
+}
+export type Correction = {
+  id: number
+  checked: Fields
+  actor: string
+  reviewer: string
+  reason: string
+  state: "pending" | "approved" | "rejected" | "withdrawn"
+  created_at: string
+  evidence: string
+  amended: string[]
+  items: (Assigned & { bill: number; invoice: string; paid: string; available: string; job: string })[]
+  parts: {
+    bill: number
+    number: string
+    kind: string
+    changes: {
+      charge: number
+      number: string
+      item: string
+      before: string
+      amount: string
+      tax: string
+      paid: string
+      after: string
+      job: string
+    }[]
+  }[]
+}
+export type CreditFee = Fee & {
+  available: string
+  paid: string
+  included_tax: string
+  bill: number
+  invoice: string
 }
 export type Fee = {
   id: number
@@ -77,8 +115,9 @@ export type Candidate = Fee & {
   variance: string | null
   history: number
 }
-export type Ranking = { reason: string; proposed: number | null; options: Candidate[] }
+export type Ranking = { bill?: number; reason: string; proposed: number | null; options: Candidate[] }
 export type Proposal = {
+  originals?: { id: number; number: string; reference: string; issue_on: string; charges: CreditFee[] }[]
   document: Fields
   rows: Ranking[]
   snapshot: string
@@ -88,6 +127,7 @@ export type Proposal = {
 
 export function names(t: T): Record<string, string> {
   return {
+    original: t("原账单号", "Original bill no."),
     vendor: t("供应商", "Supplier"),
     reference: t("账单号", "Bill number"),
     issue_on: t("账单日期", "Bill date"),
@@ -105,6 +145,7 @@ export function names(t: T): Record<string, string> {
 }
 export function factors(t: T): Record<string, string> {
   return {
+    original: t("原账单号", "Original bill"),
     charge: t("费用号", "Charge no."),
     job: t("单票号", "Shipment"),
     house: t("分单号", "House"),
@@ -137,6 +178,11 @@ export function mode(t: T, kind: string) {
 }
 export function warnings(t: T, list: string[]) {
   const texts: Record<string, string> = {
+    mixed: t("原件有正负混列，请按收费与冲减拆分后核对", "Split charges and credits before matching"),
+    credit_sign: t(
+      "负数或括号表示冲减，以下按冲减金额的绝对值核对",
+      "Negative values indicate credits. Verify the positive credit magnitudes below.",
+    ),
     money: t("核对原币和金额格式", "Check money and currency"),
     total: t("合计不符", "Total mismatch"),
     tax: t("内含税不符", "Tax mismatch"),

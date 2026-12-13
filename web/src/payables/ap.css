@@ -279,3 +279,36 @@
     flex-shrink: 0;
   }
 }
+
+.ap-index .switcher {
+  flex-wrap: wrap;
+}
+.ap-credit-line label {
+  margin: 9px 0 0;
+}
+.ap-credit-line select {
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+}
+.ap-credit-line .ap-note {
+  line-height: 1.7;
+}
+.ap-credit .ap-part {
+  border-top: 1px solid var(--line);
+  padding: 14px 18px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.ap-credit .ap-part > div {
+  margin-top: 6px;
+}
+.ap-credit small {
+  display: block;
+}
+.ap-credit .ap-review {
+  overflow-wrap: anywhere;
+}
+.ap-credit .ap-explain p {
+  margin: 7px 0 0;
+}

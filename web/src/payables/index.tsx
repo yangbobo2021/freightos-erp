@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { useState } from "react"
+import { useState, useRef, useEffect } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { FileUp, Search, Sparkles, FileText, ArrowRight } from "lucide-react"
 import { queryString, useApp, useDebounced, useLang, useQuery } from "../api"
@@ -10,6 +10,7 @@ import { LedgerNav } from "../ledgerNav"
 import { states } from "../billing/data"
 import { mode, names, warnings, type FileInfo, type Source } from "./data"
 import { Reconcile } from "./reconcile"
+import { NoteHistory } from "./credits"
 import "./ap.css"
 
 function Import({ close }: { close: () => void }) {
@@ -27,6 +28,17 @@ function Import({ close }: { close: () => void }) {
     <Modal title={t("收录供应商账单", "Add supplier document")} close={close} locked={save.busy}>
       <form onSubmit={save.run}>
         <div className="modal-body stack">
+          <label>
+            {t("凭据类型", "Document type")}
+            <select name="kind">
+              <option value="invoice">
+                {t("应付账单或按原文识别", "Invoice or detect from source")}
+              </option>
+              <option value="credit">
+                {t("贷项通知 · 冲减原应付", "Credit note · reduce billed AP")}
+              </option>
+            </select>
+          </label>
           <div className="switcher">
             <button type="button" className={file ? "chosen" : ""} onClick={() => select(true)}>
               {t("上传原件", "Upload")}
@@ -128,6 +140,7 @@ function List() {
             {[
               ["", t("全部", "All")],
               ["pending", t("待核对", "To match")],
+              ...(can ? [["review", t("贷项待审", "Credit review")]] : []),
               ["linked", t("已关联", "Linked")],
               ["archived", t("已归档", "Archived")],
             ].map(([k, v]) => (
@@ -155,7 +168,10 @@ function List() {
               <Link className="ap-file" to={"/payables/" + x.id} key={x.id}>
                 <FileText size={20} />
                 <div>
-                  <b>{x.vendor || x.filename}</b>
+                  <b>
+                    {x.kind === "credit" && t("贷项 · ", "Credit · ")}
+                    {x.vendor || x.filename}
+                  </b>
                   <small>
                     {x.number} · {x.reference || x.filename}
                   </small>
@@ -177,6 +193,7 @@ function List() {
                   <small>{x.actor}</small>
                 </div>
                 <b className="numeric">
+                  {x.kind === "credit" ? "−" : ""}
                   {x.currency}{" "}
                   {x.total && /^\d+(\.\d+)?$/.test(x.total)
                     ? money(x.total, x.currency || undefined)
@@ -207,28 +224,50 @@ function List() {
   )
 }
 
-type Command = "local" | "model" | "vision" | "archive"
+type Command = "local" | "model" | "vision" | "archive" | "classify"
 function Process({ x, code, close }: { x: Source; code: Command; close: () => void }) {
   const { api, workspace, refresh } = useApp(),
     { t } = useLang()
   const sharing = code === "model",
+    classify = code === "classify",
     archive = code === "archive"
   const submit = useSubmit(async (d, key) => {
-    const data = archive ? { reason: d.get("reason") } : { method: code, share: sharing }
-    await api("payables/" + x.id + (archive ? "/archive" : "/read"), { version: x.version, key, data })
+    const data = archive || classify ? { reason: d.get("reason") } : { method: code, share: sharing }
+    await api("payables/" + x.id + (classify ? "/classify" : archive ? "/archive" : "/read"), {
+      version: x.version,
+      key,
+      data,
+    })
     refresh()
     close()
   })
   return (
     <Modal
-      title={archive ? t("归档管理", "Archive") : t("重新读取原件", "Read original again")}
+      title={
+        classify
+          ? t("重新分类原件", "Reclassify source")
+          : archive
+            ? t("归档管理", "Archive")
+            : t("重新读取原件", "Read original again")
+      }
       close={close}
       locked={submit.busy}
     >
       <form onSubmit={submit.run}>
         <div className="modal-body stack">
           <b>{x.filename}</b>
-          {archive ? (
+          {classify && (
+            <p>
+              {x.kind === "credit"
+                ? t("将按应付账单重新解析原始资料。", "Reread as an AP bill.")
+                : t("将按冲减原应付的贷项通知重新解析。", "Reread as a credit against billed AP.")}{" "}
+              {t(
+                "未保存的修订将清空，原件仍保留。",
+                "Unsaved changes will be cleared. The original is retained.",
+              )}
+            </p>
+          )}
+          {archive || classify ? (
             <label>
               {t("操作依据", "Reason")}
               <textarea required maxLength={300} name="reason" />
@@ -325,6 +364,16 @@ function Inspect({ x }: { x: Source }) {
     { workspace } = useApp()
   const [command, run] = useState<Command>()
   const [focus, line] = useState<number | null>()
+  const panel = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const box = panel.current,
+      active = box?.querySelector<HTMLElement>(".marked")
+    if (!box || !active) return
+    const rect = box.getBoundingClientRect(),
+      mark = active.getBoundingClientRect()
+    if (mark.top < rect.top || mark.bottom > rect.bottom)
+      box.scrollTop += mark.top - rect.top - rect.height / 3
+  }, [focus])
   const can = finance.includes(workspace.role),
     available = can && !x.linked && !x.archived_reason
   const image = x.mime.startsWith("image/"),
@@ -333,7 +382,7 @@ function Inspect({ x }: { x: Source }) {
     <>
       <Heading
         back="/payables"
-        title={x.number}
+        title={(x.kind === "credit" ? t("供应商贷项 · ", "Supplier credit · ") : "") + x.number}
         subtitle={x.filename + " · " + mode(t, x.method)}
         actions={
           <>
@@ -355,7 +404,7 @@ function Inspect({ x }: { x: Source }) {
             </small>
           </div>
           {x.text ? (
-            <div className="ap-text" tabIndex={0}>
+            <div className="ap-text" ref={panel} tabIndex={0}>
               {x.text.split("\n").map((s, i) => (
                 <div className={focus === i + 1 ? "marked" : ""} key={i}>
                   <small>{i + 1}</small>
@@ -372,6 +421,13 @@ function Inspect({ x }: { x: Source }) {
             <small title={x.checksum}>SHA-256 · {x.checksum.slice(0, 16)}…</small>
             {available && (
               <div className="actions">
+                {!x.results.length && !x.corrections.length && (
+                  <button className="btn tiny" onClick={() => run("classify")}>
+                    {x.kind === "invoice"
+                      ? t("改按贷项核对", "Treat as credit")
+                      : t("改按账单核对", "Treat as invoice")}
+                  </button>
+                )}
                 {workspace.vision && (image || pdf) && (
                   <button className="btn tiny" onClick={() => run("vision")}>
                     {t("本机识别", "Local OCR")}
@@ -401,7 +457,8 @@ function Inspect({ x }: { x: Source }) {
           {x.warnings.length > 0 && !x.linked && <Flag>{warnings(t, x.warnings)}</Flag>}
           {available && <Reconcile packet={x} focus={line} />}
           <Receipts x={x} />
-          {!can && !x.results.length && (
+          <NoteHistory packet={x} />
+          {!can && !x.results.length && !x.corrections.length && (
             <Flag>{t("此原件尚未核对送审", "Not submitted for approval yet.")}</Flag>
           )}
         </div>

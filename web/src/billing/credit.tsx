@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { useState } from "react"
 import { Link } from "react-router-dom"
-import { Printer } from "lucide-react"
+import { Printer, ArrowRight } from "lucide-react"
 import { useApp, useLang } from "../api"
 import { day, finance, money, precision, type T } from "../labels"
 import { Flag, FormFooter, Modal, useSubmit } from "../ui"
@@ -262,7 +262,17 @@ export function Credits({ bill: b }: { bill: Bill }) {
               </tbody>
             </table>
           </div>
-          {(x.state === "approved" || (x.state === "pending" && can)) && (
+          {x.source && (can || workspace.role === "auditor") && (
+            <div className="card-body">
+              <Link className="btn" to={"/payables/" + x.source}>
+                {x.state === "pending"
+                  ? t("核对并处理整份贷项", "Review full supplier credit")
+                  : t("查看贷项原件", "Open supplier credit")}{" "}
+                <ArrowRight aria-hidden="true" size={14} />
+              </Link>
+            </div>
+          )}
+          {(x.state === "approved" || (x.state === "pending" && !x.source && can)) && (
             <div className="card-header">
               {x.state === "approved" ? (
                 <Link className="btn" to={"?credit=" + x.id}>

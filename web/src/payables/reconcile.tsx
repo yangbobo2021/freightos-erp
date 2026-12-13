@@ -6,6 +6,7 @@ import { queryString, useApp, useDebounced, useLang, useQuery } from "../api"
 import { day, money } from "../labels"
 import { Empty, Flag, Load, Modal, Pager, Spinner, useSubmit } from "../ui"
 import type { Charge, Page } from "../types"
+import { CreditMatch } from "./credits"
 import { decimal, thousandths } from "../billing/data"
 import {
   factors,
@@ -385,22 +386,38 @@ export function Reconcile({ packet: x, focus }: { packet: Source; focus: (n?: nu
     })
     show(data)
   })
+  const credit = x.kind === "credit"
   const fields = names(t),
-    keys = ["vendor", "reference", "issue_on", "due_on", "currency", "total", "tax_total"] as const
+    keys = (
+      ["vendor", "reference", "issue_on", "due_on", "currency", "total", "tax_total"] as const
+    ).filter((k) => !credit || k !== "due_on")
+  if (credit) {
+    fields.reference = t("贷项编号", "Credit note no.")
+    fields.issue_on = t("贷项日期", "Credit date")
+    fields.total = t("冲减合计", "Credit total")
+  }
   const calc = values.lines.reduce((sum, r) => sum + thousandths(r.amount), 0n)
   const update = (i: number, k: string, v: string) =>
     set({ ...values, lines: values.lines.map((r, j) => (i === j ? { ...r, [k]: v } : r)) })
   if (plan)
     return (
       <div ref={top} className="ap-anchor">
-        <Match packet={x} plan={plan} back={() => show(undefined)} focus={focus} />
+        {credit ? (
+          <CreditMatch packet={x} plan={plan} back={() => show(undefined)} focus={focus} />
+        ) : (
+          <Match packet={x} plan={plan} back={() => show(undefined)} focus={focus} />
+        )}
       </div>
     )
   return (
     <form className="card ap-edit" onSubmit={read.run}>
       <div className="card-header">
         <h2>{t("核对识别结果", "Check extracted fields")}</h2>
-        <small>{t("核对后再匹配预估", "Check before matching")}</small>
+        <small>
+          {credit
+            ? t("按原账单核对冲减金额", "Check credits against original bills")
+            : t("核对后再匹配预估", "Check before matching")}
+        </small>
       </div>
       <div className="ap-inputs">
         {keys.map((k) => (
@@ -455,6 +472,18 @@ export function Reconcile({ packet: x, focus }: { packet: Source; focus: (n?: nu
             </button>
           </div>
           <div className="ap-inputs">
+            {credit && (
+              <label>
+                {fields.original}
+                <input
+                  required
+                  value={r.original || ""}
+                  name={"original-" + i}
+                  maxLength={100}
+                  onChange={(e) => update(i, "original", e.target.value)}
+                />
+              </label>
+            )}
             {(["ref", "item", "amount", "tax"] as const).map((k) => (
               <label key={k}>
                 {fields[k]}
@@ -498,7 +527,9 @@ export function Reconcile({ packet: x, focus }: { packet: Source; focus: (n?: nu
         {read.error && <Flag danger>{read.error}</Flag>}
         <button type="submit" className="btn primary" disabled={read.busy}>
           {read.busy ? <Spinner /> : <Sparkles size={16} />}
-          {t("匹配应付预估", "Match accrued costs")}
+          {credit
+            ? t("匹配原应付账单", "Match original bills")
+            : t("匹配应付预估", "Match accrued costs")}
         </button>
       </div>
     </form>

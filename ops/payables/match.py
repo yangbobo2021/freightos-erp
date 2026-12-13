@@ -224,6 +224,10 @@ def recommend(ws, doc):
     ranked = [
         evaluate(row, doc["vendor"], doc["currency"], fees[:CAP], learned) for row in doc["lines"]
     ]
+    return resolve(ranked, limited)
+
+
+def resolve(ranked, limited=False):
     optimum = assign(ranked)
     result = []
     for index, options in enumerate(ranked):

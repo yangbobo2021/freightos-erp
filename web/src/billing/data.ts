@@ -87,6 +87,7 @@ export type Contact = {
   due_on: string | null
 }
 export type Credit = {
+  source: number | null
   id: number
   number: string
   reference: string

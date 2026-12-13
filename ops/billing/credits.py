@@ -110,22 +110,25 @@ def adjustments(b, kind, items, day):
     return results
 
 
-def propose(req, b):
+def propose(req, b, *, payload=None, note=None, identity=None):
     check_state(b, ("held", "issued"))
     if b.funds_lines.filter(active=True).exists():
         raise ValidationError("请先撤回该账单的待办付款申请。")
-    form = RequestCredit(data=req.data)
+    form = RequestCredit(data=payload if payload is not None else req.data)
     form.is_valid(raise_exception=True)
     d = dict(form.validated_data)
     reviewable(b, d["issued_on"])
     rows = adjustments(b, d["kind"], d.pop("items"), d["issued_on"])
-    digest = check_reference(req.workspace, b.direction, b.party, d["reference"])
+    digest = (
+        identity if note else check_reference(req.workspace, b.direction, b.party, d["reference"])
+    )
     credit = BillCredit.objects.create(
         workspace=req.workspace,
         number=next_number(req.workspace, "CN" if b.direction == "AR" else "VC"),
         bill=b,
         prepared=req.member,
         identity=digest,
+        supplier_note=note,
         **d,
         lines={"previous": b.state, "items": rows},
     )
@@ -140,12 +143,16 @@ def propose(req, b):
         kind=credit.kind,
     )
 
+    return credit
 
-def decide(req, b, decision, reason):
+
+def decide(req, b, decision, reason, *, note_id=None):
     check_state(b, ("adjusting",))
     credit = b.credits.filter(state="pending").first()
     if not credit:
         raise Conflict()
+    if credit.supplier_note_id != note_id:
+        raise ValidationError("请从供应商贷项原件整批复核。")
     if decision != "withdraw" and req.member.pk == credit.prepared_id:
         raise PermissionDenied("请由另一位财务或主管复核更正。")
     if decision == "withdraw" and req.member.pk != credit.prepared_id:
@@ -222,6 +229,7 @@ def list_credits(b):
     return [
         dict(
             id=x.pk,
+            source=x.supplier_note.source_id if x.supplier_note_id else None,
             number=x.number,
             state=x.state,
             reference=x.reference,
@@ -236,5 +244,5 @@ def list_credits(b):
             amount=formatted(sum(Decimal(line["amount"]) for line in x.lines["items"]), b.currency),
             tax=formatted(sum(Decimal(line["tax"]) for line in x.lines["items"]), b.currency),
         )
-        for x in b.credits.select_related("prepared__user", "reviewed__user")
+        for x in b.credits.select_related("prepared__user", "reviewed__user", "supplier_note")
     ]

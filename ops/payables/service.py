@@ -49,7 +49,11 @@ class Commit(serializers.Serializer):
 
 
 def unlocked(packet):
-    if packet.archived_reason or packet.results.exclude(bill__state="cancelled").exists():
+    if (
+        packet.archived_reason
+        or packet.results.exclude(bill__state="cancelled").exists()
+        or packet.corrections.filter(state__in=("approved", "pending")).exists()
+    ):
         raise ValidationError("该原件已归档或已关联账单，退回的账单请先撤销再重核。")
 
 
@@ -110,6 +114,8 @@ def changed(extracted, d):
 
 def propose(req, packet):
     unlocked(packet)
+    if packet.kind != "invoice":
+        raise ValidationError("请从供应商贷项流程匹配原账单。")
     data = verified(req.data.get("document", {}))
     ranked = recommend(req.workspace, data)
     proposal = dict(

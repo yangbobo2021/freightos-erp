@@ -6,6 +6,9 @@ from ..models import Membership, Numbered, Record
 
 
 class SupplierPacket(Numbered):
+    kind = m.CharField(
+        max_length=12, choices=[("invoice", "应付账单"), ("credit", "贷项通知")], default="invoice"
+    )
     filename = m.CharField(max_length=200)
     mime = m.CharField(max_length=100)
     data = m.BinaryField()
@@ -36,3 +39,26 @@ class SupplierLink(Record):
 
     class Meta:
         ordering = ["-id"]
+
+
+class SupplierCorrection(Record):
+    source = m.ForeignKey(SupplierPacket, on_delete=m.PROTECT, related_name="corrections")
+    actor = m.ForeignKey(Membership, on_delete=m.PROTECT, related_name="+")
+    reviewer = m.ForeignKey(Membership, on_delete=m.PROTECT, null=True, related_name="+")
+    method = m.CharField(max_length=16)
+    proposal = m.JSONField()
+    checked = m.JSONField()
+    assignments = m.JSONField()
+    evidence = m.CharField(max_length=300)
+    state = m.CharField(max_length=12, default="pending")
+    reason = m.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["-pk"]
+        constraints = [
+            m.UniqueConstraint(
+                fields=["source"],
+                condition=m.Q(state__in=("pending", "approved")),
+                name="supplier_credit_once",
+            ),
+        ]

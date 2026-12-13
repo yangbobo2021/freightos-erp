@@ -420,6 +420,16 @@ F104,ops/tests/test_payables.py::SupplierBills.test_tabular_multirow_conflicts_d
 F104,web/tests/funds.spec.ts::request a supplier payment from a reviewed bill with mandatory approval
 F104,"web/tests/payables.spec.ts::read CSV charges, explain an AP variance and review the bill with its source"
 F106,ops/tests/test_dwell.py::DwellTests.test_us_import_invoice_review_and_filing_window
+F107,ops/tests/test_creditnotes.py::Credits.test_failure_on_second_original_rolls_back_first_and_rejection_allows_recheck
+F107,ops/tests/test_creditnotes.py::Credits.test_multiple_credit_rows_for_one_charge_require_evidence_and_combine
+F107,ops/tests/test_creditnotes.py::Credits.test_negative_note_against_partial_payment_has_tax_and_independent_review
+F107,ops/tests/test_creditnotes.py::Credits.test_source_can_be_reclassified_before_submission_but_explicit_credit_stays_credit
+F107,ops/tests/test_creditnotes.py::Credits.test_two_originals_commit_once_and_cannot_split_or_reuse_reference
+F107,ops/tests/test_payables.py::SupplierBills.test_missing_ambiguous_out_of_scope_and_learned_accounts
+F107,ops/tests/test_payables.py::SupplierBills.test_parse_match_cost_variance_and_record_after_independent_review
+F107,ops/tests/test_payables.py::SupplierBills.test_scan_original_kept_and_requires_review
+F107,web/tests/creditnotes.spec.ts::match one supplier note to two AP bills and approve the full set independently
+F107,"web/tests/payables.spec.ts::read CSV charges, explain an AP variance and review the bill with its source"
 F111,ops/tests/test_agency.py::AgencyTests.test_disbursement_controls_and_fx
 F111,ops/tests/test_concurrency.py::ConcurrentOperations.test_refund_races_offset_without_using_same_deposit_twice
 F111,ops/tests/test_funds.py::Payments.test_advance_available_after_bank_proof_and_refund_in_opposite_direction
@@ -585,10 +595,14 @@ G007,ops/tests/test_billing.py::FreightBills.test_same_party_direction_currency_
 G007,ops/tests/test_billing.py::FreightBills.test_supplier_review_back_to_preparer_and_edition_history
 G007,ops/tests/test_concurrency.py::ConcurrentOperations.test_two_drafts_compete_for_an_estimate
 G007,web/tests/billing.spec.ts::group shipments and review a bilingual bill before posting
+G008,ops/tests/test_creditnotes.py::Credits.test_failure_on_second_original_rolls_back_first_and_rejection_allows_recheck
+G008,ops/tests/test_creditnotes.py::Credits.test_negative_note_against_partial_payment_has_tax_and_independent_review
+G008,ops/tests/test_creditnotes.py::Credits.test_two_originals_commit_once_and_cannot_split_or_reuse_reference
 G008,ops/tests/test_settlement.py::Settlement.test_delivery_dispute_blocks_individual_and_batch_then_requires_release
 G008,ops/tests/test_settlement.py::Settlement.test_reduce_preserves_original_and_cannot_consume_applied_cash
 G008,ops/tests/test_settlement.py::Settlement.test_reverse_and_rebill_preserves_immutable_original_charge
 G008,"web/tests/billing.spec.ts::resolve a dispute, credit one line and reverse a payment across bills"
+G008,web/tests/creditnotes.spec.ts::match one supplier note to two AP bills and approve the full set independently
 G009,ops/tests/test_profit.py::Earnings.test_closing_aging_matches_period_statement_after_late_reversal_and_void
 G009,ops/tests/test_profit.py::Earnings.test_snapshot_grain_closing_drill_and_missing_dates
 G009,ops/tests/test_statements.py::PeriodTests.test_all_age_cutoffs_per_currency_even_when_paginated
@@ -651,10 +665,12 @@ G018,ops/tests/test_collection.py::Collections.test_drafts_and_queue_exclude_unb
 G018,ops/tests/test_collection.py::Collections.test_offset_is_not_new_cash_and_requires_review
 G018,ops/tests/test_collection.py::Collections.test_promise_cutoff_does_not_reuse_receipts
 G018,ops/tests/test_collection.py::Collections.test_promise_payment_window_excludes_earlier_later_and_reversed_cash
+G018,ops/tests/test_creditnotes.py::Credits.test_two_originals_commit_once_and_cannot_split_or_reuse_reference
 G018,ops/tests/test_payables.py::SupplierBills.test_missing_ambiguous_out_of_scope_and_learned_accounts
 G018,ops/tests/test_payables.py::SupplierBills.test_parse_match_cost_variance_and_record_after_independent_review
 G018,"web/tests/cashflow.spec.ts::reconcile a daily cash bar with underlying invoices, overdue obligations and export"
 G018,web/tests/collections.spec.ts::follow a promise from a reminder draft through partial receipts and a reversal
+G018,web/tests/creditnotes.spec.ts::match one supplier note to two AP bills and approve the full set independently
 G018,"web/tests/payables.spec.ts::read CSV charges, explain an AP variance and review the bill with its source"
 K001,ops/tests/test_counts.py::CountTests.test_restricted_station_blind_rounds_and_release
 K001,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes

@@ -44,7 +44,7 @@ class Output(serializers.BaseSerializer):
 def bill_query():
     lines = (
         BillLine.objects.filter(edition=F("bill__edition"))
-        .select_related("charge")
+        .select_related("charge__shipment__consol")
         .prefetch_related("charge__payments")
     )
     return FreightBill.objects.select_related("preparer__user", "reviewer__user").prefetch_related(

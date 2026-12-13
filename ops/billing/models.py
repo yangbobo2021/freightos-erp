@@ -119,6 +119,9 @@ class BillContact(Record):
 
 
 class BillCredit(Numbered):
+    supplier_note = m.ForeignKey(
+        "ops.SupplierCorrection", on_delete=m.PROTECT, related_name="bill_credits", null=True
+    )
     bill = m.ForeignKey(FreightBill, on_delete=m.PROTECT, related_name="credits")
     state = m.CharField(max_length=12, default="pending")
     kind = m.CharField(max_length=12)

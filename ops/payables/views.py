@@ -24,14 +24,15 @@ from ..documents import download
 from ..files import MAX_TEXT, limited, read_file
 from ..models import Membership, Role, Workspace
 from ..records import ReadRecords, text_input
-from . import reader, service
-from .models import SupplierLink, SupplierPacket
+from . import credits, extract, reader, service
+from .models import SupplierCorrection, SupplierLink, SupplierPacket
 
 
 def describe(item, detail=True):
     fields = item.extracted
     data = dict(
         id=item.pk,
+        kind=item.kind,
         number=item.number,
         filename=item.filename,
         mime=item.mime,
@@ -53,6 +54,7 @@ def describe(item, detail=True):
         data.update(
             text=item.scanned or item.text,
             extracted=fields,
+            corrections=credits.history(item) if item.kind == "credit" else [],
             results=[
                 dict(
                     bill=x.bill_id,
@@ -86,6 +88,11 @@ def packets():
             linked=Exists(
                 SupplierLink.objects.filter(source=OuterRef("pk")).exclude(bill__state="cancelled")
             )
+            | Exists(
+                SupplierCorrection.objects.filter(
+                    source=OuterRef("pk"), state__in=("approved", "pending")
+                )
+            )
         )
     )
 
@@ -94,7 +101,13 @@ class Packets(ReadRecords):
     commercial_only = True
     queryset = packets()
     serializer_class = PacketOutput
-    search_fields = ("filename", "number", "extracted__vendor", "extracted__reference")
+    search_fields = (
+        "filename",
+        "number",
+        "extracted__vendor",
+        "extracted__reference",
+        "extracted__original",
+    )
     write_roles = FINANCE
     throttle_classes = [ScopedRateThrottle]
 
@@ -110,6 +123,14 @@ class Packets(ReadRecords):
         match self.request.query_params.get("state"):
             case "pending":
                 q = q.filter(archived_reason="", linked=False)
+            case "review":
+                q = q.filter(
+                    Exists(
+                        SupplierCorrection.objects.filter(
+                            source=OuterRef("pk"), state="pending"
+                        ).exclude(actor=self.request.member)
+                    )
+                )
             case "linked":
                 q = q.filter(linked=True)
             case "archived":
@@ -130,10 +151,15 @@ class Packets(ReadRecords):
             workspace=request.workspace,
             actor=request.member,
             number=next_number(request.workspace, "APD"),
+            kind=serializers.ChoiceField(choices=("invoice", "credit")).run_validation(
+                request.data.get("kind", "invoice")
+            ),
             method="local",
             **source,
         )
         p.extracted = reader.parse(p)
+        if p.extracted.get("credit"):
+            p.kind = "credit"
         p.save()
         record_event(
             request, p, "receive", filename=p.filename, method=p.method, checksum=p.checksum
@@ -146,13 +172,46 @@ class Packets(ReadRecords):
 
     @action(detail=True, methods=["post"])
     def match(self, request, pk=None):
-        return Response(service.propose(request, self.get_object()))
+        p = self.get_object()
+        if p.kind == "credit":
+            return Response(credits.match_note(request, p)[0])
+        return Response(service.propose(request, p))
 
     @action(detail=True, methods=["post"])
     def submit(self, request, pk=None):
         p = self.get_object()
+        if p.kind == "credit":
+            credits.submit(request, p)
+            return Response(dict(id=p.pk, number=p.number, link=f"/payables/{p.pk}"))
         bill = service.submit(request, p)
         return Response(dict(id=bill.pk, number=bill.number, link=f"/bills/{bill.pk}"))
+
+    @action(detail=True, methods=["post"])
+    def classify(self, request, pk=None):
+        p = self.get_object()
+        service.unlocked(p)
+        if p.results.exists() or p.corrections.exists():
+            raise ValidationError("已有送审记录的凭据不能变更收付类型。")
+        reason = text_input(request, "reason")
+        before = p.kind
+        p.kind = "credit" if before == "invoice" else "invoice"
+        if p.scanned:
+            result = extract.text(p.scanned, p.kind == "credit")
+            if "truncated" in p.extracted.get("warnings", []):
+                extract.warn(result, "truncated")
+        else:
+            result = reader.parse(p)
+        if p.kind == "invoice" and result.get("credit"):
+            raise ValidationError("原件明确标识为贷项，不能用于增加应付。")
+        revise(p, extracted=result, method="vision" if p.scanned else "local")
+        record_event(request, p, "classify", before=before, after=p.kind, reason=reason)
+        return Response(describe(self.get_queryset().get(pk=p.pk)))
+
+    @action(detail=True, methods=["post"])
+    def decide(self, request, pk=None):
+        p = self.get_object()
+        credits.decide(request, p)
+        return Response(describe(self.get_queryset().get(pk=p.pk)))
 
     @action(detail=True, methods=["post"])
     def archive(self, request, pk=None):
@@ -193,7 +252,13 @@ class PacketReader(Scoped, APIView):
             p = scoped(request, SupplierPacket, pk)
             check_version(request, p)
             service.unlocked(p)
-            revise(p, method=mode, scanned=text, extracted=extraction)
+            revise(
+                p,
+                method=mode,
+                scanned=text,
+                extracted=extraction,
+                kind="credit" if extraction.get("credit") else p.kind,
+            )
             record_event(
                 request,
                 p,
