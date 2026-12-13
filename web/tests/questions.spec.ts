@@ -2,7 +2,7 @@
 import { expect, type Page } from "@playwright/test"
 import { day } from "../src/labels"
 import {
-  test,
+  test as base,
   button,
   dialog,
   link,
@@ -13,6 +13,24 @@ import {
   currentRecord,
   type Add,
 } from "./support"
+
+// Keep the normal per-person assistant quota independent for each conversation.
+const test = base.extend<{ analyst: Page }>({
+  analyst: async ({ browser, add }, use) => {
+    const p = await colleague(browser, add, "manager")
+    const errors: string[] = []
+    p.on("pageerror", (e) => errors.push(e.message))
+    p.on("response", (r) => {
+      if (r.status() === 429 || r.status() >= 500) errors.push(r.url() + " " + r.status())
+    })
+    try {
+      await use(p)
+      expect(errors).toEqual([])
+    } finally {
+      await p.close()
+    }
+  },
+})
 
 async function typeQuery(p: Page, query: string, en = false) {
   const box = dialog(p).getByLabel(en ? "Business question" : "业务问题")
@@ -43,7 +61,7 @@ async function office(add: Add) {
 }
 
 test("Question to report keeps corrected filters and the exact live source rows", async ({
-  page: p,
+  analyst: p,
   add,
 }) => {
   const { job, party, sea } = await office(add)
@@ -79,7 +97,7 @@ test("Question to report keeps corrected filters and the exact live source rows"
 })
 
 test("Ask for a job share, read the full bill and start a separate plan on a phone", async ({
-  page: p,
+  analyst: p,
   add,
   browser,
 }) => {
@@ -140,7 +158,7 @@ test("Ask for a job share, read the full bill and start a separate plan on a pho
 })
 
 test("English reader can inspect a scoped result and clear it for the next question", async ({
-  page: p,
+  analyst: p,
   add,
 }) => {
   const { job, party } = await office(add)
@@ -163,7 +181,7 @@ test("English reader can inspect a scoped result and clear it for the next quest
   await fit(p)
 })
 test("Ask from a filtered report and detect a posting made after the chart was opened", async ({
-  page: p,
+  analyst: p,
   add,
 }) => {
   const { job, party } = await office(add)
@@ -201,7 +219,7 @@ test("Ask from a filtered report and detect a posting made after the chart was o
 })
 
 test("Track freight by client reference, choose the right house, check release and open the source", async ({
-  page: p,
+  analyst: p,
   add,
 }) => {
   const ref = 'PO "EAST" ' + unique()
@@ -268,7 +286,7 @@ test("Track freight by client reference, choose the right house, check release a
 })
 
 test("English tracking keeps typed identifiers local and resets before analytics", async ({
-  page: p,
+  analyst: p,
   add,
 }) => {
   const { job } = await office(add)
@@ -289,7 +307,7 @@ test("English tracking keeps typed identifiers local and resets before analytics
 })
 
 test("Reconcile this week's air receipt against an earlier invoice and the reversed allocation", async ({
-  page: p,
+  analyst: p,
   add,
 }) => {
   const { job, party } = await office(add)
@@ -348,40 +366,35 @@ test("Reconcile this week's air receipt against an earlier invoice and the rever
 })
 
 test("Clarify country at the point of use then remove one filter without losing the client", async ({
-  browser,
+  analyst: p,
   add,
 }) => {
-  const p = await colleague(browser, add, "manager")
-  try {
-    const { party, job, sea } = await office(add)
-    await p.goto("/shipments")
-    await button(p, "打开助手").click()
-    const chat = dialog(p),
-      messages = chat.locator(".answer-basis")
-    const base = "本月客户“" + party + "”的空运票量"
-    await typeQuery(p, base)
-    await expect(messages).toHaveCount(1)
-    await typeQuery(p, "按国家分组")
-    await expect(messages.last()).toContainText("选择国家口径")
-    await expect(messages.last().locator("li")).toHaveCount(0)
-    await button(chat, "按目的国").click()
-    await expect(messages).toHaveCount(3)
-    await expect(messages.last().locator(":scope > ul li b")).toHaveText(["AT"])
-    await typeQuery(p, "去掉运输方式限制，查看明细")
-    await expect(messages).toHaveCount(4)
-    await expect(messages.last().locator("details[open] a")).toHaveCount(2)
-    await expect(messages.last()).toContainText(job.number)
-    await expect(messages.last()).toContainText(sea.number)
-    const href = await link(messages.last(), "打开报表").getAttribute("href")
-    expect(href).toContain("group=to_country")
-    expect(href).toContain("f_customer=")
-    expect(href).not.toContain("f_mode=")
-    await p.setViewportSize({ width: 320, height: 740 })
-    await fit(p)
-    await typeQuery(p, "我想知道今天的天气")
-    await expect(chat.getByText(/未能核实这个范围/)).toBeVisible()
-    await expect(messages).toHaveCount(4)
-  } finally {
-    await p.close()
-  }
+  const { party, job, sea } = await office(add)
+  await p.goto("/shipments")
+  await button(p, "打开助手").click()
+  const chat = dialog(p),
+    messages = chat.locator(".answer-basis")
+  const base = "本月客户“" + party + "”的空运票量"
+  await typeQuery(p, base)
+  await expect(messages).toHaveCount(1)
+  await typeQuery(p, "按国家分组")
+  await expect(messages.last()).toContainText("选择国家口径")
+  await expect(messages.last().locator("li")).toHaveCount(0)
+  await button(chat, "按目的国").click()
+  await expect(messages).toHaveCount(3)
+  await expect(messages.last().locator(":scope > ul li b")).toHaveText(["AT"])
+  await typeQuery(p, "去掉运输方式限制，查看明细")
+  await expect(messages).toHaveCount(4)
+  await expect(messages.last().locator("details[open] a")).toHaveCount(2)
+  await expect(messages.last()).toContainText(job.number)
+  await expect(messages.last()).toContainText(sea.number)
+  const href = await link(messages.last(), "打开报表").getAttribute("href")
+  expect(href).toContain("group=to_country")
+  expect(href).toContain("f_customer=")
+  expect(href).not.toContain("f_mode=")
+  await p.setViewportSize({ width: 320, height: 740 })
+  await fit(p)
+  await typeQuery(p, "我想知道今天的天气")
+  await expect(chat.getByText(/未能核实这个范围/)).toBeVisible()
+  await expect(messages).toHaveCount(4)
 })
