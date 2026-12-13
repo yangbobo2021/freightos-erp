@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { RelatedPlans } from "./outcomes/related"
 import { PaperLocale, usePaperLanguage } from "./paper-language"
 import { Timing, CustomerContact, hold } from "./sales/communication"
 import { Sources } from "./directory/picker"
@@ -184,6 +185,7 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
           actions={actions}
         />
         <div className="stack">
+          <RelatedPlans kind="quotes" row={row} />
           {row.source_changed && row.state !== "void" && (
             <Flag danger>
               {t(

@@ -57,7 +57,7 @@ test("Compare the accepted air plan against live payments, then revisit the orig
   const draft = await currentRecord(p, "/briefs/" + plan.id)
   const quote = "quotes/" + draft.quote
   const approved = await add(quote + "/review", { decision: "approved" }, 1)
-  await add(quote + "/accept", { evidence: "Written approval" }, approved.version)
+  const job = await add(quote + "/accept", { evidence: "Written approval" }, approved.version)
   await p.reload()
   await expect(proof).toContainText("已成交")
   await proof.locator(".effect-money summary").click()
@@ -121,4 +121,22 @@ test("Compare the accepted air plan against live payments, then revisit the orig
     .locator('a[href="' + path + '"]')
     .click()
   await expect(p.locator(".effect-review")).toHaveCount(2)
+  const trace = p.locator(".plan-links")
+  for (const [target, description] of [
+    ["/inbox/" + mail.id, "委托研判"],
+    ["/" + quote, "生成本记录"],
+    ["/shipments/" + job.id, "成交报价来源"],
+  ]) {
+    await p.goto(target)
+    await trace.locator("summary").click()
+    await expect(trace.locator("a")).toHaveAttribute("href", path)
+    await expect(trace.locator("a")).toContainText(description)
+    await expect(trace.locator("a")).toContainText("未达预期")
+    await expect(trace.locator("a")).toContainText(plan.number)
+    await fit(p)
+    expect(await trace.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1)
+  }
+  await trace.locator("a").click()
+  await expect(p.locator(".effect-review")).toHaveCount(2)
+  await expect(proof.locator(".effect-money")).toContainText("250.00")
 })

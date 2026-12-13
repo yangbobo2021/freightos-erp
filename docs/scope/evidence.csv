@@ -1056,10 +1056,12 @@ G016,ops/tests/test_correspondence.py::Correspondence.test_updated_sources_conti
 G016,ops/tests/test_impact.py::FollowCommercial.test_converted_business_keeps_original_confirmation_and_single_successor
 G016,ops/tests/test_loadsheet.py::Sheets.test_air_intake_requires_checked_sheet_for_ai_pricing_and_document
 G016,ops/tests/test_offers.py::CustomerQuotes.test_question_reply_rate_comparison_repricing_and_actual_arrival_trace
+G016,ops/tests/test_origins.py::Origins.test_requested_requote_and_follow_up_stay_distinct_from_accepted_origin
 G016,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
 G016,"web/tests/impact.spec.ts::Review a new air rate, recalculate and continue from a confirmed quote to a verified job plan"
 G016,web/tests/loadsheet.spec.ts::review row totals through air pricing and import only the checked cargo
 G016,"web/tests/offers.spec.ts::record an issued offer, reprice with approval and trace customer consent to the shipment"
+G016,"web/tests/results.spec.ts::Compare the accepted air plan against live payments, then revisit the original assessment after a reversal"
 G017,ops/tests/test_dispatches.py::NoticeTests.test_change_task_and_delivery_receipt_are_distinct
 G017,ops/tests/test_dispatches.py::NoticeTests.test_replaced_pack_obsolete_text_and_corrupt_attachment_cannot_be_used
 G017,ops/tests/test_impact.py::AirImpact.test_approved_house_and_new_flight_evidence_only_show_allocated_pieces
@@ -1076,6 +1078,7 @@ G018,ops/tests/test_agenda.py::FinancialAgenda.test_pending_cost_and_payment_rev
 G018,ops/tests/test_agenda.py::FinancialAgenda.test_unbroken_promise_suppresses_contact_and_invoice_has_no_duplicate
 G018,ops/tests/test_billplans.py::BillDecisions.test_decision_report_separates_approvals_from_execution_and_reversal
 G018,ops/tests/test_billplans.py::BillDecisions.test_finance_desk_reuses_pending_bill_plan_without_exposing_it_to_sales
+G018,ops/tests/test_billplans.py::BillDecisions.test_link_bill_and_payment_request_to_exact_financial_decision
 G018,ops/tests/test_billplans.py::BillDecisions.test_live_promises_recalculate_only_on_real_payments_and_reversals
 G018,ops/tests/test_billplans.py::BillDecisions.test_matching_advance_requires_an_offset_check
 G018,ops/tests/test_billplans.py::BillDecisions.test_named_financial_handoff_and_last_moment_balance_check
@@ -1108,6 +1111,7 @@ G019,ops/tests/test_effectiveness.py::RecommendationReport.test_direct_conversio
 G019,ops/tests/test_effectiveness.py::RecommendationReport.test_private_report_preserves_role_filter_and_workbook_evidence
 G019,ops/tests/test_learning.py::CustomerLearning.test_exclude_manual_overrides_adverse_reviews_cancelled_jobs_and_duplicate_sources
 G019,ops/tests/test_learning.py::CustomerLearning.test_two_distinct_confirmed_arrivals_inform_next_offer_and_late_reassessment_overrides_feedback
+G019,ops/tests/test_origins.py::Origins.test_crew_feedback_separate_from_supervisor_and_scope_rechecked
 G019,ops/tests/test_results.py::OutcomeTests.test_completed_task_is_not_evidence_of_resolution_and_withdrawals_do_not_count
 G019,ops/tests/test_results.py::OutcomeTests.test_live_receivables_reconcile_by_currency_after_reversal_and_cancellation
 G019,ops/tests/test_results.py::OutcomeTests.test_override_repricing_and_conversion_belong_to_the_exact_version
@@ -1288,18 +1292,23 @@ N008,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile th
 N008,"web/tests/impact.spec.ts::Review a new air rate, recalculate and continue from a confirmed quote to a verified job plan"
 N008,web/tests/reading.spec.ts::Resolve pasted mass and delivery evidence before preparing an air quote
 N009,ops/tests/test_agenda.py::Evidence.test_source_mismatch_becomes_one_owned_followup
+N009,ops/tests/test_billplans.py::BillDecisions.test_link_bill_and_payment_request_to_exact_financial_decision
 N009,ops/tests/test_correspondence.py::Correspondence.test_amendment_invalidates_previous_offers_and_transfers_current_files
 N009,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 N009,ops/tests/test_decisions.py::DecisionsTests.test_stale_proposal_replan_and_human_override
 N009,ops/tests/test_impact.py::CarrierImpact.test_carrier_delay_has_one_managed_owner_and_blocks_stale_confirmation
 N009,ops/tests/test_impact.py::FollowCommercial.test_converted_business_keeps_original_confirmation_and_single_successor
+N009,ops/tests/test_origins.py::Origins.test_bidirectional_task_link_after_withdrawal_and_cursor_pages
+N009,ops/tests/test_origins.py::Origins.test_requested_requote_and_follow_up_stay_distinct_from_accepted_origin
 N009,ops/tests/test_referrals.py::Referrals.test_operations_handoff_preserves_facts_but_hides_restricted_replacement_and_its_output
 N009,ops/tests/test_schedule.py::ScheduleTests.test_preview_effect_confirm_replay_and_replacement
 N009,"web/tests/00-export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
 N009,web/tests/00-export.spec.ts::turn a plain language request into an accountable follow-up and preserve feedback
+N009,"web/tests/billplans.spec.ts::Review a payable from the daily queue, request approval and revisit the booked payment"
 N009,"web/tests/billplans.spec.ts::Review the full AR account, record the actual promise, then track partial receipts from a phone"
 N009,"web/tests/impact.spec.ts::Inspect a revised sailing, trace the customer notice and retain the original estimates"
 N009,"web/tests/referrals.spec.ts::Hand an unpriced air enquiry from operations to pricing, return and retry, then confirm a private draft"
+N009,"web/tests/results.spec.ts::Compare the accepted air plan against live payments, then revisit the original assessment after a reversal"
 N010,ops/tests/test_decision_cycle.py::ForwardingLoop.test_two_air_exports_reconcile_the_exact_proposals_and_change_the_next_choice
 N010,ops/tests/test_decisions.py::DecisionsTests.test_preferences_learn_only_from_explicit_useful_feedback
 N010,ops/tests/test_decisions.py::DecisionsTests.test_stale_proposal_replan_and_human_override
@@ -1420,6 +1429,8 @@ N017,ops/tests/test_decision_cycle.py::ForwardingLoop.test_two_air_exports_recon
 N017,ops/tests/test_decisions.py::DecisionsTests.test_preferences_learn_only_from_explicit_useful_feedback
 N017,ops/tests/test_effectiveness.py::RecommendationReport.test_decision_denominators_and_different_outcomes_by_strategy
 N017,ops/tests/test_effectiveness.py::RecommendationReport.test_direct_conversion_and_late_arrival_are_distinct_from_subjective_feedback
+N017,ops/tests/test_origins.py::Origins.test_crew_feedback_separate_from_supervisor_and_scope_rechecked
+N017,ops/tests/test_origins.py::Origins.test_requested_requote_and_follow_up_stay_distinct_from_accepted_origin
 N017,ops/tests/test_results.py::OutcomeTests.test_override_repricing_and_conversion_belong_to_the_exact_version
 N017,ops/tests/test_results.py::OutcomeTests.test_prior_evidence_survives_events_and_only_independent_roles_can_access_reviews
 N017,web/tests/00-export.spec.ts::turn a plain language request into an accountable follow-up and preserve feedback

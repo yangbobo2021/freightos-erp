@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { RelatedPlans } from "../outcomes/related"
 import { useState } from "react"
 import { Link, useParams } from "react-router-dom"
 import { Search, FilterX } from "lucide-react"
@@ -281,6 +282,7 @@ function RecordView({ o }: { o: Order }) {
         }
       />
       <div className="stack">
+        <RelatedPlans kind="funds" row={o} />
         {blocked && (
           <Flag danger>
             {t(

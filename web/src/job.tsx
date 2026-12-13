@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { RelatedPlans } from "./outcomes/related"
 import { PaperLocale, usePaperLanguage } from "./paper-language"
 import { lazy, Suspense, useState } from "react"
 import { FlightPlan, airNext } from "./air/plan"
@@ -522,6 +523,9 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
             </label>
           )}
         </div>
+        {(current === "results" || current === "overview") && (
+          <RelatedPlans kind="shipments" row={job} />
+        )}
         {current === "results" && (
           <Suspense fallback={<Load />}>
             <JobResults job={job} />

@@ -305,3 +305,25 @@ class BillDecisions(FollowCase):
         result = self.inspect(done, "results")["evidence"]["bill"]
         self.assertEqual(result["output"]["state"], "reversed")
         self.assertFalse(result["settled"])
+
+    def test_link_bill_and_payment_request_to_exact_financial_decision(self):
+        bill = self.payable_bill()
+        p = self.plan(bill)
+        done = self.execute(p)
+        next_plan = self.plan(bill)
+
+        def related(kind, pk, status=200):
+            return self.call("get", "briefs/related", dict(kind=kind, target=pk), status)
+
+        output = related("funds", done["payout"])
+        self.assertEqual([r["id"] for r in output["entries"]], [p["id"]])
+        row = output["entries"][0]
+        self.assertEqual((row["relation"], row["edition"]), ("created", bill["edition"]))
+        plans = related("bills", bill["id"])
+        self.assertEqual([r["id"] for r in plans["entries"]], [next_plan["id"], p["id"]])
+        self.assertTrue(all(r["relation"] == "source" for r in plans["entries"]))
+        self.use(self.member("pricing"), self.workspace)
+        related("funds", done["payout"], 403)
+        self.assertFalse(related("bills", bill["id"])["entries"])
+        self.use(self.member("auditor"), self.workspace)
+        self.assertEqual(related("funds", done["payout"]), output)

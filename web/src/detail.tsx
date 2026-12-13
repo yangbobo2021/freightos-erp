@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { RelatedPlans } from "./outcomes/related"
 import { RelatedWork } from "./work/related"
 import { BandList } from "./prices"
 import { leads, staff, auditors } from "./labels"
@@ -468,6 +469,7 @@ function WorkView({ row, run }: PanelProps<Task | Rule>) {
         }
       />
       <div className="stack">
+        {task && <RelatedPlans kind="tasks" row={row} />}
         {task && <MessageDraft task={row} />}
         <Card title={t(...labels[kind])}>
           {task ? (

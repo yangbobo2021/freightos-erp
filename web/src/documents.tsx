@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { RelatedPlans } from "./outcomes/related"
 import { SourceLine, sourceLabel, ModelEvidence, TableNotes } from "./reading"
 import { SheetPanel } from "./loadsheet/panel"
 import { needsNote } from "./loadsheet/data"
@@ -353,6 +354,7 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
         }
       />
       <div className="stack">
+        {isMail && <RelatedPlans kind="inbox" row={row} />}
         {isMail && row.outdated?.length > 0 && (
           <Flag danger>
             {t(

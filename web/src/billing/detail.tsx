@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { RelatedPlans } from "../outcomes/related"
 import { useState } from "react"
 import { Handover, Contacts, events } from "./contact"
 import { Cash } from "./cash"
@@ -525,6 +526,9 @@ export function BillDetails({ bill: live }: { bill: Bill }) {
                 )}
                 {b.state === "adjusting" && <Credits bill={b} />}
               </>
+            )}
+            {!earlier && (editor || workspace.role === "auditor") && (
+              <RelatedPlans kind="bills" row={live} />
             )}
             <Sections bill={b} />
             {!earlier && b.state !== "adjusting" && <Credits bill={b} />}

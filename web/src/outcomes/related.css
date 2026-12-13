@@ -1,0 +1,98 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.plan-links {
+  border-radius: 10px;
+  border: 1px solid #d6e7e3;
+  background: white;
+  min-width: 0;
+  font-size: 13px;
+}
+.plan-links summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 15px;
+  color: var(--dark);
+  cursor: pointer;
+  list-style: none;
+}
+.plan-links summary::-webkit-details-marker {
+  display: none;
+}
+.plan-links summary b {
+  white-space: nowrap;
+}
+.plan-links summary span {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #526875;
+}
+.plan-links summary svg {
+  flex-shrink: 0;
+}
+.plan-links summary svg:last-child {
+  margin-left: auto;
+}
+.plan-links[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.plan-links > div {
+  padding: 0 15px 12px;
+}
+.plan-links p,
+.plan-links small,
+.origin-fail {
+  color: #586e7b;
+  font-size: 12px;
+}
+.plan-links ul {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.plan-links li {
+  border-top: 1px solid var(--line);
+}
+.plan-links a {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0;
+}
+.plan-links li:last-child a {
+  padding-bottom: 2px;
+}
+.plan-links a:hover b,
+.plan-links a svg {
+  color: var(--teal);
+  flex-shrink: 0;
+}
+.plan-links a > div {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  overflow-wrap: anywhere;
+}
+.plan-links a span {
+  font-size: 12px;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: 5px;
+  color: var(--dark);
+  background: var(--tint);
+}
+.plan-links strong,
+.plan-links small:last-child {
+  width: 100%;
+  font-weight: 400;
+}
+.plan-links .actions {
+  margin-top: 8px;
+}
+.origin-fail .link {
+  font-size: 12px;
+}

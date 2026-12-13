@@ -124,6 +124,13 @@ class Briefs(ReadRecords):
         plan = propose(request)
         return Response(self.get_serializer(plan).data, status=201)
 
+    @action(detail=False, methods=["get"])
+    @consistent_read
+    def related(self, request):
+        from .related import linked
+
+        return Response(linked(request))
+
     @action(detail=True, methods=["get"])
     @consistent_read
     def results(self, request, pk=None):
