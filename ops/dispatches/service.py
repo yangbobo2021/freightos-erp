@@ -24,12 +24,13 @@ FOLLOW = {
 
 
 def log(req, n, v, action, evidence, at=None):
-    actor = req.member
+    actor = getattr(req, "member", None)
     stamp = at or timezone.now()
     e = DispatchLog.objects.create(
         workspace_id=n.workspace_id,
         edition=v,
         actor=actor,
+        visitor=getattr(req, "portal", None),
         kind=action,
         explanation=evidence,
         at=stamp,
@@ -43,6 +44,7 @@ def log(req, n, v, action, evidence, at=None):
         at=stamp,
         state=n.state,
         digest=v.digest,
+        client=e.visitor_id,
     )
     resolve_action(req, path(n), DUTY, "已更新 " + n.number)
     if n.state in FOLLOW:
@@ -160,7 +162,7 @@ def review(board, n, d):
     log(board.req, n, v, d["decision"], v.verdict)
 
 
-def mark_sent(req, n, v, *, channel, at, reference, evidence):
+def mark_sent(req, n, v, *, channel, at, reference, evidence, portal=None):
     verified(n, v)
     chronological(at, v.reviewed_at.replace(second=0, microsecond=0))
     if channel == "email":
@@ -181,6 +183,7 @@ def mark_sent(req, n, v, *, channel, at, reference, evidence):
         reference=reference,
         proof=evidence,
         sender=req.member,
+        portal=portal,
         state=state,
     )
     revise(n, reference=reference, state=state)

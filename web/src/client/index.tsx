@@ -10,6 +10,7 @@ import { type CustomerGrant, range, labels, explain } from "./scope"
 import { PortalContext, type Environment, useClientData, usePortal } from "./runtime"
 import "./portal.css"
 import { Shipments, Shipment } from "./track"
+import { Notices, NoticeDetail } from "./mailbox"
 import { type Permission } from "./scope"
 
 const modules: {
@@ -18,7 +19,16 @@ const modules: {
   label: [string, string]
   main: React.ComponentType
   detail?: React.ComponentType
-}[] = [{ to: "jobs", permission: "track", label: labels.track, main: Shipments, detail: Shipment }]
+}[] = [
+  { to: "jobs", permission: "track", label: labels.track, main: Shipments, detail: Shipment },
+  {
+    to: "notices",
+    permission: "track",
+    label: ["通知与交单", "Notices & files"],
+    main: Notices,
+    detail: NoticeDetail,
+  },
+]
 
 type Props = { session: Session; logout: () => Promise<void>; reload: () => void }
 

@@ -451,7 +451,11 @@ class Packets(Board):
                     state=item.state,
                     receipt=item.receipt,
                     at=d["at"].isoformat(),
-                    actor=self.req.member.pk,
+                    **(
+                        dict(client=self.req.portal.pk)
+                        if hasattr(self.req, "portal")
+                        else dict(actor=self.req.member.pk)
+                    ),
                 )
             )
         target = (

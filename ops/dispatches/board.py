@@ -6,6 +6,7 @@ from ..boards.forms import area, choice, day, flag, instant, proof, ref, text
 from ..boards.freight import JOBS
 from ..models import Role, Stage
 from ..planning import SNAPSHOT
+from ..portal.destinations import CONTACTS, hide, publish
 from . import attachments, plans, service
 from .common import (
     AGENTS,
@@ -245,6 +246,35 @@ class Dispatches(Board):
     )
     def review(self, n, d):
         service.review(self, n, d)
+
+    @command(
+        "publish",
+        "发布到客户门户|Publish to client portal",
+        [
+            ref("contact", "核对指定收件人及账号|Named recipient and account", CONTACTS),
+            proof("该联系人可取阅本版正文和附件的依据|Authority for this recipient and edition"),
+        ],
+        when=lambda n: active("ready")(n) and n.audience == "customer",
+        help="确认后对方可立即取阅。本次发布将同步交接附件，通知与文件回执分别记录。|Publishes this edition and hands over attachments immediately. Message and document receipts are separate.",
+    )
+    def publish(self, n, d):
+        publish(self.req, n, latest(n), **d)
+
+    @command(
+        "hide",
+        "停止门户展示|Remove from portal",
+        [proof("停止展示依据|Reason to remove access")],
+        when=lambda n: (
+            n.state in ("sent", "complete", "confirmed")
+            and n.editions.filter(
+                revision=n.revision, portal__isnull=False, hidden_at=None
+            ).exists()
+        ),
+        style="danger",
+        help="阻止后续查看，保留发出记录。已下载的文件无法收回。|Stops new access and retains handover evidence. Earlier downloads cannot be recalled.",
+    )
+    def hide(self, n, d):
+        hide(self.req, n, latest(n), **d)
 
     def transmission(self, n):
         v = latest(n)

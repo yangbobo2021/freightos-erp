@@ -437,6 +437,11 @@ F075,ops/tests/test_tracking.py::FlightTracking.test_split_air_shows_partial_con
 F075,ops/tests/test_tracking.py::OceanTracking.test_shared_box_identifies_only_customer_share_and_public_events
 F075,ops/tests/test_tracking.py::TrackingTests.test_selected_scope_search_and_reassignment
 F075,"web/tests/tracking.spec.ts::client tracks their own freight across languages, filters and mobile"
+F076,ops/tests/test_delivery.py::DeliveryTests.test_bad_file_prevents_acceptance_but_returns_work_to_office
+F076,ops/tests/test_delivery.py::DeliveryTests.test_documents_permission_revocation_for_a_selected_shipment
+F076,ops/tests/test_delivery.py::DeliveryTests.test_house_doc_hash_and_item_receipt_are_independent_of_notice
+F076,ops/tests/test_delivery.py::DeliveryTests.test_only_approved_version_and_named_party_receive_the_notice
+F076,web/tests/delivery.spec.ts::publish reviewed client files and confirm receipt separately from the notice
 F086,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 F094,ops/tests/test_supply.py::SupplyTests.test_channel_sale_and_incremental_factory_handovers
 F094,ops/tests/test_supply.py::SupplyTests.test_qualify_products_order_changes_and_two_responses
@@ -747,6 +752,7 @@ G005,ops/tests/test_seaprogress.py::OceanProgressTests.test_each_house_displays_
 G005,ops/tests/test_seaprogress.py::OceanProgressTests.test_expiring_master_and_house_orders_follow_actual_collection_and_delivery
 G005,ops/tests/test_seaprogress.py::OceanProgressTests.test_no_implied_bill_or_partial_writes_when_a_house_missing
 G005,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
+G006,ops/tests/test_delivery.py::DeliveryTests.test_only_approved_version_and_named_party_receive_the_notice
 G006,ops/tests/test_dispatches.py::AirNotices.test_only_confirmed_sectors_for_this_house_enter_an_air_prealert
 G006,ops/tests/test_dispatches.py::NoticeTests.test_change_task_and_delivery_receipt_are_distinct
 G006,ops/tests/test_dispatches.py::NoticeTests.test_draft_is_bound_to_edition_and_delivery_requires_evidence
@@ -754,6 +760,7 @@ G006,ops/tests/test_dispatches.py::NoticeTests.test_intent_and_one_recipient_onl
 G006,ops/tests/test_dispatches.py::NoticeTests.test_pack_requires_scope_and_tracks_each_item_separately
 G006,ops/tests/test_dispatches.py::NoticeTests.test_replaced_pack_obsolete_text_and_corrupt_attachment_cannot_be_used
 G006,ops/tests/test_dispatches.py::NoticeTests.test_scoped_intent_address_and_confirmed_language_history
+G006,web/tests/delivery.spec.ts::publish reviewed client files and confirm receipt separately from the notice
 G006,web/tests/notices.spec.ts::prepare an English customer notice from a job and record delivery and acknowledgment separately
 G007,ops/tests/test_billing.py::FreightBills.test_group_two_jobs_and_reconcile_customer_gross_and_balance
 G007,ops/tests/test_billing.py::FreightBills.test_same_party_direction_currency_dates_reference_and_eligibility

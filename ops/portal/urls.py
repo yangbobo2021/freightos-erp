@@ -4,6 +4,7 @@ from rest_framework.response import Response
 
 from .access import ClientEndpoint, profile
 from .grants import ClientManagement
+from .mailbox import Download, Mailbox
 from .tracking import Tracking
 
 
@@ -17,5 +18,8 @@ urlpatterns = [
     path("client-access/<int:pk>/", ClientManagement.as_view()),
     path("client/jobs/", Tracking.as_view()),
     path("client/jobs/<int:pk>/", Tracking.as_view()),
+    path("client/notices/", Mailbox.as_view()),
+    path("client/notices/<int:pk>/", Mailbox.as_view()),
+    path("client/notices/<int:pk>/files/<int:index>/", Download.as_view()),
     path("client/", Overview.as_view()),
 ]

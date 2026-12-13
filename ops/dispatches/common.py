@@ -40,6 +40,7 @@ ACTIONS = {
     "confirm": "确认收妥|Acknowledged",
     "bounce": "未送达|Not delivered",
     "void": "终止跟进|Discontinued",
+    "hide": "停止门户展示|Removed from portal",
     "revoke": "依据变更|Evidence changed",
 }
 CHANNELS = {

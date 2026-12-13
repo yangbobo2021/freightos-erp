@@ -1,0 +1,141 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+from uuid import uuid4
+
+from ops.dispatches.models import DispatchEdition, DispatchLog
+from ops.dossiers.models import Dossier
+from ops.models import Document, Task
+
+from .portal import ClientTools
+from .test_dispatches import DispatchCase
+
+
+class DeliveryTests(ClientTools, DispatchCase):
+    def publish(self, n, code=200, who=None):
+        self.act(
+            n,
+            "publish",
+            dict(contact=(who or self.access)["id"], evidence="Signed authorization"),
+            code,
+        )
+        return f"notices/{self.edition(n).pk}"
+
+    def outgoing(self):
+        j = self.booked()
+        p, doc = self.documents(j)
+        n = self.draft(self.plan(j, topic="documents", pack=p["id"]), reply=True)
+        self.review(n)
+        return j, n, p, doc
+
+    def test_only_approved_version_and_named_party_receive_the_notice(self):
+        j = self.booked()
+        n = self.draft(self.plan(j, topic="confirm"), reply=True)
+        a = self.enter(self.client_org, permissions=["track"])
+        self.assertEqual(self.retrieve("notices")["count"], 0)
+        self.review(n)
+        self.assertEqual(self.retrieve("notices")["count"], 0)
+        guest = self.visitor
+        b = self.enter(self.client_org, username="another@example.org", permissions=["track"])
+        path = self.publish(n, who=a)
+        self.retrieve(path, 404)
+        self.assertEqual(self.retrieve("notices")["count"], 0)
+        self.access = a
+        self.visitor = guest
+        records = self.retrieve("notices?q=" + j["number"] + "&view=reply")
+        self.assertEqual(records["count"], 1)
+        info = self.retrieve(path)
+        for word in (
+            "COST CONFIDENTIAL",
+            "Written permission",
+            "NOT A PUBLIC CODE",
+            "Signed authorization",
+            "PRIVATE CONTACT",
+            b["username"],
+            "suggestion",
+        ):
+            self.assertNotIn(word, str(info))
+        self.assertEqual(info["text"], self.edition(n).text)
+        key = str(uuid4())
+        data = dict(action="amend", note="Please correct the date")
+        self.post(path, data, 409, version=1)
+        response = self.post(path, data, 200, key=key, version=info["version"])
+        self.assertEqual(response, self.post(path, data, 200, key=key, version=info["version"]))
+        self.post(path, dict(data, note="duplicate"), 409, key=key, version=info["version"])
+        self.assertEqual(self.edition(n).state, "change")
+        log = DispatchLog.objects.get(kind="amend")
+        self.assertEqual(log.visitor_id, a["id"])
+        self.assertIsNone(log.actor_id)
+        self.assertIn("Please correct the date", str(self.view(n)))
+        self.assertTrue(Task.objects.filter(work_link=n["link"], completed_at=None).exists())
+        self.assertEqual(self.retrieve("notices?view=answered")["count"], 1)
+        self.assertEqual(self.retrieve("notices?view=reply")["count"], 0)
+
+    def test_documents_permission_revocation_for_a_selected_shipment(self):
+        j, n, p, doc = self.outgoing()
+        self.enter(self.client_org, permissions=["track"])
+        self.publish(n, 400)
+        changed = dict(permissions=["track", "documents"], scope="selected", until=self.date(20))
+        self.access = self.grant(self.access, "change", jobs=[self.booked()["id"]], **changed)
+        self.publish(n, 400)
+        self.access = self.grant(self.access, "change", jobs=[j["id"]], **changed)
+        path = self.publish(n)
+        file = path + "/files/1"
+        self.retrieve(file)
+        self.access = self.grant(
+            self.access, "change", permissions=["track"], scope="account", until=self.date(2)
+        )
+        self.retrieve(file, 403)
+        self.retrieve(path, 404)
+        self.assertEqual(self.retrieve("notices")["count"], 0)
+        self.assertEqual(self.extra(p)["state"], "sent")
+
+    def test_house_doc_hash_and_item_receipt_are_independent_of_notice(self):
+        j, n, p, doc = self.outgoing()
+        self.enter(self.client_org)
+        path = self.publish(n)
+        info = self.retrieve(path)
+        self.assertEqual(info["files"], 1)
+        self.assertNotIn("PRIVATE LABEL", str(info))
+        self.assertEqual(info["attachments"][0]["checksum"], doc["checksum"])
+        file = path + "/files/1"
+        self.retrieve(path + "/files/2", 404)
+        self.assertEqual(self.retrieve(file), bytes(Document.objects.get(pk=doc["id"]).data))
+        self.assertEqual(self.retrieve("notices?view=files")["count"], 1)
+        self.post(
+            path, dict(action="confirm", note="Message collected"), 200, version=info["version"]
+        )
+        self.assertEqual(self.extra(p)["state"], "sent")
+        info = self.retrieve(path)
+        data = dict(
+            action="accepted", index=1, pack_version=info["pack_version"], note="Original verified"
+        )
+        self.post(path, dict(data, pack_version=1), 409, version=info["version"])
+        self.post(path, data, 200, version=info["version"])
+        self.post(path, data, 409, version=info["version"])
+        self.assertEqual(self.extra(p)["state"], "complete")
+        self.assertEqual(self.retrieve(path)["attachments"][0]["result"], "accepted")
+        self.assertEqual(self.retrieve("notices?view=files")["count"], 0)
+        receipt = Dossier.objects.get(pk=p["id"]).history.get().receipts[0]
+        self.assertEqual(receipt["client"], self.access["id"])
+        self.assertNotIn("actor", receipt)
+        self.act(n, "hide", dict(evidence="End of access"))
+        self.retrieve(file, 404)
+        self.retrieve(path, 404)
+        self.assertEqual(self.edition(n).state, "confirmed")
+        self.assertIn("End of access", str(self.view(n)))
+
+    def test_bad_file_prevents_acceptance_but_returns_work_to_office(self):
+        j, n, p, doc = self.outgoing()
+        self.enter(self.client_org)
+        path = self.publish(n)
+        info = self.retrieve(path)
+        Document.objects.filter(pk=doc["id"]).update(data=b"changed bytes")
+        self.retrieve(path + "/files/1", 409)
+        data = dict(action="accepted", index=1, pack_version=info["pack_version"], note="Mismatch")
+        self.post(path, data, 409, version=info["version"])
+        self.post(path, dict(data, action="returned"), 200, version=info["version"])
+        self.assertEqual(self.extra(p)["state"], "change")
+        self.assertTrue(Task.objects.filter(work_link=p["link"], completed_at=None).exists())
+        self.assertEqual(self.retrieve(path)["attachments"], [])
+        self.retrieve(path + "/files/1", 404)
+        DispatchEdition.objects.all().update(subject="unapproved changes")
+        self.retrieve(path, 409)

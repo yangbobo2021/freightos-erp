@@ -16,7 +16,7 @@ def display(board, n):
     rows = list(
         n.editions.select_related(
             "author__user", "reviewer__user", "sender__user", "site", "pack__shipment", "source"
-        ).prefetch_related("actions__actor__user")
+        ).prefetch_related("actions__actor__user", "actions__visitor", "portal")
     )
     v = rows[0]
     live = current(n, v)
@@ -71,6 +71,11 @@ def display(board, n):
             ("交付人|Sender", person(v.sender)),
             ("发送时间|Sent at", stamp(v.sent_at)),
             ("方式|Channel", label(CHANNELS[v.channel]) if v.channel else ""),
+            (
+                "门户联系人|Portal contact",
+                v.portal.contact + " · " + v.portal.username if v.portal_id else "",
+            ),
+            ("停止展示|Removed from portal", stamp(v.hidden_at)),
             ("追踪号|Reference", v.reference),
             ("回执|Response", v.reply),
             ("来源待办|Source task", external(v.source, "tasks") if v.source_id else ""),
@@ -86,7 +91,13 @@ def display(board, n):
         "版本履历|Edition history",
         ["版本|Issue", "事项|Action", "时间|When", "经办|Actor", "依据|Evidence"],
         [
-            [r.revision, label(ACTIONS[a.kind]), stamp(a.at), person(a.actor), a.explanation]
+            [
+                r.revision,
+                label(ACTIONS[a.kind]),
+                stamp(a.at),
+                person(a.actor) if a.actor_id else a.visitor.contact + " · " + a.visitor.number,
+                a.explanation,
+            ]
             for r in rows
             for a in r.actions.all()
         ],

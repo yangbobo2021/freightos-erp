@@ -381,7 +381,15 @@ export function Shipment() {
   ]
   return (
     <section className="portal-page">
-      <PageTitle title={j.number} back={["/client/jobs", t("货物追踪", "Track freight")]} />
+      <PageTitle
+        title={j.number}
+        actions={
+          <Link className="btn" to={"/client/notices?job=" + j.id}>
+            {t("本票通知", "View notices")}
+          </Link>
+        }
+        back={["/client/jobs", t("货物追踪", "Track freight")]}
+      />
       <section className="ct-route">
         <RouteLine j={j} />
         <Dates j={j} />

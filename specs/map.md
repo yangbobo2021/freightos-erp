@@ -165,3 +165,4 @@ meta.md       规约的规约
 | [dispatches.md](packages/dispatches.md) | 客户与代理通知 |
 | [portal.md](packages/portal.md) | 客户门户授权 |
 | [tracking.md](packages/tracking.md) | 货主追踪与异常 |
+| [delivery.md](packages/delivery.md) | 门户通知和逐件交单 |

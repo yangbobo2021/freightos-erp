@@ -56,6 +56,8 @@ class DispatchEdition(Record):
     sent_at = m.DateTimeField(null=True)
     channel = m.CharField(max_length=16, blank=True)
     reference = m.CharField(max_length=120, blank=True)
+    portal = m.ForeignKey("ClientAccess", on_delete=P, null=True, related_name="mailbox")
+    hidden_at = m.DateTimeField(null=True)
     proof = m.CharField(max_length=300, blank=True)
     outcome_at = m.DateTimeField(null=True)
     outcome = m.CharField(max_length=16, blank=True)
@@ -76,10 +78,18 @@ class DispatchEdition(Record):
 
 class DispatchLog(Record):
     edition = m.ForeignKey(DispatchEdition, on_delete=P, related_name="actions")
-    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    actor = m.ForeignKey(Membership, on_delete=P, null=True, related_name="+")
+    visitor = m.ForeignKey("ClientAccess", on_delete=P, null=True, related_name="+")
     kind = m.CharField(max_length=16)
     explanation = m.CharField(max_length=300)
     at = m.DateTimeField()
 
     class Meta:
         ordering = ["-pk"]
+        constraints = [
+            m.CheckConstraint(
+                condition=m.Q(actor=None, visitor__isnull=False)
+                | m.Q(actor__isnull=False, visitor=None),
+                name="one_notice_actor",
+            )
+        ]
