@@ -14,6 +14,7 @@ from . import product
 from .access import OPERATIONS, record_event, revise
 from .directory.references import DirectorySerializer
 from .models import CargoLine, Leg, Role, Stage
+from .money import require_amount
 from .movement import REVIEWED, Category, Mode
 from .records import EditRecords, RecordSerializer, ensure_open, text_input
 from .regions import COUNTRY_CODES
@@ -120,6 +121,15 @@ class CargoSerializer(ChildSerializer):
             raise ValidationError({"country": "请选择原产地。"})
         if bool(get("currency")) != (get("value") is not None):
             raise ValidationError({"value": "货值和币种须一并填写。"})
+        if get("currency") and (
+            not self.instance
+            or self.instance.currency != get("currency")
+            or self.instance.value != get("value")
+        ):
+            try:
+                require_amount(get("value"), get("currency"), positive=False)
+            except ValidationError as exc:
+                raise ValidationError({"value": exc.detail}) from exc
         low, high = get("temp_min"), get("temp_max")
         if low is not None or high is not None or get("category") == Category.COLD:
             if low is None or high is None or low > high:

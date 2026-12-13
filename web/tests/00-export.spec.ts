@@ -787,8 +787,20 @@ test("rate an air import by chargeable weight, reconcile cold cargo and clear af
     temp_max: "5",
     clearance_ref: "Cold chain review 1",
     lot: "A102",
+    value: "1500.005",
   })
+  await field(dialog(p), "currency").selectOption("JPY")
+  await expect(dialog(p)).toContainText("JPY 0 位小数")
+  await expect(field(dialog(p), "value")).toHaveAttribute("step", "1")
+  await button(dialog(p), "保存").click()
+  await expect(field(dialog(p), "value")).toBeFocused()
+  await field(dialog(p), "currency").selectOption("USD")
+  await expect(field(dialog(p), "value")).toHaveAttribute("step", "0.01")
+  await field(dialog(p), "currency").selectOption("KWD")
+  await expect(dialog(p)).toContainText("KWD 3 位小数")
+  await expect(field(dialog(p), "value")).toHaveAttribute("step", "0.001")
   await save(p)
+  await expect(p.locator(".freight-table")).toContainText("KWD 1,500.005")
   await expect(p.locator(".freight-table")).toContainText("A102")
   await button(p, "更新单票合计").click()
   await save(p, "确认")

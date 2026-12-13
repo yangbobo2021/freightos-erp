@@ -5,7 +5,7 @@ from decimal import Decimal
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from ops.models import Charge, Quote
+from ops.models import CargoLine, Charge, Quote
 from ops.money import distribute, formatted
 from ops.pricing import breakdown
 
@@ -25,6 +25,40 @@ class MoneyTests(BusinessCase):
             quantity=1,
             mode="air",
         )
+
+    def test_goods_value_respects_precision_without_altering_earlier_values(self):
+        job = self.create("shipments", self.route)
+        data = dict(
+            shipment=job["id"],
+            packages=1,
+            package_type="CTN",
+            country="JP",
+            goods="Textiles",
+            weight="10.22",
+            volume="0.2",
+        )
+        for code, value in [("JPY", "40.1"), ("USD", "15.005"), ("USD", "-1")]:
+            with self.subTest(code=code, value=value):
+                response = self.call("post", "cargo", dict(data, currency=code, value=value), 400)
+                self.assertIn("value", response)
+        self.assertFalse(CargoLine.objects.exists())
+        current = self.create("cargo", dict(data, currency="KWD", value="15.005"))
+        url = f"cargo/{current['id']}"
+        self.call("patch", url, {"currency": "USD"}, 400, 1)
+        legacy = CargoLine.objects.get(pk=current["id"])
+        legacy.currency = "JPY"
+        legacy.save(update_fields=["currency"])
+        edited = self.call(
+            "patch", url, dict(goods="Fabric", currency="JPY", value="15.005"), 200, 1
+        )
+        self.assertEqual(edited["value"], "15.005")
+        self.call("patch", url, dict(value="15.006"), 400, 2)
+        self.call("patch", url, dict(currency=""), 400, 2)
+        self.call("patch", url, dict(value=0), 200, 2)
+        self.call("patch", url, dict(currency="USD", value="19.09"), 200, 3)
+        self.call("patch", url, dict(currency="", value=None), 200, 4)
+        legacy.refresh_from_db()
+        self.assertIsNone(legacy.value)
 
     def test_currency_scale_quote_surcharges_weight_breaks_and_history(self):
         data = dict(

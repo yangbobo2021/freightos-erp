@@ -2,7 +2,7 @@
 import { useState } from "react"
 import { ArrowRight, Box, CircleCheck, Plus, Route, Pencil, Check } from "lucide-react"
 import { useApp, useLang } from "./api"
-import { ops, timestamp } from "./labels"
+import { ops, timestamp, money, precision } from "./labels"
 import { categories, icons, modes, nameOf } from "./movement"
 import { Carriage } from "./carriage"
 import { Card } from "./panels"
@@ -34,6 +34,10 @@ function CargoEditor({
   const cargo = tab === "cargo",
     event = flow === "depart" || flow === "arrive"
   const [initial, assign] = useState((row || {}) as unknown as Draft)
+  const currency = String(initial.currency || "")
+  const places = currency ? precision(currency) : 3
+  const original = row && "currency" in row ? row : null
+  const unchanged = original?.currency === currency && initial.value === original?.value
   const [source, identify] = useState<DirectoryEntry>()
   function loadEntry(item?: DirectoryEntry) {
     identify(item)
@@ -265,14 +269,34 @@ function CargoEditor({
                 {input("serial", t("序列号", "Serial"))}
                 <label>
                   {t("币种", "Currency")}
-                  <select name="currency" defaultValue={String(initial.currency || "")}>
+                  <select
+                    name="currency"
+                    value={currency}
+                    required={initial.value != null && initial.value !== ""}
+                    onChange={(e) => assign({ ...initial, currency: e.target.value })}
+                  >
                     <option value="">—</option>
                     {Object.keys(geography?.currencies || {}).map((k) => (
                       <option key={k}>{k}</option>
                     ))}
                   </select>
                 </label>
-                {input("value", t("货值", "Value"), false, "number", undefined, 0, 0.001)}
+                {input(
+                  "value",
+                  t("货值", "Value") +
+                    (currency
+                      ? " · " +
+                        currency +
+                        " " +
+                        places +
+                        t(" 位小数", places === 1 ? " decimal" : " decimals")
+                      : ""),
+                  !!currency,
+                  "number",
+                  undefined,
+                  0,
+                  unchanged ? 0.001 : 10 ** -places,
+                )}
                 {input(
                   "temp_min",
                   t("温度下限 (°C)", "Min °C"),
@@ -527,7 +551,7 @@ export function FreightPanel({ tab, job }: { tab: Tab; job: Job }) {
                           <td>
                             {r.weight} kg<small>{r.volume} m³</small>
                           </td>
-                          <td>{r.value ? r.currency + " " + r.value : "—"}</td>
+                          <td>{r.value ? r.currency + " " + money(r.value, r.currency) : "—"}</td>
                           <td>
                             {r.temp_min && (
                               <small>
