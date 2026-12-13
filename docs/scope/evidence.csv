@@ -134,6 +134,7 @@ E006,ops/tests/test_returns.py::ReturnTests.test_short_receipt_refund_authority_
 F001,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 F001,ops/tests/test_sea_bills.py::BillTests.test_paper_house_surrender_releases_individually_after_master_gate
 F001,ops/tests/test_sea_units.py::ContainerTests.test_bulk_zero_volume_has_no_mass_or_empty_return_obligation
+F001,ops/tests/test_seaprogress.py::OceanProgressTests.test_export_confirmation_uses_carrier_reply_and_last_complete_seal
 F001,ops/tests/test_transport.py::OperationsTests.test_booking_to_closure
 F001,"web/tests/00-export.spec.ts::record a booking, load a box, review source files, advance events and gate closing"
 F002,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
@@ -142,6 +143,7 @@ F002,ops/tests/test_oceanadvice.py::OceanAdviceTests.test_agent_lcl_split_and_sh
 F002,ops/tests/test_oceanadvice.py::OceanAdviceTests.test_each_unit_reconciles_real_origin_evidence_and_protects_order_of_events
 F002,ops/tests/test_oceanadvice.py::OceanAdviceTests.test_original_xlsx_direct_and_fcl_recovers_assigned_boxes
 F002,ops/tests/test_sea_bills.py::BillTests.test_import_waybill_release_recall_on_expired_order
+F002,ops/tests/test_seaprogress.py::OceanProgressTests.test_actual_arrival_does_not_discharge_individual_boxes_or_clear_jobs
 F002,"web/tests/00-export.spec.ts::rate an air import by chargeable weight, reconcile cold cargo and clear after arrival"
 F002,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and verify origin loading"
 F003,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
@@ -230,7 +232,9 @@ F035,ops/tests/test_sea_units.py::ContainerTests.test_cross_container_split_and_
 F035,ops/tests/test_sea_units.py::ContainerTests.test_cross_house_outturn_shortage_and_damage_workflow
 F035,ops/tests/test_sea_units.py::ContainerTests.test_fcl_actual_units_match_all_promised_boxes
 F035,ops/tests/test_sea_units.py::ContainerTests.test_fcl_identifier_tare_unique_assignment_and_cancellation_gates
+F035,ops/tests/test_seaprogress.py::OceanProgressTests.test_export_confirmation_uses_carrier_reply_and_last_complete_seal
 F035,"web/tests/ocean.spec.ts::process an FCL loading list, verified mass, carrier and terminal receipts"
+F035,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and verify origin loading"
 F036,ops/tests/test_controls.py::TradeTests.test_hs_scope_unknown_expiry_and_release
 F036,ops/tests/test_packets.py::DossierTests.test_special_air_import_checks_expiration_and_stale_sources
 F036,ops/tests/test_sea_units.py::ContainerTests.test_unreviewed_special_cargo_cannot_enter_physical_load
@@ -267,6 +271,7 @@ F042,ops/tests/test_insights.py::InsightsTests.test_external_model_requires_opt_
 F043,ops/tests/test_sea_units.py::ContainerTests.test_cross_house_outturn_shortage_and_damage_workflow
 F043,ops/tests/test_sea_units.py::ContainerTests.test_verified_mass_revisions_variance_and_both_recipients
 F043,"web/tests/ocean.spec.ts::process an FCL loading list, verified mass, carrier and terminal receipts"
+F043,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and verify origin loading"
 F044,ops/tests/test_agenda.py::AirAgenda.test_first_live_leg_cutoff_and_change_path
 F044,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 F044,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_damage_and_release
@@ -681,6 +686,8 @@ G001,ops/tests/test_product.py::ProfileTests.test_fresh_workspace_rejects_direct
 G001,ops/tests/test_product.py::ProfileTests.test_hidden_tasks_are_retained_but_omitted_from_work_search_and_ai
 G001,ops/tests/test_product.py::ProfileTests.test_profiles_are_independent_and_closing_blocks_old_replay_and_invites
 G001,web/tests/product.spec.ts::work with forwarding alone and do not offer operator roles or workspaces
+G005,ops/tests/test_seaprogress.py::OceanProgressTests.test_actual_arrival_does_not_discharge_individual_boxes_or_clear_jobs
+G005,ops/tests/test_seaprogress.py::OceanProgressTests.test_no_implied_bill_or_partial_writes_when_a_house_missing
 G007,ops/tests/test_billing.py::FreightBills.test_group_two_jobs_and_reconcile_customer_gross_and_balance
 G007,ops/tests/test_billing.py::FreightBills.test_same_party_direction_currency_dates_reference_and_eligibility
 G007,ops/tests/test_billing.py::FreightBills.test_supplier_review_back_to_preparer_and_edition_history
@@ -777,6 +784,7 @@ G018,"web/tests/cashflow.spec.ts::reconcile a daily cash bar with underlying inv
 G018,web/tests/collections.spec.ts::follow a promise from a reminder draft through partial receipts and a reversal
 G018,web/tests/creditnotes.spec.ts::match one supplier note to two AP bills and approve the full set independently
 G018,"web/tests/payables.spec.ts::read CSV charges, explain an AP variance and review the bill with its source"
+G020,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and verify origin loading"
 K001,ops/tests/test_counts.py::CountTests.test_restricted_station_blind_rounds_and_release
 K001,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 K001,ops/tests/test_offices.py::OfficeTests.test_currency_lock_and_role_separation

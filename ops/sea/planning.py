@@ -170,9 +170,9 @@ def signature(r, jobs):
     )
 
 
-def summary(jobs):
+def summary(jobs, *, attached=False):
     return table(
-        "拟订舱清单|Proposed shipments",
+        "已关联单票|Attached jobs" if attached else "拟订舱清单|Proposed shipments",
         [
             "单票|Shipment",
             "客户|Customer",

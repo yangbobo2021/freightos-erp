@@ -135,6 +135,10 @@ def activity(board, u, target, d):
             ensure(j.stage not in (Stage.DRAFT, Stage.CANCELLED), "请先在单票确认订舱。")
             validate_total(j)
     if target == "landed":
+        ensure(
+            not u.booking.voyage_events.filter(at__gt=at).exists(),
+            "卸船不得早于实际开航或到港回执。",
+        )
         for j in jobs:
             ensure(
                 j.milestones.filter(

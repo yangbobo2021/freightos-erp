@@ -60,6 +60,27 @@ class Booking(Numbered):
         indexes = [m.Index(fields=["workspace", "state", "responded_at"])]
 
 
+class VoyageEvent(Record):
+    booking = m.ForeignKey(Booking, on_delete=P, related_name="voyage_events")
+    stage = m.CharField(max_length=16)
+    at = m.DateTimeField()
+    vessel = m.CharField(max_length=100)
+    voyage = m.CharField(max_length=40)
+    port = m.CharField(max_length=5)
+    evidence = m.CharField(max_length=300)
+    source = m.CharField(max_length=150)
+    shipments = m.JSONField()
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(fields=["booking", "stage"], name="one_sea_voyage_event"),
+            m.CheckConstraint(
+                condition=m.Q(stage__in=("departed", "arrived")), name="sea_voyage_event_types"
+            ),
+        ]
+
+
 class OceanAdvice(Record):
     booking = m.OneToOneField(Booking, on_delete=P, related_name="advice")
     actor = m.ForeignKey(Membership, on_delete=P, related_name="+")

@@ -41,10 +41,12 @@ from ..boards.freight import (
 from ..boards.freight import amount_text as fmt
 from ..models import Consol, Role, Stage
 from ..movement import CONTAINERS, WATER, Mode
+from ..planning import SNAPSHOT
 from . import (
     advice,
     bills,  # noqa: F401
     origin,
+    progress,
 )
 from .instructions import ShippingPapers, paper_table
 from .loads import HANDLERS as WAREHOUSE
@@ -305,11 +307,12 @@ class SeaBookings(ShippingPapers):
                 note("预计抵达晚于订单交期，请复核。|ETA follows an order deadline.", "warning")
             )
         history = requests(r)
-        items = summary(jobs)
+        items = summary(jobs, attached=True)
         main = terms(r)
         detail = page(
             main,
             advice.panel(r),
+            progress.history(r),
             unit_table(r),
             paper_table(r),
             items,
@@ -321,6 +324,7 @@ class SeaBookings(ShippingPapers):
                     "委托参考|Reference",
                     "关联依据|Evidence",
                     "状态|Attached",
+                    "下一步|Next step",
                 ],
                 [
                     [
@@ -329,6 +333,7 @@ class SeaBookings(ShippingPapers):
                         e.party_ref,
                         e.notes,
                         label("已关联|Active" if e.active else "已解除|Released"),
+                        progress.next_action(e.shipment) if e.active else "",
                     ]
                     for e in r.parts.select_related("shipment").order_by("pk")
                 ],
@@ -587,6 +592,61 @@ class SeaBookings(ShippingPapers):
     )
     def withdraw_manifest(self, r, d):
         origin.withdraw(self, r, d["evidence"])
+
+    def progress_fields(self, r):
+        return progress.choices(self, r)
+
+    @command(
+        "progress",
+        "核对整票进度|Review shipment milestones",
+        "progress_fields",
+        roles=WAREHOUSE,
+        when=progress.eligible,
+        preview=True,
+        style="ai",
+    )
+    def check_progress(self, r, d):
+        return progress.preview(self, r, d)
+
+    def departure_fields(self, r):
+        return progress.movement_fields(r, Stage.DEPARTED)
+
+    def arrival_fields(self, r):
+        return progress.movement_fields(r, Stage.ARRIVED)
+
+    @command(
+        "sailed",
+        "核对实际开航|Check departure",
+        "departure_fields",
+        roles=(*OPERATIONS, Role.DISPATCH),
+        when=lambda r: progress.allows(r, Stage.DEPARTED),
+        preview=True,
+        style="ai",
+    )
+    def sailing(self, r, d):
+        return progress.preview(self, r, d, Stage.DEPARTED)
+
+    @command(
+        "arrived",
+        "核对实际到港|Check arrival",
+        "arrival_fields",
+        roles=(*OPERATIONS, Role.DISPATCH),
+        when=lambda r: progress.allows(r, Stage.ARRIVED),
+        preview=True,
+        style="ai",
+    )
+    def arrival(self, r, d):
+        return progress.preview(self, r, d, Stage.ARRIVED)
+
+    @command(
+        "post-progress",
+        "登记整票节点|Post shipment milestones",
+        [SNAPSHOT, proof("核对依据|Review reference")],
+        roles=WAREHOUSE,
+        when=lambda r: r.state in ("confirmed", "moving"),
+    )
+    def post_progress(self, r, d):
+        progress.apply(self, r, d)
 
     def unit_fields(self, r):
         return unit_fields(r)

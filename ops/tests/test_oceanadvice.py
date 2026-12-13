@@ -102,6 +102,14 @@ class OceanAdviceCase(BoxCase):
     def where(self, u):
         return dict(id=u.pk, link=f"/work/sea-units/{u.pk}")
 
+    def board(self, r, status=200, **kw):
+        return self.act(
+            r,
+            "origin",
+            dict(dict(at=self.when(-344), station="Terminal A", evidence="Loaded on board"), **kw),
+            status,
+        )
+
 
 class OceanAdviceTests(OceanAdviceCase):
     def test_agent_lcl_split_and_shared_mixed_containers_without_local_events(self):
@@ -222,14 +230,6 @@ class OceanAdviceTests(OceanAdviceCase):
         self.assertEqual(Shipment.objects.get().equipment, "BREAK")
         self.read(
             400, service="loose", mbl="M2", service_ref="P2", manifest=data.replace("HC", "HC-1")
-        )
-
-    def board(self, r, status=200, **kw):
-        return self.act(
-            r,
-            "origin",
-            dict(dict(at=self.when(-344), station="Terminal A", evidence="Loaded on board"), **kw),
-            status,
         )
 
     def test_each_unit_reconciles_real_origin_evidence_and_protects_order_of_events(self):

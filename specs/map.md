@@ -152,3 +152,4 @@ meta.md       规约的规约
 | [station.md](packages/station.md) | 空运外包地勤交接 |
 | [airprogress.md](packages/airprogress.md) | 航空档案与整票进度 |
 | [oceanadvice.md](packages/oceanadvice.md) | 海运代理预报与接载 |
+| [seaprogress.md](packages/seaprogress.md) | 海运整票进度与实船动态 |

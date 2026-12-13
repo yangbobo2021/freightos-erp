@@ -1,12 +1,14 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { expect } from "@playwright/test"
-import { test, open, field, dialog, lookup, button, save, fit, unique, link } from "./support"
+import { test, open, field, dialog, lookup, button, save, fit, unique, link, colleague } from "./support"
 import { day } from "../src/labels"
 
 test("receive an agent sea manifest, reconcile an existing job and verify origin loading", async ({
   page: p,
   add,
+  browser,
 }) => {
+  test.setTimeout(130000)
   const key = unique()
   const customer = await add("customers", { name: "Pine " + key })
   const agent = await add("customers", { name: "Elm " + key })
@@ -72,9 +74,18 @@ test("receive an agent sea manifest, reconcile an existing job and verify origin
   await link(p, box).click()
   await expect(p.locator(".work-board")).toContainText("预报待核")
   await expect(button(p, "登记核实总重")).toHaveCount(0)
+  const boxURL = p.url()
+  const confirmProgress = async (name: string, data: Record<string, string> = {}) => {
+    await open(p, name, data)
+    await button(dialog(p), "查看方案").click()
+    await expect(p.locator(".work-choice")).toContainText(job.number)
+    await button(dialog(p), "核对方案").click()
+    await field(dialog(p), "evidence").fill("Manifest cross-check")
+    await save(p)
+  }
+  await p.goto(booking)
+  await confirmProgress("核对整票进度")
   await p.goto("/shipments/" + job.id)
-  await open(p, "确认预报", { occurred_on: day(-19), evidence: "Origin confirmed" })
-  await save(p)
   await expect(p.locator("h1 .badge")).toContainText("已预报")
   await p.goto(booking)
   await open(p, "核实上游装船", {
@@ -86,5 +97,87 @@ test("receive an agent sea manifest, reconcile an existing job and verify origin
   await save(p)
   await expect(p.locator(".work-board")).toContainText("已装船")
   await expect(button(p, "撤销未作业预报")).toHaveCount(0)
+  await open(p, "比对单证与实装")
+  await field(dialog(p), "scope").selectOption("master")
+  await button(dialog(p), "查看方案").click()
+  await button(dialog(p), "核对方案").click()
+  await field(dialog(p), "kind").selectOption("waybill")
+  await field(dialog(p), "freight").selectOption("prepaid")
+  await field(dialog(p), "notify").fill("Oak")
+  await field(dialog(p), "evidence").fill("Crosschecked")
+  await save(p)
+  await expect(p.locator("h1 .badge")).toHaveText("待确认资料")
+  const waybill = p.url()
+  await open(p, "核对报送或预报", { at: day(-3) + "T09:00", reference: "ADV-1", evidence: "Received" })
+  await field(dialog(p), "flow").selectOption("receive")
+  await save(p)
+  await expect(p.locator("h1 .badge")).toHaveText("待核稿")
+  const reviewer = await colleague(browser, add, "manager")
+  try {
+    await reviewer.goto(waybill)
+    await open(reviewer, "复核运输单据", {
+      at: day(-3) + "T09:10",
+      reference: "Receipt-1",
+      evidence: "Approved",
+    })
+    await field(dialog(reviewer), "decision").selectOption("approve")
+    await save(reviewer)
+    await expect(reviewer.locator("h1 .badge")).toHaveText("待签发凭据")
+  } finally {
+    await reviewer.close()
+  }
+  await p.reload()
+  await open(p, "登记签发回执", {
+    at: day(-3) + "T09:30",
+    issued_at: day(-17) + "T16:00",
+    signed_by: "Cedar agent",
+    reference: "W-1",
+    evidence: "Carrier signature",
+  })
+  await field(dialog(p), "clause").selectOption("board")
+  await save(p)
+  await p.goto(booking)
+  await confirmProgress("核对实际开航", { at: day(-17) + "T13:00", evidence: "Origin actual" })
+  await confirmProgress("核对实际到港", { at: day(-2) + "T06:00", evidence: "Destination actual" })
+  await expect(p.locator(".work-block").filter({ hasText: "实船动态" })).toContainText(
+    "Destination actual",
+  )
+  await expect(p.locator(".work-board")).toContainText("已装船")
+  await p.goto(boxURL)
+  await open(p, "登记卸船", { at: day(-2) + "T07:00", station: "Quay", evidence: "Discharged" })
+  await save(p)
+  await p.goto("/shipments/" + job.id)
+  await open(p, "登记放行", { occurred_on: day(-2), evidence: "Broker release" })
+  await save(p)
+  await p.goto(waybill)
+  await open(p, "核对放货指令", {
+    at: day(-2) + "T11:00",
+    reference: "Release",
+    evidence: "Original verified",
+    authority: "Authority of Oak",
+    order: "DO-" + key,
+    valid_until: day(2) + "T12:00",
+  })
+  await save(p)
+  await p.goto(boxURL)
+  await open(p, "登记提离", {
+    at: day(-1) + "T08:00",
+    station: "Terminal gate",
+    evidence: "Gate receipt",
+  })
+  await save(p)
+  await open(p, "拆箱点收", {
+    at: day(-1) + "T12:00",
+    "items-0-discharge": "Tally",
+    evidence: "No damage",
+  })
+  await save(p)
+  await open(p, "确认还箱", { at: day(-1) + "T16:00", station: "Depot", evidence: "EIR-2" })
+  await save(p)
+  await expect(p.locator("h1 .badge")).toHaveText("已归还")
+  await p.goto("/shipments/" + job.id)
+  await open(p, "登记签收", { occurred_on: day(-1), evidence: "Oak signed" })
+  await save(p)
+  await expect(p.locator("h1 .badge")).toHaveText("已签收")
   await fit(p)
 })

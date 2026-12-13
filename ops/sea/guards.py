@@ -94,6 +94,13 @@ def verify_physical(job, r, target, day):
     guard_job(r, target, day)
     units = list(validate_total(job))
     ensure(units, "请先记录实际装载单元。")
+    call = (
+        r.voyage_events.filter(stage=target).first()
+        if target in (Stage.DEPARTED, Stage.ARRIVED)
+        else None
+    )
+    if call:
+        ensure(day == timezone.localdate(call.at), "单票日期与实船动态不一致。")
     if target == Stage.DEPARTED and r.state == "confirmed":
         for p in current(r):
             validate_total(p.shipment)
@@ -105,7 +112,9 @@ def verify_physical(job, r, target, day):
         status = {
             Stage.LOADED: ("sealed", "gated", "aboard"),
             Stage.DEPARTED: ("aboard",),
-            Stage.ARRIVED: ("landed", "out", "stripped", "returned"),
+            Stage.ARRIVED: ("aboard", "landed", "out", "stripped", "returned")
+            if call
+            else ("landed", "out", "stripped", "returned"),
             Stage.DELIVERED: ("out", "stripped", "returned")
             if r.service == "fcl"
             else ("stripped", "returned"),
@@ -120,11 +129,17 @@ def verify_physical(job, r, target, day):
         stage = {
             Stage.LOADED: "origin" if u.advised_equipment else "sealed",
             Stage.DEPARTED: "aboard",
-            Stage.ARRIVED: "landed",
+            Stage.ARRIVED: "aboard" if call else "landed",
             Stage.DELIVERED: "out" if r.service == "fcl" else "stripped",
             Stage.CLOSED: "stripped" if r.service == "loose" else "returned",
         }[target]
         occurred = last(u, stage)
+        if call:
+            off = last(u, "landed")
+            ensure(
+                occurred and occurred.at <= call.at and (not off or off.at >= call.at),
+                "实船动态与装卸时间冲突。",
+            )
         ensure(
             occurred and (not day or timezone.localdate(occurred.at) <= day), "单票日期早于箱动态。"
         )
