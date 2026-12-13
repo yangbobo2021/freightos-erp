@@ -29,7 +29,11 @@
 
 ### roadintake-7
 
-当同一客户使用相同表头重新上传时，系统应仅建议仍有效、无冲突的历史手工映射，展示依据批次。当整批尚未排车时，应允许整批撤销并保留记录。
+当同一客户使用相同表头重新上传时，系统应仅建议仍有效、无冲突的历史手工映射，展示依据批次。
+
+### roadintake-8
+
+当整批尚未排车时，系统应允许整批撤销并保留记录。
 
 ## 验证
 
@@ -37,6 +41,6 @@
 
 系统测试应验证多来源提取与溯源 [[roadintake-1](#roadintake-1)]、冲突和变化处理 [[roadintake-2](#roadintake-2)]、历史修正及客户隔离 [[roadintake-3](#roadintake-3)]。
 
-### roadintake-8
+### roadintake-9
 
-集成测试应核对列识别及逐行错误 [[roadintake-5](#roadintake-5)]、重复导入和过期预览 [[roadintake-6](#roadintake-6)]、历史映射与整批撤销 [[roadintake-7](#roadintake-7)]。
+集成测试应核对列识别及逐行错误 [[roadintake-5](#roadintake-5)]、重复导入和过期预览 [[roadintake-6](#roadintake-6)]、历史映射 [[roadintake-7](#roadintake-7)] 与整批撤销 [[roadintake-8](#roadintake-8)]。

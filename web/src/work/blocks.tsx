@@ -3,6 +3,7 @@ import { Link } from "react-router-dom"
 import { AlertCircle, ArrowUpRight, Info } from "lucide-react"
 import { useLang } from "../api"
 import { timestamp } from "../labels"
+import { StopMap } from "./stops"
 import type { Cell, Data, Fact, Note, Phrase } from "./types"
 
 export function ValueView({ cell }: { cell: Cell }) {
@@ -113,6 +114,7 @@ export function Grid({ columns, rows, title }: { columns: Phrase[]; rows: Cell[]
 
 export function Block({ section: s, embedded = false }: { section: Data; embedded?: boolean }) {
   const { t } = useLang()
+  if (s.path?.length) return <StopMap title={t(...s.title)} rows={s.path} embedded={embedded} />
   if (!s.rows?.length && !s.facts?.length && !s.empty?.[0]) return null
   return (
     <section className={"work-block " + (embedded ? "embedded" : "card")}>

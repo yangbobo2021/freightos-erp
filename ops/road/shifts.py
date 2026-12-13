@@ -181,6 +181,9 @@ def decide(board, r, d):
         state = "ready" if len(already) + 1 == len(team(r)) else "pending"
         revise(r, state=state, last_at=max(at, r.last_at) if r.last_at else at)
     else:
+        from .plans import unassign
+
+        unassign(board, r, d["evidence"])
         revise(r, state="declined", reason=d["evidence"], last_at=at, flagged=False)
     task(board, r)
 
@@ -267,7 +270,11 @@ def update(board, r, d):
 
 
 def finish(board, r, d):
+    from .routing import END_STATES
+
     check_activity(board, r)
+    ensure(not r.runs.exclude(state__in=END_STATES).exists(), "请先完成或撤回未结运次。")
+    ensure(not r.runs.filter(ended__gt=d["at"]).exists(), "收车早于运次结束。")
     at, km = d["at"], d["km"]
     chronological(at, r.last_at)
     ensure(at > r.began, "结束时间须晚于出车时间。")
@@ -329,6 +336,9 @@ def review(board, r, d):
 
 
 def cancel(board, r, d):
+    from .plans import unassign
+
+    unassign(board, r, d["evidence"])
     log(board, r, "void", timezone.now(), d["evidence"])
     revise(r, state="void", flagged=False, reason=d["evidence"])
     task(board, r)

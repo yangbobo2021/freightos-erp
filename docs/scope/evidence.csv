@@ -458,6 +458,13 @@ L001,ops/tests/test_fleet.py::FleetTests.test_owned_and_contract_carriers_valida
 L001,ops/tests/test_fleet.py::FleetTests.test_two_defects_remain_blocked_until_each_has_independent_release
 L002,ops/tests/test_cartage.py::CartageTests.test_calendar_uses_elapsed_minutes_for_clock_changes_and_closures
 L002,ops/tests/test_cartage.py::CartageTests.test_cross_zone_booking_and_retime_keep_the_original_window
+L002,ops/tests/test_routing.py::RoutingTests.test_bounded_search_handles_twenty_four_jobs_and_replays
+L002,ops/tests/test_routing.py::RoutingTests.test_bounds_clearances_mileage_duty_and_direction_checks
+L002,ops/tests/test_routing.py::RoutingTests.test_pooling_cost_payload_stop_order_and_withdrawal
+L002,web/tests/routing.spec.ts::compare duty routes inspect live stop data reserve and release a run
+L003,ops/tests/test_routing.py::RoutingTests.test_bounds_clearances_mileage_duty_and_direction_checks
+L003,ops/tests/test_routing.py::RoutingTests.test_conflicts_exclusivity_priority_and_capacity_keep_open_work
+L003,ops/tests/test_routing.py::RoutingTests.test_pooling_cost_payload_stop_order_and_withdrawal
 L007,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 N001,ops/tests/test_documents.py::DocumentTests.test_email_to_quote_to_job
 N001,ops/tests/test_road_intake.py::IntakeTests.test_email_workbook_disagreement_and_stale_preview_block_posting
@@ -485,6 +492,7 @@ N008,ops/tests/test_decisions.py::DecisionsTests.test_stale_proposal_replan_and_
 N008,ops/tests/test_recall.py::RecallTests.test_recheck_evidence_before_accepting_a_suggestion
 N008,ops/tests/test_road_batch.py::BatchTests.test_xlsx_preserves_times_rejects_formulas_and_checks_current_site
 N008,ops/tests/test_road_intake.py::IntakeTests.test_email_workbook_disagreement_and_stale_preview_block_posting
+N008,ops/tests/test_routing.py::RoutingTests.test_breaks_waiting_and_stale_versions
 N009,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 N009,ops/tests/test_decisions.py::DecisionsTests.test_stale_proposal_replan_and_human_override
 N009,ops/tests/test_schedule.py::ScheduleTests.test_preview_effect_confirm_replay_and_replacement
@@ -525,6 +533,7 @@ T004,web/tests/fleet.spec.ts::check road carrier scope and hold equipment until 
 T005,ops/tests/test_shifts.py::DutyTests.test_reverse_insertion_relief_rest_and_rolling_window
 T005,ops/tests/test_shifts.py::DutyTests.test_tractor_trailer_lock_and_towed_odometer
 T005,ops/tests/test_shifts.py::DutyTests.test_two_drivers_must_confirm_separately_and_not_submit_for_each_other
+T006,ops/tests/test_routing.py::RoutingTests.test_breaks_waiting_and_stale_versions
 T006,ops/tests/test_shifts.py::DutyTests.test_outside_work_changes_upcoming_shift_and_prevents_release
 T006,ops/tests/test_shifts.py::DutyTests.test_overrun_recorded_then_future_duties_need_independent_review
 T006,ops/tests/test_shifts.py::DutyTests.test_reverse_insertion_relief_rest_and_rolling_window
@@ -546,9 +555,22 @@ T010,ops/tests/test_road_intake.py::IntakeTests.test_email_workbook_disagreement
 T010,ops/tests/test_road_intake.py::IntakeTests.test_reviewed_alias_customer_direction_and_withdrawal
 T010,web/tests/road_intake.spec.ts::convert a bilingual road message with evidence and correct a proposed quantity
 T010,web/tests/road_intake.spec.ts::map a customer sheet and confirm both pickup orders together
+T011,ops/tests/test_routing.py::RoutingTests.test_bounded_search_handles_twenty_four_jobs_and_replays
+T011,ops/tests/test_routing.py::RoutingTests.test_bounds_clearances_mileage_duty_and_direction_checks
+T011,ops/tests/test_routing.py::RoutingTests.test_breaks_waiting_and_stale_versions
+T011,ops/tests/test_routing.py::RoutingTests.test_conflicts_exclusivity_priority_and_capacity_keep_open_work
+T011,ops/tests/test_routing.py::RoutingTests.test_directed_matrix_review_and_import_checks
+T011,ops/tests/test_routing.py::RoutingTests.test_intersect_temperature_limits_and_sparse_transfer_network
+T011,ops/tests/test_routing.py::RoutingTests.test_pooling_cost_payload_stop_order_and_withdrawal
+T011,ops/tests/test_routing.py::RoutingTests.test_sparse_matrix_accepts_only_connected_tour_and_checks_samples
+T011,web/tests/routing.spec.ts::compare duty routes inspect live stop data reserve and release a run
+T012,ops/tests/test_routing.py::RoutingTests.test_multiple_teams_objectives_and_pinned_crew
+T013,web/tests/routing.spec.ts::compare duty routes inspect live stop data reserve and release a run
 T014,ops/tests/test_shifts.py::DutyTests.test_two_drivers_must_confirm_separately_and_not_submit_for_each_other
 T014,"web/tests/shifts.spec.ts::accept the assigned duty on mobile, inspect a vehicle and record driving time"
+T019,ops/tests/test_routing.py::RoutingTests.test_directed_matrix_review_and_import_checks
 T024,ops/tests/test_fleet.py::FleetTests.test_meter_history_fuel_and_planned_maintenance_block_only_relevant_intervals
+T024,ops/tests/test_routing.py::RoutingTests.test_pooling_cost_payload_stop_order_and_withdrawal
 T024,ops/tests/test_shifts.py::DutyTests.test_equipment_overrun_and_unknown_driving_are_not_silently_cleared
 T024,"web/tests/shifts.spec.ts::accept the assigned duty on mobile, inspect a vehicle and record driving time"
 V001,ops/tests/test_liner.py::LinerTests.test_rotation_copy_uses_local_day_and_assigns_a_new_identity

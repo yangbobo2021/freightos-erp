@@ -146,6 +146,9 @@ def impacted(board, p):
     from .cartage import recheck
 
     recheck(board, p)
+    from .plans import impacted as route_change
+
+    route_change(board, p)
 
 
 @register

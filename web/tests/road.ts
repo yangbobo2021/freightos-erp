@@ -145,3 +145,31 @@ export async function points(add: Add, id = unique()) {
     })
   return { id, customer, site, first, last, order }
 }
+export async function routing(add: Add, review: Add) {
+  const garage = await roster(add, review)
+  const { id } = garage
+  const duty = await garage.assign()
+  const pts = await points(add, id)
+  const matrix = await add("work/road-matrices/0/new", {
+    reference: "MX" + id,
+    provider: "Driver route assessment",
+    currency: "GBP",
+    start: inMinutes(-500),
+    end: inMinutes(700),
+    classes: [{ kind: "rigid" }],
+    categories: territories.categories,
+    ...fileEvidence,
+    arcs: ["A", "B"].map((code) => ({
+      origin: code + id,
+      destination: (code === "A" ? "B" : "A") + id,
+      km: 10,
+      drive: 12,
+      gross: 25000,
+      clearance: "4.8",
+      toll: "2.50",
+    })),
+  })
+  await review(matrix.link.slice(1) + "/review", { decision: "accept", ...fileEvidence }, matrix.version)
+  const item = await pts.order("BK" + id)
+  return { ...garage, ...pts, duty, matrix, item }
+}

@@ -28,7 +28,29 @@ type Scalar = Simple | Phrase
 export type Formatted = { value: Scalar; to: string; hint: string; tone: string; kind: string }
 export type Cell = Scalar | Formatted
 export type Fact = [Phrase, Cell]
-export type Data = { title: Phrase; facts?: Fact[]; columns?: Phrase[]; rows?: Cell[][]; empty?: Phrase }
+export type Visit = {
+  code: string
+  name: string
+  lat: number
+  lon: number
+  action: Phrase
+  time: string
+  reference: string
+  distance: string
+  load: string
+  minutes: number
+  empty: boolean
+  state: string
+  arrived?: string
+}
+export type Data = {
+  title: Phrase
+  path?: Visit[]
+  facts?: Fact[]
+  columns?: Phrase[]
+  rows?: Cell[][]
+  empty?: Phrase
+}
 export type Note = { text: Phrase; tone: string; to: string }
 export type PageContent = {
   sections: Data[]

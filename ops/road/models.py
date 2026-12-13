@@ -441,3 +441,121 @@ class RoadBatch(Numbered):
                 name="active_import_ref",
             ),
         ]
+
+
+class RoadMatrix(Reviewed):
+    reference = m.CharField(max_length=120)
+    provider = m.CharField(max_length=180)
+    start = m.DateTimeField()
+    end = m.DateTimeField()
+    classes = m.JSONField()
+    categories = m.JSONField()
+    currency = m.CharField(max_length=3)
+    count = m.PositiveIntegerField()
+    digest = m.CharField(max_length=64)
+    source = m.CharField(max_length=64, blank=True)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(fields=["workspace", "reference"], name="road_matrix_ref"),
+        ]
+
+
+class RoadLink(Record):
+    matrix = m.ForeignKey(RoadMatrix, on_delete=P, related_name="arcs")
+    origin = m.ForeignKey(RoadPlace, on_delete=P, related_name="+")
+    destination = m.ForeignKey(RoadPlace, on_delete=P, related_name="+")
+    km = units()
+    drive = m.PositiveIntegerField()
+    gross = units()
+    clearance = units()
+    toll = units()
+    countries = m.JSONField()
+    row = m.PositiveIntegerField()
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(fields=["matrix", "origin", "destination"], name="road_link_route")
+        ]
+
+
+class RoadPlan(Numbered):
+    matrix = m.ForeignKey(RoadMatrix, on_delete=P, related_name="plans")
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    focus = m.CharField(max_length=20)
+    state = m.CharField(max_length=16, default="reserved")
+    query = m.JSONField()
+    summary = m.JSONField()
+    snapshot = m.CharField(max_length=64)
+    evidence = m.CharField(max_length=300)
+    reason = m.CharField(max_length=300, blank=True)
+
+
+class RoadRun(Numbered):
+    plan = m.ForeignKey(RoadPlan, on_delete=P, related_name="runs")
+    shift = m.ForeignKey(RoadShift, on_delete=P, related_name="runs")
+    origin = m.ForeignKey(RoadPlace, on_delete=P, related_name="+")
+    destination = m.ForeignKey(RoadPlace, on_delete=P, related_name="+")
+    start = m.DateTimeField()
+    end = m.DateTimeField()
+    km = units()
+    empty = units()
+    drive = m.PositiveIntegerField()
+    pause = m.PositiveIntegerField()
+    waiting = m.PositiveIntegerField()
+    slack = m.PositiveIntegerField()
+    peak = units()
+    cost = m.DecimalField(max_digits=20, decimal_places=3)
+    currency = m.CharField(max_length=3)
+    state = m.CharField(max_length=16, default="planned")
+    snapshot = m.JSONField()
+    reason = m.CharField(max_length=300, blank=True)
+    began = m.DateTimeField(null=True)
+    ended = m.DateTimeField(null=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["shift"],
+                condition=~m.Q(state__in=["void", "declined", "complete", "closed"]),
+                name="road_run_active",
+            ),
+        ]
+        indexes = [m.Index(fields=["workspace", "state", "start"])]
+
+
+class RoadStop(Record):
+    run = m.ForeignKey(RoadRun, on_delete=P, related_name="stops")
+    sequence = m.PositiveIntegerField()
+    place = m.ForeignKey(RoadPlace, on_delete=P, related_name="visits")
+    kind = m.CharField(max_length=16)
+    order = m.ForeignKey(RoadOrder, on_delete=P, null=True, related_name="stops")
+    road = m.ForeignKey(RoadLink, on_delete=P, null=True, related_name="visits")
+    km = units()
+    drive = m.PositiveIntegerField()
+    pause = m.PositiveIntegerField()
+    arrival = m.DateTimeField()
+    work = m.DateTimeField()
+    end = m.DateTimeField()
+    weight = units()
+    volume = units()
+    pallets = m.PositiveIntegerField()
+    state = m.CharField(max_length=16, default="planned")
+    arrived = m.DateTimeField(null=True)
+    started = m.DateTimeField(null=True)
+    departed = m.DateTimeField(null=True)
+    details = m.JSONField(default=dict)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(fields=["run", "sequence"], name="road_stop_ordering"),
+            m.UniqueConstraint(
+                fields=["order", "kind"],
+                condition=m.Q(order__isnull=False, kind__in=["pickup", "drop"])
+                & ~m.Q(state__in=["void", "diverted"]),
+                name="road_stop_assignment",
+            ),
+        ]
+        indexes = [m.Index(fields=["place", "kind", "departed"])]
