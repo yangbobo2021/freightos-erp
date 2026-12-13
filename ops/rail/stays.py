@@ -408,6 +408,7 @@ def review(board, r, d):
 
 
 def withdraw(board, r, d):
+    ensure(not r.debits.filter(active=True).exists(), "在站记录已参与结算，请先核对账单。")
     ensure(not r.waivers.filter(state__in=("draft", "active")).exists(), "请先处理停计记录。")
     for share in r.shares.select_related("order__shipment"):
         ensure_open(share.order.shipment)

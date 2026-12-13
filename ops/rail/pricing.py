@@ -158,6 +158,7 @@ def review(board, t, d):
 
 
 def retire(board, t, d):
+    ensure(not t.bills.filter(state__in=("draft", "approved")).exists(), "请先处理在办结算。")
     ensure(not t.waivers.filter(state="draft").exists(), "请先处理待核停计。")
     revise(t, state="retired", reason=d["evidence"])
 
@@ -230,6 +231,7 @@ def freeze(t):
 
 def waiver_valid(w):
     r, t = w.stay, w.tariff
+    ensure(not r.debits.filter(active=True, bill__tariff=t).exists(), "已用于结算，请先核对账单。")
     applies(t, r)
     ensure(
         getattr(r, t.trigger) <= w.start < w.end <= (r.ended or timezone.now()),
@@ -264,6 +266,9 @@ def verify(board, w, d):
 
 
 def withdraw(board, w, d):
+    ensure(
+        not w.stay.debits.filter(active=True, bill__tariff=w.tariff).exists(), "请先核对相关结算。"
+    )
     revise(w, state="retired", reason=d["evidence"])
     revise(w.stay)
     resolve_action(board.req, route(WAIVERS, w.pk), "rail-pause", w.state)

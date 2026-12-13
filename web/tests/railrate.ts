@@ -8,7 +8,7 @@ export async function stationReceipt(p: Page, add: Add, lead: Page) {
   const unit = "PX" + setup.id
   await setup.wagon("PX")
   await p.goto("/work/rail-stays")
-  const origin = afterHours(-56).slice(0, 16)
+  const origin = afterHours(-80).slice(0, 16)
   await open(p, "登记在站占用", {
     reference: "ARR" + setup.id,
     location: "Storage",
@@ -26,7 +26,7 @@ export async function stationReceipt(p: Page, add: Add, lead: Page) {
   const released = await add(
     url.slice(1) + "/release",
     {
-      ...handoff(-20, "EXIT" + setup.id),
+      ...handoff(-44, "EXIT" + setup.id),
       at: new Date(Date.parse(origin + "Z") + 36 * 3600000).toISOString(),
     },
     stay.version,

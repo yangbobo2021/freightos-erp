@@ -118,7 +118,20 @@ def guard_step(job, target, day):
 
         require_receipts(rows, day)
     if target == Stage.CLOSED:
-        from .models import RailStay
+        from .models import RailDebit, RailStay, RailWaiver
+
+        ensure(
+            not RailDebit.objects.filter(
+                stay__shares__order__in=rows,
+                active=True,
+                bill__state__in=("draft", "approved", "disputed"),
+            ).exists(),
+            "尚有铁路站点费用或异议待处理。",
+        )
+        ensure(
+            not RailWaiver.objects.filter(stay__shares__order__in=rows, state="draft").exists(),
+            "请先核实铁路停计申请。",
+        )
 
         ensure(
             not RailStay.objects.filter(

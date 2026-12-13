@@ -771,3 +771,101 @@ class RailWaiver(Reviewed):
                 name="rail_waiver_once",
             ),
         ]
+
+
+class RailBill(Reviewed):
+    tariff = m.ForeignKey(RailTariff, on_delete=P, related_name="bills")
+    party = m.ForeignKey(Customer, on_delete=P, related_name="rail_statements")
+    direction = m.CharField(max_length=2)
+    start = m.DateField()
+    end = m.DateField()
+    profile = m.CharField(max_length=20)
+    currency = m.CharField(max_length=3)
+    amount = m.DecimalField(max_digits=17, decimal_places=3)
+    stated = m.DecimalField(max_digits=17, decimal_places=3, null=True)
+    authority = m.CharField(max_length=200)
+    explanation = m.CharField(max_length=300, blank=True)
+    snapshot = m.CharField(max_length=64)
+    facts = m.JSONField()
+    invoice = m.CharField(max_length=100, blank=True)
+    issued = m.DateTimeField(null=True)
+    issued_by = m.ForeignKey(Membership, on_delete=P, related_name="+", null=True)
+    posting = m.CharField(max_length=300, blank=True)
+    due = m.DateField(null=True)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.CheckConstraint(condition=m.Q(start__lte=m.F("end")), name="rail_period_order"),
+            m.CheckConstraint(condition=m.Q(amount__gte=0), name="rail_valid_total"),
+            m.UniqueConstraint(
+                fields=["party", "direction", "invoice"],
+                condition=m.Q(state__in=["issued", "disputed"]),
+                name="rail_invoice_once",
+            ),
+        ]
+        indexes = [m.Index(fields=["workspace", "state", "party", "direction"])]
+
+
+class RailDebit(Record):
+    bill = m.ForeignKey(RailBill, on_delete=P, related_name="items")
+    stay = m.ForeignKey(RailStay, on_delete=P, related_name="debits")
+    direction = m.CharField(max_length=2)
+    service = m.CharField(max_length=20)
+    amount = m.DecimalField(max_digits=17, decimal_places=3)
+    active = m.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(
+                fields=["stay", "direction", "service"],
+                condition=m.Q(active=True),
+                name="rail_dwell_billed_once",
+            )
+        ]
+
+
+class RailVoucher(Record):
+    bill = m.ForeignKey(RailBill, on_delete=P, related_name="vouchers")
+    direction = m.CharField(max_length=2)
+    issuer = m.CharField(max_length=100)
+    reference = m.CharField(max_length=100)
+    line = m.CharField(max_length=24)
+    active = m.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(
+                fields=["workspace", "direction", "issuer", "reference", "line"],
+                condition=m.Q(active=True),
+                name="rail_voucher_line_once",
+            )
+        ]
+
+
+class RailPosting(Record):
+    bill = m.ForeignKey(RailBill, on_delete=P, related_name="postings")
+    order = m.ForeignKey(RailOrder, on_delete=P, related_name="postings", null=True)
+    charge = m.OneToOneField("ops.Charge", on_delete=P, related_name="rail_posting")
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(fields=["bill", "order"], name="rail_order_posting_once"),
+            m.UniqueConstraint(
+                fields=["bill"], condition=m.Q(order__isnull=True), name="rail_posting_empty_once"
+            ),
+        ]
+
+
+class RailDispute(Reviewed):
+    bill = m.ForeignKey(RailBill, on_delete=P, related_name="disputes")
+    reference = m.CharField(max_length=100)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(fields=["bill", "reference"], name="rail_dispute_once"),
+            m.UniqueConstraint(
+                fields=["bill"], condition=m.Q(state="open"), name="rail_one_open_dispute"
+            ),
+        ]
