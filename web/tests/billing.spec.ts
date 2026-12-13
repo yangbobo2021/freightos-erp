@@ -14,6 +14,7 @@ import {
   colleague,
   printedPage,
   peerAccess,
+  currentRecord,
   type Add,
 } from "./support"
 import { day } from "../src/labels"
@@ -253,4 +254,90 @@ test("Explain competing bill drafts in English without losing the selected euro 
   await expect(field(p, "gross-0")).toHaveValue(/153\.20/)
   await expect(p.locator(".bill-recap")).toContainText("EUR 153.20")
   await fit(p)
+})
+
+test("Reconcile the selection across bill searches when a colleague collects on a hidden bill", async ({
+  page: p,
+  add,
+  browser,
+}) => {
+  const who = "Beacon Imports " + unique()
+  const charges = await sample(add, who)
+  const peer = await colleague(browser, add, "finance")
+  try {
+    const post = await peerAccess(peer)
+    const bills = []
+    for (const [i, row] of charges.entries()) {
+      const bill = await add("bills", {
+        issue_on: day(),
+        due_on: day(5 + i),
+        lines: [{ charge: row.id, version: row.version, amount: i ? "329.81" : "153.20" }],
+        submit: true,
+      })
+      await post("bills/" + bill.id + "/approve", {}, bill.version)
+      bills.push(bill)
+    }
+    await p.setViewportSize({ width: 360, height: 796 })
+    await p.goto("/bills?party=" + encodeURIComponent(who))
+    const input = p.getByLabel("查找账单")
+    const cart = p.getByRole("region", { name: "已选账单" })
+    const rows = p.locator(".bill-list")
+    for (const b of bills) {
+      await input.fill(b.number)
+      await expect(rows.locator("tbody tr")).toHaveCount(1)
+      await p.getByLabel("核销 " + b.number).check()
+    }
+    await expect(cart).toContainText("EUR 483.01")
+    await expect(rows).not.toContainText(bills[0].number)
+    await cart.getByRole("button", { name: /已选 2 张/ }).click()
+    await expect(cart.getByRole("listitem")).toHaveCount(2)
+    await expect(cart).toContainText(bills[0].number)
+    const firstFee = "charges/" + charges[0].id
+    async function collect(amount: string) {
+      const c = await currentRecord(peer, "/" + firstFee)
+      await post(firstFee + "/pay", { amount, reference: "Bank-" + unique(), paid_on: day() }, c.version)
+    }
+    await collect("25.00")
+    await button(cart, "复查余额").click()
+    await expect(cart.getByRole("alert")).toContainText("账单已变化")
+    await expect(button(cart, "按账单核销 · 2")).toBeDisabled()
+    await expect(cart).toContainText("EUR 128.20")
+    await button(cart, "采用最新余额").click()
+    await expect(cart).toContainText("EUR 458.01")
+    await open(p, "按账单核销 · 2", { amount: "158.20", reference: "Batch-" + unique() })
+    await button(dialog(p), "核对分配").click()
+    await expect(dialog(p).locator(".aggregate")).toContainText("299.81")
+    const checkWidths = async () => {
+      await fit(p)
+      expect(
+        await p
+          .locator(
+            ".bill-list, .bill-allocations, .bill-selection, .bill-cart, .bill-list td, .bill-allocations td",
+          )
+          .evaluateAll((nodes) => nodes.every((n) => n.scrollWidth <= n.clientWidth + 1)),
+      ).toBe(true)
+    }
+    for (const width of [640, 375, 320]) {
+      await p.setViewportSize({ width, height: 785 })
+      await checkWidths()
+    }
+    await collect("128.20")
+    await button(dialog(p), "确认核销").click()
+    await expect(dialog(p).getByRole("alert")).toContainText("账单已变化")
+    await button(dialog(p), "取消").click()
+    await expect(cart.getByRole("alert")).toContainText("账单已变化")
+    await expect(button(cart, "采用最新余额")).toHaveCount(0)
+    await button(cart, "移除 " + bills[0].number).click()
+    await expect(cart).toContainText("EUR 329.81")
+    await expect(button(cart, "按账单核销 · 1")).toBeEnabled()
+    await button(cart, "清空选择").click()
+    await expect(cart).toHaveCount(0)
+    await p.setViewportSize({ width: 1180, height: 784 })
+    await p.locator(".lang").click()
+    await p.setViewportSize({ width: 320, height: 784 })
+    await expect(rows).toContainText("EUR 329.81")
+    await checkWidths()
+  } finally {
+    await peer.close()
+  }
 })

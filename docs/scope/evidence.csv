@@ -864,6 +864,7 @@ G007,ops/tests/test_decision_cycle.py::ForwardingLoop.test_two_air_exports_recon
 G007,ops/tests/test_ocean_corridor.py::OceanCorridor.test_two_lcl_shipments_cross_offices_without_duplicate_equipment_or_imported_clearance
 G007,ops/tests/test_questions.py::AccountQuestions.test_bill_and_invoice_shares_keep_separate_directions_currencies_and_reversal_proof
 G007,ops/tests/test_remitnotice.py::PaymentNotices.test_payer_evidence_across_two_bills_post_once_and_report_reversals
+G007,ops/tests/test_settlement.py::Settlement.test_selection_rechecks_even_hidden_bills_by_workspace_and_returns_only_current_totals
 G007,ops/tests/test_transit_corridor.py::HubsAndCarriers.test_shared_road_air_transfer_dispatch_receipt_carrier_cost_and_closure
 G007,web/tests/billing.spec.ts::group shipments and review a bilingual bill before posting
 G007,"web/tests/carriage.spec.ts::Compare provider offers before dispatch, get independent pricing approval and reuse an estimate"
@@ -885,6 +886,7 @@ G008,ops/tests/test_settlement.py::Settlement.test_delivery_dispute_blocks_indiv
 G008,ops/tests/test_settlement.py::Settlement.test_reduce_preserves_original_and_cannot_consume_applied_cash
 G008,ops/tests/test_settlement.py::Settlement.test_reverse_and_rebill_preserves_immutable_original_charge
 G008,web/tests/agenda.spec.ts::route a review to a second finance user and remove it when posted
+G008,web/tests/billing.spec.ts::Reconcile the selection across bill searches when a colleague collects on a hidden bill
 G008,"web/tests/billing.spec.ts::resolve a dispute, credit one line and reverse a payment across bills"
 G008,"web/tests/clientbills.spec.ts::recipient confirms a bill, disputes an item and reads only the public resolution"
 G008,web/tests/clienthome.spec.ts::one client desk follows live shipments and drops signed invoices from the queue across languages
@@ -919,7 +921,10 @@ G010,ops/tests/test_remitnotice.py::PaymentNotices.test_only_exact_existing_rece
 G010,ops/tests/test_remitnotice.py::PaymentNotices.test_payer_evidence_across_two_bills_post_once_and_report_reversals
 G010,ops/tests/test_settlement.py::Settlement.test_one_bank_payment_two_bills_reverse_checks_all_jobs_then_restores
 G010,ops/tests/test_settlement.py::Settlement.test_preview_orders_by_due_date_and_checks_exact_amount_before_posting
+G010,ops/tests/test_settlement.py::Settlement.test_selection_counts_open_lines_across_bills_and_excludes_paid_lines_after_recheck
+G010,ops/tests/test_settlement.py::Settlement.test_selection_rechecks_even_hidden_bills_by_workspace_and_returns_only_current_totals
 G010,ops/tests/test_statements.py::PeriodTests.test_same_deposit_only_contributes_to_cash_at_receipt_and_refund
+G010,web/tests/billing.spec.ts::Reconcile the selection across bill searches when a colleague collects on a hidden bill
 G010,"web/tests/billing.spec.ts::resolve a dispute, credit one line and reverse a payment across bills"
 G010,web/tests/journal.spec.ts::Lock a reviewed freight register then reopen it without changing the original evidence
 G010,"web/tests/remitnotice.spec.ts::client submits proof across two invoices before verification, posting and reversal"

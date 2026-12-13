@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { useState } from "react"
 import { useStrip, moveOnStrip } from "../navigation"
-import { Cash, compatible } from "./cash"
+import { compatible } from "./cash"
+import { Selection, payable } from "./selection"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { ArrowRight, FilePlus2, FilterX, Search } from "lucide-react"
 import { queryString, useApp, useDebounced, useLang, useQuery } from "../api"
-import { day, finance, money } from "../labels"
+import { day, finance } from "../labels"
 import type { Page } from "../types"
 import { Empty, Heading, Load, Pager } from "../ui"
 import { LedgerNav } from "../ledgerNav"
@@ -20,7 +21,6 @@ function BillList() {
   const { t } = useLang(),
     { workspace } = useApp()
   const [selected, choose] = useState<Summary[]>([])
-  const [cash, apply] = useState<"request" | "cash">()
   const [params, update] = useSearchParams()
   const page = Number(params.get("page")) || 1
   const q = params.get("q") || ""
@@ -82,33 +82,7 @@ function BillList() {
         }
       />
       <LedgerNav />
-      {can && selected.length > 0 && (
-        <div className="bill-cart">
-          <div>
-            <b>{selected[0].party}</b> · {selected[0].direction} · {selected[0].currency}
-          </div>
-          <div className="actions">
-            <button type="button" className="btn" onClick={() => choose([])}>
-              {t("清空选择", "Clear")}
-            </button>
-            {selected[0].direction === "AP" && (
-              <button className="btn primary" onClick={() => apply("request")}>
-                {t("申请付款", "Request payment")} · {selected.length}
-              </button>
-            )}
-            {!(selected[0].direction === "AP" && workspace.payment_review) && (
-              <button
-                type="button"
-                className={selected[0].direction === "AP" ? "btn" : "btn primary"}
-                onClick={() => apply("cash")}
-              >
-                {t("按账单核销", "Apply by bill")} · {selected.length}
-              </button>
-            )}
-          </div>
-          {cash && <Cash bills={selected} request={cash === "request"} close={() => apply(undefined)} />}
-        </div>
-      )}
+      {can && selected.length > 0 && <Selection bills={selected} choose={choose} />}
       <section className="card">
         <div className="bill-tabs" ref={views.ref} onKeyDown={moveOnStrip}>
           {list.map(([key, text]) => (
@@ -188,7 +162,7 @@ function BillList() {
                   : t("尚未制作业务账单", "No freight bills yet")}
               </Empty>
             ) : (
-              <div className="table-wrap">
+              <div className="table-wrap bill-list">
                 <table>
                   <thead>
                     <tr>
@@ -212,13 +186,17 @@ function BillList() {
                     {show.results.map((b) => (
                       <tr key={b.id}>
                         <td>
-                          {can && b.state === "issued" && Number(b.balance) > 0 && (
+                          {can && payable(b) && (
                             <input
                               type="checkbox"
                               aria-label={t("核销", "Apply") + " " + b.number}
                               className="bill-pickbox"
                               checked={selected.some((x) => x.id === b.id)}
-                              disabled={!!selected.length && !compatible(selected[0], b)}
+                              disabled={
+                                !!selected.length &&
+                                (!compatible(selected[0], b) ||
+                                  (selected.length >= 100 && !selected.some((v) => v.id === b.id)))
+                              }
                               onChange={(e) =>
                                 choose(
                                   e.target.checked
@@ -244,13 +222,20 @@ function BillList() {
                         <td>
                           <Tag bill={b} />
                         </td>
-                        <td>{b.issue_on}</td>
-                        <td className={b.due_on < day() && Number(b.balance) ? "negative" : ""}>
+                        <td data-col={t("账单日", "Issue date")}>{b.issue_on}</td>
+                        <td
+                          data-col={t("到期日", "Due")}
+                          className={b.due_on < day() && Number(b.balance) ? "negative" : ""}
+                        >
                           {b.due_on}
                         </td>
-                        <td className="numeric strong">{amount(b.amount, b.currency)}</td>
-                        <td className="numeric">{b.approved_at ? money(b.balance, b.currency) : "—"}</td>
-                        <td>{b.preparer}</td>
+                        <td data-col={t("含税金额", "Gross")} className="numeric strong">
+                          {amount(b.amount, b.currency)}
+                        </td>
+                        <td data-col={t("未结", "Balance")} className="numeric">
+                          {b.approved_at ? amount(b.balance, b.currency) : "—"}
+                        </td>
+                        <td data-col={t("经办人", "Prepared by")}>{b.preparer}</td>
                       </tr>
                     ))}
                   </tbody>

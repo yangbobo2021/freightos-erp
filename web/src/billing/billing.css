@@ -581,3 +581,199 @@
   color: var(--teal);
   margin-right: 12px;
 }
+
+.bill-cart-owner {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+.bill-cart-owner button {
+  text-align: left;
+  white-space: normal;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.bill-cart-owner [aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.bill-cart > p {
+  flex: 0 0 100%;
+  margin: 0;
+}
+.bill-cart > [role="alert"] {
+  color: #923a21;
+}
+.bill-selection {
+  list-style: none;
+  margin: 0;
+  padding: 0 12px;
+  max-height: min(45dvh, 300px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  width: 100%;
+  min-width: 0;
+  background: white;
+  border-radius: 8px;
+}
+.bill-selection li {
+  display: flex;
+  align-items: center;
+  padding: 10px 0;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  color: var(--ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.bill-selection li + li {
+  border-top: 1px solid var(--line);
+}
+.bill-selection li > div:first-child {
+  flex: 1 1 176px;
+}
+.bill-selection li .negative {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.bill-selection li > .icon {
+  margin-left: auto;
+}
+.bill-intent p {
+  overflow-wrap: anywhere;
+}
+.bill-list,
+.bill-allocations {
+  container: bill-width / inline-size;
+}
+@media screen {
+  @container bill-width (max-width: 860px) {
+    :is(.bill-list, .bill-allocations) :is(table, tbody) {
+      display: block;
+      width: 100%;
+      white-space: normal;
+    }
+    :is(.bill-list, .bill-allocations) thead {
+      position: absolute;
+      height: 1px;
+      width: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    :is(.bill-list, .bill-allocations) tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+      gap: 9px 15px;
+      padding: 16px 18px;
+      border-top: 1px solid var(--line);
+    }
+    :is(.bill-list, .bill-allocations) tr:has(:checked) {
+      background: #f1faf8;
+      box-shadow: inset 3px 0 0 var(--teal);
+    }
+    :is(.bill-list, .bill-allocations) tbody tr > td:nth-child(n) {
+      padding: 0;
+      min-width: 0;
+      max-width: none;
+      overflow: visible;
+      height: auto;
+      border: 0;
+      line-height: 1.4;
+      overflow-wrap: anywhere;
+      white-space: normal;
+    }
+    :is(.bill-list, .bill-allocations) td[data-col]::before {
+      display: block;
+      content: attr(data-col);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 400;
+      margin-bottom: 3px;
+    }
+    .bill-list tr {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    .bill-list td:first-child {
+      grid-column: 1/4;
+      font-size: 14px;
+    }
+    .bill-list td:nth-child(2) {
+      grid-column: 1/-1;
+      display: flex;
+      gap: 3px 10px;
+      flex-wrap: wrap;
+    }
+    .bill-list td:nth-child(2) small {
+      margin-top: 0;
+    }
+    .bill-list td:nth-child(3) {
+      grid-area: 1/4/2/7;
+      justify-self: end;
+    }
+    .bill-list .bill-tag {
+      white-space: normal;
+    }
+    .bill-list td[data-col] {
+      grid-column: span 2;
+    }
+    .bill-list tr td.numeric {
+      grid-column: span 3;
+      font-variant-numeric: tabular-nums;
+      order: 1;
+      color: var(--dark);
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .bill-list tr td.numeric.strong {
+      text-align: left !important;
+      color: var(--ink);
+      font-weight: 500;
+    }
+    .bill-list .bill-pickbox {
+      width: 17px;
+      height: 17px;
+    }
+    .bill-allocations tr {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px 9px;
+      padding: 12px 6px;
+    }
+    .bill-allocations td:not(.numeric) {
+      grid-column: 1/-1;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      justify-content: space-between;
+    }
+    .bill-allocations td:not(.numeric) + td.numeric {
+      text-align: left !important;
+    }
+    .bill-allocations tr.aggregate {
+      background: var(--tint);
+    }
+  }
+  @container bill-width (max-width:370px) {
+    .bill-list tr {
+      gap: 8px;
+      padding: 14px 12px;
+    }
+    .bill-list td[data-col]:not(.numeric) {
+      font-size: 12px;
+    }
+    .bill-list tr td.numeric {
+      font-size: 13px;
+    }
+    .bill-allocations tr {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .bill-allocations tr td.numeric {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      text-align: right;
+    }
+  }
+}

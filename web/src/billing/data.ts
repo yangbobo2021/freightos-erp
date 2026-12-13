@@ -59,6 +59,7 @@ export type Summary = Row &
     state: string
     edition: number
     items: number
+    open_items: number
     jobs: number
     amount: string
     tax: string

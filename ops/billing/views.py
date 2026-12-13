@@ -6,7 +6,7 @@ from rest_framework import serializers
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from ..access import FINANCE, positive_id
+from ..access import FINANCE, positive_id, require
 from ..records import ReadRecords, text_input
 from . import contact, credits, service
 from .models import BillCredit, BillLine, FreightBill
@@ -20,6 +20,7 @@ def bill_data(b, detail=True):
         id=b.id,
         **header(b),
         **totals(rows, b.currency),
+        open_items=sum(r["state"] == "invoiced" for r in rows),
         updated_at=b.updated_at,
         created_at=b.created_at,
     )
@@ -129,6 +130,22 @@ class Bills(ReadRecords):
         ).run_validation(request.data.get("decision"))
         credits.decide(request, b, decision, text_input(request, "reason"))
         return self.saved(b)
+
+    @action(detail=False, methods=["get"])
+    def selection(self, request):
+        """Re-read selected bills even when a new search hides them."""
+        require(request, FINANCE)
+        raw = request.query_params.get("ids", "").split(",")
+        ids = serializers.ListField(
+            child=serializers.IntegerField(min_value=1, max_value=2**63 - 1),
+            min_length=1,
+            max_length=100,
+        ).run_validation(raw)
+        if len(set(ids)) != len(ids):
+            raise serializers.ValidationError("同一账单只能选择一次。")
+        return Response(
+            [bill_data(b, detail=False) for b in self.get_queryset().filter(pk__in=ids)]
+        )
 
     @action(detail=False, methods=["get"])
     def candidates(self, request):

@@ -168,7 +168,7 @@ export function Cash({
               ))}
             </div>
           ) : (
-            <div className="table-wrap bill-intent">
+            <div className="table-wrap bill-intent bill-allocations">
               <table>
                 <thead>
                   <tr>
@@ -190,16 +190,28 @@ export function Cash({
                         {l.shipment} · {l.item}
                         <div className="hint">{l.number}</div>
                       </td>
-                      <td className="numeric">{money(l.due, c)}</td>
-                      <td className="numeric strong">{money(l.amount, c)}</td>
-                      <td className="numeric">{money(l.balance, c)}</td>
+                      <td data-col={t("应结", "Due")} className="numeric">
+                        {money(l.due, c)}
+                      </td>
+                      <td data-col={t("本次", "Apply")} className="numeric strong">
+                        {money(l.amount, c)}
+                      </td>
+                      <td data-col={t("剩余", "Remaining")} className="numeric">
+                        {money(l.balance, c)}
+                      </td>
                     </tr>
                   ))}
                   <tr className="aggregate">
                     <td colSpan={2}>{c}</td>
-                    <td className="numeric">{money(plan.total, c)}</td>
-                    <td className="numeric">{money(plan.amount, c)}</td>
-                    <td className="numeric">{money(plan.remaining, c)}</td>
+                    <td data-col={t("应结", "Due")} className="numeric">
+                      {money(plan.total, c)}
+                    </td>
+                    <td data-col={t("本次", "Apply")} className="numeric">
+                      {money(plan.amount, c)}
+                    </td>
+                    <td data-col={t("剩余", "Remaining")} className="numeric">
+                      {money(plan.remaining, c)}
+                    </td>
                   </tr>
                 </tbody>
               </table>

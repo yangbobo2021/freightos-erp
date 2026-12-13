@@ -241,3 +241,78 @@ class Settlement(BillCase):
         self.call("post", "remittances/suggest", group, 409)
         self.assertEqual(self.bill(b)["balance"], "0.00")
         self.assertEqual(self.bill(a)["balance"], "141.56")
+
+    def test_selection_rechecks_even_hidden_bills_by_workspace_and_returns_only_current_totals(
+        self,
+    ):
+        first = self.approved(
+            [self.charge(), self.charge(1)], memo="Unexpected internal instructions"
+        )
+        second = self.approved([self.charge()])
+        ids = f"{first['id']},{second['id']}"
+        params = {"ids": ids, "q": "not-in-this-filter", "pending": "1"}
+
+        def reread():
+            return {b["id"]: b for b in self.call("get", "bills/selection", params)}
+
+        current = reread()
+        self.assertEqual(set(current), {first["id"], second["id"]})
+        self.assertEqual(current[first["id"]]["open_items"], 2)
+        for private in ("memo", "address", "evidence", "lines", "history", "tax_id"):
+            self.assertNotIn(private, current[first["id"]])
+        self.create("remittances", self.bank(first["lines"][:1], amount="165.78"))
+        now = reread()
+        self.assertEqual(now[first["id"]]["open_items"], 1)
+        self.assertEqual(now[first["id"]]["balance"], "165.78")
+        self.assertGreater(now[first["id"]]["version"], first["version"])
+        self.assertEqual(now[second["id"]], current[second["id"]])
+        bad_values = (
+            "",
+            ids + ",no",
+            ids + "," + str(first["id"]),
+            ",".join(map(str, range(1, 102))),
+        )
+        for value in bad_values:
+            self.call("get", "bills/selection", {"ids": value}, 400)
+        self.use(self.owner, self.remote)
+        self.assertEqual(reread(), {})
+        self.use(self.member("sales"), self.workspace)
+        self.call("get", "bills/selection", params, 403)
+
+    def test_selection_counts_open_lines_across_bills_and_excludes_paid_lines_after_recheck(self):
+        charges = Charge.objects.bulk_create(
+            [
+                Charge(
+                    workspace=self.workspace,
+                    shipment_id=self.jobs[0]["id"],
+                    party=self.party,
+                    number=f"SMALL-{n}",
+                    direction="AR",
+                    item=f"Port service {n}",
+                    currency="KWD",
+                    amount=Decimal("1.001"),
+                )
+                for n in range(101)
+            ]
+        )
+        entries = [dict(charge=c.pk, version=c.version, amount="1.001") for c in charges]
+        first = self.approved(entries[:100])
+        second = self.approved(entries[100:])
+
+        def selection():
+            bills = self.call("get", "bills/selection", {"ids": f"{first['id']},{second['id']}"})
+            return sum(b["open_items"] for b in bills), {
+                "bills": [dict(id=b["id"], version=b["version"]) for b in bills]
+            }
+
+        lines, original = selection()
+        self.assertEqual(lines, 101)
+        self.call("post", "remittances/suggest", original, 400)
+        self.create("remittances", self.bank(first["lines"][:1], amount="1.001"))
+        lines, current = selection()
+        self.assertEqual(lines, 100)
+        self.call("post", "remittances/suggest", original, 409)
+        plan = self.call("post", "remittances/suggest", current)
+        self.assertEqual(plan["total"], "100.100")
+        self.assertEqual(len(plan["items"]), lines)
+        self.assertEqual(Payment.objects.count(), 1)
