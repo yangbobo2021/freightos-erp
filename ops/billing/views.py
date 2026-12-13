@@ -27,6 +27,8 @@ def bill_data(b, detail=True):
         data["lines"] = rows
         data["contacts"] = contact.list_contacts(b)
         data["credits"] = credits.list_credits(b)
+        linked = getattr(b, "supplier_link", None)
+        data["source"] = linked.source_id if linked else None
         data["history"] = [dict(edition=v.edition, at=v.created_at) for v in b.history.all()]
     else:
         for key in ("memo", "office", "evidence", "reason", "tax_id", "address"):

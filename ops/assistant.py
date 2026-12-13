@@ -43,7 +43,7 @@ class ProviderError(APIException):
     default_detail = "模型暂时不可用或返回内容不完整，请重试或改用本地模式。"
 
 
-def model_response(instructions, context, *, keys=(), image=None):
+def model_response(instructions, context, *, keys=(), image=None, schema=None):
     content = [{"type": "input_text", "text": JSONRenderer().render(context).decode()}]
     if image:
         encoded = base64.b64encode(bytes(image.data)).decode("ascii")
@@ -55,6 +55,7 @@ def model_response(instructions, context, *, keys=(), image=None):
         "input": [{"role": "user", "content": content}],
         "max_output_tokens": 4000,
     }
+    structured = schema is not None
     if keys:
         schema = {
             "type": "object",
@@ -62,6 +63,7 @@ def model_response(instructions, context, *, keys=(), image=None):
             "required": list(keys),
             "additionalProperties": False,
         }
+    if schema:
         payload["text"] = {
             "format": {
                 "type": "json_schema",
@@ -90,6 +92,8 @@ def model_response(instructions, context, *, keys=(), image=None):
         )
         if not answer.strip():
             raise ProviderError()
+        if structured:
+            return json.loads(answer)
         if keys:
             values = json.loads(answer)
             if (

@@ -27,6 +27,7 @@ class OpsConfig(AppConfig):
         from .liner import models as liner_models  # noqa: F401
         from .lowvalue import models as lowvalue_models  # noqa: F401
         from .ncts import models as transit_packets  # noqa: F401
+        from .payables import models as payables_models  # noqa: F401
         from .rail import models as rail_models  # noqa: F401
         from .railnet import models as rail_exchange_models  # noqa: F401
         from .river import models as river_models  # noqa: F401

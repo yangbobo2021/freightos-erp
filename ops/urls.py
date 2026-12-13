@@ -16,6 +16,7 @@ from .imports import Imports, SheetPreview
 from .insights import Analytics, Decisions, History, Overview, Ports, Search
 from .ledger import Aging, Remittances
 from .offices import Geography, Locations, Offices
+from .payables.views import PacketReader, Packets
 from .road.field import FieldUpdates
 from .road.kit import DriverKit
 from .schedule import Schedule, SchedulePreview
@@ -25,6 +26,7 @@ from .workflow import Rules, Tasks
 router = SimpleRouter()
 router.register("briefs", Briefs)
 router.register("bills", Bills)
+router.register("payables", Packets)
 router.register("shipments", Shipments)
 router.register("cargo", Cargo)
 router.register("legs", Legs)
@@ -45,6 +47,7 @@ urlpatterns = (
     router.urls
     + board_urls
     + [
+        path("payables/<int:pk>/read/", PacketReader.as_view()),
         path("field/<int:pk>/kit/", DriverKit.as_view()),
         path("field/<int:pk>/kit/<int:member>/<slug:action>/", DriverKit.as_view()),
         path("field/", FieldUpdates.as_view()),

@@ -1,0 +1,206 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+from django.conf import settings
+from django.db import transaction
+from django.db.models import Exists, OuterRef
+from rest_framework import serializers
+from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.views import APIView
+
+from ..access import (
+    FINANCE,
+    Conflict,
+    Scoped,
+    check_version,
+    next_number,
+    record_event,
+    require,
+    revise,
+    scoped,
+)
+from ..documents import download
+from ..files import MAX_TEXT, limited, read_file
+from ..models import Membership, Role, Workspace
+from ..records import ReadRecords, text_input
+from . import reader, service
+from .models import SupplierLink, SupplierPacket
+
+
+def describe(item, detail=True):
+    fields = item.extracted
+    data = dict(
+        id=item.pk,
+        number=item.number,
+        filename=item.filename,
+        mime=item.mime,
+        checksum=item.checksum,
+        method=item.method,
+        created_at=item.created_at,
+        actor=item.actor.user.username,
+        archived_reason=item.archived_reason,
+        version=item.version,
+        vendor=fields["vendor"],
+        reference=fields["reference"],
+        currency=fields["currency"],
+        total=fields["total"],
+        warnings=fields["warnings"],
+        count=len(fields["lines"]),
+        linked=item.linked,
+    )
+    if detail:
+        data.update(
+            text=item.scanned or item.text,
+            extracted=fields,
+            results=[
+                dict(
+                    bill=x.bill_id,
+                    number=x.bill.number,
+                    state=x.bill.state,
+                    checked=x.checked,
+                    method=x.method,
+                    items=x.assignments,
+                    evidence=x.evidence,
+                    actor=x.actor.user.username,
+                    amended=x.proposal["matching"]["amended"],
+                    accepted=sum(1 for y in x.assignments if y["accepted"]),
+                    created_at=x.created_at,
+                )
+                for x in item.results.select_related("bill", "actor__user")
+            ],
+        )
+    return data
+
+
+class PacketOutput(serializers.BaseSerializer):
+    def to_representation(self, instance):
+        return describe(instance, self.context["view"].action != "list")
+
+
+def packets():
+    return (
+        SupplierPacket.objects.defer("data", "text", "scanned")
+        .select_related("actor__user")
+        .annotate(
+            linked=Exists(
+                SupplierLink.objects.filter(source=OuterRef("pk")).exclude(bill__state="cancelled")
+            )
+        )
+    )
+
+
+class Packets(ReadRecords):
+    commercial_only = True
+    queryset = packets()
+    serializer_class = PacketOutput
+    search_fields = ("filename", "number", "extracted__vendor", "extracted__reference")
+    write_roles = FINANCE
+    throttle_classes = [ScopedRateThrottle]
+
+    def get_throttles(self):
+        self.throttle_scope = "intake" if self.action == "create" else None
+        return super().get_throttles()
+
+    def get_queryset(self):
+        require(self.request, (*FINANCE, Role.AUDITOR))
+        q = super().get_queryset()
+        if self.detail:
+            return q.defer(None)
+        match self.request.query_params.get("state"):
+            case "pending":
+                q = q.filter(archived_reason="", linked=False)
+            case "linked":
+                q = q.filter(linked=True)
+            case "archived":
+                q = q.exclude(archived_reason="")
+        return q
+
+    def create(self, request):
+        if upload := request.FILES.get("file"):
+            source = read_file(upload.name, limited(upload))
+        else:
+            source = read_file("supplier.txt", text_input(request, "text", MAX_TEXT).encode())
+        old = SupplierPacket.objects.filter(
+            workspace=request.workspace, checksum=source["checksum"]
+        ).first()
+        if old:
+            raise Conflict({"detail": "该原件已经收录 · " + old.number, "existing": old.id})
+        p = SupplierPacket(
+            workspace=request.workspace,
+            actor=request.member,
+            number=next_number(request.workspace, "APD"),
+            method="local",
+            **source,
+        )
+        p.extracted = reader.parse(p)
+        p.save()
+        record_event(
+            request, p, "receive", filename=p.filename, method=p.method, checksum=p.checksum
+        )
+        return Response(describe(self.get_queryset().get(pk=p.pk)), status=201)
+
+    @action(detail=True)
+    def original(self, request, pk=None):
+        return download(self.get_object())
+
+    @action(detail=True, methods=["post"])
+    def match(self, request, pk=None):
+        return Response(service.propose(request, self.get_object()))
+
+    @action(detail=True, methods=["post"])
+    def submit(self, request, pk=None):
+        p = self.get_object()
+        bill = service.submit(request, p)
+        return Response(dict(id=bill.pk, number=bill.number, link=f"/bills/{bill.pk}"))
+
+    @action(detail=True, methods=["post"])
+    def archive(self, request, pk=None):
+        p = self.get_object()
+        if p.linked:
+            raise ValidationError("已有账单的原始凭据需要保留。")
+        reason = text_input(request, "reason")
+        action = "restore" if p.archived_reason else "archive"
+        revise(p, archived_reason="" if p.archived_reason else reason)
+        record_event(request, p, action, reason=reason)
+        return self.saved(p)
+
+
+class PacketReader(Scoped, APIView):
+    # OCR and provider calls run outside the company transaction.
+    readonly_post = True
+    commercial_only = True
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "ai"
+
+    def post(self, request, pk):
+        require(request, FINANCE)
+        p = scoped(request, SupplierPacket, pk)
+        check_version(request, p)
+        service.unlocked(p)
+        mode = serializers.ChoiceField(choices=("vision", "local", "model")).run_validation(
+            request.data.get("method")
+        )
+        if mode == "model" and request.data.get("share") is not True:
+            raise PermissionDenied("请确认本次提供给模型的原件范围。")
+        text, extraction = reader.read(p, request.workspace, mode)
+        with transaction.atomic():
+            ws = Workspace.objects.select_for_update().get(pk=request.workspace.pk)
+            if not Membership.objects.filter(
+                pk=request.member.pk, active=True, role__in=FINANCE
+            ).exists() or (mode == "model" and not ws.ai_enabled):
+                raise PermissionDenied()
+            p = scoped(request, SupplierPacket, pk)
+            check_version(request, p)
+            service.unlocked(p)
+            revise(p, method=mode, scanned=text, extracted=extraction)
+            record_event(
+                request,
+                p,
+                "extract",
+                method=mode,
+                model=settings.OPENAI_MODEL if mode == "model" else "",
+                checksum=p.checksum,
+                version=p.version,
+            )
+            return Response(describe(packets().defer(None).get(pk=p.pk)))

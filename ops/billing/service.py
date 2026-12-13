@@ -102,8 +102,10 @@ def updated_lines(req, data):
     return lines
 
 
-def draft(req, existing=None):
-    form = Form(data=req.data)
+def draft(req, existing=None, *, payload=None):
+    if existing and hasattr(existing, "supplier_link"):
+        raise ValidationError("此账单依据供应商原件生成。请撤销退回单后重新从原件核对。")
+    form = Form(data=payload if payload is not None else req.data)
     form.is_valid(raise_exception=True)
     d = dict(form.validated_data)
     ws = req.workspace
