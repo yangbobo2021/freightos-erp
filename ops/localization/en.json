@@ -443,7 +443,6 @@
   "实际提货早于备货日，请核对时间。": "Actual pickup precedes the cargo ready date. Check the time.",
   "实际提货早于已记录的节点。": "Actual pickup precedes a recorded milestone.",
   "本票已完成取货阶段。": "Pickup is complete for this shipment.",
-  "请核对上门取货的交接时间。": "Check the collection handover time.",
   "此项已关联业务核对单，请从原单处理异议和更正。": "Resolve disputes and corrections on the linked statement.",
   "费用存在未解决的异议，暂停核销。": "Resolve the dispute on this charge before settlement.",
   "请指定唯一核算对象。": "Select one accounting entity.",

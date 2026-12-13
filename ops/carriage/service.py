@@ -12,7 +12,7 @@ from ..freight import handoff
 from ..models import Stage
 from ..movement import LANE_FIELDS
 from ..records import ensure_open
-from .guards import active, release_for_delivery
+from .guards import release_for_delivery, start_haul
 from .models import FINAL, CarrierEvent
 
 STATES = {
@@ -186,10 +186,8 @@ def collect(board, r, d):
     event(board, r, d, "collect", "moving", collected_at=at)
     if r.purpose in ("main", "leg"):
         if not r.leg_id or r.leg.sequence == 1:
-            ensure(
-                not active(j).filter(purpose="first", received_at__gt=at).exists(),
-                "请核对上门取货的交接时间。",
-            )
+            if not r.leg_id:
+                start_haul(j, at)
             record_stage(board.req, j, Stage.DEPARTED, day, d["evidence"])
         if r.leg_id:
             route_event(board, r, "depart", d)

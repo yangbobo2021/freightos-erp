@@ -281,6 +281,10 @@ def handoff(request, leg, kind, when, evidence, *, order=None):
         from .controls.service import guard
 
         guard(job, day=timezone.localdate(when))
+        if not previous:
+            from .carriage.guards import start_haul
+
+            start_haul(job, when)
         if leg.departed_at or (
             previous and (not previous.arrived_at or previous.arrived_at > when)
         ):

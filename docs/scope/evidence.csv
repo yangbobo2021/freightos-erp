@@ -793,6 +793,7 @@ G002,ops/tests/test_carriage.py::AirHandover.test_external_handler_must_wait_for
 G002,ops/tests/test_carriage.py::CarrierOrders.test_parcel_direct_booking_through_appointment_and_proof
 G002,ops/tests/test_carriage.py::CarrierOrders.test_transfer_road_rail_waterway_preserves_real_sequence
 G002,ops/tests/test_carriage.py::OriginHandover.test_consolidator_cannot_pack_before_the_first_mile_receipt
+G002,ops/tests/test_transit_corridor.py::HubsAndCarriers.test_shared_road_air_transfer_dispatch_receipt_carrier_cost_and_closure
 G002,"web/tests/carriage.spec.ts::Carrier waybill, final mile exception and partial receipts close a parcel job without a fleet"
 G003,ops/tests/test_carriage.py::CarrierOrders.test_import_delivery_requires_release_and_incidents_stop_receipt
 G003,ops/tests/test_carriage.py::CarrierOrders.test_parcel_direct_booking_through_appointment_and_proof
@@ -800,6 +801,7 @@ G003,ops/tests/test_carriage.py::CarrierOrders.test_proposals_recheck_scope_reje
 G003,ops/tests/test_carriage.py::CarrierOrders.test_transfer_road_rail_waterway_preserves_real_sequence
 G003,ops/tests/test_carriercost.py::CarrierCosts.test_deadline_and_multi_currency_ranking_keep_review_separate_from_handover
 G003,ops/tests/test_carriercost.py::CarrierCosts.test_observed_results_rank_carriers_and_rejected_offers_never_change_instructions
+G003,ops/tests/test_transit_corridor.py::CrossBorderRelease.test_first_leg_follows_both_collection_and_brokerage_within_the_same_day
 G003,"web/tests/carriage.spec.ts::Carrier waybill, final mile exception and partial receipts close a parcel job without a fleet"
 G003,"web/tests/carriage.spec.ts::Compare provider offers before dispatch, get independent pricing approval and reuse an estimate"
 G004,ops/tests/test_brokerage.py::BrokerageCases.test_filing_basis_is_current_when_goods_or_references_change
@@ -807,6 +809,7 @@ G004,ops/tests/test_brokerage.py::BrokerageCases.test_history_scoped_party_and_c
 G004,ops/tests/test_brokerage.py::BrokerageCases.test_holds_evidence_changes_supplements_and_multiple_regions
 G004,ops/tests/test_brokerage.py::BrokerageCases.test_import_stage_and_jurisdiction_on_cross_trade
 G004,ops/tests/test_brokerage.py::BrokerageCases.test_sea_origin_receipts_and_independent_post
+G004,ops/tests/test_transit_corridor.py::CrossBorderRelease.test_direct_carrier_cannot_precede_the_actual_broker_release
 G004,"web/tests/brokerage.spec.ts::record a broker mandate, acknowledge documents and post clearance with independent evidence"
 G005,ops/tests/test_brokerage.py::BrokerBoarding.test_boarding_requires_effective_release_at_actual_time
 G005,ops/tests/test_brokerage.py::BrokerUplift.test_accept_freight_but_hold_uplift_for_origin_clearance
@@ -821,6 +824,8 @@ G005,ops/tests/test_seaprogress.py::OceanProgressTests.test_actual_arrival_does_
 G005,ops/tests/test_seaprogress.py::OceanProgressTests.test_each_house_displays_its_share_and_the_next_real_handover
 G005,ops/tests/test_seaprogress.py::OceanProgressTests.test_expiring_master_and_house_orders_follow_actual_collection_and_delivery
 G005,ops/tests/test_seaprogress.py::OceanProgressTests.test_no_implied_bill_or_partial_writes_when_a_house_missing
+G005,ops/tests/test_transit_corridor.py::CrossBorderRelease.test_direct_carrier_cannot_precede_the_actual_broker_release
+G005,ops/tests/test_transit_corridor.py::CrossBorderRelease.test_first_leg_follows_both_collection_and_brokerage_within_the_same_day
 G005,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
 G006,ops/tests/test_delivery.py::DeliveryTests.test_only_approved_version_and_named_party_receive_the_notice
 G006,ops/tests/test_dispatches.py::AirNotices.test_only_confirmed_sectors_for_this_house_enter_an_air_prealert
@@ -845,6 +850,7 @@ G007,ops/tests/test_decision_cycle.py::ForwardingLoop.test_two_air_exports_recon
 G007,ops/tests/test_ocean_corridor.py::OceanCorridor.test_two_lcl_shipments_cross_offices_without_duplicate_equipment_or_imported_clearance
 G007,ops/tests/test_questions.py::AccountQuestions.test_bill_and_invoice_shares_keep_separate_directions_currencies_and_reversal_proof
 G007,ops/tests/test_remitnotice.py::PaymentNotices.test_payer_evidence_across_two_bills_post_once_and_report_reversals
+G007,ops/tests/test_transit_corridor.py::HubsAndCarriers.test_shared_road_air_transfer_dispatch_receipt_carrier_cost_and_closure
 G007,web/tests/billing.spec.ts::group shipments and review a bilingual bill before posting
 G007,"web/tests/carriage.spec.ts::Compare provider offers before dispatch, get independent pricing approval and reuse an estimate"
 G007,"web/tests/questions.spec.ts::Ask for a job share, read the full bill and start a separate plan on a phone"
@@ -897,6 +903,7 @@ G011,ops/tests/test_profit.py::Earnings.test_assistant_uses_registered_tax_and_o
 G011,ops/tests/test_profit.py::Earnings.test_provision_is_a_subset_then_clears_to_actual_net_and_gross_variance
 G011,ops/tests/test_profit.py::Earnings.test_tax_credit_history_and_reissue_are_not_counted_twice
 G011,ops/tests/test_settlement.py::Settlement.test_reduce_preserves_original_and_cannot_consume_applied_cash
+G011,ops/tests/test_transit_corridor.py::HubsAndCarriers.test_shared_road_air_transfer_dispatch_receipt_carrier_cost_and_closure
 G011,web/tests/profit.spec.ts::verify two currencies against a reviewed rate table from one job to charge detail
 G012,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
 G012,ops/tests/test_airservice.py::AirService.test_different_houses_on_one_master_and_timezone_boundary
@@ -938,6 +945,7 @@ G014,ops/tests/test_saved.py::Workbooks.test_all_rows_and_groups_include_other_p
 G014,ops/tests/test_saved.py::Workbooks.test_require_screen_digest_filter_scope_and_live_role
 G014,ops/tests/test_saved.py::Workbooks.test_slice_aging_exports_only_its_closing_balance_and_preserves_rates
 G014,ops/tests/test_seaprogress.py::OceanProgressTests.test_port_waiting_and_elapsed_units_deduplicate_one_box_with_two_jobs
+G014,ops/tests/test_transit_corridor.py::HubsAndCarriers.test_shared_road_air_transfer_dispatch_receipt_carrier_cost_and_closure
 G014,ops/tests/test_variance.py::QuestionScope.test_headline_text_filter_grain_and_amounts_survive_both_directions
 G014,ops/tests/test_variance.py::QuestionScope.test_rate_changes_preserve_percentage_points_and_undetermined_samples
 G014,"web/tests/carriage.spec.ts::Compare provider offers before dispatch, get independent pricing approval and reuse an estimate"

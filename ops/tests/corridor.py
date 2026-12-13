@@ -36,7 +36,7 @@ class PairedOffices:
             self.call("get", path)["version"],
         )
 
-    def account(self, jobs, *, currency, sale, cost):
+    def account(self, jobs, *, currency, sale, cost, payables=None):
         ws = self.active_office
         self.desk(ws, "finance")
         day = self.local_day(0)
@@ -44,17 +44,24 @@ class PairedOffices:
         for direction, value, party in [("AR", sale, customer), ("AP", cost, "Ramp Services")]:
             lines = []
             for job in jobs:
-                row = self.create(
-                    "charges",
-                    dict(
-                        shipment=job,
-                        party=party,
-                        item="Terminal service",
-                        amount=value,
-                        direction=direction,
-                        currency=currency,
-                    ),
-                )
+                if direction == "AP" and payables is not None:
+                    row = self.call("get", f"charges/{payables[job]}")
+                    self.assertEqual(
+                        (row["shipment"], row["currency"], Decimal(row["amount"])),
+                        (job, currency, Decimal(value)),
+                    )
+                else:
+                    row = self.create(
+                        "charges",
+                        dict(
+                            shipment=job,
+                            party=party,
+                            item="Terminal service",
+                            amount=value,
+                            direction=direction,
+                            currency=currency,
+                        ),
+                    )
                 lines.append(dict(charge=row["id"], version=row["version"], amount=value))
             ref = ws.code + "-" + direction
             draft = self.create(

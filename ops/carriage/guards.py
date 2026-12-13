@@ -159,6 +159,14 @@ def first_handover(job, at):
     )
 
 
+def start_haul(job, at):
+    """Day-level job milestones alone cannot order events within a day."""
+    from ..operator_hooks import customs_release
+
+    first_handover(job, at)
+    customs_release(job, "export", at)
+
+
 def origin_recorded(job):
     if job.mode == "air":
         from ..air.guards import linked

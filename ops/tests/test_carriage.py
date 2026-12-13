@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
-from datetime import timedelta
+from datetime import UTC, timedelta
 
 from django.utils import timezone
 
@@ -119,6 +119,15 @@ class CarriageCase(BoardCase):
 
 
 class CarrierOrders(CarriageCase):
+    def test_compare_booking_and_actual_pickup_to_the_same_office_day(self):
+        self.job(ready_on=str(self.day))
+        # 02:00 Shanghai is the previous evening in UTC.
+        target = (self.hour + timedelta(hours=1)).astimezone(UTC)
+        order = self.add(SLUG, self.data("Collection", collect_by=target.isoformat()))
+        self.move(order, "send", -1, person="Office")
+        self.move(order, "accept", 0, tracking="Dispatch")
+        self.pickup(order, 1)
+
     def test_parcel_direct_booking_through_appointment_and_proof(self):
         self.job()
         pickup = self.setup_order("Collection")

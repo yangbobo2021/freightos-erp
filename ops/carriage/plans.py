@@ -3,6 +3,8 @@
 
 from dataclasses import dataclass
 
+from django.utils import timezone
+
 from ..boards.base import group, note, option, stamp, suggestions
 from ..boards.forms import pair
 from ..boards.freight import MODES, digest, ensure, lane
@@ -161,7 +163,7 @@ def create(board, d):
     ensure(d["ready_at"] <= d["collect_by"] < d["due_at"], "请核对取货窗口和交付时限。")
     ensure(d["collect"].casefold() != d["deliver"].casefold(), "提送地点不能相同。")
     if j.ready_on and move.purpose in ("first", "main"):
-        ensure(d["collect_by"].date() >= j.ready_on, "预约取货不得早于备货日。")
+        ensure(timezone.localdate(d["collect_by"]) >= j.ready_on, "预约取货不得早于备货日。")
     basis = dict(
         number=j.number,
         goods=j.goods,

@@ -10,7 +10,7 @@ from ops.models import Charge, Role, Task
 from .test_carriage import SLUG, CarriageCase
 
 
-class CarrierCosts(CarriageCase):
+class CarrierCostCase(CarriageCase):
     def setUp(self):
         super().setUp()
         self.other = self.member(Role.FINANCE)
@@ -38,7 +38,7 @@ class CarrierCosts(CarriageCase):
         if code == 200:
             return resp["preview"]["options"]
 
-    def propose(self, r, choice=None, code=200):
+    def propose_cost(self, r, choice=None, code=200):
         choice = choice or self.choose(r)[0]
         return self.act(
             r, "propose-cost", dict(choice["values"], rationale="Confidential agreement"), code
@@ -50,7 +50,7 @@ class CarrierCosts(CarriageCase):
         )
 
     def verify(self, r):
-        self.propose(r)
+        self.propose_cost(r)
         self.use(self.other, self.workspace)
         self.decision(r)
         self.use(self.owner, self.workspace)
@@ -84,6 +84,8 @@ class CarrierCosts(CarriageCase):
     def step(self, b, action, **d):
         return self.call("post", f"bills/{b['id']}/{action}", d, 200, b["version"])
 
+
+class CarrierCosts(CarrierCostCase):
     def test_deadline_and_multi_currency_ranking_keep_review_separate_from_handover(self):
         self.job()
         r = self.add(SLUG, self.data())
@@ -114,7 +116,7 @@ class CarrierCosts(CarriageCase):
         self.assertIn("Leaf", ranked[0]["title"][0])
         self.assertIn("Garden", ranked[-1]["title"][0])
         self.assertIn("No completed orders", str(ranked[0]))
-        self.propose(r, ranked[0])
+        self.propose_cost(r, ranked[0])
         self.assertEqual(self.extra(r)["price"]["offer"]["value"], "25.00")
         self.use(self.clerk, self.workspace)
         self.move(r, "send", 2, 400, person="Clerk")
@@ -221,11 +223,11 @@ class CarrierCosts(CarriageCase):
         self.choose(r, self.quote("Unknown"), code=400)
         picked = self.choose(r)[0]
         self.use(self.other, self.workspace)
-        self.propose(r, picked, 400)
+        self.propose_cost(r, picked, 400)
         self.use(self.owner, self.workspace)
         self.call("patch", self.path, dict(reference="New"), 200, self.current()["version"])
-        self.propose(r, picked, 409)
-        self.propose(r)
+        self.propose_cost(r, picked, 409)
+        self.propose_cost(r)
         self.decision(r, 403)
         self.use(self.other, self.workspace)
         self.decision(r)
@@ -253,7 +255,7 @@ class CarrierCosts(CarriageCase):
         self.assertIn("Late", cheap[0]["title"][1])
         best = self.choose(r, *quotes, objective="reliability")
         self.assertIn("On Time", best[0]["title"][1])
-        self.propose(r, best[0])
+        self.propose_cost(r, best[0])
         self.assertEqual(self.extra(r)["price"]["offer"]["observed"]["n"], 1)
         self.assertEqual(
             [q["observed"]["predicted"] for q in self.extra(r)["price"]["comparison"]["rows"]],

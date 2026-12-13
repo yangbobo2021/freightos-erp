@@ -32,6 +32,7 @@ def missed(req, plan, run, why):
 
 def dispatch(board, run, d):
     from ..advance.guards import guard as advance
+    from ..carriage.guards import start_haul
     from ..controls.service import guard
 
     checked = set()
@@ -58,6 +59,8 @@ def dispatch(board, run, d):
         seq = p.leg.sequence
         prev = current(plan)[seq - 2] if seq > 1 else None
         ensure(not prev or prev.state == "done", localized("{0} 上一段交接未完成。", job.number))
+        if not prev:
+            start_haul(job, now)
         if prev and tracked(board.ws, "stock"):
             from ..warehouse.relay import hand_over
 
