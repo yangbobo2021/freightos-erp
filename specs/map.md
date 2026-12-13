@@ -201,3 +201,4 @@ meta.md       规约的规约
 | [readiness.md](packages/readiness.md) | 运输节点预查 |
 | [jobresults.md](packages/jobresults.md) | 单票履约与经营结果 |
 | [entry.md](packages/entry.md) | 业务表单与键盘录入 |
+| [reading.md](packages/reading.md) | 委托识别与逐项复核 |
