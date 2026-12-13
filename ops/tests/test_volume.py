@@ -241,6 +241,21 @@ class OfficeVolume(BusinessCase):
             r = getattr(self.client, method)(f"/api/{path}/", params)
         elapsed = (time.perf_counter() - begin) * 1000
         self.assertEqual(r.status_code, 200, r.content[:280])
+        # Enforce query growth, not wall time. Only batches of source facts
+        # may grow here, never one follow-up read per job or charge.
+        jobs = (self.total + 799) // 800
+        charges = (2 * self.total + 799) // 800
+        budgets = {
+            "overview": 70,
+            "agenda": 50,
+            "account": 12,
+            "volume": 12 + 3 * jobs,
+            "ask": 12 + 3 * jobs,
+            "profit": 16 + jobs,
+            "costs": 16 + charges,
+        }
+        if name in budgets:
+            self.assertLessEqual(counts.total(), budgets[name], f"{name}: {counts}")
         if self.printing:
             frequent = " ".join(f"{k}={v}" for k, v in counts.most_common(4))
             print(
@@ -305,6 +320,12 @@ class OfficeVolume(BusinessCase):
         self.assertEqual(agenda["count"], n // 4)
         aging = r("aging", "aging", dict(direction="AR"))
         self.assertEqual(Decimal(aging["totals"]["USD"]["balance"]), outstanding)
+        account = r(
+            "account", "aging", dict(direction="AR", currency="USD", party=sample.customer_name)
+        )
+        self.assertEqual(account["matched"]["count"], n // 25)
+        self.assertEqual(Decimal(account["matched"]["balance"]), outstanding / 25)
+        self.assertEqual(len(account["lines"]), min(n // 25, 50))
         accounts = r("statement", "statements/period", dict(direction="AR", currency="USD"))
         self.assertEqual(sum(Decimal(x["closing"]) for x in accounts["results"]), outstanding)
         register = r("journal", "periods/current")["summary"]
