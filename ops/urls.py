@@ -29,6 +29,7 @@ from .payables.views import PacketReader, Packets
 from .road.field import FieldUpdates
 from .road.kit import DriverKit
 from .schedule import Schedule, SchedulePreview
+from .teamwork import views as team
 from .transport import Consols, Containers, Shipments
 from .workflow import Rules, Tasks
 
@@ -66,6 +67,12 @@ urlpatterns = (
         path("field/<int:pk>/kit/<int:member>/<slug:action>/", DriverKit.as_view()),
         path("field/", FieldUpdates.as_view()),
         path("field/<int:pk>/", FieldUpdates.as_view()),
+        path("teams/", team.Teams.as_view()),
+        path("teams/<int:pk>/queue/", team.Dispatch.as_view()),
+        path("teams/<int:pk>/preview/", team.Suggest.as_view()),
+        path("teams/<int:pk>/assign/", team.Assign.as_view()),
+        path("teams/<int:pk>/performance/", team.Performance.as_view()),
+        path("allocations/<int:pk>/", team.Reasoning.as_view()),
         path("studio/", Studio.as_view()),
         path("studio/backlog/", Backlog.as_view()),
         path("studio/read/", ReadInstruction.as_view()),

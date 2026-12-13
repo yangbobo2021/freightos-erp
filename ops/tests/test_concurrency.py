@@ -493,3 +493,26 @@ class ConcurrentOperations(TransactionTestCase):
         parent = FundsOrder.objects.get(pk=req["id"])
         self.assertEqual(Payment.objects.count() + parent.refunds.count(), 1)
         self.assertEqual(parent.remaining, 120 if parent.refunds.exists() else 0)
+
+    def test_two_different_tasks_compete_for_last_team_seat(self):
+        from ops.teamwork.models import TaskAllocation
+
+        member = Membership.objects.get(workspace=self.space, user=self.peer)
+        team = self.post(
+            self.owner,
+            "teams",
+            dict(name="Desk", minutes=60, urgent=15, seats=[dict(member=member.pk, capacity=1)]),
+        ).json()
+        path = f"teams/{team['id']}/"
+        commands = []
+        for user in (self.owner, self.peer):
+            task = self.post(
+                user, "tasks", dict(title="Return empty", due_on=str(timezone.localdate()))
+            ).json()
+            items = [dict(task=task["id"], version=task["version"])]
+            preview = self.post(user, path + "preview", dict(items=items)).json()
+            self.assertEqual(preview["results"][0]["member"], member.pk)
+            commands.append((user, dict(items=items, digest=preview["digest"]), None))
+        responses = self.race(path + "assign", commands)
+        self.assertEqual(sorted(r[0] for r in responses), [200, 409])
+        self.assertEqual(TaskAllocation.objects.filter(member=member).count(), 1)

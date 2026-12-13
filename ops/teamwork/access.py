@@ -1,0 +1,181 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+"""Determine who can own an operation. The source continues to authorize each command."""
+
+import re
+from dataclasses import dataclass
+
+from .. import product
+from ..access import STAFF
+from ..boards.base import BOARDS
+
+TYPES = {
+    "event": "节点规则|Milestone",
+    "exception": "异常跟进|Exceptions",
+    "intake": "收件跟进|Enquiry",
+    "manual": "人工任务|Manual",
+    "air": "空运任务|Air",
+    "sea": "海运任务|Ocean",
+    "docs": "交单与证明|Documents",
+    "border": "预报与核查|Filing and review",
+    "hub": "中转任务|Transfers",
+    "other": "其他业务|Other",
+}
+
+
+def group(t):
+    if t.work_link.startswith("/work/"):
+        slug = t.work_link.split("/")[2]
+        if slug.startswith("air-"):
+            return "air"
+        if slug.startswith(("sea-", "ocean-")):
+            return "sea"
+        if slug in ("certificates", "dossiers"):
+            return "docs"
+        if slug in ("screenings", "advance-reports"):
+            return "border"
+        if slug.startswith("hub-"):
+            return "hub"
+        return "other"
+    return (
+        "manual"
+        if not t.source
+        else "event"
+        if t.source.startswith("rule-")
+        else "intake"
+        if t.source.startswith("brief-")
+        else "exception"
+        if t.source.startswith(("issue-", "sailing-"))
+        else "other"
+    )
+
+
+def in_scope(team, t):
+    if team.types and group(t) not in team.types:
+        return False
+    job = t.shipment
+    for key in ["mode", "direction", "category"]:
+        choices = getattr(team, "categories" if key == "category" else key + "s")
+        if not choices:
+            continue
+        value = getattr(job, key, None)
+        if not value and key == "mode" and group(t) in ("air", "sea"):
+            value = {"air": "air", "sea": "ocean"}[group(t)]
+        if value not in choices:
+            return False
+    return True
+
+
+@dataclass(frozen=True)
+class Eligibility:
+    roles: tuple = ()
+    blocked: tuple = ()
+    operation: str = ""
+    version: int = 0
+
+    def exclusion(self, member):
+        if not member.active or not member.user.is_active:
+            return "inactive"
+        if member.role not in self.roles:
+            return "role"
+        if member.pk in self.blocked:
+            return "author"
+        return ""
+
+
+def requirements(task):
+    if not task.managed:
+        return Eligibility(STAFF)
+    matched = re.fullmatch(r"/work/([a-z0-9-]+)/([1-9][0-9]{0,17})", task.work_link)
+    if not matched or matched[1] not in product.BASE:
+        return Eligibility()
+    board = BOARDS.get(matched[1])
+    if not board:
+        return Eligibility()
+    obj = board.model.objects.filter(workspace_id=task.workspace_id, pk=matched[2]).first()
+    if not obj:
+        return Eligibility()
+    slug = board.slug
+
+    def need(code, *blocked):
+        command = board.commands.get(code)
+        if not command:
+            return Eligibility()
+        roles = tuple(r for r in command.roles or board.write if r in STAFF and r in board.read)
+        return Eligibility(roles, tuple(sorted({n for n in blocked if n})), code, obj.version)
+
+    if slug == "ocean-bookings":
+        return need(
+            "reconcile"
+            if obj.state == "confirmed"
+            else "request"
+            if obj.state == "change"
+            else "reply"
+        )
+    if slug == "ocean-bills":
+        if obj.state == "sent":
+            version = obj.instructions.filter(revision=obj.revision).first()
+            return need("review", version.author_id) if version else Eligibility()
+        return need(
+            {"approved": "issue", "issued": "surrender", "surrendered": "release"}.get(
+                obj.state, "send"
+            )
+        )
+    if slug == "sea-claims":
+        return need("resolve")
+    if slug == "sea-units":
+        if task.source == "vgm-review":
+            mass = obj.masses.filter(status="review").first()
+            return need("review-mass", mass.by_id) if mass else Eligibility()
+        return need(
+            {
+                "vgm-documents": "mass",
+                "vgm-recipients": "mass-receipts",
+                "return": "return",
+                "unpack": "receive",
+            }.get(task.source, "")
+        )
+    if slug == "air-incidents":
+        return need({"offload": "match", "short": "recover"}.get(obj.kind, "resolve"))
+    if slug == "air-bookings":
+        return need("check")
+    if slug == "hub-plans":
+        return need("recount" if task.source == "tally" else "change")
+    if slug == "certificates":
+        if obj.state in ("review", "received"):
+            item = obj.versions.first()
+            if not item:
+                return Eligibility()
+            return (
+                need("review", item.author_id)
+                if obj.state == "review"
+                else need("confirm", item.recorded_by_id)
+            )
+        return need({"ready": "file", "sent": "reply"}.get(obj.state, "prepare"))
+    if slug == "dossiers":
+        if obj.state == "review":
+            item = obj.history.first()
+            return need("review", item.author_id) if item else Eligibility()
+        return need({"ready": "send", "sent": "receive"}.get(obj.state, "supply"))
+    if slug == "advance-reports":
+        if obj.state == "review":
+            return need("review", obj.editor_id)
+        return need(
+            {
+                "accepted": "confirm",
+                "refused": "amend",
+                "draft": "details",
+                "change": "details",
+            }.get(obj.state, "event")
+        )
+    if slug == "screenings":
+        if obj.state == "submitted":
+            return need(
+                "review",
+                obj.author_id,
+                obj.submitter_id,
+                *obj.matches.values_list("actor_id", flat=True),
+            )
+        if obj.state == "blocked":
+            return need("reopen", obj.reviewer_id)
+        return need("submit")
+    return Eligibility()

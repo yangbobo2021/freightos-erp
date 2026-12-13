@@ -219,6 +219,7 @@ F039,ops/tests/test_yardbooking.py::Appointments.test_stale_choice_rolls_back_an
 F039,web/tests/yardbooking.spec.ts::reserve scales with the dock and replace the complete appointment
 F040,ops/tests/test_agenda.py::OceanAgenda.test_managed_booking_response_resolves_only_at_source
 F040,ops/tests/test_ocean.py::BookingTests.test_actual_application_amendment_confirmation_and_schedule_reconciliation
+F040,ops/tests/test_teamwork.py::TeamTests.test_scope_gate_and_automatic_rule_with_fallback
 F040,ops/tests/test_transport.py::OperationsTests.test_booking_to_closure
 F040,web/tests/ocean.spec.ts::combine two shipments for co-loading and record a carrier reply before booking
 F041,ops/tests/test_agenda.py::Evidence.test_source_mismatch_becomes_one_owned_followup
@@ -747,6 +748,7 @@ N007,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_iso
 N007,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 N007,ops/tests/test_insights.py::InsightsTests.test_actionable_suggestions_have_live_evidence_and_no_implicit_writes
 N007,ops/tests/test_road_batch.py::BatchTests.test_preview_recheck_write_and_whole_batch_cancellation
+N007,ops/tests/test_teamwork.py::TeamTests.test_review_excludes_author_even_for_manager
 N007,web/tests/agenda.spec.ts::route a review to a second finance user and remove it when posted
 N008,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 N008,ops/tests/test_decisions.py::DecisionsTests.test_stale_proposal_replan_and_human_override
@@ -755,6 +757,7 @@ N008,ops/tests/test_road_batch.py::BatchTests.test_xlsx_preserves_times_rejects_
 N008,ops/tests/test_road_intake.py::IntakeTests.test_email_workbook_disagreement_and_stale_preview_block_posting
 N008,ops/tests/test_roadissues.py::RecoveryTests.test_redelivery_stages_only_the_remaining_goods_and_replays_deadlines
 N008,ops/tests/test_routing.py::RoutingTests.test_breaks_waiting_and_stale_versions
+N008,ops/tests/test_teamwork.py::TeamTests.test_team_ownership_cross_workspace_revocation_and_commit_conflict
 N009,ops/tests/test_agenda.py::Evidence.test_source_mismatch_becomes_one_owned_followup
 N009,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 N009,ops/tests/test_decisions.py::DecisionsTests.test_stale_proposal_replan_and_human_override
@@ -771,6 +774,14 @@ N012,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_dupli
 N012,ops/tests/test_insights.py::InsightsTests.test_explicit_job_overrides_context_and_limits_email_facts
 N012,web/tests/00-export.spec.ts::turn a plain language request into an accountable follow-up and preserve feedback
 N013,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
+N014,ops/tests/test_concurrency.py::ConcurrentOperations.test_two_different_tasks_compete_for_last_team_seat
+N014,ops/tests/test_teamwork.py::TeamTests.test_capacity_does_not_double_book_and_explicit_override_recalculates
+N014,ops/tests/test_teamwork.py::TeamTests.test_history_threshold_with_actual_elapsed_and_cancelled_and_late
+N014,ops/tests/test_teamwork.py::TeamTests.test_managed_booking_requires_qualified_operator_and_source_confirmation
+N014,ops/tests/test_teamwork.py::TeamTests.test_reassignment_old_deadline_acknowledgement_and_history
+N014,ops/tests/test_teamwork.py::TeamTests.test_review_excludes_author_even_for_manager
+N014,ops/tests/test_teamwork.py::TeamTests.test_scope_gate_and_automatic_rule_with_fallback
+N014,ops/tests/test_teamwork.py::TeamTests.test_team_ownership_cross_workspace_revocation_and_commit_conflict
 N015,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
 N015,ops/tests/test_insights.py::InsightsTests.test_external_model_requires_opt_in_and_preserves_business_data
 N016,ops/tests/test_decisions.py::DecisionsTests.test_missing_data_and_conflicts

@@ -140,3 +140,4 @@ meta.md       规约的规约
 | [creditnotes.md](packages/creditnotes.md) | 供应商贷项识别与核销 |
 | [finder.md](packages/finder.md) | 货代全局查找 |
 | [agenda.md](packages/agenda.md) | 按岗位处理业务 |
+| [routingdesk.md](packages/routingdesk.md) | 业务团队与任务分派 |

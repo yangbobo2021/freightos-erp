@@ -154,7 +154,7 @@ def overview(request):
         "sea": sea.count(),
         "boxes": boxes.union(aboard).count(),
         "tasks": tasks.count(),
-        "due": tasks.filter(due_on__lte=today).count(),
+        "due": tasks.filter(Q(due_on__lte=today) | Q(target_at__date__lte=today)).count(),
         "departures": current.filter(
             consol__etd=today, stage__in=[Stage.BOOKED, Stage.LOADED, Stage.CLEARED]
         )

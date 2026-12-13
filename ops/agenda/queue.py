@@ -44,8 +44,12 @@ def entries(ctx):
                 owner=task["owner"],
                 mine=task["mine"],
             )
-            if not row["due"] or task["due"] < row["due"]:
-                row.update(due=task["due"], window=task["window"])
+            if (
+                not row["due"]
+                or task["due"] < row["due"]
+                or (task["at"] and task["due"] == row["due"])
+            ):
+                row.update(due=task["due"], at=task["at"], window=task["window"])
             row["refs"].append(task["number"])
             row.pop("proposal", None)
         elif plan := pending.get((row["id"], None)):

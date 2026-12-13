@@ -3,10 +3,11 @@
 
 from decimal import Decimal
 
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
 from .. import product
-from ..models import Quote, Stage, Task
+from ..models import Audit, Quote, Stage, Task
 from .definitions import (
     LANE,
     TRADE,
@@ -135,18 +136,27 @@ def origin(task):
 
 def tasks(ws, q):
     field = {"created": "created_at", "due": "due_on", "completed": "completed_at"}[q.by]
-    source = product.tasks(
-        ws, Task.objects.filter(workspace=ws, **q.window(field, field != "due_on"))
+    now = timezone.now()
+    period = Q(**q.window(field, field != "due_on"))
+    if q.by == "due":
+        period = (period & Q(target_at=None)) | Q(**q.window("target_at", True))
+    cancelled = Audit.objects.filter(
+        workspace=ws, resource="task", target=OuterRef("pk"), action__in=("supersede", "cancel")
+    )
+    source = product.tasks(ws, Task.objects.filter(period, workspace=ws)).annotate(
+        cancelled=Exists(cancelled)
     )
     for r in (
-        source.select_related("shipment", "owner__user")
+        source.select_related("shipment", "owner__user", "team")
         .order_by("-" + field, "-pk")
         .iterator(chunk_size=300)
     ):
         start = timezone.localdate(r.created_at)
         end = timezone.localdate(r.completed_at) if r.completed_at else None
         pending = end is None
-        late = pending and r.due_on < q.today
+        due = timezone.localdate(r.target_at) if r.target_at else r.due_on
+        late = pending and (r.target_at < now if r.target_at else due < q.today)
+        finished = not pending and not r.cancelled
         values = dict(
             pending=pending,
             overdue=late,
@@ -154,22 +164,28 @@ def tasks(ws, q):
             unassigned=pending and not r.owner_id,
             inactive=bool(pending and r.owner_id and not r.owner.active),
             managed=r.managed,
-            finished=not pending,
-            ontime=end <= r.due_on if end else None,
+            finished=finished,
+            cancelled=r.cancelled,
+            ontime=(r.completed_at <= r.target_at if r.target_at else end <= due)
+            if finished
+            else None,
             age=(q.today - start).days if pending else None,
-            late_days=(q.today - r.due_on).days if late else None,
-            elapsed=hours(r.created_at, r.completed_at),
+            late_days=(q.today - due).days if late else None,
+            elapsed=hours(r.created_at, r.completed_at) if finished else None,
             jobs=(r.shipment_id,) if r.shipment_id else (),
         )
         j = r.shipment
         dims = dict(
             owner=who(r.owner),
+            team=dim(r.team_id, r.team.name if r.team_id else None),
             kind=origin(r),
             priority=dim(r.priority),
             state=dim("overdue", "逾期未完成|Overdue")
             if late
             else dim("pending", "待办|Pending")
             if pending
+            else dim("cancelled", "取消或替代|Cancelled or superseded")
+            if r.cancelled
             else dim("done", "已完成|Completed"),
         )
         dims.update(lane(j) if j else {k: dim(None) for k in LANE})
@@ -180,13 +196,18 @@ def tasks(ws, q):
         )
         notes = [
             extra("创建|Created", start),
-            extra("到期|Due", r.due_on),
+            extra(
+                "到期|Due",
+                timezone.localtime(r.target_at).isoformat(timespec="minutes")
+                if r.target_at
+                else r.due_on,
+            ),
             extra("完成|Completed", end),
         ]
         if j:
             notes.append(extra("单票|Job", j.number, f"/shipments/{j.pk}"))
         yield Fact(
-            {"created": start, "completed": end, "due": r.due_on}[q.by],
+            {"created": start, "completed": end, "due": due}[q.by],
             r.number,
             f"/tasks/{r.pk}",
             dims,
@@ -199,9 +220,9 @@ def tasks(ws, q):
 TASKS = Report(
     "tasks",
     "待办与异常|Tasks & exceptions",
-    "以可见任务为单位，含人工和系统任务。同一异常可关联多项任务。逾期与未完成按今天判断，历史区间也反映最新处理结果。|Visible tasks, including manual work. One exception can involve multiple tasks. Overdue and open status reflect today, even for past cohorts.",
+    "以可见任务为单位，含人工和系统任务。采用更早的团队时限与业务到期日，按当前状态统计。取消、被替代的任务不计入完成率及办理时长。|Current status of visible tasks using the earlier of the team target and due date. Completion metrics exclude cancelled and superseded work.",
     {"due": "到期日|Due date", "created": "创建日|Created", "completed": "完成日|Completed"},
-    ("owner", "kind", "state", "priority", "mode", "direction", "customer", *LANE),
+    ("owner", "team", "kind", "state", "priority", "mode", "direction", "customer", *LANE),
     (
         count("tasks", "任务数|Tasks"),
         Measure("pending", "未完成|Open"),
@@ -212,6 +233,7 @@ TASKS = Report(
         Measure("managed", "受流程约束|Managed by workflow"),
         distinct("jobs", "关联单票|Linked jobs"),
         Measure("finished", "已完成|Completed"),
+        Measure("cancelled", "已取消或替代|Cancelled or superseded"),
         rate("ontime", "按期完成率|On time", "仅含已完成任务。|Among completed tasks."),
         mean("elapsed", "平均处理用时|Time to completion", "h"),
         mean("age", "待办平均天数|Open age"),

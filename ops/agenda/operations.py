@@ -5,6 +5,7 @@ from datetime import timedelta
 from itertools import islice
 
 from django.db.models import Prefetch, Q
+from django.utils import timezone
 
 from .. import product
 from ..access import DESK, LEADS, STAFF
@@ -308,6 +309,8 @@ def open_tasks(ctx):
                     continue
                 path = t.work_link
                 group = task_group(path)
+            target = timezone.localtime(t.target_at) if t.target_at else None
+            day = target.date() if target else t.due_on
             record = ctx.signal(
                 t,
                 "task",
@@ -321,11 +324,11 @@ def open_tasks(ctx):
                 if t.managed
                 else "确认办理结果并记录依据。|Record the outcome and evidence.",
                 priority=0
-                if t.priority == "high" and t.due_on <= ctx.today
+                if (target and target <= ctx.now) or (t.priority == "high" and day <= ctx.today)
                 else 1
-                if t.priority == "high" or t.due_on <= ctx.today
+                if t.priority == "high" or day <= ctx.today
                 else 2,
-                due=t.due_on,
+                due=target or day,
                 title=t.title,
                 owner=t.owner_id,
                 shipment=t.shipment_id,

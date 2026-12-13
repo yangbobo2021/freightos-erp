@@ -31,6 +31,7 @@ DIMENSIONS = {
     "equipment": "装载单元|Equipment",
     "customer": "客户|Customer",
     "owner": "负责人|Owner",
+    "team": "经办团队|Handling team",
     "carrier": "承运人|Carrier",
     "lane": "线路|Trade lane",
     "origin": "起运地|Origin",

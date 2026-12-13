@@ -443,6 +443,10 @@ class Payment(Record):
 
 
 class Task(Numbered):
+    team = models.ForeignKey(
+        "DeskTeam", on_delete=models.PROTECT, null=True, blank=True, related_name="tasks"
+    )
+    target_at = models.DateTimeField(null=True, blank=True)
     shipment = models.ForeignKey(
         Shipment, on_delete=models.PROTECT, null=True, blank=True, related_name="tasks"
     )
@@ -491,6 +495,10 @@ class Document(Numbered):
 
 
 class Rule(Record):
+    team = models.ForeignKey(
+        "DeskTeam", on_delete=models.PROTECT, null=True, blank=True, related_name="rules"
+    )
+    auto_assign = models.BooleanField(default=False)
     title = models.CharField(max_length=150)
     stage = models.CharField(
         max_length=16,
