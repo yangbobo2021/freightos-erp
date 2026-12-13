@@ -2,7 +2,17 @@
 from django.db import models as m
 
 from ..controls.models import Reviewed
-from ..models import CargoLine, Container, Customer, Leg, Membership, Numbered, Record, Shipment
+from ..models import (
+    CargoLine,
+    Container,
+    Customer,
+    Document,
+    Leg,
+    Membership,
+    Numbered,
+    Record,
+    Shipment,
+)
 from ..supply.models import units
 
 P = m.PROTECT
@@ -365,3 +375,72 @@ class RailLoad(Record):
     class Meta:
         constraints = [m.UniqueConstraint(fields=["hop", "lot"], name="rail_lot_per_hop")]
         indexes = [m.Index(fields=["workspace", "state", "slot"])]
+
+
+class RailNote(Reviewed):
+    plan = m.ForeignKey(RailPlan, on_delete=P, related_name="notes")
+    issuer = m.ForeignKey(Customer, on_delete=P, related_name="rail_notes")
+    predecessor = m.ForeignKey("self", on_delete=P, null=True, related_name="reconsigned")
+    replaces = m.OneToOneField("self", on_delete=P, null=True, related_name="replacement")
+    edition = m.PositiveIntegerField()
+    reference = m.CharField(max_length=100)
+    profile = m.CharField(max_length=16)
+    first = m.PositiveIntegerField()
+    last = m.PositiveIntegerField()
+    boundary = m.ForeignKey(RailStation, on_delete=P, null=True, related_name="boundaries")
+    medium = m.CharField(max_length=20)
+    issued = m.DateField()
+    takeover = m.DateField()
+    terms = m.JSONField()
+    facts = m.JSONField()
+    proposal = m.JSONField(default=dict)
+    digest = m.CharField(max_length=64)
+    actor = m.ForeignKey(Membership, on_delete=P, null=True, related_name="+")
+    receipt = m.CharField(max_length=100, blank=True)
+    counterparty = m.CharField(max_length=140, blank=True)
+    accepted_at = m.DateTimeField(null=True)
+    authority = m.CharField(max_length=300, blank=True)
+    original = m.CharField(max_length=300, blank=True)
+    signature = m.CharField(max_length=240, blank=True)
+    withdrawal = m.JSONField(default=dict)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.CheckConstraint(condition=m.Q(first__lte=m.F("last")), name="rail_note_order"),
+            m.UniqueConstraint(
+                fields=["workspace", "issuer", "reference"],
+                condition=~m.Q(state__in=["rejected", "void"]),
+                name="issuer_note_once",
+            ),
+        ]
+        indexes = [m.Index(fields=["workspace", "profile", "state"])]
+
+
+class RailCoverage(Record):
+    note = m.ForeignKey(RailNote, on_delete=P, related_name="coverage")
+    load = m.ForeignKey(RailLoad, on_delete=P, related_name="coverage")
+    active = m.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(
+                fields=["load"], condition=m.Q(active=True), name="rail_note_one_cover"
+            )
+        ]
+
+
+class RailAttachment(Record):
+    note = m.ForeignKey(RailNote, on_delete=P, related_name="attachments")
+    document = m.ForeignKey(Document, on_delete=P, null=True, related_name="rail_attachments")
+    label = m.CharField(max_length=140)
+    reference = m.CharField(max_length=120)
+    held_by = m.CharField(max_length=200)
+    checksum = m.CharField(max_length=64, blank=True)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(
+                fields=["note", "reference", "label"], name="rail_note_attachment_once"
+            )
+        ]

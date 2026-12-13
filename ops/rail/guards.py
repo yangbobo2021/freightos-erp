@@ -15,6 +15,13 @@ def uncommitted(job):
 
 
 def protect(job, attrs):
+    if job and any(k in attrs and attrs[k] != getattr(job, k) for k in ("shipper", "consignee")):
+        ensure(
+            not job.rail_orders.filter(
+                plans__notes__state__in=("draft", "verified", "accepted")
+            ).exists(),
+            "运单已引用收发货方。",
+        )
     if job and any(
         k in attrs and attrs[k] != getattr(job, k)
         for k in (

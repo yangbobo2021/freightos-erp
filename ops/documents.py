@@ -359,6 +359,9 @@ class Documents(ReadRecords):
         ensure_open(doc.shipment)
         if doc.archived_reason:
             raise ValidationError("已归档单证不可更改。")
+        from .rail.notes import protect as rail_protect
+
+        rail_protect(doc)
         if doc.duty_notices.filter(state="issued").exists():
             raise ValidationError("已办理税单的凭据不能修改，请先按原税单处理更正。")
         if doc.certificates.filter(state__in=("received", "verified")).exists():
@@ -383,6 +386,9 @@ class Documents(ReadRecords):
         ensure_open(doc.shipment)
         if doc.archived_reason:
             raise ValidationError("单证已归档。")
+        from .rail.notes import protect as rail_protect
+
+        rail_protect(doc)
         if doc.duty_notices.filter(state="issued").exists():
             raise ValidationError("已办理税单的凭据不能修改，请先按原税单处理更正。")
         if doc.certificates.filter(state__in=("received", "verified")).exists():

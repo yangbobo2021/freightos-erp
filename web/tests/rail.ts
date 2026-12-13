@@ -227,3 +227,45 @@ export async function routeOrder(
   )) as unknown as { preview: { options: { values: object }[] } }
   return add(path + "allocate", { ...preview.preview.options[0].values, ...verification }, order.version)
 }
+
+export const terms = (id: string) => ({
+  reference: "RN-" + id,
+  place: "Station office",
+  issued: day(-6),
+  takeover: day(-5),
+  consignor_address: "One Road",
+  consignee_address: "Two Road",
+  carrier_address: "Carrier Center",
+  terms: "Terms per reference 32",
+  payment: "As contracted",
+  scope_authority: "Checked conditions",
+  attachments_statement: "None per carrier",
+  ...verification,
+})
+
+export async function railConsignment(
+  add: Add,
+  approve: Add,
+  order: Awaited<ReturnType<Add>>,
+  id: string,
+) {
+  const path = order.link.slice(1) + "/"
+  const preview = (await add(path + "papers", { profile: "local" }, order.version)) as unknown as {
+    preview: { options: { values: object }[] }
+  }
+  const n = await add(
+    path + "prepare-local",
+    { ...preview.preview.options[0].values, ...terms(id), medium: "electronic" },
+    order.version,
+  )
+  const verified = await approve(
+    n.link.slice(1) + "/review",
+    { decision: "accept", ...verification },
+    n.version,
+  )
+  return add(
+    n.link.slice(1) + "/accept",
+    handoff(-101, "REC" + id, { signature: "Certified", original: "Records vault" }),
+    verified.version,
+  )
+}

@@ -293,3 +293,69 @@ class RailCase(BoardCase):
 
     def allocate(self, r, trains=(), **kw):
         return self.act(r, "allocate", self.path(r, trains, **kw))
+
+    def planned(self, tag="J1", start=6, step=5, **kw):
+        r = self.train(start=start, step=step, reference="RUN" + tag)
+        w = self.wagon("W" + tag)
+        self.place(r, self.slot(w))
+        job = self.job(tag)
+        booking = self.booking(job, tag, ready=self.at(-130), deadline=self.at(40), **kw)
+        self.lot(booking)
+        self.booked(booking, tag + "K")
+        self.allocate(booking, [r])
+        return job, booking, r, w
+
+    def paper(self, r, profile="local", **kw):
+        return self.act(r, "papers", dict(profile=profile, **kw))["preview"]["options"][0]["values"]
+
+    def prepare(self, r, data, profile="local", ref="WB", status=200, **kw):
+        body = dict(
+            reference=ref,
+            medium="electronic",
+            place="Test office",
+            issued=self.date(-6),
+            takeover=self.date(-5),
+            consignor_address="One Road",
+            consignee_address="Two Road",
+            carrier_address="Railway House",
+            terms="Per contract 28",
+            payment="Consignor under contract 28",
+            scope_authority="Authority verified",
+            attachments_statement="List per receipt",
+            **self.proof,
+        )
+        if profile in ("cim", "joint"):
+            body.update(clause="Approved wording, clause 4")
+        if profile in ("smgs", "joint"):
+            body.update(
+                border="Frontier stations confirmed",
+                weight_method="Weight record",
+                provider="Carrier",
+                language="Carrier language",
+                contracted=self.date(-6),
+            )
+        if profile == "joint":
+            body.update(transition="to_smgs", participants="Contract parties")
+        if profile == "cn":
+            body.update(
+                agent="Agent",
+                agent_contact="Desk 1",
+                consignor_contact="Desk 2",
+                consignee_contact="Desk 3",
+            )
+        if profile == "na":
+            body.update(routing="Carrier routing agreed")
+        body.update(data)
+        for v in body.get("codes", []):
+            v["code"] = "0123456"
+        return self.act(r, "prepare-" + profile, body | kw, status)
+
+    def signed(self, n, at=-110, status=200, ref="CERT"):
+        self.review(n)
+        self.act(
+            n,
+            "accept",
+            self.trace(at, ref, signature="Receipt verification", original="Custodian vault"),
+            status,
+        )
+        return n

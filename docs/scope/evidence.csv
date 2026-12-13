@@ -569,6 +569,17 @@ R008,ops/tests/test_railpaths.py::RailPaths.test_recommendation_never_writes_sta
 R008,ops/tests/test_railpaths.py::RailPaths.test_through_wagon_follows_both_trains_before_empty_wagon_and_carrier_limits
 R008,ops/tests/test_railpaths.py::RailPaths.test_through_wagon_or_authorized_reload_and_gauge_change
 R008,"web/tests/railpaths.spec.ts::inspect a rail route with limited history, reserve it and release all sectors"
+R009,ops/tests/test_railnotes.py::RailNotes.test_cn_local_and_na_inputs_enforce_scope_and_fields
+R010,ops/tests/test_railnotes.py::RailNotes.test_common_note_needs_intermediate_station_and_commodity_code
+R010,ops/tests/test_railnotes.py::RailNotes.test_reconsignment_chain_requires_predecessor_and_releases_downstream_first
+R010,ops/tests/test_railnotes.py::RailNotes.test_split_by_lot_versus_multiple_wagon_agreement
+R010,"web/tests/railnotes.spec.ts::prepare a scoped rail consignment, verify independently and track the original"
+R011,ops/tests/test_railnotes.py::RailNotes.test_accepted_address_recall_never_replays_contract_or_permit
+R011,ops/tests/test_railnotes.py::RailNotes.test_draft_review_attachment_protection_receipt_and_replacement_history
+R011,ops/tests/test_railnotes.py::RailNotes.test_reconsignment_chain_requires_predecessor_and_releases_downstream_first
+R011,ops/tests/test_railnotes.py::RailNotes.test_split_by_lot_versus_multiple_wagon_agreement
+R011,"web/tests/railnotes.spec.ts::prepare a scoped rail consignment, verify independently and track the original"
+R013,ops/tests/test_railnotes.py::RailNotes.test_reconsignment_chain_requires_predecessor_and_releases_downstream_first
 R014,ops/tests/test_railorders.py::RailBookings.test_multimodal_quantities_independent_across_two_rail_legs
 R015,ops/tests/test_railorders.py::RailBookings.test_operator_revisions_keep_manifest_and_wait_for_release_before_rebooking
 R015,ops/tests/test_railruns.py::RailRunTests.test_changes_preserve_handoffs_reservations_and_remember_previous_timetable

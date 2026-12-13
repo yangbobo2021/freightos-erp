@@ -255,6 +255,9 @@ def approve(board, r, d):
 
 def rollback(board, r, d):
     plan = r.plans.get(state="active")
+    ensure(
+        not plan.notes.exclude(state__in=("void", "rejected")).exists(), "请先按原单解除运单覆盖。"
+    )
     ensure(not plan.hops.exclude(state="planned").exists(), "请先核对正在执行的配载。")
     for hop in plan.hops.select_related("train"):
         ensure(
