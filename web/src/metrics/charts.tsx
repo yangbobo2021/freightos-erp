@@ -27,6 +27,7 @@ const highlights: Record<string, string[]> = {
   aging: ["balance", "overdue", "late30", "older"],
   payable_age: ["balance", "overdue", "late30", "older"],
   quotes: ["conversion", "offers", "accepted", "turnaround"],
+  advice: ["adoption", "conversion", "on_time", "settled"],
   air: ["confirmed", "orders", "waiting", "response"],
   flights: ["kg", "flights", "jobs", "arr_ontime"],
   ocean: ["acceptance", "initial", "response", "automation"],

@@ -56,7 +56,9 @@ export default function Performance() {
   }, [key, result.data])
   const r = result.data || (result.loading && last?.key === key ? last.data : null)
   const change: Change = (values, reset = false) => {
-    const next = new URLSearchParams(params)
+    // A browser history update commits before the router's transition renders.
+    // Preserve any filter submitted in the gap before this second control changed.
+    const next = new URLSearchParams(window.location.search)
     next.delete("page")
     if (reset) for (const k of ["group_page", "segment", "slice", "include"]) next.delete(k)
     for (const [k, v] of Object.entries(values))
