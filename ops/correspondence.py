@@ -14,7 +14,7 @@ from rest_framework.exceptions import ValidationError
 
 from .access import Conflict, positive_id, record_event, revise
 from .checks import normalize
-from .extraction import MAIL_KEYS, extract, observations
+from .extraction import observations, read_parts
 from .files import MAX_BYTES, limited, parse_email, read_file
 from .loadsheet.calculation import suggestions
 from .loadsheet.reader import analyze
@@ -131,12 +131,7 @@ def collect_fields(subject, body, attachments, *, edition=0):
     fields = {}
     candidates = {}
 
-    def add(source, text, checksum=None, grid=None, *, projection=False):
-        groups = (
-            {key: [{"value": value}] for key, value in suggestions(grid).items()}
-            if grid
-            else observations(text)
-        )
+    def add(source, groups, checksum=None, grid=None, *, projection=False):
         for k, rows in groups.items():
             for row in rows:
                 fields.setdefault(k, row["value"])
@@ -151,12 +146,11 @@ def collect_fields(subject, body, attachments, *, edition=0):
                     opt["edition"] = edition
                 candidates.setdefault(k, []).append(opt)
 
-    add("subject", subject)
-    add("body", body)
-    for key, value in extract(subject + "\n" + body, MAIL_KEYS).items():
-        if key not in fields:
-            fields[key] = value
-            candidates[key] = [{"source": "mail", "value": value, "edition": edition}]
+    title, message = read_parts([subject, body])
+    add("subject", title)
+    add("body", message)
+    modes = {row["value"] for row in candidates.get("mode", [])}
+    mode = next(iter(modes)) if len(modes) == 1 else ""
     names = [f["filename"] for f in attachments]
     for n, file in enumerate(attachments, 1):
         label = file["filename"]
@@ -164,10 +158,20 @@ def collect_fields(subject, body, attachments, *, edition=0):
             label = f"#{n} · {label}"
         if grid := analyze(file):
             name = f"{label} · {grid['sheet']} · {grid['first']}–{grid['last']}"
-            add(name, "", file["checksum"], grid)
+            add(
+                name,
+                {key: [{"value": value}] for key, value in suggestions(grid).items()},
+                file["checksum"],
+                grid,
+            )
         else:
             projected = source_lines(file)
-            add(label, projected, file["checksum"], projection=projected != file["text"])
+            add(
+                label,
+                observations(projected, mode_hint=mode),
+                file["checksum"],
+                projection=projected != file["text"],
+            )
     return fields, candidates
 
 

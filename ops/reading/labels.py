@@ -2,11 +2,12 @@
 """Recognize labelled parties, goods, house references and shipment commitments."""
 
 import re
+from dataclasses import replace
 from datetime import date
 
 from .profile import negated
 
-LABEL = r"(?:(?P<shipper>shipper|发货人|托运人)|(?P<consignee>consignee|收货人)|(?P<goods>commodity|description of goods|goods|货物名称|品名|货名)|(?P<hbl>(?:h/?b/?l|h/?awb)(?:\s*(?:no\.?|number))?|分提单号|分运单号|分单号))"
+LABEL = r"(?:(?P<notify>notify(?: party)?|通知人)|(?P<shipper>shipper|发货人|托运人)|(?P<consignee>consignee|收货人)|(?P<goods>commodity|description of goods|goods|货物名称|品名|货名)|(?P<hbl>(?:h/?b/?l|h/?awb)(?:\s*(?:no\.?|number))?|分提单号|分运单号|分单号))"
 TAG = re.compile(rf"(?<![a-zA-Z]){LABEL}(?:\s*[:=#]\s*|\s+)", re.I)
 END = re.compile(
     r"[;|。]|,\s*(?=[A-Za-z\u4e00-\u9fff ]{1,25}\s*[:=])|"
@@ -15,10 +16,16 @@ END = re.compile(
 )
 REF = re.compile(r"[A-Za-z0-9][A-Za-z0-9./_-]*")
 READY = r"货好(?:日期|时间|日)?|备货日期|(?:cargo\s+)?ready(?:\s+on|\s+date)?"
-ARRIVE = r"最迟(?:到达|送达|交付)?|不晚于|到达期限|最晚(?:到达|送达|交付)?|交付日(?:期)?|到货期限|到货日期|arriv(?:e|al)\s+by|deliver(?:y)?\s+by|(?:delivery|arrival)\s+(?:date|deadline|due)|must\s+arrive(?:\s+on)?"
+ARRIVE = r"最迟(?:到达|送达|交付)?(?:日期|时间)?|不晚于|到达期限|最晚(?:到达|送达|交付)?(?:日期|时间)?|交付日(?:期)?|到货期限|到货日期|arriv(?:e|al)\s+by|deliver(?:y)?\s+by|(?:delivery|arrival)\s+(?:date|deadline|due)|must\s+arrive(?:\s+on)?"
+CALENDAR = r"(20[0-9]{2})[-年/.]([0-9]{1,2})[-月/.]([0-9]{1,2})日?(?![0-9])"
+CHANGE = re.compile(
+    r"\s{0,16}[,;]?\s{0,16}(?:变更为|改成|改为|更正为|调整为|推迟至|提前至|changed to|corrected to|updated to|revised to)\s{0,16}[:=]?\s{0,16}"
+    + CALENDAR,
+    re.I,
+)
 DATE = re.compile(
     rf"(?<![A-Za-z])(?:(?P<ready_on>{READY})|(?P<deliver_by>{ARRIVE}))"
-    r"\s*(?:为|是|改为|调整为|is)?\s*[:=]?\s*(20[0-9]{2})[-年/.]([0-9]{1,2})[-月/.]([0-9]{1,2})日?(?![0-9])",
+    r"\s{0,16}(?:为|是|改为|调整为|is)?\s{0,16}[:=]?\s{0,16}" + CALENDAR,
     re.I,
 )
 OTHER_DUE = re.compile(
@@ -45,11 +52,22 @@ def deadlines(line):
             continue
         key = "ready_on" if m["ready_on"] else "deliver_by"
         line.emit(key, day.isoformat(), *m.span())
+        pos = m.end()
+        while change := CHANGE.match(line.text, pos):
+            pos = change.end()
+            try:
+                revised = date(*map(int, change.groups()))
+            except ValueError:
+                break
+            line.emit(key, revised.isoformat(), *change.span())
 
 
 def read(line):
-    deadlines(line)
+    masked = None
+    after = 0
     for match in TAG.finditer(line.text):
+        if match.start() < after:
+            continue
         key = match.lastgroup
         a = match.end()
         if key == "goods" and match[0].strip().lower() == "goods" and match.start() > 0:
@@ -69,4 +87,15 @@ def read(line):
                 value = value[:-1].rstrip()
         if not value or INVALID_VALUE.fullmatch(value) or negated(line.text, match):
             continue
-        line.emit(key, value, match.start(), a + len(value))
+        end = a + len(value)
+        if key in ("shipper", "consignee", "notify", "hbl"):
+            if masked is None:
+                masked = list(line.text)
+            masked[a:end] = "|" * (end - a)
+            after = end
+        if key != "notify":
+            line.emit(key, value, match.start(), end)
+    if masked:
+        line = replace(line, text="".join(masked))
+    deadlines(line)
+    return line

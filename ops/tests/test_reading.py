@@ -1,6 +1,16 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Verify operational evidence through the inbox, supplemental mail, and workbench."""
 
+import io
+import json
+from contextlib import redirect_stdout
+from unittest.mock import patch
+
+from django.test import SimpleTestCase
+
+from ops.movement import Direction, Mode
+from scripts import check_intake
+
 from .test_correspondence import IntakeCase, upload
 
 
@@ -105,3 +115,97 @@ class IntakeEvidence(IntakeCase):
         self.assertEqual(len(rows), 12)
         self.assertTrue(rows[-1]["truncated"])
         self.assertEqual(mail["body"], body)
+
+    def test_air_subject_resolves_body_codes_and_source_locations(self):
+        mail = self.send(
+            dict(
+                subject="Air freight export",
+                body="Flight request\nPVG via DOH to LHR",
+                file=upload("amend.txt", "Destination: FRA"),
+            )
+        )
+        result = self.call("get", f"inbox/{mail['id']}")
+        self.assertEqual(result["fields"]["origin"], "CNPVG")
+        self.assertEqual(result["conflicts"], ["destination"])
+        self.assertEqual(
+            [(r["value"], r["source"], r["line"]) for r in result["candidates"]["destination"]],
+            [("GBLHR", "body", 2), ("DEFRA", "amend.txt", 1)],
+        )
+        self.assertEqual(result["candidates"]["mode"][0]["source"], "subject")
+
+    def test_separate_goods_from_addresses_and_human_review_classes(self):
+        mail = self.create(
+            "inbox",
+            dict(
+                subject="海运出口",
+                body="发货人：上海冷链有限公司\n收货人：Lima Import & Export\n货类：危险品",
+            ),
+        )
+        self.assertEqual(
+            mail["fields"],
+            {
+                "mode": "ocean",
+                "direction": "export",
+                "shipper": "上海冷链有限公司",
+                "consignee": "Lima Import & Export",
+                "category": "hazardous",
+            },
+        )
+        self.assertEqual(mail["candidates"]["category"][0]["line"], 3)
+        self.assertFalse(mail["reviewed_by"])
+
+    def test_combined_mode_uses_leg_context_but_respects_alternatives(self):
+        route = self.create(
+            "inbox", dict(subject="多式联运", body="铁路和公路，起运地宁波；目的地汉堡")
+        )
+        self.assertEqual(
+            route["fields"], dict(origin="CNNGB", destination="DEHAM", mode="multimodal")
+        )
+        other = self.create("inbox", dict(subject="Other options", body="多式联运或空运"))
+        self.assertEqual([v["value"] for v in other["candidates"]["mode"]], ["multimodal", "air"])
+
+
+class AnnotatedLetters(SimpleTestCase):
+    def test_both_local_evidence_paths_across_modes_and_directions(self):
+        expected = []
+        for name, count in [("intake.jsonl", 54), ("second-intake.jsonl", 36)]:
+            with self.subTest(corpus=name):
+                example = check_intake.DEFAULT.with_name(name)
+                rows = [
+                    json.loads(line) for line in example.read_text(encoding="utf-8").splitlines()
+                ]
+                self.assertEqual(len(rows), count)
+                expected.extend(row["expect"] for row in rows)
+                report = io.StringIO()
+                with (
+                    redirect_stdout(report),
+                    patch("sys.argv", ["cli", str(example), "--details", "--strict"]),
+                ):
+                    result = check_intake.main()
+                self.assertEqual(result, 0, report.getvalue())
+                self.assertIn(f"Exact {count}/{count}", report.getvalue())
+
+        self.assertTrue(set(Mode.values) <= {e.get("mode") for e in expected})
+        self.assertTrue(set(Direction.values) <= {e.get("direction") for e in expected})
+
+    def test_report_does_not_disclose_original_or_labels(self):
+        secret = "Sensitive material"
+        bad = json.dumps(
+            dict(
+                id=secret,
+                text=f"Goods: {secret}",
+                expect={"goods": "Another name", "weight": "300"},
+            )
+        )
+        out = io.StringIO()
+        with (
+            patch.object(check_intake.Path, "open", return_value=io.StringIO(bad)),
+            redirect_stdout(out),
+            patch("sys.argv", ["cli", "--details", "--strict"]),
+        ):
+            result = check_intake.main()
+        self.assertEqual(result, 1)
+        self.assertIn("goods/wrong", out.getvalue())
+        self.assertIn("weight/missed", out.getvalue())
+        self.assertNotIn(secret, out.getvalue())
+        self.assertNotIn("Another name", out.getvalue())

@@ -90,26 +90,50 @@ def normalize_fields(raw, allowed):
     return result
 
 
-def observations(text, keys=MAIL_KEYS, *, mode_hint=""):
-    # Identify mode across all lines before resolving airport vs surface codes.
+def read_parts(parts, keys=MAIL_KEYS, *, mode_hint=""):
+    """Share only an unambiguous transport mode across a subject and body."""
+    keys = tuple(keys)
     allowed = tuple(dict.fromkeys((*keys, "mode")))
-    evidence = Evidence(normalize_fields, allowed)
-    lines = [
-        evidence.line(number, raw) for number, raw in enumerate(text.splitlines(), 1) if raw.strip()
-    ]
-    for line in lines:
-        profile.read(line)
-        measures.read(line)
-        labels.read(line)
-    modes = evidence.options.get("mode", [])
-    combined = [row for row in modes if row["value"] == "multimodal"]
-    if combined:
-        modes = evidence.options["mode"] = combined
+    sources = []
+    modes = set()
+    mixed = False
+    for text in parts:
+        evidence = Evidence(normalize_fields, allowed)
+        lines = []
+        for number, raw in enumerate(text.splitlines(), 1):
+            if not raw.strip():
+                continue
+            line = labels.read(evidence.line(number, raw))
+            profile.read(line)
+            measures.read(line)
+            lines.append(line)
+        local_modes = {row["value"] for row in evidence.options.get("mode", [])}
+        modes.update(local_modes)
+        mixed = mixed or (len(local_modes) > 1 and bool(profile.ALTERNATIVE.search(text)))
+        sources.append((evidence, lines))
+    if "multimodal" in modes and not mixed:
+        modes = {"multimodal"}
+        for evidence, _ in sources:
+            entries = [
+                row for row in evidence.options.get("mode", []) if row["value"] == "multimodal"
+            ]
+            if entries:
+                evidence.options["mode"] = entries
+            else:
+                evidence.options.pop("mode", None)
     if len(modes) <= 1:
-        mode = modes[0]["value"] if modes else mode_hint
-        for line in lines:
-            routes.read(line, mode == "air")
-    return {key: rows for key, rows in evidence.ordered().items() if key in keys}
+        mode = next(iter(modes), mode_hint)
+        for _, lines in sources:
+            for line in lines:
+                routes.read(line, mode == "air")
+    return [
+        {key: rows for key, rows in evidence.ordered().items() if key in keys}
+        for evidence, _ in sources
+    ]
+
+
+def observations(text, keys=MAIL_KEYS, *, mode_hint=""):
+    return read_parts([text], keys, mode_hint=mode_hint)[0]
 
 
 def extract(text, keys=FIELDS):

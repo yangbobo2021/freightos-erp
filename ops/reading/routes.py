@@ -9,6 +9,18 @@ from ..ports import PORTS
 
 PORT_NAMES = {s.lower(): code for code, r in PORTS.items() for s in (r["zh"], r["en"], code)}
 AIR_NAMES = {name: iata for iata, name in NAMES.items()}
+AIR_NAMES.update(
+    {
+        "仁川": "ICN",
+        "成田": "NRT",
+        "羽田": "HND",
+        "浦东": "PVG",
+        "虹桥": "SHA",
+        "樟宜": "SIN",
+        "希思罗": "LHR",
+        "戴高乐": "CDG",
+    }
+)
 
 
 def alternatives(names):
@@ -28,7 +40,7 @@ LABEL = re.compile(
     rf"(?<![A-Za-z])(?:(?P<origin>{ORIGIN})|(?P<destination>{DESTINATION}))\s*(?:改为|变更为|调整为|是|为|is|changed to)?\s*[:=#]?\s*$",
     re.I,
 )
-CONNECT = re.compile(r"\s*(?:→|➜|⇒|->|=>|至|到|运至|发往|到达|运往|[-/–—]|to)\s*", re.I)
+CONNECT = re.compile(r"\s*(?:→|➜|⇒|->|=>|至|到|运至|运到|发往|到达|运往|[-/–—]|to)\s*", re.I)
 VIA = re.compile(r"\s*[,;(]?\s*(?:via|through|经由|中转|经|途经)\s*[:=]?\s*", re.I)
 REFERENCE = re.compile(
     r"(?:[\w./-]*(?:awb|hbl|ref|id|order|invoice|quote|booking|reference|shipment|job)(?: no\.?| number)?|编号|单号)\s*[:=#]?\s*$",
@@ -55,6 +67,8 @@ def places(line, air):
             raw = AIR_NAMES.get(hit[0], hit[0].upper())
             if not label and hit[0].isascii() and not hit[0].isupper() and raw not in NAMES:
                 continue
+            if line.text.startswith("机场", b):
+                b += 2
             code = airport_code(raw[-3:])
             if len(code) != 5 or (len(raw) > 3 and raw != code):
                 continue

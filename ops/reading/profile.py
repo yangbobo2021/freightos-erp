@@ -8,7 +8,7 @@ from ..movement import EQUIPMENT
 RULES = {
     "mode": {
         "air": r"空运|航空货运|(?<![A-Za-z])(?:air\s*(?:freight|cargo|shipment|express|export|import|rfq)|(?:h|m)?awb)(?![A-Za-z])|(?<![A-Za-z])air(?=\s*(?:[|;:/-]|$))",
-        "ocean": r"海运|(?<![A-Za-z])(?:ocean|sea(?:\s+freight)?)(?![A-Za-z])",
+        "ocean": r"(?<!上)海运(?!输公司)|(?<![A-Za-z])(?:ocean|sea(?:\s+freight)?)(?![A-Za-z])",
         "road": r"公路|卡车|\b(?:ftl|ltl|trucking|truckload|road freight|road transport)\b",
         "rail": r"铁路|班列|\brail(?:way)? (?:freight|cargo|transport|shipment)\b",
         "river": r"内河|驳船|\b(?:barge|inland waterway)\b",
@@ -44,13 +44,14 @@ RULES = {
         "special": r"其他特殊货物|\bother special cargo\b",
     },
 }
+ALTERNATIVE = re.compile(r"或|比较|选择|备选|改为|\b(?:or|vs|versus|alternative|instead)\b", re.I)
 PROFILES = {
     key: re.compile("|".join(f"(?P<{name}>{pattern})" for name, pattern in rules.items()), re.I)
     for key, rules in RULES.items()
 }
 NEGATIVE = re.compile(
     r"(?:(?:\bnon|\bno|\bnot|\bwithout|\bexcept|\bexclude|\bexcluding|\bavoid)"
-    r"(?:[- ]?(?:a|an|for|any|using|by|via|required|shipping))?|"
+    r"(?:[- ]?(?:a|an|for|any|use|using|by|via|required|shipping))?|"
     r"并非|非|不属于|不含|不用|不走|不是|不做|不需要|无需|无须|没有|不|取消|禁止)"
     r"[\s\-:]*$",
     re.I,
@@ -64,7 +65,7 @@ CODE = re.compile(
 )
 OTHER = "|".join(k for k, v in EQUIPMENT if not k[0].isdigit())
 UNIT = re.compile(
-    rf"(?<![A-Za-z0-9.,])([0-9]{{1,3}})\s*(?:[X×*]|个|台)\s*(?:(20|40|45)\s*['’′]?\s*(GP|HC|HQ|RF|DC|OT|FR|TK)|({OTHER}))(?![A-Za-z0-9])",
+    rf"(?<![A-Za-z0-9.])(?<![0-9],)([0-9]{{1,3}})\s*(?:[X×*]|个|台)\s*(?:(20|40|45)\s*['’′]?\s*(GP|HC|HQ|RF|DC|OT|FR|TK)|({OTHER}))(?![A-Za-z0-9])",
     re.I,
 )
 EQUIPMENT_SET = {k for k, v in EQUIPMENT}
@@ -86,7 +87,7 @@ def read(line):
             # SEA is also an airport. Never infer ocean mode from a bare stop in a route.
             if match[0].lower() == "sea" and (
                 ROUTE_CONTEXT.search(line.text[max(0, match.start() - 30) : match.start()])
-                or re.match(r"\s*(?:[→/–—-]|to\b)", line.text[match.end() :], re.I)
+                or re.match(r"\s*(?:[→/–—-]|to\b)", line.text[match.end() : match.end() + 25], re.I)
             ):
                 continue
             line.emit(key, match.lastgroup, *match.span())
@@ -105,6 +106,6 @@ def read(line):
         prefix = line.text[max(0, match.start() - 35) : match.start()]
         if negated(line.text, match) or ROUTE_CONTEXT.search(prefix):
             continue
-        if re.match(r"\s*(?:[→–—-]|to\b)", line.text[match.end() :], re.I):
+        if re.match(r"\s*(?:[→–—-]|to\b)", line.text[match.end() : match.end() + 25], re.I):
             continue
         line.emit("incoterm", match[0], *match.span())
