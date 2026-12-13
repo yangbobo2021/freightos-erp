@@ -120,7 +120,7 @@ export type MenuRequest = {
 }
 export type Notice = { text: string; error?: boolean }
 
-export const Locale = createContext<{ t: T; lang: Lang; toggle: () => void }>({
+export const Locale = createContext<{ t: T; lang: Lang; toggle: () => void; follow?: () => void }>({
   t: (zh) => zh,
   lang: "zh",
   toggle: () => {},

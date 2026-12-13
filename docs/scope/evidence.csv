@@ -1035,7 +1035,9 @@ K006,web/tests/connections.spec.ts::Two offices agree on a reduced scope before 
 K006,web/tests/oceantransfer.spec.ts::The destination reviews the FCL seal and local manifest without asserting origin events
 K006,"web/tests/officefiles.spec.ts::Review an electronic pack, file the original, post its receipt and relay actual local progress"
 K006,web/tests/transfers.spec.ts::Two-house packet stays private until review and retains the receiver's return
+K007,ops/tests/test_offices.py::OfficeTests.test_workspace_language_is_independent_and_admin_only
 K007,"web/tests/00-export.spec.ts::initialize once, inspect training routes, trace discrepancies and switch languages"
+K007,"web/tests/language.spec.ts::Follow office language, override it on one device and keep client access independent"
 K007,web/tests/people.spec.ts::Review the active team on a phone without opening freight or permission tools
 L001,ops/tests/test_fleet.py::FleetTests.test_owned_and_contract_carriers_validate_distinct_resources
 L001,ops/tests/test_fleet.py::FleetTests.test_two_defects_remain_blocked_until_each_has_independent_release

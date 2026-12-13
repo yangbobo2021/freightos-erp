@@ -171,7 +171,7 @@ export function Password({ close }: Close) {
   )
 }
 export function Settings() {
-  const { t } = useLang(),
+  const { t, follow } = useLang(),
     { workspace: ws, user, members, reloadSession } = useApp()
   const admin = ws.role === "admin"
   const invites = useQuery<Invite[]>(admin ? "invitations" : null)
@@ -191,6 +191,19 @@ export function Settings() {
         }
       />
       <div className="stack">
+        {follow && (
+          <div className="actions">
+            <span className="hint">
+              {t(
+                "本机为当前账号和机构单独选择了界面语言。",
+                "This device uses your personal language choice for this office.",
+              )}
+            </span>
+            <button className="btn tiny" onClick={follow}>
+              {t("恢复机构默认语言", "Use office default")}
+            </button>
+          </div>
+        )}
         {ws.training && (
           <Flag>
             {t(

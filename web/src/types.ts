@@ -30,6 +30,7 @@ export type Workspace = {
   version: number
   country: string
   base_currency: string
+  language: Lang | ""
   time_zone: string
   entity_type: "company" | "branch"
   id: number

@@ -8,7 +8,15 @@ import type { Workspace, Page } from "./types"
 
 type Profile = Pick<
   Workspace,
-  "name" | "id" | "country" | "time_zone" | "base_currency" | "code" | "entity_type" | "version"
+  | "name"
+  | "id"
+  | "country"
+  | "time_zone"
+  | "base_currency"
+  | "language"
+  | "code"
+  | "entity_type"
+  | "version"
 > & { tax_number: string; address: string; today: string }
 type OfficeInfo = { current: Profile; offices: Profile[]; currency_locked: boolean }
 type Place = {
@@ -224,6 +232,14 @@ function ProfileForm({
             ) : (
               <>
                 <label>
+                  {t("默认界面语言", "Default language")}
+                  <select name="language" defaultValue={edit ? here.language : ""}>
+                    <option value="">{t("跟随登录页", "Use sign-in language")}</option>
+                    <option value="zh">简体中文</option>
+                    <option value="en">English</option>
+                  </select>
+                </label>
+                <label>
                   {t("本位币", "Base currency")}
                   <select
                     name="base_currency"
@@ -321,6 +337,14 @@ export function OfficePanel() {
               [t("本位币", "Base currency"), here.base_currency],
               [t("业务时区", "Time zone"), here.time_zone],
               [t("当地日期", "Local date"), here.today],
+              [
+                t("默认界面语言", "Default language"),
+                here.language === "zh"
+                  ? "简体中文"
+                  : here.language === "en"
+                    ? "English"
+                    : t("跟随登录页", "Use sign-in language"),
+              ],
               [t("税务登记号", "Tax registration"), here.tax_number],
               [t("办公地址", "Office address"), here.address],
             ]}

@@ -25,6 +25,7 @@ class CompanyForm(serializers.Serializer):
     country = serializers.ChoiceField(choices=COUNTRY_CODES)
     time_zone = serializers.ChoiceField(choices=TIME_ZONES)
     base_currency = serializers.ChoiceField(choices=currencies())
+    language = serializers.ChoiceField(choices=("zh", "en"), allow_blank=True, required=False)
     tax_number = serializers.CharField(max_length=90, allow_blank=True, required=False)
     address = serializers.CharField(max_length=400, allow_blank=True, required=False)
 

@@ -93,6 +93,7 @@ def session_data(request):
                     "country": m.workspace.country,
                     "entity_type": m.workspace.entity_type,
                     "time_zone": m.workspace.time_zone,
+                    "language": m.workspace.language,
                     "base_currency": m.workspace.base_currency,
                     "version": m.workspace.version,
                     "role": m.role,

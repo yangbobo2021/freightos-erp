@@ -7,6 +7,7 @@ import {
   useState,
   useEffect,
   useCallback,
+  useRef,
   useMemo,
   Component,
   type ReactNode,
@@ -16,7 +17,8 @@ import { ArrowRight, Eye, EyeOff, Globe2, LockKeyhole } from "lucide-react"
 import { Locale, useLang, createClient, type Client } from "./api"
 import { Brand, Flag, Spinner, Load, useSubmit } from "./ui"
 import { WorkspaceApp } from "./workspace"
-import type { Lang, Session } from "./types"
+import type { Session } from "./types"
+import { useLanguage } from "./language"
 import cover from "./passage.png"
 
 export function Language() {
@@ -255,15 +257,6 @@ function Account({
 
 const ClientPortal = lazy(() => import("./client"))
 function App() {
-  const [lang, setLang] = useState<Lang>(() => (localStorage.getItem("pf-lang") === "en" ? "en" : "zh"))
-  const locale = useMemo(
-    () => ({
-      lang,
-      t: (z: string, e: string) => (lang === "zh" ? z : e),
-      toggle: () => setLang((l) => (l === "zh" ? "en" : "zh")),
-    }),
-    [lang],
-  )
   const [session, setSession] = useState<Session>()
   const [failure, setFailure] = useState("")
   const [selected, setSelected] = useState(Number(localStorage.getItem("pf-workspace")))
@@ -274,6 +267,13 @@ function App() {
       ) || "",
   )
   const workspace = session?.workspaces?.find((w) => w.id === selected) ?? session?.workspaces?.[0]
+  const customer =
+    location.pathname === "/client" ||
+    location.pathname.startsWith("/client/") ||
+    (!workspace && !!session?.portals?.length)
+  const locale = useLanguage(token ? undefined : session?.user?.id, workspace, customer)
+  const { lang } = locale
+  const revision = useRef(0)
   const api = useMemo(
     () => createClient(lang, session?.csrf || "", workspace?.id),
     [lang, session?.csrf, workspace?.id],
@@ -283,19 +283,22 @@ function App() {
     localStorage.setItem("pf-workspace", String(id))
   }, [])
   const reload = useCallback(() => {
+    const current = ++revision.current
     createClient(
       lang,
       "",
     )<Session>("session")
       .then((s) => {
+        if (current !== revision.current) return
         setSession(s)
         setFailure("")
       })
-      .catch((e) => setFailure(e.message))
+      .catch((e) => {
+        if (current === revision.current) setFailure(e.message)
+      })
   }, [lang])
   useEffect(() => {
     document.documentElement.lang = lang === "zh" ? "zh-CN" : "en"
-    localStorage.setItem("pf-lang", lang)
     reload()
     window.addEventListener("check-session", reload)
     const resume = () => {
@@ -303,12 +306,15 @@ function App() {
     }
     document.addEventListener("visibilitychange", resume)
     return () => {
+      revision.current++
       window.removeEventListener("check-session", reload)
       document.removeEventListener("visibilitychange", resume)
     }
   }, [lang, reload])
   const logout = async () => {
-    setSession(await api<Session>("session", { data: { action: "logout" } }))
+    const next = await api<Session>("session", { data: { action: "logout" } })
+    revision.current++
+    setSession(next)
     setToken("")
     history.replaceState({}, "", location.pathname.startsWith("/client/") ? "/client/" : "/")
   }
@@ -322,14 +328,13 @@ function App() {
           api={api}
           token={token}
           complete={(s, id) => {
+            revision.current++
             if (id) choose(id)
             setToken("")
             setSession(s)
           }}
         />
-      ) : location.pathname === "/client" ||
-        location.pathname.startsWith("/client/") ||
-        (!workspace && session.portals?.length) ? (
+      ) : customer ? (
         <Suspense fallback={<Load />}>
           <BrowserRouter>
             <ClientPortal session={session} logout={logout} reload={reload} />

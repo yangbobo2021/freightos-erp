@@ -20,6 +20,9 @@ class Workspace(models.Model):
     country = models.CharField(max_length=2, default="CN")
     time_zone = models.CharField(max_length=64, default="Asia/Shanghai")
     base_currency = models.CharField(max_length=3, default="CNY")
+    language = models.CharField(
+        max_length=2, choices=[("zh", "简体中文"), ("en", "English")], blank=True
+    )
     tax_number = models.CharField(max_length=90, blank=True)
     address = models.CharField(max_length=400, blank=True)
     version = models.PositiveIntegerField(default=1)
