@@ -172,8 +172,8 @@ export function Dashboard() {
   const navigate = useNavigate()
   const [recent, setRecent] = useState("")
   if (!data) return <Load />
-  const cur = data.totals.USD ? "USD" : Object.keys(data.totals)[0] || "USD"
-  const margin = Number(data.totals[cur]?.margin || 0)
+  const cur = data.totals[workspace.base_currency] ? workspace.base_currency : Object.keys(data.totals)[0] || workspace.base_currency
+  const difference = money(data.totals[cur]?.margin || "0",cur)
   const missing = data.routes.filter((r) => !ports[r.origin] || !ports[r.destination]).length
   const chosen = (row: RouteTotal) =>
     navigate("/map?" + queryString({ origin: row.origin, destination: row.destination }))
@@ -238,12 +238,12 @@ export function Dashboard() {
           />
           {commercial.includes(workspace.role) ? (
             <Metric
-              title={t("本月预计毛利", "Monthly margin")}
-              value={(cur === "USD" ? "$" : cur === "CNY" ? "¥" : "") + count(margin)}
+              title={t("本月含税收支差额", "Gross AR less AP")}
+              value={(cur === "USD" ? "$" : cur === "CNY" ? "¥" : "") + difference}
               foot={t("按本月新增费用 · ", "New charges · ") + cur}
               Icon={Wallet}
               tone="violet"
-              path="/analytics"
+              path="/analytics/summary"
             />
           ) : (
             <Metric
@@ -476,7 +476,7 @@ export function BalanceTable({ totals }: { totals: Totals }) {
               t("币种", "Currency"),
               t("应收", "Revenue"),
               t("应付", "Cost"),
-              t("预计毛利", "Margin"),
+              t("含税收支差额", "Gross AR less AP"),
               t("待收款", "Open AR"),
               t("待付款", "Open AP"),
             ].map((h, i) => (
@@ -558,6 +558,11 @@ export function Analytics() {
               </Link>
             </div>
             <BalanceTable totals={data.totals} />
+            <div className="card-body">
+            <Link className="link" to={"/analytics?report=profit&from_on="+start+"&through="+end}>
+            {t("按建单日查看扣除已登记税额和代收代付后的业务毛利","See job profit by creation date, excluding recorded tax and pass-throughs")} ↗
+            </Link>
+            </div>
           </div>
           <div className="card card-body">
             <div className="section-header">
@@ -608,7 +613,7 @@ export function Analytics() {
           </div>
           <section className="card">
             <div className="card-header">
-              <h2>{t("客户毛利贡献", "Contribution by customer")}</h2>
+              <h2>{t("客户含税收支差额", "Gross difference by customer")}</h2>
               {currency && (
                 <select
                   className="short"
@@ -629,8 +634,8 @@ export function Analytics() {
                     <th>{t("客户", "Customer")}</th>
                     <th>{t("应收", "Revenue")}</th>
                     <th>{t("应付", "Costs")}</th>
-                    <th>{t("毛利", "Margin")}</th>
-                    <th>{t("毛利率", "Margin %")}</th>
+                    <th>{t("含税差额", "Gross difference")}</th>
+                    <th>{t("差额 / 应收", "Difference / AR")}</th>
                   </tr>
                 </thead>
                 <tbody>

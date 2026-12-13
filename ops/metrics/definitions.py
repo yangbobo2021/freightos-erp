@@ -6,10 +6,17 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
-from ..money import rounded
+from ..money import formatted, rounded
 
 MISSING = "~"
 DIMENSIONS = {
+    "party": "往来方|Counterparty",
+    "side": "收付方向|Account side",
+    "item": "费用项目|Charge item",
+    "currency": "费用原币|Source currency",
+    "job": "单票|Shipment",
+    "band": "账龄分档|Aging bucket",
+    "pass_through": "代收代付|Pass-through",
     "relation": "办理关系|Relationship",
     "channel": "申请方式|Submission channel",
     "reply_channel": "回执方式|Reply channel",
@@ -118,6 +125,7 @@ class Measure:
     places: int = 0
     note: str = ""
     base: str = ""
+    monetary: bool = False
 
     def describe(self):
         return dict(
@@ -150,6 +158,8 @@ class Measure:
             if not base:
                 return None
             x = Decimal(x) * 100 / Decimal(base)
+        if self.monetary:
+            return formatted(x, self.unit)
         return str(rounded(int(x) if isinstance(x, bool) else x, self.places))
 
 
@@ -182,6 +192,8 @@ class Report:
     metric: str = ""
     commercial: bool = False
     future: bool = False
+    financial: bool = False
+    snapshot: bool = False
 
     def metadata(self):
         return dict(
@@ -195,6 +207,8 @@ class Report:
             metric=self.metric or self.measures[0].key,
             commercial=self.commercial,
             future=self.future,
+            financial=self.financial,
+            snapshot=self.snapshot,
         )
 
 
@@ -233,7 +247,11 @@ class Stat:
             value = None
         return dict(
             n=n,
-            value=format(rounded(value, m.places), "f") if value is not None else None,
+            value=(
+                formatted(value, m.unit) if m.monetary else format(rounded(value, m.places), "f")
+            )
+            if value is not None
+            else None,
             **(
                 dict(
                     sum=format(self.total, "f")

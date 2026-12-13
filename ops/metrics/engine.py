@@ -7,11 +7,12 @@ from decimal import Decimal
 from hashlib import sha256
 
 from rest_framework import serializers
+from rest_framework.exceptions import ValidationError
 
 from .definitions import Totals
 from .query import spans
 
-VERSION = "operations/1"
+VERSION = "operations/2"
 
 
 def page(params, prefix="", limit=25):
@@ -142,13 +143,20 @@ def evaluate(ws, query, params, *, all_rows=False):
     scope = query.scope()
     selection = query.selection()
     identity = [VERSION, ws.pk, ws.name, ws.time_zone, str(query.today), scope, selection]
+    if query.money:
+        identity.append(query.money.basis())
+    missing = set()
     digest = sha256(json.dumps(identity, sort_keys=True, ensure_ascii=False).encode())
     for row in spec.rows(ws, query):
+        gaps = query.money.take_missing() if query.money else ()
         if row.day not in calendar or not row.matches(needle):
             continue
         mismatches = [k for k, v in query.filters.items() if row.dims[k][0] != v]
         before = row.day < query.start
-        if len(mismatches) <= 1:
+        relevant = not spec.snapshot or row.day == (
+            query.start - timedelta(days=1) if before else query.end
+        )
+        if relevant and len(mismatches) <= 1:
             for k in mismatches or spec.dimensions:
                 key, name = row.dims[k]
                 menu = menus[k]
@@ -156,6 +164,9 @@ def evaluate(ws, query, params, *, all_rows=False):
                     menu[key] = [name, 0]
                 menu[key][1] += int(not before)
         if mismatches:
+            continue
+        if gaps:
+            missing.update(gaps)
             continue
         digest.update(
             json.dumps(
@@ -168,13 +179,13 @@ def evaluate(ws, query, params, *, all_rows=False):
         bucket, series_pair = calendar[row.day]
         series_pair.add(row.values, before)
         key, label = row.dims[query.group]
-        if key not in groups:
-            groups[key] = Pair(query.metric, label)
-        groups[key].add(row.values, before)
-        if before:
-            prev.add(row.values)
+        if relevant:
+            if key not in groups:
+                groups[key] = Pair(query.metric, label)
+            groups[key].add(row.values, before)
+            (prev if before else all_totals).add(row.values)
+        if before or (not relevant and not query.slice):
             continue
-        all_totals.add(row.values)
         if query.segment and query.segment != key:
             continue
         if query.slice and bucket != query.slice:
@@ -184,9 +195,16 @@ def evaluate(ws, query, params, *, all_rows=False):
         selected.add(row.values)
         if all_rows or (page_no - 1) * limit < selected.count <= page_no * limit:
             records.append(detail(row, spec))
+    if missing:
+        raise ValidationError(
+            "所选汇率表缺少 "
+            + "、".join(sorted(missing))
+            + "，已停止合计。请更换汇率表或切回原币。"
+        )
     ranking = sorted_groups(groups, query.sort)
     return dict(
         version=VERSION,
+        finance=query.money.metadata() if query.money else None,
         office=ws.name,
         zone=ws.time_zone,
         today=str(query.today),

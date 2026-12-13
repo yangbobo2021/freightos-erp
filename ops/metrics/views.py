@@ -8,15 +8,31 @@ from rest_framework.views import APIView
 from ..access import STAFF, Conflict, Scoped, require
 from ..models import Role
 from ..report_read import consistent_read
+from .aging import AGING, PAYABLE_AGE
 from .air import AIR, FLIGHTS
 from .desk import QUOTES, TASKS
 from .engine import evaluate
 from .jobs import SERVICE, VOLUME
 from .ocean import FORWARD, OCEAN
+from .profit import COSTS, PROFIT
 from .query import parse
+from .valuation import bind
 
 READERS = (*STAFF, Role.AUDITOR, Role.VIEWER)
-REPORTS = (VOLUME, SERVICE, TASKS, QUOTES, AIR, FLIGHTS, OCEAN, FORWARD)
+REPORTS = (
+    VOLUME,
+    SERVICE,
+    TASKS,
+    QUOTES,
+    PROFIT,
+    COSTS,
+    AGING,
+    PAYABLE_AGE,
+    AIR,
+    FLIGHTS,
+    OCEAN,
+    FORWARD,
+)
 
 
 def visible(request):
@@ -29,10 +45,11 @@ def validated(request, params):
     key = params.get("report", "volume")
     if key not in reports:
         raise ValidationError("报表不可用。")
-    return parse(reports[key], params)
+    return bind(request, parse(reports[key], params), params)
 
 
 class Operations(Scoped, APIView):
+    @consistent_read
     def get(self, request):
         args = request.query_params
         if args.get("meta") == "1":
@@ -40,7 +57,7 @@ class Operations(Scoped, APIView):
         q = validated(request, args)
         if args.get("export"):
             raise ValidationError("当前操作仅支持在线核对。")
-        data = consistent_read(evaluate)(request.workspace, q, args)
+        data = evaluate(request.workspace, q, args)
         if args.get("digest") and data["digest"] != args["digest"]:
             raise Conflict("数据或筛选条件已变化，请重新核对。")
         return Response(data)

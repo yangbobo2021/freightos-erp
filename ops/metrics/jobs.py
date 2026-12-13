@@ -53,6 +53,8 @@ def jobs(ws, query):
     else:
         order = "consol__" + query.by
         q = q.filter(**query.window(order))
+    if query.report.financial:
+        q = q.select_related("quote")
     q = q.select_related("consol", "owner__user").order_by("-" + order, "-pk")
     return chunks(q.iterator(chunk_size=300))
 

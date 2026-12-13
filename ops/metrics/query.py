@@ -4,6 +4,7 @@
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from itertools import islice
+from typing import TYPE_CHECKING
 
 from django.utils import timezone
 from rest_framework import serializers
@@ -11,6 +12,10 @@ from rest_framework.exceptions import ValidationError
 
 from .definitions import Measure, Report
 
+if TYPE_CHECKING:
+    from .valuation import Valuation
+
+MONEY_KEYS = {"currency", "sheet", "valuation_on"}
 Q_KEYS = (
     "from_on",
     "through",
@@ -87,6 +92,7 @@ class Query:
     slice: str
     include: str
     today: date
+    money: "Valuation | None" = None
 
     @property
     def duration(self):
@@ -107,6 +113,7 @@ class Query:
             grain=self.grain,
             q=self.q,
             sort=self.sort,
+            **(self.money.scope() if self.money else {}),
             **{"f_" + k: v for k, v in self.filters.items()},
         )
 
@@ -133,6 +140,8 @@ def parse(report, params):
     )
     if end < start or (end - start).days > 365 or start.year <= 1 or end.year >= 9999:
         raise ValidationError("请选择连续 1 至 366 天的有效期间。")
+    if report.snapshot and end > today:
+        raise ValidationError("账龄截止日不能晚于今天。")
     if start.toordinal() <= (end - start).days + 2:
         raise ValidationError("前一期间超出范围。")
     choices = {m.key: m for m in report.measures}
@@ -154,7 +163,7 @@ def parse(report, params):
         raise ValidationError("请重新选择图表中的日期。")
     filters = {}
     for name in params.keys():
-        if name in TRANSPORT_KEYS or name in Q_KEYS:
+        if name in TRANSPORT_KEYS or name in Q_KEYS or (report.financial and name in MONEY_KEYS):
             continue
         if not name.startswith("f_") or name[2:] not in report.dimensions:
             raise ValidationError("报表不支持所选筛选条件。")

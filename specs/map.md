@@ -135,3 +135,4 @@ meta.md       规约的规约
 | [collection.md](packages/collection.md) | 应收跟进与承诺核验 |
 | [cashflow.md](packages/cashflow.md) | 收付预测 |
 | [metrics.md](packages/metrics.md) | 货代运营分析 |
+| [profit.md](packages/profit.md) | 客户盈利与账龄分析 |
