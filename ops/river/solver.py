@@ -8,6 +8,7 @@ from math import ceil
 from zoneinfo import ZoneInfo
 
 from django.core import signing
+from django.db.models import Q
 from rest_framework.exceptions import ValidationError
 
 from ..boards.base import note, option, suggestions, table
@@ -187,9 +188,9 @@ def availability(board, d):
     ensure(len(windows) <= MAX_WINDOWS, "候选窗口过多，请缩短时间范围。")
     blocked = defaultdict(list)
     visits = RiverCall.objects.filter(
+        Q(held=True) | Q(state="departed"),
         workspace=board.ws,
         window_id__in=[w.pk for w in windows],
-        held=True,
         start__lt=last,
         end__gt=first,
     )

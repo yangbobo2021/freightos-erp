@@ -401,3 +401,44 @@ class RiverCase(BoardCase):
             valid_from=self.at(h - 1),
             until=self.at(h + 2),
         )
+
+    def motion(self, run, seq, kind, h, order=None, code=200, mark=None, **kw):
+        from ops.river.models import RiverLoad, RiverVoyage
+
+        rv = RiverVoyage.objects.get(pk=run["id"])
+        stop = rv.calls.get(seq=seq, revision=rv.revision)
+        data = self.receipt(
+            h, f"EV{seq}-{kind}", seq=seq, visit=stop.visit, counterparty="Quay operator"
+        )
+        if order:
+            q = RiverLoad.objects.filter(hop__run=rv, active=True, lot__order_id=order["id"])
+            x = q.get(lot__mark=mark) if mark else q.get()
+            data.update(
+                load=x.pk,
+                serial=x.vessel.serial,
+                box=x.lot.code,
+                seal=x.lot.seal,
+                packages=x.lot.packages,
+                weight=str(x.lot.gross),
+            )
+        else:
+            data.update(lead=rv.formation.lead.serial)
+        return self.act(run, kind, dict(data, **kw), code)
+
+    def shipped(self, j, day=-5):
+        for stage in j.get("itinerary", ["draft", "booked", "loaded", "cleared", "departed"])[1:]:
+            self.step_job(j, stage, day=day)
+            if stage == "departed":
+                break
+
+    def signed(self, r, h=-10, ref="POD", code=200, **kw):
+        from ops.river.models import RiverLot
+
+        lines = [
+            dict(lot=x.pk, seal=x.seal, weight=str(x.gross), packages=x.packages)
+            for x in RiverLot.objects.filter(order_id=r["id"], reason="", receipt_line__isnull=True)
+        ]
+        body = self.receipt(
+            h, ref, lines=lines, counterparty="Buyer", authority="Order 47", place="Destination"
+        )
+        return self.act(r, "signoff", dict(body, **kw), code)

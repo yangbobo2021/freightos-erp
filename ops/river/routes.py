@@ -341,9 +341,25 @@ def check_allocated(r):
     plan = r.plans.filter(state="active").first()
     ensure(plan, "请核对在用配载。")
     for hop in plan.hops.select_related("run__formation"):
-        ensure(hop.run.state == "booked", "计划航次已变更。")
-        rotations.ready(hop.run)
         ensure(
-            hop.loads.filter(active=True, state="reserved").count() == orders.current(r).count(),
+            hop.run.state in ("booked", "moving") and hop.first.state in ("accepted", "arrived"),
+            "计划航次已变更。",
+        )
+        if hop.run.state == "booked":
+            rotations.ready(hop.run)
+        else:
+            calls = rotations.current(hop.run).filter(seq__gte=hop.first.seq, seq__lte=hop.last.seq)
+            from . import quays
+
+            for x in calls:
+                quays.available(x.window)
+            fleet.usable_set(
+                hop.run.formation,
+                c.local(hop.first.terminal, hop.first.start).date(),
+                c.local(hop.last.terminal, hop.last.end).date(),
+            )
+        ensure(
+            hop.loads.filter(active=True, state__in=("reserved", "loaded")).count()
+            == orders.current(r).count(),
             "存在缺失配载或未处理实绩。",
         )

@@ -11,7 +11,8 @@ from . import quays, solver
 from . import rotations as rot
 from .load_board import free_space
 from .models import RiverVoyage, RiverWindow
-from .notice_batch import BatchHandling, records
+from .move_board import Operations, run_log
+from .notice_batch import records
 from .notice_board import handling
 
 
@@ -209,7 +210,7 @@ def visits(title, items):
 
 
 @register
-class Voyages(BatchHandling):
+class Voyages(Operations):
     slug = c.RUNS
     model = RiverVoyage
     title = "驳运联合排程|Barge rotations"
@@ -283,6 +284,7 @@ class Voyages(BatchHandling):
                     ("预约号|Request", r.reference),
                 ],
             ),
+            *run_log(r),
             visits("本次挂靠|Current calls", calls),
             table(
                 "业务记录|Rotation log",
@@ -332,6 +334,8 @@ class Voyages(BatchHandling):
                         idle=x.idle,
                         visit=x.visit,
                         held=x.held,
+                        arrived=x.arrived,
+                        departed=x.departed,
                     )
                     for x in calls
                 ],

@@ -86,5 +86,20 @@ def guard_step(job, target, day):
             check_allocated(r)
     if target == Stage.ARRIVED:
         ensure(all(x.state in ("arrived", "done") for x in rows), "请先完成内河到站交接。")
+        from django.utils import timezone
+
+        from .models import RiverMovement
+
+        last = (
+            RiverMovement.objects.filter(load__lot__order__in=rows, kind="unload")
+            .order_by("-at")
+            .first()
+        )
+        ensure(
+            last and (not day or timezone.localdate(last.at) <= day), "单票到达早于内河实际交接。"
+        )
     if target in (Stage.DELIVERED, Stage.CLOSED):
         ensure(all(x.state == "done" for x in rows), "内河委托尚未交清。")
+        from .receipts import valid
+
+        valid(rows, day)

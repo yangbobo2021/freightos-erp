@@ -49,12 +49,14 @@ B005,ops/tests/test_rivercalls.py::RiverRotations.test_hold_followup_and_revalid
 B005,ops/tests/test_rivercalls.py::RiverRotations.test_shared_barge_blocks_different_contract_and_berth
 B005,ops/tests/test_rivercalls.py::RiverRotations.test_ticket_is_scoped_and_recalculated
 B005,web/tests/rivercalls.spec.ts::optimise a rotation and retain the other berth until recall is acknowledged
+B006,ops/tests/test_rivermoves.py::MultiCall.test_multimodal_segment_waits_for_previous_and_all_shares
 B006,ops/tests/test_riverorders.py::RiverBooking.test_empty_reposition_excludes_live_boxes_and_invalid_digits
 B006,ops/tests/test_riverorders.py::RiverBooking.test_multimodal_handoff_uses_per_leg_balance_and_rejects_skipped_river_leg
 B006,ops/tests/test_riverorders.py::RiverBooking.test_per_line_split_across_orders_and_exact_remainder
 B006,ops/tests/test_riverorders.py::RiverBooking.test_rejection_removal_and_cancel_requires_acknowledgement
 B006,ops/tests/test_riverorders.py::RiverBooking.test_seal_tare_and_box_ownership_locked_across_workbenches
 B006,web/tests/riverloads.spec.ts::allocate a sealed import container and recover capacity without releasing its seal
+B006,web/tests/rivermoves.spec.ts::load and discharge a barge with terminal receipts and sign off an import
 B007,ops/tests/test_riverloads.py::RiverLoads.test_history_buffer_with_and_without_five_preexisting_observations
 B007,ops/tests/test_riverloads.py::RiverLoads.test_transfer_requires_same_terminal_and_local_connection_time
 B007,ops/tests/test_riverloads.py::RiverLoads.test_turnover_is_reserved_at_both_ends_and_released_once
@@ -65,12 +67,22 @@ B007,web/tests/riverloads.spec.ts::allocate a sealed import container and recove
 B008,ops/tests/test_riveralerts.py::RiverNotices.test_auto_create_both_ends_issuer_and_box_match
 B008,ops/tests/test_riveralerts.py::RiverNotices.test_negative_status_task_superseding_and_expiry
 B008,ops/tests/test_riveralerts.py::RiverNotices.test_revocation_and_withdrawal_prevent_premature_release
+B008,ops/tests/test_rivermoves.py::BargeMovement.test_accepted_notice_stale_negative_or_revoked_cannot_be_used
 B008,"web/tests/riveralerts.spec.ts::download the handling roster, apply terminal responses and verify a pickup"
+B008,web/tests/rivermoves.spec.ts::load and discharge a barge with terminal receipts and sign off an import
 B009,ops/tests/test_riveralerts.py::RiverNotices.test_bad_last_row_or_stale_preview_cannot_mutate_earlier_notices
 B009,ops/tests/test_riveralerts.py::RiverNotices.test_decline_reapply_deduplicate_and_respect_visit_window
 B009,ops/tests/test_riveralerts.py::RiverNotices.test_revocation_and_withdrawal_prevent_premature_release
 B009,ops/tests/test_riveralerts.py::RiverNotices.test_sheet_and_mixed_events_remain_atomic_with_provenance
+B009,ops/tests/test_rivermoves.py::BargeMovement.test_accepted_notice_stale_negative_or_revoked_cannot_be_used
+B009,ops/tests/test_rivermoves.py::BargeMovement.test_load_requires_actual_approval_seal_and_time
 B009,"web/tests/riveralerts.spec.ts::download the handling roster, apply terminal responses and verify a pickup"
+B009,web/tests/rivermoves.spec.ts::load and discharge a barge with terminal receipts and sign off an import
+B010,ops/tests/test_rivermoves.py::BargeMovement.test_import_delivery_requires_release_and_authorised_receipt
+B010,ops/tests/test_rivermoves.py::BargeMovement.test_load_requires_actual_approval_seal_and_time
+B010,ops/tests/test_rivermoves.py::MultiCall.test_actual_sequence_transfer_and_partial_delivery
+B010,ops/tests/test_rivermoves.py::MultiCall.test_multimodal_segment_waits_for_previous_and_all_shares
+B010,web/tests/rivermoves.spec.ts::load and discharge a barge with terminal receipts and sign off an import
 E002,ops/tests/test_outbound.py::Releases.test_warehouse_choices_and_sales_channel_availability
 E006,ops/tests/test_outward.py::Shipping.test_sales_order_from_warehouse_through_signature
 E006,ops/tests/test_returns.py::ReturnTests.test_replacement_uses_only_accepted_goods_and_releases_on_void
@@ -522,7 +534,9 @@ L005,"web/tests/railcards.spec.ts::validate a lease, review a wagon independentl
 L007,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 L007,ops/tests/test_riverloads.py::RiverLoads.test_transfer_requires_same_terminal_and_local_connection_time
 L007,ops/tests/test_riverloads.py::RiverLoads.test_turnover_is_reserved_at_both_ends_and_released_once
+L007,ops/tests/test_rivermoves.py::BargeMovement.test_import_delivery_requires_release_and_authorised_receipt
 L007,web/tests/riverloads.spec.ts::allocate a sealed import container and recover capacity without releasing its seal
+L007,web/tests/rivermoves.spec.ts::load and discharge a barge with terminal receipts and sign off an import
 L008,"web/tests/field.spec.ts::share a scoped position, stop tracking, and exchange priority dispatch receipts"
 N001,ops/tests/test_documents.py::DocumentTests.test_email_to_quote_to_job
 N001,ops/tests/test_road_intake.py::IntakeTests.test_email_workbook_disagreement_and_stale_preview_block_posting

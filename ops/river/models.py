@@ -391,3 +391,61 @@ class RiverNoticeEvent(Record):
                 fields=["notice", "kind", "reference"], name="river_notice_event_unique"
             )
         ]
+
+
+class RiverMovement(Numbered):
+    run = m.ForeignKey(RiverVoyage, on_delete=P, related_name="movements")
+    call = m.ForeignKey(RiverCall, on_delete=P, related_name="movements")
+    load = m.ForeignKey(RiverLoad, on_delete=P, null=True, related_name="movements")
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    kind = m.CharField(max_length=16)
+    at = m.DateTimeField()
+    reference = m.CharField(max_length=100)
+    counterparty = m.CharField(max_length=140)
+    evidence = m.CharField(max_length=300)
+    facts = m.JSONField(default=dict)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["call", "kind"],
+                condition=m.Q(load__isnull=True),
+                name="river_once_movement",
+            ),
+            m.UniqueConstraint(
+                fields=["load", "kind"], condition=m.Q(load__isnull=False), name="river_once_load"
+            ),
+        ]
+        indexes = [m.Index(fields=["run", "at"])]
+
+
+class RiverSignoff(Numbered):
+    order = m.ForeignKey(RiverOrder, on_delete=P, related_name="receipts")
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    at = m.DateTimeField()
+    reference = m.CharField(max_length=100)
+    counterparty = m.CharField(max_length=140)
+    evidence = m.CharField(max_length=300)
+    authority = m.CharField(max_length=200)
+    place = m.CharField(max_length=180)
+    signature = m.BinaryField(null=True)
+    signed_hash = m.CharField(max_length=64, blank=True)
+    photo = m.BinaryField(null=True)
+    photo_hash = m.CharField(max_length=64, blank=True)
+    mime = m.CharField(max_length=24, blank=True)
+    authorised = m.BooleanField(default=False)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(fields=["order", "reference"], name="river_receipt_ref"),
+        ]
+
+
+class RiverReceiptLot(Record):
+    receipt = m.ForeignKey(RiverSignoff, on_delete=P, related_name="lines")
+    lot = m.OneToOneField(RiverLot, on_delete=P, related_name="receipt_line")
+    packages = m.PositiveIntegerField()
+    weight = units()
+    seal = m.CharField(max_length=40, blank=True)
