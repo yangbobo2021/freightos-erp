@@ -1,0 +1,74 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+from django.core import signing
+from django.utils import timezone
+from rest_framework.exceptions import PermissionDenied, ValidationError
+
+SALT = "portfold.question.v1"
+
+
+class Question:
+    def __init__(self, req, text, en):
+        self.req = req
+        self.ws = req.workspace
+        self.en = en
+        self.text = text
+        self.day = timezone.localdate()
+        self.actor = [self.ws.pk, req.member.pk, req.user.pk, req.member.role]
+        self.prior = {}
+        value = req.data.get("context")
+        if value:
+            if not isinstance(value, str) or len(value) > 6000:
+                raise ValidationError(self.t("请重新指定查询范围。", "Start a new query."))
+            try:
+                payload = signing.loads(value, salt=SALT, max_age=3600)
+            except signing.BadSignature as error:
+                raise ValidationError(
+                    self.t("问题上下文已失效，请重新输入。", "Context expired. Please start again.")
+                ) from error
+            if payload["actor"] != self.actor:
+                raise PermissionDenied(
+                    self.t(
+                        "请在当前机构和岗位重新提问。",
+                        "Please ask again with your current role and office.",
+                    )
+                )
+            self.prior = payload["scope"]
+
+    def t(self, zh, en):
+        return en if self.en else zh
+
+    def result(
+        self,
+        answer,
+        title,
+        *,
+        scope=None,
+        to="",
+        notes=(),
+        rows=(),
+        options=(),
+        mode="local",
+        plan=None,
+        **details,
+    ):
+        token = signing.dumps(dict(actor=self.actor, scope=scope), salt=SALT) if scope else ""
+        return dict(
+            answer=answer,
+            sources=[],
+            followups=[],
+            offers=[],
+            mode=mode,
+            proof=dict(
+                title=title,
+                context=token,
+                to=to,
+                notes=list(notes),
+                rows=list(rows),
+                options=list(options),
+                plan=plan,
+                as_of=timezone.localtime().isoformat(timespec="seconds"),
+                office=self.ws.name,
+                zone=self.ws.time_zone,
+                **details,
+            ),
+        )

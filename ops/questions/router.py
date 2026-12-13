@@ -1,0 +1,74 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+"""Route read-only questions before the general assistant. The UI sends no earlier conversations."""
+
+import re
+
+from django.shortcuts import get_object_or_404
+from rest_framework.exceptions import ValidationError
+
+from ..access import COMMERCIAL, positive_id, require
+from ..models import Shipment
+from ..report_read import consistent_read
+from . import accounts
+from .context import Question
+
+GLOBAL = re.compile(r"全公司|全机构|全部单票|全体|全局|company.wide|all shipments|workspace", re.I)
+
+
+@consistent_read
+def resolve(q, codes):
+    req = q.req
+    text = q.text
+    refs = set(accounts.BILL.findall(text.upper()))
+    external = accounts.EXTERNAL.findall(text)
+    if codes and (refs or external):
+        raise ValidationError(
+            q.t("请先选择一个单票或账单编号。", "Choose a job or bill reference first.")
+        )
+    if refs or external:
+        return accounts.open_bill(q, refs, external)
+    local = not GLOBAL.search(text)
+    follow = (
+        not codes
+        and (accounts.MORE.search(text) or accounts.wants(text))
+        and not re.search(
+            r"本月|上个?月|今天|昨天|近\d+天|按(?:客户|承运人|方式|运输方式|负责人)|this month|last month|by customer",
+            text,
+            re.I,
+        )
+    )
+    if local and follow and q.prior.get("bill"):
+        return accounts.open_bill(q, set(), [])
+    if local and (
+        (accounts.wants(text) and (codes or req.data.get("shipment")))
+        or (follow and q.prior.get("job"))
+    ):
+        require(req, COMMERCIAL)
+        where = (
+            dict(number=next(iter(codes)))
+            if codes
+            else dict(pk=positive_id(req.data.get("shipment") or q.prior["job"]))
+        )
+        job = get_object_or_404(Shipment, workspace=q.ws, **where)
+        selected = accounts.side(text)
+        if not accounts.wants(text) and job.pk == q.prior.get("job"):
+            selected = q.prior.get("side", "")
+        return accounts.job_account(q, job, selected)
+
+
+def ask(req, text, codes, en, remote):
+    q = Question(req, text, en)
+    result = resolve(q, codes)
+    if result:
+        if accounts.MUTATION.search(text):
+            result["answer"] = (
+                q.t("本次仅查询记录，未办理任何业务。", "Read only. No action was taken.")
+                + "\n"
+                + result["answer"]
+            )
+        return result
+    if codes or req.data.get("shipment") and not GLOBAL.search(text):
+        return None
+    from .analytics import analyze
+
+    return analyze(q, remote)

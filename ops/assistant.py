@@ -417,6 +417,17 @@ class Assistant(Scoped, APIView):
             raise ValidationError(
                 "Please ask about one shipment at a time." if en else "请每次只查询一个单票编号。"
             )
+        from .questions.router import ask
+
+        if NOTICE.search(question):
+            if not (codes or request.data.get("shipment")):
+                raise ValidationError(
+                    "Select one shipment for a customer update."
+                    if en
+                    else "请先指定一张单票，客户进度通知只使用运输信息。"
+                )
+        elif scoped_answer := ask(request, question, codes, en, remote):
+            return Response(scoped_answer)
         target = workspace
         links = []
         actions = []

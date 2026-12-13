@@ -52,6 +52,7 @@ class Valuation:
             .order_by("-n", "currency")
             .values_list("currency", flat=True)
         )
+        self.native_units = tuple(self.units)
         default = (
             ws.base_currency if ws.base_currency in self.units or not self.units else self.units[0]
         )
