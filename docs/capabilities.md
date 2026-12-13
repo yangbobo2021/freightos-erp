@@ -12,13 +12,13 @@
 
 2026-12-12 以公开页面的表格行建立 [指纹索引](scope/sources.csv)。共 821 行，包含不同套餐重复的功能、培训和托管服务。相同内容可以指向同一目标。行号以每个页面从上到下的数据行计，不含标题。该索引不代表厂商内部清单。
 
-另行核对[班轮船代](https://www.cargowise.com/solutions/cargowise-carrier/liner-and-agency/)、[仓储作业](https://www.cargowise.com/solutions/cargowise-warehouse/product-warehouse/)、[公路运输](https://www.cargowise.com/solutions/cargowise-transport/asset-based-transport-management/)、[航空](https://www.cargowise.com/solutions/cargowise-forwarding/air/)、[陆运](https://www.cargowise.com/solutions/cargowise-transport/)、[包裹](https://www.cargowise.com/solutions/cargowise-parcel/)、[企业](https://www.cargowise.com/solutions/cargowise-enterprise/)及本产品的智能作业场景。岗位为负责方，实际可读写范围由所属公司和操作权限决定。
+另行核对[班轮船代](https://www.cargowise.com/solutions/cargowise-carrier/liner-and-agency/)、[仓储作业](https://www.cargowise.com/solutions/cargowise-warehouse/product-warehouse/)、[公路运输](https://www.cargowise.com/solutions/cargowise-transport/asset-based-transport-management/)、[铁路运输](https://www.cit-rail.org/en/freight-traffic/cim-smgs/)、[航空](https://www.cargowise.com/solutions/cargowise-forwarding/air/)、[陆运](https://www.cargowise.com/solutions/cargowise-transport/)、[包裹](https://www.cargowise.com/solutions/cargowise-parcel/)、[企业](https://www.cargowise.com/solutions/cargowise-enterprise/)及本产品的智能作业场景。岗位为负责方，实际可读写范围由所属公司和操作权限决定。
 
 ### 如何复查
 
 运行 `python scripts/reference_scope.py` 检查清单、测试路径和本页是否同步。加 `--compare` 从上面的四张公开表核对新增及变化项。加 `--render` 重建本页。使用 `--release --confirmations review.csv` 时，还需要同一提交通过独立验收的私有记录。格式见 [核查说明](benchmark.md)。
 
-登记 347 项结果，其中 214 项有关联场景。没有场景的条目保留为待核。
+登记 367 项结果，其中 219 项有关联场景。没有场景的条目保留为待核。
 
 ## 货代
 
@@ -426,7 +426,7 @@
 | L002 | 多站路线和到达预约时段冲突控制 | 调度 | 业务 | 6 |
 | L003 | 按资产载重、体积及在途状态派车 | 调度 | 业务 | 4 |
 | L004 | 司机确认提货、拒收、重投与签收 | 调度 | 业务 | 4 |
-| L005 | 铁路班列、车皮、换装和交接管理 | 调度 | 业务 | 待核 |
+| L005 | 铁路班列、车皮、换装和交接管理 | 调度 | 业务 | 2 |
 | L006 | 复用空箱候选与箱主和场站确认 | 调度 | 业务 | 待核 |
 | L007 | 内河航次和驳船接驳 | 调度 | 业务 | 1 |
 | L008 | 车辆定位与实际司机设备现场验收 | 调度 | 对接 | 1 |
@@ -526,3 +526,28 @@
 | T023 | 生成交接运单、出车清单和签收证明并保留更正依据 | 操作 | 业务 | 4 |
 | T024 | 跟踪燃料、行驶里程、空驶、等候和成本绩效 | 车队 | 业务 | 17 |
 | T025 | 车载与定位设备、脱机缓存及现场接入验收 | 司机 | 对接 | 2 |
+
+## 铁路运输
+
+| 编号 | 业务结果 | 主责 | 类型 | 测试 |
+|---|---|---|---|---|
+| R001 | 按路网与站码区分货站、专线、时区、服务和轨距 | 调度 | 业务 | 2 |
+| R002 | 核对欧洲车号校验位、北美报告标记与当地车辆档案 | 车管 | 监管 | 1 |
+| R003 | 核准所有或租用车皮的承载、箱位、适用货类和可用期 | 车管 | 业务 | 4 |
+| R004 | 沿班列维护多站到开时刻、截单时限和分段商业运力 | 调度 | 业务 | 待核 |
+| R005 | 核对车皮顺序、始终站、跨班次冲突、位置和空车交还 | 车管 | 业务 | 2 |
+| R006 | 按整车、车组、拼车和集装箱拆分委托，保留订舱回执和变更 | 操作 | 业务 | 待核 |
+| R007 | 按逐站上下货及额定限制分配车皮和可用货位 | 调度 | 业务 | 待核 |
+| R008 | 结合可用路径、服务时间和历史表现比较直达和换装方案 | 调度 | 业务 | 待核 |
+| R009 | 按中国境内业务依据准备运单、箱车清单和交接材料 | 单证 | 监管 | 待核 |
+| R010 | 按适用约定分别处理 CIM、SMGS、共同运单和重办边界 | 单证 | 监管 | 待核 |
+| R011 | 追踪铁路运单版本、正本引用、随附文件与承运人确认 | 单证 | 业务 | 待核 |
+| R012 | 按列车到发回执执行装卸、转运、入站和交付 | 操作 | 业务 | 待核 |
+| R013 | 区分边境交接、承运责任转换、监管凭证及换装许可 | 关务 | 监管 | 待核 |
+| R014 | 从公路、海运等前段交接至铁路并保持各段货权顺序 | 操作 | 业务 | 待核 |
+| R015 | 建立变更、晚点、分离、滞留和短少后的处理历史 | 调度 | 业务 | 待核 |
+| R016 | 接收到货通知，按批核对提货、拒收或货损并形成追踪依据 | 客服 | 业务 | 待核 |
+| R017 | 按站、车、箱及服务日期核算铁路设备占用和附加费 | 财务 | 业务 | 待核 |
+| R018 | 核对欧洲铁路信息标准版本、接入方标识和实际回执 | 伙伴 | 对接 | 待核 |
+| R019 | 与北美铁路设备登记、运单和状态网络真实交互 | 伙伴 | 对接 | 待核 |
+| R020 | 与中国铁路承运方及国际联运电子运单平台实际对接 | 伙伴 | 对接 | 待核 |

@@ -1,0 +1,80 @@
+// SPDX-FileCopyrightText: 2026 yangbobo2021
+import { unique, type Add } from "./support"
+import { day } from "../src/labels"
+
+export const verification = { evidence: "Station duty officer checklist" }
+export const afterHours = (h: number) => new Date(Date.now() + 3600000 * h).toISOString()
+export const handoff = (n: number, reference: string, extra: object = {}) => ({
+  at: afterHours(n),
+  reference,
+  counterparty: "Rail carrier",
+  ...verification,
+  ...extra,
+})
+
+export async function railway(add: Add, approve: Add) {
+  const id = unique()
+  const carrier = await add("customers", { name: "Rail " + id })
+  const owner = await add("customers", { name: "Wagon leasing " + id })
+  const accept = async (r: Awaited<ReturnType<Add>>) =>
+    approve(r.link.slice(1) + "/review", { decision: "accept", ...verification }, r.version)
+  const register = async (k: string, place: string, overrides: object = {}) => {
+    const r = await add("work/rail-stations/0/new", {
+      network: id,
+      code: k + id,
+      name: k + " Freight " + id,
+      operator: carrier.id,
+      place,
+      address: k + " Freight Road",
+      zone: "Europe/Berlin",
+      transfer: 30,
+      services: [
+        "box",
+        "full",
+        "part",
+        "train",
+        "empty",
+        "transfer",
+        "border",
+        "road",
+        "interchange",
+      ].map((service) => ({ service })),
+      gauges: [{ gauge: 1435 }],
+      ...verification,
+      ...overrides,
+    })
+    await accept(r)
+    return r
+  }
+  const start = await register("A", "DEBER"),
+    end = await register("B", "DEHAM")
+  const profile = {
+    authority: id,
+    owner: owner.id,
+    scheme: "local",
+    tenure: "lease",
+    kind: "van",
+    model: "Model Q",
+    gauge: 1435,
+    tare: "15000",
+    payload: "42000",
+    volume: 80,
+    length: 17,
+    shared: true,
+    start: day(-120),
+    end: day(70),
+    inspection: day(50),
+    reference: "LEASE-" + id,
+    ...verification,
+  }
+  const wagon = async (n: string, extra: object = {}, station = start) => {
+    const r = await add("work/rail-wagons/0/new", { ...profile, serial: n + id, ...extra })
+    const active = await accept(r)
+    return add(
+      r.link.slice(1) + "/receive",
+      handoff(-180, "IN-" + id, { station: station.id }),
+      active.version,
+    )
+  }
+  return { id, carrier, owner, accept, register, start, end, profile, wagon }
+}

@@ -33,6 +33,7 @@ from ..liner import calls  # noqa: F401
 from ..lowvalue import boards as parcel_clearance  # noqa: F401
 from ..models import Role
 from ..ncts import boards as ncts_exchanges  # noqa: F401
+from ..rail import cards as rail_equipment  # noqa: F401
 from ..road import (  # noqa: F401
     batches,
     bill_board,
@@ -70,6 +71,7 @@ MODULES = {
     "trade": "商务与运力|Contracts & capacity",
     "stock": "仓库与库存|Warehouse & stock",
     "road": "公路与车队|Road & fleet",
+    "rail": "铁路与车皮|Rail & wagons",
     "supply": "采购与订单|Orders & supply",
     "ocean": "海运运营|Ocean operations",
     "hubs": "联运枢纽|Transfer hubs",

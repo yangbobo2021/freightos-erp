@@ -478,6 +478,8 @@ L004,ops/tests/test_roadissues.py::RecoveryTests.test_redelivery_stages_only_the
 L004,ops/tests/test_roadissues.py::RecoveryTests.test_rejected_balance_returned_to_sender_with_fresh_receipt
 L004,ops/tests/test_trips.py::TripTests.test_partial_pickup_and_delivery_replay_receipts_duty_and_actual_cost_basis
 L004,web/tests/trips.spec.ts::dispatch to one driver and reconcile station receipts and actual mileage on mobile
+L005,ops/tests/test_railcards.py::RailCardsTests.test_stations_cover_network_scope_rail_services_and_independent_approval
+L005,"web/tests/railcards.spec.ts::validate a lease, review a wagon independently and confirm station custody"
 L007,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 L008,"web/tests/field.spec.ts::share a scoped position, stop tracking, and exchange priority dispatch receipts"
 N001,ops/tests/test_documents.py::DocumentTests.test_email_to_quote_to_job
@@ -533,6 +535,15 @@ N017,ops/tests/test_decisions.py::DecisionsTests.test_preferences_learn_only_fro
 N017,web/tests/00-export.spec.ts::turn a plain language request into an accountable follow-up and preserve feedback
 N018,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N018,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
+R001,ops/tests/test_railcards.py::RailCardsTests.test_gauge_and_rights_must_match_actual_custody_date
+R001,ops/tests/test_railcards.py::RailCardsTests.test_stations_cover_network_scope_rail_services_and_independent_approval
+R002,ops/tests/test_railcards.py::RailCardsTests.test_vehicle_identity_check_digit_registry_and_layouts
+R003,ops/tests/test_railcards.py::RailCardsTests.test_gauge_and_rights_must_match_actual_custody_date
+R003,ops/tests/test_railcards.py::RailCardsTests.test_holds_position_release_renewal_and_receipt_guards
+R003,ops/tests/test_railcards.py::RailCardsTests.test_vehicle_identity_check_digit_registry_and_layouts
+R003,"web/tests/railcards.spec.ts::validate a lease, review a wagon independently and confirm station custody"
+R005,ops/tests/test_railcards.py::RailCardsTests.test_holds_position_release_renewal_and_receipt_guards
+R005,"web/tests/railcards.spec.ts::validate a lease, review a wagon independently and confirm station custody"
 T001,ops/tests/test_fleet.py::FleetTests.test_owned_and_contract_carriers_validate_distinct_resources
 T001,ops/tests/test_fleet.py::FleetTests.test_region_driver_category_approval_withdrawal_and_inactive_partner
 T002,ops/tests/test_fleet.py::FleetTests.test_local_expiry_includes_last_operating_day_and_rechecks_at_midnight

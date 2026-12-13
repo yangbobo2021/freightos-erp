@@ -310,7 +310,7 @@ class Board:
             ],
         }
 
-    def add(self, model, prefix="", **attrs):
+    def add(self, model, prefix="", /, **attrs):
         if prefix:
             attrs["number"] = next_number(self.ws, prefix)
         return model.objects.create(workspace=self.ws, **attrs)
