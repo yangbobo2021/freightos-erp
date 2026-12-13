@@ -71,3 +71,62 @@ class SalesEvent(Record):
     class Meta:
         ordering = ["-pk"]
         indexes = [m.Index(fields=["opportunity", "-id"])]
+
+
+class QuoteRelease(Record):
+    """The exact commercial terms handed over, excluding our internal costs."""
+
+    quote = m.OneToOneField(Quote, on_delete=P, related_name="publication")
+    owner = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    issued_by = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    issued_on = m.DateField()
+    version_sent = m.PositiveIntegerField()
+    recipient = m.CharField(max_length=240)
+    channel = m.CharField(max_length=20)
+    presentation = m.JSONField()
+    digest = m.CharField(max_length=64)
+    status = m.CharField(max_length=16, default="issued")
+    follow_on = m.DateField(null=True)
+    replied_on = m.DateField(null=True)
+    last_on = m.DateField()
+    abandoned_at = m.DateTimeField(null=True)
+    closed_reason = m.CharField(max_length=300, blank=True)
+
+    class Meta:
+        indexes = [
+            m.Index(fields=["workspace", "status", "follow_on"]),
+            m.Index(fields=["workspace", "issued_on"]),
+        ]
+        constraints = [
+            m.CheckConstraint(
+                name="valid_offer_reply",
+                condition=m.Q(
+                    status__in=("issued", "received"), follow_on__isnull=False, replied_on=None
+                )
+                | m.Q(
+                    status__in=("accepted", "change", "declined"),
+                    follow_on=None,
+                    replied_on__isnull=False,
+                ),
+            )
+        ]
+
+
+class QuoteContact(Record):
+    release = m.ForeignKey(QuoteRelease, on_delete=P, related_name="timeline")
+    actor = m.ForeignKey(Membership, on_delete=P)
+    kind = m.CharField(max_length=16)
+    channel = m.CharField(max_length=20)
+    event_on = m.DateField()
+    evidence = m.CharField(max_length=300)
+    next_on = m.DateField(null=True)
+
+    class Meta:
+        ordering = ["-event_on", "-id"]
+        constraints = [
+            m.UniqueConstraint(
+                fields=["release"],
+                condition=m.Q(kind__in=("accepted", "change", "declined")),
+                name="unique_quote_verdict",
+            )
+        ]

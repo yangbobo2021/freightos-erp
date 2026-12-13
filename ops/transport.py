@@ -244,6 +244,13 @@ class ShipmentSerializer(DirectorySerializer):
 
 
 class ShipmentDetail(ShipmentSerializer):
+    commitment = serializers.SerializerMethodField()
+
+    def get_commitment(self, obj):
+        from .sales.tracking import status
+
+        return status(obj)
+
     cargo_lines = CargoSerializer(many=True, read_only=True)
     legs = LegSerializer(many=True, read_only=True)
     cargo_summary = serializers.SerializerMethodField()

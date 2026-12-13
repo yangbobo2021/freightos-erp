@@ -18,6 +18,7 @@ from ..models import Quote, Rate, Shipment, Stage, Task
 from ..money import unit_text
 from ..movement import LANE_FIELDS, TARIFF_FIELDS, UNITS, Basis, next_step
 from ..pricing import breakdown, totals
+from ..sales.offers import replacement_candidate
 from .clarify import questions
 from .intake import extract_intake, resolve_subject, source_digest
 from .scoring import rank, reliability
@@ -186,6 +187,8 @@ def inquiry_plan(request, inputs, item, actor, priced):
     else:
         compare(request.workspace, data)
     data["questions"] = questions(data)
+    if item and priced and data["offers"]:
+        data["replacement"] = replacement_candidate(item)
     if data["offers"]:
         data["actions"] = [
             {

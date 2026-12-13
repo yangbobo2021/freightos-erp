@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { Timing, CustomerContact, hold } from "./sales/communication"
 import { Sources } from "./directory/picker"
 import { Link, useNavigate } from "react-router-dom"
 import { Check, ArrowRight, FileText, Mail, Undo2 } from "lucide-react"
@@ -19,7 +20,7 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
   const lead = leads.includes(workspace.role),
     seller = sales.includes(workspace.role)
   const edit = !row.source_changed && (row.state === "draft" || row.state === "rejected")
-  const approved = !row.source_changed && (row.state === "approved" || row.state === "won")
+  const approved = row.state === "won" || (row.state === "approved" && !hold(row))
   const expired = row.valid_until < day()
   const loss = Object.values(row.totals).some((item) => Number(item.margin) < 0)
   const review = (accept: boolean) =>
@@ -76,6 +77,8 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
     ),
     t("报价合计 ", "Quoted total ") + totalText(row.totals, "sell", true),
     t("报价有效期至 ", "Valid through ") + row.valid_until,
+    ...(row.timing.estimated ? [t("预计到达 ", "Estimated arrival ") + row.timing.estimated] : []),
+    ...(row.customer_terms ? [row.customer_terms] : []),
     t(
       "请回复确认。舱位和班期以承运人确认为准。",
       "Please reply to confirm. Schedule and space are subject to carrier confirmation.",
@@ -107,7 +110,7 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
             <Undo2 size={15} />
             {t("退回", "Return")}
           </button>
-          {!expired && (
+          {!expired && !hold(row) && (
             <button className="btn primary" onClick={() => review(true)}>
               <Check size={16} />
               {t("批准报价", "Approve quote")}
@@ -207,6 +210,7 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
                     </div>
                   )}
                   <QuoteFigures totals={row.totals} />
+                  <Timing q={row} />
                   <Sources data={row.directory} />
                   {row.contract_snapshot?.quota && (
                     <Flag>
@@ -266,6 +270,7 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
               </Card>
             </div>
             <div className="stack">
+              <CustomerContact q={row} />
               {!!Object.keys(row.cargo_snapshot).length && (
                 <Card title={t("随成交转入的货物资料", "Reviewed cargo on conversion")}>
                   <ObjectDetails data={row.cargo_snapshot} keys={Object.keys(row.cargo_snapshot)} />
@@ -330,6 +335,7 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
               "quantity",
             ]}
           />
+          <Timing q={row} customer />
           <QuoteLines row={row} client />
           <div className="sheet-amount">
             {Object.entries(row.totals)

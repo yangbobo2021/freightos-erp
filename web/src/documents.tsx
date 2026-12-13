@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { Journey } from "./sales/journey"
 import { Prepare } from "./studio"
 import { commercial } from "./labels"
 import { useState } from "react"
@@ -357,6 +358,7 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
         )}
         <div className="duo review-layout">
           <div className="stack">
+            {isMail && <Journey row={row} />}
             {isMail && <Thread row={row} />}
             <Card
               title={

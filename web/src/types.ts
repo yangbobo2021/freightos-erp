@@ -289,7 +289,73 @@ export interface Surcharge {
   sell: string
 }
 export type QuoteTotals = Record<string, { buy: string; sell: string; margin: string }>
+export type ShipmentCommitment = {
+  mode: string
+  direction: string
+  requires_boxes: boolean
+  id: number
+  number: string
+  stage: string
+  next: string | null
+  enquiry: number | null
+  estimated?: string | null
+  requested?: string | null
+  planned: string | null
+  basis: string
+  arrived: string | null
+  delivered: string | null
+  result: string
+  delta: number | null
+}
+export type OfferEvent = {
+  id: number
+  actor: number
+  kind: string
+  channel: string
+  on: string
+  logged_at: string
+  evidence: string
+  follow_on: string | null
+}
+export type Publication = {
+  id: number
+  owner: number
+  sent_by: number
+  issued_on: string
+  recipient: string
+  channel: string
+  digest: string
+  version: number
+  status: string
+  last_on: string
+  follow_on: string | null
+  replied_on: string | null
+  closed_reason: string
+  abandoned_at: string | null
+  events: OfferEvent[]
+}
+export type Edition = { id: number; number: string; state: string }
+export type Exchange = {
+  previous: Edition | null
+  replacement: Edition | null
+  risks: string[]
+  digest: string | null
+  source_version: number | null
+  release?: Publication
+}
 export interface Quote extends Pricing {
+  customer_terms: string
+  estimated_on: string | null
+  timing: {
+    estimated?: string | null
+    requested?: string | null
+    basis?: string
+    start?: string
+    rate_version?: number | null
+    days?: number | null
+  }
+  exchange: Exchange
+  predecessor: number | null
   source_changed: boolean
   enquiry_edition: number
   opportunity?: { id: number; number: string; version: number; title: string; commitment: string } | null
@@ -435,6 +501,7 @@ export type Leg = Row & {
   void_reason: string
 }
 export interface Job extends Shipment {
+  commitment: ShipmentCommitment | null
   legs: Leg[]
   cargo_lines: CargoLine[]
   cargo_summary: { lines: number; packages: number; weight: string; volume: string }
@@ -531,6 +598,18 @@ export interface EnquiryReply extends Row {
   previous: Record<string, string>
 }
 export interface Mail extends Row {
+  progress: {
+    shipment: ShipmentCommitment | null
+    quotes: (Edition & {
+      version: number
+      carrier: string
+      valid_until: string
+      decision: string | null
+      changed: boolean
+      predecessor: number | null
+    })[]
+  }
+
   edition: number
   replies: EnquiryReply[]
   requests: {

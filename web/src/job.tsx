@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { Commitment } from "./sales/journey"
 import { RelatedWork } from "./work/related"
 import { Prepare } from "./studio"
 import { FreightPanel } from "./freight"
@@ -386,6 +387,7 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
             </div>
           )}
         </section>
+        {job.commitment && <Commitment info={job.commitment} job />}
         <div className="job-tabs">
           {tabs.map(([key, title]) => (
             <button

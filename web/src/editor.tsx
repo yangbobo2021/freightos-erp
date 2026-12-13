@@ -170,8 +170,18 @@ function fieldList(
         ...conditions,
         ...pricing,
         { key: "ready_on", type: "date" },
+        ...(draft.rate ? [] : [{ key: "estimated_on", type: "date" as const }]),
         { key: "goods", full: true },
-        notes,
+        {
+          key: "customer_terms",
+          type: "area",
+          full: true,
+          placeholder: t(
+            "此处将出现在客户报价中。可说明服务范围、除外项和付款条件。",
+            "Shown to the customer. Include coverage, exclusions and payment terms.",
+          ),
+        },
+        { ...notes, label: t("内部备注", "Internal notes") },
       ]
     case "shipments":
       return [
@@ -626,7 +636,7 @@ function readOnly(request: FormRequest, key: string) {
   if (
     kind === "quotes" &&
     key === "customer" &&
-    (initial?.opportunity || (edit as Quote | undefined)?.opportunity)
+    (initial?.opportunity || initial?.revision_of || (edit as Quote | undefined)?.opportunity)
   )
     return true
   if (initial?.shipment && key === "shipment" && request.stay) return true
@@ -846,6 +856,10 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
     if (kind === "quotes") {
       body.rate = draft.rate || null
       if (draft.rate && draft.rate_version) body.rate_version = draft.rate_version
+      if (!edit && initial?.revision_of) {
+        body.revision_of = initial.revision_of
+        body.revision_version = initial.revision_version
+      }
       if (!edit && initial?.opportunity) {
         body.opportunity = initial.opportunity
         body.opportunity_version = initial.opportunity_version
@@ -944,6 +958,14 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
       >
         <div className="modal-body stack">
           {teams.error && <Flag danger>{teams.error}</Flag>}
+          {!!initial?.revision_of && (
+            <Flag>
+              {t(
+                "按客户反馈重新核价，保存后需重新审批。",
+                "Reprice against the customer reply. The new quote requires approval.",
+              )}
+            </Flag>
+          )}
           {!!initial?.followup && (
             <Flag>
               {t(

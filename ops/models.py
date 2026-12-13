@@ -264,6 +264,12 @@ class Rate(Pricing):
 
 
 class Quote(Pricing):
+    timing = models.JSONField(default=dict, blank=True, editable=False)
+    estimated_on = models.DateField(null=True, blank=True)
+    customer_terms = models.TextField(max_length=1500, blank=True)
+    predecessor = models.OneToOneField(
+        "self", on_delete=models.PROTECT, related_name="successor", null=True, editable=False
+    )
     enquiry_edition = models.PositiveIntegerField(default=0, editable=False)
 
     @property

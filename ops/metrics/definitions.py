@@ -25,6 +25,7 @@ DIMENSIONS = {
     "leg": "航段类型|Leg type",
     "flight": "航班号|Flight code",
     "reviewer": "审核人|Reviewer",
+    "customer_reply": "客户答复|Customer reply",
     "mode": "运输方式|Mode",
     "direction": "业务方向|Direction",
     "category": "货类|Cargo type",

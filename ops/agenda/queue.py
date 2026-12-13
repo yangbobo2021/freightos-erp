@@ -3,6 +3,7 @@
 
 from django.utils import timezone
 
+from ..sales.offers import followups
 from ..sales.service import opportunities
 from .operations import air, desk, documents_and_dates, open_tasks, plans
 from .settlement import finance
@@ -64,6 +65,7 @@ def entries(ctx):
             row["plan"] = plan
         yield row
     yield from opportunities(ctx)
+    yield from followups(ctx)
     yield from air(ctx)
     yield from finance(ctx)
 

@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 from decimal import Decimal
 
+from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.decorators import action
@@ -8,7 +9,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from . import pricing
-from .access import LEADS, SALES, next_number, positive_id, record_event, revise
+from .access import LEADS, SALES, Conflict, next_number, positive_id, record_event, revise
 from .contracts import space
 from .correspondence import require_current
 from .directory.references import DirectorySerializer, on_conversion, price_party
@@ -17,6 +18,7 @@ from .models import Charge, Quote, Rate, Shipment
 from .money import digits, unit_text
 from .movement import TARIFF_FIELDS
 from .records import EditRecords, RecordSerializer, text_input
+from .sales import offers, presentation
 from .sales import service as pipeline
 from .workflow import trigger
 
@@ -111,6 +113,7 @@ class QuoteSerializer(PriceSerializer):
     def create(self, validated_data):
         quote = super().create(validated_data)
         pipeline.on_quote_create(self.context["request"], quote, self.initial_data)
+        offers.connect(self.context["request"], quote)
         return quote
 
     def update(self, instance, validated_data):
@@ -217,6 +220,8 @@ class QuoteSerializer(PriceSerializer):
             },
         )
         attrs["contract_snapshot"] = (space.commercial(rate, provisional) if rate else None) or {}
+        presentation.terms(self, attrs, rate, enquiry)
+        offers.check_source(self, attrs)
         totals = pricing.breakdown(provisional)
         attrs["precisions"] = {item["currency"]: digits(item["currency"]) for item in totals}
         if any(not Decimal(totals[0][key]) for key in ("sell", "buy")):
@@ -242,8 +247,15 @@ class QuoteSerializer(PriceSerializer):
         return attrs
 
 
+class QuoteDetail(QuoteSerializer):
+    exchange = serializers.SerializerMethodField()
+
+    def get_exchange(self, obj):
+        return offers.describe(obj)
+
+
 def convert(request, quote, evidence):
-    require_current(quote)
+    presentation.current(quote)
     if quote.state != "approved" or quote.valid_until < timezone.localdate():
         raise ValidationError("请使用已批准且未过期的报价。")
     if not quote.customer.active:
@@ -312,6 +324,7 @@ def convert(request, quote, evidence):
                 amount=charge.amount,
                 quote=quote.number,
             )
+    offers.conversion(request, quote, evidence)
     revise(quote, state="won", acceptance=evidence, accepted_at=timezone.now())
     record_event(request, quote, "accept", shipment=job.number, evidence=evidence)
     pipeline.conversion(request, opportunity, quote, job, evidence)
@@ -332,7 +345,7 @@ class Quotes(EditRecords):
     action_roles = {"review": LEADS}
     prefix = "Q"
     queryset = Quote.objects.select_related(
-        "shipment", "customer", "enquiry", "offer__opportunity"
+        "shipment", "customer", "enquiry", "offer__opportunity", "rate"
     ).defer("enquiry__original")
     serializer_class = QuoteSerializer
     filters = {
@@ -345,6 +358,43 @@ class Quotes(EditRecords):
         "rate": "rate_id",
     }
     search_fields = ("number", "customer__name", "origin", "destination", "carrier")
+
+    def get_serializer_class(self):
+        return QuoteSerializer if self.action == "list" else QuoteDetail
+
+    @action(detail=True)
+    def released_copy(self, request, pk=None):
+        q = self.get_object()
+        item = getattr(q, "publication", None)
+        if not item:
+            raise ValidationError("这份报价尚未登记出具。")
+        if presentation.checksum(item.presentation) != item.digest:
+            raise Conflict("对外版本与出具时的内容摘要不符。")
+        return HttpResponse(
+            presentation.canonical(item.presentation),
+            content_type="application/json",
+            headers={
+                "Content-Disposition": f'attachment; filename="{q.number}-v{item.version_sent}.json"'
+            },
+        )
+
+    @action(detail=True, methods=["post"])
+    def issue(self, request, pk=None):
+        quote = self.get_object()
+        offers.issue(request, quote)
+        return self.saved(quote)
+
+    @action(detail=True, methods=["post"])
+    def respond(self, request, pk=None):
+        quote = self.get_object()
+        offers.reply(request, quote)
+        return self.saved(quote)
+
+    @action(detail=True, methods=["post"])
+    def discontinue(self, request, pk=None):
+        quote = self.get_object()
+        offers.close(request, quote, text_input(request, "reason"))
+        return self.saved(quote)
 
     def perform_create(self, serializer):
         super().perform_create(serializer)
@@ -365,6 +415,7 @@ class Quotes(EditRecords):
         if decision == "approved" and quote.valid_until < timezone.localdate():
             raise ValidationError("报价已过期。")
         if decision == "approved":
+            presentation.current(quote)
             space.confirm(quote)
         note = text_input(
             request, "note", 500, required=decision == "rejected" or pricing.is_loss(quote)
@@ -385,6 +436,8 @@ class Quotes(EditRecords):
             buy=quote.buy,
             currency=quote.currency,
             totals=pricing.totals(quote),
+            rate_version=quote.timing.get("rate_version"),
+            current_version=quote.rate.version if quote.rate_id else None,
         )
         pipeline.changed(request, quote, decision)
         return self.saved(quote)

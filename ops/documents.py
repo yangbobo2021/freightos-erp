@@ -22,6 +22,7 @@ from .models import Attachment, Audit, Customer, Document, Enquiry, EnquiryReply
 from .recall import recommend, validate_recall
 from .records import ReadRecords, RecordSerializer, ensure_open, text_input
 from .sales.service import protect_mail
+from .sales.tracking import tracing
 
 
 def proposal_evidence(request, record, fields):
@@ -93,6 +94,11 @@ class ReplyDetail(RecordSerializer):
 
 
 class MailDetail(MailSerializer):
+    progress = serializers.SerializerMethodField()
+
+    def get_progress(self, obj):
+        return tracing(self.context["request"], obj)
+
     replies = serializers.SerializerMethodField()
     requests = serializers.SerializerMethodField()
     outdated = serializers.SerializerMethodField()

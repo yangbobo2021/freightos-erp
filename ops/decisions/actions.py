@@ -111,6 +111,7 @@ def make_quote(request, plan, choice):
     form = QuoteSerializer(
         data={
             **payload,
+            **plan.brief.get("replacement", {}),
             "rate": rate.pk,
             "rate_version": option["version"],
             "enquiry": mail.pk,

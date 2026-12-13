@@ -33,18 +33,42 @@ def hours(begin, end):
 
 
 def quotes(ws, q):
-    column = {"created": "created_at", "reviewed": "approved_at", "accepted": "accepted_at"}[q.by]
+    column = {
+        "created": "created_at",
+        "reviewed": "approved_at",
+        "accepted": "accepted_at",
+        "issued": "publication__issued_on",
+        "answered": "publication__replied_on",
+    }[q.by]
+    external = q.by in ("issued", "answered")
     source = (
-        Quote.objects.filter(workspace=ws, **q.window(column, True))
-        .select_related("customer", "enquiry", "shipment", "approved_by__user")
+        Quote.objects.filter(workspace=ws, **q.window(column, not external))
+        .select_related(
+            "customer", "enquiry", "shipment", "approved_by__user", "publication__owner__user"
+        )
+        .defer("enquiry__original", "enquiry__body", "publication__presentation")
         .order_by("-" + column, "-pk")
     )
     for x in source.iterator(chunk_size=300):
         job = getattr(x, "shipment", None)
         won = x.state == "won" and x.accepted_at is not None and bool(job)
         expired = x.state in ("approved", "draft") and x.valid_until < q.today
+        release = getattr(x, "publication", None)
+        response = release.status if release else "direct" if won else "unrecorded"
+        response_label = {
+            "direct": "直接转单|Direct conversion",
+            "unrecorded": "未登记出具|No issue record",
+            "issued": "已出具|Issued",
+            "received": "已收悉|Acknowledged",
+            "accepted": "已确认|Accepted",
+            "change": "改价|Revision",
+            "declined": "拒绝|Declined",
+        }[response]
+        available = x.state == "approved" and not expired and not x.source_changed
         dims = dict(
             **lane(x),
+            customer_reply=dim(response, response_label),
+            owner=who(release.owner if release else None),
             customer=dim(x.customer_id, x.customer_snapshot.get("name") or x.customer.name),
             category=dim(x.category),
             equipment=dim(x.equipment),
@@ -59,7 +83,16 @@ def quotes(ws, q):
             accepted=won,
             conversion=won,
             reviewed=x.approved_at is not None,
-            awaiting=x.state == "approved" and not expired,
+            awaiting=available and response != "accepted",
+            issued=bool(release),
+            unissued=not release and available,
+            acknowledged=bool(release and response == "received" and available),
+            agreed=response in ("direct", "accepted"),
+            handover=response == "accepted" and available,
+            revision=response == "change",
+            client_declined=response == "declined",
+            stopped=bool(release and release.abandoned_at),
+            source_hold=x.state in ("draft", "approved") and x.source_changed,
             declined=x.state == "rejected",
             expired=expired,
             void=x.state == "void",
@@ -72,12 +105,22 @@ def quotes(ws, q):
             extra("线路|Lane", x.origin + " → " + x.destination),
             extra("有效至|Valid through", x.valid_until),
         ]
+        if release:
+            notes.extend(
+                [
+                    extra("出具日期|Issued", release.issued_on),
+                    extra("客户答复|Customer reply", response_label),
+                    extra("答复日|Answered", release.replied_on),
+                ]
+            )
         if x.enquiry_id:
             notes.append(extra("询价|Inquiry", x.enquiry.number, f"/inbox/{x.enquiry_id}"))
         if job:
             notes.append(extra("单票|Job", job.number, f"/shipments/{job.pk}"))
         yield Fact(
-            timezone.localdate(getattr(x, column)),
+            getattr(release, column.split("__")[1])
+            if external
+            else timezone.localdate(getattr(x, column)),
             x.number,
             f"/quotes/{x.pk}",
             dims,
@@ -91,8 +134,14 @@ QUOTES = Report(
     "quotes",
     "报价转化|Quote conversion",
     "以报价记录为单位，含同一询价的备选报价和已撤销版本。成交须有客户接受记录及已生成的单票。内部退回与客户拒绝分开。|Counts individual quotes, including alternatives and withdrawn offers. Conversion requires recorded customer acceptance and a job. Internal rejection is not a customer decision.",
-    {"created": "报价建单日|Created", "reviewed": "审核日|Reviewed", "accepted": "成交日|Accepted"},
-    (*TRADE, "state", "reviewer"),
+    {
+        "created": "报价建单日|Created",
+        "reviewed": "审核日|Reviewed",
+        "issued": "出具日|Issued",
+        "answered": "客户结论日|Customer decision",
+        "accepted": "成交日|Accepted",
+    },
+    (*TRADE, "state", "reviewer", "customer_reply", "owner"),
     (
         count("offers", "报价数|Quotes"),
         distinct("enquiries", "关联询价|Inquiries"),
@@ -104,6 +153,15 @@ QUOTES = Report(
         ),
         Measure("reviewed", "已审核|Reviewed"),
         Measure("awaiting", "已批待接受|Approved, awaiting acceptance"),
+        Measure("issued", "登记出具|Recorded issues"),
+        Measure("unissued", "待出具|Not yet issued"),
+        Measure("acknowledged", "收悉待答复|Receipt acknowledged"),
+        Measure("agreed", "客户同意|Confirmed incl. direct conversions"),
+        Measure("handover", "已同意待转单|Agreed, awaiting conversion"),
+        Measure("revision", "要求改价|Revision requests"),
+        Measure("stopped", "不再改报|Repricing discontinued"),
+        Measure("client_declined", "客户拒绝|Customer declined"),
+        Measure("source_hold", "因补件暂停|Held for new evidence"),
         Measure("declined", "内部退回|Internally rejected"),
         Measure("expired", "过期未成交|Expired"),
         Measure("void", "已撤销|Withdrawn"),
