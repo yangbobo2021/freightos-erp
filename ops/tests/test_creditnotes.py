@@ -144,6 +144,10 @@ class Credits(EarningsCase):
         self.assertEqual(self.call("get", "payables", dict(state="review"))["count"], 0)
         self.use(self.peer, self.workspace)
         self.assertEqual(self.call("get", "payables", dict(state="review"))["count"], 1)
+        (entry,) = self.call("get", "decisions", {"scope": "review", "group": "money"})["results"]
+        self.assertEqual(entry["kind"], "supplier_credit")
+        self.assertEqual(entry["path"], "/payables/" + str(p["id"]))
+        self.assertTrue({a["number"], b["number"]} <= set(entry["refs"]))
         first = self.call("get", "bills/" + str(a["id"]))
         self.assertEqual(first["credits"][0]["source"], p["id"])
         self.act(first, "decide", 400, decision="approve", reason="Partial attempt")

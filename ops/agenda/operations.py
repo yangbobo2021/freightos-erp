@@ -1,0 +1,335 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+"""Transportation, unreviewed evidence and the open work that owns it."""
+
+from datetime import timedelta
+from itertools import islice
+
+from django.db.models import Prefetch, Q
+
+from .. import product
+from ..access import DESK, LEADS, STAFF
+from ..air.common import GROUND, PLANNING
+from ..air.models import AirBooking, Hop
+from ..boards.related import permitted_batch
+from ..checks import discrepancies
+from ..decisions.visibility import visible
+from ..models import Document, Enquiry, Quote, Shipment, Stage, Task
+from ..transport import FINAL
+
+
+def job_group(job):
+    return {"air": "air", "ocean": "sea"}.get(job.mode, "freight")
+
+
+def documents_and_dates(ctx):
+    today = ctx.today
+    jobs = (
+        Shipment.objects.filter(workspace=ctx.ws)
+        .exclude(stage__in=FINAL)
+        .filter(
+            Q(documents__archived_reason="")
+            | Q(
+                stage__in=(Stage.BOOKED, Stage.LOADED),
+                consol__cutoff__lte=today + timedelta(days=2),
+            )
+            | Q(stage=Stage.DEPARTED, consol__eta__lt=today)
+        )
+        .distinct()
+        .order_by("pk")
+        .select_related("consol")
+        .prefetch_related(
+            Prefetch(
+                "documents",
+                Document.objects.filter(archived_reason="").only(
+                    "id", "number", "shipment_id", "fields", "archived_reason", "reviewed_by_id"
+                ),
+            )
+        )
+    )
+    for job in jobs.iterator(chunk_size=300):
+        path = f"/shipments/{job.pk}"
+        basics = dict(
+            customer=job.customer_name,
+            shipment=job.pk,
+            owner=job.owner_id,
+            proposal={"shipment": job.pk} if ctx.role in STAFF else None,
+        )
+        issues = discrepancies(job)
+        pending = [a.number for a in job.documents.all() if not a.reviewed_by_id]
+        if issues:
+            yield ctx.signal(
+                job,
+                "mismatch",
+                "docs",
+                "单证数据不一致|Document mismatch",
+                path + "?tab=documents",
+                "业务资料与单证存在冲突，需确认实际值。|Business records and documents disagree.",
+                "对照原件核实差异后，修正来源记录。|Check originals and correct the source record.",
+                priority=0,
+                issues=issues,
+                refs=[v["source"] for i in issues for v in i["values"]],
+                **basics,
+            )
+        elif pending:
+            yield ctx.signal(
+                job,
+                "verify",
+                "docs",
+                "单证待复核|Review documents",
+                path + "?tab=documents",
+                [
+                    f"{len(pending)} 份有效单证尚未复核。",
+                    f"{len(pending)} active documents await review.",
+                ],
+                "打开原件，逐项核实提取结果。|Open the originals and verify extracted values.",
+                refs=pending,
+                **basics,
+            )
+        c = job.consol
+        if not c:
+            continue
+        refs = [
+            c.number,
+            c.mbl,
+            c.voyage,
+            job.booking,
+            job.hbl,
+            job.origin + " → " + job.destination,
+        ]
+        if (
+            job.stage in (Stage.BOOKED, Stage.LOADED)
+            and job.direction != "import"
+            and c.cutoff
+            and c.cutoff <= today + timedelta(days=2)
+        ):
+            yield ctx.signal(
+                job,
+                "cutoff",
+                job_group(job),
+                "核对运输截点|Verify cut-off",
+                path,
+                "运输计划已到或临近截点，尚未完成放行。|Cut-off is approaching or past and release is pending.",
+                "核实交货、单据和放行状态，必要时与承运人改约。|Check handover, documents and release with the carrier.",
+                due=c.cutoff,
+                priority=0 if c.cutoff <= today else 1,
+                refs=refs,
+                **basics,
+            )
+        elif job.stage == Stage.DEPARTED and c.eta < today:
+            yield ctx.signal(
+                job,
+                "eta",
+                job_group(job),
+                "到达待确认|Check arrival",
+                path,
+                "计划到达日已过，尚无实际到达节点。|The ETA has passed without a recorded arrival.",
+                "与目的地代理核实到达时间和后续安排。|Confirm arrival and onward handling with the destination agent.",
+                due=c.eta,
+                priority=1,
+                refs=refs,
+                **basics,
+            )
+
+
+def air(ctx):
+    if ctx.role not in GROUND:
+        return
+    active = (
+        Hop.objects.filter(active=True)
+        .exclude(state="completed")
+        .order_by("sequence")
+        .select_related("flight")
+    )
+    bookings = (
+        AirBooking.objects.filter(
+            workspace=ctx.ws, state__in=("requested", "confirmed", "travelling"), review=False
+        )
+        .select_related("file__waybill")
+        .defer("history")
+        .prefetch_related(Prefetch("hops", active, to_attr="remaining"))
+    )
+    for r in bookings.iterator(chunk_size=250):
+        if not r.remaining:
+            continue
+        hop = r.remaining[0]
+        f = hop.flight
+        if r.state == "requested":
+            if ctx.role not in PLANNING:
+                continue
+            name = "核对空运订舱回执|Check air booking response"
+            next_step = "核实承运确认号、批复件重和航段。|Check the carrier reference, accepted quantity and routing."
+            due = f.cutoff
+        elif hop.state == "planned":
+            name = "待收运|Freight acceptance pending"
+            next_step = (
+                "核实运单复核、配载与收运凭据。|Check the AWB, allocations and acceptance receipt."
+            )
+            due = f.cutoff
+        elif hop.state == "accepted":
+            if ctx.role not in PLANNING:
+                continue
+            name = "核实实际起飞|Check uplift"
+            next_step = "核实封签及承运人起飞凭据。|Verify seals and the carrier's uplift record."
+            due = f.depart
+        elif hop.state == "departed":
+            name = "核实航段到达|Check flight arrival"
+            next_step = "按实际到达凭据核对各分单实到件数。|Check actual arrivals by house against the receipt."
+            due = f.arrive
+        else:
+            name = "核实到货交接|Check terminal handover"
+            next_step = "核对理货差异与异常处理结果后再交接。|Check tally discrepancies and incident resolution before handover."
+            due = None
+        if due and due > ctx.now + timedelta(days=2) and r.state != "requested":
+            continue
+        level = (
+            0
+            if due and due <= ctx.now + timedelta(hours=3)
+            else 1
+            if not due or due <= ctx.now + timedelta(hours=24)
+            else 2
+        )
+        yield ctx.signal(
+            r,
+            "air",
+            "air",
+            name,
+            f"/work/air-bookings/{r.pk}",
+            [
+                f"第 {hop.sequence} 段 · {f.code} · {f.origin} → {f.destination}",
+                f"Leg {hop.sequence} · {f.code} · {f.origin} → {f.destination}",
+            ],
+            next_step,
+            priority=level,
+            due=due,
+            owner=r.owner_id,
+            customer=r.file.waybill.code,
+            refs=[r.file.number, r.file.waybill.code, f.code, r.request_ref],
+        )
+
+
+def desk(ctx):
+    if ctx.role in LEADS:
+        for q in (
+            Quote.objects.filter(workspace=ctx.ws, state="draft")
+            .only("number", "customer_snapshot", "valid_until", "origin", "destination")
+            .iterator()
+        ):
+            expired = q.valid_until < ctx.today
+            yield ctx.signal(
+                q,
+                "approval",
+                "sales",
+                "报价有效期已过|Quote expired" if expired else "报价待审批|Review quote",
+                f"/quotes/{q.pk}",
+                "有效期已过，不能直接批准。|Expired quotes cannot be approved."
+                if expired
+                else "草稿尚未完成主管审批。|A draft awaits approval.",
+                "核实有效期和成本，决定修订或退回。|Review validity and cost before revision or rejection."
+                if expired
+                else "核实计费依据、成本和利润后审批。|Check the rating basis, cost and margin.",
+                review=True,
+                priority=1 if q.valid_until <= ctx.today else 2,
+                due=q.valid_until,
+                customer=q.customer_snapshot["name"],
+                refs=[q.origin + " → " + q.destination],
+            )
+    if ctx.role in DESK:
+        for m in (
+            Enquiry.objects.filter(workspace=ctx.ws, state="new")
+            .only("number", "subject", "sender")
+            .iterator()
+        ):
+            yield ctx.signal(
+                m,
+                "mail",
+                "sales",
+                "新委托待处理|New enquiry",
+                f"/inbox/{m.pk}",
+                "委托尚未核对。|The source has not been checked.",
+                "对照来件确认客户、路线、时限和货量。|Verify the customer, lane, deadline and freight.",
+                title=m.subject,
+                refs=[m.sender],
+                proposal={"source": m.pk},
+            )
+
+
+def plans(ctx):
+    if ctx.role not in STAFF:
+        return
+    for p in (
+        visible(ctx.req)
+        .filter(state="review")
+        .only("number", "actor_id", "title", "shipment_id", "enquiry_id")
+        .order_by("-pk")
+        .iterator()
+    ):
+        yield ctx.signal(
+            p,
+            "plan",
+            "plan",
+            "行动方案待确认|Review plan",
+            f"/studio/{p.pk}",
+            "方案已保存，尚未写入业务。|The plan is saved but has not been applied.",
+            "复核依据并选择方案，资料变更时重新规划。|Check sources, then select or revise the plan.",
+            owner=p.actor_id,
+            title=p.title,
+            shipment=p.shipment_id,
+            enquiry=p.enquiry_id,
+        )
+
+
+def task_group(path):
+    slug = path.split("/")[2]
+    if slug.startswith("air-") or slug in ("flights", "waybills"):
+        return "air"
+    if slug.startswith(("ocean-", "sea-")):
+        return "sea"
+    if slug in ("certificates", "dossiers", "screenings", "advance-reports"):
+        return "docs"
+    return "task"
+
+
+def open_tasks(ctx):
+    q = (
+        product.tasks(ctx.ws, Task.objects.filter(workspace=ctx.ws, completed_at=None))
+        .select_related("shipment")
+        .defer("notes", "customer_draft")
+        .order_by("pk")
+    )
+    stream = q.iterator(chunk_size=250)
+    while part := list(islice(stream, 250)):
+        managed = [t for t in part if t.managed and t.work_link.startswith("/work/")]
+        allowed = {t.pk for t in permitted_batch(ctx.req, managed)}
+        for t in part:
+            path = f"/tasks/{t.pk}"
+            group = "task"
+            if t.managed and t.work_link.startswith("/work/"):
+                if t.pk not in allowed:
+                    continue
+                path = t.work_link
+                group = task_group(path)
+            record = ctx.signal(
+                t,
+                "task",
+                group,
+                "业务跟进|Follow-up",
+                path,
+                "处理源业务后自动更新任务状态。|The source workflow controls completion."
+                if t.managed
+                else "任务尚未记录处理结果。|The task has no resolution yet.",
+                "前往源业务核实凭据并处理。|Check evidence in the owning workflow."
+                if t.managed
+                else "确认办理结果并记录依据。|Record the outcome and evidence.",
+                priority=0
+                if t.priority == "high" and t.due_on <= ctx.today
+                else 1
+                if t.priority == "high" or t.due_on <= ctx.today
+                else 2,
+                due=t.due_on,
+                title=t.title,
+                owner=t.owner_id,
+                shipment=t.shipment_id,
+                managed=t.managed,
+                refs=[t.shipment.number] if t.shipment_id else [],
+            )
+            yield t.source, record

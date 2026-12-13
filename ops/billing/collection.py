@@ -293,7 +293,7 @@ def lookup(ws, party, currency):
     return card, actions, bank
 
 
-def all_accounts(ws, **filters):
+def account_sources(ws, **filters):
     ledger = balances(ws, **filters)
     q = Action.objects.filter(workspace=ws, **filters)
     recent = q.order_by().values("party", "currency").annotate(latest=Max("id")).values("latest")
@@ -310,13 +310,15 @@ def all_accounts(ws, **filters):
         if a.kind == "promise":
             current[k] = a
     bank = receipts(ws, current.values())
-    records = []
     for party, code in set(ledger) | set(last):
         k = (party, code)
         rows = ledger[k]
         obj = status(ws, party, code, rows, last.get(k), current.get(k), bank)
-        records.append(obj)
+        yield obj, rows, last.get(k)
+
+
+def all_accounts(ws, **filters):
     return sorted(
-        records,
+        (card for card, _, _ in account_sources(ws, **filters)),
         key=lambda r: (r["rank"], r["follow_on"] or "9999", -r["days"], r["party"], r["currency"]),
     )

@@ -2,7 +2,6 @@
 """Company-scoped decision, review, re-planning and feedback endpoints."""
 
 from django.conf import settings
-from django.db.models import Q
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.decorators import action
@@ -12,13 +11,13 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from .. import assistant
-from ..access import DESK, LEADS, STAFF, Scoped, record_event, require, revise
+from ..access import DESK, STAFF, Scoped, record_event, require, revise
 from ..extraction import MAIL_KEYS
-from ..insights import alerts
-from ..models import Brief, Enquiry, Role, Shipment
+from ..models import Brief, Enquiry, Shipment
 from ..records import ReadRecords, text_input
 from .actions import execute, propose, withdraw
 from .intake import resolve_subject, source_digest, source_text, validate_payload
+from .visibility import visible
 
 
 class BriefSummary(serializers.ModelSerializer):
@@ -50,15 +49,6 @@ class BriefDetail(BriefSummary):
 
     class Meta(BriefSummary.Meta):
         exclude = ("workspace", "signature")
-
-
-def visible(request):
-    rows = Brief.objects.filter(workspace=request.workspace)
-    if request.member.role not in (*LEADS, Role.AUDITOR):
-        rows = rows.filter(Q(actor=request.member) | Q(selected_by=request.member))
-    if not request.commercial:
-        rows = rows.filter(priced=False)
-    return rows
 
 
 class Briefs(ReadRecords):
@@ -210,7 +200,10 @@ class Studio(Scoped, APIView):
             from ..boards.related import pending as operational_tasks
 
             queue = list(islice(operational_tasks(request), 8))
-            cases = alerts(request.workspace, timezone.localdate(), request.commercial)
+            from ..agenda.operations import documents_and_dates
+            from ..agenda.signals import Context, score
+
+            cases = sorted(documents_and_dates(Context(request, timezone.localtime())), key=score)
             for value in cases:
                 if value["kind"] in ("cutoff", "eta", "mismatch"):
                     queue.append(

@@ -1,0 +1,69 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+"""Join signals with existing decisions and work. Never mutate business data."""
+
+from django.utils import timezone
+
+from .operations import air, desk, documents_and_dates, open_tasks, plans
+from .settlement import finance
+from .signals import Context, select
+
+ISSUE = {
+    "mismatch": "issue-conflict",
+    "verify": "issue-verify",
+    "cutoff": "issue-cutoff",
+    "eta": "issue-arrival",
+}
+
+
+def entries(ctx):
+    by_issue = {}
+    for source, row in open_tasks(ctx):
+        if source in ISSUE.values() and row.get("shipment"):
+            by_issue[(row["shipment"], source)] = row
+        else:
+            yield row
+    pending = {}
+    for row in plans(ctx):
+        if row["shipment"] or row["enquiry"]:
+            pending.setdefault(
+                (row["shipment"], row["enquiry"]),
+                dict(id=row["id"], number=row["number"], path=row["path"]),
+            )
+        yield row
+    for row in documents_and_dates(ctx):
+        if task := by_issue.pop((row["id"], ISSUE[row["kind"]]), None):
+            row.update(
+                task=dict(
+                    id=task["id"],
+                    number=task["number"],
+                    title=task["title"],
+                    path=task["path"],
+                    due=task["due"],
+                ),
+                priority=min(row["priority"], task["priority"]),
+                owner=task["owner"],
+                mine=task["mine"],
+            )
+            if not row["due"] or task["due"] < row["due"]:
+                row.update(due=task["due"], window=task["window"])
+            row["refs"].append(task["number"])
+            row.pop("proposal", None)
+        elif plan := pending.get((row["id"], None)):
+            row.pop("proposal", None)
+            row["plan"] = plan
+        yield row
+    yield from by_issue.values()
+    for row in desk(ctx):
+        if row["kind"] == "mail" and (plan := pending.get((None, row["id"]))):
+            row.pop("proposal", None)
+            row["plan"] = plan
+        yield row
+    yield from air(ctx)
+    yield from finance(ctx)
+
+
+def worklist(req, params, size=30):
+    ctx = Context(req, timezone.localtime())
+    result = select(entries(ctx), params, size)
+    result.update(as_of=ctx.now.isoformat(), zone=ctx.ws.time_zone)
+    return result

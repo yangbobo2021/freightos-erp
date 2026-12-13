@@ -16,7 +16,7 @@ from .access import FINANCE, Scoped
 from .billing.models import CreditControl, FreightBill, FundsOrder, StatementEdition
 from .boards.base import BOARDS
 from .boards.forms import pair
-from .decisions.views import visible
+from .decisions.visibility import visible
 from .models import (
     Charge,
     Consol,

@@ -217,9 +217,11 @@ F039,ops/tests/test_yardbooking.py::Appointments.test_driver_plate_trailer_and_c
 F039,ops/tests/test_yardbooking.py::Appointments.test_pair_weighing_uses_one_scale_but_exclusive_intervals
 F039,ops/tests/test_yardbooking.py::Appointments.test_stale_choice_rolls_back_and_downtime_rechecks_current_slots
 F039,web/tests/yardbooking.spec.ts::reserve scales with the dock and replace the complete appointment
+F040,ops/tests/test_agenda.py::OceanAgenda.test_managed_booking_response_resolves_only_at_source
 F040,ops/tests/test_ocean.py::BookingTests.test_actual_application_amendment_confirmation_and_schedule_reconciliation
 F040,ops/tests/test_transport.py::OperationsTests.test_booking_to_closure
 F040,web/tests/ocean.spec.ts::combine two shipments for co-loading and record a carrier reply before booking
+F041,ops/tests/test_agenda.py::Evidence.test_source_mismatch_becomes_one_owned_followup
 F041,ops/tests/test_collection.py::Collections.test_promise_payment_window_excludes_earlier_later_and_reversed_cash
 F041,ops/tests/test_decisions.py::DecisionsTests.test_stale_proposal_replan_and_human_override
 F041,ops/tests/test_insights.py::InsightsTests.test_actionable_suggestions_have_live_evidence_and_no_implicit_writes
@@ -230,6 +232,7 @@ F042,ops/tests/test_insights.py::InsightsTests.test_external_model_requires_opt_
 F043,ops/tests/test_sea_units.py::ContainerTests.test_cross_house_outturn_shortage_and_damage_workflow
 F043,ops/tests/test_sea_units.py::ContainerTests.test_verified_mass_revisions_variance_and_both_recipients
 F043,"web/tests/ocean.spec.ts::process an FCL loading list, verified mass, carrier and terminal receipts"
+F044,ops/tests/test_agenda.py::AirAgenda.test_first_live_leg_cutoff_and_change_path
 F044,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 F044,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_damage_and_release
 F044,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through the assigned task and reconcile the master"
@@ -437,6 +440,7 @@ F111,ops/tests/test_funds.py::Payments.test_customer_deposit_offsets_across_line
 F111,"web/tests/funds.spec.ts::prepay from a job, match a later invoice, return a residual and reconcile cash"
 F111,"web/tests/principal.spec.ts::reconcile funds, agency fees and partial principal payments through two desks"
 F112,ops/tests/test_decisions.py::DecisionsTests.test_missing_data_and_conflicts
+F113,ops/tests/test_agenda.py::AirAgenda.test_first_live_leg_cutoff_and_change_path
 F113,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 F113,ops/tests/test_hubs.py::TransferTests.test_missed_connection_reroutes_remainder
 F113,ops/tests/test_hubs.py::TransferTests.test_recount_and_cancel_downstream
@@ -471,6 +475,8 @@ F127,ops/tests/test_ocean.py::BookingTests.test_actual_application_amendment_con
 F128,ops/tests/test_activity.py::AirActivity.test_accepted_rejected_and_pending_request_times
 F128,ops/tests/test_activity.py::SeaActivity.test_report_initial_acceptance_automation_and_future_reference_is_not_self
 F128,ops/tests/test_activity.py::SeaActivity.test_written_reconciliation_does_not_count_as_instant_reply
+F129,ops/tests/test_agenda.py::AirAgenda.test_first_live_leg_cutoff_and_change_path
+F129,ops/tests/test_agenda.py::OceanAgenda.test_managed_booking_response_resolves_only_at_source
 F129,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 F129,ops/tests/test_ocean.py::BookingTests.test_actual_application_amendment_confirmation_and_schedule_reconciliation
 F129,ops/tests/test_schedule.py::ScheduleTests.test_preview_effect_confirm_replay_and_replacement
@@ -595,6 +601,7 @@ G007,ops/tests/test_billing.py::FreightBills.test_same_party_direction_currency_
 G007,ops/tests/test_billing.py::FreightBills.test_supplier_review_back_to_preparer_and_edition_history
 G007,ops/tests/test_concurrency.py::ConcurrentOperations.test_two_drafts_compete_for_an_estimate
 G007,web/tests/billing.spec.ts::group shipments and review a bilingual bill before posting
+G008,ops/tests/test_agenda.py::FinancialAgenda.test_review_eligibility_live_receipts_and_multi_line_bill
 G008,ops/tests/test_creditnotes.py::Credits.test_failure_on_second_original_rolls_back_first_and_rejection_allows_recheck
 G008,ops/tests/test_creditnotes.py::Credits.test_negative_note_against_partial_payment_has_tax_and_independent_review
 G008,ops/tests/test_creditnotes.py::Credits.test_two_originals_commit_once_and_cannot_split_or_reuse_reference
@@ -660,6 +667,8 @@ G015,ops/tests/test_profit.py::Earnings.test_provision_is_a_subset_then_clears_t
 G015,ops/tests/test_profit.py::Earnings.test_tax_credit_history_and_reissue_are_not_counted_twice
 G015,ops/tests/test_saved.py::Workbooks.test_slice_aging_exports_only_its_closing_balance_and_preserves_rates
 G015,web/tests/profit.spec.ts::verify two currencies against a reviewed rate table from one job to charge detail
+G018,ops/tests/test_agenda.py::FinancialAgenda.test_pending_cost_and_payment_review_remove_duplicate_intent
+G018,ops/tests/test_agenda.py::FinancialAgenda.test_unbroken_promise_suppresses_contact_and_invoice_has_no_duplicate
 G018,ops/tests/test_cashflow.py::Outlook.test_partial_promise_allocated_by_oldest_and_no_past_day_in_forecast
 G018,ops/tests/test_collection.py::Collections.test_drafts_and_queue_exclude_unbilled_paid_ap_disputed_and_current
 G018,ops/tests/test_collection.py::Collections.test_offset_is_not_new_cash_and_requires_review
@@ -730,6 +739,8 @@ N006,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_iso
 N006,ops/tests/test_insights.py::InsightsTests.test_actionable_suggestions_have_live_evidence_and_no_implicit_writes
 N006,"web/tests/00-export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
 N006,web/tests/00-export.spec.ts::turn a discrepancy into one reviewed follow-up assigned to the shipment
+N007,ops/tests/test_agenda.py::Evidence.test_draft_from_inbox_is_visible_only_under_permitted_scope
+N007,ops/tests/test_agenda.py::FinancialAgenda.test_review_eligibility_live_receipts_and_multi_line_bill
 N007,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N007,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 N007,ops/tests/test_insights.py::InsightsTests.test_actionable_suggestions_have_live_evidence_and_no_implicit_writes
@@ -741,6 +752,7 @@ N008,ops/tests/test_road_batch.py::BatchTests.test_xlsx_preserves_times_rejects_
 N008,ops/tests/test_road_intake.py::IntakeTests.test_email_workbook_disagreement_and_stale_preview_block_posting
 N008,ops/tests/test_roadissues.py::RecoveryTests.test_redelivery_stages_only_the_remaining_goods_and_replays_deadlines
 N008,ops/tests/test_routing.py::RoutingTests.test_breaks_waiting_and_stale_versions
+N009,ops/tests/test_agenda.py::Evidence.test_source_mismatch_becomes_one_owned_followup
 N009,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 N009,ops/tests/test_decisions.py::DecisionsTests.test_stale_proposal_replan_and_human_override
 N009,ops/tests/test_schedule.py::ScheduleTests.test_preview_effect_confirm_replay_and_replacement

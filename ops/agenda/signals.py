@@ -1,0 +1,185 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+from collections import Counter
+from dataclasses import dataclass
+from datetime import date, datetime
+from heapq import nsmallest
+
+from django.utils import timezone
+from rest_framework import serializers
+
+from ..boards.forms import pair
+
+GROUPS = {
+    "freight": "运输|Transport",
+    "air": "空运|Air",
+    "sea": "海运|Ocean",
+    "docs": "单证|Documents",
+    "money": "结算|Finance",
+    "sales": "委托与报价|Sales",
+    "plan": "智能方案|Plans",
+    "task": "团队任务|Tasks",
+}
+
+
+@dataclass
+class Context:
+    req: object
+    now: datetime
+
+    @property
+    def today(self):
+        return self.now.date()
+
+    @property
+    def role(self):
+        return self.req.member.role
+
+    @property
+    def ws(self):
+        return self.req.workspace
+
+    def signal(
+        self,
+        obj,
+        kind,
+        group,
+        label,
+        path,
+        why,
+        step,
+        *,
+        priority=2,
+        due=None,
+        owner=None,
+        review=False,
+        refs=(),
+        **extra,
+    ):
+        moment = None
+        if isinstance(due, datetime):
+            moment = timezone.localtime(due)
+            due = moment.date()
+        deadline = (
+            "late"
+            if moment and moment < self.now or due and due < self.today
+            else "today"
+            if due == self.today
+            else "future"
+            if due
+            else "none"
+        )
+        return dict(
+            key=f"{kind}.{obj.number}.{obj.pk}",
+            kind=kind,
+            group=group,
+            number=obj.number,
+            id=obj.pk,
+            path=path,
+            priority=priority,
+            due=due,
+            at=moment.isoformat() if moment else None,
+            window=deadline,
+            owner=owner,
+            mine=bool(owner and owner == self.req.member.pk),
+            review=review,
+            label=pair(label),
+            why=pair(why),
+            step=pair(step),
+            refs=list(dict.fromkeys(str(x) for x in refs if x)),
+            **extra,
+        )
+
+
+class Filters(serializers.Serializer):
+    scope = serializers.ChoiceField(choices=["", "mine", "review", "unowned"], default="")
+    window = serializers.ChoiceField(choices=["", "late", "today", "future", "none"], default="")
+    group = serializers.ChoiceField(choices=["", *GROUPS], default="")
+    priority = serializers.ChoiceField(choices=["", "0", "1", "2"], default="")
+    q = serializers.CharField(max_length=120, allow_blank=True, default="")
+    page = serializers.IntegerField(min_value=1, max_value=1000000, default=1)
+    order = serializers.ChoiceField(choices=["", "time"], default="")
+
+
+def score(row, chronological=False):
+    deadline = row["due"] or date.max
+    # For date-only commitments do not invent a midnight deadline.
+    clock = (row["at"] or "")[11:19] or "24:00:00"
+    priority = row["priority"]
+    if chronological:
+        return (deadline, clock, priority, not row["mine"], row["key"])
+    return (
+        priority,
+        row["kind"] != "mismatch",
+        not row["mine"],
+        deadline,
+        clock,
+        not row["review"],
+        row["key"],
+    )
+
+
+def matches(row, terms):
+    if not terms:
+        return True
+    text = " ".join(
+        [
+            row["number"],
+            row.get("title") or "",
+            row.get("customer") or "",
+            *row["refs"],
+            *row["label"],
+            *row["why"],
+            *row["step"],
+        ]
+    ).casefold()
+    return all(t in text for t in terms)
+
+
+def select(stream, params, size=30):
+    form = Filters(data=params)
+    form.is_valid(raise_exception=True)
+    f = form.validated_data
+    stop = f["page"] * size
+    terms = f["q"].casefold().split()
+    groups = Counter()
+    scopes = Counter()
+    windows = Counter()
+    levels = Counter()
+
+    def passing():
+        for row in stream:
+            if not matches(row, terms):
+                continue
+            scope = [k for k in ("mine", "review") if row[k]]
+            if not row["owner"] and not row["review"]:
+                scope.append("unowned")
+            basic = (not f["priority"] or str(row["priority"]) == f["priority"]) and (
+                not f["window"] or row["window"] == f["window"]
+            )
+            group = not f["group"] or row["group"] == f["group"]
+            personal = not f["scope"] or f["scope"] in scope
+            if basic and group:
+                scopes.update(["all", *scope])
+            if basic and personal:
+                groups.update(["all", row["group"]])
+            if group and personal:
+                if not f["priority"] or str(row["priority"]) == f["priority"]:
+                    windows.update(["all", row["window"]])
+                if not f["window"] or row["window"] == f["window"]:
+                    levels.update(["all", row["priority"]])
+                if basic:
+                    yield row
+
+    results = nsmallest(stop, passing(), key=lambda r: score(r, f["order"] == "time"))
+    return dict(
+        results=results[stop - size :],
+        count=groups[f["group"] or "all"],
+        scopes=dict(scopes),
+        windows=dict(windows),
+        levels=dict(levels),
+        groups=[
+            dict(code=k, label=pair(name), count=groups[k])
+            for k, name in GROUPS.items()
+            if groups[k] or f["group"] == k
+        ],
+    )

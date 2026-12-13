@@ -3,7 +3,7 @@ from collections import Counter
 from datetime import timedelta
 from decimal import Decimal
 
-from django.db.models import Count, Prefetch, Q, Sum
+from django.db.models import Count, Q, Sum
 from django.db.models.functions import Coalesce, TruncDate
 from django.utils import timezone
 from rest_framework import serializers
@@ -12,7 +12,6 @@ from rest_framework.views import APIView
 
 from . import product
 from .access import COMMERCIAL, LEADS, Scoped, positive_id, require
-from .checks import discrepancies
 from .models import (
     Audit,
     Charge,
@@ -32,6 +31,7 @@ from .money import formatted, rounded
 from .movement import CONTAINERS
 from .offices import location_map
 from .records import ReadRecords
+from .report_read import consistent_read
 from .transport import FINAL
 
 
@@ -106,99 +106,13 @@ def totals(workspace, start=None, end=None):
     }
 
 
-def attention(workspace, today, commercial):
-    """Surface actionable exceptions using actual evidence, not model output."""
+@consistent_read
+def overview(request):
+    from .agenda.queue import worklist
+    from .sea.models import SeaUnit
 
-    def card(kind, priority, obj, due=None, **info):
-        return {
-            "kind": kind,
-            "priority": priority,
-            "id": obj.pk,
-            "number": obj.number,
-            "due": due,
-            **info,
-        }
-
-    waiting = (
-        Shipment.objects.filter(
-            workspace=workspace,
-            stage__in=[Stage.BOOKED, Stage.LOADED],
-            consol__cutoff__lte=today + timedelta(days=2),
-        )
-        .exclude(direction="import")
-        .select_related("consol")
-    )
-    for job in waiting.order_by("consol__cutoff", "id"):
-        yield card(
-            "cutoff",
-            0 if job.consol.cutoff <= today else 1,
-            job,
-            job.consol.cutoff,
-            customer=job.customer_name,
-        )
-    jobs = (
-        Shipment.objects.filter(workspace=workspace, documents__archived_reason="")
-        .exclude(stage__in=FINAL)
-        .distinct()
-    )
-    for job in jobs.prefetch_related(
-        Prefetch("documents", Document.objects.defer("data", "text"))
-    ).order_by("-updated_at"):
-        issues = discrepancies(job)
-        if issues:
-            yield card("mismatch", 0, job, issues=issues, customer=job.customer_name)
-    if commercial:
-        for charge in Charge.objects.filter(
-            workspace=workspace, state="invoiced", due_on__lt=today
-        ).order_by("due_on", "id"):
-            yield card(
-                "overdue",
-                1,
-                charge,
-                charge.due_on,
-                customer=charge.party,
-                shipment=charge.shipment_id,
-            )
-    for job in (
-        Shipment.objects.filter(workspace=workspace, stage=Stage.DEPARTED, consol__eta__lt=today)
-        .select_related("consol")
-        .order_by("consol__eta")
-    ):
-        yield card("eta", 1, job, job.consol.eta, customer=job.customer_name)
-    tasks = product.tasks(
-        workspace, Task.objects.filter(workspace=workspace, completed_at=None)
-    ).order_by("due_on", "id")
-    for obj in tasks:
-        yield card(
-            "task",
-            1 if obj.priority == "high" or obj.due_on <= today else 2,
-            obj,
-            obj.due_on,
-            title=obj.title,
-            shipment=obj.shipment_id,
-        )
-    if commercial:
-        for quote in Quote.objects.filter(workspace=workspace, state="draft").order_by(
-            "valid_until"
-        ):
-            yield card(
-                "approval", 2, quote, quote.valid_until, customer=quote.customer_snapshot["name"]
-            )
-    for mail in (
-        Enquiry.objects.filter(workspace=workspace, state="new")
-        .order_by("-id")
-        .only("number", "subject")
-    ):
-        yield card("mail", 2, mail, title=mail.subject)
-
-
-def alerts(workspace, day, commercial):
-    return sorted(
-        attention(workspace, day, commercial), key=lambda x: (x["priority"], x["due"] or day)
-    )
-
-
-def overview(workspace, commercial):
+    workspace = request.workspace
+    commercial = request.commercial
     today = timezone.localdate()
     month, last = month_dates(today)
     shipments = Shipment.objects.filter(workspace=workspace)
@@ -211,7 +125,21 @@ def overview(workspace, commercial):
     )
     sailings = list(lanes)
     tasks = product.tasks(workspace, Task.objects.filter(workspace=workspace, completed_at=None))
-    issues = alerts(workspace, today, commercial)
+    issues = worklist(request, {}, 6)
+    # Shared and shipper-owned units may have no per-job Container row.
+    boxes = (
+        Container.objects.filter(
+            workspace=workspace, shipment__stage=Stage.DEPARTED, returned=False
+        )
+        .order_by()
+        .values_list("code", flat=True)
+    )
+    aboard = (
+        SeaUnit.objects.filter(workspace=workspace, state="aboard")
+        .exclude(booking__service="loose")
+        .order_by()
+        .values_list("code", flat=True)
+    )
     return {
         "first_job": None
         if workspace.training or shipments.exists()
@@ -224,9 +152,7 @@ def overview(workspace, commercial):
         "date": today,
         "active": current.count(),
         "sea": sea.count(),
-        "boxes": Container.objects.filter(
-            workspace=workspace, shipment__stage=Stage.DEPARTED, returned=False
-        ).count(),
+        "boxes": boxes.union(aboard).count(),
         "tasks": tasks.count(),
         "due": tasks.filter(due_on__lte=today).count(),
         "departures": current.filter(
@@ -240,9 +166,12 @@ def overview(workspace, commercial):
         "review": Document.objects.filter(
             workspace=workspace, archived_reason="", reviewed_by=None
         ).count(),
-        "alerts": issues[:6],
-        "attention": len(issues),
-        "urgent": sum(x["priority"] == 0 for x in issues),
+        "alerts": issues["results"],
+        "attention": issues["count"],
+        "urgent": issues["levels"].get(0, 0),
+        "scopes": issues["scopes"],
+        "windows": issues["windows"],
+        "as_of": issues["as_of"],
         "totals": totals(workspace, month) if commercial else {},
         "previous": totals(workspace, last, month) if commercial else {},
     }
@@ -250,18 +179,15 @@ def overview(workspace, commercial):
 
 class Overview(Scoped, APIView):
     def get(self, request):
-        return Response(overview(request.workspace, request.commercial))
+        return Response(overview(request))
 
 
 class Decisions(Scoped, APIView):
+    @consistent_read
     def get(self, request):
-        items = alerts(request.workspace, timezone.localdate(), request.commercial)
-        if priority := request.query_params.get("priority"):
-            items = [row for row in items if str(row["priority"]) == priority]
-        page = serializers.IntegerField(min_value=1, max_value=1000000).run_validation(
-            request.query_params.get("page", 1)
-        )
-        return Response({"results": items[30 * (page - 1) : 30 * page], "count": len(items)})
+        from .agenda.queue import worklist
+
+        return Response(worklist(request, request.query_params))
 
 
 class Ports(Scoped, APIView):

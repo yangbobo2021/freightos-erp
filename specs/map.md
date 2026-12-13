@@ -139,3 +139,4 @@ meta.md       规约的规约
 | [saved.md](packages/saved.md) | 常用分析与工作簿 |
 | [creditnotes.md](packages/creditnotes.md) | 供应商贷项识别与核销 |
 | [finder.md](packages/finder.md) | 货代全局查找 |
+| [agenda.md](packages/agenda.md) | 按岗位处理业务 |

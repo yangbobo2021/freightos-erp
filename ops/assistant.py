@@ -208,15 +208,6 @@ LABELS = {
     "closed": ("已结案", "Closed"),
     "cancelled": ("已取消", "Cancelled"),
 }
-ISSUES = {
-    "cutoff": ("临近截关", "Cut-off approaching"),
-    "mismatch": ("单证差异", "Document mismatch"),
-    "eta": ("到港待确认", "Arrival unconfirmed"),
-    "overdue": ("逾期账单", "Overdue bill"),
-    "task": ("待办", "Task"),
-    "approval": ("报价待审", "Quote review"),
-    "mail": ("新委托", "New enquiry"),
-}
 
 
 def job_answer(info, question, en):
@@ -297,7 +288,7 @@ def workspace_answer(info, question, en):
                     str(value)
                     for value in (
                         alert["number"],
-                        ISSUES[alert["kind"]][en],
+                        alert["label"][en],
                         alert.get("title") or alert.get("customer"),
                         alert.get("due"),
                     )
@@ -417,7 +408,7 @@ class Assistant(Scoped, APIView):
         else:
             if RESULTS.search(question):
                 require(request, COMMERCIAL)
-            info = overview(workspace, request.commercial)
+            info = overview(request)
             if RESULTS.search(question):
                 info["job_profit"] = native_profit(workspace)
             answer = workspace_answer(info, question, en)
