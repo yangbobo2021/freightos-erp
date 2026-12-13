@@ -26,6 +26,7 @@ import { Card, Copy } from "./panels"
 import { CustomerField, ReviewFields } from "./editor"
 import { fields, money, staff, states, timestamp, type T } from "./labels"
 import { nameOf, describe, fieldLabel, modeLabel, bases } from "./movement"
+import { OutcomeCard } from "./outcomes"
 import { BriefBadge } from "./studio"
 import {
   blocks,
@@ -826,7 +827,12 @@ function Decision({ row }: { row: Brief }) {
                   )}
                   {row.task && (
                     <Link className="btn primary" to={"/tasks/" + row.task}>
-                      {row.task_number} · {row.task_complete ? t("已完成", "Done") : t("跟进中", "Open")}
+                      {row.task_number} ·{" "}
+                      {row.state === "withdrawn"
+                        ? t("已撤回", "Withdrawn")
+                        : row.task_complete
+                          ? t("已完成", "Done")
+                          : t("跟进中", "Open")}
                       <ArrowRight size={15} />
                     </Link>
                   )}
@@ -840,12 +846,13 @@ function Decision({ row }: { row: Brief }) {
                     <button className="btn" onClick={() => show("change")}>
                       {t("需要改进", "Needs work")}
                     </button>
-                    {(row.quote_state === "draft" || (row.task && !row.task_complete)) && (
-                      <button className="plain negative" onClick={() => show("withdraw")}>
-                        <Undo2 size={14} />
-                        {t("撤回行动", "Withdraw")}
-                      </button>
-                    )}
+                    {!row.assessed &&
+                      (row.quote_state === "draft" || (row.task && !row.task_complete)) && (
+                        <button className="plain negative" onClick={() => show("withdraw")}>
+                          <Undo2 size={14} />
+                          {t("撤回行动", "Withdraw")}
+                        </button>
+                      )}
                   </div>
                 )}
                 {row.outcome && (
@@ -858,6 +865,7 @@ function Decision({ row }: { row: Brief }) {
               </div>
             </Card>
           )}
+          {hasOutput && <OutcomeCard id={row.id} />}
           {row.kind === "quote" ? (
             <Offers row={row} selected={selected} choose={choose} edit={edit} />
           ) : (

@@ -934,6 +934,7 @@ G019,ops/tests/test_results.py::OutcomeTests.test_completed_task_is_not_evidence
 G019,ops/tests/test_results.py::OutcomeTests.test_live_receivables_reconcile_by_currency_after_reversal_and_cancellation
 G019,ops/tests/test_results.py::OutcomeTests.test_override_repricing_and_conversion_belong_to_the_exact_version
 G019,ops/tests/test_results.py::OutcomeTests.test_prior_evidence_survives_events_and_only_independent_roles_can_access_reviews
+G019,"web/tests/results.spec.ts::Compare the accepted air plan against live payments, then revisit the original assessment after a reversal"
 G020,web/tests/ocean.spec.ts::plan co-loading from an ocean job and check additions before creating the master
 G020,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
 G020,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
@@ -1080,6 +1081,7 @@ N017,ops/tests/test_decisions.py::DecisionsTests.test_preferences_learn_only_fro
 N017,ops/tests/test_results.py::OutcomeTests.test_override_repricing_and_conversion_belong_to_the_exact_version
 N017,ops/tests/test_results.py::OutcomeTests.test_prior_evidence_survives_events_and_only_independent_roles_can_access_reviews
 N017,web/tests/00-export.spec.ts::turn a plain language request into an accountable follow-up and preserve feedback
+N017,"web/tests/results.spec.ts::Compare the accepted air plan against live payments, then revisit the original assessment after a reversal"
 N018,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N018,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
 R001,ops/tests/test_railcards.py::RailCardsTests.test_gauge_and_rights_must_match_actual_custody_date

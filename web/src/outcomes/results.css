@@ -1,0 +1,145 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.effect-body,
+.effect-proof,
+.effect-refs,
+.effect-review {
+  display: grid;
+  gap: 12px;
+  font-size: 13px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.effect-start,
+.effect-price,
+.effect-refs a,
+.effect-confirm,
+.effect-match {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.effect-start,
+.effect-price {
+  justify-content: space-between;
+  color: var(--muted);
+}
+.effect-start b,
+.effect-refs a,
+.effect-body summary {
+  color: var(--teal);
+}
+.effect-proof dl {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--line);
+}
+.effect-proof dl > div {
+  display: grid;
+  grid-template-columns: minmax(90px, 36%) 1fr;
+  gap: 14px;
+}
+.effect-proof dt,
+.effect-review small {
+  color: var(--muted);
+}
+.effect-proof dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.effect-match {
+  color: var(--teal);
+  background: #edf8f4;
+  border-radius: 7px;
+  padding: 10px 12px;
+  line-height: 1.5;
+}
+.effect-match.watch {
+  color: #87510e;
+  background: #fef5e6;
+}
+.effect-body summary {
+  cursor: pointer;
+  font-weight: 600;
+  line-height: 1.7;
+}
+.effect-body summary span {
+  display: inline-block;
+  color: var(--muted);
+  font-weight: 400;
+  margin-inline-start: 10px;
+}
+.effect-account {
+  padding: 14px 0 7px;
+}
+.effect-account table {
+  margin-top: 6px;
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+  font-size: 13px;
+}
+.effect-account th,
+.effect-account td {
+  font-size: inherit;
+  height: auto;
+  white-space: normal;
+  text-align: right;
+  padding: 6px;
+  overflow-wrap: anywhere;
+}
+.effect-account th:first-child {
+  text-align: left;
+  width: 26%;
+}
+.effect-account strong {
+  color: var(--ink);
+}
+.effect-refs {
+  margin-top: 12px;
+  gap: 0;
+}
+.effect-refs a {
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+}
+.effect-refs b {
+  margin-left: auto;
+}
+.effect-review {
+  padding: 14px;
+  background: #f6f9fa;
+  border-radius: 9px;
+  gap: 6px;
+}
+.effect-review p {
+  margin: 4px 0;
+  white-space: pre-wrap;
+  line-height: 1.65;
+}
+.effect-review .effect-proof {
+  margin-top: 12px;
+}
+.effect-confirm {
+  flex-wrap: nowrap;
+}
+@media (max-width: 580px) {
+  .effect-price,
+  .effect-start {
+    gap: 4px;
+  }
+  .effect-refs b {
+    margin-left: 0;
+  }
+  .effect-account th,
+  .effect-account td {
+    font-size: 12px;
+    padding: 5px 2px;
+  }
+  .effect-proof dl > div {
+    gap: 7px;
+  }
+}

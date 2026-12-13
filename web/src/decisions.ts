@@ -131,6 +131,7 @@ export interface BriefRow extends Row {
   settled_at: string | null
 }
 export interface Brief extends BriefRow {
+  assessed: boolean
   brief: Proposal
   instruction: string
   inputs: Prompt
