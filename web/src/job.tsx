@@ -3,6 +3,7 @@ import { PaperLocale, usePaperLanguage } from "./paper-language"
 import { lazy, Suspense, useState } from "react"
 import { FlightPlan, airNext } from "./air/plan"
 import { SeaProgress, seaNext } from "./sea/plan"
+import { Closeout } from "./closeout"
 import { Commitment } from "./sales/journey"
 import { RelatedWork } from "./work/related"
 import { Prepare } from "./studio"
@@ -419,19 +420,23 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
         <section className="card">
           <CreditStatus check={credit.data} job={job.id} customer={job.customer} />
           <Progress job={job} />
-          {open && (
-            <div className="guidance">
-              <span>
-                <FileCheck2 size={16} />
-                {options[next][1]}
-              </span>
-              {job.discrepancies.length > 0 && (
-                <button className="plain negative" onClick={() => change("documents")}>
-                  {t("单证差异", "Discrepancies")} · {job.discrepancies.length}
-                  <ArrowUpRight size={15} />
-                </button>
-              )}
-            </div>
+          {next === "closed" && manager && current === "overview" ? (
+            <Closeout id={job.id} version={job.version} />
+          ) : (
+            open && (
+              <div className="guidance">
+                <span>
+                  <FileCheck2 size={16} />
+                  {options[next][1]}
+                </span>
+                {job.discrepancies.length > 0 && (
+                  <button className="plain negative" onClick={() => change("documents")}>
+                    {t("单证差异", "Discrepancies")} · {job.discrepancies.length}
+                    <ArrowUpRight size={15} />
+                  </button>
+                )}
+              </div>
+            )
           )}
         </section>
         {job.commitment && <Commitment info={job.commitment} job />}

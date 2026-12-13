@@ -9,7 +9,7 @@ from rest_framework.exceptions import ValidationError
 from ..access import COMMERCIAL, positive_id, require
 from ..models import Shipment
 from ..report_read import consistent_read
-from . import accounts
+from . import accounts, closing
 from .context import Question
 
 GLOBAL = re.compile(r"全公司|全机构|全部单票|全体|全局|company.wide|all shipments|workspace", re.I)
@@ -25,6 +25,12 @@ def resolve(q, codes):
         raise ValidationError(
             q.t("请先选择一个单票或账单编号。", "Choose a job or bill reference first.")
         )
+    if closing.INTENT.search(text) and not GLOBAL.search(text):
+        if refs or external:
+            raise ValidationError(
+                q.t("请用单票编号查询结案。", "Check closeout with the shipment number.")
+            )
+        return closing.answer(q, codes)
     if refs or external:
         return accounts.open_bill(q, refs, external)
     local = not GLOBAL.search(text)

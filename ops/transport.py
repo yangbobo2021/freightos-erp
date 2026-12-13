@@ -34,6 +34,7 @@ from .models import Consol, Container, Document, Milestone, Role, Shipment, Stag
 from .movement import CONTAINERS, LANE_FIELDS, Direction, itinerary, next_step, reached
 from .portal import packing, submissions
 from .records import EditRecords, RecordSerializer, ensure_open, text_input
+from .report_read import consistent_read
 from .sea import guards as sea
 from .sea.models import RELEASED as SEA_RELEASED
 from .sea.models import Booking as SeaBooking
@@ -366,28 +367,65 @@ class ShipmentDetail(ShipmentSerializer):
         return sum(not doc.archived_reason for doc in obj.documents.all())
 
 
-def validate_step(job, target, day=None, *, prospective=False):
-    ensure_open(job)
-    protect_milestone(job, target, day)
-    optional.guard_step(job, target, day)
-    sea.guard_step(job, target, day)
-    trade_papers.guard(job, target, day)
-    hubs.guard_step(job, target, day)
-    controls.guard_step(job, target, day)
+def stage_checks(job, target, day=None, *, prospective=False):
+    """Use the very same predicates for an inspection and an attempted transition."""
     from .advance import guards as advance
 
-    advance.guard_step(job, target, day)
-    service_cases.guard_step(job, target)
-    notices.guard(job, target)
-    submissions.guard(job, target)
-    packing.guard(job, target)
-    carriage.guard_step(job, target, day, prospective)
-    brokerage.guard_step(job, target, day)
-    if (
-        target in (Stage.CANCELLED, Stage.CLOSED)
-        and job.funds.filter(state__in=["review", "approved", "available"]).exists()
-    ):
-        raise ValidationError("该票仍有待处理的预款申请或余额。")
+    yield "air", lambda: protect_milestone(job, target, day)
+    yield "operator", lambda: optional.guard_step(job, target, day)
+    yield "sea", lambda: sea.guard_step(job, target, day)
+    yield "dossiers", lambda: trade_papers.guard(job, target, day)
+    yield "hubs", lambda: hubs.guard_step(job, target, day)
+    yield "controls", lambda: controls.guard_step(job, target, day)
+    yield "advance", lambda: advance.guard_step(job, target, day)
+    yield "care", lambda: service_cases.guard_step(job, target)
+    yield "notices", lambda: notices.guard(job, target)
+    yield "submissions", lambda: submissions.guard(job, target)
+    yield "packing", lambda: packing.guard(job, target)
+    yield "carriage", lambda: carriage.guard_step(job, target, day, prospective)
+    yield "brokerage", lambda: brokerage.guard_step(job, target, day)
+
+    def funds():
+        if job.funds.filter(state__in=["review", "approved", "available"]).exists():
+            raise ValidationError("该票仍有待处理的预款申请或余额。")
+
+    if target in (Stage.CANCELLED, Stage.CLOSED):
+        yield "funds", funds
+
+
+def settlement_checks(job):
+    def costs():
+        if job.charges.exclude(state__in=["paid", "void"]).exists():
+            raise ValidationError("仍有未核销费用。")
+
+    def equipment():
+        if job.containers.filter(returned=False).exists():
+            raise ValidationError("请先登记还柜。")
+
+    def pending():
+        tasks = list(job.tasks.filter(completed_at=None))
+        if any(not product.has_access(job.workspace, t.work_link) for t in tasks):
+            raise ValidationError("有未解决的历史业务限制，请联系管理员恢复相关模块办理。")
+        if tasks:
+            raise ValidationError("请处理未完成的任务。")
+
+    def documents():
+        if (
+            discrepancies(job)
+            or job.documents.filter(archived_reason="", reviewed_by=None).exists()
+        ):
+            raise ValidationError("仍有单证差异或未复核单证。")
+
+    yield "charges", costs
+    yield "containers", equipment
+    yield "tasks", pending
+    yield "documents", documents
+
+
+def validate_step(job, target, day=None, *, prospective=False):
+    ensure_open(job)
+    for _, check in stage_checks(job, target, day, prospective=prospective):
+        check()
     if target == Stage.CANCELLED:
         if (
             job.stage not in (Stage.DRAFT, Stage.BOOKED)
@@ -421,22 +459,8 @@ def validate_step(job, target, day=None, *, prospective=False):
     if target == Stage.ARRIVED and any(not leg.arrived_at for leg in active(job.legs.all())):
         raise ValidationError("请完成各运输段交接再登记全程到达。")
     if target == Stage.CLOSED:
-        if job.charges.exclude(state__in=["paid", "void"]).exists():
-            raise ValidationError("仍有未核销费用。")
-        if job.containers.filter(returned=False).exists():
-            raise ValidationError("请先登记还柜。")
-        if any(
-            not product.has_access(job.workspace, t.work_link)
-            for t in job.tasks.filter(completed_at=None)
-        ):
-            raise ValidationError("有未解决的历史业务限制，请联系管理员恢复相关模块办理。")
-        if job.tasks.filter(completed_at=None).exists():
-            raise ValidationError("请处理未完成的任务。")
-        if (
-            discrepancies(job)
-            or job.documents.filter(archived_reason="", reviewed_by=None).exists()
-        ):
-            raise ValidationError("仍有单证差异或未复核单证。")
+        for _, check in settlement_checks(job):
+            check()
 
 
 def stage_roles(target):
@@ -451,11 +475,15 @@ def stage_roles(target):
     return OPERATIONS
 
 
+def verify_day(job, day):
+    if day > timezone.localdate() or any(m.occurred_on > day for m in job.milestones.all()):
+        raise ValidationError("节点日期应不早于上一节点且不晚于今天。")
+
+
 def record_stage(request, job, target, day, evidence):
     require(request, stage_roles(target))
     validate_step(job, target, day)
-    if day > timezone.localdate() or any(m.occurred_on > day for m in job.milestones.all()):
-        raise ValidationError("节点日期应不早于上一节点且不晚于今天。")
+    verify_day(job, day)
     if target == Stage.ARRIVED and any(
         timezone.localdate(leg.arrived_at) > day for leg in active(job.legs.all())
     ):
@@ -560,6 +588,16 @@ class Shipments(EditRecords):
             if self.request.query_params.get("open") == "1":
                 query = query.exclude(stage__in=FINAL)
         return query
+
+    @action(detail=True, methods=["get"])
+    @consistent_read
+    def closeout(self, request, pk=None):
+        from rest_framework.response import Response
+
+        from .closeout import inspect
+
+        require(request, LEADS)
+        return Response(inspect(request, self.get_object()))
 
     @action(detail=True, methods=["get"])
     def credit(self, request, pk=None):

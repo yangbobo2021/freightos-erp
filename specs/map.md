@@ -193,3 +193,4 @@ meta.md       规约的规约
 | [questions.md](packages/questions.md) | 带业务依据的连续问答 |
 | [suites.md](packages/suites.md) | 独立验证货代产品 |
 | [language.md](packages/language.md) | 工作语言与录入校验 |
+| [closeout.md](packages/closeout.md) | 签收后结案核对 |

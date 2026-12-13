@@ -142,7 +142,9 @@ F001,ops/tests/test_seaassembly.py::SeaAssemblyTests.test_proposals_keep_selecte
 F001,ops/tests/test_seaassembly.py::SeaAssemblyTests.test_sold_commitment_survives_the_move_from_inbox_to_space_request
 F001,ops/tests/test_seaprogress.py::OceanProgressTests.test_export_confirmation_uses_carrier_reply_and_last_complete_seal
 F001,ops/tests/test_transport.py::OperationsTests.test_booking_to_closure
+F001,ops/tests/test_transport.py::OperationsTests.test_closeout_reuses_current_checks_and_preserves_role_and_office_scope
 F001,"web/tests/00-export.spec.ts::record a booking, load a box, review source files, advance events and gate closing"
+F001,web/tests/closeout.spec.ts::Recheck a delivered shipment after a finance colleague posts a last charge
 F001,web/tests/ocean.spec.ts::plan co-loading from an ocean job and check additions before creating the master
 F001,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
 F002,ops/tests/test_carriage.py::CarrierOrders.test_import_delivery_requires_release_and_incidents_stop_receipt
@@ -1184,10 +1186,13 @@ N012,ops/tests/test_questions.py::AccountQuestions.test_bill_and_invoice_shares_
 N012,ops/tests/test_questions.py::AccountQuestions.test_context_cannot_be_replayed_after_role_or_company_change
 N012,ops/tests/test_questions.py::AccountQuestions.test_duplicate_invoice_reference_asks_for_disambiguation_without_issuing_orders
 N012,ops/tests/test_questions.py::Reporting.test_new_records_and_single_source_currency_are_recomputed
+N012,ops/tests/test_transport.py::OperationsTests.test_cancelled_or_closed_shipment_never_reports_ready_to_close
+N012,ops/tests/test_transport.py::OperationsTests.test_closeout_reuses_current_checks_and_preserves_role_and_office_scope
 N012,ops/tests/test_variance.py::QuestionScope.test_headline_text_filter_grain_and_amounts_survive_both_directions
 N012,ops/tests/test_variance.py::QuestionScope.test_previous_only_group_outranks_current_first_page_with_both_record_links
 N012,ops/tests/test_variance.py::QuestionScope.test_rate_changes_preserve_percentage_points_and_undetermined_samples
 N012,web/tests/00-export.spec.ts::turn a plain language request into an accountable follow-up and preserve feedback
+N012,web/tests/closeout.spec.ts::Recheck a delivered shipment after a finance colleague posts a last charge
 N012,"web/tests/questions.spec.ts::Ask for a job share, read the full bill and start a separate plan on a phone"
 N012,web/tests/questions.spec.ts::Ask from a filtered report and detect a posting made after the chart was opened
 N012,web/tests/questions.spec.ts::English reader can inspect a scoped result and clear it for the next question

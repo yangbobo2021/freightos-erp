@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { staff } from "./labels"
-import { commercial } from "./labels"
+import { commercial, leads } from "./labels"
 import { useState, useEffect, useRef } from "react"
 import { Link } from "react-router-dom"
 import { ArrowUp, ArrowUpRight, Ship, Sparkles, ShieldCheck, X } from "lucide-react"
@@ -138,6 +138,7 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
   const prompts = job
     ? [
         t("这票还有哪些待办和风险？", "Review this job and its risks"),
+        ...(leads.includes(ws.role) ? [t("这票能结案吗？", "Can I close this shipment?")] : []),
         t("草拟客户进度邮件", "Draft a status email"),
         ...(commercial.includes(ws.role) ? [t("查看全部收付", "Show all payments")] : []),
       ]

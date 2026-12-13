@@ -81,11 +81,117 @@ class OperationsTests(BusinessCase):
             2,
         )
         result = self.advance("closed")
+        state = self.call("get", self.url + "/closeout")
+        self.assertEqual(state["stage"], "closed")
+        self.assertFalse(state["ready"])
         self.assertEqual(result["totals"]["USD"]["margin"], "20.12")
         self.assertEqual(Milestone.objects.count(), 7)
         self.call("post", "charges", self.fee, 400)
         self.call("patch", self.url, {"notes": "edit past closure"}, 400, result["version"])
         self.assertEqual(Audit.objects.filter(action="advance").count(), 7)
+
+    def test_closeout_reuses_current_checks_and_preserves_role_and_office_scope(self):
+        info = self.url + "/closeout"
+        code = self.job["number"]
+        self.assertFalse(self.call("get", info)["ready"])
+
+        def ask(question, prior=None, status=200, lang="zh"):
+            body = {"question": question, "lang": lang}
+            if prior:
+                body["context"] = prior["proof"]["context"]
+            return self.call("post", "assist", body, status)
+
+        self.assertIn("尚未签收", ask(code + " 能否结案？")["answer"])
+        payload = dict(
+            booking="BK14",
+            consol=self.consol["id"],
+            packages=8,
+            weight="78",
+            goods="Chairs",
+            hbl="KH",
+        )
+        self.call("patch", self.url, payload, 200, 1)
+        self.call("patch", f"consols/{self.consol['id']}", dict(mbl="MA14"), 200, 1)
+        self.advance("booked")
+        box = self.create("containers", dict(shipment=self.job["id"], code="ABCU1234567"))
+        for stage in ("loaded", "cleared", "departed", "arrived", "delivered"):
+            self.advance(stage)
+        doc = self.create(
+            "documents", dict(shipment=self.job["id"], kind="packing", text="Packages: 8")
+        )
+        task = self.create(
+            "tasks", dict(shipment=self.job["id"], title="Check POD", due_on=self.day)
+        )
+        charge = self.create("charges", self.fee)
+        before = (Milestone.objects.count(), Task.objects.count(), Audit.objects.count())
+        first = self.call("get", info)
+        self.assertEqual(first["stage"], "delivered")
+        self.assertEqual(
+            [x["key"] for x in first["issues"]], ["charges", "containers", "tasks", "documents"]
+        )
+        en = self.call("get", info, HTTP_ACCEPT_LANGUAGE="en")
+        self.assertNotRegex(str(en["issues"]), "[一-龟]")
+        self.assertEqual(
+            [x["to"] for x in en["issues"]],
+            ["/" + self.url + "?tab=" + x["key"] for x in first["issues"]],
+        )
+        answer = ask("帮我直接结案 " + code)
+        self.assertIn("4 个环节", answer["answer"])
+        self.assertIn("只读", str(answer["proof"]["notes"]))
+        self.assertEqual(
+            [r["note"] for r in answer["proof"]["rows"]], [x["reason"] for x in first["issues"]]
+        )
+        self.assertEqual(
+            before, (Milestone.objects.count(), Task.objects.count(), Audit.objects.count())
+        )
+        account = ask("核对本票收付", answer)
+        self.assertIn("20.12", account["answer"])
+        self.call("post", f"containers/{box['id']}/release", dict(reason="EIR"), 200, 1)
+        self.call("post", f"tasks/{task['id']}/complete", dict(resolution="POD"), 200, 1)
+        self.call(
+            "post",
+            f"documents/{doc['id']}/review",
+            dict(fields={"packages": "8"}, note="Checked"),
+            200,
+            1,
+        )
+        latest = ask("Recheck closeout", account, lang="en")
+        self.assertEqual(len(latest["proof"]["rows"]), 1)
+        self.assertIn("Settlement", str(latest["proof"]))
+        self.assertNotRegex(str(latest["proof"]), "[一-龟]")
+        path = f"charges/{charge['id']}"
+        self.call("post", path + "/invoice", dict(invoice="AR-14", due_on=self.day), 200, 1)
+        self.call(
+            "post",
+            path + "/pay",
+            dict(amount="20.12", paid_on=self.day, reference="BANK14"),
+            200,
+            2,
+        )
+        checked = self.call("get", info)
+        self.assertTrue(checked["ready"])
+        self.assertIn("checks pass", ask("Can I close " + code + "?", lang="en")["answer"])
+        self.use(self.member("ops"), self.workspace)
+        self.call("get", info, status=403)
+        ask(code + " 结案", status=403)
+        self.use(self.owner, self.remote)
+        self.call("get", info, status=404)
+        ask(code + " 结案", status=404)
+        ask("再次核对结案", answer, status=403)
+        self.use(self.owner, self.workspace)
+        self.create("charges", dict(self.fee, item="Late handling", direction="AP"))
+        self.assertFalse(self.call("get", info)["ready"])
+        self.assertIn("未核销", str(self.advance("closed", 400)))
+        self.assertEqual(Milestone.objects.count(), 6)
+
+    def test_cancelled_or_closed_shipment_never_reports_ready_to_close(self):
+        self.advance("cancelled")
+        report = self.call("get", self.url + "/closeout")
+        self.assertFalse(report["ready"])
+        self.assertEqual(report["stage"], "cancelled")
+        result = self.call("post", "assist", dict(question="这票能结案吗", shipment=self.job["id"]))
+        self.assertIn("已取消", result["answer"])
+        self.call("post", "assist", dict(question="这票能结案吗"), 400)
 
     def test_partial_settlement_reversal_and_separate_currencies(self):
         fee = self.create("charges", self.fee)
