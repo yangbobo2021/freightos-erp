@@ -12,7 +12,7 @@ from django.utils import timezone
 from ..boards.freight import canonical_digest, ensure
 from ..road import places
 from . import demand as a
-from .models import YardSpan
+from .models import YardSpan, YardUse
 
 MINUTE = a.MINUTE
 MAX_POINTS = 500
@@ -52,7 +52,8 @@ class Busy:
 
 
 def fields(r, data):
-    d = {k: data[k] for k in ("earliest", "latest", "policy")}
+    d = {k: data[k].astimezone(UTC) for k in ("earliest", "latest")}
+    d["policy"] = data["policy"]
     if not r.pk:
         for key in a.DETAILS:
             v = getattr(r, key)
@@ -89,23 +90,25 @@ def slots(r, phases, lo, hi):
     ranges = defaultdict(list)
     booked = defaultdict(int)
     held = (
-        YardSpan.objects.filter(point__in=eligible)
-        .filter(
-            Q(held=True, start__lt=hi, end__gt=lo)
-            | Q(began__lt=hi, completed__gt=lo)
-            | Q(began__lt=hi, completed=None)
-        )
+        YardSpan.objects.filter(point__in=eligible, held=True, start__lt=hi, end__gt=lo)
         .exclude(plan__visit_id=r.pk)
-        .only("point_id", "held", "start", "end", "began", "completed")[: MAX_SPANS + 1]
+        .only("point_id", "start", "end")[: MAX_SPANS + 1]
     )
     ensure(len(held) <= MAX_SPANS, "本次跨度内预约过多，请缩短查找时段。")
-    now = timezone.now()
     for x in held:
-        if x.held:
-            ranges[x.point_id].append((x.start, x.end))
-            booked[x.point_id] += int((min(x.end, hi) - max(x.start, lo)) // MINUTE)
-        if x.began:
-            ranges[x.point_id].append((x.began, x.completed or now))
+        ranges[x.point_id].append((x.start, x.end))
+        booked[x.point_id] += int((min(x.end, hi) - max(x.start, lo)) // MINUTE)
+    actual = (
+        YardUse.objects.filter(point__in=eligible, began__lt=hi)
+        .filter(Q(completed=None) | Q(completed__gt=lo))
+        .exclude(visit_id=r.pk)
+        .select_related("span")[: MAX_SPANS - len(held) + 1]
+    )
+    ensure(len(actual) + len(held) <= MAX_SPANS, "本次跨度内实占过多，请缩短查找时段。")
+    now = timezone.now()
+    for x in actual:
+        expected = x.began + (x.span.end - x.span.start if x.span_id else MINUTE)
+        ranges[x.point_id].append((x.began, x.completed or max(now, expected)))
     calendars = {}
     for p in eligible:
         ranges[p.pk].extend(

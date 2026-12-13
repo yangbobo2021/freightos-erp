@@ -224,6 +224,8 @@ def compatible(r, p, key):
         return False
     if p.equipment and r.equipment not in p.equipment:
         return False
+    if key == "hold":
+        return p.kind == "hold" and p.direction == "both"
     if key == "service":
         if p.kind not in BAYS[r.service] or r.powered and not p.plugged:
             return False

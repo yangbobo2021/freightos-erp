@@ -9,7 +9,7 @@ from ..boards.freight import amount_text as num
 from ..models import Membership, Role
 from ..road import common as truck
 from ..road import places
-from . import bookings
+from . import bookings, checkpoints
 from . import common as c
 from . import resources as a
 from .models import Yard, YardBlock, YardGrant, YardPoint
@@ -232,6 +232,7 @@ class Sites(Control):
                     for x in p.closures.filter(reason="").order_by("start")
                 ],
             ),
+            checkpoints.queue(r.visits),
             matrix(facilities[:300]),
             staff(r) if audit else None,
             metrics=[
@@ -354,6 +355,7 @@ class Points(Control):
                     ),
                 ],
             ),
+            checkpoints.movement(r),
             table(
                 "局部停用|Downtime",
                 [

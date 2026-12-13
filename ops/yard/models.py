@@ -215,3 +215,44 @@ class YardEvent(Numbered):
                 name="yard_event_receipt",
             ),
         ]
+
+
+class YardUse(Record):
+    visit = m.ForeignKey(YardVisit, on_delete=P, related_name="uses")
+    span = m.OneToOneField(YardSpan, on_delete=P, related_name="actual", null=True)
+    point = m.ForeignKey(YardPoint, on_delete=P, related_name="uses")
+    began = m.DateTimeField()
+    completed = m.DateTimeField(null=True)
+    opened = m.OneToOneField(YardEvent, on_delete=P, related_name="+")
+    closed = m.OneToOneField(YardEvent, on_delete=P, related_name="+", null=True)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(
+                fields=[key], condition=m.Q(completed__isnull=True), name="yard_active_" + key
+            )
+            for key in ("visit", "point")
+        ] + [
+            m.CheckConstraint(condition=m.Q(completed__gte=m.F("began")), name="yard_use_interval")
+        ]
+        indexes = [m.Index(fields=["point", "began", "completed"])]
+
+
+class YardTicket(Numbered):
+    yard = m.ForeignKey(Yard, on_delete=P, related_name="tickets")
+    use = m.ForeignKey(YardUse, on_delete=P, related_name="tickets")
+    event = m.OneToOneField(YardEvent, on_delete=P, related_name="+")
+    reference = m.CharField(max_length=100)
+    gross = units()
+    net = units(null=True)
+    variance = units(null=True)
+    state = m.CharField(max_length=20)
+    reason = m.CharField(max_length=300, blank=True)
+    decision = m.OneToOneField(YardEvent, on_delete=P, related_name="+", null=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(fields=["yard", "reference"], name="yard_ticket_ref"),
+            m.CheckConstraint(condition=m.Q(gross__gt=0), name="yard_ticket_positive"),
+        ]

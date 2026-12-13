@@ -122,3 +122,4 @@ meta.md       规约的规约
 | [rivereri.md](packages/rivereri.md) | 欧洲内河电子报告 |
 | [yards.md](packages/yards.md) | 场站与堆场资源 |
 | [yardbooking.md](packages/yardbooking.md) | 场站联动预约 |
+| [yardgate.md](packages/yardgate.md) | 现场队列与过磅 |

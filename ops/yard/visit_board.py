@@ -22,6 +22,7 @@ from ..road import common as truck
 from ..road.models import RoadOrder
 from . import bookings as b
 from . import calendar
+from . import checkpoints as field
 from . import common as c
 from . import demand as a
 from .models import YardVisit
@@ -183,7 +184,7 @@ def history(r):
 
 
 @register
-class Visits(c.FieldBoard):
+class Visits(field.Checkpoints):
     slug = c.VISITS
     model = YardVisit
     title = "车辆预约与门岗|Gate appointments"
@@ -213,6 +214,9 @@ class Visits(c.FieldBoard):
         "状态|State",
     ]
 
+    def overview(self, query):
+        return page(field.queue(query))
+
     def row(self, r):
         return [
             c.visit(r),
@@ -230,6 +234,8 @@ class Visits(c.FieldBoard):
         entries = list(b.schedule(r))
         v = r.plans.get(revision=r.revision)
         return page(
+            *field.actual(r),
+            field.readings(r),
             group(
                 "来车与预约|Arrival details",
                 [
@@ -283,6 +289,10 @@ class Visits(c.FieldBoard):
             extra=dict(
                 state=r.state,
                 revision=r.revision,
+                arrived=r.arrived,
+                entered=r.entered,
+                departed=r.departed,
+                measured=r.measured,
                 start=r.start,
                 end=r.end,
                 spans=[

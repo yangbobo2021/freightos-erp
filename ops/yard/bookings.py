@@ -13,6 +13,14 @@ from . import demand as a
 from .models import Yard, YardEvent, YardPlan, YardPoint, YardSpan, YardVisit
 
 EVENTS = {
+    "arrive": "车辆报到|Check in",
+    "refused": "拒绝入场|Refused",
+    "follow": "拒绝后跟进|Follow-up",
+    "stage": "进入待位|Staging",
+    "begin": "开始作业|Begin",
+    "finish": "结束占用|Finish",
+    "scale": "过磅|Weigh",
+    "assess": "复核磅差|Review weight",
     "book": "预约|Booked",
     "retime": "改约|Rescheduled",
     "cancelled": "撤销|Cancelled",
@@ -187,6 +195,11 @@ def impacted(board, item):
     else:
         q = visits.filter(yard__site=item)
     recheck(board, q)
+    from . import field
+
+    yard = item if isinstance(item, Yard) else getattr(item, "yard", None)
+    if yard:
+        field.impacted(board, yard)
 
 
 def on_release(board, run):

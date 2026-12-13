@@ -128,3 +128,38 @@ class YardCase(BoardCase):
         ]["options"]
         self.assertTrue(options)
         return dict(options[0]["values"], **self.proof)
+
+    def checkin(self, r, tag="T1", m=-300, code=200, **kw):
+        self.act(
+            r,
+            "arrive",
+            dict(
+                self.receipt(
+                    m, "ID" + tag, appointment="REF" + tag, driver="d" + tag, plate="PL-" + tag
+                ),
+                **kw,
+            ),
+            code,
+        )
+
+    def move(self, r, position, m, action="begin", code=200, ref=None):
+        self.act(r, action, self.receipt(m, ref or f"{position}-{m}", position=position), code)
+
+    def finish(self, r, position, m, code=200, ref=None):
+        self.move(r, position, m, "finish", code, ref)
+
+    def handle(self, r, position, m, n=5):
+        self.move(r, position, m)
+        self.finish(r, position, m + n)
+
+    def inside(self, r, tag="T1", m=-300, **kw):
+        self.checkin(r, tag, m, **kw)
+        self.handle(r, "G1", m)
+
+    def weigh(self, r, weight, m, ref, code=200):
+        self.act(r, "ticket", self.receipt(m, ref, gross=weight), code)
+
+    def assess(self, r, ticket, m, code=200, decision="accept"):
+        self.act(
+            r, "assess", self.receipt(m, "CA" + str(m), ticket=ticket, decision=decision), code
+        )
