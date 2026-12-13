@@ -4,7 +4,6 @@ import { finance, commercial, auditors, staff, setOfficeZone, setCurrencyPlaces 
 import { startTransition, useState, useCallback, useEffect } from "react"
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom"
 import {
-  ArrowRight,
   Bell,
   BookOpenCheck,
   Boxes,
@@ -40,18 +39,17 @@ import {
 } from "lucide-react"
 import {
   AppState,
-  useDebounced,
   useLang,
-  useQuery,
   useResource,
   type Client,
   type FormRequest,
   type MenuRequest,
   type Notice,
 } from "./api"
-import type { Session, Workspace, Overview, Ports, Member, Ref, Kind } from "./types"
+import type { Session, Workspace, Overview, Ports, Member, Kind } from "./types"
 import { labels, roles, type T } from "./labels"
-import { Brand, Empty, Load, Modal } from "./ui"
+import { Brand, Load } from "./ui"
+import { Finder } from "./finder"
 import { Dashboard, Decisions, Analytics, NetworkPage } from "./overview"
 import { Collection } from "./collection"
 import { Details } from "./detail"
@@ -138,53 +136,6 @@ function navigation(
       ],
     ],
   ]
-}
-
-function Finder({ close }: { close: () => void }) {
-  const [input, set] = useState("")
-  const { t } = useLang()
-  const term = useDebounced(input)
-  const result = useQuery<(Omit<Ref, "kind"> & { kind: Kind | "bills" })[]>(
-    term.trim() ? "search?q=" + encodeURIComponent(term) : null,
-  )
-  return (
-    <Modal size="finder" title={t("全局搜索", "Search workspace")} close={close}>
-      <div className="search-line">
-        <Search size={20} />
-        <input
-          autoFocus
-          placeholder={t("输入箱号、提单号、公司或业务编号", "Container, B/L, company or reference")}
-          value={input}
-          onChange={(e) => set(e.target.value)}
-        />
-      </div>
-      <div className="hits">
-        {result.error || result.loading ? (
-          <Load {...result} />
-        ) : result.data?.length ? (
-          result.data.map((row) => (
-            <Link key={row.kind + row.id} to={"/" + row.kind + "/" + row.id} onClick={close}>
-              <span className="hint">
-                {row.kind === "bills" ? t("账单", "Bill") : t(...labels[row.kind])}
-              </span>
-              <b>{row.number}</b>
-              <span>{row.label}</span>
-              <ArrowRight size={15} />
-            </Link>
-          ))
-        ) : (
-          <Empty>
-            {term
-              ? t("没有匹配结果", "No matches")
-              : t(
-                  "在当前空间内搜索单票、客户、报价和单证",
-                  "Search shipments, customers, quotes and documents",
-                )}
-          </Empty>
-        )}
-      </div>
-    </Modal>
-  )
 }
 
 interface Props {

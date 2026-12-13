@@ -319,35 +319,6 @@ kbd {
   color: var(--ink);
   padding-left: 0;
 }
-.hits {
-  padding: 8px;
-  max-height: 44vh;
-  overflow: auto;
-}
-.hits a {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  min-height: 44px;
-  padding: 9px 11px;
-  border-radius: 6px;
-  font-size: 13px;
-}
-.hits a:hover {
-  background: var(--tint);
-}
-.hits span {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.hits .hint {
-  min-width: 77px;
-}
-.hits svg {
-  margin-left: auto;
-  color: var(--muted);
-}
 .mobile-only {
   display: none;
 }

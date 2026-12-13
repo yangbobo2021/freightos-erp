@@ -17,9 +17,10 @@ from .commercial import Customers, Quotes, Rates
 from .decisions.views import Briefs, ReadInstruction, Studio
 from .documents import Documents, Inbound
 from .finance import Charges
+from .finder import Search
 from .freight import Cargo, Legs
 from .imports import Imports, SheetPreview
-from .insights import Analytics, Decisions, History, Overview, Ports, Search
+from .insights import Analytics, Decisions, History, Overview, Ports
 from .ledger import Aging, Remittances
 from .metrics.saved import SavedViews
 from .metrics.views import Operations

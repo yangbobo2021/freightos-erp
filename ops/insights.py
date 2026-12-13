@@ -12,12 +12,10 @@ from rest_framework.views import APIView
 
 from . import product
 from .access import COMMERCIAL, LEADS, Scoped, positive_id, require
-from .billing.models import FreightBill
 from .checks import discrepancies
 from .models import (
     Audit,
     Charge,
-    Consol,
     Container,
     Customer,
     Document,
@@ -269,50 +267,6 @@ class Decisions(Scoped, APIView):
 class Ports(Scoped, APIView):
     def get(self, request):
         return Response(location_map(request.workspace, request.commercial))
-
-
-class Search(Scoped, APIView):
-    def get(self, request):
-        term = request.query_params.get("q", "").strip()[:100]
-        if not term:
-            return Response([])
-        fields = {
-            Shipment: (
-                "shipments",
-                "customer_name",
-                "hbl",
-                "booking",
-                "containers__code",
-                "consol__mbl",
-                "reference",
-                "origin",
-                "destination",
-            ),
-            Customer: ("customers", "name", "contact", "email"),
-            Quote: ("quotes", "customer__name", "carrier", "origin", "destination"),
-            Consol: ("consols", "vessel", "voyage", "mbl", "carrier"),
-            Enquiry: ("inbox", "subject", "sender"),
-            Document: ("documents", "filename", "shipment__number"),
-            Charge: ("charges", "party", "invoice", "item"),
-            FreightBill: ("bills", "party", "reference"),
-            Task: ("tasks", "title", "shipment__number"),
-        }
-        results = []
-        for model, (kind, name, *more) in fields.items():
-            if model in (Quote, Charge, FreightBill) and not request.commercial:
-                continue
-            criteria = Q(number__icontains=term)
-            for key in (name, *more):
-                criteria |= Q(**{key + "__icontains": term})
-            matches = model.objects.filter(criteria, workspace=request.workspace)
-            if model is Task:
-                matches = product.tasks(request.workspace, matches)
-            query = matches.values("id", "number", name).distinct().order_by("-id")[:6]
-            results.extend(
-                {"kind": kind, "id": row["id"], "number": row["number"], "label": row[name]}
-                for row in query
-            )
-        return Response(results)
 
 
 class Analytics(Scoped, APIView):
