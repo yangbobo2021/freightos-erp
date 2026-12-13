@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 
 from ..access import FINANCE, LEADS
 from ..billing.accruals import status_as_of
-from ..billing.collection import account_sources, open_items
+from ..billing.collection import account_sources
 from ..billing.models import (
     BillCredit,
     CostAccrual,
@@ -18,6 +18,7 @@ from ..billing.models import (
     PeriodReview,
     ReservedPayment,
 )
+from ..billing.open_balances import open_items
 from ..money import formatted
 from ..payables.models import SupplierCorrection
 from ..payables.views import packets
@@ -313,11 +314,11 @@ def payables(ctx):
     for charge, balance, hold in open_items(ctx.ws, side="AP", due_on__lte=ctx.today):
         if balance <= 0:
             continue
-        line = next(iter(charge.current_bill), None)
-        if line and line.bill.state == "adjusting":
+        bill = charge.bill
+        if bill and bill.state == "adjusting":
             continue
-        dest = line.bill if line else charge
-        target = f"/bills/{dest.pk}" if line else f"/charges/{dest.pk}"
+        dest = bill or charge
+        target = f"/bills/{dest.pk}" if bill else f"/charges/{dest.pk}"
         held[target] = bool(hold)
         lines[target].append((dest, charge, balance))
     if not lines:

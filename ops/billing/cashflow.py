@@ -13,8 +13,9 @@ from rest_framework import serializers
 from ..models import CURRENCIES
 from ..money import formatted
 from .cash_history import LOOKBACK, MIN_SAMPLE, MIN_SETTLED, estimator
-from .collection import Action, open_items, receipts, result
+from .collection import Action, receipts, result
 from .models import FundsOrder, ReservedPayment
+from .open_balances import open_items
 
 BANDS = ("window", "later", "unknown", "held")
 ZERO = Decimal(0)
@@ -110,7 +111,7 @@ def lines(ws, day, through, d):
     for key, items in groups.items():
         a, state, promised, ids = promises.get(key, (None, None, ZERO, set()))
         for c, value, hold in items:
-            bill = next(iter(c.current_bill), None)
+            bill = c.bill
             base = dict(
                 direction=c.direction,
                 party=c.party,
@@ -120,9 +121,9 @@ def lines(ws, day, through, d):
                 item=c.item,
                 invoice=c.invoice,
                 due=str(c.due_on),
-                bill=bill.bill_id if bill else None,
+                bill=bill.pk if bill else None,
                 shipment=c.shipment_id,
-                job=c.shipment.number if c.shipment_id else "",
+                job=c.job,
             )
             if hold:
                 yield cash(base, value, "hold")

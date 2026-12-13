@@ -10,27 +10,14 @@ from django.db.models import Max, Q
 from django.utils import timezone
 
 from ..access import FINANCE
-from ..charge_sources import origin, with_sources
-from ..ledger import received
-from ..models import Charge, Payment
+from ..models import Payment
 from ..money import formatted
 from .models import CollectionAction as Action
+from .open_balances import open_items
 
 ZERO = Decimal(0)
 ACTIVE = ("expected", "part", "missed", "reconcile")
 VERSION = "collection/1"
-
-
-def open_items(ws, side="AR", **scope):
-    query = Charge.objects.filter(workspace=ws, direction=side, state="invoiced", **scope)
-    for c in (
-        with_sources(query, ws)
-        .prefetch_related("payments")
-        .order_by("due_on", "id")
-        .iterator(chunk_size=300)
-    ):
-        link = origin(c) or {}
-        yield c, c.amount - received(c), bool(link.get("held"))
 
 
 def balances(ws, **scope):
@@ -39,7 +26,7 @@ def balances(ws, **scope):
     for c, total, hold in open_items(ws, **scope):
         if total <= 0:
             continue
-        bill = next(iter(c.current_bill), None)
+        bill = c.bill
         groups[(c.party, c.currency)].append(
             dict(
                 id=c.pk,
@@ -49,11 +36,11 @@ def balances(ws, **scope):
                 due_on=str(c.due_on),
                 days=(today - c.due_on).days,
                 shipment=c.shipment_id,
-                job=c.shipment.number if c.shipment_id else "",
+                job=c.job,
                 invoice=c.invoice,
-                bill=bill.bill_id if bill else None,
-                bill_version=bill.bill.version if bill else None,
-                link=("/bills/" + str(bill.bill_id)) if bill else "/charges/" + str(c.pk),
+                bill=bill.pk if bill else None,
+                bill_version=bill.version if bill else None,
+                link=("/bills/" + str(bill.pk)) if bill else "/charges/" + str(c.pk),
                 amount=formatted(total, c.currency),
                 held=hold,
                 collectible=today > c.due_on and not hold,

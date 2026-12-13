@@ -2,6 +2,7 @@
 from datetime import date
 from decimal import Decimal
 
+from ops.billing.open_balances import open_items
 from ops.dwell.engine import daily, today
 from ops.dwell.models import Assessment, DwellTariff, FeeDispute
 from ops.models import Charge, Role
@@ -243,6 +244,11 @@ class DwellTests(BoxCase):
         self.act(a, "dispute", claim)
         c.refresh_from_db()
         self.assertTrue(self.call("get", f"charges/{c.pk}")["origin"]["held"])
+        holds = {
+            row.pk: (value, held) for row, value, held in open_items(self.workspace, c.direction)
+        }
+        self.assertEqual(holds[c.pk], (Decimal("44.16"), True))
+        self.assertEqual(len(holds), 2)
         self.call("post", f"charges/{c.pk}/pay", dict(payment, reference="Txn2"), 400, c.version)
         answer = dict(answered=self.date(), reduction="8.01", evidence="Credit 99")
         self.act(a, "resolve", answer, 400)

@@ -1,8 +1,10 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 from datetime import timedelta
+from decimal import Decimal
 from unittest.mock import patch
 from uuid import uuid4
 
+from ops.billing.open_balances import open_items
 from ops.models import Charge, Membership
 
 from .test_funds import FundsCase
@@ -74,6 +76,36 @@ class FollowCase(FundsCase):
 
 
 class Collections(FollowCase):
+    def assert_open_items(self, side="AR", **filters):
+        with self.assertNumQueries(1):
+            projected = list(open_items(self.workspace, side, **filters))
+        # A retained source must still use the full operational checks.
+        with patch.object(self.workspace, "retained_extensions", ["road"]):
+            actual = list(open_items(self.workspace, side, **filters))
+        self.assertEqual(projected, actual)
+        return projected
+
+    def test_open_balances_match_each_payment_and_exclude_reversals(self):
+        pk = self.issue("K11", currency="KWD", amount="146.521")
+        second = self.issue("K12", currency="KWD", amount="13.028")
+        self.bank(pk, "32.445", "PART 01")
+        self.bank(pk, "0.826", "PART 02")
+        self.back(self.bank(pk, "1.091", "WRONG"))
+        self.back(self.bank(second, "4.001", "RETURNED"))
+        self.issue("PAY", currency="KWD", direction="AP", amount="39.855")
+        self.issue("LATE", 2)
+        rows = self.assert_open_items(due_on__lte=self.today)
+        self.assertEqual(
+            [(c.pk, v, h) for c, v, h in rows],
+            [
+                (pk, Decimal("113.250"), False),
+                (second, Decimal("13.028"), False),
+            ],
+        )
+        self.assertEqual(self.assert_open_items("AP")[0][1], Decimal("39.855"))
+        self.assertEqual(self.assert_open_items(currency="USD")[0][0].invoice, "LATE")
+        self.assertFalse(list(open_items(self.remote)))
+
     def test_drafts_and_queue_exclude_unbilled_paid_ap_disputed_and_current(self):
         self.issue("AP77", direction="AP")
         self.issue("JPN81", currency="JPY", amount="15")
@@ -106,6 +138,10 @@ class Collections(FollowCase):
             reason="Need docs",
             owner=self.staff.pk,
             due_on=self.date(1),
+        )
+        projected = self.assert_open_items(currency="USD")
+        self.assertEqual(
+            [(c.bill.pk, c.bill.state) for c, _, h in projected if h], [(bill["id"], "held")]
         )
         card = self.lookup()
         self.assertEqual(

@@ -35,6 +35,14 @@
 
 当跟进计划到期、承诺兑现或实际账项变化时，系统应重新提出下一步，区分提醒、内部核对、等待承诺、升级和停止催收。
 
+### collection-10
+
+当工作台、催收或资金预测读取在途应收应付时，系统应按费用扣除所有有效核销并保留币种精度、有效账单、争议冻结和到期顺序。
+
+### collection-11
+
+当货代机构没有经营扩展产生的费用来源时，系统应一次读取各侧的余额所需字段，并在启用或保留经营来源时继续识别其冻结依据。
+
 ## 验证
 
 ### collection-4
@@ -44,3 +52,7 @@
 ### collection-9
 
 集成测试应核对承诺范围及收款时点 [[collection-5](#collection-5)]、部分收款及冲回 [[collection-6](#collection-6)]、多次承诺和撤回 [[collection-7](#collection-7)]、下一步重算 [[collection-8](#collection-8)]。
+
+### collection-12
+
+集成测试应对照业务来源核实多次收付、冲销、冻结和余额 [[collection-10](#collection-10)] 及两类机构的读取结果 [[collection-11](#collection-11)]。
