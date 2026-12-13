@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import { ChevronRight, Plus, SlidersHorizontal, Sparkles, Users } from "lucide-react"
 import { useApp, useLang, useQuery, useDebounced, queryString } from "../api"
@@ -38,13 +38,14 @@ function Dispatch({
     choose([])
     fail("")
   }
-  const { data: r, ...state } = useQuery<Queue>(
+  const { data: pageData, ...state } = useQuery<Queue>(
     "teams/" + team.id + "/queue?" + queryString({ page, scope: status, q: search }),
   )
+  const r = term === search ? pageData : undefined
   const applicable = r?.results.filter((x) => x.applicable) || []
   const all = !!applicable.length && applicable.every((t) => items.some((i) => i.task === t.id))
   async function preview() {
-    if (busy || !items.length) return
+    if (!r || busy || state.loading || !items.length) return
     wait(true)
     fail("")
     try {
@@ -100,7 +101,7 @@ function Dispatch({
           <button
             className="btn primary"
             onClick={preview}
-            disabled={!team.active || !items.length || busy || state.loading}
+            disabled={!r || !team.active || !items.length || busy || state.loading}
           >
             {busy ? <Spinner /> : <Sparkles size={16} />}
             {t("建议分派", "Suggest assignments")}
@@ -216,7 +217,12 @@ export default function Teamwork() {
   const { data, ...state } = useQuery<Settings>("teams")
   const [edit, config] = useState<Team | "new">()
   const id = Number(params.get("team"))
-  const team = data?.teams.find((x) => x.id === id) || data?.teams[0]
+  const [pending, remember] = useState<Pick<Team, "id" | "version">>()
+  const team = params.has("team") ? data?.teams.find((x) => x.id === id) : data?.teams[0]
+  const changing = !!pending && (id !== pending.id || !team || team.version < pending.version)
+  useEffect(() => {
+    if (pending && (!changing || state.error)) remember(undefined)
+  }, [pending, changing, state.error])
   const reporting = params.get("view") === "performance"
   function select(id: number) {
     set({ team: String(id), ...(reporting ? { view: "performance" } : {}) })
@@ -253,8 +259,18 @@ export default function Teamwork() {
           </>
         }
       />
-      {!data ? (
+      {!data || changing ? (
         <Load {...state} />
+      ) : !team && data.teams.length ? (
+        <Empty
+          action={
+            <button className="btn" onClick={() => select(data.teams[0].id)}>
+              {t("返回首个团队", "Open first team")}
+            </button>
+          }
+        >
+          {t("本机构没有指定的团队。", "This team is unavailable in this office.")}
+        </Empty>
       ) : !team ? (
         <section className="card team-start">
           <Users size={28} />
@@ -345,9 +361,10 @@ export default function Teamwork() {
           team={edit === "new" ? undefined : edit}
           config={data}
           close={() => config(undefined)}
-          done={(id) => {
+          done={(saved) => {
+            remember({ id: saved.id, version: saved.version })
             config(undefined)
-            select(id)
+            select(saved.id)
           }}
         />
       )}

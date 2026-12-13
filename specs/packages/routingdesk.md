@@ -43,6 +43,10 @@
 
 当主管查看团队处理表现时，系统应区分已分派、已接手、完成、超时及改派，按原始服务时限、实际经过时间和有效样本统计目标达成，提供明细回查。
 
+### routingdesk-13
+
+当主管变更或新建团队后进入分派队列时，系统应等最新团队及选择条件就绪后再提供可选任务，不可使用前一个团队或筛选范围的任务。
+
 ## 验证
 
 ### routingdesk-4
@@ -56,3 +60,6 @@
 ### routingdesk-12
 
 系统测试应验证接手和时限沿用 [[routingdesk-9](#routingdesk-9)]、受控完成 [[routingdesk-10](#routingdesk-10)]、历史处理时长及明细 [[routingdesk-11](#routingdesk-11)]。
+### routingdesk-14
+
+系统测试应在已有多个团队且队列延迟返回时核实任务选择范围 [[routingdesk-13](#routingdesk-13)]。

@@ -58,7 +58,7 @@ export function Setup({
   team?: Team
   config: Settings
   close: () => void
-  done: (id: number) => void
+  done: (team: Team) => void
 }) {
   const { t } = useLang()
   const { api, notice, refresh } = useApp()
@@ -97,7 +97,7 @@ export function Setup({
     })
     notice(t("团队配置已保存", "Team saved"))
     refresh()
-    done(row.id)
+    done(row)
   })
   return (
     <Modal
