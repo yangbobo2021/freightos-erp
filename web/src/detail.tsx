@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { RelatedWork } from "./work/related"
 import { BandList } from "./prices"
-import { staff, auditors } from "./labels"
+import { leads, staff, auditors } from "./labels"
 import { commercial } from "./labels"
 import { useState } from "react"
 import { useParams, Link } from "react-router-dom"
@@ -330,13 +330,13 @@ function ContainerView({ row, run }: PanelProps<Box>) {
 }
 function WorkView({ row, run }: PanelProps<Task | Rule>) {
   const { t } = useLang(),
-    { workspace, members } = useApp()
+    { workspace, members, user } = useApp()
   const task = "source" in row,
     kind = task ? "tasks" : "rules"
   const status = task
     ? row.completed_at
       ? "done"
-      : row.due_on < day()
+      : (row.target_at ? Date.parse(row.target_at) < Date.now() : row.due_on < day())
         ? "overdue"
         : "todo"
     : row.active
@@ -344,6 +344,8 @@ function WorkView({ row, run }: PanelProps<Task | Rule>) {
       : "off"
   const owner = members.find((m) => m.id === row.owner)?.name
   const automatic = task && row.source.startsWith("rule-")
+  const mine = !!row.owner && members.some((m) => m.id === row.owner && m.user === user.id)
+  const manager = leads.includes(workspace.role)
   return (
     <>
       <Heading
@@ -358,27 +360,66 @@ function WorkView({ row, run }: PanelProps<Task | Rule>) {
         actions={
           <>
             {(!task || !row.completed_at) && <EditButton kind={kind} row={row} />}
+            {manager && (!task || !row.completed_at) && (
+              <Link
+                to={
+                  "/teamwork?" +
+                  new URLSearchParams({
+                    ...(row.team ? { team: String(row.team) } : {}),
+                    ...(task ? { q: row.number, scope: "any" } : {}),
+                  })
+                }
+                className="btn"
+              >
+                {t("团队分派", "Team assignments")}
+              </Link>
+            )}
+            {task &&
+              row.team &&
+              mine &&
+              !row.accepted_at &&
+              !row.completed_at &&
+              staff.includes(workspace.role) && (
+                <button
+                  className="btn"
+                  onClick={() =>
+                    run({
+                      title: t("接手任务", "Accept assignment"),
+                      path: "tasks/" + row.id + "/accept",
+                      version: row.version,
+                      body: row.title,
+                      submit: t("确认接手", "Accept"),
+                    })
+                  }
+                >
+                  {t("接手任务", "Accept assignment")}
+                </button>
+              )}
             {task && row.work_link && (
               <Link className="btn primary" to={row.work_link}>
                 {t("处理关联业务", "Review linked work")} <ArrowRight size={15} />
               </Link>
             )}
-            {task && !row.managed && !row.completed_at && staff.includes(workspace.role) && (
-              <button
-                className="btn primary"
-                onClick={() =>
-                  run({
-                    title: t("完成任务", "Complete task"),
-                    path: "tasks/" + row.id + "/complete",
-                    version: row.version,
-                    inputs: [{ key: "resolution", type: "area" }],
-                  })
-                }
-              >
-                <Check size={16} />
-                {t("完成任务", "Complete task")}
-              </button>
-            )}
+            {task &&
+              !row.managed &&
+              !row.completed_at &&
+              (!row.team || manager || mine) &&
+              staff.includes(workspace.role) && (
+                <button
+                  className="btn primary"
+                  onClick={() =>
+                    run({
+                      title: t("完成任务", "Complete task"),
+                      path: "tasks/" + row.id + "/complete",
+                      version: row.version,
+                      inputs: [{ key: "resolution", type: "area" }],
+                    })
+                  }
+                >
+                  <Check size={16} />
+                  {t("完成任务", "Complete task")}
+                </button>
+              )}
           </>
         }
       />
@@ -390,6 +431,9 @@ function WorkView({ row, run }: PanelProps<Task | Rule>) {
               items={[
                 [t("负责人", "Assignee"), owner],
                 [t("到期日", "Due date"), row.due_on],
+                [t("经办团队", "Handling team"), row.team_name],
+                [t("最迟处理时间", "Resolve by"), row.target_at && timestamp(row.target_at)],
+                [t("接手时间", "Accepted at"), row.accepted_at && timestamp(row.accepted_at)],
                 [
                   t("优先级", "Priority"),
                   row.priority === "high" ? t("紧急", "High") : t("普通", "Normal"),
@@ -428,7 +472,15 @@ function WorkView({ row, run }: PanelProps<Task | Rule>) {
               <DetailList
                 items={[
                   [t("触发节点", "Milestone"), t(...stages[row.stage])],
-                  [t("负责人", "Assignee"), owner || t("单票负责人", "Shipment owner")],
+                  [
+                    t("负责人", "Assignee"),
+                    row.team_name
+                      ? row.team_name +
+                        (row.auto_assign
+                          ? t(" · 自动分派", " · Automatic")
+                          : t(" · 主管分派", " · Manual"))
+                      : owner || t("单票负责人", "Shipment owner"),
+                  ],
                   [t("偏移天数", "Offset (days)"), row.offset_days],
                 ]}
               />

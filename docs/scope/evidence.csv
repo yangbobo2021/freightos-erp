@@ -782,6 +782,7 @@ N014,ops/tests/test_teamwork.py::TeamTests.test_reassignment_old_deadline_acknow
 N014,ops/tests/test_teamwork.py::TeamTests.test_review_excludes_author_even_for_manager
 N014,ops/tests/test_teamwork.py::TeamTests.test_scope_gate_and_automatic_rule_with_fallback
 N014,ops/tests/test_teamwork.py::TeamTests.test_team_ownership_cross_workspace_revocation_and_commit_conflict
+N014,"web/tests/teamwork.spec.ts::assign a live task, record personal acceptance and revisit the decision"
 N015,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
 N015,ops/tests/test_insights.py::InsightsTests.test_external_model_requires_opt_in_and_preserves_business_data
 N016,ops/tests/test_decisions.py::DecisionsTests.test_missing_data_and_conflicts

@@ -458,6 +458,10 @@ export interface Charge extends Row {
   payments: Payment[]
 }
 export interface Task extends Row {
+  team: number | null
+  team_name: string
+  target_at: string | null
+  accepted_at: string | null
   work_link: string
   managed: boolean
   customer_draft: Partial<Record<Lang, string>>
@@ -473,6 +477,9 @@ export interface Task extends Row {
   source: string
 }
 export interface Rule extends Row {
+  team: number | null
+  team_name: string
+  auto_assign: boolean
   title: string
   stage: string
   owner: number | null

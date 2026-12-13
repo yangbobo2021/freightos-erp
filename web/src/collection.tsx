@@ -8,6 +8,7 @@ import {
   day,
   documents,
   labels,
+  leads,
   money,
   nouns,
   stages,
@@ -267,14 +268,30 @@ function grid(kind: Kind, data: AnyRow[], t: T, members: Member[], compact: bool
     case "tasks":
       return transform<Task>(
         data,
-        [t("任务", "Task"), job, owner, due, t("优先级", "Priority"), state, updated],
+        [
+          t("任务", "Task"),
+          job,
+          owner,
+          t("经办团队", "Handling team"),
+          due,
+          t("优先级", "Priority"),
+          state,
+          updated,
+        ],
         (r) => [
           r.title,
           r.shipment_number,
           member(r.owner),
-          r.due_on,
+          r.team_name,
+          r.target_at ? timestamp(r.target_at) : r.due_on,
           r.priority === "high" ? t("紧急", "High") : t("普通", "Normal"),
-          status(r.completed_at ? "done" : r.due_on < day() ? "overdue" : "todo"),
+          status(
+            r.completed_at
+              ? "done"
+              : (r.target_at ? Date.parse(r.target_at) < Date.now() : r.due_on < day())
+                ? "overdue"
+                : "todo",
+          ),
           timestamp(r.updated_at),
         ],
       )
@@ -292,7 +309,11 @@ function grid(kind: Kind, data: AnyRow[], t: T, members: Member[], compact: bool
           r.title,
           t(...stages[r.stage]),
           r.offset_days,
-          r.owner ? member(r.owner) : t("跟随业务", "Shipment owner"),
+          r.team_name
+            ? r.team_name + (r.auto_assign ? t(" · 自动分派", " · Automatic") : "")
+            : r.owner
+              ? member(r.owner)
+              : t("跟随业务", "Shipment owner"),
           status(r.active ? "active" : "off"),
         ],
       )
@@ -612,6 +633,11 @@ export function Collection({ kind }: { kind: Kind }) {
         subtitle={t(...subtitles[kind])}
         actions={
           <>
+            {["tasks", "rules"].includes(kind) && leads.includes(workspace.role) && (
+              <Link className="btn" to="/teamwork">
+                {t("团队分派", "Team assignments")}
+              </Link>
+            )}
             {(kind === "customers" || kind === "rates") && writers[kind].includes(workspace.role) && (
               <ImportButton kind={kind} />
             )}

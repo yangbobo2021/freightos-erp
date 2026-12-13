@@ -88,7 +88,13 @@ export const checks = [
   "destination",
 ]
 
-function fieldList(kind: Kind, t: T, owners: [string, string][], draft: Draft): Field[] {
+function fieldList(
+  kind: Kind,
+  t: T,
+  owners: [string, string][],
+  draft: Draft,
+  teams: [string, string][],
+): Field[] {
   const profile: Field[] = [
     { key: "mode", type: "choice", required: true, choices: choices(modes, t) },
     {
@@ -226,7 +232,17 @@ function fieldList(kind: Kind, t: T, owners: [string, string][], draft: Draft): 
           required: true,
           hint: t("0 为当天，负数为提前，正数为延后。", "Zero for same day, negative for earlier."),
         },
-        { ...owner, hint: t("留空时指派给单票负责人。", "Leave blank to inherit the job owner.") },
+        {
+          key: "team",
+          type: "choice",
+          choices: teams,
+          hint: t("仅对符合团队范围的业务触发。", "The rule runs only for matching work."),
+        },
+        {
+          ...owner,
+          hint: t("未设置团队和负责人时沿用单票负责人。", "Leave both blank to inherit the job owner."),
+        },
+        { key: "auto_assign", type: "check", full: true },
         active,
       ]
     case "charges":
@@ -579,6 +595,7 @@ function defaults(kind: Kind) {
     due_on: day(),
     stage: "booked",
     offset_days: 0,
+    auto_assign: false,
     terms_days: 30,
     direction: kind === "charges" ? "AR" : "export",
     mode: ["rates", "quotes", "shipments", "consols"].includes(kind) ? "ocean" : undefined,
@@ -599,6 +616,13 @@ function readOnly(request: FormRequest, key: string) {
   if (initial?.shipment && key === "shipment" && request.stay) return true
   if (!edit) return false
   if (key === "shipment") return true
+  if (
+    kind === "tasks" &&
+    "managed" in edit &&
+    (edit.managed || edit.team) &&
+    ["owner", "due_on", "priority", "title"].includes(key)
+  )
+    return true
   if (
     kind === "consols" &&
     (edit as Consol).shipment_count > 0 &&
@@ -727,11 +751,20 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
   const [fileMode, fileToggle] = useState(kind === "documents")
   const navigate = useNavigate()
   const fileInput = kind === "inbox" || kind === "documents"
+  const teams = useQuery<{
+    teams: Array<{ id: number; name: string; types: string[]; active: boolean }>
+  }>(kind === "rules" ? "teams?simple=1" : null)
   const controls = fieldList(
     kind,
     t,
     members.filter((m) => m.active).map((m) => [String(m.id), m.name]),
     draft,
+    (teams.data?.teams || [])
+      .filter(
+        (s) =>
+          Number(draft.team) === s.id || (s.active && (!s.types.length || s.types.includes("event"))),
+      )
+      .map((s) => [String(s.id), s.name]),
   )
   if (kind === "documents" && !fileMode)
     controls.push(
@@ -754,7 +787,8 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
       if (readOnly(request, field.key) && edit) continue
       body[field.key] =
         value == null || value === ""
-          ? ["date", "number", "decimal", "lookup"].includes(field.type || "") || field.key === "owner"
+          ? ["date", "number", "decimal", "lookup"].includes(field.type || "") ||
+            ["owner", "team"].includes(field.key)
             ? null
             : ""
           : value
@@ -812,6 +846,10 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
         next.increment = value === "air" ? "0.5" : "1"
       }
       if (key === "direct" && value) next.hbl = ""
+      if (key === "team") {
+        if (value) next.owner = null
+        else next.auto_assign = false
+      }
       return next
     })
   const title = edit
@@ -835,6 +873,7 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
         }}
       >
         <div className="modal-body stack">
+          {teams.error && <Flag danger>{teams.error}</Flag>}
           {!!initial?.followup && (
             <Flag>
               {t(
@@ -895,6 +934,8 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
             {list.map((f) => {
               const locked =
                 readOnly(request, f.key) ||
+                (kind === "rules" &&
+                  ((f.key === "owner" && !!draft.team) || (f.key === "auto_assign" && !draft.team))) ||
                 (f.key === "hbl" && !!draft.direct) ||
                 (kind === "quotes" &&
                   !!draft.rate &&

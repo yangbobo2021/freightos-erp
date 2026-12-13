@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { lazy, Suspense } from "react"
-import { finance, commercial, auditors, staff, setOfficeZone, setCurrencyPlaces } from "./labels"
+import { leads, finance, commercial, auditors, staff, setOfficeZone, setCurrencyPlaces } from "./labels"
 import { startTransition, useState, useCallback, useEffect } from "react"
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom"
 import {
@@ -63,6 +63,7 @@ const Settings = lazy(() => import("./settings").then((m) => ({ default: m.Setti
 const Remittances = lazy(() => import("./ledger").then((m) => ({ default: m.Remittances })))
 const RemittanceView = lazy(() => import("./ledger").then((m) => ({ default: m.RemittanceView })))
 const Aging = lazy(() => import("./ledger").then((m) => ({ default: m.Aging })))
+const Teamwork = lazy(() => import("./teamwork"))
 const Performance = lazy(() => import("./metrics"))
 const CashFlow = lazy(() => import("./cashflow"))
 const Collections = lazy(() => import("./collections"))
@@ -515,6 +516,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                   }
                 />
                 <Route path="/decisions" element={<Decisions />} />
+                {leads.includes(workspace.role) && <Route path="/teamwork" element={<Teamwork />} />}
                 <Route path="/map" element={<NetworkPage />} />
                 {reporting && (
                   <Route

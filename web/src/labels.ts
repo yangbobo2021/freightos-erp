@@ -151,6 +151,8 @@ export const fields: Record<string, [string, string]> = {
   valid_from: ["生效日期", "Effective date"],
   transit_days: ["运输天数", "Transit days"],
   owner: ["负责人", "Assignee"],
+  team: ["经办团队", "Handling team"],
+  auto_assign: ["按可接数量自动分派", "Auto-assign within capacity"],
   name: ["名称", "Name"],
   email: ["电子邮箱", "Email"],
   username: ["用户名", "Username"],
