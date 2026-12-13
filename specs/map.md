@@ -102,3 +102,4 @@ meta.md       规约的规约
 | [railnotes.md](packages/railnotes.md) | 铁路运单 |
 | [railops.md](packages/railops.md) | 班列实绩与交接 |
 | [railreceipts.md](packages/railreceipts.md) | 铁路实收与提货 |
+| [railrecovery.md](packages/railrecovery.md) | 铁路运行中断与改配 |

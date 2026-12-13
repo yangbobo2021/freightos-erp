@@ -10,7 +10,7 @@ from ..boards.freight import canonical_digest, ensure
 from ..planning import seal
 from ..recall import neighbours
 from . import common as c
-from .models import RailCall, RailLoad, RailNote, RailStation
+from .models import RailCall, RailIncidentHop, RailLoad, RailNote, RailStation
 
 PROFILES = {
     "cn": "中国境内|China domestic",
@@ -49,7 +49,7 @@ def call_fact(s):
 
 def dimensions(r, selection):
     return dict(
-        plan=r.plans.get(state="active").pk,
+        plan=r.plans.get(state__in=("active", "moving")).pk,
         first=selection["first"],
         last=selection["last"],
         lots=sorted(v.pk for v in c.picked(selection["lots"], "lot")),
@@ -91,6 +91,17 @@ def cover(r, scope, current=None):
     else:
         actual = set(current.coverage.filter(active=True).values_list("load_id", flat=True))
         ensure(actual == {x.pk for x in loads}, "运单覆盖已变化。")
+    # A confirmed change of service is an addendum to the original contract.
+    original = {}
+    for item in (
+        RailIncidentHop.objects.filter(hop__in=hops, issue__state="rerouted")
+        .select_related("first", "last", "issue__train__carrier")
+        .order_by("pk")
+    ):
+        original.setdefault(item.hop_id, item)
+    for h in hops:
+        if entry := original.get(h.pk):
+            h.train, h.first, h.last = entry.issue.train, entry.first, entry.last
     points = {}
     for call in RailCall.objects.filter(train_id__in=[h.train_id for h in hops]).select_related(
         "station__operator"

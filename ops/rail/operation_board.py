@@ -32,7 +32,7 @@ RECEIPT = [
 def options(q, r):
     return (
         q.filter(train=r, first__seq__lte=r.current, last__seq__gte=r.current)
-        .exclude(state__in=("void", "done"))
+        .exclude(state__in=("void", "done", "held"))
         .select_related("plan__order")
     )
 

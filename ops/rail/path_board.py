@@ -39,6 +39,7 @@ LOAD_STATES = {
     "loaded": "装车|Loaded",
     "moving": "运输中|In transit",
     "unloaded": "卸车|Unloaded",
+    "held": "等待改配|Awaiting relief",
     "void": "撤回|Withdrawn",
 }
 

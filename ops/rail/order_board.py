@@ -10,6 +10,7 @@ from ..boards.freight import amount_text as num
 from ..models import CargoLine, Container, Customer
 from . import common as c
 from . import orders as o
+from .incident_board import references
 from .models import RailLot, RailOrder, RailStation
 from .note_board import register_notes
 from .operation_board import order_movement
@@ -293,6 +294,7 @@ class Orders(ReceiptActions):
             order_details(r),
             *reservations(r),
             register_notes(r),
+            references(order=r),
             *distribution(r),
             *order_movement(r),
             content_table(r),

@@ -88,6 +88,7 @@ def guard_step(job, target, day):
             expected = first.count()
             ensure(
                 expected
+                and not first.filter(state="held").exists()
                 and first.filter(coverage__active=True, coverage__note__state="accepted").count()
                 == expected,
                 "铁路首段仍有待签认的运单。",

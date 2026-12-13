@@ -171,12 +171,12 @@ def record(board, w, kind, d, target, **details):
 def custody(board, w, kind, d):
     from . import timetable as t
 
-    active = w.slots.filter(state__in=t.LIVE)
+    active = w.slots.filter(state__in=t.RESERVED)
     if kind in ("release", "receive"):
         ensure(not active.exists(), "车皮已有在用班列。")
     if kind == "handover" and active.exists():
         ensure(
-            not active.filter(state="coupled").exists()
+            not active.filter(state__in=("coupled", "isolated", "missed")).exists()
             and active.order_by("first__start").first().first.start >= d["at"],
             "交接时间与现有班列冲突。",
         )

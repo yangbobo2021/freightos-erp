@@ -3,6 +3,7 @@
 
 from collections import defaultdict
 from datetime import timedelta
+from decimal import Decimal
 
 from ..access import record_event, revise
 from ..boards.base import route
@@ -11,9 +12,10 @@ from ..boards.freight import ensure
 from ..controls.registers import independent
 from . import common as c
 from . import equipment as a
-from .models import RailCall, RailTrain, TrainChange, TrainWagon
+from .models import RailCall, RailSetAside, RailTrain, TrainChange, TrainWagon
 
 LIVE = ("planned", "coupled")
+RESERVED = (*LIVE, "isolated", "missed")
 DORMANT = ("void", "rejected", "finished")
 STATES = {
     "draft": "待审|Draft",
@@ -29,10 +31,15 @@ SLOTS = {
     "planned": "计划|Planned",
     "coupled": "已编入|Attached",
     "released": "已摘下|Released",
+    "isolated": "分离待接|Set aside",
+    "missed": "误接待办|Missed",
+    "separated": "已分离|Separated",
+    "replaced": "已改配|Reassigned",
     "void": "撤回|Removed",
 }
 METHODS = {
     "manual": "人工|Manual",
+    "relief": "接续|Relief",
     "light": "空重较低|Less tare",
     "compact": "短车优先|Compact",
     "fit": "匹配需求|Best fit",
@@ -60,13 +67,15 @@ def lineup(train, live=True):
 def other_work(wagon_ids, skip):
     work = defaultdict(list)
     for x in bookings(
-        TrainWagon.objects.filter(wagon_id__in=wagon_ids, state__in=LIVE).exclude(train=skip)
+        TrainWagon.objects.filter(wagon_id__in=wagon_ids, state__in=RESERVED).exclude(train=skip)
     ):
         work[x.wagon_id].append(x)
     return work
 
 
 def connected(w, journey):
+    if any(x.state in ("isolated", "missed") for x in journey):
+        return False
     location = w.station_id
     when = w.last_at
     for i, x in enumerate(sorted(journey, key=lambda s: s.first.start)):
@@ -163,7 +172,12 @@ def charged(train):
     from .models import RailLoad
 
     data = defaultdict(int)
-    q = RailLoad.objects.filter(hop__train=train).exclude(state="void")
+    q = RailLoad.objects.filter(hop__train=train).exclude(state__in=("void", "held"))
+    for slot, stats in RailSetAside.objects.filter(slot__train=train).values_list(
+        "slot_id", "weights"
+    ):
+        for seq, kg in stats.items():
+            data[slot, int(seq)] += Decimal(kg)
     for slot, first, last, weight, tare in q.values_list(
         "slot_id", "hop__first__seq", "hop__last__seq", "lot__weight", "lot__tare"
     ):
@@ -177,7 +191,7 @@ def sectors(stops, slots, loads=None, *, validate=False):
         loads = charged(stops[0].train_id)
     result = {}
     for s in stops[:-1]:
-        row = [x for x in slots if on(x, s.seq) and x.state != "void"]
+        row = [x for x in slots if on(x, s.seq) and x.state not in ("void", "missed", "replaced")]
         positions = {x.position for x in row}
         tare = sum(x.wagon.tare for x in row)
         cargo = sum(max(x.reserve, loads.get((x.pk, s.seq), 0)) for x in row)

@@ -30,6 +30,12 @@ KINDS = {
     "arrive": "到站|Arrived",
     "unload": "卸交核对|Unloaded",
     "finish": "终到交清|Service completed",
+    "split": "分离暂存|Separated",
+    "miss": "误接|Missed",
+    "hold": "整列滞留|Service held",
+    "delay": "晚点通报|Delay",
+    "clear": "恢复运行|Service resumed",
+    "reverse": "始发退回|Returned at origin",
 }
 
 
@@ -133,9 +139,17 @@ def transfer(board, train, d, couple):
         if couple:
             start = c.local(stop.station, d["at"]).date()
             a.ready(w, start, max(start, t.period(x)[1]))
+            ensure(
+                not w.slots.filter(state__in=("isolated", "missed")).exists(),
+                "该车皮有未决分离或误接。",
+            )
             first = t.bookings(w.slots.filter(state__in=t.LIVE)).first()
             ensure(first.pk == x.pk, "请先完成前一班车皮交接。")
-            prev = w.events.filter(kind="detach").order_by("-at").first()
+            prev = (
+                w.events.filter(kind__in=("detach", "isolate", "reverse")).order_by("-at").first()
+            )
+            if hasattr(x, "relief"):
+                ensure(d["at"] >= x.relief.issue.resolved_at, "编入早于改配核准。")
             if prev and prev.station_id == stop.station_id:
                 ensure(
                     prev.at + timedelta(minutes=stop.station.transfer) <= d["at"],
@@ -350,14 +364,21 @@ def validate_layouts(slots, loads):
             )
 
 
+def may_proceed(train):
+    ensure(
+        not train.incidents.filter(kind="hold", state="open").exists(), "请先核实并解除整列滞留。"
+    )
+
+
 def depart(board, train, d):
+    may_proceed(train)
     stops = t.calls(train)
     t.path_ready(train, stops)
     ensure(train.current < len(stops), "末站请办理终到交清。")
     here = stops[train.current - 1]
     ensure(not train.slots.filter(last=here, state="coupled").exists(), "本站车皮尚未摘下。")
     ensure(
-        not train.hops.filter(last=here).exclude(state__in=("done", "void")).exists(),
+        not train.hops.filter(last=here).exclude(state__in=("done", "void", "held")).exists(),
         "本站到货尚未卸交。",
     )
     slots = t.lineup(train)
@@ -375,7 +396,7 @@ def depart(board, train, d):
         board, train, here, "depart", d, state="running", vehicles=[x.wagon.serial for x in moving]
     )
     for h in current:
-        initial = h.first_id == here.pk
+        initial = h.first_id == here.pk and not h.departed_at
         ensure(
             h.state == ("loaded" if initial else "moving"),
             h.plan.order.number + " · 货物尚未装交。",
@@ -392,6 +413,8 @@ def depart(board, train, d):
             for x in rows:
                 revise(x, state="moving")
         else:
+            if h.first_id == here.pk:
+                documents(h, event.at, rows)
             screen(h.plan.order.shipment, day=timezone.localdate(event.at))
         active.extend(rows)
     validate_layouts(moving, active)
@@ -419,9 +442,11 @@ def arrive(board, train, d):
 
 
 def complete(board, train, d):
+    may_proceed(train)
     stops = t.calls(train)
     ensure(
-        train.current == len(stops) and not train.hops.exclude(state__in=("done", "void")).exists(),
+        train.current == len(stops)
+        and not train.hops.exclude(state__in=("done", "void", "held")).exists(),
         "请先完成全程交接。",
     )
     ensure(not train.slots.filter(state__in=t.LIVE).exists(), "请先摘下余车。")

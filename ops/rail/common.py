@@ -71,6 +71,8 @@ EVENTS = {
     "arrival": "抵站|At station",
     "couple": "编入|Marshalled",
     "detach": "摘下|Detached",
+    "isolate": "分离暂存|Separated",
+    "reverse": "始发退编|Returned at origin",
 }
 GAUGE = count("gauge", "轨距 mm|Track gauge mm", 1, 9999)
 ZONE = choice("zone", "当地时区|Time zone", {x: x for x in TIME_ZONES})

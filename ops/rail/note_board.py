@@ -178,7 +178,7 @@ def prepare_action(profile):
         "prepare-" + profile,
         f"准备 {zh} 运单|Prepare {en} note",
         fields,
-        when=lambda r: r.state == "planned",
+        when=lambda r: r.state in ("planned", "moving"),
     )(prepare)
 
 
@@ -187,7 +187,7 @@ class NoteActions(PathActions):
         "papers",
         "准备铁路运单|Prepare rail note",
         SELECTION,
-        when=lambda r: r.state == "planned",
+        when=lambda r: r.state in ("planned", "moving"),
         style="ai",
         preview=True,
     )

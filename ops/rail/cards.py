@@ -434,7 +434,7 @@ class Wagons(c.RailBoard):
         style="danger",
     )
     def withdraw(self, r, d):
-        ensure(not r.slots.filter(state__in=t.LIVE).exists(), "车皮已有在用班列。")
+        ensure(not r.slots.filter(state__in=t.RESERVED).exists(), "车皮已有在用班列。")
         ensure(not r.held and not r.renewals.filter(state="draft").exists(), "尚有停用或续期事项。")
         revise(r, state="withdrawn", reason=d["evidence"])
         a.alert(self, r)

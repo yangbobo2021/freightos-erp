@@ -31,7 +31,7 @@ def at_station(train):
 
 
 def active(train):
-    return train.hops.exclude(state="void").select_related(
+    return train.hops.exclude(state__in=("void", "held")).select_related(
         "plan__order__shipment",
         "plan__order__leg",
         "train__carrier",
@@ -62,7 +62,7 @@ def needed(h, stops, seq):
         required.add("entry")
     if h.last.seq > seq and stops[seq].station.place[:2] != country:
         required.add("exit")
-    if h.first.seq == seq and h.seq > 1:
+    if h.first.seq == seq and h.seq > 1 and not h.departed_at:
         prev = previous(h)
         if prev.train.carrier_id != h.train.carrier_id:
             required.add("carrier")
@@ -74,6 +74,7 @@ def needed(h, stops, seq):
             required.add("transition")
         if (
             seq == h.first.seq
+            and not h.departed_at
             and coverage.filter(note__first=h.seq, note__predecessor__isnull=False).exists()
         ):
             required.add("reissue")
@@ -128,7 +129,7 @@ def approve(board, train, d):
     stops = t.calls(train)
     hop = d["hop"]
     kind = d["kind"]
-    ensure(hop.train_id == train.pk and hop.state not in ("done", "void"), "承运段不可用。")
+    ensure(hop.train_id == train.pk and hop.state not in ("done", "void", "held"), "承运段不可用。")
     ensure(kind in needed(hop, stops, train.current), "此处无需该项手续。")
     if kind in BORDER:
         require(board.req, OFFICERS)
@@ -149,7 +150,7 @@ def approve(board, train, d):
                 == hop.loads.count(),
                 "运单尚未签认。",
             )
-        prior = previous(hop) if hop.first.seq == train.current else None
+        prior = previous(hop) if hop.first.seq == train.current and not hop.departed_at else None
         if prior:
             ensure(prior.unloaded_at and prior.unloaded_at <= d["at"], "上段尚未完成交接。")
     item = board.add(RailAuthority, call=stops[train.current - 1], actor=board.req.member, **d)

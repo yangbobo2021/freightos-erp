@@ -579,3 +579,62 @@ class RailReceiptLine(Record):
                 name="rail_deliver_damaged",
             ),
         ]
+
+
+class RailIssue(Reviewed):
+    train = m.ForeignKey(RailTrain, on_delete=P, related_name="incidents")
+    call = m.ForeignKey(RailCall, on_delete=P, related_name="incidents")
+    alternative = m.ForeignKey(RailTrain, on_delete=P, null=True, related_name="reliefs")
+    kind = m.CharField(max_length=12)
+    at = m.DateTimeField()
+    expected = m.DateTimeField()
+    reference = m.CharField(max_length=100)
+    counterparty = m.CharField(max_length=140)
+    place = m.CharField(max_length=180)
+    circumstances = m.CharField(max_length=500)
+    analysis = m.JSONField(default=dict)
+    resolved_at = m.DateTimeField(null=True)
+    resolution = m.JSONField(default=dict)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(fields=["train", "reference"], name="rail_interruption_once"),
+            m.UniqueConstraint(
+                fields=["train"], condition=m.Q(kind="hold", state="open"), name="rail_service_hold"
+            ),
+        ]
+        indexes = [m.Index(fields=["workspace", "state", "at"])]
+
+
+class RailNotice(Record):
+    issue = m.ForeignKey(RailIssue, on_delete=P, related_name="updates")
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    at = m.DateTimeField()
+    reference = m.CharField(max_length=100)
+    counterparty = m.CharField(max_length=140)
+    evidence = m.CharField(max_length=300)
+    expected = m.DateTimeField()
+    analysis = m.JSONField()
+
+    class Meta:
+        constraints = [m.UniqueConstraint(fields=["issue", "reference"], name="rail_delay_unique")]
+
+
+class RailSetAside(Record):
+    issue = m.ForeignKey(RailIssue, on_delete=P, related_name="affected_slots")
+    slot = m.OneToOneField(TrainWagon, on_delete=P, related_name="separation")
+    last = m.ForeignKey(RailCall, on_delete=P, related_name="+")
+    replacement = m.OneToOneField(TrainWagon, on_delete=P, null=True, related_name="relief")
+    weights = m.JSONField(default=dict)
+
+
+class RailIncidentHop(Record):
+    issue = m.ForeignKey(RailIssue, on_delete=P, related_name="affected_hops")
+    hop = m.ForeignKey(RailHop, on_delete=P, related_name="incidents")
+    first = m.ForeignKey(RailCall, on_delete=P, related_name="+")
+    last = m.ForeignKey(RailCall, on_delete=P, related_name="+")
+    allocations = m.JSONField(default=list)
+
+    class Meta:
+        constraints = [m.UniqueConstraint(fields=["issue", "hop"], name="rail_affected_once")]
