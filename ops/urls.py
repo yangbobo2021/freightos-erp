@@ -29,6 +29,7 @@ from .metrics.saved import SavedViews
 from .metrics.views import Operations
 from .offices import Geography, Locations, Offices
 from .payables.views import PacketReader, Packets
+from .portal.receipt_desk import Receipts
 from .portal.urls import urlpatterns as client_urls
 from .road.field import FieldUpdates
 from .road.kit import DriverKit
@@ -56,6 +57,7 @@ router.register("tasks", Tasks)
 router.register("locations", Locations)
 router.register("rules", Rules)
 router.register("charges", Charges)
+router.register("receipts", Receipts)
 router.register("remittances", Remittances)
 router.register("customers", Customers)
 router.register("sites", Sites)

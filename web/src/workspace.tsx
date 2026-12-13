@@ -71,6 +71,7 @@ const AccessGrants = lazy(() => import("./client/grants"))
 const Teamwork = lazy(() => import("./teamwork"))
 const Performance = lazy(() => import("./metrics"))
 const CashFlow = lazy(() => import("./cashflow"))
+const ReceiptDesk = lazy(() => import("./receipts"))
 const Collections = lazy(() => import("./collections"))
 const Credit = lazy(() => import("./credit"))
 const Statements = lazy(() => import("./statements"))
@@ -197,7 +198,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
       (billing || !["rates", "quotes", "charges"].includes(kind)),
   )
   const section =
-    /^\/(aging|remittances|bills|payables|accruals|funds|statements|credit|collections|cashflow)/.test(
+    /^\/(aging|receipts|remittances|bills|payables|accruals|funds|statements|credit|collections|cashflow)/.test(
       pathname,
     )
       ? "charges"
@@ -594,6 +595,16 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                         </Suspense>
                       }
                     />
+                    {(finance.includes(workspace.role) || workspace.role === "auditor") && (
+                      <Route
+                        path="/receipts/:id?"
+                        element={
+                          <Suspense fallback={<Load />}>
+                            <ReceiptDesk />
+                          </Suspense>
+                        }
+                      />
+                    )}
                     {(finance.includes(workspace.role) || workspace.role === "auditor") && (
                       <Route
                         path="/collections"

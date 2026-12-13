@@ -25,6 +25,7 @@ export function LedgerNav() {
       <NavLink to="/credit">{t("客户授信", "Credit")}</NavLink>
       {(finance.includes(workspace.role) || workspace.role === "auditor") && (
         <>
+          <NavLink to="/receipts">{t("到账核实", "Receipt matching")}</NavLink>
           <NavLink to="/collections">{t("回款跟进", "Collections")}</NavLink>
           <NavLink to="/cashflow">{t("收付预测", "Cash outlook")}</NavLink>
         </>

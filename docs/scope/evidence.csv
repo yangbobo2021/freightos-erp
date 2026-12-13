@@ -799,6 +799,7 @@ G007,ops/tests/test_care.py::Requests.test_dispute_rework_and_one_set_of_estimat
 G007,ops/tests/test_carriercost.py::CarrierCosts.test_matched_estimate_bill_variance_and_supplier_reversal_keep_both_amounts
 G007,ops/tests/test_clientbills.py::CustomerBills.test_named_recipient_two_jobs_remains_private_and_can_be_hidden
 G007,ops/tests/test_concurrency.py::ConcurrentOperations.test_two_drafts_compete_for_an_estimate
+G007,ops/tests/test_remitnotice.py::PaymentNotices.test_payer_evidence_across_two_bills_post_once_and_report_reversals
 G007,web/tests/billing.spec.ts::group shipments and review a bilingual bill before posting
 G007,"web/tests/carriage.spec.ts::Compare provider offers before dispatch, get independent pricing approval and reuse an estimate"
 G008,ops/tests/test_agenda.py::FinancialAgenda.test_review_eligibility_live_receipts_and_multi_line_bill
@@ -831,10 +832,14 @@ G009,web/tests/statements.spec.ts::recalculate after a backdated payment while p
 G010,ops/tests/test_cashflow.py::Outlook.test_partial_payout_reserves_only_its_cash_and_execution_removes_it_once
 G010,ops/tests/test_clientbills.py::CustomerBills.test_live_cash_credits_reversals_and_concurrent_edits_keep_original
 G010,ops/tests/test_funds.py::Payments.test_customer_deposit_offsets_across_lines_and_reversal_restores_funds
+G010,ops/tests/test_remitnotice.py::PaymentNotices.test_only_exact_existing_receipt_qualifies_after_balances_change
+G010,ops/tests/test_remitnotice.py::PaymentNotices.test_payer_evidence_across_two_bills_post_once_and_report_reversals
 G010,ops/tests/test_settlement.py::Settlement.test_one_bank_payment_two_bills_reverse_checks_all_jobs_then_restores
 G010,ops/tests/test_settlement.py::Settlement.test_preview_orders_by_due_date_and_checks_exact_amount_before_posting
 G010,ops/tests/test_statements.py::PeriodTests.test_same_deposit_only_contributes_to_cash_at_receipt_and_refund
 G010,"web/tests/billing.spec.ts::resolve a dispute, credit one line and reverse a payment across bills"
+G010,"web/tests/remitnotice.spec.ts::client submits proof across two invoices before verification, posting and reversal"
+G010,"web/tests/remitnotice.spec.ts::return a notice, then link the corrected notice with the exact posted receipt"
 G011,ops/tests/test_carriercost.py::CarrierCosts.test_deadline_and_multi_currency_ranking_keep_review_separate_from_handover
 G011,ops/tests/test_carriercost.py::CarrierCosts.test_matched_estimate_bill_variance_and_supplier_reversal_keep_both_amounts
 G011,ops/tests/test_carriercost.py::CarrierCosts.test_other_vendor_and_currency_remain_visible_before_creating_additional_cost

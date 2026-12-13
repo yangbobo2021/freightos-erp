@@ -17,6 +17,7 @@ import { Packing, PackDetail } from "./packing"
 import { Services, ServiceDetail } from "./services"
 import { Papers, PaperDetail } from "./papers"
 import { Shipments, Shipment } from "./track"
+import { ClientReceipts, ClientReceipt } from "./receipts"
 import { ClientStatements, ClientStatement } from "./statements"
 import { ClientBills, InvoiceDetail } from "./invoices"
 import { Notices, NoticeDetail } from "./mailbox"
@@ -93,6 +94,13 @@ const modules: {
     label: ["期间对账", "Statements"],
     main: ClientStatements,
     detail: ClientStatement,
+  },
+  {
+    to: "receipts",
+    permission: "remit",
+    label: ["付款通知", "Payment notices"],
+    main: ClientReceipts,
+    detail: ClientReceipt,
   },
 ]
 

@@ -2,7 +2,7 @@
 import type { T } from "../labels"
 
 export type Permission =
-  "track" | "packing" | "documents" | "quotes" | "booking" | "service" | "extras" | "billing"
+  "track" | "packing" | "documents" | "quotes" | "booking" | "service" | "extras" | "billing" | "remit"
 export type Audience = "selected" | "account"
 export type CustomerGrant = {
   id: number
@@ -27,6 +27,7 @@ export const permissions: Permission[] = [
   "service",
   "extras",
   "billing",
+  "remit",
 ]
 export const limited: Permission[] = ["track", "documents", "packing", "service", "extras"]
 export const labels: Record<Permission, [string, string]> = {
@@ -37,6 +38,7 @@ export const labels: Record<Permission, [string, string]> = {
   packing: ["装箱与标签", "Packing & labels"],
   service: ["服务申请", "Service requests"],
   extras: ["追加服务确认", "Extra service approvals"],
+  remit: ["付款通知", "Payment notices"],
   billing: ["账单核对", "Billing"],
 }
 export const explain: Record<Permission, [string, string]> = {
@@ -47,6 +49,7 @@ export const explain: Record<Permission, [string, string]> = {
   packing: ["按单票提交装箱单、打印包件标签", "Submit packing lists and print package labels"],
   service: ["咨询、变更、投诉和验收", "Questions, changes, complaints and receipts"],
   extras: ["按单票追加服务并决定是否接受费用", "Order services and approve related charges"],
+  remit: ["提交付款凭据，跟踪到账核实情况", "Submit remittance evidence and track review"],
   billing: ["查看应付给货代的账单并反馈差异", "Review customer invoices and raise discrepancies"],
 }
 export function range(t: T, scope: Audience) {

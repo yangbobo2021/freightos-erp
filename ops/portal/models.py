@@ -319,3 +319,58 @@ class StatementReply(Record):
 
     class Meta:
         ordering = ["pk"]
+
+
+class ReceiptAdvice(Numbered):
+    portal = m.ForeignKey(ClientAccess, on_delete=P, related_name="advice")
+    currency = m.CharField(max_length=3)
+    amount = m.DecimalField(max_digits=19, decimal_places=3)
+    paid_on = m.DateField()
+    reference = m.CharField(max_length=100)
+    identity = m.CharField(max_length=64)
+    sender = m.CharField(max_length=160)
+    note = m.CharField(max_length=600, blank=True)
+    state = m.CharField(max_length=12, default="pending")
+    filename = m.CharField(max_length=200, blank=True)
+    size = m.PositiveIntegerField(default=0)
+    checksum = m.CharField(max_length=64, blank=True)
+    data = m.BinaryField(null=True)
+    text = m.TextField(blank=True)
+    mime = m.CharField(max_length=160, blank=True)
+    remittance = m.OneToOneField(
+        "ops.Remittance", on_delete=P, null=True, related_name="client_advice"
+    )
+    reviewer = m.ForeignKey(Membership, on_delete=P, null=True, related_name="+")
+    decision = m.DateTimeField(null=True)
+    evidence = m.CharField(max_length=300, blank=True)
+    reply = m.CharField(max_length=600, blank=True)
+    assessment = m.JSONField(default=dict, blank=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.CheckConstraint(condition=m.Q(amount__gt=0), name="positive_advice"),
+            m.UniqueConstraint(
+                fields=["workspace", "identity"],
+                condition=m.Q(state__in=("pending", "posted", "linked")),
+                name="advice_distinct_payer_reference",
+            ),
+        ]
+        indexes = [
+            m.Index(fields=["workspace", "state", "-created_at"]),
+            m.Index(fields=["portal", "-created_at"]),
+        ]
+
+
+class AdviceBill(Record):
+    advice = m.ForeignKey(ReceiptAdvice, on_delete=P, related_name="items")
+    delivery = m.ForeignKey(BillDelivery, on_delete=P, related_name="advice")
+    amount = m.DecimalField(max_digits=19, decimal_places=3)
+    observed = m.DecimalField(max_digits=19, decimal_places=3)
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            m.UniqueConstraint(fields=["advice", "delivery"], name="advice_single_invoice"),
+            m.CheckConstraint(condition=m.Q(amount__gt=0), name="positive_advice_allocation"),
+        ]

@@ -1,0 +1,132 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.rn-line,
+.rn-entry,
+.rn-list,
+.rn-picker > button,
+.rn-confirm > p,
+.rn-hints {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.rn-sum,
+.rn-list small,
+.rn-line small,
+.rn-entry small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+}
+.rn-detail {
+  overflow-wrap: anywhere;
+}
+.rn-detail pre,
+.rn-picker,
+.rn-confirm {
+  max-height: 270px;
+  overflow: auto;
+  background: #f7fafb;
+  border: 1px solid var(--line);
+  padding: 16px;
+  border-radius: 10px;
+  white-space: pre-wrap;
+}
+.rn-picker > button {
+  width: 100%;
+  padding: 10px 2px;
+  background: none;
+  border: none;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.rn-picker > button span,
+.rn-confirm > p b {
+  margin-left: auto;
+}
+.rn-picker > button:hover {
+  color: var(--teal);
+}
+.rn-split {
+  display: grid;
+  gap: 4px;
+  padding: 5px 0;
+}
+.rn-line > div {
+  flex: 1;
+}
+.rn-line input {
+  max-width: min(44%, 160px);
+  text-align: right;
+}
+.rn-line .icon {
+  flex-shrink: 0;
+}
+.rn-entry,
+.rn-list {
+  display: grid;
+  grid-template-columns: 1.65fr 1fr 1fr 1fr;
+  gap: 18px;
+  border-top: 1px solid var(--line);
+  padding: 17px 22px;
+}
+.rn-list {
+  grid-template-columns: 1.5fr 1.15fr 1fr 18px;
+}
+.rn-list:hover {
+  background: #f6fafb;
+}
+.rn-list > div:nth-child(3),
+.rn-entry > div:not(:first-child) {
+  text-align: right;
+}
+.rn-hints {
+  flex-wrap: wrap;
+}
+.rn-hints span {
+  border-radius: 6px;
+  background: #fff0dd;
+  color: #934709;
+  padding: 5px 8px;
+  font-size: 13px;
+}
+.rn-hints span[data-ok="true"] {
+  background: var(--tint);
+  color: var(--dark);
+}
+label.rn-check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.rn-check input {
+  width: auto;
+}
+.rn-confirm > p + p {
+  margin-top: 8px;
+}
+@media (max-width: 725px) {
+  .rn-entry,
+  .rn-list {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+    padding: 15px;
+  }
+  .rn-list > div:nth-child(2) {
+    text-align: right;
+  }
+  .rn-list > div:nth-child(3),
+  .rn-entry > div:nth-child(3) {
+    text-align: left;
+  }
+  .rn-list > svg {
+    justify-self: end;
+  }
+  .rn-picker {
+    padding: 9px;
+  }
+  .rn-picker > button {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}

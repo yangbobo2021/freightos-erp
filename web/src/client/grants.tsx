@@ -172,9 +172,11 @@ function EditGrant({ customer, name, op, grant, done, close }: Params) {
         return previous.filter(
           (x) =>
             x !== p &&
+            !(p === "billing" && x === "remit") &&
             !(p === "track" && (x === "documents" || x === "packing")) &&
             !(x === "extras" && (p === "track" || p === "service")),
         )
+      if (p === "remit") return [...new Set<Permission>([...previous, "billing", "remit"])]
       if (p === "extras") return [...new Set<Permission>([...previous, "track", "service", "extras"])]
       if ((p === "documents" || p === "packing") && !previous.includes("track"))
         return [...previous, "track", p]

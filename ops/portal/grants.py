@@ -54,6 +54,8 @@ def options(req, party):
         ensure(not selected, "请单独选择整户或指定单票。")
     if {"documents", "packing"}.intersection(rights):
         ensure("track" in rights, "文件交接或装载需要同时获准查货。")
+    if "remit" in rights:
+        ensure("billing" in rights, "付款通知需同时授权账单核对。")
     if "extras" in rights:
         ensure({"service", "track"}.issubset(rights), "追加服务需同时授权查货和一般服务。")
     until = s.DateField().run_validation(req.data.get("until"))

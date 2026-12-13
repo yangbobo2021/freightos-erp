@@ -14,7 +14,17 @@ from ..access import AtomicWork, Conflict, Replay, fingerprint, positive_id
 from ..models import Membership, Shipment, Workspace
 from .models import ClientAccess, ClientWrite
 
-SCOPES = ("track", "documents", "packing", "quotes", "booking", "service", "extras", "billing")
+SCOPES = (
+    "track",
+    "documents",
+    "packing",
+    "quotes",
+    "booking",
+    "service",
+    "extras",
+    "billing",
+    "remit",
+)
 LIMITED = {"track", "documents", "packing", "service", "extras"}
 
 

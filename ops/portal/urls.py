@@ -4,6 +4,7 @@ from rest_framework.response import Response
 
 from . import packpages
 from .access import ClientEndpoint, profile
+from .advice import Notices as ReceiptNotices
 from .grants import ClientManagement
 from .inquiries import Inquiries, Original, Preview
 from .invoices import Invoices
@@ -32,6 +33,9 @@ urlpatterns = [
     path("client/jobs/", Tracking.as_view()),
     path("client/bills/", Invoices.as_view()),
     path("client/bills/<int:pk>/", Invoices.as_view()),
+    path("client/receipts/", ReceiptNotices.as_view()),
+    path("client/receipts/<int:pk>/", ReceiptNotices.as_view()),
+    path("client/receipts/<int:pk>/file/", ReceiptNotices.as_view(), {"file": True}),
     path("client/statements/", Statements.as_view()),
     path("client/statements/<int:pk>/", Statements.as_view()),
     path("client/statements/<int:pk>/sheet/", Statements.as_view(), {"sheet": True}),

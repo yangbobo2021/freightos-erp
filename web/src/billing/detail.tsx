@@ -410,6 +410,14 @@ export function BillDetails({ bill: live }: { bill: Bill }) {
             {!earlier && editor && draft && !self && (
               <Flag>{t("接手时请先修订并保存本单。", "Save a revision to take over as preparer.")}</Flag>
             )}
+            {!earlier &&
+              b.approved_at &&
+              b.direction === "AR" &&
+              (editor || workspace.role === "auditor") && (
+                <Link className="link" to={"/receipts?view=all&bill=" + b.id}>
+                  {t("关联付款通知", "Related payment notices")} ↗
+                </Link>
+              )}
             {b.direction === "AP" && (editor || workspace.role === "auditor") && (
               <Link className="link" to={"/funds?bill=" + b.id}>
                 {t("关联付款申请", "Payment requests")} ↗

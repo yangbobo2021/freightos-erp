@@ -5,13 +5,14 @@ import { useLang } from "../api"
 import { money, timestamp } from "../labels"
 import { states, amount } from "../billing/data"
 import { type Vocabulary, nameOf } from "../movement"
+import { NoticeButton } from "./remitform"
 import { useClientData } from "./runtime"
 import { PageTitle, Pages, Reset, SearchField, Views, type Listing, useFilters } from "./listing"
 import { Action } from "./actions"
 import { Load, Empty, Flag } from "../ui"
 import { type InvoiceCopy, OriginalBill } from "./invoicecopy"
 
-type Bill = Pick<
+export type Bill = Pick<
   InvoiceCopy,
   "number" | "reference" | "currency" | "amount" | "issue_on" | "due_on" | "items" | "jobs"
 > & {
@@ -286,6 +287,7 @@ export function InvoiceDetail() {
               <Printer size={16} />
               {t("打印", "Print")}
             </button>
+            {b.state === "issued" && <NoticeButton initial={b} />}
             {ready && (
               <Action
                 title={t("提出异议", "Dispute bill")}

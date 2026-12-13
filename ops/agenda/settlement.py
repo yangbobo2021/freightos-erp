@@ -179,6 +179,7 @@ def finance(ctx):
                 customer=a.charge.party,
                 refs=[a.charge.number, amount(a.charge.currency, a.amount)],
             )
+    yield from incoming_receipts(ctx)
     yield from statement_issues(ctx)
     yield from disputes(ctx)
     yield from payables(ctx)
@@ -187,6 +188,33 @@ def finance(ctx):
 
 def amount(code, value):
     return f"{code} {formatted(value, code)}"
+
+
+def incoming_receipts(ctx):
+    from ..portal.models import ReceiptAdvice
+
+    for a in (
+        ReceiptAdvice.objects.filter(workspace=ctx.ws, state="pending")
+        .defer("data", "text", "assessment")
+        .select_related("portal__customer")
+        .iterator()
+    ):
+        amount_text = amount(a.currency, a.amount)
+        yield ctx.signal(
+            a,
+            "receipt_advice",
+            "money",
+            "核实客户付款通知|Verify customer payment",
+            f"/receipts/{a.pk}",
+            [
+                f"客户报付 {amount_text}，尚未核对到账。",
+                f"{amount_text} reported by payer, unverified.",
+            ],
+            "先核对银行凭据与已有流水，再关联或登记收款。|Check bank evidence and existing entries before linking or posting.",
+            priority=1,
+            customer=a.portal.customer.name,
+            refs=[a.reference, a.currency],
+        )
 
 
 def statement_issues(ctx):
