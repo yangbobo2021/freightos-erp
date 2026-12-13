@@ -13,7 +13,13 @@ export const fill = async (p: Page | Locator, values: Record<string, string>) =>
 }
 export const save = async (p: Page, name = "确认") => {
   await button(dialog(p), name).click()
-  await expect(p.locator("dialog[open]")).toHaveCount(0)
+  try {
+    await expect(p.locator("dialog[open]")).toHaveCount(0)
+  } catch (error) {
+    const alerts = await dialog(p).getByRole("alert").allTextContents()
+    if (alerts.length) throw new Error(name + " · " + alerts.join(" / ").slice(0, 320), { cause: error })
+    throw error
+  }
 }
 export const open = async (p: Page, name: string, values: Record<string, string> = {}) => {
   await button(p, name).click()

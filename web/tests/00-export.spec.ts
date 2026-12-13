@@ -285,6 +285,13 @@ test("record a booking, load a box, review source files, advance events and gate
   await fill(dialog(p), { reason: "EIR-0007" })
   await save(p, "确认")
   await expect(p.locator("h1 .badge")).toHaveText("已释放")
+  // Later cases share this office. Retire the rule after testing its task and resolution.
+  await link(p, "流程规则").click()
+  await link(p, "安排码头提柜").click()
+  await button(p, "编辑").click()
+  await field(dialog(p), "active").uncheck()
+  await save(p)
+  await expect(p.locator("h1 .badge")).toHaveText("已停用")
 })
 
 test("apply partial receipts, reverse with evidence, settle, close, filter and export", async ({
