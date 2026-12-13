@@ -34,6 +34,10 @@ test("confirm a statement after a finance response, open a named bill and export
       await g.goto("/client/statements")
       await g.locator(".if-row").first().click()
       await expect(g.locator(".sc-report")).toContainText("145.81")
+      const columns = (selector: string) =>
+        g.locator(selector).evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length)
+      expect(await columns(".sc-bands")).toEqual(2)
+      expect(await columns(".sc-tables")).toEqual(1)
       await fit(g)
       const file = g.waitForEvent("download")
       await button(g, "导出工作簿").click()
