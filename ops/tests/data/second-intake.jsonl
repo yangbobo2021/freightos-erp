@@ -1,0 +1,36 @@
+{"id":"via-air","text":"空运出口 PVG 经由 ICN 到 LAX\n2 x PALLET；毛重：120.2kg；件数12件","expect":{"mode":"air","direction":"export","origin":"CNPVG","destination":"USLAX","quantity":"2","equipment":"PALLET","weight":"120.2","packages":"12"}}
+{"id":"via-air-en","text":"AIR FREIGHT from JFK via NRT to PVG\nDelivery date 2028-02-29","expect":{"mode":"air","origin":"USJFK","destination":"CNPVG","deliver_by":"2028-02-29"}}
+{"id":"via-stop","text":"Air export: PVG to CPH via DOH.\nGoods: Test kit","expect":{"mode":"air","direction":"export","origin":"CNPVG","destination":"DKCPH","goods":"Test kit"}}
+{"id":"air-ambiguity","text":"Air freight export\nOrigin: SEA\nDestination: CPT\nIncoterms: DAP","expect":{"mode":"air","direction":"export","origin":"USSEA","destination":"ZACPT","incoterm":"DAP"}}
+{"id":"reverse-leg","text":"普货，空运进口，SYD→HKG→CAN，1×LOOSE\nHAWB No: KJ-8281","expect":{"mode":"air","direction":"import","origin":"AUSYD","destination":"CNCAN","category":"general","equipment":"LOOSE","quantity":"1","hbl":"KJ-8281"}}
+{"id":"via-destination","text":"空运出口，从上海浦东机场经仁川到东京成田机场","expect":{"mode":"air","direction":"export","origin":"CNPVG","destination":"JPNRT"}}
+{"id":"sea-forward","text":"海运进口 从Hamburg运至上海，品名：涂布纸，包装数量：128箱\n1 x 20DC","expect":{"mode":"ocean","direction":"import","origin":"DEHAM","destination":"CNSHA","goods":"涂布纸","packages":"128","equipment":"20GP","quantity":"1"}}
+{"id":"sea-word","text":"上海运输公司，联系人李经理。邮寄地址在上海，收件请回复。","expect":{}}
+{"id":"sea-verb","text":"上海运到宁波 20箱 共350kg","expect":{"origin":"CNSHA","destination":"CNNGB","packages":"20","weight":"350"}}
+{"id":"sea-name","text":"Sea freight from Hong Kong to Long Beach, 2 x 40' HC.\nConsignee: Alpine Ltd, Inc.\nCommodity: Personal effects","expect":{"mode":"ocean","origin":"HKHKG","destination":"USLGB","quantity":"2","equipment":"40HQ","consignee":"Alpine Ltd, Inc.","goods":"Personal effects","category":"household"}}
+{"id":"sea-via","text":"FCL 海运出口；起运港：上海；中转港：新加坡；卸货港：汉堡；1 × 40OT\n货类：贵重物品，毛重：2750 KG","expect":{"mode":"ocean","direction":"export","origin":"CNSHA","destination":"DEHAM","quantity":"1","equipment":"40OT","category":"valuable","weight":"2750"}}
+{"id":"chinese-label","text":"航空货运进口；货类：鲜活易腐；目的机场：广州白云；始发机场：新加坡樟宜\n最晚送达2028年01月02日","expect":{"mode":"air","direction":"import","category":"fresh","destination":"CNCAN","origin":"SGSIN","deliver_by":"2028-01-02"}}
+{"id":"negative-mode","text":"Please ship by sea freight, not air freight. 1 x 20GP.","expect":{"mode":"ocean","quantity":"1","equipment":"20GP"}}
+{"id":"air-or-ocean","text":"空运或海运都可以，最终目的地：新加坡\n货类：医药","expect":{"category":"medical"},"conflicts":{"mode":["air","ocean"]}}
+{"id":"non-valuable","text":"不属于贵重货物，不需要冷链，不含危险品。品名：衣架","expect":{"goods":"衣架"}}
+{"id":"no-hold","text":"General cargo, non-hazardous cargo. 15 pcs, 38.7 KGS, 0.12 CBM","expect":{"category":"general","packages":"15","weight":"38.7","volume":"0.12"}}
+{"id":"two-alt","text":"Air freight PVG to LHR or PVG to CDG, 1 x PIECE","expect":{"mode":"air","origin":"CNPVG","equipment":"PIECE","quantity":"1"},"conflicts":{"destination":["GBLHR","FRCDG"]}}
+{"id":"timeframe","text":"最迟2027-05-07付款；报价最晚2027-04-20；货好时间：2027-04-28；最晚送达2027-05-06","expect":{"ready_on":"2027-04-28","deliver_by":"2027-05-06"}}
+{"id":"unrelated-clock","text":"Please confirm by 2027-06-29. Invoices due 2027-07-01. Deadline 2027-06-27.","expect":{}}
+{"id":"unknown-air","text":"Air freight. Origin: QQZ. Destination airport: LAX.","expect":{"mode":"air","destination":"USLAX"}}
+{"id":"one-leg","text":"多式联运，公路 + 铁路，境内运输，起运地 上海，目的地 广州，1x20GP\n箱数：52箱，毛重：1.250 公吨","expect":{"mode":"multimodal","direction":"domestic","origin":"CNSHA","destination":"CNCAN","equipment":"20GP","quantity":"1","packages":"52","weight":"1250"}}
+{"id":"parcel-label","text":"Parcel export 2×BAG\n货类：邮政邮件，重量：800克，贸易条款：DDP","expect":{"mode":"parcel","direction":"export","quantity":"2","equipment":"BAG","category":"mail","weight":"0.8","incoterm":"DDP"}}
+{"id":"project","text":"Inland waterway import, 1 x RORO. Commodity: Vehicles","expect":{"mode":"river","direction":"import","quantity":"1","equipment":"RORO","goods":"Vehicles","category":"vehicle"}}
+{"id":"broker","text":"第三国公路运输，保税货物，1 x TANK，毛重1.5吨","expect":{"mode":"road","direction":"cross_trade","category":"bonded","quantity":"1","equipment":"TANK","weight":"1500"}}
+{"id":"animal","text":"Air shipment, 2 x ULD, live animals\nDo not use road freight.","expect":{"mode":"air","quantity":"2","equipment":"ULD","category":"live"}}
+{"id":"billing","text":"毛重：25 kg/件，净重 22 kg，运费报价 80.00元/kg，起步 100 公斤，体积重 200 千克","expect":{}}
+{"id":"imperial","text":"Gross weight: 2,204.622 lb\nVolume (ft³): 353.147","expect":{"weight":"1000","volume":"10"}}
+{"id":"other-units","text":"Total gross weight 3 tons, volume 5 gallons, total packages 10","expect":{"packages":"10"}}
+{"id":"third-region","text":"Cross trade ocean\nPort of discharge Los Angeles; port of loading Auckland.\nShipper: Blue Leaf\nConsignee: Delta Bridge","expect":{"mode":"ocean","direction":"cross_trade","destination":"USLAX","origin":"NZAKL","shipper":"Blue Leaf","consignee":"Delta Bridge"}}
+{"id":"unrelated","text":"Reference: PVG-FRA. No air freight required. HBL No. PVG-FRA","expect":{"hbl":"PVG-FRA"}}
+{"id":"negating","text":"不是进口，是出口。不是海运，走空运。货类：其他特殊货物。","expect":{"mode":"air","direction":"export","category":"special"}}
+{"id":"bill-per","text":"10 PCS, 12.5 kg each. Chargeable weight 139 kg, Gross weight 125 kg. Dimensional weight 124.6 kg.","expect":{"packages":"10","weight":"125"}}
+{"id":"amp","text":"HBL: BK0921 | HBL: BK0922\nCommodity: Liquid","expect":{"goods":"Liquid","category":"liquid"},"conflicts":{"hbl":["BK0921","BK0922"]}}
+{"id":"names-only","text":"Notify: Amsterdam Air Cargo Ltd\nShipper: Shanghai Transport\nConsignee: Seattle Import & Export Inc.","expect":{"shipper":"Shanghai Transport","consignee":"Seattle Import & Export Inc."}}
+{"id":"scanner","text":"空运出口，1ＸＵＬＤ，ＰＶＧ－ＦＲＡ，毛重：４７０．８ＫＧ，体积：１．５３方，４０ＣＴＮＳ","expect":{"mode":"air","direction":"export","quantity":"1","equipment":"ULD","origin":"CNPVG","destination":"DEFRA","weight":"470.8","volume":"1.53","packages":"40"}}
+{"id":"correct","text":"货好日 2027-03-03 变更为 2027-03-08\n最晚到达日期：2027-03-30","expect":{"deliver_by":"2027-03-30"},"conflicts":{"ready_on":["2027-03-03","2027-03-08"]}}

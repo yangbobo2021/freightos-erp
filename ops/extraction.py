@@ -8,8 +8,7 @@ from rest_framework.exceptions import ValidationError
 from .airports import airport_code
 from .checks import FIELDS, NUMERIC
 from .movement import EQUIPMENT, Category, Direction, Mode
-from .ports import PORTS
-from .reading import Evidence, measures
+from .reading import Evidence, labels, measures, profile, routes
 
 DUE = re.compile(
     r"(?:最迟|不晚于|到达期限|最晚(?:到达)?|最迟到达|交付日|到货期限|arriv(?:e|al) by|deliver(?:y)? by|due|deadline)\s*[:：]?\s*(20\d\d-\d{2}-\d{2})",
@@ -33,28 +32,6 @@ MAIL_KEYS = (
     "volume",
     "weight",
     "hbl",
-)
-LABELS = {
-    "packages": r"(?:number of |total )?(?:no\.? of )?(?:packages?|pkgs?|cartons?|ctns?|件数|总件数|包装数量)",
-    "weight": r"gross\s*(?:weight|wt\.?)|g\.?w\.?|毛重",
-    "volume": r"volume|measurement|cbm|体积|方数",
-    "shipper": r"shipper|发货人|托运人",
-    "consignee": r"consignee|收货人",
-    "goods": r"commodity|description of goods|goods|货物名称|品名|货名",
-    "hbl": r"h/?b/?l(?: no\.?)?|分提单号|分单号",
-    "incoterm": r"incoterms?|贸易条款|成交方式",
-}
-PORT_NAMES = {
-    name.lower(): code for code, item in PORTS.items() for name in (item["zh"], item["en"], code)
-}
-PORT_PATTERN = re.compile(
-    "|".join(
-        re.escape(name)
-        if not name.isascii()
-        else r"(?<![A-Za-z])" + re.escape(name) + r"(?![A-Za-z])"
-        for name in sorted(PORT_NAMES, key=len, reverse=True)
-    ),
-    re.I,
 )
 
 
@@ -113,116 +90,26 @@ def normalize_fields(raw, allowed):
     return result
 
 
-def describe(text):
-    raw = {}
-    for key, pattern in LABELS.items():
-        if key in NUMERIC:
-            continue
-        match = re.search(
-            r"(?:^|[\s|,，;；])(?:"
-            + pattern
-            + r")\s*(?:\((?:kgs?|cbm)\))?[\t :：=\-]+([^\n|;；，]+)",
-            text,
-            re.I,
-        )
-        if not match:
-            continue
-        value = match[1].strip()[:180]
-        raw[key] = value
-    profiles(text, raw)
-    hits = []
-    for match in PORT_PATTERN.finditer(text):
-        code = PORT_NAMES[match[0].lower()]
-        if code not in hits:
-            hits.append(code)
-        prefix = text[max(0, match.start() - 25) : match.start()]
-        if re.search(r"(?:POL|起运港|装货港|port of loading)\s*[:：]?\s*$", prefix, re.I):
-            raw["origin"] = code
-        if re.search(r"(?:POD|目的港|卸货港|port of discharge)\s*[:：]?\s*$", prefix, re.I):
-            raw["destination"] = code
-    if len(hits) == 2 and "origin" not in raw and "destination" not in raw:
-        raw.update(origin=hits[0], destination=hits[1])
-    if raw.get("mode") == "air":
-        pair = re.search(
-            r"(?<![A-Za-z])([A-Z]{3})\s*(?:→|->|[-/–—]|至|到|\bto\b)\s*([A-Z]{3})(?![A-Za-z])",
-            text,
-            re.I,
-        )
-        if pair:
-            a, b = [airport_code(code.upper()) for code in pair.groups()]
-            if len(a) == 5 and len(b) == 5:
-                raw.update(origin=a, destination=b)
-    equipment = re.search(
-        r"(?<!\d)(\d{1,3})\s*(?:[X×*]|个|台)\s*(20|40|45)\s*['’]?\s*(GP|HC|HQ|RF|DC)", text, re.I
-    )
-    if equipment:
-        suffix = equipment[3].upper()
-        raw.update(
-            quantity=equipment[1],
-            equipment=equipment[2] + {"HC": "HQ", "DC": "GP"}.get(suffix, suffix),
-        )
-    if match := re.search(r"\b(EXW|FCA|FOB|CFR|CIF|CPT|CIP|DAP|DPU|DDP|FAS)\b", text, re.I):
-        raw["incoterm"] = match[1].upper()
-    if match := re.search(
-        r"(?:货好(?:日期|时间)?|ready(?:\s+on|\s+date)?)\s*[:：]?\s*(20\d\d)[-年/.](\d{1,2})[-月/.](\d{1,2})",
-        text,
-        re.I,
-    ):
-        raw["ready_on"] = f"{match[1]}-{int(match[2]):02d}-{int(match[3]):02d}"
-    due = set(DUE.findall(text))
-    if len(due) == 1:
-        raw["deliver_by"] = due.pop()
-    return raw
-
-
-def profiles(text, raw):
-    rules = {
-        "mode": {
-            "ocean": r"海运|\bocean|\bsea freight",
-            "air": r"空运|航空货运|\bair\s*(?:freight|cargo|shipment)|\b(?:MAWB|HAWB)\b",
-            "road": r"公路|卡车|\b(?:ftl|ltl|trucking|road freight)\b",
-            "rail": r"铁路|班列|\brail freight",
-            "river": r"内河|驳船|\bbarge\b",
-            "multimodal": r"多式联运|海空联运|\b(?:multimodal|intermodal)\b",
-            "parcel": r"快递|包裹|\b(?:parcel|courier)\b",
-        },
-        "direction": {
-            "import": r"进口|\bimport\b",
-            "export": r"出口|\bexport\b",
-            "domestic": r"境内运输|国内运输|\bdomestic\b",
-            "cross_trade": r"第三国|\bcross[- ]trade\b",
-            "transit": r"过境|\btransit cargo\b",
-        },
-        "category": {
-            "cold": r"温控|冷链|\bcold chain\b",
-            "electronics": r"电子产品|\belectronics\b",
-            "medical": r"医药|\bpharma\b",
-            "project": r"大件工程|超限|\boversized\b",
-            "hazardous": r"危险品|\bdangerous goods\b",
-            "general": r"普货|\bgeneral cargo\b",
-        },
-    }
-    for key, mappings in rules.items():
-        matches = [code for code, pattern in mappings.items() if re.search(pattern, text, re.I)]
-        if len(matches) == 1:
-            raw[key] = matches[0]
-    item = re.search(
-        r"(?<!\d)(\d{1,3})\s*(?:[X×*]|个|台)\s*(ULD|PALLET|PIECE|LOOSE|LTL|FTL|WAGON|BAG|LCL|BULK)(?![A-Za-z])",
-        text,
-        re.I,
-    )
-    if item:
-        raw.update(quantity=item[1], equipment=item[2].upper())
-
-
-def observations(text, keys=MAIL_KEYS):
-    evidence = Evidence(normalize_fields, keys)
-    for number, raw in enumerate(text.splitlines(), 1):
-        if raw:
-            measures.read(evidence.line(number, raw))
-    for key, value in describe(text).items():
-        evidence.add(key, {"value": value})
-    return evidence.ordered()
+def observations(text, keys=MAIL_KEYS, *, mode_hint=""):
+    # Identify mode across all lines before resolving airport vs surface codes.
+    allowed = tuple(dict.fromkeys((*keys, "mode")))
+    evidence = Evidence(normalize_fields, allowed)
+    lines = [
+        evidence.line(number, raw) for number, raw in enumerate(text.splitlines(), 1) if raw.strip()
+    ]
+    for line in lines:
+        profile.read(line)
+        measures.read(line)
+        labels.read(line)
+    modes = evidence.options.get("mode", [])
+    combined = [row for row in modes if row["value"] == "multimodal"]
+    if combined:
+        modes = evidence.options["mode"] = combined
+    if len(modes) <= 1:
+        mode = modes[0]["value"] if modes else mode_hint
+        for line in lines:
+            routes.read(line, mode == "air")
+    return {key: rows for key, rows in evidence.ordered().items() if key in keys}
 
 
 def extract(text, keys=FIELDS):
