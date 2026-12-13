@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { lazy, Suspense } from "react"
-import { commercial, auditors, staff, setOfficeZone, setCurrencyPlaces } from "./labels"
+import { finance, commercial, auditors, staff, setOfficeZone, setCurrencyPlaces } from "./labels"
 import { startTransition, useState, useCallback, useEffect } from "react"
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom"
 import {
@@ -62,6 +62,7 @@ import { Aging, Remittances, RemittanceView } from "./ledger"
 import "./workspace.css"
 
 import Studio from "./studio"
+const Payables = lazy(() => import("./payables"))
 const Billing = lazy(() => import("./billing"))
 const Work = lazy(() => import("./work"))
 const BriefView = lazy(() => import("./brief"))
@@ -220,7 +221,9 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
       (kind !== "audit" || auditors.includes(workspace.role)) &&
       (billing || !["rates", "quotes", "charges"].includes(kind)),
   )
-  const section = /^\/(aging|remittances|bills)/.test(pathname) ? "charges" : pathname.split("/")[1]
+  const section = /^\/(aging|remittances|bills|payables)/.test(pathname)
+    ? "charges"
+    : pathname.split("/")[1]
   const current = groups.flatMap((g) => g[1]).find(([path]) => path === "/" + section)
   const title = gate
     ? t("场站门岗", "Gate desk")
@@ -544,6 +547,16 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                 <Route path="/map" element={<NetworkPage />} />
                 {billing && (
                   <>
+                    {(finance.includes(workspace.role) || workspace.role === "auditor") && (
+                      <Route
+                        path="/payables/:id?"
+                        element={
+                          <Suspense fallback={<Load />}>
+                            <Payables />
+                          </Suspense>
+                        }
+                      />
+                    )}
                     <Route path="/analytics" element={<Analytics />} />
                     <Route path="/aging" element={<Aging />} />
                     <Route
@@ -572,16 +585,19 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </main>
-            {pathname !== "/" && !pathname.startsWith("/studio") && !pathname.startsWith("/bills") && (
-              <button
-                className="floating-ai"
-                type="button"
-                aria-label={t("打开助手", "Assistant")}
-                onClick={() => ask()}
-              >
-                <Sparkles size={19} />
-              </button>
-            )}
+            {pathname !== "/" &&
+              !pathname.startsWith("/studio") &&
+              !pathname.startsWith("/bills") &&
+              !pathname.startsWith("/payables") && (
+                <button
+                  className="floating-ai"
+                  type="button"
+                  aria-label={t("打开助手", "Assistant")}
+                  onClick={() => ask()}
+                >
+                  <Sparkles size={19} />
+                </button>
+              )}
           </div>
           {search && <Finder close={() => setSearch(false)} />}
           {editor && (

@@ -393,6 +393,7 @@ F103,ops/tests/test_ledger.py::LedgerTests.test_due_bands_are_disjoint_and_use_t
 F104,ops/tests/test_ledger.py::LedgerTests.test_batch_requires_same_scope_and_total
 F104,ops/tests/test_payables.py::SupplierBills.test_parse_match_cost_variance_and_record_after_independent_review
 F104,ops/tests/test_payables.py::SupplierBills.test_tabular_multirow_conflicts_duplicates_and_merged_allocation
+F104,"web/tests/payables.spec.ts::read CSV charges, explain an AP variance and review the bill with its source"
 F106,ops/tests/test_dwell.py::DwellTests.test_us_import_invoice_review_and_filing_window
 F111,ops/tests/test_agency.py::AgencyTests.test_disbursement_controls_and_fx
 F111,"web/tests/principal.spec.ts::reconcile funds, agency fees and partial principal payments through two desks"
@@ -551,6 +552,7 @@ G010,"web/tests/billing.spec.ts::resolve a dispute, credit one line and reverse 
 G011,ops/tests/test_settlement.py::Settlement.test_reduce_preserves_original_and_cannot_consume_applied_cash
 G018,ops/tests/test_payables.py::SupplierBills.test_missing_ambiguous_out_of_scope_and_learned_accounts
 G018,ops/tests/test_payables.py::SupplierBills.test_parse_match_cost_variance_and_record_after_independent_review
+G018,"web/tests/payables.spec.ts::read CSV charges, explain an AP variance and review the bill with its source"
 K001,ops/tests/test_counts.py::CountTests.test_restricted_station_blind_rounds_and_release
 K001,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 K001,ops/tests/test_offices.py::OfficeTests.test_currency_lock_and_role_separation

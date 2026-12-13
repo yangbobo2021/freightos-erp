@@ -114,6 +114,7 @@ export type Credit = {
   }[]
 }
 export type Bill = Summary & {
+  source: number | null
   credits: Credit[]
   contacts: Contact[]
   lines: Line[]

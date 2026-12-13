@@ -325,7 +325,7 @@ export function BillDetails({ bill: live }: { bill: Bill }) {
                 </button>
               )}
               {editor && (draft || (review && self)) && actionButton("cancel")}
-              {editor && draft && (
+              {editor && draft && !live.source && (
                 <Link className="btn" to={url + "/edit"}>
                   <FilePenLine size={16} />
                   {t("修订账单", "Edit bill")}
@@ -353,6 +353,24 @@ export function BillDetails({ bill: live }: { bill: Bill }) {
           <div className="stack">
             {earlier && <Flag>{t("此为历史版本，不能操作。", "Historical edition, read only.")}</Flag>}
             {b.reason && <Flag danger>{b.reason}</Flag>}
+            {!earlier && live.source && (editor || workspace.role === "auditor") && (
+              <div className="bill-cart">
+                <span>
+                  {live.state === "returned"
+                    ? t(
+                        "退回后请先撤销草稿，再从原件重新核对。",
+                        "Cancel this returned draft before matching the original again.",
+                      )
+                    : t(
+                        "来自供应商原件，请核对原始依据和匹配差异。",
+                        "Check the original and any matching differences.",
+                      )}
+                </span>
+                <Link className="btn" to={"/payables/" + live.source}>
+                  {t("核对供应商原件", "Review source")} <ArrowRight size={14} />
+                </Link>
+              </div>
+            )}
             {!earlier && review && self && (
               <Flag>
                 {t(

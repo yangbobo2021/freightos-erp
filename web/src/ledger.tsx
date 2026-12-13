@@ -53,13 +53,17 @@ type Entry = {
 }
 
 export function LedgerNav() {
-  const { t } = useLang()
+  const { t } = useLang(),
+    { workspace } = useApp()
   return (
     <nav className="job-tabs ledger-tabs noprint">
       <NavLink to="/charges" end>
         {t("费用明细", "Charges")}
       </NavLink>
       <NavLink to="/bills">{t("账单管理", "Freight bills")}</NavLink>
+      {(finance.includes(workspace.role) || workspace.role === "auditor") && (
+        <NavLink to="/payables">{t("供应商对账", "Supplier matching")}</NavLink>
+      )}
       <NavLink to="/aging">{t("账龄与对账", "Aging & statements")}</NavLink>
       <NavLink to="/remittances">{t("收付流水", "Remittances")}</NavLink>
     </nav>
