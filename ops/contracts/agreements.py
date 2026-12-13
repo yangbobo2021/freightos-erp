@@ -25,6 +25,7 @@ from ..boards.freight import CATEGORIES, currency, ensure, lane, qty
 from ..boards.freight import amount_text as fmt
 from ..models import Rate, Shipment, Stage
 from ..movement import LANE_FIELDS, Basis
+from ..portal import prices
 from ..pricing import normalize_breaks, normalize_lines
 from .models import Quota, TariffRevision
 from .pools import (
@@ -251,6 +252,7 @@ class Agreements(Board):
                     for v in versions
                 ],
             ),
+            prices.shared(r) if r.customer_id else None,
             allocations(r.draws.select_related("shipment", "quota").order_by("-pk")[:120]),
             *[s for v in versions for s in rate_details(v)],
             notes=notes,
@@ -267,6 +269,32 @@ class Agreements(Board):
                 "revisions": [dict(seq=v.seq, rate=v.rate_id, state=v.state) for v in versions],
             },
         )
+
+    def share_form(self, r):
+        return prices.share_fields(r)
+
+    @command(
+        "share",
+        "开放专属价|Share price",
+        "share_form",
+        when=prices.active,
+        help="向指定联系人展示当前版本的销售价、计量规则、对客附加费和下方条款。换版后须重新授权。|Share this revision’s sell rates, rating rules, chargeable extras and public terms. New revisions require fresh authorization.",
+    )
+    def share(self, r, d):
+        prices.share(self, r, d)
+
+    @command(
+        "unshare",
+        "收回查价权限|Remove price access",
+        [
+            ref("grant", "联系人和版本|Recipient and revision", prices.REVOKE),
+            proof("收回原因|Reason"),
+        ],
+        when=lambda r: r.customer_id and prices.history(r).filter(hidden_at=None).exists(),
+        style="danger",
+    )
+    def unshare(self, r, d):
+        prices.withdraw(self, r, d)
 
     def fields(self, r):
         prior = r.tariffs.select_related("rate").first()

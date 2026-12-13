@@ -167,3 +167,4 @@ meta.md       规约的规约
 | [tracking.md](packages/tracking.md) | 货主追踪与异常 |
 | [delivery.md](packages/delivery.md) | 门户通知和逐件交单 |
 | [submissions.md](packages/submissions.md) | 客户补件与收件 |
+| [clientrates.md](packages/clientrates.md) | 客户专属价与运费试算 |

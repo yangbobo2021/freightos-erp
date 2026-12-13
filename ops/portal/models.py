@@ -129,3 +129,23 @@ class PaperIssue(Record):
             m.UniqueConstraint(fields=("request", "revision"), name="customer_file_version"),
             m.UniqueConstraint(fields=("request", "checksum"), name="customer_file_correction"),
         ]
+
+
+class ClientRate(Record):
+    access = m.ForeignKey(ClientAccess, on_delete=P, related_name="prices")
+    tariff = m.ForeignKey("TariffRevision", on_delete=P, related_name="shares")
+    shared_by = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    evidence = m.CharField(max_length=300)
+    until = m.DateField()
+    presentation = m.JSONField()
+    hidden_at = m.DateTimeField(null=True)
+    hidden_by = m.ForeignKey(Membership, on_delete=P, null=True, related_name="+")
+    reason = m.CharField(max_length=300, blank=True)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(
+                fields=["access", "tariff"], condition=m.Q(hidden_at=None), name="one_visible_price"
+            )
+        ]
+        indexes = [m.Index(fields=["workspace", "access", "until"])]
