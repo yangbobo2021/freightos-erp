@@ -121,7 +121,7 @@ function TeamForm({ member, close }: { member?: Member } & Close) {
     </Modal>
   )
 }
-function Password({ close }: Close) {
+export function Password({ close }: Close) {
   const { t } = useLang(),
     { api, reloadSession, notice } = useApp()
   const submit = useSubmit(async (form) => {

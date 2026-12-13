@@ -994,9 +994,11 @@ G020,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an
 K001,ops/tests/test_counts.py::CountTests.test_restricted_station_blind_rounds_and_release
 K001,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 K001,ops/tests/test_offices.py::OfficeTests.test_currency_lock_and_role_separation
+K001,ops/tests/test_people.py::Personnel.test_member_can_check_assignments_without_access_to_operational_data
 K001,ops/tests/test_product.py::ProfileTests.test_fresh_workspace_rejects_direct_extension_access_before_lookup_or_write
 K001,ops/tests/test_product.py::ProfileTests.test_profiles_are_independent_and_closing_blocks_old_replay_and_invites
 K001,web/tests/counts.spec.ts::assign a blind counter and approve only after the physical submission
+K001,web/tests/people.spec.ts::Review the active team on a phone without opening freight or permission tools
 K002,ops/tests/test_air.py::AirTests.test_waybill_ranges_issue_void_and_access
 K002,ops/tests/test_concurrency.py::ConcurrentOperations.test_last_flight_space_between_two_airfiles
 K002,ops/tests/test_pricing.py::PricingTests.test_approval_snapshot_duplicate_requests_and_conversion
@@ -1025,6 +1027,7 @@ K006,web/tests/oceantransfer.spec.ts::The destination reviews the FCL seal and l
 K006,"web/tests/officefiles.spec.ts::Review an electronic pack, file the original, post its receipt and relay actual local progress"
 K006,web/tests/transfers.spec.ts::Two-house packet stays private until review and retains the receiver's return
 K007,"web/tests/00-export.spec.ts::initialize once, inspect training routes, trace discrepancies and switch languages"
+K007,web/tests/people.spec.ts::Review the active team on a phone without opening freight or permission tools
 L001,ops/tests/test_fleet.py::FleetTests.test_owned_and_contract_carriers_validate_distinct_resources
 L001,ops/tests/test_fleet.py::FleetTests.test_two_defects_remain_blocked_until_each_has_independent_release
 L002,ops/tests/test_cartage.py::CartageTests.test_calendar_uses_elapsed_minutes_for_clock_changes_and_closures

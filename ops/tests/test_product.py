@@ -138,6 +138,9 @@ class ProfileTests(BoardCase):
         self.adjust(*product.OPTIONS)
         for role in Role:
             self.use(self.owner if role == Role.ADMIN else self.member(role), self.workspace)
+            if role == Role.HR:
+                self.call("get", "work", status=403)
+                continue
             expected = {
                 slug
                 for slug, b in BOARDS.items()

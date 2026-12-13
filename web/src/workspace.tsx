@@ -69,6 +69,7 @@ const Aging = lazy(() => import("./ledger").then((m) => ({ default: m.Aging })))
 const Pipeline = lazy(() => import("./sales"))
 const Catalogue = lazy(() => import("./directory/catalogue"))
 const AccessGrants = lazy(() => import("./client/grants"))
+const People = lazy(() => import("./teamwork/people"))
 const Teamwork = lazy(() => import("./teamwork"))
 const Performance = lazy(() => import("./metrics"))
 const CashFlow = lazy(() => import("./cashflow"))
@@ -178,7 +179,8 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
   const handler = workspace.role === "handler"
   const driver = workspace.role === "driver"
   const gate = workspace.role === "gate"
-  const limited = workspace.role === "counter" || handler || driver || gate
+  const personnel = workspace.role === "hr"
+  const limited = personnel || workspace.role === "counter" || handler || driver || gate
   const geography = useResource<import("./types").Geography>(api, limited ? null : "geography")
   setCurrencyPlaces(geography.data?.currencies)
   const ports = useResource<Ports>(api, limited ? null : "ports", revision)
@@ -212,15 +214,17 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
       ? "charges"
       : pathname.split("/")[1]
   const current = groups.flatMap((g) => g[1]).find(([path]) => path === "/" + section)
-  const title = gate
-    ? t("场站门岗", "Gate desk")
-    : driver
-      ? t("司机作业", "Driver")
-      : handler
-        ? t("搬运作业", "Material handling")
-        : limited
-          ? t("盘点作业", "Counting")
-          : current?.[2] || t("空间设置", "Settings")
+  const title = personnel
+    ? t("团队名录", "Team directory")
+    : gate
+      ? t("场站门岗", "Gate desk")
+      : driver
+        ? t("司机作业", "Driver")
+        : handler
+          ? t("搬运作业", "Material handling")
+          : limited
+            ? t("盘点作业", "Counting")
+            : current?.[2] || t("空间设置", "Settings")
   useEffect(() => {
     setMobile(false)
     setMenu(null)
@@ -311,24 +315,33 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
           <main className="content">
             <Suspense fallback={<Load />}>
               <Routes>
-                <Route path="/work/:slug/:id?" element={<Work />} />
-                <Route
-                  path="*"
-                  element={
-                    <Navigate
-                      replace
-                      to={
-                        gate
-                          ? "/work/yards"
-                          : driver
-                            ? "/work/driver-duties"
-                            : handler
-                              ? "/work/handling-jobs"
-                              : "/work/stock-counts"
+                {personnel ? (
+                  <>
+                    <Route path="/people" element={<People />} />
+                    <Route path="*" element={<Navigate to="/people" replace />} />
+                  </>
+                ) : (
+                  <>
+                    <Route path="/work/:slug/:id?" element={<Work />} />
+                    <Route
+                      path="*"
+                      element={
+                        <Navigate
+                          replace
+                          to={
+                            gate
+                              ? "/work/yards"
+                              : driver
+                                ? "/work/driver-duties"
+                                : handler
+                                  ? "/work/handling-jobs"
+                                  : "/work/stock-counts"
+                          }
+                        />
                       }
                     />
-                  }
-                />
+                  </>
+                )}
               </Routes>
             </Suspense>
           </main>

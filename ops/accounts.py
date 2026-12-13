@@ -216,6 +216,7 @@ class Session(APIView):
 
 
 class Team(Scoped, APIView):
+    staff_directory = True
     use_receipts = False
 
     def get(self, request):
@@ -226,6 +227,10 @@ class Team(Scoped, APIView):
         )
         if request.member.role != Role.ADMIN:
             members = members.filter(active=True, role__in=product.roles(request.workspace))
+        if request.member.role == Role.HR:
+            from .teamwork.directory import people
+
+            return Response(people(request.workspace, members))
         return Response(
             [
                 {

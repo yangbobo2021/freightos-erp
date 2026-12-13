@@ -155,6 +155,7 @@ class Scoped(AtomicWork):
     action_roles = {}
     use_receipts = True
     station_access = False
+    staff_directory = False
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
@@ -171,6 +172,8 @@ class Scoped(AtomicWork):
             raise PermissionDenied("无权使用该工作空间。")
         request.member = member
         product.check_role(member.workspace, member.role)
+        if member.role == Role.HR and not (self.staff_directory and request.method in SAFE_METHODS):
+            raise PermissionDenied("人事岗位仅可查看本机构团队名录。")
         product.check_access(member.workspace, self, kwargs.get("slug"))
         if limited := STATION_BOARDS.get(member.role):
             if not self.station_access or kwargs.get("slug") not in (None, *limited):
