@@ -172,3 +172,4 @@ meta.md       规约的规约
 | [clientquotes.md](packages/clientquotes.md) | 门户报价与回执 |
 | [clientbooking.md](packages/clientbooking.md) | 客户订舱委托 |
 | [clientpacking.md](packages/clientpacking.md) | 装载方案与包件标签 |
+| [clientservices.md](packages/clientservices.md) | 客户自助服务和追加费用 |

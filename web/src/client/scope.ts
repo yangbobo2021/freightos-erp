@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import type { T } from "../labels"
 
-export type Permission = "track" | "packing" | "documents" | "quotes" | "booking" | "service" | "billing"
+export type Permission =
+  "track" | "packing" | "documents" | "quotes" | "booking" | "service" | "extras" | "billing"
 export type Audience = "selected" | "account"
 export type CustomerGrant = {
   id: number
@@ -24,9 +25,10 @@ export const permissions: Permission[] = [
   "quotes",
   "booking",
   "service",
+  "extras",
   "billing",
 ]
-export const limited: Permission[] = ["track", "documents", "packing", "service"]
+export const limited: Permission[] = ["track", "documents", "packing", "service", "extras"]
 export const labels: Record<Permission, [string, string]> = {
   track: ["货物追踪", "Track freight"],
   documents: ["单证交接", "Documents"],
@@ -34,6 +36,7 @@ export const labels: Record<Permission, [string, string]> = {
   booking: ["提交订舱", "Booking requests"],
   packing: ["装箱与标签", "Packing & labels"],
   service: ["服务申请", "Service requests"],
+  extras: ["追加服务确认", "Extra service approvals"],
   billing: ["账单核对", "Billing"],
 }
 export const explain: Record<Permission, [string, string]> = {
@@ -42,7 +45,8 @@ export const explain: Record<Permission, [string, string]> = {
   quotes: ["查看报价与专属价格，发起询价", "Request, view and respond to prices"],
   booking: ["提交和修订订舱委托", "Submit and update shipping instructions"],
   packing: ["按单票提交装箱单、打印包件标签", "Submit packing lists and print package labels"],
-  service: ["提交问题或追加服务并核对办理结果", "Ask for help or additional services"],
+  service: ["咨询、变更、投诉和验收", "Questions, changes, complaints and receipts"],
+  extras: ["按单票追加服务并决定是否接受费用", "Order services and approve related charges"],
   billing: ["查看应付给货代的账单并反馈差异", "Review customer invoices and raise discrepancies"],
 }
 export function range(t: T, scope: Audience) {

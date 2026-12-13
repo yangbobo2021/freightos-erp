@@ -11,6 +11,7 @@ from .prices import Estimate, Prices
 from .quotes import Copy, Quotes
 from .reservations import Bookings
 from .reservations import Preview as BookingCheck
+from .services import Services
 from .submissions import Papers
 from .tracking import Tracking
 
@@ -27,6 +28,8 @@ urlpatterns = [
     path("client/bookings/preview/", BookingCheck.as_view()),
     path("client/bookings/<int:pk>/", Bookings.as_view()),
     path("client/jobs/", Tracking.as_view()),
+    path("client/services/", Services.as_view()),
+    path("client/services/<int:pk>/", Services.as_view()),
     path("client/jobs/<int:pk>/", Tracking.as_view()),
     path("client/notices/", Mailbox.as_view()),
     path("client/notices/<int:pk>/", Mailbox.as_view()),

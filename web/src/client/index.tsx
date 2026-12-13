@@ -14,6 +14,7 @@ import { Bookings, BookingDetail } from "./bookings"
 import { ClientQuotes, ClientQuoteDetail } from "./quotes"
 import { Prices, PriceDetail } from "./prices"
 import { Packing, PackDetail } from "./packing"
+import { Services, ServiceDetail } from "./services"
 import { Papers, PaperDetail } from "./papers"
 import { Shipments, Shipment } from "./track"
 import { Notices, NoticeDetail } from "./mailbox"
@@ -69,6 +70,13 @@ const modules: {
     label: ["提交与补件", "Submissions"],
     main: Papers,
     detail: PaperDetail,
+  },
+  {
+    to: "services",
+    permission: "service",
+    label: labels.service,
+    main: Services,
+    detail: ServiceDetail,
   },
 ]
 

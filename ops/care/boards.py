@@ -4,7 +4,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from ..access import LEADS, SALES, STAFF, revise
-from ..boards.base import Board, command, external, label, page, register, state
+from ..boards.base import Board, command, external, label, link, page, register, state
 from ..boards.forms import Lookup, area, choice, count, day, flag, instant, lines, proof, ref, text
 from ..boards.freight import JOBS, PARTIES, currency, ensure, money
 from ..models import Document, Membership, Role
@@ -75,7 +75,7 @@ class ServiceCases(Board):
         "shipment__hbl",
     )
     order = ("due_on", "-pk")
-    select = ("customer", "shipment", "created_by__user")
+    select = ("customer", "shipment", "created_by__user", "portal")
     columns = (
         "编号|Case",
         "类型|Type",
@@ -88,7 +88,7 @@ class ServiceCases(Board):
 
     def row(self, c):
         return [
-            c.number,
+            link(c, self.slug),
             label(flow.KIND[c.kind]),
             external(c.customer, "customers", "name"),
             c.subject,
@@ -159,20 +159,53 @@ class ServiceCases(Board):
         flow.event(self, c, "note", d["evidence"], doc=d["document"])
 
     @command(
+        "share",
+        "答复客户|Reply in portal",
+        [proof("直接发给客户的消息|Message visible to customer", "message", 900)],
+        when=lambda c: c.portal_id and c.state not in ENDED,
+        help="消息会显示在原联系人的客户门户中。|This message is visible to the original client contact.",
+    )
+    def share(self, c, d):
+        from ..portal.services import permitted_contact
+
+        permitted_contact(self.req, c)
+        flow.event(self, c, "message", c.number, message=d["message"])
+
+    def ask_fields(self, c):
+        prompt = (
+            proof("发给客户的补充问题|Question visible in the portal", limit=900)
+            if c.portal_id
+            else NOTES
+        )
+        return [prompt, day("due_on", "补件期限|Reply due")]
+
+    @command(
         "ask",
         "请求补件|Request information",
-        [NOTES, day("due_on", "补件期限|Reply due")],
+        "ask_fields",
         when=lambda c: c.state == "new",
     )
     def ask(self, c, d):
         ensure(d["due_on"] >= timezone.localdate(), "请填写未过期的补件期限。")
-        flow.move(self, c, "waiting", "ask", d["evidence"], attrs={"due_on": d["due_on"]})
+        if c.portal_id:
+            from ..portal.services import permitted_contact
+
+            permitted_contact(self.req, c)
+        flow.move(
+            self,
+            c,
+            "waiting",
+            "ask",
+            d["evidence"],
+            attrs={"due_on": d["due_on"]},
+            message=d["evidence"] if c.portal_id else "",
+        )
 
     @command(
         "reply",
         "登记客户补件|Record response",
         [NOTES, ATTACH],
-        when=lambda c: c.state == "waiting",
+        when=lambda c: not c.portal_id and c.state == "waiting",
         style="primary",
     )
     def reply(self, c, d):
@@ -227,11 +260,25 @@ class ServiceCases(Board):
         offers.change(self, c, d)
 
     @command(
+        "publish",
+        "发布追加报价|Publish service offer",
+        [proof("内部核对依据|Internal release evidence")],
+        roles=SALES,
+        when=lambda c: bool(c.portal_id) and c.state == "ready",
+        style="primary",
+        help="发布后指定联系人可在原工单按此版本回复。|Release the reviewed version for a decision by the original customer contact.",
+    )
+    def publish(self, c, d):
+        from ..portal.services import publish
+
+        publish(self, c, d["evidence"])
+
+    @command(
         "send",
         "登记报价送达|Record delivery of offer",
         [text("recipient", "收件人|Recipient", 240), proof("送达凭据|Delivery evidence")],
         roles=SALES,
-        when=lambda c: c.state == "ready",
+        when=lambda c: not c.portal_id and c.state == "ready",
         style="primary",
         help="请先通过授权渠道交付确认稿，再记录实际送达情况。|Deliver through an approved channel before recording receipt here.",
     )
@@ -247,7 +294,7 @@ class ServiceCases(Board):
             proof("客户回执|Customer evidence"),
         ],
         roles=SALES,
-        when=lambda c: c.state == "sent",
+        when=lambda c: not c.portal_id and c.state == "sent",
         style="primary",
     )
     def answer(self, c, d):
@@ -269,20 +316,47 @@ class ServiceCases(Board):
     def start(self, c, d):
         flow.assign(self, c, d)
 
+    def result_fields(self, c):
+        fields = [
+            instant("at", "实际交付时间|Delivered at"),
+            proof("内部履约及交付凭据|Internal result and evidence", limit=900),
+            ATTACH,
+        ]
+        if c.portal_id:
+            fields.append(proof("发给客户的办理结果|Result visible in portal", "message", 900))
+        return fields
+
     @command(
         "deliver",
         "登记办理结果|Record completion",
-        [
-            instant("at", "实际交付时间|Delivered at"),
-            proof("履约及交付凭据|Result and delivery evidence", limit=900),
-            ATTACH,
-        ],
+        "result_fields",
         roles=flow.EXECUTORS,
         when=lambda c: c.state == "working",
         style="primary",
     )
     def deliver(self, c, d):
+        if c.portal_id:
+            from ..portal.services import permitted_contact
+
+            permitted_contact(self.req, c)
         flow.delivery(self, c, d)
+
+    @command(
+        "verify",
+        "复核门户验收|Verify customer receipt",
+        [proof("内部验收核对依据|Internal receipt evidence", limit=900)],
+        when=lambda c: bool(c.portal_id) and c.state == "confirming",
+        style="primary",
+        help="追加服务须由承办人以外的人员复核，按客户同意的价格生成预估。|Extra services require separate verification and create estimates at approved prices.",
+    )
+    def verify(self, c, d):
+        ensure(
+            c.history.filter(
+                portal_id=c.portal_id, kind="client_accept", created_at__gte=c.delivered_at
+            ).exists(),
+            "需先取得本次交付的验收凭据。",
+        )
+        flow.acknowledge(self, c, dict(decision="accept", **d))
 
     @command(
         "finish",
@@ -295,7 +369,7 @@ class ServiceCases(Board):
             ),
             proof("客户验收或异议凭据|Customer evidence", limit=900),
         ],
-        when=lambda c: c.state == "delivered",
+        when=lambda c: not c.portal_id and c.state == "delivered",
         style="primary",
         help="确认已履约的追加服务会生成预估费用。异议进入返工，不会重复计费。|Acknowledged extra work creates estimates. Disputes go back to operations.",
     )

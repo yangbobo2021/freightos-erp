@@ -188,7 +188,7 @@ def display(board, c):
                 ("跟进期限|Due by", c.due_on),
                 ("当前任务|Current task", external(task, "tasks") if task else "—"),
                 ("当前负责人|Assigned", person(task.owner) if task else "—"),
-                ("受理人|Opened by", person(c.created_by)),
+                ("受理人|Opened by", c.contact if c.portal_id else person(c.created_by)),
                 ("交付时间|Delivered", stamp(c.delivered_at)),
                 ("结论时间|Resolved", stamp(c.resolved_at)),
             ],
@@ -215,7 +215,7 @@ def display(board, c):
     elif (
         c.kind == "extra"
         and c.revision
-        and c.state in ("working", "accepted", "delivered", "done", "disputed")
+        and c.state in ("working", "accepted", "delivered", "done", "disputed", "confirming")
     ):
         v = offers.current(c)
         sections.append(
@@ -228,7 +228,7 @@ def display(board, c):
                 ],
             )
         )
-    history = c.history.select_related("actor__user", "attachment")
+    history = c.history.select_related("actor__user", "portal", "attachment")
     if not board.req.commercial:
         history = history.filter(commercial=False)
     sections.append(
@@ -240,15 +240,17 @@ def display(board, c):
                 "行动|Action",
                 "状态|Status",
                 "凭据与说明|Evidence",
+                "门户消息|Portal message",
                 "单证|Document",
             ],
             [
                 [
                     stamp(e.created_at),
-                    person(e.actor),
+                    e.portal.contact if e.portal_id else person(e.actor),
                     label(flow.EVENTS[e.kind]),
                     state(e.state, flow.STATES),
                     e.evidence,
+                    e.message,
                     external(e.attachment, "documents") if e.attachment_id else "",
                 ]
                 for e in history

@@ -391,6 +391,11 @@ export function Shipment() {
             <Link className="btn" to={"/client/notices?job=" + j.id}>
               {t("本票通知", "View notices")}
             </Link>
+            {grant.permissions.includes("service") && (
+              <Link className="btn" to={"/client/services?job=" + j.id}>
+                {t("本票服务", "Services")}
+              </Link>
+            )}
             {grant.permissions.includes("packing") && (
               <Link className="btn" to={"/client/packing/" + j.id}>
                 {t("本票装箱单", "Packing list")}

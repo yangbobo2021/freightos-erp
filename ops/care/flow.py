@@ -42,6 +42,7 @@ STATES = {
     "working": "办理中|In progress",
     "delivered": "待验收|Awaiting acknowledgement",
     "disputed": "待返工|Rework requested",
+    "confirming": "客户已验收|Receipt to verify",
     "done": "已完成|Completed",
     "declined": "客户拒绝|Declined",
     "void": "已撤回|Withdrawn",
@@ -61,24 +62,39 @@ EVENTS = {
     "start": "派工|Assigned",
     "deliver": "记录交付|Delivered",
     "dispute": "客户异议|Dispute",
+    "client_accept": "客户验收|Customer receipt",
+    "message": "门户往来|Client correspondence",
     "finish": "确认结果|Acknowledged",
     "void": "撤回|Withdrawn",
 }
 SOURCE = "case-work"
-WORK_FROZEN = ("review", "ready", "sent", "accepted", "working", "delivered", "disputed")
+WORK_FROZEN = (
+    "review",
+    "ready",
+    "sent",
+    "accepted",
+    "working",
+    "delivered",
+    "disputed",
+    "confirming",
+)
 
 
 def path(c):
     return route(SLUG, c.pk)
 
 
-def event(board, c, action, proof, *, previous=None, commercial=False, doc=None, **facts):
+def event(
+    board, c, action, proof, *, previous=None, commercial=False, doc=None, message="", **facts
+):
     if doc:
         facts.update(number=doc.number, version=doc.version, checksum=doc.checksum)
     return board.add(
         CaseEvent,
         case=c,
-        actor=board.req.member,
+        actor=getattr(board.req, "member", None),
+        portal=getattr(board.req, "portal", None),
+        message=message,
         kind=action,
         evidence=proof,
         commercial=commercial,
@@ -126,7 +142,13 @@ def start(board, d, *, portal=False):
     name = key(d["reference"])
     ensure(len(name) <= 180 and any(x.isalnum() for x in name), "请核实客户请求编号。")
     ensure(d["due_on"] >= timezone.localdate(), "请指定今天或以后的处理日期。")
-    d = dict(d, customer=customer, reference_key=name, created_by=board.req.member)
+    d = dict(
+        d,
+        customer=customer,
+        reference_key=name,
+        created_by=getattr(board.req, "member", None),
+        portal=board.req.portal if portal else None,
+    )
     c = board.add(ServiceCase, "SR", **d)
     event(board, c, "open", d["reference"], previous="")
     task(board, c)
@@ -136,6 +158,10 @@ def start(board, d, *, portal=False):
 def bind(board, c, d):
     job = d["shipment"]
     ensure(job.customer_id == c.customer_id, "单票客户与工单不符。")
+    if c.portal_id:
+        from ..portal.services import permitted_contact
+
+        permitted_contact(board.req, c, job)
     move(board, c, c.state, "bind", d["evidence"], attrs={"shipment": job}, shipment=job.number)
 
 
@@ -187,6 +213,7 @@ def delivery(board, c, d):
         doc=d["document"],
         attrs={"delivered_by": board.req.member, "delivered_at": when},
         at=when.isoformat(),
+        message=d.get("message", ""),
     )
 
 

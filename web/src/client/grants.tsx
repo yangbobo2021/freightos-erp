@@ -170,8 +170,12 @@ function EditGrant({ customer, name, op, grant, done, close }: Params) {
     setRights((previous) => {
       if (previous.includes(p))
         return previous.filter(
-          (x) => x !== p && !(p === "track" && (x === "documents" || x === "packing")),
+          (x) =>
+            x !== p &&
+            !(p === "track" && (x === "documents" || x === "packing")) &&
+            !(x === "extras" && (p === "track" || p === "service")),
         )
+      if (p === "extras") return [...new Set<Permission>([...previous, "track", "service", "extras"])]
       if ((p === "documents" || p === "packing") && !previous.includes("track"))
         return [...previous, "track", p]
       return [...previous, p]

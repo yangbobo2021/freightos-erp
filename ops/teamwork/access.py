@@ -158,6 +158,13 @@ def requirements(task):
         if obj.state == "review":
             plan = obj.plans.filter(revision=obj.revision).first()
             return need("review", plan.author_id) if plan else Eligibility()
+        if obj.portal_id:
+            if obj.state == "ready":
+                return need("publish")
+            if obj.state == "confirming":
+                return need("verify", obj.delivered_by_id if obj.kind == "extra" else None)
+            if obj.state in ("delivered", "waiting", "sent"):
+                return need("share")
         if obj.state == "delivered":
             return need("finish", obj.delivered_by_id if obj.kind == "extra" else None)
         if obj.state == "new" and obj.kind == "extra":

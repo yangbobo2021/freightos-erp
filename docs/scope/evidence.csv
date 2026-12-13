@@ -462,6 +462,9 @@ F084,web/tests/clientpacking.spec.ts::a shipper revises an air packing list and 
 F086,ops/tests/test_clientpacking.py::ClientPacking.test_mismatch_correction_adoption_and_printing_preserve_actual_stage
 F086,web/tests/clientpacking.spec.ts::a shipper revises an air packing list and prints only the requested package labels
 F086,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
+F088,ops/tests/test_clientservices.py::ClientServices.test_approved_terms_rework_then_independent_verification
+F088,ops/tests/test_clientservices.py::ClientServices.test_expiry_repricing_digest_and_scope_revocation
+F088,"web/tests/clientservices.spec.ts::customer accepts additional work, disputes completion and confirms a corrected outcome before billing"
 F089,ops/tests/test_clientquotes.py::ClientQuotes.test_receipt_then_acceptance_awaits_conversion
 F089,ops/tests/test_clientquotes.py::ClientQuotes.test_source_contact_correction_blocks_acceptance_and_reopens_repricing
 F089,ops/tests/test_inquiries.py::LinkedInquiry.test_quote_request_checks_current_tariff_and_carries_selected_route

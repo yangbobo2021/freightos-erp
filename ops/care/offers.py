@@ -197,7 +197,17 @@ def answer(board, c, d):
         decision=d["evidence"],
         approved_at=timezone.now() if state == "accepted" else None,
     )
-    move(board, c, state, "answer", d["evidence"], commercial=True, revision=v.revision)
+    move(
+        board,
+        c,
+        state,
+        "answer",
+        d["evidence"],
+        commercial=True,
+        revision=v.revision,
+        message=d["evidence"] if c.portal_id else "",
+        decision=d["decision"],
+    )
 
 
 def recognize(board, c):

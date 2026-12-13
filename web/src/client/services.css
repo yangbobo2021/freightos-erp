@@ -1,0 +1,51 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.cs-text {
+  padding: 4px 24px 21px;
+  min-width: 0;
+}
+.cs-price .cs-text {
+  padding-top: 14px;
+}
+.cs-case h2,
+.cs-price h2 {
+  margin: 5px 0;
+}
+.cs-case small,
+.cs-price small,
+.cs-thread small {
+  display: block;
+  color: #536c78;
+}
+.cs-thread b {
+  margin: 6px 0;
+}
+.cs-case p,
+.cs-price p,
+.cs-thread p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.8;
+}
+.cs-case .actions,
+.cs-price .actions,
+.cs-dates {
+  display: flex;
+  align-items: center;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+}
+.cs-dates {
+  margin-top: 16px;
+}
+.cs-case .portal-line:last-child {
+  border-top: 1px solid var(--line);
+}
+.cs-price .cp-total {
+  padding: 0;
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .cs-text {
+    padding: 0 16px 16px;
+  }
+}
