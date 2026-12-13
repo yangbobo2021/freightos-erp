@@ -267,6 +267,7 @@ def job_values(charges, quoted, money, attrs=None):
                 v["ap_delta"] += net - initial
     v["profit"] = v["revenue"] - v["cost"]
     v["billed_profit"] = v["billed_revenue"] - v["billed_cost"]
+    v["estimated_profit"] = v["estimated_revenue"] - v["estimated_cost"]
     v["margin_pct"] = v["profit"]
     v["negative"] = int(v["profit"] < 0)
     for k in ("estimated_revenue", "estimated_cost", "accrued"):
@@ -339,6 +340,11 @@ PROFIT = Report(
         amount("billed_cost", "已开净成本|Billed net cost"),
         amount("estimated_revenue", "待开净收入|Unbilled revenue"),
         amount("estimated_cost", "待开净成本|Unbilled costs"),
+        amount(
+            "estimated_profit",
+            "待开账毛利|Unbilled profit",
+            "待开净收入减待开净成本，单票尚未开齐时可为负。|Unbilled net revenue less unbilled net costs. Can be negative during billing.",
+        ),
         amount(
             "accrued",
             "其中已预提|Of which accrued",

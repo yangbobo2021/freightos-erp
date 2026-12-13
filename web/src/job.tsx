@@ -31,7 +31,7 @@ import { CreditStatus } from "./credit/status"
 import type { Check as CreditCheck } from "./credit/data"
 import { day, ops, leads, stages, writers, port, timestamp, type T } from "./labels"
 import { Sources } from "./directory/picker"
-import { Heading, Lane, DetailList, ObjectDetails, Status, Flag } from "./ui"
+import { Heading, Lane, DetailList, ObjectDetails, Status, Flag, Load } from "./ui"
 import {
   Card,
   EditButton,
@@ -158,6 +158,7 @@ function Progress({ job }: { job: Job }) {
   )
 }
 
+const JobResults = lazy(() => import("./jobresults"))
 const SpacePlanner = lazy(() => import("./work/space"))
 function Sailing({ job, canEdit }: { job: Job; canEdit: boolean }) {
   const { t, lang } = useLang(),
@@ -343,6 +344,10 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
     })
   const tabs = [
     ["overview", t("业务概览", "Overview")],
+    [
+      "results",
+      commercial.includes(role) ? t("业务结果", "Job results") : t("履约结果", "Service results"),
+    ],
     ["cargo", t("货物明细", "Cargo") + " · " + job.cargo_summary.lines],
     ["legs", t("运输分段", "Legs") + " · " + job.legs.filter((l) => !l.void_reason).length],
     ...(job.requires_boxes
@@ -357,6 +362,9 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
   ]
   const current = tabs.some(([key]) => params.get("tab") === key) ? params.get("tab") : "overview"
   const change = (tab: string) => setParams({ tab })
+  const currency = params.get("currency")
+  const filterCurrency =
+    currency && Object.prototype.hasOwnProperty.call(job.totals, currency) ? currency : ""
   const owner = members.find((m) => m.id === job.owner)?.name
   return (
     <>
@@ -480,6 +488,11 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
             </button>
           ))}
         </div>
+        {current === "results" && (
+          <Suspense fallback={<Load />}>
+            <JobResults job={job} />
+          </Suspense>
+        )}
         {current === "overview" && (
           <>
             <RelatedWork scope="shipments" id={job.id} />
@@ -610,12 +623,32 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
                 </Link>
               )}
             </div>
-            <Card title={t("预计收支", "Expected P&L")} flush>
+            <Card
+              title={t("预计含税收支", "Projected gross amounts")}
+              actions={
+                <Link className="link" to="?tab=results">
+                  {t("核对业务毛利", "Review job profit")}
+                  <ArrowUpRight size={14} />
+                </Link>
+              }
+              flush
+            >
               <BalanceTable totals={job.totals} />
             </Card>
+            {filterCurrency && (
+              <div className="actions">
+                <b>
+                  {t("费用币种", "Charge currency")} · {filterCurrency}
+                </b>
+                <Link to="?tab=charges" className="link">
+                  {t("查看所有币种", "All currencies")}
+                </Link>
+              </div>
+            )}
             <RelatedCard
+              key={filterCurrency}
               kind="charges"
-              filters={link}
+              filters={filterCurrency ? { ...link, currency: filterCurrency } : link}
               initial={{ ...link, party: job.customer_name }}
               allow={open}
             />

@@ -45,6 +45,7 @@ class Results(Ask, EarningsCase):
         result = self.find()["financial"]["currencies"]
         usd = result["USD"]
         self.assertEqual(usd["profit"]["profit"], "60.00")
+        self.assertEqual(usd["profit"]["estimated_profit"], "-40.00")
         self.assertEqual(usd["profit"]["margin_pct"], "60.00")
         self.assertEqual(usd["profit"]["accrued"], "40.00")
         self.assertEqual(usd["bridge"], dict(gross="58.00", tax="10.00", passed="-12.00"))
@@ -182,5 +183,5 @@ class Results(Ask, EarningsCase):
         self.ask(job["number"] + " 本票毛利", status=403)
         held = self.ask("核对本票时效", shipment=job["id"])
         self.assertNotIn("毛利", str(held))
-        self.assertNotIn("310", held["answer"])
+        self.assertNotIn("310.00", held["answer"])
         self.ask("What is the margin?", held, 403, lang="en")

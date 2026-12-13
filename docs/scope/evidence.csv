@@ -876,6 +876,7 @@ G008,ops/tests/test_concurrency.py::ConcurrentOperations.test_period_approval_an
 G008,ops/tests/test_creditnotes.py::Credits.test_failure_on_second_original_rolls_back_first_and_rejection_allows_recheck
 G008,ops/tests/test_creditnotes.py::Credits.test_negative_note_against_partial_payment_has_tax_and_independent_review
 G008,ops/tests/test_creditnotes.py::Credits.test_two_originals_commit_once_and_cannot_split_or_reuse_reference
+G008,ops/tests/test_jobresults.py::Results.test_held_receipt_is_a_subset_of_outstanding_and_old_charge_years_stay_accessible
 G008,ops/tests/test_journal.py::CloseAssistance.test_local_close_review_tracks_charge_evidence_and_only_eligible_approvers
 G008,ops/tests/test_journal.py::CloseAssistance.test_pending_bill_has_direct_link_and_future_documents_do_not_block_yesterday
 G008,ops/tests/test_journal.py::FreightJournal.test_gross_tax_and_partial_credit_balance_by_currency_and_statement
@@ -892,7 +893,6 @@ G008,web/tests/journal.spec.ts::Lock a reviewed freight register then reopen it 
 G009,ops/tests/test_clientstatements.py::ClientPeriods.test_client_sheet_ties_frozen_balance_and_links_only_named_bills
 G009,ops/tests/test_clientstatements.py::ClientPeriods.test_opening_advance_must_belong_to_same_company
 G009,ops/tests/test_clientstatements.py::ClientPeriods.test_replacement_after_backdated_allocation_keeps_old_period
-G009,ops/tests/test_jobresults.py::Results.test_held_receipt_is_a_subset_of_outstanding_and_old_charge_years_stay_accessible
 G009,ops/tests/test_journal.py::FreightJournal.test_gross_tax_and_partial_credit_balance_by_currency_and_statement
 G009,ops/tests/test_journal.py::FreightJournal.test_register_access_precision_and_archived_workbook
 G009,ops/tests/test_journal.py::PeriodControls.test_cross_page_review_finds_last_charge_and_rechecks_archived_vouchers
@@ -936,10 +936,12 @@ G011,ops/tests/test_profit.py::Earnings.test_provision_is_a_subset_then_clears_t
 G011,ops/tests/test_profit.py::Earnings.test_tax_credit_history_and_reissue_are_not_counted_twice
 G011,ops/tests/test_settlement.py::Settlement.test_reduce_preserves_original_and_cannot_consume_applied_cash
 G011,ops/tests/test_transit_corridor.py::HubsAndCarriers.test_shared_road_air_transfer_dispatch_receipt_carrier_cost_and_closure
+G011,web/tests/jobresults.spec.ts::Reconcile one shipment in each currency and carry the same job and dates to analytics
 G011,web/tests/profit.spec.ts::verify two currencies against a reviewed rate table from one job to charge detail
 G012,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
 G012,ops/tests/test_airservice.py::AirService.test_different_houses_on_one_master_and_timezone_boundary
 G012,ops/tests/test_combinations.py::Combinations.test_all_freight_profiles_reconcile_to_report_across_borders
+G012,ops/tests/test_jobresults.py::Results.test_lane_and_customer_month_filters_are_distinct_and_exclude_cancelled
 G012,ops/tests/test_metrics.py::TrafficReports.test_local_date_comparison_and_drill_apply_the_same_filters_and_no_money
 G012,ops/tests/test_metrics.py::TrafficReports.test_one_shared_box_distinct_globally_and_within_either_customer
 G012,ops/tests/test_metrics.py::TrafficReports.test_separate_units_weights_countries_missing_and_cancelled_jobs
@@ -947,6 +949,7 @@ G012,ops/tests/test_questions.py::Reporting.test_source_counts_and_filter_correc
 G012,ops/tests/test_seaprogress.py::OceanProgressTests.test_port_waiting_and_elapsed_units_deduplicate_one_box_with_two_jobs
 G012,ops/tests/test_variance.py::QuestionScope.test_previous_only_group_outranks_current_first_page_with_both_record_links
 G012,ops/tests/test_volume.py::OfficeVolume.test_office_workload_balances_everyday_views_with_source_records
+G012,web/tests/jobresults.spec.ts::Reconcile one shipment in each currency and carry the same job and dates to analytics
 G012,web/tests/metrics.spec.ts::filter trade flow and trace a data point to its two contributing freight records
 G013,ops/tests/test_activity.py::AirActivity.test_accepted_rejected_and_pending_request_times
 G013,ops/tests/test_activity.py::AirActivity.test_prior_confirmation_has_no_response_interval_and_replaced_segment_excluded
@@ -957,7 +960,6 @@ G013,ops/tests/test_activity.py::SeaActivity.test_written_reconciliation_does_no
 G013,ops/tests/test_airservice.py::AirService.test_confirmed_plan_retains_original_and_counts_delay_from_flight_in_ai
 G013,ops/tests/test_airservice.py::AirService.test_split_connection_compares_last_batch_to_customer_date_and_replans
 G013,ops/tests/test_carriage.py::HandoverKpis.test_followup_estimates_do_not_reset_original_pickup_or_delivery_promises
-G013,ops/tests/test_jobresults.py::Results.test_lane_and_customer_month_filters_are_distinct_and_exclude_cancelled
 G013,ops/tests/test_metrics.py::TrafficReports.test_service_initial_and_revised_schedule_missing_receipt_and_open_dwell
 G013,ops/tests/test_ocean_corridor.py::OceanCorridor.test_two_lcl_shipments_cross_offices_without_duplicate_equipment_or_imported_clearance
 G013,ops/tests/test_seaassembly.py::SeaAssemblyTests.test_sold_commitment_survives_the_move_from_inbox_to_space_request
@@ -986,6 +988,7 @@ G014,ops/tests/test_variance.py::QuestionScope.test_headline_text_filter_grain_a
 G014,ops/tests/test_variance.py::QuestionScope.test_rate_changes_preserve_percentage_points_and_undetermined_samples
 G014,"web/tests/carriage.spec.ts::Compare provider offers before dispatch, get independent pricing approval and reuse an estimate"
 G014,"web/tests/cashflow.spec.ts::reconcile a daily cash bar with underlying invoices, overdue obligations and export"
+G014,web/tests/jobresults.spec.ts::Reconcile one shipment in each currency and carry the same job and dates to analytics
 G014,web/tests/metrics.spec.ts::filter trade flow and trace a data point to its two contributing freight records
 G014,web/tests/metrics.spec.ts::switch the operational date basis and retain an empty report without inventing on-time records
 G014,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
@@ -1008,6 +1011,7 @@ G015,ops/tests/test_saved.py::Workbooks.test_slice_aging_exports_only_its_closin
 G015,ops/tests/test_variance.py::QuestionScope.test_headline_text_filter_grain_and_amounts_survive_both_directions
 G015,ops/tests/test_volume.py::OfficeVolume.test_office_workload_balances_everyday_views_with_source_records
 G015,"web/tests/carriage.spec.ts::Compare provider offers before dispatch, get independent pricing approval and reuse an estimate"
+G015,web/tests/jobresults.spec.ts::Reconcile one shipment in each currency and carry the same job and dates to analytics
 G015,web/tests/profit.spec.ts::verify two currencies against a reviewed rate table from one job to charge detail
 G016,ops/tests/test_airmatch.py::Assemble.test_group_quote_and_standalone_jobs_rank_routes_and_link_charges_once
 G016,ops/tests/test_airservice.py::AirService.test_split_connection_compares_last_batch_to_customer_date_and_replans
@@ -1287,6 +1291,7 @@ N012,web/tests/00-export.spec.ts::turn a plain language request into an accounta
 N012,web/tests/billplans.spec.ts::An accountant can paste a supplier bill at workbench and review it without an accidental enquiry
 N012,web/tests/closeout.spec.ts::Recheck a delivered shipment after a finance colleague posts a last charge
 N012,"web/tests/goal.spec.ts::Read a house, ask for a report and handle long input without creating a plan"
+N012,web/tests/jobresults.spec.ts::Reconcile one shipment in each currency and carry the same job and dates to analytics
 N012,"web/tests/questions.spec.ts::Ask for a job share, read the full bill and start a separate plan on a phone"
 N012,web/tests/questions.spec.ts::Ask from a filtered report and detect a posting made after the chart was opened
 N012,web/tests/questions.spec.ts::English reader can inspect a scoped result and clear it for the next question

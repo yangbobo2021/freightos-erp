@@ -460,6 +460,19 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                   <span>{t("搜索业务、客户、单号", "Search records")}</span>
                   <kbd>⌘ K</kbd>
                 </button>
+                {pathname !== "/" &&
+                  !pathname.startsWith("/studio") &&
+                  !["charges", "analytics", "performance", "decisions"].includes(section) && (
+                    <button
+                      className="icon assistant-trigger"
+                      title={t("打开助手", "Assistant")}
+                      type="button"
+                      aria-label={t("打开助手", "Assistant")}
+                      onClick={() => ask()}
+                    >
+                      <Sparkles size={19} />
+                    </button>
+                  )}
                 <button className="icon lang" title={t("English", "简体中文")} onClick={toggle}>
                   <Globe2 />
                   <span>{lang === "zh" ? "EN" : "中"}</span>
@@ -739,18 +752,6 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </main>
-            {pathname !== "/" &&
-              !pathname.startsWith("/studio") &&
-              !["charges", "analytics", "performance", "decisions"].includes(section) && (
-                <button
-                  className="floating-ai"
-                  type="button"
-                  aria-label={t("打开助手", "Assistant")}
-                  onClick={() => ask()}
-                >
-                  <Sparkles size={19} />
-                </button>
-              )}
           </div>
           {search && <Finder close={() => setSearch(false)} />}
           {editor && (
