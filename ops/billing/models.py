@@ -110,12 +110,22 @@ class BillContact(Record):
     party = m.CharField(max_length=160)
     reason = m.CharField(max_length=300, blank=True)
     evidence = m.CharField(max_length=300)
-    actor = m.ForeignKey(Membership, on_delete=m.PROTECT, related_name="+")
+    actor = m.ForeignKey(Membership, on_delete=m.PROTECT, related_name="+", null=True)
+    delivery = m.ForeignKey(
+        "ops.BillDelivery", on_delete=m.PROTECT, related_name="contacts", null=True
+    )
+    public_note = m.CharField(max_length=300, blank=True)
     owner = m.ForeignKey(Membership, on_delete=m.PROTECT, related_name="+", null=True)
     due_on = m.DateField(null=True)
 
     class Meta:
         ordering = ["-pk"]
+        constraints = [
+            m.CheckConstraint(
+                condition=m.Q(actor__isnull=False) | m.Q(delivery__isnull=False),
+                name="bill_contact_source",
+            )
+        ]
 
 
 class BillCredit(Numbered):

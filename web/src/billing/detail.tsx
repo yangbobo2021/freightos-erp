@@ -11,6 +11,8 @@ import { finance, money, timestamp, type T } from "../labels"
 import { DetailList, Flag, FormFooter, Heading, Load, Modal, useSubmit } from "../ui"
 import { amount, side, type Bill } from "./data"
 import { Tag } from "./tag"
+import { FinancialDelivery } from "./portal"
+import { OriginalBill, type InvoiceCopy } from "../client/invoicecopy"
 import { Paper } from "./paper"
 
 function labels(t: T) {
@@ -323,6 +325,32 @@ export function BillDetails({ bill: live }: { bill: Bill }) {
                   <Printer size={16} />
                   {b.approved_at ? t("打印账单", "Print bill") : t("打印核对稿", "Print draft")}
                 </button>
+              )}
+              {editor && live.approved_at && live.direction === "AR" && (
+                <FinancialDelivery<InvoiceCopy>
+                  path={"bills/" + live.id + "/portal"}
+                  title={t("门户交付", "Customer portal")}
+                  published={t("已发布账单", "Invoice released")}
+                  paper={(body) => <OriginalBill body={body} />}
+                >
+                  <label>
+                    {t("客户异议跟进天数", "Days to follow up a dispute")}
+                    <input
+                      type="number"
+                      min={1}
+                      max={365}
+                      name="response_days"
+                      defaultValue={3}
+                      required
+                    />
+                  </label>
+                  <small>
+                    {t(
+                      "从提出异议当日算起，按自然日提醒发布人。客户还会看到后续更正和核销金额。",
+                      "Count calendar days after submission. You will receive a reminder. Customers can see future credits and allocations.",
+                    )}
+                  </small>
+                </FinancialDelivery>
               )}
               {editor && (draft || (review && self)) && actionButton("cancel")}
               {editor && draft && !live.source && (

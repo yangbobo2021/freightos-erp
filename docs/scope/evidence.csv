@@ -797,10 +797,14 @@ G007,ops/tests/test_billing.py::FreightBills.test_same_party_direction_currency_
 G007,ops/tests/test_billing.py::FreightBills.test_supplier_review_back_to_preparer_and_edition_history
 G007,ops/tests/test_care.py::Requests.test_dispute_rework_and_one_set_of_estimates_in_grouped_settlement
 G007,ops/tests/test_carriercost.py::CarrierCosts.test_matched_estimate_bill_variance_and_supplier_reversal_keep_both_amounts
+G007,ops/tests/test_clientbills.py::CustomerBills.test_named_recipient_two_jobs_remains_private_and_can_be_hidden
 G007,ops/tests/test_concurrency.py::ConcurrentOperations.test_two_drafts_compete_for_an_estimate
 G007,web/tests/billing.spec.ts::group shipments and review a bilingual bill before posting
 G007,"web/tests/carriage.spec.ts::Compare provider offers before dispatch, get independent pricing approval and reuse an estimate"
 G008,ops/tests/test_agenda.py::FinancialAgenda.test_review_eligibility_live_receipts_and_multi_line_bill
+G008,ops/tests/test_clientbills.py::CustomerBills.test_dispute_from_customer_blocks_payments_has_due_owner_and_public_answer
+G008,ops/tests/test_clientbills.py::CustomerBills.test_live_cash_credits_reversals_and_concurrent_edits_keep_original
+G008,ops/tests/test_clientbills.py::CustomerBills.test_named_recipient_two_jobs_remains_private_and_can_be_hidden
 G008,ops/tests/test_creditnotes.py::Credits.test_failure_on_second_original_rolls_back_first_and_rejection_allows_recheck
 G008,ops/tests/test_creditnotes.py::Credits.test_negative_note_against_partial_payment_has_tax_and_independent_review
 G008,ops/tests/test_creditnotes.py::Credits.test_two_originals_commit_once_and_cannot_split_or_reuse_reference
@@ -809,6 +813,7 @@ G008,ops/tests/test_settlement.py::Settlement.test_reduce_preserves_original_and
 G008,ops/tests/test_settlement.py::Settlement.test_reverse_and_rebill_preserves_immutable_original_charge
 G008,web/tests/agenda.spec.ts::route a review to a second finance user and remove it when posted
 G008,"web/tests/billing.spec.ts::resolve a dispute, credit one line and reverse a payment across bills"
+G008,"web/tests/clientbills.spec.ts::recipient confirms a bill, disputes an item and reads only the public resolution"
 G008,web/tests/creditnotes.spec.ts::match one supplier note to two AP bills and approve the full set independently
 G009,ops/tests/test_profit.py::Earnings.test_closing_aging_matches_period_statement_after_late_reversal_and_void
 G009,ops/tests/test_profit.py::Earnings.test_snapshot_grain_closing_drill_and_missing_dates
@@ -820,6 +825,7 @@ G009,ops/tests/test_statements.py::PeriodTests.test_same_deposit_only_contribute
 G009,ops/tests/test_statements.py::PeriodTests.test_workbook_exact_totals_references_and_no_formula_cells
 G009,web/tests/statements.spec.ts::recalculate after a backdated payment while preserving the printed statement
 G010,ops/tests/test_cashflow.py::Outlook.test_partial_payout_reserves_only_its_cash_and_execution_removes_it_once
+G010,ops/tests/test_clientbills.py::CustomerBills.test_live_cash_credits_reversals_and_concurrent_edits_keep_original
 G010,ops/tests/test_funds.py::Payments.test_customer_deposit_offsets_across_lines_and_reversal_restores_funds
 G010,ops/tests/test_settlement.py::Settlement.test_one_bank_payment_two_bills_reverse_checks_all_jobs_then_restores
 G010,ops/tests/test_settlement.py::Settlement.test_preview_orders_by_due_date_and_checks_exact_amount_before_posting

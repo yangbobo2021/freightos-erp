@@ -54,6 +54,11 @@ def update(req, b):
     else:
         data.pop("owner", None)
         data.pop("due_on", None)
+    if kind == "resolved" and last and last.delivery_id:
+        data["delivery_id"] = last.delivery_id
+        data["public_note"] = serializers.CharField(max_length=300).run_validation(
+            req.data.get("reply")
+        )
     item = BillContact.objects.create(workspace=req.workspace, bill=b, actor=req.member, **data)
     revise(b, state={"disputed": "held", "resolved": "issued"}.get(kind, b.state))
     record_event(
@@ -61,6 +66,8 @@ def update(req, b):
         b,
         kind,
         contact=item.pk,
+        delivery=item.delivery_id,
+        reply=item.public_note,
         evidence=item.evidence,
         reason=item.reason,
         owner=item.owner_id,
@@ -74,7 +81,9 @@ def list_contacts(b):
             id=x.pk,
             event=x.event,
             party=x.party,
-            actor=x.actor.user.username,
+            actor=x.actor.user.username if x.actor_id else x.delivery.portal.username,
+            delivery=x.delivery.number if x.delivery_id else "",
+            reply=x.public_note if x.actor_id else "",
             occurred_on=x.occurred_on,
             channel=x.channel,
             evidence=x.evidence,
@@ -82,5 +91,5 @@ def list_contacts(b):
             owner=x.owner.user.username if x.owner_id else "",
             due_on=x.due_on,
         )
-        for x in b.contacts.select_related("actor__user", "owner__user")
+        for x in b.contacts.select_related("actor__user", "owner__user", "delivery__portal")
     ]

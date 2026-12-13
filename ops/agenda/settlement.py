@@ -179,12 +179,47 @@ def finance(ctx):
                 customer=a.charge.party,
                 refs=[a.charge.number, amount(a.charge.currency, a.amount)],
             )
+    yield from disputes(ctx)
     yield from payables(ctx)
     yield from collections(ctx)
 
 
 def amount(code, value):
     return f"{code} {formatted(value, code)}"
+
+
+def disputes(ctx):
+    from django.db.models import OuterRef, Subquery
+
+    from ..billing.models import BillContact
+
+    last = BillContact.objects.filter(bill=OuterRef("bill_id"), event="disputed").order_by("-pk")
+    for x in (
+        BillContact.objects.filter(
+            pk=Subquery(last.values("pk")[:1]),
+            workspace=ctx.ws,
+            bill__state="held",
+            bill__direction="AR",
+        )
+        .select_related("bill", "owner")
+        .iterator()
+    ):
+        b = x.bill
+        yield ctx.signal(
+            b,
+            "bill_dispute",
+            "money",
+            "处理应收异议|Resolve invoice dispute",
+            f"/bills/{b.pk}",
+            "客户异议待核实，整单暂停核销。|A customer dispute blocks settlement.",
+            "查验原始凭据，核对是否需更正并答复客户。|Check the source, review credit needs and respond.",
+            customer=b.party,
+            priority=0 if x.due_on and x.due_on <= ctx.today else 1,
+            due=x.due_on,
+            owner=x.owner_id if x.owner and x.owner.active and x.owner.role in FINANCE else None,
+            refs=[b.reference, b.currency],
+            held=True,
+        )
 
 
 def payables(ctx):

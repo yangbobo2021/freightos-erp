@@ -82,6 +82,8 @@ export type Contact = {
   channel: string
   party: string
   actor: string
+  delivery: string
+  reply: string
   reason: string
   evidence: string
   owner: string

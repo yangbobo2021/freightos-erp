@@ -37,6 +37,7 @@ export function Handover({
     { members, user, api, notice, refresh } = useApp()
   const disputed = event === "disputed",
     label = events(t)[event]
+  const client = event === "resolved" && !!b.contacts.find((x) => x.event === "disputed")?.delivery
   const save = useSubmit(async (d, key) => {
     await api("bills/" + b.id + "/contact", {
       data: { event, ...Object.fromEntries(d) },
@@ -127,6 +128,18 @@ export function Handover({
                 : t("处理结果", "Resolution")}
             <textarea name="reason" required={event !== "delivered"} rows={3} maxLength={300} />
           </label>
+          {client && (
+            <label>
+              {t("答复客户（门户可见）", "Response visible to the customer")}
+              <textarea name="reply" rows={3} maxLength={300} required />
+              <small>
+                {t(
+                  "上方凭据与处理结果仅内部可见。",
+                  "Evidence and the internal resolution remain private.",
+                )}
+              </small>
+            </label>
+          )}
         </div>
         <FormFooter error={save.error} busy={save.busy} close={close} submit={t("确认记录", "Record")} />
       </form>
@@ -153,6 +166,11 @@ export function Contacts({ bill: b }: { bill: Bill }) {
           <div>
             <strong>{x.party}</strong> · {channels(t)[x.channel]}
             <p>{x.reason}</p>
+            {x.reply && (
+              <p>
+                {t("答复客户", "Customer response")} · {x.reply}
+              </p>
+            )}
             <small>{x.evidence}</small>
           </div>
           {x.owner && (

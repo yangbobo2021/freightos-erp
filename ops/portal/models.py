@@ -263,3 +263,31 @@ class LoadEdition(Record):
         constraints = [
             m.UniqueConstraint(fields=["load", "revision"], name="unique_client_load_rev")
         ]
+
+
+class FinancialDelivery(Numbered):
+    portal = m.ForeignKey(ClientAccess, on_delete=P, related_name="+")
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    original = m.JSONField()
+    digest = m.CharField(max_length=64)
+    received_at = m.DateTimeField(null=True)
+    hidden_at = m.DateTimeField(null=True)
+    hidden_by = m.ForeignKey(Membership, on_delete=P, related_name="+", null=True)
+    reason = m.CharField(max_length=300, blank=True)
+
+    class Meta(Numbered.Meta):
+        abstract = True
+
+
+class BillDelivery(FinancialDelivery):
+    bill = m.ForeignKey("ops.FreightBill", on_delete=P, related_name="deliveries")
+    response_days = m.PositiveSmallIntegerField()
+
+    class Meta(FinancialDelivery.Meta):
+        constraints = [
+            *FinancialDelivery.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["portal", "bill"], condition=m.Q(hidden_at=None), name="one_bill_delivery"
+            ),
+        ]
+        indexes = [m.Index(fields=["workspace", "portal", "-created_at"])]

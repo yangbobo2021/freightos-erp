@@ -103,6 +103,12 @@ class Bills(ReadRecords):
             q = q.filter(Q(preparer=self.request.member) | Q(reviewer=self.request.member))
         return q.distinct()
 
+    @action(detail=True, methods=["get", "post"])
+    def portal(self, request, pk=None):
+        from ..portal.invoices import manage
+
+        return manage(request, self.get_object())
+
     @action(detail=True, methods=["post"])
     def contact(self, request, pk=None):
         b = self.get_object()
