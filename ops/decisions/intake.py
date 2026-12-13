@@ -16,6 +16,7 @@ from ..documents import conflicts
 from ..extraction import MAIL_KEYS, extract, normalize_fields, observations
 from ..models import Audit, Customer, Enquiry, Shipment
 from ..questions.accounts import BILL, EXTERNAL
+from ..reading.grid import mail_notes, notices
 from ..reading.provider import REVISION, decisions
 from ..recall import recommend
 from .scoring import POLICIES, identify
@@ -250,6 +251,7 @@ def extract_intake(request, inputs, subject, actor):
             .get()
         )
         update["body"] = update["body"][:800]
+    table_notes = mail_notes(subject) if subject else notices(text, "paste")
     target = identify(
         inputs["text"] or text,
         inputs.get("strategy"),
@@ -264,6 +266,7 @@ def extract_intake(request, inputs, subject, actor):
         "facts": corrected,
         "sources": origins,
         "source_values": source_summary(choices),
+        **({"table_notes": table_notes} if table_notes else {}),
         **({"sheet_sources": sheet_sources} if sheet_sources else {}),
         "changes": changes,
         "reading": provider,

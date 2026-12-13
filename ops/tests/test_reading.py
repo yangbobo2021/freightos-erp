@@ -344,3 +344,94 @@ class PricingEvidence(IntakeCase):
         self.assertFalse(plan["offers"])
         self.assertEqual(plan["model_checks"]["weight"]["decision"], "verified")
         self.assertEqual(model.call_count, 2)
+
+
+class TextTables(IntakeCase):
+    grid = "Goods\tPackages\tGross weight (lb)\tCBM\nOne\t2\t100\t0.45\nTwo\t1\t50\t0.30\n"
+    total = "Total\t3\t150\t0.75"
+    prompt = "空运出口 PVG→FRA 普货 1 x LOOSE\n品名：展示样品\n"
+
+    def test_checked_textual_total_uses_the_same_rounding_as_a_sheet(self):
+        original = self.grid + self.total
+        mail = self.send(
+            dict(
+                subject="Air export",
+                body=self.prompt + original,
+                file=upload("reference.csv", original.replace("\t", ",")),
+            )
+        )
+        row = self.call("get", f"inbox/{mail['id']}")
+        self.assertFalse(row["conflicts"])
+        self.assertEqual(
+            row["table_notes"],
+            [
+                dict(
+                    source="body",
+                    first=3,
+                    last=6,
+                    status="checked",
+                    fields=["packages", "weight", "volume"],
+                )
+            ],
+        )
+        for key, value in (("weight", "68.039"), ("packages", "3"), ("volume", "0.750")):
+            proof = row["candidates"][key]
+            self.assertEqual(proof[0]["value"], value)
+            self.assertEqual(proof[0]["fragment"], self.total)
+            self.assertEqual(proof[0]["line"], 6)
+            self.assertEqual(proof[1]["value"], value)
+            self.assertTrue(proof[1]["loadsheet"])
+        plan = self.create("briefs", dict(source=mail["id"]))["brief"]
+        self.assertEqual(plan["block"], "loadsheet")
+        self.assertEqual(plan["table_notes"], row["table_notes"])
+
+    def test_incomplete_and_conflicting_tables_do_not_supply_shipment_totals(self):
+        lines = (
+            "A13-2543     30 CTNS     734.76 kg    71.04 CBM    HKHKG    NLRTM\n"
+            "A13-2544     30 CTNS     734.76 kg    71.04 CBM    HKHKG    NLRTM"
+        )
+        for text, issue in [
+            (self.grid, "missing"),
+            (self.grid + "Total\t4\t150\t0.75", "check"),
+            (self.grid + "Total\t3\t=F2+F3\t0.75", "check"),
+            (self.grid + self.total + "\n\n" + self.grid + self.total, "multiple"),
+            (lines, "unlabelled"),
+            (
+                "Description of goods    Gross weight    Net weight    CBM    Number of packages\nLamps    297    275.5    1.34    10",
+                "missing",
+            ),
+            ("品名  件数  毛重公斤\n" + "衣服  2  50\n" * 252 + "合计  504  12600", "limit"),
+        ]:
+            with self.subTest(issue=issue):
+                plan = self.create("briefs", dict(text=self.prompt + text, as_enquiry=True))[
+                    "brief"
+                ]
+                self.assertEqual(plan["table_notes"][0]["status"], issue)
+                self.assertEqual(plan["facts"]["goods"], "展示样品")
+                self.assertEqual(plan["facts"]["destination"], "DEFRA")
+                self.assertFalse(set(("weight", "volume", "packages")) & plan["facts"].keys())
+
+    def test_replaced_text_attachment_no_longer_displays_obsolete_totals(self):
+        mail = self.send(
+            dict(subject="Air export", body=self.prompt, file=upload("items.txt", self.grid))
+        )
+        path = f"inbox/{mail['id']}"
+        original = self.call("get", path)
+        self.assertEqual(original["table_notes"][0]["status"], "missing")
+        revised = self.send(
+            dict(
+                body="Corrected totals",
+                evidence="Client replacement",
+                replaces=[mail["attachments"][0]["id"]],
+                file=upload("final.txt", self.grid + self.total),
+            ),
+            path + "/reply",
+            200,
+            1,
+        )
+        self.assertEqual(len(revised["table_notes"]), 1)
+        note = revised["table_notes"][0]
+        self.assertEqual(
+            (note["source"], note["edition"], note["status"]), ("final.txt", 1, "checked")
+        )
+        self.assertEqual(revised["fields"]["weight"], "68.039")

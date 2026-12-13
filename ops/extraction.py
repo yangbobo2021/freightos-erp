@@ -8,7 +8,7 @@ from rest_framework.exceptions import ValidationError
 from .airports import airport_code
 from .checks import FIELDS, NUMERIC
 from .movement import EQUIPMENT, Category, Direction, Mode
-from .reading import Evidence, labels, measures, profile, routes
+from .reading import Evidence, grid, labels, measures, profile, routes
 
 MAIL_KEYS = (
     "mode",
@@ -98,7 +98,17 @@ def read_parts(parts, keys=MAIL_KEYS, *, mode_hint=""):
     for text in parts:
         evidence = Evidence(normalize_fields, allowed)
         lines = []
-        for number, raw in enumerate(text.splitlines(), 1):
+        raw_lines = text.splitlines()
+        blocks = grid.scan(raw_lines)
+        skip = {n: block for block in blocks for n in range(block.first, block.last + 1)}
+        for number, raw in enumerate(raw_lines, 1):
+            if block := skip.get(number):
+                if block.last == number:
+                    for key, value in block.totals.items():
+                        evidence.line(number, raw).emit(
+                            key, value, 0, len(raw), table_first=block.first
+                        )
+                continue
             if not raw.strip():
                 continue
             line = labels.read(evidence.line(number, raw))

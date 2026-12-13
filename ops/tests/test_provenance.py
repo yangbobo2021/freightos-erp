@@ -290,3 +290,16 @@ class ProviderChecks(IntakeCase):
         self.assertEqual(child["brief"]["actions"][0]["key"], "collect")
         self.assertNotIn("彩色样本", child["brief"]["questions"]["zh"])
         self.assertEqual(self.provider.call_count, 1)
+
+    def test_detail_is_not_a_shipment_total_even_when_located(self):
+        source = "品名  件数  毛重公斤\n茶盘  2  10\n托盘  1  20\n合计  3  30"
+        self.reply(
+            dict(items=[item("weight", "10", "茶盘  2  10"), item("packages", "3", "合计  3  30")])
+        )
+        read = self.call("post", "studio/read", dict(text=source, use_model=True))
+        self.assertEqual(read["checks"]["weight"]["status"], "detail")
+        self.assertEqual(read["fields"], {"packages": "3"})
+        plan = self.create("briefs", dict(text=source, reading=read["reading"]))["brief"]
+        self.assertEqual(plan["model_checks"]["weight"]["decision"], "ignored")
+        self.assertEqual(plan["facts"]["weight"], "30.000")
+        self.assertNotIn("goods", plan["facts"])

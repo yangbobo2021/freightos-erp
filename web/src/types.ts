@@ -616,10 +616,19 @@ export interface Recall {
     { value: string; examples: { number: string; id: number; version: number; similarity: number }[] }
   >
 }
+export type TableNote = {
+  source: string
+  edition?: number
+  first: number
+  last: number
+  status: "checked" | "layout" | "check" | "missing" | "limit" | "multiple" | "unlabelled"
+  fields: string[]
+}
 export type ProviderCheck = {
   value: string
   certainty: "explicit" | "uncertain"
-  status: "agrees" | "different" | "located" | "uncertain" | "image" | "unsupported" | "conflict"
+  status:
+    "agrees" | "different" | "located" | "uncertain" | "image" | "unsupported" | "conflict" | "detail"
   fragment?: string
   line?: number
   original?: string | null
@@ -697,11 +706,13 @@ export interface Mail extends Row {
   source_hash: string
   reviewed_by: number | null
   reviewed_at: string | null
+  table_notes?: TableNote[]
   candidates: Record<string, SourceValue[]>
   conflicts: string[]
   customer_matches: { id: number; name: string; number: string }[]
 }
 export interface Doc extends Attachment {
+  table_notes?: TableNote[]
   shipment: number
   shipment_number: string
   fields: Record<string, string>

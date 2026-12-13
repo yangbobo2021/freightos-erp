@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { SourceLine, sourceLabel, ModelEvidence } from "./reading"
+import { SourceLine, sourceLabel, ModelEvidence, TableNotes } from "./reading"
 import { SheetPanel } from "./loadsheet/panel"
 import { needsNote } from "./loadsheet/data"
 import { Journey } from "./sales/journey"
@@ -410,6 +410,7 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
           <div className="stack">
             {isMail && <Journey row={row} />}
             {isMail && <Thread row={row} />}
+            <TableNotes rows={row.table_notes} />
             <Card
               title={
                 <>

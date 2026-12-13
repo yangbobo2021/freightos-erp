@@ -125,3 +125,24 @@
 .model-check .actions {
   flex-wrap: wrap;
 }
+.reading-table {
+  color: var(--ink);
+  padding: 12px 14px;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.reading-table summary {
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--dark);
+}
+.reading-table > div {
+  margin-top: 9px;
+}
+.reading-table small {
+  color: var(--muted);
+  font-size: 12px;
+}

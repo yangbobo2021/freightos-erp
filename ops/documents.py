@@ -23,6 +23,7 @@ from .loadsheet.calculation import suggestions
 from .loadsheet.reader import analyze
 from .loadsheet.review import confirmation, rescan
 from .models import Attachment, Audit, Customer, Document, Enquiry, EnquiryReply, Shipment, Task
+from .reading.grid import mail_notes, notices
 from .recall import recommend, validate_recall
 from .records import ReadRecords, RecordSerializer, ensure_open, text_input
 from .sales.service import protect_mail
@@ -46,7 +47,7 @@ def proposal_evidence(request, record, fields):
     model_decisions = {}
     for key, result in event.changes.get("checks", {}).items():
         final = normalize(key, fields.get(key, ""))
-        if result["status"] == "unsupported":
+        if result["status"] in ("unsupported", "detail"):
             state = "ignored"
         elif final == normalize(key, record.fields.get(key, "")):
             state = "kept"
@@ -111,6 +112,11 @@ class ReplyDetail(RecordSerializer):
 
 
 class MailDetail(MailSerializer):
+    table_notes = serializers.SerializerMethodField()
+
+    def get_table_notes(self, obj):
+        return mail_notes(obj)
+
     client = serializers.SerializerMethodField()
 
     def get_client(self, obj):
@@ -371,6 +377,13 @@ class DocumentSerializer(RecordSerializer):
 
 
 class Original(DocumentSerializer):
+    table_notes = serializers.SerializerMethodField()
+
+    def get_table_notes(self, obj):
+        return (
+            notices(obj.text, obj.filename) if obj.mime in ("application/pdf", "text/plain") else []
+        )
+
     text = serializers.CharField(read_only=True)
 
     class Meta(DocumentSerializer.Meta):

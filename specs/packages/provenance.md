@@ -47,6 +47,10 @@
 
 当用户改用本地解析或继续处理历史方案时，系统不应重新向模型提交原文。
 
+### provenance-14
+
+当模型从装箱明细中选取单行数值作为整票件数、毛重或体积时，系统应排除未通过合计核对的取值。
+
 ## 验证
 
 ### provenance-4
@@ -60,3 +64,7 @@
 ### provenance-13
 
 系统测试应验证证据类型 [[provenance-10](#provenance-10)]、逐项决定 [[provenance-11](#provenance-11)] 和无重复提交 [[provenance-12](#provenance-12)]。
+
+### provenance-15
+
+集成测试应阻止以单行数值代替整票合计 [[provenance-14](#provenance-14)]。

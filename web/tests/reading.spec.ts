@@ -97,3 +97,34 @@ test("Review two lines in the same incoming original including unlabelled units"
   await p.setViewportSize({ width: 320, height: 720 })
   await fit(p)
 })
+
+test("Compare pasted lines with the stated total on a phone before using it", async ({
+  page: p,
+  add,
+}) => {
+  await p.setViewportSize({ width: 320, height: 720 })
+  const lines = [
+    "品名：展示样品",
+    "Goods\tPackages\tGross weight (lb)\tCBM",
+    "One\t2\t100\t0.45",
+    "Two\t1\t50\t0.30",
+  ]
+  for (const [stated, valid] of [
+    [150, true],
+    [180, false],
+  ] as const) {
+    const body = [...lines, "Total\t3\t" + stated + "\t0.75"].join("\n")
+    const item = await add("inbox", { subject: "空运出口 PVG→FRA " + unique(), body })
+    await p.goto("/inbox/" + item.id)
+    const table = p.locator(".reading-table")
+    await expect(table.locator("summary")).toContainText("核对文本中的表格")
+    if (valid) await table.locator("summary").click()
+    await expect(table.locator("b")).toHaveText(/第 2–5 行/)
+    await expect(table.locator("p")).toBeVisible()
+    await expect(table.locator("p")).toHaveText(valid ? "明细与合计一致" : "明细与合计无法核对")
+    await expect(field(p, "packages")).toHaveValue(valid ? "3" : "")
+    await expect(field(p, "weight")).toHaveValue(valid ? "68.039" : "")
+    await expect(field(p, "volume")).toHaveValue(valid ? "0.750" : "")
+    await fit(p)
+  }
+})

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import type { SourceValue, ProviderCheck } from "./types"
+import type { SourceValue, ProviderCheck, TableNote } from "./types"
 import { useLang } from "./api"
 import type { T } from "./labels"
 import { fields } from "./labels"
@@ -130,6 +130,7 @@ const support: Record<ProviderCheck["status"], [string, string]> = {
   uncertain: ["需要核实", "Uncertain"],
   conflict: ["原文有多种取值", "Conflicting source values"],
   unsupported: ["找不到原文依据，已排除", "No matching source, excluded"],
+  detail: ["该行不能作为整票合计", "Not a verified shipment total"],
   image: ["请对照图片核实", "Compare with image"],
 }
 const outcome: Record<NonNullable<ProviderCheck["decision"]>, [string, string]> = {
@@ -193,7 +194,7 @@ export function ModelEvidence({
                 <b>{fieldLabel(t, values.mode, k) || (fields[k] ? t(...fields[k]) : k)}</b>
                 <strong>{t(...support[v.status])}</strong>
               </div>
-              {v.status !== "unsupported" && (
+              {v.status !== "unsupported" && v.status !== "detail" && (
                 <p>
                   {t("建议值 ", "Suggested ")}
                   <b>{display(v.value)}</b>
@@ -211,7 +212,7 @@ export function ModelEvidence({
                   item={{ value: v.value, source: "model", line: v.line, fragment: v.fragment }}
                 />
               )}
-              {review && v.status !== "unsupported" && (
+              {review && v.status !== "unsupported" && v.status !== "detail" && (
                 <div className="actions">
                   <button
                     className="btn tiny"
@@ -244,5 +245,45 @@ export function ModelEvidence({
           )
         })}
     </section>
+  )
+}
+
+const gridMessages: Record<TableNote["status"], [string, string]> = {
+  checked: ["明细与合计一致", "Line totals verified"],
+  missing: ["没有明确的整票合计", "Shipment total not supplied"],
+  layout: ["表列无法核对", "Column layout unclear"],
+  check: ["明细与合计无法核对", "Totals could not be verified"],
+  limit: ["超过表格核对范围", "Table exceeds review limit"],
+  multiple: ["发现多组明细", "Multiple groups of lines"],
+  unlabelled: ["多行数据缺少表头", "Repeated lines without headings"],
+}
+export function TableNotes({ rows }: { rows?: TableNote[] }) {
+  const { t } = useLang()
+  if (!rows?.length) return null
+  return (
+    <details className="reading-table" open={rows.some((v) => v.status !== "checked")}>
+      <summary>
+        {t("核对文本中的表格", "Review tables in the text")} · {rows.length}
+      </summary>
+      {rows.map((row, i) => (
+        <div key={i}>
+          <b>
+            {sourceLabel(t, { source: row.source, value: "", edition: row.edition })} ·{" "}
+            {t("第 ", "Lines ")}
+            {row.first}–{row.last}
+            {t(" 行", "")}
+          </b>
+          <p>{t(...gridMessages[row.status])}</p>
+          <small>
+            {row.status === "checked"
+              ? row.fields.map((key) => t(...fields[key])).join(" · ")
+              : t(
+                  "未从这组明细填入整票数字。请核对原件，或补交带单位的装箱表。",
+                  "No shipment totals taken from these lines. Check the original or request a packing sheet with units.",
+                )}
+          </small>
+        </div>
+      ))}
+    </details>
   )
 }

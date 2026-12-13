@@ -5,9 +5,10 @@ import re
 
 from rest_framework.exceptions import ValidationError
 
-from ..checks import normalize
+from ..checks import NUMERIC, normalize
 from ..extraction import normalize_fields, observations
 from ..movement import UNITS, Category, Direction, Mode
+from .grid import scan
 
 REVISION = 1
 RANGES = ("explicit", "uncertain")
@@ -101,6 +102,7 @@ def validate(result, keys, text):
 def inspect(result, keys, text, *, image=False):
     entries, values, local = validate(result, keys, text)
     lines = text.splitlines()
+    blocks = scan(lines)
     checks = {}
     available = {}
     for key, value in values.items():
@@ -117,6 +119,18 @@ def inspect(result, keys, text, *, image=False):
         else:
             proof.update(fragment=quote, line=positions[0])
             candidates = local.get(key, [])
+            if key in NUMERIC and any(
+                block.first <= n <= block.last
+                and (
+                    n != block.last
+                    or key not in block.totals
+                    or normalize(key, block.totals[key]) != normalize(key, value)
+                )
+                for block in blocks
+                for n in positions
+            ):
+                proof["status"] = "detail"
+                continue
             if len(candidates) > 1:
                 proof["status"] = "conflict"
             elif candidates and normalize(key, candidates[0]["value"]) != normalize(key, value):
@@ -149,7 +163,7 @@ def decisions(checks, facts, corrected, edits, unresolved, source):
         current = normalize(key, facts.get(key, ""))
         chosen = normalize(key, corrected.get(key, ""))
         proposal = normalize(key, entry["value"])
-        if entry["status"] == "unsupported":
+        if entry["status"] in ("unsupported", "detail"):
             state = "ignored"
         elif key in unresolved:
             state = "conflict"

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import type { Row, Lang, RatedWeight, QuotaBasis, SourceValue, ProviderCheck } from "./types"
+import type { Row, Lang, RatedWeight, QuotaBasis, SourceValue, ProviderCheck, TableNote } from "./types"
 import type { Vocabulary } from "./movement"
 export type Strategy = "balanced" | "speed" | "cost" | "reliability"
 export type Performance = {
@@ -111,6 +111,7 @@ export type Proposal = {
   sources?: Record<string, string>
   source_values?: Record<string, SourceValue[]>
   model_checks?: Record<string, ProviderCheck>
+  table_notes?: TableNote[]
   sheet_sources?: Record<string, { source: string; digest: string }[]>
   offers?: Offer[]
   unrated?: number

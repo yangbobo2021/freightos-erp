@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { ReadingChoices, ReadingDetails, ModelEvidence } from "./reading"
+import { ReadingChoices, ReadingDetails, ModelEvidence, TableNotes } from "./reading"
 import { WeightApplied } from "./prices"
 import { useState } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
@@ -112,6 +112,7 @@ function ProposalEvidence({ row }: { row: Brief }) {
             <small>{data.customer.method && nameOf(t, origins, data.customer.method)}</small>
           </div>
         )}
+        <TableNotes rows={data.table_notes} />
         <dl className="evidence-fields">
           {Object.entries(facts).map(([key, value]) =>
             value != null && value !== "" ? (
