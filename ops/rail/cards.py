@@ -20,7 +20,7 @@ from ..controls.registers import CODES
 from . import common as c
 from . import equipment as a
 from . import timetable as t
-from .models import RailStation, RailWagon, WagonRenewal
+from .models import RailOrder, RailStation, RailWagon, WagonRenewal
 
 REVIEWED = ("author__user", "reviewer__user")
 TERM = [
@@ -175,6 +175,18 @@ class Stations(c.RailBoard):
     )
     def withdraw(self, r, d):
         ensure(not r.calls.exclude(train__state__in=t.DORMANT).exists(), "货站已有待审或在用班列。")
+        ensure(
+            not r.departing_orders.exclude(state__in=("void", "done")).exists()
+            and not r.arriving_orders.exclude(state__in=("void", "done")).exists(),
+            "货站仍有铁路委托。",
+        )
+        via = (
+            RailOrder.objects.filter(workspace=self.ws)
+            .exclude(state__in=("void", "done"))
+            .values_list("corridor", flat=True)
+            .iterator()
+        )
+        ensure(not any(r.pk in members for members in via), "货站已指定为铁路委托经由站。")
         ensure(not r.wagons.exists(), "站内尚有车皮，请先办理交接。")
         revise(r, state="withdrawn", reason=d["evidence"])
 

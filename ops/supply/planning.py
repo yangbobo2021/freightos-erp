@@ -265,6 +265,9 @@ def reserve(board, r, d):
     info = ticket(entries, d)
     job = d["shipment"]
     if job:
+        from ..rail.guards import uncommitted
+
+        uncommitted(job)
         ensure(not job.releases.exclude(state="void").exists(), "单票已有仓库出货指令。")
         for key in ("mode", "direction", "equipment"):
             ensure(getattr(job, key) == d[key], "现有单票与所选运输方式、方向或装载单元不一致。")

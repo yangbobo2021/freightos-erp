@@ -68,8 +68,10 @@ def verify_legs(job):
 
 def editable(job, cargo):
     from .air.guards import linked
+    from .rail.guards import uncommitted
 
     ensure_open(job)
+    uncommitted(job)
     if job.hub_plans.exclude(state="void").exists():
         raise ValidationError("枢纽已预留该票运力，请在联运计划中管理分段。")
     if cargo and job.cartage.exclude(state="void").exists():
@@ -220,6 +222,8 @@ class Legs(ChildRecords):
     def event(self, request, pk=None):
         leg = self.get_object()
         job = leg.shipment
+        if leg.rail_orders.exclude(state="void").exists():
+            raise ValidationError("请在铁路作业核实本段实绩。")
         if hasattr(leg, "passage"):
             raise ValidationError("请在枢纽班次完成发运与分拨。")
         if leg.void_reason or job.stage != Stage.DEPARTED:

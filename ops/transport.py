@@ -24,6 +24,7 @@ from .freight import (
 from .hubs import common as hubs
 from .models import Consol, Container, Document, Milestone, Role, Shipment, Stage
 from .movement import CONTAINERS, LANE_FIELDS, Direction, itinerary, next_step, reached
+from .rail import guards as rail
 from .records import EditRecords, RecordSerializer, ensure_open, text_input
 from .road import cartage
 from .sea import guards as sea
@@ -105,6 +106,7 @@ class ContainerSerializer(RecordSerializer):
     def validate(self, attrs):
         job = self.value(attrs, "shipment")
         cartage.protect_box(self.instance)
+        rail.protect_box(self.instance)
         sea.protect_container(self.instance, job.workspace, self.value(attrs, "code"))
         if job.equipment not in CONTAINERS:
             raise ValidationError("仅整柜运输可登记货柜。")
@@ -129,6 +131,7 @@ class Containers(EditRecords):
     def release(self, request, pk=None):
         box = self.get_object()
         cartage.protect_box(box)
+        rail.protect_box(box)
         sea.protect_container(box, request.workspace)
         if box.returned or box.shipment.stage not in (Stage.DRAFT, Stage.BOOKED, Stage.DELIVERED):
             raise ValidationError("仅可在装箱前或签收后释放在用柜。")
@@ -174,6 +177,7 @@ class ShipmentSerializer(RecordSerializer):
         sea.protect(self.instance, attrs)
         guard_job(self.instance, attrs)
         cartage.guard_shipment(self.instance, attrs)
+        rail.protect(self.instance, attrs)
         from .bonded import service as bonded
 
         bonded.guard_job(self.instance, attrs)
@@ -280,6 +284,7 @@ def validate_step(job, target, day=None):
     protect_milestone(job, target, day)
     guard_step(job, target, day)
     cartage.guard_step(job, target, day)
+    rail.guard_step(job, target, day)
     sea.guard_step(job, target, day)
     trade_papers.guard(job, target, day)
     hubs.guard_step(job, target, day)

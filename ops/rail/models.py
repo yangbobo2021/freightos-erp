@@ -2,7 +2,7 @@
 from django.db import models as m
 
 from ..controls.models import Reviewed
-from ..models import Customer, Membership, Numbered, Record
+from ..models import CargoLine, Container, Customer, Leg, Membership, Numbered, Record, Shipment
 from ..supply.models import units
 
 P = m.PROTECT
@@ -198,3 +198,117 @@ class TrainChange(Record):
 
     class Meta:
         constraints = [m.UniqueConstraint(fields=["train", "reference"], name="train_notice_once")]
+
+
+class RailOrder(Numbered):
+    shipment = m.ForeignKey(Shipment, on_delete=P, related_name="rail_orders")
+    leg = m.ForeignKey(Leg, on_delete=P, related_name="rail_orders", null=True)
+    operator = m.ForeignKey(Customer, on_delete=P, related_name="rail_orders")
+    origin = m.ForeignKey(RailStation, on_delete=P, related_name="departing_orders")
+    destination = m.ForeignKey(RailStation, on_delete=P, related_name="arriving_orders")
+    author = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    reference = m.CharField(max_length=100)
+    service = m.CharField(max_length=12)
+    ready = m.DateTimeField()
+    deadline = m.DateTimeField()
+    transfers = m.PositiveSmallIntegerField(default=0)
+    corridor = m.JSONField(default=list)
+    restricted = m.BooleanField(default=False)
+    excluded = m.JSONField(default=list)
+    reload = m.BooleanField(default=False)
+    pool = m.CharField(max_length=60, blank=True)
+    instructions = m.CharField(max_length=500, blank=True)
+    evidence = m.CharField(max_length=300)
+    state = m.CharField(max_length=16, default="draft")
+    booking = m.CharField(max_length=100, blank=True)
+    revision = m.PositiveIntegerField(default=0)
+    last_at = m.DateTimeField(null=True)
+    confirmed_at = m.DateTimeField(null=True)
+    reason = m.CharField(max_length=300, blank=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["workspace", "operator", "reference"],
+                condition=~m.Q(state="void"),
+                name="unique_rail_booking_request",
+            ),
+            m.UniqueConstraint(
+                fields=["workspace", "operator", "booking"],
+                condition=~m.Q(state="void") & ~m.Q(booking=""),
+                name="unique_rail_confirmation",
+            ),
+            m.CheckConstraint(condition=m.Q(deadline__gt=m.F("ready")), name="rail_order_timing"),
+        ]
+        indexes = [m.Index(fields=["workspace", "state", "deadline"])]
+
+
+class RailLot(Record):
+    order = m.ForeignKey(RailOrder, on_delete=P, related_name="lots")
+    mark = m.CharField(max_length=70)
+    kind = m.CharField(max_length=16)
+    box = m.ForeignKey(Container, on_delete=P, related_name="rail_lots", null=True)
+    seal = m.CharField(max_length=40, blank=True)
+    tare = units()
+    packages = m.PositiveIntegerField()
+    weight = units()
+    volume = units()
+    categories = m.JSONField()
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    evidence = m.CharField(max_length=300)
+    reason = m.CharField(max_length=300, blank=True)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(
+                fields=["order", "mark"], condition=m.Q(reason=""), name="live_rail_lot"
+            ),
+            m.UniqueConstraint(
+                fields=["order", "box"], condition=m.Q(reason=""), name="one_box_per_order_lot"
+            ),
+            m.CheckConstraint(
+                condition=m.Q(weight__gt=0, packages__gt=0), name="rail_lot_nonempty"
+            ),
+        ]
+
+    @property
+    def gross(self):
+        return self.weight + self.tare
+
+
+class RailPart(Record):
+    lot = m.ForeignKey(RailLot, on_delete=P, related_name="parts")
+    cargo = m.ForeignKey(CargoLine, on_delete=P, null=True, related_name="rail_parts")
+    packages = m.PositiveIntegerField()
+    weight = units()
+    volume = units()
+    goods = m.CharField(max_length=200)
+    packing = m.CharField(max_length=80)
+    category = m.CharField(max_length=16)
+
+    class Meta:
+        constraints = [
+            m.CheckConstraint(
+                condition=m.Q(weight__gt=0, packages__gt=0), name="rail_part_nonempty"
+            )
+        ]
+
+
+class RailMessage(Record):
+    order = m.ForeignKey(RailOrder, on_delete=P, related_name="messages")
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    revision = m.PositiveIntegerField()
+    at = m.DateTimeField()
+    action = m.CharField(max_length=20)
+    reference = m.CharField(max_length=100)
+    counterparty = m.CharField(max_length=140)
+    evidence = m.CharField(max_length=300)
+    content = m.JSONField(default=dict)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(
+                fields=["order", "action", "reference"], name="rail_booking_reply_unique"
+            )
+        ]

@@ -149,8 +149,10 @@ def activity(board, u, target, d):
             "请先解决未复核的点收差异。",
         )
         if u.container_id:
+            from ..rail.guards import protect_box as rail_check
             from ..road.cartage import protect_box
 
+            rail_check(u.container)
             protect_box(u.container)
             revise(u.container, returned=True)
             record_event(
@@ -415,6 +417,10 @@ class Units(weighing.Weighing):
         ensure(d["seal"] or u.booking.service == "loose", "请提供封志号。")
         ensure(load(u).weight + d["extras"] <= max_payload(u), "货物及材料合计超过可用载重。")
         if u.container_id:
+            if u.container.seal != d["seal"]:
+                from ..rail.guards import protect_box
+
+                protect_box(u.container)
             revise(u.container, seal=d["seal"])
             record_event(self.req, u.container, "seal", u.code, seal=d["seal"])
         event(self, u, "sealed", d["at"], d["evidence"], seal=d["seal"], extras=fmt(d["extras"]))
@@ -442,6 +448,9 @@ class Units(weighing.Weighing):
             "已推进作业，不能直接启封。",
         )
         if u.container_id:
+            from ..rail.guards import protect_box
+
+            protect_box(u.container)
             revise(u.container, seal="")
         event(self, u, "reopen", d["at"], d["evidence"])
         weighing.clear(self.req, u, d["evidence"])
@@ -513,8 +522,10 @@ class Units(weighing.Weighing):
     )
     def void(self, u, d):
         if u.container_id and u.created_box:
+            from ..rail.guards import protect_box as rail_check
             from ..road.cartage import protect_box
 
+            rail_check(u.container)
             protect_box(u.container)
             revise(u.container, returned=True)
             record_event(self.req, u.container, "release", u.code, reason=d["evidence"])

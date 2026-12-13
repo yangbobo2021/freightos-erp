@@ -174,3 +174,109 @@ class RailCase(BoardCase):
 
     def idea(self, r, *requests, goal="fit"):
         return self.ask(r, *requests, goal=goal)["preview"]["options"][0]["values"] | self.proof
+
+    def job(
+        self, tag="J1", mode="rail", origin="DEBER", destination="DEHAM", direction="domestic", **kw
+    ):
+        lane = dict(mode=mode, origin=origin, destination=destination, direction=direction)
+        master = self.create(
+            "consols",
+            dict(
+                lane,
+                carrier="Railway A",
+                vessel="Freight",
+                voyage=tag,
+                mbl="MB-" + tag,
+                etd=self.date(-5),
+                eta=self.date(8),
+            ),
+        )
+        return self.create(
+            "shipments",
+            dict(
+                dict(
+                    lane,
+                    consol=master["id"],
+                    customer=self.client_org["id"],
+                    equipment="WAGON",
+                    quantity=1,
+                    hbl="HB-" + tag,
+                    shipper="Shipper",
+                    consignee="Buyer",
+                    booking="BOOK-" + tag,
+                    goods="Coils",
+                    weight=24000,
+                    packages=12,
+                    volume=12,
+                ),
+                **kw,
+            ),
+        )
+
+    def leg(self, job, n, mode, start, end, dep, arr):
+        return self.create(
+            "legs",
+            dict(
+                shipment=job["id"],
+                sequence=n,
+                mode=mode,
+                origin=start,
+                destination=end,
+                carrier="Provider",
+                service="L" + str(n),
+                depart_at=self.at(dep),
+                arrive_at=self.at(arr),
+            ),
+        )
+
+    def step_job(self, job, stage, code=200, day=-5):
+        path = f"shipments/{job['id']}"
+        return self.call(
+            "post",
+            path + "/advance",
+            dict(stage=stage, occurred_on=self.date(day), **self.proof),
+            code,
+            self.call("get", path)["version"],
+        )
+
+    def booking(self, job, ref="RO1", code=201, **kw):
+        return self.add(
+            "rail-orders",
+            dict(
+                dict(
+                    shipment=job["id"],
+                    operator=self.carrier["id"],
+                    reference=ref,
+                    service="full",
+                    origin=self.a["id"],
+                    destination=self.b["id"],
+                    ready=self.at(1),
+                    deadline=self.at(22),
+                    **self.proof,
+                ),
+                **kw,
+            ),
+            code,
+        )
+
+    def portion(self, pieces=12, kg=24000, cube=12, source=None):
+        return dict(
+            cargo=source["id"] if source else None,
+            packing="PK",
+            packages=pieces,
+            weight=kg,
+            volume=cube,
+        )
+
+    def lot(self, r, mark="LOT", items=None, code=200, **kw):
+        return self.act(
+            r,
+            "lot",
+            dict(dict(mark=mark, items=items or [self.portion()], **self.proof), **kw),
+            code,
+        )
+
+    def booked(self, r, number="K1", at=-160, ref="REQ"):
+        self.act(r, "submit", self.trace(at - 1, ref))
+        self.act(r, "reply", self.trace(at, number, decision="confirm"))
+        return r

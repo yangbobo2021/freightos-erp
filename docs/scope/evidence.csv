@@ -548,10 +548,18 @@ R005,ops/tests/test_railcards.py::RailCardsTests.test_holds_position_release_ren
 R005,ops/tests/test_railruns.py::RailRunTests.test_changes_preserve_handoffs_reservations_and_remember_previous_timetable
 R005,ops/tests/test_railruns.py::RailRunTests.test_segments_reuse_positions_only_after_detach_and_limit_decimal_weight
 R005,"web/tests/railcards.spec.ts::validate a lease, review a wagon independently and confirm station custody"
+R006,ops/tests/test_railorders.py::RailBookings.test_container_seal_tare_reuse_and_cross_domain_locks
+R006,ops/tests/test_railorders.py::RailBookings.test_group_and_block_train_rules_and_foreign_station_scope
+R006,ops/tests/test_railorders.py::RailBookings.test_multimodal_quantities_independent_across_two_rail_legs
+R006,ops/tests/test_railorders.py::RailBookings.test_operator_revisions_keep_manifest_and_wait_for_release_before_rebooking
+R006,ops/tests/test_railorders.py::RailBookings.test_sources_balance_by_leg_and_recheck_recommendation_after_other_booking
+R006,"web/tests/railorders.spec.ts::ship cargo balances by rail, keep the receipt and read its frozen version"
 R007,ops/tests/test_railruns.py::RailRunTests.test_segments_reuse_positions_only_after_detach_and_limit_decimal_weight
 R007,ops/tests/test_railruns.py::RailRunTests.test_solver_explains_constraints_layouts_and_goal
 R007,ops/tests/test_railruns.py::RailRunTests.test_solver_saves_unique_qualified_wagon_for_restricted_slot_and_rechecks
 R007,"web/tests/railruns.spec.ts::recommend wagons on a train, check segment capacity and trace a timetable change"
+R014,ops/tests/test_railorders.py::RailBookings.test_multimodal_quantities_independent_across_two_rail_legs
+R015,ops/tests/test_railorders.py::RailBookings.test_operator_revisions_keep_manifest_and_wait_for_release_before_rebooking
 R015,ops/tests/test_railruns.py::RailRunTests.test_changes_preserve_handoffs_reservations_and_remember_previous_timetable
 R015,"web/tests/railruns.spec.ts::recommend wagons on a train, check segment capacity and trace a timetable change"
 T001,ops/tests/test_fleet.py::FleetTests.test_owned_and_contract_carriers_validate_distinct_resources

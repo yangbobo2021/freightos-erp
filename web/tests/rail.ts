@@ -126,3 +126,75 @@ export async function schedule(
   })
   return accept(r)
 }
+
+export async function wayJob(add: Add, setup: Awaited<ReturnType<typeof railway>>, extra: object = {}) {
+  const { id } = setup
+  const customer = await add("customers", { name: "Rail Logistics " + id })
+  const lane = { origin: "DEBER", destination: "DEHAM", mode: "rail", direction: "domestic" }
+  const consol = await add("consols", {
+    ...lane,
+    carrier: "Rail " + id,
+    vessel: "Regional",
+    voyage: "R" + id,
+    mbl: "M" + id,
+    etd: day(-5),
+    eta: day(2),
+  })
+  const job = await add("shipments", {
+    ...lane,
+    customer: customer.id,
+    consol: consol.id,
+    hbl: "H" + id,
+    booking: "B" + id,
+    shipper: "Freight Buyer",
+    consignee: "Freight Seller",
+    equipment: "WAGON",
+    quantity: 1,
+    goods: "Tools",
+    weight: "20000",
+    volume: 10,
+    packages: 30,
+    ...extra,
+  })
+  return job
+}
+
+export async function railOrder(
+  add: Add,
+  setup: Awaited<ReturnType<typeof railway>>,
+  job: Awaited<ReturnType<Add>>,
+  extra: object = {},
+) {
+  return add("work/rail-orders/0/new", {
+    shipment: job.id,
+    operator: setup.carrier.id,
+    reference: "RO-" + setup.id,
+    origin: setup.start.id,
+    destination: setup.end.id,
+    ready: afterHours(-120),
+    deadline: afterHours(40),
+    ...verification,
+    ...extra,
+  })
+}
+
+export async function acceptedOrder(
+  add: Add,
+  setup: Awaited<ReturnType<typeof railway>>,
+  job: Awaited<ReturnType<Add>>,
+  extra: object = {},
+) {
+  let order = await railOrder(add, setup, job, extra)
+  const path = order.link.slice(1) + "/"
+  order = await add(
+    path + "lot",
+    {
+      mark: "LOT" + setup.id,
+      items: [{ packing: "Case", packages: 30, weight: "20000", volume: 10 }],
+      ...verification,
+    },
+    order.version,
+  )
+  order = await add(path + "submit", handoff(-146, "APP" + setup.id), order.version)
+  return add(path + "reply", handoff(-144, "CF" + setup.id, { decision: "confirm" }), order.version)
+}
