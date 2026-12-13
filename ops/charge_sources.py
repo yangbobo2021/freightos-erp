@@ -9,6 +9,7 @@ from .money import require_amount
 from .records import ensure_open
 
 JOINS = (
+    "energy_statement",
     "road_posting__bill",
     "storage_bill",
     "dwell_share__assessment",
@@ -19,6 +20,12 @@ JOINS = (
 
 
 def origin(charge):
+    if energy := getattr(charge, "energy_statement", None):
+        return dict(
+            link=f"/work/fleet-energy/{energy.pk}",
+            number=energy.number,
+            held=energy.state != "issued",
+        )
     if posted := getattr(charge, "road_posting", None):
         settlement = posted.bill
         return dict(

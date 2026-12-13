@@ -304,9 +304,11 @@ F097,ops/tests/test_supply.py::SupplyTests.test_actual_shortfall_and_delivery_ga
 F097,ops/tests/test_supply.py::SupplyTests.test_backfilled_loads_reconcile_every_handover_and_new_deadline
 F097,ops/tests/test_supply.py::SupplyTests.test_load_variance_must_release_hub_commitment
 F097,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment
+F099,ops/tests/test_energy.py::FuelBilling.test_conserve_matches_when_greedy_would_leave_one_unbilled
 F099,ops/tests/test_money.py::MoneyTests.test_three_place_billing_partial_payment_aging_and_reversal
 F099,ops/tests/test_roadbills.py::RoadSettlementTests.test_customer_job_tracks_disputes_and_new_receipt_holds_existing_postings
 F099,ops/tests/test_roadbills.py::RoadSettlementTests.test_pooled_carrier_payables_reverse_together_and_vouchers_are_unique_per_side
+F099,web/tests/energy.spec.ts::match fleet fuel purchases to readings and post the approved supplier payable
 F099,web/tests/roadbills.spec.ts::settle a delivered trip with tolls and hold the balance on a disputed receipt
 F100,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 F101,ops/tests/test_agency.py::AgencyTests.test_multi_voyage_statement_exclusivity_and_transfer_reversal
@@ -643,14 +645,21 @@ T023,ops/tests/test_roadproof.py::RoadProofTests.test_authority_image_capture_in
 T023,ops/tests/test_roadproof.py::RoadProofTests.test_reused_image_review_and_immutable_correction_versions
 T023,ops/tests/test_trips.py::TripTests.test_driver_scope_hides_unreleased_runs_costs_customer_and_other_teams
 T023,ops/tests/test_trips.py::TripTests.test_partial_pickup_and_delivery_replay_receipts_duty_and_actual_cost_basis
+T024,ops/tests/test_energy.py::FuelBilling.test_conserve_matches_when_greedy_would_leave_one_unbilled
+T024,ops/tests/test_energy.py::FuelBilling.test_file_checks_currency_precision_xlsx_and_authority
+T024,ops/tests/test_energy.py::FuelBilling.test_recompute_on_replay_change_and_hold_both_references
+T024,ops/tests/test_energy.py::FuelBilling.test_two_equal_answers_need_explicit_meter_and_combined_transactions_match_once
+T024,ops/tests/test_energy.py::FuelBilling.test_unit_cost_history_and_explicit_tolerance_require_review_notes
 T024,ops/tests/test_fleet.py::FleetTests.test_meter_history_fuel_and_planned_maintenance_block_only_relevant_intervals
 T024,ops/tests/test_hauling.py::HaulTests.test_actual_wait_per_visit_and_increment_tiers_match_preview_base
 T024,ops/tests/test_hauling.py::HaulTests.test_shared_laden_meters_are_conserved_for_mixed_weight_shipments
+T024,ops/tests/test_pairing.py::ReconciliationChoices.test_all_small_sparse_square_and_rectangular_choices_have_exact_ambiguity_flags
 T024,ops/tests/test_roadbills.py::RoadSettlementTests.test_recent_comparables_flag_a_material_change_and_retain_historical_basis
 T024,ops/tests/test_routing.py::RoutingTests.test_pooling_cost_payload_stop_order_and_withdrawal
 T024,ops/tests/test_shifts.py::DutyTests.test_equipment_overrun_and_unknown_driving_are_not_silently_cleared
 T024,ops/tests/test_trips.py::TripTests.test_five_completed_runs_feed_next_forecast_without_shrinking_limits
 T024,ops/tests/test_trips.py::TripTests.test_partial_pickup_and_delivery_replay_receipts_duty_and_actual_cost_basis
+T024,web/tests/energy.spec.ts::match fleet fuel purchases to readings and post the approved supplier payable
 T024,"web/tests/shifts.spec.ts::accept the assigned duty on mobile, inspect a vehicle and record driving time"
 T024,web/tests/trips.spec.ts::dispatch to one driver and reconcile station receipts and actual mileage on mobile
 T025,"web/tests/driverkit.spec.ts::reopen encrypted trip offline, then retry a lost receipt with one handover"

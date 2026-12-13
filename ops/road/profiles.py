@@ -380,6 +380,7 @@ class Assets(Profile):
             table(
                 "里程与能源|Mileage and energy",
                 [
+                    "读数编号|Reading ID",
                     "时间|Time",
                     "里程 km|Odometer",
                     "新增 km|Distance",
@@ -391,6 +392,7 @@ class Assets(Profile):
                 ],
                 [
                     [
+                        "R" + str(x.pk),
                         stamp(x.at),
                         num(x.km),
                         num(x.distance),

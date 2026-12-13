@@ -810,3 +810,75 @@ class RoadPayAdvice(Numbered):
                 name="one_current_road_advice",
             ),
         ]
+
+
+class EnergyStatement(Reviewed):
+    fleet = m.ForeignKey(Fleet, on_delete=P, related_name="energy_bills")
+    vendor = m.ForeignKey(Customer, on_delete=P, related_name="energy_bills")
+    invoice = m.CharField(max_length=100)
+    currency = m.CharField(max_length=3)
+    start = m.DateField()
+    end = m.DateField()
+    amount = m.DecimalField(max_digits=17, decimal_places=3)
+    snapshot = m.CharField(max_length=64)
+    facts = m.JSONField()
+    deviation = m.CharField(max_length=300, blank=True)
+    posting = m.CharField(max_length=300, blank=True)
+    issued_by = m.ForeignKey(Membership, on_delete=P, related_name="+", null=True)
+    charge = m.OneToOneField("ops.Charge", on_delete=P, related_name="energy_statement", null=True)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["vendor", "invoice"],
+                condition=~m.Q(state__in=["rejected", "void"]),
+                name="one_energy_invoice",
+            ),
+        ]
+        indexes = [m.Index(fields=["fleet", "state", "end"])]
+
+
+class EnergyMatch(Record):
+    statement = m.ForeignKey(EnergyStatement, on_delete=P, related_name="matches")
+    reading = m.ForeignKey(RoadReading, on_delete=P, related_name="matches")
+    active = m.BooleanField(default=True)
+    currency = m.CharField(max_length=3)
+    amount = m.DecimalField(max_digits=17, decimal_places=3)
+    quantity = m.DecimalField(max_digits=14, decimal_places=3)
+    distance = units()
+    at = m.DateTimeField()
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(
+                fields=["reading"], condition=m.Q(active=True), name="energy_read_once"
+            )
+        ]
+
+
+class EnergyTicket(Record):
+    match = m.ForeignKey(EnergyMatch, on_delete=P, related_name="tickets")
+    vendor = m.ForeignKey(Customer, on_delete=P, related_name="energy_tickets")
+    reference = m.CharField(max_length=100)
+    active = m.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(
+                fields=["vendor", "reference"],
+                condition=m.Q(active=True),
+                name="energy_voucher_once",
+            )
+        ]
+
+
+class EnergyClaim(Reviewed):
+    bill = m.ForeignKey(EnergyStatement, on_delete=P, related_name="claims")
+    reference = m.CharField(max_length=100)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(fields=["bill", "reference"], name="unique_energy_claim"),
+        ]

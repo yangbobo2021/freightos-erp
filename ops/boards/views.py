@@ -37,6 +37,7 @@ from ..road import (  # noqa: F401
     batches,
     bill_board,
     duty_board,
+    energy_board,
     issue_board,  # noqa: F401
     matrix,
     orders,
