@@ -130,3 +130,4 @@ meta.md       规约的规约
 | [payables.md](packages/payables.md) | 供应商账单识别与匹配 |
 | [accruals.md](packages/accruals.md) | 成本预提与清理 |
 | [funds.md](packages/funds.md) | 付款申请和预收预付 |
+| [statements.md](packages/statements.md) | 期间对账与账龄追溯 |

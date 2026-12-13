@@ -33,7 +33,7 @@ def settle(request, entries, paid_on, reference, total, *, order=None):
     if paid_on > timezone.localdate():
         raise ValidationError("收付款日期不能晚于今天。")
     payment_rules.check(request, entries, order)
-    account.new_payments([c for c, _ in entries], paid_on)
+    account.new_payments(request, [c for c, _ in entries], paid_on, reference)
     balances = {}
     for charge, amount in entries:
         ensure_editable(charge)

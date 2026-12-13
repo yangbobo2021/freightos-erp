@@ -153,6 +153,8 @@ def withdraw(board, source, c, evidence):
     ensure_editable(c)
     if c.state == "void" or received(c):
         raise ValidationError("账单已作废或仍有核销流水，请先检查冲销凭证。")
+    if c.funds_lines.filter(active=True).exists():
+        raise ValidationError("此项有待处理的付款申请，请先撤回。")
     balance.write(board.req, c, "void", -c.amount)
     revise(c, state="void", void_reason=evidence)
     record_event(board.req, c, "void", reason=evidence, source=source.number)

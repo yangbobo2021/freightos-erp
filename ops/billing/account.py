@@ -70,14 +70,46 @@ def payment(req, p, reverse=False):
     )
 
 
-def new_payments(charges, paid_on):
-    if AccountEntry.objects.filter(
+def new_payments(req, charges, paid_on, reference):
+    later = AccountEntry.objects.filter(
         charge_id__in=[c.pk for c in charges],
         event="invoice",
-        inferred=False,
         effective_on__gt=paid_on,
-    ).exists():
+    )
+    if later.filter(inferred=False).exists():
         raise ValidationError("收付日不能早于账单开立日，请核对预付款或日期。")
+
+    from ..access import record_event, revise
+
+    for item in later.filter(inferred=True).select_related("charge"):
+        previous = item.effective_on
+        revise(item, effective_on=paid_on)
+        record_event(
+            req,
+            item.charge,
+            "earlier_proof",
+            previous=previous,
+            day=paid_on,
+            reference=reference,
+            inferred=True,
+        )
+        from .models import CostAccrual
+
+        for cost in CostAccrual.objects.filter(
+            charge_id=item.charge_id, state="cleared", closed_on__gt=paid_on
+        ):
+            if cost.service_on >= cost.closed_on:
+                continue
+            revised = max(cost.service_on, paid_on)
+            record_event(
+                req,
+                cost,
+                "earlier_proof",
+                previous=cost.closed_on,
+                day=revised,
+                reference=reference,
+            )
+            revise(cost, closed_on=revised)
 
 
 def changed(charges):

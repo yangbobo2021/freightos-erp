@@ -261,3 +261,21 @@ class FundsMovement(Record):
             )
         ]
         ordering = ["id"]
+
+
+class StatementEdition(Numbered):
+    actor = m.ForeignKey(Membership, on_delete=m.PROTECT)
+    party = m.CharField(max_length=160)
+    currency = m.CharField(max_length=3)
+    direction = m.CharField(max_length=2)
+    from_on = m.DateField()
+    as_of = m.DateField()
+    digest = m.CharField(max_length=64)
+    payload = m.JSONField()
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(fields=["workspace", "digest"], name="one_statement_revision"),
+        ]
+        indexes = [m.Index(fields=["workspace", "party", "currency", "direction", "as_of"])]
