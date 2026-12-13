@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 from django.utils import timezone
 
-from ops.models import Milestone, Role, Shipment, Stage
-from ops.sea.models import SeaUnit, VoyageEvent
+from ops.models import Milestone, Role, Shipment, Stage, Task
+from ops.sea.models import OceanBill, SeaUnit, VoyageEvent
 
 from .test_oceanadvice import OceanAdviceCase, box
 
@@ -201,3 +201,61 @@ class OceanProgressTests(OceanAdviceCase):
         final = self.port(by="returned")["current"]["measures"]
         self.assertEqual(final["returning"]["value"], "0")
         self.assertEqual(final["empty"]["value"], "2.00")
+
+    def test_each_house_displays_its_share_and_the_next_real_handover(self):
+        r, jobs = self.loaded_import()
+        a, b = jobs
+        unit = SeaUnit.objects.get()
+        link = self.where(unit)
+        detail = self.refresh(a)["sea_plan"]
+        self.assertEqual(detail["number"], unit.booking.number)
+        self.assertEqual([x["code"] for x in detail["units"]], [unit.code])
+        self.assertEqual(detail["packed"], 5)
+        self.assertEqual(detail["units"][0]["pieces"], 5)
+        self.assertEqual(len(detail["papers"]), 2)
+        self.assertIn(self.refresh(a)["hbl"], str(detail))
+        self.assertNotIn(self.refresh(b)["hbl"], str(detail))
+        self.assertFalse(detail["next"])
+        self.post(r, self.call_at(r))
+        self.assertEqual(self.refresh(a)["sea_plan"]["next"]["to"], r["link"])
+        self.post(r, self.call_at(r, "arrived"))
+        pending = Task.objects.filter(source="discharge", completed_at=None)
+        self.assertEqual(pending.get().work_link, link["link"])
+        self.assertEqual(set(self.refresh(a)["sea_plan"]["calls"]), {"departed", "arrived"})
+        for job in jobs:
+            self.advance(job, "cleared", occurred_on=self.atday(-5))
+            self.assertEqual(self.refresh(job)["sea_plan"]["next"]["to"], link["link"])
+        self.move(link, "land", -4)
+        self.assertFalse(pending.exists())
+        self.assertIn("提离", self.refresh(a)["sea_plan"]["next"]["title"][0])
+        self.move(link, "out", -2)
+        self.assertIn("点收", self.refresh(a)["sea_plan"]["next"]["title"][0])
+        self.tally(link)
+        self.assertFalse(self.refresh(a)["sea_plan"]["next"])
+        self.advance(a, "delivered")
+        self.assertIn("还箱", self.refresh(a)["sea_plan"]["next"]["title"][0])
+
+    def test_expiring_master_and_house_orders_follow_actual_collection_and_delivery(self):
+        r, jobs = self.loaded_import()
+
+        def alerts():
+            rows = self.call("get", "decisions", dict(group="sea"))["results"]
+            return {row["id"] for row in rows if row["kind"] == "sea_order"}
+
+        self.assertEqual(alerts(), set(OceanBill.objects.values_list("pk", flat=True)))
+        first = OceanBill.objects.get(part__shipment_id=jobs[0]["id"])
+        record = dict(link=f"/work/ocean-bills/{first.pk}")
+        self.act(record, "extend", self.proof(-2, valid_until=self.when(72)))
+        self.assertNotIn(first.pk, alerts())
+        second = OceanBill.objects.get(part__shipment_id=jobs[1]["id"])
+        self.post(r, self.call_at(r))
+        self.post(r, self.call_at(r, "arrived"))
+        u = self.where(SeaUnit.objects.get())
+        self.move(u, "land", -7)
+        for j in jobs:
+            self.advance(j, "cleared", occurred_on=self.atday(-4))
+        self.move(u, "out", -1)
+        self.assertEqual(alerts(), {second.pk})
+        self.tally(u)
+        self.advance(jobs[1], "delivered")
+        self.assertFalse(alerts())

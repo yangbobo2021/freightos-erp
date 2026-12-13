@@ -3,7 +3,7 @@ import { expect } from "@playwright/test"
 import { test, open, field, dialog, lookup, button, save, fit, unique, link, colleague } from "./support"
 import { day } from "../src/labels"
 
-test("receive an agent sea manifest, reconcile an existing job and verify origin loading", async ({
+test("receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell", async ({
   page: p,
   add,
   browser,
@@ -179,6 +179,9 @@ test("receive an agent sea manifest, reconcile an existing job and verify origin
   await open(p, "登记签收", { occurred_on: day(-1), evidence: "Oak signed" })
   await save(p)
   await expect(p.locator("h1 .badge")).toHaveText("已签收")
+  await open(p, "结案", { occurred_on: day(), evidence: "All handovers checked" })
+  await save(p)
+  await expect(p.locator("h1 .badge")).toHaveText("已结案")
   await p.goto("/analytics?report=porttime&metric=terminal&by=arrival&q=" + box)
   await expect(p.locator(".mt-records tbody tr")).toHaveCount(1)
   await expect(p.locator(".mt-kpis [aria-pressed=true] b")).toHaveText("25.00")

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { lazy, Suspense, useState } from "react"
 import { FlightPlan, airNext } from "./air/plan"
+import { SeaProgress, seaNext } from "./sea/plan"
 import { Commitment } from "./sales/journey"
 import { RelatedWork } from "./work/related"
 import { Prepare } from "./studio"
@@ -228,6 +229,7 @@ function Sailing({ job, canEdit }: { job: Job; canEdit: boolean }) {
       {s ? (
         <>
           <FlightPlan job={job} />
+          <SeaProgress job={job} />
           <ObjectDetails
             data={s}
             keys={job.air_plan ? ["carrier", "mbl"] : ["carrier", "cutoff", "vessel", "voyage", "mbl"]}
@@ -295,7 +297,7 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
   const [params, setParams] = useSearchParams()
   const next = job.itinerary[job.itinerary.indexOf(job.stage) + 1]
   const options = steps(t, job)
-  const pendingAir = airNext(t, job, next)
+  const pendingWork = airNext(t, job, next) || seaNext(t, job)
   const open = !["closed", "cancelled"].includes(job.stage)
   const credit = useQuery<CreditCheck>(open ? "shipments/" + job.id + "/credit" : null)
   const held =
@@ -390,9 +392,9 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
                 {open && <Prepare input={{ shipment: job.id }} />}
                 {edit && <EditButton kind="shipments" row={job} />}
                 {allowed &&
-                  (pendingAir ? (
-                    <Link className="btn primary" to={pendingAir.to}>
-                      {pendingAir.title}
+                  (pendingWork ? (
+                    <Link className="btn primary" to={pendingWork.to}>
+                      {pendingWork.title}
                       <ArrowRight size={16} />
                     </Link>
                   ) : (

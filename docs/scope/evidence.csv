@@ -141,6 +141,7 @@ F001,ops/tests/test_seaprogress.py::OceanProgressTests.test_export_confirmation_
 F001,ops/tests/test_transport.py::OperationsTests.test_booking_to_closure
 F001,"web/tests/00-export.spec.ts::record a booking, load a box, review source files, advance events and gate closing"
 F001,web/tests/ocean.spec.ts::plan co-loading from an ocean job and check additions before creating the master
+F001,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
 F002,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 F002,ops/tests/test_ocean.py::BookingTests.test_import_full_container_for_forwarder_cancel_after_booking
 F002,ops/tests/test_oceanadvice.py::OceanAdviceTests.test_agent_lcl_split_and_shared_mixed_containers_without_local_events
@@ -151,7 +152,7 @@ F002,ops/tests/test_seacollection.py::DestinationReleaseTests.test_authorized_tr
 F002,ops/tests/test_seacollection.py::DestinationReleaseTests.test_fcl_requires_destination_and_both_orders_live_at_collection
 F002,ops/tests/test_seaprogress.py::OceanProgressTests.test_actual_arrival_does_not_discharge_individual_boxes_or_clear_jobs
 F002,"web/tests/00-export.spec.ts::rate an air import by chargeable weight, reconcile cold cargo and clear after arrival"
-F002,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and verify origin loading"
+F002,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
 F003,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 F003,ops/tests/test_seaassembly.py::SeaAssemblyTests.test_fcl_and_non_container_job_inherit_physical_type
 F004,ops/tests/test_hubs.py::TransferTests.test_consolidate_split_and_hold_one_bill
@@ -243,9 +244,10 @@ F035,ops/tests/test_sea_units.py::ContainerTests.test_cross_container_split_and_
 F035,ops/tests/test_sea_units.py::ContainerTests.test_cross_house_outturn_shortage_and_damage_workflow
 F035,ops/tests/test_sea_units.py::ContainerTests.test_fcl_actual_units_match_all_promised_boxes
 F035,ops/tests/test_sea_units.py::ContainerTests.test_fcl_identifier_tare_unique_assignment_and_cancellation_gates
+F035,ops/tests/test_seaprogress.py::OceanProgressTests.test_each_house_displays_its_share_and_the_next_real_handover
 F035,ops/tests/test_seaprogress.py::OceanProgressTests.test_export_confirmation_uses_carrier_reply_and_last_complete_seal
-F035,"web/tests/ocean.spec.ts::process an FCL loading list, verified mass, carrier and terminal receipts"
-F035,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and verify origin loading"
+F035,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
+F035,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
 F036,ops/tests/test_controls.py::TradeTests.test_hs_scope_unknown_expiry_and_release
 F036,ops/tests/test_packets.py::DossierTests.test_special_air_import_checks_expiration_and_stale_sources
 F036,ops/tests/test_sea_units.py::ContainerTests.test_unreviewed_special_cargo_cannot_enter_physical_load
@@ -255,7 +257,7 @@ F037,ops/tests/test_sea_units.py::ContainerTests.test_cross_container_split_and_
 F037,ops/tests/test_sea_units.py::ContainerTests.test_cross_house_outturn_shortage_and_damage_workflow
 F037,ops/tests/test_sea_units.py::ContainerTests.test_fcl_actual_units_match_all_promised_boxes
 F037,ops/tests/test_sea_units.py::ContainerTests.test_fcl_identifier_tare_unique_assignment_and_cancellation_gates
-F037,"web/tests/ocean.spec.ts::process an FCL loading list, verified mass, carrier and terminal receipts"
+F037,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
 F038,ops/tests/test_yardbooking.py::Appointments.test_pair_weighing_uses_one_scale_but_exclusive_intervals
 F038,ops/tests/test_yardgate.py::GateTests.test_active_dock_blocks_early_release_and_compatible_switch_is_audited
 F038,ops/tests/test_yardgate.py::GateTests.test_queue_stages_vehicle_and_credits_actual_duration_on_departure
@@ -282,8 +284,10 @@ F042,ops/tests/test_insights.py::InsightsTests.test_external_model_requires_opt_
 F043,ops/tests/test_sea_units.py::ContainerTests.test_cross_house_outturn_shortage_and_damage_workflow
 F043,ops/tests/test_sea_units.py::ContainerTests.test_verified_mass_revisions_variance_and_both_recipients
 F043,ops/tests/test_seacollection.py::DestinationReleaseTests.test_authorized_transfer_requires_separate_arrival_and_customer_release
-F043,"web/tests/ocean.spec.ts::process an FCL loading list, verified mass, carrier and terminal receipts"
-F043,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and verify origin loading"
+F043,ops/tests/test_seaprogress.py::OceanProgressTests.test_each_house_displays_its_share_and_the_next_real_handover
+F043,ops/tests/test_seaprogress.py::OceanProgressTests.test_expiring_master_and_house_orders_follow_actual_collection_and_delivery
+F043,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
+F043,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
 F044,ops/tests/test_agenda.py::AirAgenda.test_first_live_leg_cutoff_and_change_path
 F044,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 F044,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_damage_and_release
@@ -296,7 +300,7 @@ F045,ops/tests/test_ports.py::PortTests.test_loading_transit_discharge_and_discr
 F045,ops/tests/test_sea_bills.py::BillTests.test_draft_refresh_before_proof_approval_is_independent
 F045,ops/tests/test_sea_units.py::ContainerTests.test_cross_house_outturn_shortage_and_damage_workflow
 F046,ops/tests/test_sea_bills.py::BillTests.test_electronic_master_transfer_and_amendment_requires_issuer_recall
-F046,"web/tests/ocean.spec.ts::process an FCL loading list, verified mass, carrier and terminal receipts"
+F046,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
 F047,ops/tests/test_sea_bills.py::BillTests.test_electronic_house_can_extend_under_control_without_releasing_another
 F048,ops/tests/test_entries.py::DeclarationTests.test_preferential_certificate_scope_and_revocation_reopen_evidence
 F048,ops/tests/test_packets.py::DossierTests.test_certificate_origin_lines_submission_correction_and_revocation
@@ -306,7 +310,7 @@ F049,ops/tests/test_packets.py::DossierTests.test_special_air_import_checks_expi
 F049,ops/tests/test_packets.py::DossierTests.test_wrong_owner_ambiguous_sources_and_independent_review
 F049,ops/tests/test_sea_bills.py::BillTests.test_draft_refresh_before_proof_approval_is_independent
 F049,ops/tests/test_sea_bills.py::BillTests.test_preflight_requires_correlated_history_and_rechecks_load
-F049,"web/tests/ocean.spec.ts::process an FCL loading list, verified mass, carrier and terminal receipts"
+F049,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
 F049,"web/tests/packets.spec.ts::suggest reviewed trade files, obtain a second review and download a reconciled batch"
 F050,ops/tests/test_packets.py::DossierTests.test_special_air_import_checks_expiration_and_stale_sources
 F051,ops/tests/test_cds.py::ContractTests.test_export_draft_checks_exporter_and_direction
@@ -576,7 +580,7 @@ F130,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_
 F130,ops/tests/test_pricing.py::PricingTests.test_approval_snapshot_duplicate_requests_and_conversion
 F130,"web/tests/fees.spec.ts::compare gate dates before assessment, approve actual days and post a charge"
 F134,ops/tests/test_sea_units.py::ContainerTests.test_verified_mass_revisions_variance_and_both_recipients
-F134,"web/tests/ocean.spec.ts::process an FCL loading list, verified mass, carrier and terminal receipts"
+F134,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
 F135,ops/tests/test_handling.py::GroundTests.test_credentials_for_shipper_carrier_and_acceptance
 F136,ops/tests/test_ocean.py::BookingTests.test_co_load_proposals_exclude_cutoff_and_full_capacity_and_recheck_versions
 F136,ops/tests/test_ocean.py::BookingTests.test_import_full_container_for_forwarder_cancel_after_booking
@@ -705,7 +709,10 @@ G005,ops/tests/test_seacollection.py::DestinationReleaseTests.test_active_credit
 G005,ops/tests/test_seacollection.py::DestinationReleaseTests.test_authorized_transfer_requires_separate_arrival_and_customer_release
 G005,ops/tests/test_seacollection.py::DestinationReleaseTests.test_fcl_requires_destination_and_both_orders_live_at_collection
 G005,ops/tests/test_seaprogress.py::OceanProgressTests.test_actual_arrival_does_not_discharge_individual_boxes_or_clear_jobs
+G005,ops/tests/test_seaprogress.py::OceanProgressTests.test_each_house_displays_its_share_and_the_next_real_handover
+G005,ops/tests/test_seaprogress.py::OceanProgressTests.test_expiring_master_and_house_orders_follow_actual_collection_and_delivery
 G005,ops/tests/test_seaprogress.py::OceanProgressTests.test_no_implied_bill_or_partial_writes_when_a_house_missing
+G005,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
 G007,ops/tests/test_billing.py::FreightBills.test_group_two_jobs_and_reconcile_customer_gross_and_balance
 G007,ops/tests/test_billing.py::FreightBills.test_same_party_direction_currency_dates_reference_and_eligibility
 G007,ops/tests/test_billing.py::FreightBills.test_supplier_review_back_to_preparer_and_edition_history
@@ -760,7 +767,7 @@ G013,ops/tests/test_airservice.py::AirService.test_split_connection_compares_las
 G013,ops/tests/test_metrics.py::TrafficReports.test_service_initial_and_revised_schedule_missing_receipt_and_open_dwell
 G013,ops/tests/test_seaassembly.py::SeaAssemblyTests.test_sold_commitment_survives_the_move_from_inbox_to_space_request
 G013,ops/tests/test_seaprogress.py::OceanProgressTests.test_port_waiting_and_elapsed_units_deduplicate_one_box_with_two_jobs
-G013,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and verify origin loading"
+G013,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
 G014,ops/tests/test_metrics.py::TrafficReports.test_invalid_scopes_and_paginated_intersections
 G014,ops/tests/test_metrics.py::TrafficReports.test_local_date_comparison_and_drill_apply_the_same_filters_and_no_money
 G014,ops/tests/test_metrics.py::TrafficReports.test_one_shared_box_distinct_globally_and_within_either_customer
@@ -776,7 +783,7 @@ G014,ops/tests/test_seaprogress.py::OceanProgressTests.test_port_waiting_and_ela
 G014,"web/tests/cashflow.spec.ts::reconcile a daily cash bar with underlying invoices, overdue obligations and export"
 G014,web/tests/metrics.spec.ts::filter trade flow and trace a data point to its two contributing freight records
 G014,web/tests/metrics.spec.ts::switch the operational date basis and retain an empty report without inventing on-time records
-G014,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and verify origin loading"
+G014,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
 G014,web/tests/profit.spec.ts::verify two currencies against a reviewed rate table from one job to charge detail
 G014,web/tests/saved.spec.ts::block export of an obsolete result and refresh before downloading
 G014,web/tests/saved.spec.ts::share an operations preset and re-open its filters as another role without private views
@@ -812,7 +819,8 @@ G018,web/tests/collections.spec.ts::follow a promise from a reminder draft throu
 G018,web/tests/creditnotes.spec.ts::match one supplier note to two AP bills and approve the full set independently
 G018,"web/tests/payables.spec.ts::read CSV charges, explain an AP variance and review the bill with its source"
 G020,web/tests/ocean.spec.ts::plan co-loading from an ocean job and check additions before creating the master
-G020,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and verify origin loading"
+G020,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
+G020,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
 K001,ops/tests/test_counts.py::CountTests.test_restricted_station_blind_rounds_and_release
 K001,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 K001,ops/tests/test_offices.py::OfficeTests.test_currency_lock_and_role_separation

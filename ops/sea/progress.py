@@ -8,6 +8,7 @@ from rest_framework.exceptions import ValidationError
 
 from ..access import Conflict, record_event, require
 from ..boards.base import external, label, note, option, stamp, suggestions, table
+from ..boards.duties import request_action
 from ..boards.forms import choice, instant, location, proof, text, validate
 from ..boards.freight import canonical_digest, ensure
 from ..models import Stage
@@ -330,6 +331,16 @@ def apply(board, r, data):
             reference=event.evidence,
             evidence=data["evidence"],
         )
+        if stage == Stage.ARRIVED:
+            for unit in live_units(r).filter(state="aboard"):
+                request_action(
+                    board.req,
+                    f"/work/sea-units/{unit.pk}",
+                    "discharge",
+                    f"核对卸船回执 · {unit.code}",
+                    r.number,
+                    urgent=False,
+                )
     for m in moves:
         try:
             milestone = record_stage(

@@ -504,6 +504,7 @@ export type Leg = Row & {
 }
 export interface Job extends Shipment {
   air_plan: import("./air/plan").AirPlan | null
+  sea_plan: import("./sea/plan").SeaPlan | null
   commitment: ShipmentCommitment | null
   legs: Leg[]
   cargo_lines: CargoLine[]

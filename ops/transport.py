@@ -260,7 +260,13 @@ class ShipmentSerializer(DirectorySerializer):
 
 class ShipmentDetail(ShipmentSerializer):
     air_plan = serializers.SerializerMethodField()
+    sea_plan = serializers.SerializerMethodField()
     commitment = serializers.SerializerMethodField()
+
+    def get_sea_plan(self, obj):
+        from .sea.jobs import facts
+
+        return facts(obj)
 
     def get_air_plan(self, obj):
         from .air.timetable import facts

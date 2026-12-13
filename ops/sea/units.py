@@ -165,6 +165,7 @@ def activity(board, u, target, d, *, transfer=False):
         collection.follow_up(board, u)
     revise(u, state=target)
     if target == "landed":
+        resolve_action(board.req, weighing.path(u), "discharge", d["evidence"])
         request_action(
             board.req,
             weighing.path(u),

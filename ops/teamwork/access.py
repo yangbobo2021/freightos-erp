@@ -158,6 +158,7 @@ def requirements(task):
                 "vgm-recipients": "mass-receipts",
                 "return": "return",
                 "transfer-receipt": "custody",
+                "discharge": "land",
             }.get(task.source, "")
         )
     if slug == "air-incidents":

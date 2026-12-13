@@ -6,6 +6,7 @@ from django.utils import timezone
 from ..sales.offers import followups
 from ..sales.service import opportunities
 from .operations import air, desk, documents_and_dates, open_tasks, plans
+from .sea import orders as sea_orders
 from .settlement import finance
 from .signals import Context, select
 
@@ -67,6 +68,7 @@ def entries(ctx):
     yield from opportunities(ctx)
     yield from followups(ctx)
     yield from air(ctx)
+    yield from sea_orders(ctx)
     yield from finance(ctx)
 
 

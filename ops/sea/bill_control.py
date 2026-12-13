@@ -449,6 +449,8 @@ class Control(Board):
             b.state == "released"
             and (
                 recallable(b)
+                or b.part_id
+                and b.part.shipment.stage not in (Stage.DELIVERED, Stage.CLOSED)
                 or not b.part_id
                 and live_units(b.booking).filter(state__in=("aboard", "landed")).exists()
             )

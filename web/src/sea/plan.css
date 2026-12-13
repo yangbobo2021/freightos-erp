@@ -1,0 +1,70 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.sea-progress {
+  font-size: 13px;
+  margin: 0 0 16px;
+  padding: 0 0 13px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.sea-progress header,
+.sea-progress article div,
+.sea-calls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 10px;
+}
+.sea-progress header b,
+.sea-progress article b,
+.sea-progress time {
+  margin-left: auto;
+}
+.sea-progress time,
+.sea-progress b {
+  font-variant-numeric: tabular-nums;
+}
+.sea-progress p {
+  margin: 10px 0 7px;
+}
+.sea-progress article,
+.sea-calls {
+  background: #f5f9fa;
+  padding: 10px 12px;
+  margin-top: 6px;
+  border-radius: 7px;
+}
+.sea-calls {
+  line-height: 1.4;
+  background: #edf7f4;
+}
+.sea-progress article p,
+.sea-progress details,
+.sea-progress article span,
+.sea-calls small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.sea-progress article p,
+.sea-progress details {
+  margin: 6px 0 0;
+}
+.sea-progress summary {
+  cursor: pointer;
+}
+.sea-progress details div {
+  margin-top: 5px;
+}
+.sea-progress a {
+  color: var(--teal);
+  font-weight: 650;
+}
+.sea-progress a:hover {
+  text-decoration: underline;
+}
+.sea-progress .sea-alert {
+  color: #9a4e14;
+}
+.sea-progress > a {
+  display: inline-block;
+  margin-top: 10px;
+}

@@ -86,11 +86,12 @@ test("combine two shipments for co-loading and record a carrier reply before boo
   await expect(p.locator("main")).toContainText("BK" + token)
   await fit(p)
 })
-test("process an FCL loading list, verified mass, carrier and terminal receipts", async ({
+test("process an FCL export through packing, verified mass, master and house release, return and closeout", async ({
   page: p,
   browser,
   add,
 }) => {
+  test.setTimeout(145000)
   const code = unique()
   const lane = { origin: "CNSHA", destination: "DEHAM" }
   const customer = await add("customers", { name: "Woods " + code })
@@ -99,8 +100,8 @@ test("process an FCL loading list, verified mass, carrier and terminal receipts"
     carrier: "Line",
     vessel: "Box",
     voyage: code,
-    etd: day(1),
-    eta: day(9),
+    etd: day(-33),
+    eta: day(-3),
     mbl: "MBL-" + code,
   })
   const j = await add("shipments", {
@@ -113,7 +114,9 @@ test("process an FCL loading list, verified mass, carrier and terminal receipts"
     weight: "300",
     volume: 6,
     hbl: "HBL-" + code,
-    ready_on: day(-2),
+    shipper: "Workshop",
+    consignee: "Buyer",
+    ready_on: day(-34),
   })
   const service = await add("work/ocean-bookings/0/new", {
     consol: vessel.id,
@@ -128,10 +131,10 @@ test("process an FCL loading list, verified mass, carrier and terminal receipts"
   })
   const path = service.link.slice(1)
   await add(path + "/attach", { items: [{ shipment: j.id }], evidence: "Assigned" }, 1)
-  await add(path + "/request", { at: day(-2) + "T06:00:00+08:00", evidence: "Request" }, 2)
+  await add(path + "/request", { at: day(-34) + "T06:00:00+08:00", evidence: "Request" }, 2)
   await add(
     path + "/reply",
-    { at: day(-2) + "T07:00:00+08:00", reply: "accept", reference: "ACK-" + code, evidence: "Receipt" },
+    { at: day(-34) + "T07:00:00+08:00", reply: "accept", reference: "ACK-" + code, evidence: "Receipt" },
     3,
   )
   await p.goto(service.link)
@@ -140,24 +143,25 @@ test("process an FCL loading list, verified mass, carrier and terminal receipts"
     tare: "2200",
     gross_limit: "29000",
     cube_limit: "28",
-    at: day(-1) + "T07:00",
+    at: day(-33) + "T07:00",
     evidence: "EIR",
   })
   await field(dialog(p), "part").selectOption({ index: 1 })
   await save(p)
   await expect(p.locator("h1")).toContainText("CSQU3054383")
+  const unitURL = p.url()
   await open(p, "建议分装")
   await button(dialog(p), "查看方案").click()
   await expect(p.locator(".work-choice")).toContainText("6 pcs")
   await button(dialog(p), "核对方案").click()
-  await fill(dialog(p), { at: day(-1) + "T08:00", evidence: "Loader" })
+  await fill(dialog(p), { at: day(-33) + "T08:00", evidence: "Loader" })
   await save(p)
-  await open(p, "完成封装", { at: day(-1) + "T09:00", seal: "SC1", evidence: "Closed" })
+  await open(p, "完成封装", { at: day(-33) + "T09:00", seal: "SC1", evidence: "Closed" })
   await save(p)
   await expect(p.locator("h1 .badge")).toHaveText("已封装")
   await open(p, "登记核实总重", {
     kg: "2500",
-    measured: day(-1) + "T10:00",
+    measured: day(-33) + "T10:00",
     signed_by: "Signatory",
     provider: "Reviewer A",
     authorization: "Source",
@@ -168,12 +172,12 @@ test("process an FCL loading list, verified mass, carrier and terminal receipts"
   await open(p, "核对总重回执", {
     carrier_ref: "C1",
     terminal_ref: "T1",
-    carrier_at: day(-1) + "T11:00",
-    terminal_at: day(-1) + "T12:00",
+    carrier_at: day(-33) + "T11:00",
+    terminal_at: day(-33) + "T12:00",
   })
   await save(p)
   await expect(p.locator(".work-facts")).toContainText("已收回执")
-  await open(p, "登记进场", { station: "Terminal", at: day(-1) + "T13:00", evidence: "Gate receipt" })
+  await open(p, "登记进场", { station: "Terminal", at: day(-33) + "T13:00", evidence: "Gate receipt" })
   await save(p)
   await expect(p.locator("h1 .badge")).toHaveText("已进场")
   await p.setViewportSize({ width: 390, height: 850 })
@@ -192,16 +196,17 @@ test("process an FCL loading list, verified mass, carrier and terminal receipts"
   await save(p)
   await expect(p.locator("h1 .badge")).toHaveText("待确认资料")
   await expect(p.locator(".work-block").filter({ hasText: "实装申报底稿" })).toContainText("CSQU3054383")
-  await open(p, "核对报送或预报", { at: day(-1) + "T14:00", reference: "SI-1", evidence: "Sent" })
+  await open(p, "核对报送或预报", { at: day(-33) + "T14:00", reference: "SI-1", evidence: "Sent" })
   await field(dialog(p), "flow").selectOption("send")
   await save(p)
   await expect(p.locator("h1 .badge")).toHaveText("待核稿")
   await fit(p)
+  const masterURL = p.url()
   const lead = await colleague(browser, add, "manager")
   try {
     await lead.goto(p.url())
     await open(lead, "复核运输单据", {
-      at: day(-1) + "T15:00",
+      at: day(-33) + "T15:00",
       reference: "Proof",
       evidence: "Receipt verified",
     })
@@ -211,6 +216,128 @@ test("process an FCL loading list, verified mass, carrier and terminal receipts"
     await expect(lead.locator(".work-block").filter({ hasText: "签发与流转轨迹" })).toContainText(
       "Test eBL",
     )
+
+    await p.goto(service.link)
+    const confirmBatch = async (name: string, data: Record<string, string> = {}) => {
+      await open(p, name, data)
+      await button(dialog(p), "查看方案").click()
+      await expect(p.locator(".work-choice")).toContainText(j.number)
+      await button(dialog(p), "核对方案").click()
+      await field(dialog(p), "evidence").fill("Crosschecked " + name)
+      await save(p)
+    }
+    await confirmBatch("核对整票进度")
+    await confirmBatch("核对整票进度")
+    const jobUrl = "/shipments/" + j.id
+    await p.goto(jobUrl)
+    await expect(p.locator(".sea-progress")).toContainText("6 / 6")
+    await expect(p.locator(".sea-progress")).toContainText("CSQU3054383")
+    await open(p, "登记放行", { occurred_on: day(-33), evidence: "Release from broker" })
+    await save(p)
+    await p.getByRole("link", { name: "核对进场与装船", exact: true }).click()
+    await expect(p).toHaveURL(unitURL)
+    await open(p, "确认装船", { station: "Shanghai", at: day(-33) + "T16:30", evidence: "On board" })
+    await save(p)
+    await p.goto(service.link)
+    await open(p, "比对单证与实装")
+    await field(dialog(p), "scope").selectOption({ index: 1 })
+    await button(dialog(p), "查看方案").click()
+    await button(dialog(p), "核对方案").click()
+    await field(dialog(p), "kind").selectOption("waybill")
+    await field(dialog(p), "freight").selectOption("prepaid")
+    await fill(dialog(p), { issuer: "Forwarder", notify: "Buyer", evidence: "House instruction" })
+    await save(p)
+    await expect(p.locator("h1 .badge")).toHaveText("待确认资料")
+    const houseURL = p.url()
+    await open(p, "核对报送或预报", {
+      at: day(-33) + "T16:40",
+      reference: "SI-H",
+      evidence: "Instructed",
+    })
+    await field(dialog(p), "flow").selectOption("send")
+    await save(p)
+    await lead.goto(houseURL)
+    await open(lead, "复核运输单据", {
+      at: day(-33) + "T16:50",
+      reference: "H-Ready",
+      evidence: "Approved",
+    })
+    await field(dialog(lead), "decision").selectOption("approve")
+    await save(lead)
+
+    for (const [url, id] of [
+      [masterURL, "M"],
+      [houseURL, "H"],
+    ]) {
+      await p.goto(url)
+      await open(p, "登记签发回执", {
+        at: day(-33) + "T18:00",
+        issued_at: day(-33) + "T17:00",
+        signed_by: id + " signatory",
+        reference: "ISS-" + id + code,
+        evidence: "Verified original",
+      })
+      await field(dialog(p), "clause").selectOption("board")
+      if (id === "M") await field(dialog(p), "holder").fill("Forwarder")
+      await save(p)
+    }
+    await p.goto(service.link)
+    await confirmBatch("核对实际开航", { at: day(-33) + "T23:40", evidence: "Carrier sailing" })
+    await confirmBatch("核对实际到港", { at: day(-4) + "T07:10", evidence: "Arrival received" })
+    await p.goto(jobUrl)
+    await expect(p.locator(".sea-progress")).toContainText("实际到港")
+    await expect(p.locator(".sea-progress")).toContainText("HBL-" + code)
+    await p.getByRole("link", { name: "登记卸船", exact: true }).click()
+    await open(p, "登记卸船", { station: "Hamburg", at: day(-4) + "T09:05", evidence: "Discharged" })
+    await save(p)
+
+    await p.goto(masterURL)
+    await open(p, "登记交回", {
+      at: day(-4) + "T10:00",
+      reference: "Surrender",
+      evidence: "eBL surrendered",
+      holder: "Forwarder",
+      recipient: "Office",
+      authority: "Bank release",
+    })
+    await field(dialog(p), "purpose").selectOption("delivery")
+    await save(p)
+    for (const [url, id] of [
+      [masterURL, "M"],
+      [houseURL, "H"],
+    ]) {
+      await p.goto(url)
+      await open(p, "核对放货指令", {
+        at: day(-4) + "T11:00",
+        reference: "Order-" + id,
+        evidence: "Delivery order verified",
+        authority: "Delegation confirmed",
+        order: id + "-DO-" + code,
+        valid_until: day(2) + "T18:00",
+      })
+      await save(p)
+    }
+    await p.goto(jobUrl)
+    await p.getByRole("link", { name: "核对提离条件", exact: true }).click()
+    await open(p, "登记提离", { at: day(-3) + "T08:00", station: "Terminal", evidence: "Gate pass" })
+    await save(p)
+    await p.goto(jobUrl)
+    await open(p, "登记签收", { occurred_on: day(-2), evidence: "Signed POD" })
+    await save(p)
+    await p.getByRole("link", { name: "拆箱点收", exact: true }).click()
+    await open(p, "拆箱点收", {
+      at: day(-2) + "T15:00",
+      "items-0-discharge": "Received six",
+      evidence: "Signed tally",
+    })
+    await save(p)
+    await open(p, "确认还箱", { at: day(-1) + "T11:30", station: "Depot", evidence: "Empty return EIR" })
+    await save(p)
+    await p.goto(jobUrl)
+    await open(p, "结案", { occurred_on: day(), evidence: "Reviewed documents, billing and returns" })
+    await save(p)
+    await expect(p.locator("h1 .badge")).toHaveText("已结案")
+    await fit(p)
   } finally {
     await lead.close()
   }
