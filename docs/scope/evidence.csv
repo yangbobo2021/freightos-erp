@@ -874,6 +874,7 @@ G008,"web/tests/billing.spec.ts::resolve a dispute, credit one line and reverse 
 G008,"web/tests/clientbills.spec.ts::recipient confirms a bill, disputes an item and reads only the public resolution"
 G008,web/tests/clienthome.spec.ts::one client desk follows live shipments and drops signed invoices from the queue across languages
 G008,web/tests/creditnotes.spec.ts::match one supplier note to two AP bills and approve the full set independently
+G008,web/tests/journal.spec.ts::Lock a reviewed freight register then reopen it without changing the original evidence
 G009,ops/tests/test_clientstatements.py::ClientPeriods.test_client_sheet_ties_frozen_balance_and_links_only_named_bills
 G009,ops/tests/test_clientstatements.py::ClientPeriods.test_opening_advance_must_belong_to_same_company
 G009,ops/tests/test_clientstatements.py::ClientPeriods.test_replacement_after_backdated_allocation_keeps_old_period
@@ -889,6 +890,7 @@ G009,ops/tests/test_statements.py::PeriodTests.test_late_reversal_and_void_do_no
 G009,ops/tests/test_statements.py::PeriodTests.test_same_deposit_only_contributes_to_cash_at_receipt_and_refund
 G009,ops/tests/test_statements.py::PeriodTests.test_workbook_exact_totals_references_and_no_formula_cells
 G009,"web/tests/clientstatements.spec.ts::confirm a statement after a finance response, open a named bill and export in the phone layout"
+G009,web/tests/journal.spec.ts::Lock a reviewed freight register then reopen it without changing the original evidence
 G009,web/tests/statements.spec.ts::recalculate after a backdated payment while preserving the printed statement
 G010,ops/tests/test_cashflow.py::Outlook.test_partial_payout_reserves_only_its_cash_and_execution_removes_it_once
 G010,ops/tests/test_clientbills.py::CustomerBills.test_live_cash_credits_reversals_and_concurrent_edits_keep_original
@@ -901,6 +903,7 @@ G010,ops/tests/test_settlement.py::Settlement.test_one_bank_payment_two_bills_re
 G010,ops/tests/test_settlement.py::Settlement.test_preview_orders_by_due_date_and_checks_exact_amount_before_posting
 G010,ops/tests/test_statements.py::PeriodTests.test_same_deposit_only_contributes_to_cash_at_receipt_and_refund
 G010,"web/tests/billing.spec.ts::resolve a dispute, credit one line and reverse a payment across bills"
+G010,web/tests/journal.spec.ts::Lock a reviewed freight register then reopen it without changing the original evidence
 G010,"web/tests/remitnotice.spec.ts::client submits proof across two invoices before verification, posting and reversal"
 G010,"web/tests/remitnotice.spec.ts::return a notice, then link the corrected notice with the exact posted receipt"
 G011,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books

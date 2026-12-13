@@ -77,6 +77,7 @@ const ReceiptDesk = lazy(() => import("./receipts"))
 const Collections = lazy(() => import("./collections"))
 const Credit = lazy(() => import("./credit"))
 const Statements = lazy(() => import("./statements"))
+const Journal = lazy(() => import("./journal"))
 const Funds = lazy(() => import("./funds"))
 const Accruals = lazy(() => import("./billing/accruals"))
 const Payables = lazy(() => import("./payables"))
@@ -208,7 +209,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
       (billing || !["rates", "quotes", "charges"].includes(kind)),
   )
   const section =
-    /^\/(aging|receipts|remittances|bills|payables|accruals|funds|statements|credit|collections|cashflow)/.test(
+    /^\/(aging|receipts|remittances|bills|payables|accruals|funds|statements|periods|credit|collections|cashflow)/.test(
       pathname,
     )
       ? "charges"
@@ -606,6 +607,16 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                         element={
                           <Suspense fallback={<Load />}>
                             <Funds />
+                          </Suspense>
+                        }
+                      />
+                    )}
+                    {(finance.includes(workspace.role) || workspace.role === "auditor") && (
+                      <Route
+                        path="/periods/:id?"
+                        element={
+                          <Suspense fallback={<Load />}>
+                            <Journal />
                           </Suspense>
                         }
                       />
