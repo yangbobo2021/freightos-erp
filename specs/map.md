@@ -179,3 +179,4 @@ meta.md       规约的规约
 | [clienthome.md](packages/clienthome.md) | 客户首页与快捷办理 |
 | [connections.md](packages/connections.md) | 机构交接授权 |
 | [transfers.md](packages/transfers.md) | 交接发布与版本 |
+| [receipts.md](packages/receipts.md) | 机构交接收件核对 |

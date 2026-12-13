@@ -8,6 +8,7 @@ import { Heading, Load, DetailList, Modal, Flag, Status, FormFooter, useSubmit }
 import { Card } from "../panels"
 import { names, Terms } from "./scope"
 import { statuses, reasons, type Packet, type Payload } from "./transfer"
+import { Receive, Result } from "./receive"
 import { Compose } from "./compose"
 
 const actions: Vocabulary = {
@@ -188,6 +189,11 @@ export function ReadTransfer() {
                 {t("准备更正", "Correct")}
               </button>
             )}
+            {!out && sent && operator && x.active && (
+              <button className="btn primary" onClick={() => set("receive")}>
+                {t("核对接收", "Review receipt")}
+              </button>
+            )}
             {!out && sent && operator && x.active && act("return")}
           </>
         }
@@ -213,6 +219,11 @@ export function ReadTransfer() {
           </Flag>
         )}
         <Contents data={x.data} local={x.local} />
+        {x.arrival && (
+          <Card title={t("本地接收记录", "Local receipt")}>
+            <Result plan={x.arrival} />
+          </Card>
+        )}
         <Card
           title={t("版本与回执", "Revision and receipt")}
           actions={
@@ -251,7 +262,9 @@ export function ReadTransfer() {
         </Card>
       </div>
       {action &&
-        (action === "correct" ? (
+        (action === "receive" ? (
+          <Receive x={x} close={close} />
+        ) : action === "correct" ? (
           <Compose link={x.connection} prior={x} close={close} />
         ) : (
           <Decide item={x} action={action} close={close} />

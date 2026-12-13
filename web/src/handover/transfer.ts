@@ -74,6 +74,7 @@ export type Packet = Summary & {
   digest: string
   previous: number | null
   next: number | null
+  arrival?: Decision
   connection: Connection
   author?: string
   reviewer?: string
@@ -82,3 +83,41 @@ export type Packet = Summary & {
   local: (number | null)[]
 }
 export const toItem = (x: Summary) => "/handover/" + x.direction + "/" + x.id
+
+export type Recommendation = {
+  id: number
+  number: string
+  customer: number
+  name: string
+  direction: string
+  stage: string
+  hbl: string
+  signals: string[]
+}
+export type Hint = { position: number; review: boolean; choices: Recommendation[] }
+export type Mapping = {
+  position: number
+  customer: number | null
+  shipment: number | null
+  shipper: string
+  consignee: string
+}
+export type Decision = {
+  method: string
+  direction: string
+  confirmation: boolean
+  rows: {
+    position: number
+    source: string
+    job: string
+    customer: string
+    customer_code: string
+    action: string
+    adds: string[]
+    overlaps: string[]
+    differences: Record<string, [string, string]>
+    shipper: string
+    consignee: string
+  }[]
+}
+export type Review = Decision & { snapshot: string }

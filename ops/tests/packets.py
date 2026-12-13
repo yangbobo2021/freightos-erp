@@ -78,3 +78,36 @@ class TransferCase(PartnerCase):
         result = self.act_on(x, "publish")
         self.use(self.owner, self.remote)
         return self.call("get", f"transfers/{result['id']}")
+
+
+class ArrivalCase(TransferCase):
+    def map_row(self, position=1, **kw):
+        return dict(position=position, customer=self.branch["id"]) | kw
+
+    def read(self, x, rows=None, status=200, **kw):
+        return self.act_on(
+            x, "preview", status, **(dict(direction="import", rows=rows or [self.map_row()]) | kw)
+        )
+
+    def receive(self, x, p, rows=None, status=200, **kw):
+        return self.act_on(
+            x,
+            "receive",
+            status,
+            **(
+                dict(snapshot=p["snapshot"], direction="import", rows=rows or [self.map_row()]) | kw
+            ),
+        )
+
+    def existing(self, **kw):
+        return self.create(
+            "shipments",
+            dict(
+                self.lane,
+                customer=self.branch["id"],
+                direction="import",
+                quantity=1,
+                equipment="40HQ",
+            )
+            | kw,
+        )

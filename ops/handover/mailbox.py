@@ -98,6 +98,8 @@ def detail(req, x, full=False):
         )
     else:
         result["local"] = list(x.houses.order_by("position").values_list("arrival_id", flat=True))
+        if x.state == "accepted":
+            result["arrival"] = x.arrival.record
     return result
 
 

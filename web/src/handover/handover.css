@@ -155,3 +155,44 @@
   align-items: center;
   gap: 8px;
 }
+.xl-warning {
+  color: var(--red) !important;
+}
+.xl-map {
+  border-top: 1px solid var(--line);
+  padding-block: 14px;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.xl-map small {
+  color: var(--muted);
+}
+.xl-matches {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.xl-matches > small {
+  width: 100%;
+}
+.xl-matches button {
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px;
+  text-align: left;
+  background: #f4f8fa;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.xl-matches button[aria-pressed="true"],
+.xl-matches button:hover {
+  background: var(--tint);
+  border-color: var(--teal);
+  color: var(--dark);
+}
+.xl-map .form-grid > div {
+  min-width: 0;
+}

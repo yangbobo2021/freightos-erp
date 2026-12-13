@@ -201,6 +201,7 @@ export function Pager({
       <span>{t("共 " + total + " 条记录", total + " records")}</span>
       <div className="actions">
         <button
+          type="button"
           className="icon"
           aria-label={t("上一页", "Previous page")}
           onClick={() => onPage(page - 1)}
@@ -210,6 +211,7 @@ export function Pager({
         </button>
         {page} / {last}
         <button
+          type="button"
           className="icon"
           aria-label={t("下一页", "Next page")}
           onClick={() => onPage(page + 1)}

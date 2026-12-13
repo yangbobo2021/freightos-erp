@@ -113,3 +113,15 @@ class ExchangeHouse(models.Model):
             models.UniqueConstraint(fields=["transfer", "arrival"], name="transfer_arrival_once"),
             models.UniqueConstraint(fields=["transfer", "position"], name="transfer_house_order"),
         ]
+
+
+class OfficeArrival(models.Model):
+    workspace = models.ForeignKey(Workspace, on_delete=models.PROTECT)
+    transfer = models.OneToOneField(
+        OfficeTransfer, on_delete=models.PROTECT, related_name="arrival"
+    )
+    actor = models.ForeignKey("ops.Membership", on_delete=models.PROTECT, related_name="+")
+    method = models.CharField(max_length=16)
+    record = models.JSONField()
+    evidence = models.CharField(max_length=500)
+    created_at = models.DateTimeField(auto_now_add=True)
