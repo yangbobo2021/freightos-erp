@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { milli, amount } from "./prices"
+import { AgendaSummary, agendaIcon } from "./agenda"
 import { PlanningBox } from "./studio"
 import { commercial, sales } from "./labels"
 import { lazy, Suspense, useState, useEffect } from "react"
@@ -11,48 +12,36 @@ import {
   ChevronRight,
   CircleCheck,
   ClipboardCheck,
-  FileWarning,
-  Inbox,
   Maximize2,
-  Receipt,
   RefreshCw,
   Ship,
   Sparkles,
-  Timer,
   Wallet,
   Files,
   type LucideIcon,
 } from "lucide-react"
 import { useApp, useLang, useQuery, queryString } from "./api"
-import { count, day, decisionPath, decisions, desk, fields, money, dateShort, port } from "./labels"
-import { Add, Empty, Heading, Lane, Load, Pager } from "./ui"
-import type { Analytics as Stats, Decision, Page, RouteTotal, Totals } from "./types"
+import { count, day, desk, fields, money, dateShort, port } from "./labels"
+import { Add, Empty, Heading, Lane, Load } from "./ui"
+import type { Analytics as Stats, Decision, RouteTotal, Totals } from "./types"
 import { Related } from "./collection"
 import "./overview.css"
 const RouteMap = lazy(() => import("./route-map").then((m) => ({ default: m.RouteMap })))
 
 function Attention({ item }: { item: Decision }) {
   const { t } = useLang()
-  const Icon = {
-    eta: Ship,
-    cutoff: Timer,
-    approval: Files,
-    mismatch: FileWarning,
-    overdue: Receipt,
-    task: ClipboardCheck,
-    mail: Inbox,
-  }[item.kind]
+  const Icon = agendaIcon(item)
   const first = item.issues?.[0]
   const message = first
     ? t(...fields[first.field]) + " · " + [...new Set(first.values.map((v) => v.value))].join(" / ")
-    : item.customer
+    : item.customer || (item.kind !== "task" ? item.title : "")
   return (
-    <Link className={"attention p" + item.priority} to={decisionPath(item)}>
+    <Link className={"attention p" + item.priority} to={item.path}>
       <div className="attention-icon">
         <Icon size={18} />
       </div>
       <div className="attention-body">
-        <strong>{item.title || t(...decisions[item.kind])}</strong>
+        <strong>{item.kind === "task" ? item.title : t(...item.label)}</strong>
         <small>
           {item.number}
           {message && " · " + message}
@@ -211,7 +200,10 @@ export function Dashboard() {
         }
       />
       <div className="stack dashboard">
-        <PlanningBox compact />
+        <div className="agenda-start">
+          <PlanningBox compact />
+          {data.attention > 0 && <AgendaSummary data={data} />}
+        </div>
         <FirstShipment />
         <div className="metrics">
           <Metric
@@ -223,9 +215,9 @@ export function Dashboard() {
             path="/shipments?open=1"
           />
           <Metric
-            title={t("在途集装箱", "Boxes in transit")}
-            value={count(data.boxes)}
-            foot={t("涉及 " + data.sea + " 票业务", data.sea + " shipments")}
+            title={t("运输中单票", "Shipments in transit")}
+            value={count(data.sea)}
+            foot={t("在途集装箱 " + data.boxes + " 个", data.boxes + " boxes in transit")}
             Icon={Boxes}
             tone="blue"
             path="/shipments?stage=departed"
@@ -294,7 +286,7 @@ export function Dashboard() {
             </div>
             <div className="queue">
               {data.alerts.slice(0, 5).map((item) => (
-                <Attention key={item.kind + item.id} item={item} />
+                <Attention key={item.key} item={item} />
               ))}
               {!data.alerts.length && (
                 <div className="status-box">
@@ -337,56 +329,6 @@ export function Dashboard() {
   )
 }
 
-export function Decisions() {
-  const { t } = useLang()
-  const [params, set] = useSearchParams()
-  const page = Number(params.get("page") || 1)
-  const priority = params.get("priority") || ""
-  const result = useQuery<Page<Decision>>("decisions?" + queryString({ page, priority }))
-  return (
-    <>
-      <Heading
-        title={t("待处理事项", "Action center")}
-        subtitle={t(
-          "按紧急程度与日期排序，处理后自动更新。",
-          "Sorted by priority and date. Resolved items clear automatically.",
-        )}
-      />
-      <section className="card">
-        <div className="card-header">
-          <div className="switcher">
-            {[t("全部", "All"), t("紧急", "Critical"), t("关注", "Priority"), t("常规", "Routine")].map(
-              (name, i) => (
-                <button
-                  className={(i === 0 ? "" : String(i - 1)) === priority ? "chosen" : ""}
-                  key={i}
-                  onClick={() => set(i ? { priority: String(i - 1) } : {})}
-                >
-                  {name}
-                </button>
-              ),
-            )}
-          </div>
-        </div>
-        {result.data ? (
-          <>
-            {result.data.results.map((row) => (
-              <Attention item={row} key={row.kind + row.id} />
-            ))}
-            {!result.data.count && <Empty>{t("已全部处理", "Nothing pending")}</Empty>}
-            <Pager
-              page={page}
-              total={result.data.count}
-              onPage={(n) => set({ priority, page: String(n) })}
-            />
-          </>
-        ) : (
-          <Load {...result} />
-        )}
-      </section>
-    </>
-  )
-}
 export function NetworkPage() {
   const { overview: data, ports } = useApp(),
     { t, lang } = useLang()

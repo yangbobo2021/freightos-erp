@@ -5,7 +5,7 @@ import { useState, useEffect, useRef } from "react"
 import { Link } from "react-router-dom"
 import { ArrowUp, ArrowUpRight, Ship, Sparkles, ShieldCheck } from "lucide-react"
 import { useApp, useLang, type MenuRequest } from "./api"
-import { decisionPath, decisions, money, sales } from "./labels"
+import { money, sales } from "./labels"
 import { Flag, Modal, Spinner } from "./ui"
 import { Copy } from "./panels"
 import { rateDraft } from "./editor"
@@ -27,14 +27,14 @@ interface Entry {
 }
 function Source({ item, close }: { item: Ref | Decision; close: () => void }) {
   const { t } = useLang()
-  const isDecision = (source: Ref | Decision): source is Decision => source.kind in decisions
+  const isDecision = (source: Ref | Decision): source is Decision => "path" in source
   return (
     <Link
       className="source"
       onClick={close}
-      to={isDecision(item) ? decisionPath(item) : "/" + item.kind + "/" + item.id}
+      to={isDecision(item) ? item.path : "/" + item.kind + "/" + item.id}
     >
-      {item.number} {isDecision(item) ? t(...decisions[item.kind]) : ""}
+      {item.number} {isDecision(item) ? t(...item.label) : ""}
       <ArrowUpRight size={12} />
     </Link>
   )

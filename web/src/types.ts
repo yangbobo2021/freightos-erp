@@ -66,15 +66,31 @@ export type Page<T> = { count: number; next?: string | null; previous?: string |
 export type Ref = { kind: Kind; id: number; number: string; label?: string }
 export type Conflict = { field: string; values: { source: string; value: string }[] }
 export type Decision = {
-  kind: "eta" | "task" | "approval" | "overdue" | "cutoff" | "mail" | "mismatch"
+  kind: string
+  group: string
+  key: string
   number: string
   id: number
   priority: number
   due?: string
+  at?: string
+  window: "late" | "today" | "future" | "none"
   title?: string
   customer?: string
   shipment?: number
   issues?: Conflict[]
+  path: string
+  step: [string, string]
+  label: [string, string]
+  why: [string, string]
+  owner?: number
+  mine: boolean
+  managed?: boolean
+  review: boolean
+  refs: string[]
+  proposal?: { shipment?: number; source?: number }
+  task?: { path: string; id: number; number: string; title: string; due: string }
+  plan?: { path: string; id: number; number: string }
 }
 export type RouteTotal = { origin: string; destination: string; count: number; sea: number }
 export type Balance = {
@@ -101,6 +117,9 @@ export type Overview = {
   mail: number
   review: number
   alerts: Decision[]
+  scopes: Record<string, number>
+  windows: Record<string, number>
+  as_of: string
   attention: number
   urgent: number
   totals: Totals

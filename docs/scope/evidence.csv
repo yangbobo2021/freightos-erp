@@ -608,6 +608,7 @@ G008,ops/tests/test_creditnotes.py::Credits.test_two_originals_commit_once_and_c
 G008,ops/tests/test_settlement.py::Settlement.test_delivery_dispute_blocks_individual_and_batch_then_requires_release
 G008,ops/tests/test_settlement.py::Settlement.test_reduce_preserves_original_and_cannot_consume_applied_cash
 G008,ops/tests/test_settlement.py::Settlement.test_reverse_and_rebill_preserves_immutable_original_charge
+G008,web/tests/agenda.spec.ts::route a review to a second finance user and remove it when posted
 G008,"web/tests/billing.spec.ts::resolve a dispute, credit one line and reverse a payment across bills"
 G008,web/tests/creditnotes.spec.ts::match one supplier note to two AP bills and approve the full set independently
 G009,ops/tests/test_profit.py::Earnings.test_closing_aging_matches_period_statement_after_late_reversal_and_void
@@ -739,12 +740,14 @@ N006,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_iso
 N006,ops/tests/test_insights.py::InsightsTests.test_actionable_suggestions_have_live_evidence_and_no_implicit_writes
 N006,"web/tests/00-export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
 N006,web/tests/00-export.spec.ts::turn a discrepancy into one reviewed follow-up assigned to the shipment
+N006,"web/tests/agenda.spec.ts::prepare from a live enquiry, preserve a saved plan and never apply it just by viewing"
 N007,ops/tests/test_agenda.py::Evidence.test_draft_from_inbox_is_visible_only_under_permitted_scope
 N007,ops/tests/test_agenda.py::FinancialAgenda.test_review_eligibility_live_receipts_and_multi_line_bill
 N007,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N007,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 N007,ops/tests/test_insights.py::InsightsTests.test_actionable_suggestions_have_live_evidence_and_no_implicit_writes
 N007,ops/tests/test_road_batch.py::BatchTests.test_preview_recheck_write_and_whole_batch_cancellation
+N007,web/tests/agenda.spec.ts::route a review to a second finance user and remove it when posted
 N008,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 N008,ops/tests/test_decisions.py::DecisionsTests.test_stale_proposal_replan_and_human_override
 N008,ops/tests/test_recall.py::RecallTests.test_recheck_evidence_before_accepting_a_suggestion

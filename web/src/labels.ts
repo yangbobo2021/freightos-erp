@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import type { Kind, Lang, Role, Ports, Decision } from "./types"
+import type { Kind, Lang, Role, Ports } from "./types"
 export type T = (zh: string, en: string) => string
 export const labels: Record<Kind, [string, string]> = {
   shipments: ["单票业务", "Shipments"],
@@ -197,29 +197,6 @@ export const fields: Record<string, [string, string]> = {
   occurred_on: ["实际日期", "Event date"],
   password: ["密码", "Password"],
 }
-export const decisions: Record<Decision["kind"], [string, string]> = {
-  cutoff: ["临近截关", "Cut-off approaching"],
-  mismatch: ["单证数据不一致", "Document mismatch"],
-  overdue: ["账单逾期", "Invoice overdue"],
-  eta: ["到港待确认", "Check arrival"],
-  task: ["任务待处理", "Open task"],
-  approval: ["报价待审批", "Review quote"],
-  mail: ["新委托待处理", "New enquiry"],
-}
-export const decisionPath = (item: Decision) =>
-  "/" +
-  {
-    overdue: "charges",
-    task: "tasks",
-    approval: "quotes",
-    mail: "inbox",
-    eta: "shipments",
-    mismatch: "shipments",
-    cutoff: "shipments",
-  }[item.kind] +
-  "/" +
-  item.id +
-  (item.kind === "mismatch" ? "?tab=documents" : "")
 export const port = (ports: Ports, lang: Lang, key: string) => ports[key]?.[lang] || key
 let currencyPlaces: Record<string, { precision: number }> = {}
 export function setCurrencyPlaces(currencies?: Record<string, { precision: number }>) {

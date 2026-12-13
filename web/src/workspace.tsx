@@ -50,7 +50,7 @@ import type { Session, Workspace, Overview, Ports, Member, Kind } from "./types"
 import { labels, roles, type T } from "./labels"
 import { Brand, Load } from "./ui"
 import { Finder } from "./finder"
-import { Dashboard, Decisions, Analytics, NetworkPage } from "./overview"
+import { Dashboard, Analytics, NetworkPage } from "./overview"
 import { Collection } from "./collection"
 import { Details } from "./detail"
 import { Editor } from "./editor"
@@ -58,6 +58,7 @@ import { Assistant } from "./assistant"
 import "./workspace.css"
 
 import Studio from "./studio"
+import { Decisions } from "./agenda"
 const Settings = lazy(() => import("./settings").then((m) => ({ default: m.Settings })))
 const Remittances = lazy(() => import("./ledger").then((m) => ({ default: m.Remittances })))
 const RemittanceView = lazy(() => import("./ledger").then((m) => ({ default: m.RemittanceView })))
@@ -661,7 +662,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
             </main>
             {pathname !== "/" &&
               !pathname.startsWith("/studio") &&
-              !["charges", "analytics", "performance"].includes(section) && (
+              !["charges", "analytics", "performance", "decisions"].includes(section) && (
                 <button
                   className="floating-ai"
                   type="button"
