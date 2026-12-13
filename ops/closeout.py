@@ -10,7 +10,7 @@ from .access import LEADS, require
 from .boards.base import route
 from .localization import english, error_fields
 from .models import Stage
-from .transport import settlement_checks, stage_checks, verify_day
+from .transport import milestone_checks, verify_day
 
 AREAS = {
     "air": ("空运放货", "Air release", "air-files"),
@@ -55,9 +55,9 @@ def details(value):
     return str(value)
 
 
-def inspect(request, job):
+def inspect(request, job, day=None):
     require(request, LEADS)
-    day = timezone.localdate()
+    day = day or timezone.localdate()
     issues = []
     result = dict(
         day=day, number=job.number, version=job.version, stage=job.stage, issues=issues, ready=False
@@ -66,8 +66,7 @@ def inspect(request, job):
         return result
 
     checks = chain(
-        stage_checks(job, Stage.CLOSED, day),
-        settlement_checks(job),
+        milestone_checks(job, Stage.CLOSED, day),
         [("day", lambda: verify_day(job, day))],
     )
     for key, check in checks:

@@ -429,45 +429,77 @@ def settlement_checks(job):
     yield "documents", documents
 
 
-def validate_step(job, target, day=None, *, prospective=False):
-    ensure_open(job)
-    for _, check in stage_checks(job, target, day, prospective=prospective):
-        check()
+def milestone_checks(job, target, day=None, *, prospective=False):
+    """Yield the independent predicates in the order used by an actual transition."""
+    yield from stage_checks(job, target, day, prospective=prospective)
     if target == Stage.CANCELLED:
-        if (
-            job.stage not in (Stage.DRAFT, Stage.BOOKED)
-            or job.charges.filter(state__in=["invoiced", "paid"]).exists()
-            or job.charges.filter(bill_lines__reserved=True).exists()
-            or job.charges.filter(accruals__state="open").exists()
-        ):
-            raise ValidationError("仅装箱前且没有已登记、制单中或已预提的费用时可以取消。")
+
+        def cancel():
+            if (
+                job.stage not in (Stage.DRAFT, Stage.BOOKED)
+                or job.charges.filter(state__in=["invoiced", "paid"]).exists()
+                or job.charges.filter(bill_lines__reserved=True).exists()
+                or job.charges.filter(accruals__state="open").exists()
+            ):
+                raise ValidationError("仅装箱前且没有已登记、制单中或已预提的费用时可以取消。")
+
+        yield "cancel", cancel
         return
     if target != next_step(job):
         raise ValidationError("请按下一运输节点推进。")
     if target in (Stage.BOOKED, Stage.DELIVERED):
         from .billing.exposure import guard
 
-        guard(job.workspace, [job], "booking" if target == Stage.BOOKED else "release")
+        yield (
+            "credit",
+            lambda: guard(job.workspace, [job], "booking" if target == Stage.BOOKED else "release"),
+        )
     if target == Stage.BOOKED:
-        if not (job.consol_id and job.booking):
-            raise ValidationError("请先关联集运主单并登记订舱或预报凭据。")
-        verify_legs(job)
+
+        def booking():
+            if not (job.consol_id and job.booking):
+                raise ValidationError("请先关联集运主单并登记订舱或预报凭据。")
+
+        yield "booking", booking
+        yield "legs", lambda: verify_legs(job)
     if target == Stage.LOADED or (job.direction == Direction.IMPORT and target == Stage.DEPARTED):
-        if (
-            job.equipment in CONTAINERS
-            and len([c for c in job.containers.all() if not c.returned]) != job.quantity
-        ):
-            raise ValidationError("在用货柜数量须与计划箱量一致。")
-        if not job.packages or not job.weight or not job.goods:
-            raise ValidationError("请先补齐品名、件数和毛重。")
-        verify_cargo(job)
-    if target == Stage.DEPARTED and not ((job.direct or job.hbl) and job.consol.mbl):
-        raise ValidationError("启运前请补齐主单号和适用的分单号。")
-    if target == Stage.ARRIVED and any(not leg.arrived_at for leg in active(job.legs.all())):
-        raise ValidationError("请完成各运输段交接再登记全程到达。")
+
+        def equipment():
+            if (
+                job.equipment in CONTAINERS
+                and len([c for c in job.containers.all() if not c.returned]) != job.quantity
+            ):
+                raise ValidationError("在用货柜数量须与计划箱量一致。")
+
+        def commodity():
+            if not job.packages or not job.weight or not job.goods:
+                raise ValidationError("请先补齐品名、件数和毛重。")
+
+        yield "equipment", equipment
+        yield "commodity", commodity
+        yield "cargo", lambda: verify_cargo(job)
+    if target == Stage.DEPARTED:
+
+        def waybill():
+            if not ((job.direct or job.hbl) and job.consol_id and job.consol.mbl):
+                raise ValidationError("启运前请补齐主单号和适用的分单号。")
+
+        yield "waybill", waybill
+    if target == Stage.ARRIVED:
+
+        def connections():
+            if any(not leg.arrived_at for leg in active(job.legs.all())):
+                raise ValidationError("请完成各运输段交接再登记全程到达。")
+
+        yield "legs", connections
     if target == Stage.CLOSED:
-        for _, check in settlement_checks(job):
-            check()
+        yield from settlement_checks(job)
+
+
+def validate_step(job, target, day=None, *, prospective=False):
+    ensure_open(job)
+    for _, check in milestone_checks(job, target, day, prospective=prospective):
+        check()
 
 
 def stage_roles(target):
@@ -482,19 +514,20 @@ def stage_roles(target):
     return OPERATIONS
 
 
-def verify_day(job, day):
+def verify_day(job, day, target=None):
     if day > timezone.localdate() or any(m.occurred_on > day for m in job.milestones.all()):
         raise ValidationError("节点日期应不早于上一节点且不晚于今天。")
+    if target == Stage.ARRIVED and any(
+        leg.arrived_at and timezone.localdate(leg.arrived_at) > day
+        for leg in active(job.legs.all())
+    ):
+        raise ValidationError("到达日期不能早于末段到达。")
 
 
 def record_stage(request, job, target, day, evidence):
     require(request, stage_roles(target))
     validate_step(job, target, day)
-    verify_day(job, day)
-    if target == Stage.ARRIVED and any(
-        timezone.localdate(leg.arrived_at) > day for leg in active(job.legs.all())
-    ):
-        raise ValidationError("到达日期不能早于末段到达。")
+    verify_day(job, day, target)
     if target == Stage.CANCELLED:
         cancel_related(request, job, evidence)
     event = Milestone.objects.create(
@@ -605,6 +638,17 @@ class Shipments(EditRecords):
 
         require(request, LEADS)
         return Response(inspect(request, self.get_object()))
+
+    @action(detail=True, methods=["get"])
+    @consistent_read
+    def readiness(self, request, pk=None):
+        from rest_framework.response import Response
+
+        from .readiness import inspect
+
+        on = request.query_params.get("on")
+        day = serializers.DateField().run_validation(on) if on is not None else timezone.localdate()
+        return Response(inspect(request, self.get_object(), day))
 
     @action(detail=True, methods=["get"])
     def credit(self, request, pk=None):

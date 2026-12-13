@@ -139,6 +139,10 @@ class MovementTests(BusinessCase):
                     for stage in stages.split():
                         if direction == "import" and stage == "departed":
                             self.advance("cleared", 400)
+                        check = self.call("get", self.path + "/readiness", dict(on=str(self.day)))
+                        self.assertEqual(check["target"], stage)
+                        self.assertTrue(check["ready"], check)
+                        self.assertTrue(check["allowed"])
                         job = self.advance(stage)
                         self.assertEqual(job["stage"], stage)
                         if stage == "booked":

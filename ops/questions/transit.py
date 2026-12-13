@@ -7,7 +7,7 @@ from ..access import LEADS, STAFF
 from ..assistant import workspace_job
 from ..models import Stage
 from ..movement import next_step
-from . import handover, segments
+from . import checkpoints, handover, segments
 from .journey import Journey, joined
 from .lookup import stage
 
@@ -103,7 +103,7 @@ def draft(j):
     return text + t("\n\n顺祝商祺", "\n\nBest regards")
 
 
-def progress(q, source, ref, *, notice=False):
+def progress(q, source, ref, *, notice=False, check=False):
     job = workspace_job(q.ws, pk=source.pk)
     j = Journey(q, job)
     t = q.t
@@ -138,6 +138,14 @@ def progress(q, source, ref, *, notice=False):
                 t("核实放行和交接", "Check release and handover"),
             ],
         )
+    step = next_step(job)
+    todo = t(*NEXT[step]) if step else ""
+    if step == Stage.BOOKED:
+        todo = (
+            t("进口预报", "Import pre-alert") if job.direction == "import" else t("订舱", "Booking")
+        )
+    if check:
+        return checkpoints.answer(j, scope, changed, todo, stage(job, q), ref)
     release = bool(RELEASE.search(q.text))
     action = bool(WORK.search(q.text))
     route = not (release or action) or bool(TIMES.search(q.text))
@@ -158,14 +166,7 @@ def progress(q, source, ref, *, notice=False):
         segments.carriers(j)
     if j.hold and not release:
         summary.append(t("放行前需财务复核。", "Finance review required before release."))
-    if step := next_step(job):
-        todo = t(*NEXT[step])
-        if step == Stage.BOOKED:
-            todo = (
-                t("进口预报", "Import pre-alert")
-                if job.direction == "import"
-                else t("订舱", "Booking")
-            )
+    if step:
         summary.append(joined(t("下一项待确认", "Next to verify"), todo))
     if ref:
         j.notes.append(joined(t("按完整编号匹配", "Matched by full reference"), ref.label(q)))
@@ -179,6 +180,8 @@ def progress(q, source, ref, *, notice=False):
         options.append(t("核实放行和交接", "Check release and handover"))
     if not action:
         options.append(t("有哪些异常和待办？", "Which exceptions and tasks?"))
+    if step and step != Stage.CLOSED:
+        options.append(t("下一节点还缺什么？", "Check next milestone"))
     if q.req.commercial:
         options.append(t("查看本票收付", "Show all payments"))
     if q.req.member.role in LEADS and job.stage == Stage.DELIVERED:

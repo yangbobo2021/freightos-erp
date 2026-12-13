@@ -165,8 +165,17 @@ class CreditDecisions(Control, FundsCase):
             self.check_job(self.jobs[0]),
             dict(controlled=True, blocked=["booking", "release"], details=None),
         )
+        inspection = f"shipments/{self.jobs[0]['id']}/readiness"
+        results = self.call("get", inspection)
+        self.assertEqual(results["issues"][0]["key"], "credit")
+        self.assertEqual(results["issues"][0]["to"], "")
+        self.assertNotIn("USD", str(results))
+        self.assertNotIn("Review 404", str(results))
         self.call("get", "credit-controls", status=403)
         self.use(self.member("sales"), self.workspace)
+        sale = self.call("get", inspection)
+        self.assertTrue(sale["issues"][0]["to"].startswith("/credit?customer="))
+        self.assertFalse(sale["allowed"])
         self.revision(policy, "exception", 403)
         self.use(self.owner, self.remote)
         self.call("get", f"credit-controls/{policy['id']}", status=404)

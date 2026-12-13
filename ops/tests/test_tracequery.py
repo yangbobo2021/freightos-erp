@@ -30,6 +30,13 @@ class AirReferences(Ask, AirCase):
             self.assertIsNone(reply["proof"]["plan"])
         self.assertEqual(self.ask("第 1 票", reply)["proof"]["shipment"], b["id"])
         self.assertEqual(self.ask("Choose 2", reply, lang="en")["proof"]["shipment"], a["id"])
+        check = self.ask("MAWB " + code + " 下一节点还缺什么？")
+        self.assertIn("关联 2 票", check["answer"])
+        choice = self.ask("第 1 票", check)
+        self.assertEqual(choice["proof"]["title"], "下一节点核对")
+        self.assertEqual(choice["proof"]["shipment"], b["id"])
+        self.assertNotIn(a["number"], str(choice))
+        self.assertEqual(self.ask("同号其他单票", choice)["proof"]["rows"], check["proof"]["rows"])
         for key in ("HAWB PF1A", "house awb no. pf1a", "航空分单号 PF1A", "ＰＦ１Ａ"):
             picked = self.ask(key)
             self.assertEqual(picked["proof"]["shipment"], a["id"])

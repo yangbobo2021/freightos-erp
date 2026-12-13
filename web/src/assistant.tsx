@@ -141,6 +141,7 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
     ? [
         t("运输进度", "Shipment status"),
         t("核实放行和交接", "Check release and handover"),
+        t("下一节点还缺什么？", "Check next milestone"),
         t("这票还有哪些待办和风险？", "Review this job and its risks"),
         ...(leads.includes(ws.role) ? [t("这票能结案吗？", "Can I close this shipment?")] : []),
         t("草拟客户进度邮件", "Draft a status email"),

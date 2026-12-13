@@ -10,7 +10,7 @@ from ..access import COMMERCIAL, positive_id, require
 from ..assistant import LABELS
 from ..boards.base import INTERNAL
 from ..models import Shipment, Stage
-from . import accounts, closing
+from . import accounts, checkpoints, closing
 from .references import Reference, connected
 
 SIZE = 8
@@ -50,7 +50,7 @@ def stage(job, q, code=None):
     return q.t(*LABELS[code])
 
 
-def choices(q, ref, page, query):
+def choices(q, ref, page, query, *, check=False):
     t = q.t
     count = query.count()
     if not count:
@@ -87,7 +87,7 @@ def choices(q, ref, page, query):
             f"{count} linked shipments. Select one by customer, house or lane.",
         ),
         ref.label(q),
-        scope={"matches": dict(ref=ref.public(), page=page, ids=[j.pk for j in jobs])},
+        scope={"matches": dict(ref=ref.public(), page=page, ids=[j.pk for j in jobs], check=check)},
         rows=[
             dict(
                 label=f"{j.number} · {stage(j, q)}",
@@ -135,6 +135,7 @@ def lookup(q, codes, ref, *, notice=False):
     match = q.prior.get("matches")
     current = q.prior.get("transport")
     key = req.data.get("shipment")
+    check = bool(not notice and checkpoints.INTENT.search(text))
     if ref and codes:
         raise ValidationError(
             q.t("请先指定一个单票或运输编号。", "Specify one shipment or freight reference.")
@@ -144,14 +145,21 @@ def lookup(q, codes, ref, *, notice=False):
         linked = connected(q.ws, ref)
         two = list(linked[:2])
         if len(two) != 1:
-            return choices(q, ref, 0, linked)
+            return choices(q, ref, 0, linked, check=check)
         job = two[0]
     elif match and not codes:
         require(req, INTERNAL)
         ref = Reference(**match["ref"])
         page = match["page"]
+        check = check or match.get("check", False)
         if BACK.fullmatch(text) or MORE.fullmatch(text):
-            return choices(q, ref, page + (1 if MORE.fullmatch(text) else -1), connected(q.ws, ref))
+            return choices(
+                q,
+                ref,
+                page + (1 if MORE.fullmatch(text) else -1),
+                connected(q.ws, ref),
+                check=check,
+            )
         if pick := PICK.fullmatch(text):
             index = int(pick[1] or pick[2]) - page * SIZE - 1
             if not 0 <= index < len(match["ids"]):
@@ -160,11 +168,12 @@ def lookup(q, codes, ref, *, notice=False):
                 )
             job = scoped(q, ref, match["ids"][index])
         else:
-            return choices(q, ref, page, connected(q.ws, ref))
+            return choices(q, ref, page, connected(q.ws, ref), check=check)
     elif current and not codes and (not key or positive_id(key) == q.prior["job"]):
         if not (
             STATUS.search(text)
             or AGAIN.search(text)
+            or check
             or notice
             or accounts.wants(text)
             or closing.INTENT.search(text)
@@ -186,7 +195,9 @@ def lookup(q, codes, ref, *, notice=False):
             job = get_object_or_404(Shipment, workspace=q.ws, pk=q.prior["job"])
     elif (
         not notice
-        and (STATUS.search(text) or codes and (text.upper() in codes or AGAIN.search(text)))
+        and (
+            check or STATUS.search(text) or codes and (text.upper() in codes or AGAIN.search(text))
+        )
         and (codes or key or q.prior.get("job"))
     ):
         require(req, INTERNAL)
@@ -205,7 +216,7 @@ def lookup(q, codes, ref, *, notice=False):
         return accounts.job_account(q, job, accounts.side(question))
     from .transit import progress
 
-    answer = progress(q, job, ref, notice=notice)
+    answer = progress(q, job, ref, notice=notice, check=check)
     if WRITE.search(text) and not notice and not accounts.MUTATION.search(text):
         answer["answer"] = (
             q.t("仅查询，未办理业务。\n", "Read only. No action was taken.\n") + answer["answer"]

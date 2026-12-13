@@ -12,7 +12,7 @@ from ..assistant import NOTICE
 from ..models import Shipment
 from ..records import text_input
 from ..report_read import consistent_read
-from . import accounts, closing, register
+from . import accounts, checkpoints, closing, register
 from .context import Question
 from .lookup import lookup
 from .references import KINDS, Reference, normalized, split
@@ -64,6 +64,13 @@ def resolve(q, codes):
             return result
     if NOTICE.search(text):
         return
+    if not (refs or external or GLOBAL.search(text)) and checkpoints.INTENT.search(text):
+        raise ValidationError(
+            q.t(
+                "请先指定一张单票或一个运输编号核对下一节点。",
+                "Select a shipment or enter a freight reference to check the next milestone.",
+            )
+        )
     if closing.INTENT.search(text) and not GLOBAL.search(text):
         if refs or external:
             raise ValidationError(

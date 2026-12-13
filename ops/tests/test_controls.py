@@ -96,7 +96,15 @@ class TradeTests(AirCase):
         self.policy(t)
         self.advance("booked", self.job0)
         self.advance("loaded", self.job0, 400)
+        path = f"shipments/{self.job0['id']}/readiness"
+        self.use(self.member(Role.SERVICE), self.workspace)
+        blocked = self.call("get", path)
+        row = next(x for x in blocked["issues"] if x["key"] == "controls")
+        self.assertEqual(row["to"], "")
+        self.assertNotIn("River Labs", str(blocked))
         self.use(self.agent, self.workspace)
+        row = next(x for x in self.call("get", path)["issues"] if x["key"] == "controls")
+        self.assertTrue(row["to"].startswith("/work/screenings?shipment="))
         r = self.case(extra=[dict(role="owner", name="Extra party", address="Port 9")])
         self.assertEqual(
             self.extra(r)["candidates"], [dict(position=1, kind="alias", score=100, decision="")]
