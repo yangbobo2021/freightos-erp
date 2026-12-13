@@ -17,7 +17,7 @@ from ..transit.process import guard as transit
 from . import clearance as gate
 from . import common as c
 from . import equipment as a
-from . import notes, orders
+from . import notes, orders, receiving
 from . import timetable as t
 from .models import RailEvent, RailLoad, RailNote
 
@@ -224,7 +224,9 @@ def exchange(board, train, d, load=True):
     call = stops[train.current - 1]
     o = hop.plan.order
     rows = lots(hop)
-    facts = tally(hop, d, rows)
+    variance, facts = receiving.validate(hop, d) if not load else (None, None)
+    if facts is None:
+        facts = tally(hop, d, rows)
     ensure(
         hop.train_id == train.pk and hop.state == ("planned" if load else "arrived"),
         "承运段状态不匹配。",
@@ -245,6 +247,9 @@ def exchange(board, train, d, load=True):
     for item in rows:
         revise(item, state="loaded" if load else "unloaded")
     event = trace(board, train, call, "load" if load else "unload", d, hop=hop, **facts)
+    if variance:
+        revise(variance, state="applied", event=event)
+        record_event(board.req, variance, "applied", event=event.number)
     if load:
         revise(o)
     else:

@@ -109,3 +109,6 @@ def guard_step(job, target, day):
         ensure(all(r.state in ("arrived", "done") for r in rows), "请先完成铁路到站交接。")
     if target in (Stage.DELIVERED, Stage.CLOSED):
         ensure(all(r.state == "done" for r in rows), "铁路委托尚未交付。")
+        from .delivery import require_receipts
+
+        require_receipts(rows, day)

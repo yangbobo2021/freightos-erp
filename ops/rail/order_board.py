@@ -11,9 +11,10 @@ from ..models import CargoLine, Container, Customer
 from . import common as c
 from . import orders as o
 from .models import RailLot, RailOrder, RailStation
-from .note_board import NoteActions, register_notes
+from .note_board import register_notes
 from .operation_board import order_movement
 from .path_board import reservations
+from .reception_board import ReceiptActions, distribution
 
 BOX = Lookup(
     Container,
@@ -233,7 +234,7 @@ def messages(r):
 
 
 @register
-class Orders(NoteActions):
+class Orders(ReceiptActions):
     model = RailOrder
     slug = c.BOOKINGS
     title = "铁路委托|Rail bookings"
@@ -292,6 +293,7 @@ class Orders(NoteActions):
             order_details(r),
             *reservations(r),
             register_notes(r),
+            *distribution(r),
             *order_movement(r),
             content_table(r),
             ledger(r) if r.state != "void" else None,

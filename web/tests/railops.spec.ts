@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { expect } from "@playwright/test"
-import { test, open, dialog, save, colleague, peerAccess, fit, lookup } from "./support"
-import { activeRail, verification, afterHours } from "./rail"
+import { test, open, dialog, save, colleague, field, peerAccess, fit, lookup } from "./support"
+import { activeRail, advanceFile, verification, afterHours } from "./rail"
 
 test("marshal and unload a rail consignment, preserving wagon custody through arrival", async ({
   page: p,
@@ -10,7 +10,7 @@ test("marshal and unload a rail consignment, preserving wagon custody through ar
 }) => {
   const lead = await colleague(browser, add, "manager")
   try {
-    const { train, order, setup } = await activeRail(p, add, await peerAccess(lead))
+    const { train, order, setup, job } = await activeRail(p, add, await peerAccess(lead))
     await p.goto(train.link)
     const act = async (name: string, n: number, extra: Record<string, string> = {}) => {
       await open(p, name, {
@@ -44,6 +44,41 @@ test("marshal and unload a rail consignment, preserving wagon custody through ar
     await fit(p)
     await p.goto(order.link)
     await expect(p.locator("h1 .badge")).toHaveText("已到站")
+    await advanceFile(p, add, job, ["arrived"], -1)
+    await p.reload()
+    const receipt = {
+      place: "Door 3",
+      authority: "Consignee appointment",
+      counterparty: "Cold Storage",
+      ...verification,
+    }
+    await open(p, "登记到货通知", {
+      ...receipt,
+      at: afterHours(-12).slice(0, 16),
+      reference: "Contact" + setup.id,
+    })
+    await field(dialog(p), "channel").selectOption("mail")
+    await dialog(p).getByLabel("实际时间 · 时区").selectOption("+00:00")
+    await save(p)
+    await open(p, "登记提货", {
+      ...receipt,
+      at: afterHours(-3).slice(0, 16),
+      reference: "Pickup" + setup.id,
+      "lines-0-packages": "30",
+    })
+    await lookup(p, "lines-0-lot", "LOT" + setup.id)
+    await dialog(p).getByLabel("实际时间 · 时区").selectOption("+00:00")
+    await save(p)
+    await expect(p.locator("h1 .badge")).toHaveText("交接结清")
+    await p
+      .getByRole("row")
+      .filter({ hasText: "Pickup" + setup.id })
+      .getByRole("link")
+      .click()
+    const downloading = p.waitForEvent("download")
+    await p.getByText("下载回执包", { exact: true }).click()
+    expect((await downloading).suggestedFilename()).toMatch(/\.zip$/)
+    await fit(p)
   } finally {
     await lead.close()
   }

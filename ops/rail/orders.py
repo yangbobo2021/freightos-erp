@@ -29,7 +29,7 @@ STATES = {
     "planned": "已配载|Allocated",
     "moving": "运输中|Moving",
     "arrived": "已到站|At destination",
-    "done": "已交付|Delivered",
+    "done": "交接结清|Handover closed",
     "void": "已取消|Cancelled",
 }
 ACTIONS = {

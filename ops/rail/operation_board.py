@@ -22,8 +22,8 @@ SEALS = lines(
     hi=500,
 )
 RECEIPT = [
-    count("packages", "实交件数|Actual packages"),
-    qty("weight", "货物毛重 kg（不含箱）|Gross excluding box kg"),
+    count("packages", "实交件数|Actual packages", 0),
+    qty("weight", "货物毛重 kg（不含箱）|Gross excluding box kg", 0),
     SEALS,
     *c.TRACE,
 ]
@@ -121,7 +121,7 @@ def receipt_table(events):
                 x.reference,
                 x.counterparty,
                 x.actor.user.username,
-                x.details.get("packages") or " · ".join(x.details.get("vehicles", [])),
+                x.details.get("packages", " · ".join(x.details.get("vehicles", []))),
                 x.evidence,
             ]
             for x in events.select_related(

@@ -101,3 +101,4 @@ meta.md       规约的规约
 | [railpaths.md](packages/railpaths.md) | 铁路路径与分段配载 |
 | [railnotes.md](packages/railnotes.md) | 铁路运单 |
 | [railops.md](packages/railops.md) | 班列实绩与交接 |
+| [railreceipts.md](packages/railreceipts.md) | 铁路实收与提货 |

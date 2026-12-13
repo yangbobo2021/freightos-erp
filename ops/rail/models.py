@@ -495,3 +495,87 @@ class RailAuthority(Record):
                 name="rail_authority_once",
             )
         ]
+
+
+class RailVariance(Reviewed):
+    hop = m.ForeignKey(RailHop, on_delete=P, related_name="variances")
+    at = m.DateTimeField()
+    reference = m.CharField(max_length=100)
+    counterparty = m.CharField(max_length=140)
+    place = m.CharField(max_length=180)
+    report = m.CharField(max_length=300, blank=True)
+    outcome = m.CharField(max_length=16, blank=True)
+    settled_at = m.DateTimeField(null=True)
+    event = m.OneToOneField(RailEvent, on_delete=P, related_name="variance", null=True)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["hop"],
+                condition=m.Q(state__in=("draft", "approved", "applied")),
+                name="one_rail_variance",
+            ),
+            m.UniqueConstraint(fields=["hop", "reference"], name="rail_variance_receipt"),
+        ]
+
+
+class RailObservation(Record):
+    variance = m.ForeignKey(RailVariance, on_delete=P, related_name="observations")
+    lot = m.ForeignKey(RailLot, on_delete=P, related_name="observations")
+    packages = m.PositiveIntegerField()
+    damaged = m.PositiveIntegerField()
+    weight = units()
+    seal = m.CharField(max_length=40, blank=True)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(fields=["variance", "lot"], name="rail_observe_one_lot"),
+            m.CheckConstraint(
+                condition=m.Q(damaged__lte=m.F("packages")), name="rail_observed_damaged"
+            ),
+        ]
+
+
+class RailDelivery(Numbered):
+    order = m.ForeignKey(RailOrder, on_delete=P, related_name="receipts")
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    at = m.DateTimeField()
+    kind = m.CharField(max_length=16)
+    reference = m.CharField(max_length=100)
+    counterparty = m.CharField(max_length=140)
+    evidence = m.CharField(max_length=300)
+    authority = m.CharField(max_length=200)
+    place = m.CharField(max_length=180)
+    channel = m.CharField(max_length=20, blank=True)
+    signature = m.BinaryField(null=True)
+    signed_hash = m.CharField(max_length=64, blank=True)
+    photo = m.BinaryField(null=True)
+    photo_hash = m.CharField(max_length=64, blank=True)
+    mime = m.CharField(max_length=24, blank=True)
+    authorised = m.BooleanField(default=False)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(fields=["order", "reference"], name="rail_receipt_reference"),
+            m.UniqueConstraint(
+                fields=["order"], condition=m.Q(kind="settle"), name="rail_close_delivery"
+            ),
+        ]
+
+
+class RailReceiptLine(Record):
+    receipt = m.ForeignKey(RailDelivery, on_delete=P, related_name="lines")
+    lot = m.ForeignKey(RailLot, on_delete=P, related_name="distributions")
+    packages = m.PositiveIntegerField()
+    damaged = m.PositiveIntegerField()
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(fields=["receipt", "lot"], name="one_lot_per_receipt"),
+            m.CheckConstraint(
+                condition=m.Q(damaged__lte=m.F("packages"), packages__gt=0),
+                name="rail_deliver_damaged",
+            ),
+        ]

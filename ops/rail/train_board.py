@@ -21,8 +21,9 @@ from . import marshalling as m
 from . import timetable as t
 from .cards import REVIEWED, scope
 from .models import RailAuthority, RailTrain, TrainWagon
-from .operation_board import Operations, controls, receipt_table, work
+from .operation_board import controls, receipt_table, work
 from .path_board import cargo
+from .reception_board import CountActions, incoming
 
 SEQUENCE = [
     count("position", "车序起点|Starting position", 1, 9999),
@@ -240,7 +241,7 @@ def changes(train):
 
 
 @register
-class Trains(Operations):
+class Trains(CountActions):
     slug = c.TRAINS
     model = RailTrain
     title = "班列与调车|Trains & wagons"
@@ -301,6 +302,7 @@ class Trains(Operations):
             segment_table(stops, capacity),
             manifest(slots),
             cargo(r),
+            incoming(r) if r.current else None,
             receipt_table(r.events.all()) if r.current else None,
             controls(RailAuthority.objects.filter(call__train=r)) if r.current else None,
             changes(r),
