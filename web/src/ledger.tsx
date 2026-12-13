@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { useState } from "react"
-import { Link, NavLink, useNavigate, useSearchParams, useParams } from "react-router-dom"
+import { Link, useNavigate, useSearchParams, useParams } from "react-router-dom"
 import { ArrowRight, CheckCheck, Printer, Search } from "lucide-react"
 import { queryString, useApp, useDebounced, useLang, useQuery } from "./api"
 import { money, finance, day, leads } from "./labels"
@@ -9,7 +9,7 @@ import { Card, See } from "./panels"
 import { precision } from "./labels"
 import { milli, amount } from "./prices"
 import type { Page, Payment } from "./types"
-import "./ledger.css"
+import { LedgerNav } from "./ledgerNav"
 
 type Side = "AR" | "AP"
 const buckets = ["current", "late30", "late60", "late90", "older", "balance"] as const
@@ -38,6 +38,9 @@ type Sheet = Page<Account> & {
   lines: Line[]
 }
 type Entry = {
+  funds: number | null
+  source: "bank" | "advance" | "payment" | "refund" | "offset"
+  cash: string
   version: number
   id: number
   number: string
@@ -52,23 +55,14 @@ type Entry = {
   allocations: (Payment & { charge: number; item: string; invoice: string })[]
 }
 
-export function LedgerNav() {
-  const { t } = useLang(),
-    { workspace } = useApp()
-  return (
-    <nav className="job-tabs ledger-tabs noprint">
-      <NavLink to="/charges" end>
-        {t("费用明细", "Charges")}
-      </NavLink>
-      <NavLink to="/bills">{t("账单管理", "Freight bills")}</NavLink>
-      {(finance.includes(workspace.role) || workspace.role === "auditor") && (
-        <NavLink to="/payables">{t("供应商对账", "Supplier matching")}</NavLink>
-      )}
-      <NavLink to="/accruals">{t("成本预提", "Accruals")}</NavLink>
-      <NavLink to="/aging">{t("账龄与对账", "Aging & statements")}</NavLink>
-      <NavLink to="/remittances">{t("收付流水", "Remittances")}</NavLink>
-    </nav>
-  )
+function sourceLabel(v: Entry["source"], t: ReturnType<typeof useLang>["t"]) {
+  return {
+    bank: t("银行流水", "Direct"),
+    payment: t("已批付款", "Approved payment"),
+    advance: t("预收预付", "Advance"),
+    offset: t("预款抵扣", "Deposit applied"),
+    refund: t("余款退回", "Refund"),
+  }[v]
 }
 
 function SidePicker({ value, onChange }: { value: Side; onChange: (s: Side) => void }) {
@@ -284,7 +278,9 @@ function Statement({ data }: { data: Sheet }) {
   const [dialog, show] = useState<Line[]>()
   const lines = data.lines.filter((r) => checked.has(r.id))
   const total = data.totals[data.currency]
-  const canPay = finance.includes(workspace.role)
+  const needsReview =
+    workspace.payment_review && data.direction === "AP" && finance.includes(workspace.role)
+  const canPay = finance.includes(workspace.role) && !needsReview
   const all = data.lines.length <= 100 && lines.length === data.lines.length
   const toggle = (id: number) => {
     const set = new Set(checked)
@@ -318,6 +314,16 @@ function Statement({ data }: { data: Sheet }) {
               <Printer size={15} />
               {t("打印对账单", "Print statement")}
             </button>
+            {needsReview && (
+              <Link
+                className="btn primary"
+                to={
+                  "/funds?" + queryString({ view: "fees", party: data.party, currency: data.currency })
+                }
+              >
+                {t("申请付款", "Request payment")}
+              </Link>
+            )}
             {canPay && (
               <button className="btn primary" disabled={!lines.length} onClick={() => show(lines)}>
                 <CheckCheck size={16} />
@@ -526,7 +532,8 @@ export function Remittances() {
                         t("往来单位", "Party"),
                         t("收付日期", "Paid"),
                         t("原始金额", "Original"),
-                        t("有效金额", "Effective"),
+                        t("现金金额", "Cash"),
+                        t("有效核销", "Applied"),
                         t("登记人", "User"),
                       ].map((n) => (
                         <th key={n}>{n}</th>
@@ -541,11 +548,17 @@ export function Remittances() {
                             {r.number}
                           </Link>
                         </td>
-                        <td>{r.reference}</td>
+                        <td>
+                          {r.reference}
+                          <div className="hint">{sourceLabel(r.source, t)}</div>
+                        </td>
                         <td>{r.party}</td>
                         <td>{r.paid_on}</td>
                         <td>
                           {r.currency} {money(r.amount, r.currency)}
+                        </td>
+                        <td>
+                          {r.currency} {money(r.cash, r.currency)}
                         </td>
                         <td>
                           {r.currency} {money(r.effective, r.currency)}
@@ -637,12 +650,20 @@ export function RemittanceView() {
           <DetailList
             items={[
               [t("流水参考号", "Reference"), data.reference],
+              [
+                t("来源", "Source"),
+                data.funds && (finance.includes(workspace.role) || workspace.role === "auditor") ? (
+                  <Link className="link" to={"/funds/" + data.funds}>
+                    {sourceLabel(data.source, t)} ↗
+                  </Link>
+                ) : (
+                  sourceLabel(data.source, t)
+                ),
+              ],
+              [t("现金金额", "Cash"), data.currency + " " + money(data.cash, data.currency)],
               [t("登记人", "User"), data.actor_name],
               [t("原始金额", "Original"), data.currency + " " + money(data.amount, data.currency)],
-              [
-                t("当前有效金额", "Effective"),
-                data.currency + " " + money(data.effective, data.currency),
-              ],
+              [t("有效核销", "Applied"), data.currency + " " + money(data.effective, data.currency)],
             ]}
           />
         </Card>

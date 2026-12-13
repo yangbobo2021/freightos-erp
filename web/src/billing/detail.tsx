@@ -244,7 +244,7 @@ export function BillDetails({ bill: live }: { bill: Bill }) {
   const [edition, change] = useState(live.edition)
   const [action, vote] = useState<Action>()
   const [params] = useSearchParams()
-  const [cash, apply] = useState(false)
+  const [cash, apply] = useState<"request" | "cash">()
   const [contact, set] = useState<Contact["event"]>()
   const [correct, request] = useState(false)
   const earlier = edition !== live.edition
@@ -382,6 +382,11 @@ export function BillDetails({ bill: live }: { bill: Bill }) {
             {!earlier && editor && draft && !self && (
               <Flag>{t("接手时请先修订并保存本单。", "Save a revision to take over as preparer.")}</Flag>
             )}
+            {b.direction === "AP" && (editor || workspace.role === "auditor") && (
+              <Link className="link" to={"/funds?bill=" + b.id}>
+                {t("关联付款申请", "Payment requests")} ↗
+              </Link>
+            )}
             <section className="card bill-facts">
               {[
                 [t("账单号", "Document"), b.reference || "—", b.issue_on],
@@ -428,9 +433,21 @@ export function BillDetails({ bill: live }: { bill: Bill }) {
                       </button>
                     )}
                     {b.state === "issued" && Number(b.balance) > 0 && (
-                      <button className="btn primary" onClick={() => apply(true)}>
-                        {t("按账单核销", "Apply payment by bill")}
-                      </button>
+                      <>
+                        {b.direction === "AP" && (
+                          <button className="btn primary" onClick={() => apply("request")}>
+                            {t("申请付款", "Request payment")}
+                          </button>
+                        )}
+                        {!(b.direction === "AP" && workspace.payment_review) && (
+                          <button
+                            className={b.direction === "AP" ? "btn" : "btn primary"}
+                            onClick={() => apply("cash")}
+                          >
+                            {t("按账单核销", "Apply payment by bill")}
+                          </button>
+                        )}
+                      </>
                     )}
                   </div>
                 )}
@@ -456,7 +473,7 @@ export function BillDetails({ bill: live }: { bill: Bill }) {
             <Sections bill={b} />
             {!earlier && b.state !== "adjusting" && <Credits bill={b} />}
             {!earlier && <Contacts bill={b} />}
-            {cash && <Cash bills={[live]} close={() => apply(false)} />}
+            {cash && <Cash bills={[live]} request={cash === "request"} close={() => apply(undefined)} />}
             {contact && <Handover bill={live} event={contact} close={() => set(undefined)} />}
             {correct && <Correct bill={live} close={() => request(false)} />}
           </div>

@@ -29,7 +29,11 @@ type Close = { close: () => void }
 export const compatible = (a: Group, b: Group) =>
   a.party === b.party && a.currency === b.currency && a.direction === b.direction
 
-export function Cash({ bills, close }: Close & { bills: Summary[] }) {
+export function Cash({
+  bills,
+  close,
+  request = false,
+}: Close & { bills: Summary[]; request?: boolean }) {
   const { t } = useLang(),
     { api, notice, refresh } = useApp(),
     navigate = useNavigate()
@@ -43,11 +47,31 @@ export function Cash({ bills, close }: Close & { bills: Summary[] }) {
   const [value, change] = useState(total)
   const [date, when] = useState(day())
   const [ref, reference] = useState("")
-  const submit = useSubmit(async (_, key) => {
+  const submit = useSubmit(async (form, key) => {
     const data = { bills: bills.map(({ id, version }) => ({ id, version })), amount: value }
     if (!plan) {
       const preview = await api<Plan>("remittances/suggest", { key, data })
       set(preview)
+      return
+    }
+    if (request) {
+      const result = await api<{ id: number }>("funds", {
+        key,
+        data: {
+          ...data,
+          kind: "payment",
+          reason: form.get("reason"),
+          evidence: form.get("evidence"),
+          planned_on: date,
+          items: plan.items
+            .filter((x) => thousandths(x.amount) > 0n)
+            .map(({ charge, version, amount }) => ({ charge, version, amount })),
+        },
+      })
+      notice(t("已申请付款", "Payment requested"))
+      close()
+      refresh()
+      navigate("/funds/" + result.id)
       return
     }
     if (!ref.trim()) throw Error(t("请提供银行流水参考号", "Enter a payment reference"))
@@ -69,7 +93,7 @@ export function Cash({ bills, close }: Close & { bills: Summary[] }) {
   })
   return (
     <Modal
-      title={t("按账单核销", "Apply payment by bill")}
+      title={request ? t("申请付款", "Request payment") : t("按账单核销", "Apply payment by bill")}
       close={close}
       size="large"
       locked={submit.busy}
@@ -82,7 +106,7 @@ export function Cash({ bills, close }: Close & { bills: Summary[] }) {
           </Flag>
           <div className="form-grid">
             <label>
-              {t("实收付金额", "Amount paid")}
+              {request ? t("申请金额", "Requested amount") : t("实收付金额", "Amount paid")}
               <input
                 name="amount"
                 required
@@ -98,26 +122,39 @@ export function Cash({ bills, close }: Close & { bills: Summary[] }) {
               />
             </label>
             <label>
-              {t("收付日期", "Payment date")}
+              {request ? t("计划付款日", "Planned date") : t("收付日期", "Payment date")}
               <input
                 type="date"
                 name="paid_on"
-                max={day()}
+                max={request ? undefined : day()}
                 value={date}
                 required
                 onChange={(e) => when(e.target.value)}
               />
             </label>
-            <label>
-              {t("流水参考号", "Bank reference")}
-              <input
-                name="reference"
-                maxLength={100}
-                required={!!plan}
-                value={ref}
-                onChange={(e) => reference(e.target.value)}
-              />
-            </label>
+            {request ? (
+              <>
+                <label>
+                  {t("付款用途", "Purpose")}
+                  <input name="reason" required={!!plan} maxLength={300} />
+                </label>
+                <label>
+                  {t("申请依据", "Supporting reference")}
+                  <input name="evidence" required={!!plan} maxLength={300} />
+                </label>
+              </>
+            ) : (
+              <label>
+                {t("流水参考号", "Bank reference")}
+                <input
+                  name="reference"
+                  maxLength={100}
+                  required={!!plan}
+                  value={ref}
+                  onChange={(e) => reference(e.target.value)}
+                />
+              </label>
+            )}
           </div>
           {!plan ? (
             <div className="bill-intent">
@@ -169,17 +206,28 @@ export function Cash({ bills, close }: Close & { bills: Summary[] }) {
             </div>
           )}
           <small>
-            {t(
-              "先抵扣较早到期的费用。仅登记已经发生的收付款，未付余额保留在原账单。",
-              "Oldest due first. Record only actual payments. The remainder stays on each bill.",
-            )}
+            {request
+              ? t(
+                  "按到期日分配后送审。批准前不改变账单余额，系统不会转账。",
+                  "Oldest due first. Submit for independent review. No money is transferred.",
+                )
+              : t(
+                  "先抵扣较早到期的费用。仅登记已经发生的收付款，未付余额保留在原账单。",
+                  "Oldest due first. Record only actual payments. The remainder stays on each bill.",
+                )}
           </small>
         </div>
         <FormFooter
           close={close}
           error={submit.error}
           busy={submit.busy}
-          submit={plan ? t("确认核销", "Confirm settlement") : t("核对分配", "Review allocations")}
+          submit={
+            plan
+              ? request
+                ? t("提交付款申请", "Submit request")
+                : t("确认核销", "Confirm settlement")
+              : t("核对分配", "Review allocations")
+          }
         />
       </form>
     </Modal>

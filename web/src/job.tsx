@@ -491,6 +491,14 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
               <Link className="btn" to={"/bills?shipment=" + job.id}>
                 {t("关联账单", "Related bills")}
               </Link>
+              <Link className="btn" to={"/accruals?state=all&shipment=" + job.id}>
+                {t("成本预提", "Accruals")}
+              </Link>
+              {(finance.includes(role) || role === "auditor") && (
+                <Link className="btn" to={"/funds?shipment=" + job.id}>
+                  {t("资金申请", "Funding")}
+                </Link>
+              )}
               {open && finance.includes(role) && (
                 <Link className="btn" to={"/bills/new?shipment=" + job.id}>
                   <Plus size={16} />

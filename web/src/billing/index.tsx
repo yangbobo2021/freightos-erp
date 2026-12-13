@@ -7,7 +7,7 @@ import { queryString, useApp, useDebounced, useLang, useQuery } from "../api"
 import { day, finance, money } from "../labels"
 import type { Page } from "../types"
 import { Empty, Heading, Load, Pager } from "../ui"
-import { LedgerNav } from "../ledger"
+import { LedgerNav } from "../ledgerNav"
 import { amount, side, states, type Summary, type Bill } from "./data"
 import { Composer } from "./compose"
 import { BillDetails } from "./detail"
@@ -19,7 +19,7 @@ function BillList() {
   const { t } = useLang(),
     { workspace } = useApp()
   const [selected, choose] = useState<Summary[]>([])
-  const [cash, apply] = useState(false)
+  const [cash, apply] = useState<"request" | "cash">()
   const [params, update] = useSearchParams()
   const page = Number(params.get("page")) || 1
   const q = params.get("q") || ""
@@ -89,11 +89,22 @@ function BillList() {
             <button type="button" className="btn" onClick={() => choose([])}>
               {t("清空选择", "Clear")}
             </button>
-            <button type="button" className="btn primary" onClick={() => apply(true)}>
-              {t("按账单核销", "Apply by bill")} · {selected.length}
-            </button>
+            {selected[0].direction === "AP" && (
+              <button className="btn primary" onClick={() => apply("request")}>
+                {t("申请付款", "Request payment")} · {selected.length}
+              </button>
+            )}
+            {!(selected[0].direction === "AP" && workspace.payment_review) && (
+              <button
+                type="button"
+                className={selected[0].direction === "AP" ? "btn" : "btn primary"}
+                onClick={() => apply("cash")}
+              >
+                {t("按账单核销", "Apply by bill")} · {selected.length}
+              </button>
+            )}
           </div>
-          {cash && <Cash bills={selected} close={() => apply(false)} />}
+          {cash && <Cash bills={selected} request={cash === "request"} close={() => apply(undefined)} />}
         </div>
       )}
       <section className="card">

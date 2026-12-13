@@ -274,6 +274,17 @@ function referenceName(item: Customer | Consol | Shipment) {
   return item.number + " · " + item.customer_name + " · " + item.origin + " → " + item.destination
 }
 
+export function ShipmentField({
+  value,
+  update,
+}: {
+  value: number | null
+  update: (v: number | null) => void
+}) {
+  return (
+    <FinderField field={jobLink} value={value} update={(v) => update(v ? Number(v) : null)} draft={{}} />
+  )
+}
 export function CustomerField({
   value,
   update,

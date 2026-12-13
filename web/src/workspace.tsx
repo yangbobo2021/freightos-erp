@@ -56,12 +56,15 @@ import { Dashboard, Decisions, Analytics, NetworkPage } from "./overview"
 import { Collection } from "./collection"
 import { Details } from "./detail"
 import { Editor } from "./editor"
-import { Settings } from "./settings"
 import { Assistant } from "./assistant"
-import { Aging, Remittances, RemittanceView } from "./ledger"
 import "./workspace.css"
 
 import Studio from "./studio"
+const Settings = lazy(() => import("./settings").then((m) => ({ default: m.Settings })))
+const Remittances = lazy(() => import("./ledger").then((m) => ({ default: m.Remittances })))
+const RemittanceView = lazy(() => import("./ledger").then((m) => ({ default: m.RemittanceView })))
+const Aging = lazy(() => import("./ledger").then((m) => ({ default: m.Aging })))
+const Funds = lazy(() => import("./funds"))
 const Accruals = lazy(() => import("./billing/accruals"))
 const Payables = lazy(() => import("./payables"))
 const Billing = lazy(() => import("./billing"))
@@ -222,7 +225,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
       (kind !== "audit" || auditors.includes(workspace.role)) &&
       (billing || !["rates", "quotes", "charges"].includes(kind)),
   )
-  const section = /^\/(aging|remittances|bills|payables|accruals)/.test(pathname)
+  const section = /^\/(aging|remittances|bills|payables|accruals|funds)/.test(pathname)
     ? "charges"
     : pathname.split("/")[1]
   const current = groups.flatMap((g) => g[1]).find(([path]) => path === "/" + section)
@@ -558,6 +561,16 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                         }
                       />
                     )}
+                    {(finance.includes(workspace.role) || workspace.role === "auditor") && (
+                      <Route
+                        path="/funds/:id?"
+                        element={
+                          <Suspense fallback={<Load />}>
+                            <Funds />
+                          </Suspense>
+                        }
+                      />
+                    )}
                     <Route path="/analytics" element={<Analytics />} />
                     <Route
                       path="/accruals"
@@ -567,7 +580,14 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                         </Suspense>
                       }
                     />
-                    <Route path="/aging" element={<Aging />} />
+                    <Route
+                      path="/aging"
+                      element={
+                        <Suspense fallback={<Load />}>
+                          <Aging />
+                        </Suspense>
+                      }
+                    />
                     <Route
                       path="/bills/:id?/:mode?"
                       element={
@@ -576,11 +596,32 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                         </Suspense>
                       }
                     />
-                    <Route path="/remittances" element={<Remittances />} />
-                    <Route path="/remittances/:id" element={<RemittanceView />} />
+                    <Route
+                      path="/remittances"
+                      element={
+                        <Suspense fallback={<Load />}>
+                          <Remittances />
+                        </Suspense>
+                      }
+                    />
+                    <Route
+                      path="/remittances/:id"
+                      element={
+                        <Suspense fallback={<Load />}>
+                          <RemittanceView />
+                        </Suspense>
+                      }
+                    />
                   </>
                 )}
-                <Route path="/settings" element={<Settings />} />
+                <Route
+                  path="/settings"
+                  element={
+                    <Suspense fallback={<Load />}>
+                      <Settings />
+                    </Suspense>
+                  }
+                />
                 {accessible.map((kind) => (
                   <Route key={kind} path={"/" + kind} element={<Collection key={kind} kind={kind} />} />
                 ))}

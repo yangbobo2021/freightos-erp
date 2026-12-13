@@ -332,7 +332,7 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
 export function ChargeView({ row, run }: PanelProps<Charge>) {
   const { t } = useLang(),
     {
-      workspace: { role },
+      workspace: { role, payment_review },
     } = useApp()
   const base = "charges/" + row.id + "/"
   const lead = leads.includes(role),
@@ -429,40 +429,48 @@ export function ChargeView({ row, run }: PanelProps<Charge>) {
                   {t("登记账单", "Record invoice")}
                 </button>
               )}
-              {canPay && !row.origin?.held && row.state === "invoiced" && (
-                <button
-                  className="btn primary"
-                  onClick={() =>
-                    run({
-                      title: pay,
-                      path: base + "pay",
-                      version: row.version,
-                      body: (
-                        <Flag>
-                          {t(
-                            "仅登记已发生的收付款，可部分核销。",
-                            "Record a completed transaction, including a partial payment.",
-                          )}
-                        </Flag>
-                      ),
-                      inputs: [
-                        {
-                          key: "amount",
-                          type: "number",
-                          label: t("本次金额", "Amount") + " · " + row.currency,
-                          min: 0.001,
-                          max: row.outstanding,
-                          initial: row.outstanding,
-                        },
-                        { key: "reference", label: t("流水参考号", "Transaction reference") },
-                        { key: "paid_on", type: "date", initial: day(), max: day() },
-                      ],
-                    })
-                  }
-                >
-                  {pay}
-                </button>
+              {canPay && !row.origin?.held && row.state === "invoiced" && row.direction === "AP" && (
+                <Link className="btn" to={"/funds?view=fees&charge=" + row.id}>
+                  {t("申请付款", "Request payment")}
+                </Link>
               )}
+              {canPay &&
+                !(payment_review && row.direction === "AP") &&
+                !row.origin?.held &&
+                row.state === "invoiced" && (
+                  <button
+                    className="btn primary"
+                    onClick={() =>
+                      run({
+                        title: pay,
+                        path: base + "pay",
+                        version: row.version,
+                        body: (
+                          <Flag>
+                            {t(
+                              "仅登记已发生的收付款，可部分核销。",
+                              "Record a completed transaction, including a partial payment.",
+                            )}
+                          </Flag>
+                        ),
+                        inputs: [
+                          {
+                            key: "amount",
+                            type: "number",
+                            label: t("本次金额", "Amount") + " · " + row.currency,
+                            min: 0.001,
+                            max: row.outstanding,
+                            initial: row.outstanding,
+                          },
+                          { key: "reference", label: t("流水参考号", "Transaction reference") },
+                          { key: "paid_on", type: "date", initial: day(), max: day() },
+                        ],
+                      })
+                    }
+                  >
+                    {pay}
+                  </button>
+                )}
             </>
           }
         />

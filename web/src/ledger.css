@@ -85,3 +85,18 @@
     max-width: 34mm;
   }
 }
+.job-tabs.ledger-tabs {
+  flex-wrap: wrap;
+  row-gap: 12px;
+  column-gap: clamp(16px, 2vw, 26px);
+}
+@media (max-width: 720px) {
+  .job-tabs.ledger-tabs {
+    row-gap: 4px;
+    column-gap: 16px;
+  }
+  .ledger-tabs a {
+    font-size: 13px;
+    padding-block: 7px;
+  }
+}

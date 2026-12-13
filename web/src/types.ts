@@ -38,6 +38,7 @@ export type Workspace = {
   roles: Role[]
   extensions: string[]
   training: boolean
+  payment_review: boolean
   ai: boolean
   vision: boolean
   provider: boolean

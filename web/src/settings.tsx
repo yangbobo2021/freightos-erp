@@ -199,6 +199,51 @@ export function Settings() {
             )}
           </Flag>
         )}
+        {admin && (
+          <Card
+            title={t("付款审批", "Payment approval")}
+            actions={<Status value={ws.payment_review ? "active" : "off"} />}
+          >
+            <div className="stack">
+              <p>
+                {t(
+                  "启用后，应付核销必须关联已获另一位财务或主管批准的付款申请或预付凭据。请先安排两位有权限的成员。",
+                  "When enabled, payables must use an approved payment request or prepayment. Assign at least two authorized finance staff or managers first.",
+                )}
+              </p>
+              <div>
+                <button
+                  className="btn"
+                  onClick={() =>
+                    run({
+                      title: ws.payment_review
+                        ? t("关闭强制付款审批", "Allow direct payments")
+                        : t("启用强制付款审批", "Require payment approval"),
+                      path: "team",
+                      values: { action: "payment_review", active: !ws.payment_review },
+                      inputs: [
+                        { key: "reason", label: t("变更依据", "Reason for change"), type: "area" },
+                      ],
+                      onSuccess: reloadSession,
+                      body: (
+                        <Flag>
+                          {t(
+                            "适用于本工作空间。已经提交的付款申请仍需处理，预收预付始终需要复核。",
+                            "Applies to this workspace. Existing requests still need a decision. Advances always need independent review.",
+                          )}
+                        </Flag>
+                      ),
+                    })
+                  }
+                >
+                  {ws.payment_review
+                    ? t("关闭强制付款审批", "Allow direct payments")
+                    : t("启用强制付款审批", "Require payment approval")}
+                </button>
+              </div>
+            </div>
+          </Card>
+        )}
         <div className="duo">
           <Card
             title={

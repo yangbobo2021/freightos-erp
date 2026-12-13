@@ -38,7 +38,7 @@ import type {
 } from "./types"
 import { totalText } from "./prices"
 import { ImportButton } from "./imports"
-import { LedgerNav } from "./ledger"
+import { LedgerNav } from "./ledgerNav"
 import "./collection.css"
 
 type Cell = string | number | null | undefined | [ReactNode, string]

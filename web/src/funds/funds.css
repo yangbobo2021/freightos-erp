@@ -1,0 +1,13 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.bill-page .bill-facts strong {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 18px;
+  margin-block: 4px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.bill-page .bill-tag.paid {
+  color: #107655;
+  background: #e0f6ed;
+}
