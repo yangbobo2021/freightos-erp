@@ -105,6 +105,9 @@ def verify_load(hop, at, point="load", *, receipt=None):
     parts = hop.packing.filter(active=True)
     for load in open_loads(hop).values():
         h = load.house
+        from ..carriage.guards import first_handover
+
+        first_handover(h.shipment, at)
         demand(h.reviewed_at, f"请先在航空档案中复核运单 {h.label}。")
         guard(h.shipment, day=timezone.localdate(at))
         customs_release(h.shipment, "export", at)

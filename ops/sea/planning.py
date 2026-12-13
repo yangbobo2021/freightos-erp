@@ -346,6 +346,9 @@ def attach(board, r, d):
     )
     for row in d["items"]:
         j = row["shipment"]
+        from ..carriage.guards import active as carriages
+
+        ensure(not carriages(j).filter(purpose="main").exists(), "整票干线已委托，请勿重复订舱。")
         ensure(not exclusive(r, previous, j), "直单必须独占集运。")
         reason = condition(r, j)
         if reason in EXCEPTIONS:

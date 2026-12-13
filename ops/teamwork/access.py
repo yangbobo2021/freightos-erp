@@ -17,6 +17,7 @@ TYPES = {
     "sea": "海运任务|Ocean",
     "docs": "交单与证明|Documents",
     "border": "预报与核查|Filing and review",
+    "carrier": "外包委托|Carrier orders",
     "hub": "中转任务|Transfers",
     "care": "客户服务|Customer service",
     "other": "其他业务|Other",
@@ -26,6 +27,8 @@ TYPES = {
 def group(t):
     if t.work_link.startswith("/work/"):
         slug = t.work_link.split("/")[2]
+        if slug == "carrier-orders":
+            return "carrier"
         if slug == "service-cases":
             return "care"
         if slug.startswith("air-"):
@@ -106,6 +109,10 @@ def requirements(task):
         roles = tuple(r for r in command.roles or board.write if r in STAFF and r in board.read)
         return Eligibility(roles, tuple(sorted({n for n in blocked if n})), code, obj.version)
 
+    if slug == "carrier-orders":
+        from ..carriage.service import next_action
+
+        return need(next_action(obj))
     if slug == "service-cases":
         if obj.state == "review":
             plan = obj.plans.filter(revision=obj.revision).first()

@@ -11,6 +11,7 @@ from .access import DESK, LEADS, OPERATIONS, record_event, require, revise
 from .air.guards import protect_master, protect_milestone, protect_shipment
 from .air.models import AirFile
 from .care import flow as service_cases
+from .carriage import guards as carriage
 from .checks import discrepancies
 from .contracts import space
 from .controls import service as controls
@@ -52,6 +53,7 @@ class ConsolSerializer(DirectorySerializer):
         super().validate(attrs)
         protect_master(self, attrs)
         sea.guard_master(self.instance, attrs)
+        carriage.master(self.instance, attrs)
         space.check_master(self.instance, carrier=attrs.get("carrier"), departure=attrs.get("etd"))
         etd = self.value(attrs, "etd")
         cutoff = self.value(attrs, "cutoff")
@@ -196,6 +198,7 @@ class ShipmentSerializer(DirectorySerializer):
         if previous:
             ensure_open(previous)
             service_cases.guard_edit(previous, attrs)
+            carriage.protect(previous, attrs)
             fixed = set()
             if (
                 product.tracked(previous.workspace, "customs")
@@ -259,6 +262,13 @@ class ShipmentSerializer(DirectorySerializer):
 
 
 class ShipmentDetail(ShipmentSerializer):
+    carrier_orders = serializers.SerializerMethodField()
+
+    def get_carrier_orders(self, obj):
+        from .carriage.panels import facts
+
+        return facts(obj)
+
     air_plan = serializers.SerializerMethodField()
     sea_plan = serializers.SerializerMethodField()
     commitment = serializers.SerializerMethodField()
@@ -317,7 +327,7 @@ class ShipmentDetail(ShipmentSerializer):
         return sum(not doc.archived_reason for doc in obj.documents.all())
 
 
-def validate_step(job, target, day=None):
+def validate_step(job, target, day=None, *, prospective=False):
     ensure_open(job)
     protect_milestone(job, target, day)
     optional.guard_step(job, target, day)
@@ -329,6 +339,7 @@ def validate_step(job, target, day=None):
 
     advance.guard_step(job, target, day)
     service_cases.guard_step(job, target)
+    carriage.guard_step(job, target, day, prospective)
     if (
         target in (Stage.CANCELLED, Stage.CLOSED)
         and job.funds.filter(state__in=["review", "approved", "available"]).exists()

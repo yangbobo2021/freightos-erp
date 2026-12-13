@@ -4,6 +4,7 @@ import { ArrowRight, Box, CircleCheck, Plus, Route, Pencil, Check } from "lucide
 import { useApp, useLang } from "./api"
 import { ops, timestamp } from "./labels"
 import { categories, icons, modes, nameOf } from "./movement"
+import { Carriage } from "./carriage"
 import { Card } from "./panels"
 import { Modal, FormFooter, useSubmit, Empty, Flag } from "./ui"
 import type { Job, CargoLine, Leg, Draft } from "./types"
@@ -376,10 +377,15 @@ export function FreightPanel({ tab, job }: { tab: Tab; job: Job }) {
   const cargo = tab === "cargo",
     role = workspace.role
   const canDispatch = ops.includes(role) || role === "dispatch"
-  const canEdit = cargo
-    ? ["draft", "booked"].includes(job.stage) &&
-      (ops.includes(role) || ["warehouse", "customs"].includes(role))
-    : job.stage === "draft" && canDispatch
+  const protectedOrder = job.carrier_orders.some(
+    (r) => cargo || r.purpose === "main" || r.purpose === "leg",
+  )
+  const canEdit =
+    !protectedOrder &&
+    (cargo
+      ? ["draft", "booked"].includes(job.stage) &&
+        (ops.includes(role) || ["warehouse", "customs"].includes(role))
+      : job.stage === "draft" && canDispatch)
   const act = (row: Entry) =>
     !row.void_reason && canEdit ? (
       <div className="actions">
@@ -399,6 +405,7 @@ export function FreightPanel({ tab, job }: { tab: Tab; job: Job }) {
   const identity = (id: number | null) => members.find((m) => m.id === id)?.name || ""
   return (
     <>
+      {!cargo && <Carriage job={job} canEdit={canDispatch} />}
       <Card
         title={
           cargo ? (
@@ -589,6 +596,7 @@ export function FreightPanel({ tab, job }: { tab: Tab; job: Job }) {
                     {canDispatch &&
                       job.stage === "departed" &&
                       !row.arrived_at &&
+                      !job.carrier_orders.some((r) => r.leg === row.id) &&
                       (i === 0 || legs[i - 1].arrived_at) && (
                         <button
                           className="btn"

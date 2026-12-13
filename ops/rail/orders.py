@@ -109,7 +109,10 @@ def check_stations(r, categories):
 
 
 def check_terms(r):
+    from ..carriage.guards import operator
+
     job = r.shipment
+    operator(job, "main", r.leg)
     verify_legs(job)
     verify_cargo(job)
     ensure(job.packages and job.weight and job.goods, "请在单票注明品名、件数和毛重。")

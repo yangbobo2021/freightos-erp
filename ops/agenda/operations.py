@@ -358,6 +358,8 @@ def plans(ctx):
 
 def task_group(path):
     slug = path.split("/")[2]
+    if slug == "carrier-orders":
+        return "freight"
     if slug.startswith("air-") or slug in ("flights", "waybills"):
         return "air"
     if slug.startswith(("ocean-", "sea-")):

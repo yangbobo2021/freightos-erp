@@ -73,6 +73,9 @@ def editable(job, cargo):
     from .air.guards import linked
 
     ensure_open(job)
+    from .carriage.guards import child
+
+    child(job, cargo)
     optional.uncommitted(job)
     if job.hub_plans.exclude(state="void").exists():
         raise ValidationError("枢纽已预留该票运力，请在联运计划中管理分段。")
@@ -215,54 +218,62 @@ class Legs(ChildRecords):
     @action(detail=True, methods=["post"])
     def event(self, request, pk=None):
         leg = self.get_object()
-        job = leg.shipment
-        if (
-            product.tracked(request.workspace, "river")
-            and leg.river_orders.exclude(state="void").exists()
-        ):
-            raise ValidationError("请在内河作业核实本段实绩。")
-        if (
-            product.tracked(request.workspace, "rail")
-            and leg.rail_orders.exclude(state="void").exists()
-        ):
-            raise ValidationError("请在铁路作业核实本段实绩。")
-        if hasattr(leg, "passage"):
-            raise ValidationError("请在枢纽班次完成发运与分拨。")
-        if leg.void_reason or job.stage != Stage.DEPARTED:
-            raise ValidationError("请先登记单票启运，仅在途业务可办交接。")
         kind = serializers.ChoiceField(choices=["depart", "arrive"]).run_validation(
             request.data.get("kind")
         )
         when = serializers.DateTimeField().run_validation(request.data.get("when"))
         evidence = text_input(request, "evidence")
-        if (
-            when > timezone.now()
-            or job.milestones.filter(occurred_on__gt=timezone.localdate(when)).exists()
-        ):
-            raise ValidationError("实际时间不能在将来或早于全程启运日期。")
-        previous = (
-            job.legs.filter(sequence__lt=leg.sequence, void_reason="").order_by("-sequence").first()
-        )
-        from .advance.guards import guard as advance
-
-        if kind == "depart" or leg.destination == job.destination:
-            advance(job, kind, when)
-            from .operator_hooks import transit_gate
-
-            transit_gate(job, kind, when)
-        if kind == "depart":
-            from .controls.service import guard
-
-            guard(job, day=timezone.localdate(when))
-            if leg.departed_at or (
-                previous and (not previous.arrived_at or previous.arrived_at > when)
-            ):
-                raise ValidationError("本段已启运或上一段尚未完成交接。")
-            revise(leg, departed_at=when, departed_by=request.member, dispatch_evidence=evidence)
-        else:
-            if not leg.departed_at or leg.departed_at > when or leg.arrived_at:
-                raise ValidationError("请按实际启运、到达的时间顺序登记一次。")
-            revise(leg, arrived_at=when, arrived_by=request.member, arrival_evidence=evidence)
-        record_event(request, leg, kind, job.number, when=when, evidence=evidence)
+        handoff(request, leg, kind, when, evidence)
         self.touch(leg)
         return Response(self.get_serializer(leg).data)
+
+
+def handoff(request, leg, kind, when, evidence, *, order=None):
+    job = leg.shipment
+    if not order:
+        from .carriage.guards import operator
+
+        operator(job, "main", leg)
+    if (
+        product.tracked(request.workspace, "river")
+        and leg.river_orders.exclude(state="void").exists()
+    ):
+        raise ValidationError("请在内河作业核实本段实绩。")
+    if (
+        product.tracked(request.workspace, "rail")
+        and leg.rail_orders.exclude(state="void").exists()
+    ):
+        raise ValidationError("请在铁路作业核实本段实绩。")
+    if hasattr(leg, "passage"):
+        raise ValidationError("请在枢纽班次完成发运与分拨。")
+    if leg.void_reason or job.stage != Stage.DEPARTED:
+        raise ValidationError("请先登记单票启运，仅在途业务可办交接。")
+    if (
+        when > timezone.now()
+        or job.milestones.filter(occurred_on__gt=timezone.localdate(when)).exists()
+    ):
+        raise ValidationError("实际时间不能在将来或早于全程启运日期。")
+    previous = (
+        job.legs.filter(sequence__lt=leg.sequence, void_reason="").order_by("-sequence").first()
+    )
+    from .advance.guards import guard as advance
+
+    if kind == "depart" or leg.destination == job.destination:
+        advance(job, kind, when)
+        from .operator_hooks import transit_gate
+
+        transit_gate(job, kind, when)
+    if kind == "depart":
+        from .controls.service import guard
+
+        guard(job, day=timezone.localdate(when))
+        if leg.departed_at or (
+            previous and (not previous.arrived_at or previous.arrived_at > when)
+        ):
+            raise ValidationError("本段已启运或上一段尚未完成交接。")
+        revise(leg, departed_at=when, departed_by=request.member, dispatch_evidence=evidence)
+    else:
+        if not leg.departed_at or leg.departed_at > when or leg.arrived_at:
+            raise ValidationError("请按实际启运、到达的时间顺序登记一次。")
+        revise(leg, arrived_at=when, arrived_by=request.member, arrival_evidence=evidence)
+    record_event(request, leg, kind, job.number, when=when, evidence=evidence)

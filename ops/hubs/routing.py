@@ -94,6 +94,9 @@ def prep(job, data, plan):
             "正在运输或复核差异，请先完成本段交接。",
         )
     else:
+        from ..carriage.guards import operator
+
+        operator(job, "main")
         ensure(
             job.stage in (Stage.DRAFT, Stage.BOOKED)
             and not job.legs.filter(void_reason="").exists(),

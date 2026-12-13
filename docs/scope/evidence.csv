@@ -142,6 +142,7 @@ F001,ops/tests/test_transport.py::OperationsTests.test_booking_to_closure
 F001,"web/tests/00-export.spec.ts::record a booking, load a box, review source files, advance events and gate closing"
 F001,web/tests/ocean.spec.ts::plan co-loading from an ocean job and check additions before creating the master
 F001,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
+F002,ops/tests/test_carriage.py::CarrierOrders.test_import_delivery_requires_release_and_incidents_stop_receipt
 F002,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 F002,ops/tests/test_ocean.py::BookingTests.test_import_full_container_for_forwarder_cancel_after_booking
 F002,ops/tests/test_oceanadvice.py::OceanAdviceTests.test_agent_lcl_split_and_shared_mixed_containers_without_local_events
@@ -292,6 +293,7 @@ F044,ops/tests/test_agenda.py::AirAgenda.test_first_live_leg_cutoff_and_change_p
 F044,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 F044,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_damage_and_release
 F044,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through the assigned task and reconcile the master"
+F045,ops/tests/test_carriage.py::CarrierOrders.test_transfer_road_rail_waterway_preserves_real_sequence
 F045,ops/tests/test_cartage.py::CartageTests.test_partial_capacity_and_linked_handoffs_protect_the_shipment
 F045,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 F045,ops/tests/test_movement.py::MovementTests.test_attachments_integrity_and_handoffs
@@ -299,6 +301,7 @@ F045,ops/tests/test_oceanadvice.py::OceanAdviceTests.test_each_unit_reconciles_r
 F045,ops/tests/test_ports.py::PortTests.test_loading_transit_discharge_and_discrepancy_hold
 F045,ops/tests/test_sea_bills.py::BillTests.test_draft_refresh_before_proof_approval_is_independent
 F045,ops/tests/test_sea_units.py::ContainerTests.test_cross_house_outturn_shortage_and_damage_workflow
+F045,"web/tests/carriage.spec.ts::Carrier waybill, final mile exception and partial receipts close a parcel job without a fleet"
 F046,ops/tests/test_sea_bills.py::BillTests.test_electronic_master_transfer_and_amendment_requires_issuer_recall
 F046,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
 F047,ops/tests/test_sea_bills.py::BillTests.test_electronic_house_can_extend_under_control_without_releasing_another
@@ -705,6 +708,17 @@ G001,ops/tests/test_product.py::ProfileTests.test_fresh_workspace_rejects_direct
 G001,ops/tests/test_product.py::ProfileTests.test_hidden_tasks_are_retained_but_omitted_from_work_search_and_ai
 G001,ops/tests/test_product.py::ProfileTests.test_profiles_are_independent_and_closing_blocks_old_replay_and_invites
 G001,web/tests/product.spec.ts::work with forwarding alone and do not offer operator roles or workspaces
+G002,ops/tests/test_carriage.py::AirHandover.test_external_handler_must_wait_for_collection_at_the_airport
+G002,ops/tests/test_carriage.py::CarrierOrders.test_parcel_direct_booking_through_appointment_and_proof
+G002,ops/tests/test_carriage.py::CarrierOrders.test_transfer_road_rail_waterway_preserves_real_sequence
+G002,ops/tests/test_carriage.py::OriginHandover.test_consolidator_cannot_pack_before_the_first_mile_receipt
+G002,"web/tests/carriage.spec.ts::Carrier waybill, final mile exception and partial receipts close a parcel job without a fleet"
+G003,ops/tests/test_carriage.py::CarrierOrders.test_import_delivery_requires_release_and_incidents_stop_receipt
+G003,ops/tests/test_carriage.py::CarrierOrders.test_parcel_direct_booking_through_appointment_and_proof
+G003,ops/tests/test_carriage.py::CarrierOrders.test_proposals_recheck_scope_rejection_reassignment_and_cancellation
+G003,ops/tests/test_carriage.py::CarrierOrders.test_transfer_road_rail_waterway_preserves_real_sequence
+G003,"web/tests/carriage.spec.ts::Carrier waybill, final mile exception and partial receipts close a parcel job without a fleet"
+G005,ops/tests/test_carriage.py::CarrierOrders.test_import_delivery_requires_release_and_incidents_stop_receipt
 G005,ops/tests/test_seacollection.py::DestinationReleaseTests.test_active_credit_hold_checked_at_exit_without_exposing_the_limit
 G005,ops/tests/test_seacollection.py::DestinationReleaseTests.test_authorized_transfer_requires_separate_arrival_and_customer_release
 G005,ops/tests/test_seacollection.py::DestinationReleaseTests.test_fcl_requires_destination_and_both_orders_live_at_collection

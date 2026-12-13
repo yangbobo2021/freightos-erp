@@ -14,6 +14,7 @@ from ..bonded import boards as bonded_stock  # noqa: F401
 from ..borders import profiles as border_profiles  # noqa: F401
 from ..borders import receipts as customs_filings  # noqa: F401
 from ..care import boards as care_requests  # noqa: F401
+from ..carriage import board as carrier_orders  # noqa: F401
 from ..cds import board as cds_transmissions  # noqa: F401
 from ..cds import inbox as cds_notices  # noqa: F401
 from ..contracts import agreements, draws, offices, pools  # noqa: F401
@@ -88,6 +89,7 @@ MODULES = {
     "river": "内河与驳船|Inland waterways",
     "supply": "采购与订单|Orders & supply",
     "ocean": "海运运营|Ocean operations",
+    "land": "提送与承运|Collection & carriage",
     "hubs": "联运枢纽|Transfer hubs",
     "liner": "班轮与船代|Liner and agency",
     "finance": "企业财务|Finance",

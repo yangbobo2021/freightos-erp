@@ -195,7 +195,10 @@ def prior(r):
 
 
 def quantities(r):
+    from ..carriage.guards import operator
+
     job = r.shipment
+    operator(job, r.purpose)
     if not job or r.purpose == "empty":
         return
     current = r.previous and r.previous.purpose == r.purpose

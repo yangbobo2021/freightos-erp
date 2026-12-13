@@ -13,7 +13,7 @@ from .models import Role
 # A new board must be assigned to one scope before it is exposed.
 BASE = frozenset(
     """
-    calendars allotments quotas draws service-cases
+    calendars allotments quotas draws service-cases carrier-orders
     time-tariffs container-fees ocean-bills sea-claims sea-units ocean-bookings
     hub-terms hub-clearing hub-stations hub-runs hub-plans
     exchange-rates advance-policies advance-reports

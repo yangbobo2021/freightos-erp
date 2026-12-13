@@ -108,6 +108,9 @@ def onboard(board, r, d):
             if item.line and item.line.category in REVIEWED:
                 ensure(item.line.clearance_ref, "特殊货物明细需要核实凭据。")
             if j.pk not in jobs:
+                from ..carriage.guards import first_handover
+
+                first_handover(j, d["ready"] or d["at"])
                 verify_job(j, d["at"], checked)
                 jobs.add(j.pk)
         if d["ready"]:

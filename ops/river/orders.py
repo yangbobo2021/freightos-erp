@@ -94,7 +94,10 @@ def check_terms(r):
         ensure(kinds <= set(t.categories), t.code + " · 货类超出核准范围。")
     if empty(r):
         return
+    from ..carriage.guards import operator
+
     j = r.shipment
+    operator(j, "main", r.leg)
     verify_cargo(j)
     verify_legs(j)
     ensure(

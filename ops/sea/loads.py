@@ -343,6 +343,9 @@ def pack(board, u, d):
             not j.order_batches.filter(state="reserved").exists(),
             "请先完成订单发运批次的实装复核。",
         )
+        from ..carriage.guards import first_handover
+
+        first_handover(j, d["at"])
         verify_cargo(j)
         if s.line and s.line.category in REVIEWED:
             ensure(s.line.clearance_ref, "特殊货物缺少专项复核凭证。")
