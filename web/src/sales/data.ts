@@ -33,6 +33,7 @@ export const kinds: Vocabulary = {
   handover: ["转交跟进", "Handover"],
   offer: ["关联报价", "Quote attached"],
   amend: ["报价调整", "Quote changed"],
+  supplement: ["补充委托", "New evidence"],
   approved: ["主管批准", "Approved"],
   rejected: ["退回报价", "Returned"],
   withdraw: ["报价作废", "Withdrawn"],
@@ -74,6 +75,7 @@ export type Offer = Pick<
   | "valid_until"
   | "state"
   | "totals"
+  | "source_changed"
 >
 type Resolution = {
   kind?: string

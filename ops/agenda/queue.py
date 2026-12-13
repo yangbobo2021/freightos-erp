@@ -59,7 +59,7 @@ def entries(ctx):
         yield row
     yield from by_issue.values()
     for row in desk(ctx):
-        if row["kind"] == "mail" and (plan := pending.get((None, row["id"]))):
+        if row["kind"] == "mail" and "proposal" in row and (plan := pending.get((None, row["id"]))):
             row.pop("proposal", None)
             row["plan"] = plan
         yield row

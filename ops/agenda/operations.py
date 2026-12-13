@@ -4,11 +4,11 @@
 from datetime import timedelta
 from itertools import islice
 
-from django.db.models import Prefetch, Q
+from django.db.models import F, Prefetch, Q
 from django.utils import timezone
 
 from .. import product
-from ..access import DESK, LEADS, STAFF
+from ..access import DESK, LEADS, SALES, STAFF
 from ..air.common import GROUND, PLANNING
 from ..air.models import AirBooking, Hop
 from ..boards.related import permitted_batch
@@ -209,9 +209,33 @@ def air(ctx):
 
 
 def desk(ctx):
+    if ctx.role in SALES:
+        obsolete = (
+            Quote.objects.filter(workspace=ctx.ws, enquiry__isnull=False)
+            .exclude(state__in=("void", "won"))
+            .exclude(enquiry_edition=F("enquiry__edition"))
+        )
+        for q in obsolete.only(
+            "number", "customer_snapshot", "valid_until", "enquiry_id"
+        ).iterator():
+            yield ctx.signal(
+                q,
+                "reprice",
+                "sales",
+                "补件影响报价|Source amended",
+                f"/quotes/{q.pk}",
+                "客户已补充要求，旧报价暂停使用。|New information puts this quote on hold.",
+                "核对客户变更，作废旧报价后重报。|Check the changes, void this quote and reprice.",
+                review=True,
+                priority=1,
+                due=q.valid_until,
+                customer=q.customer_snapshot["name"],
+                enquiry=q.enquiry_id,
+            )
     if ctx.role in LEADS:
         for q in (
             Quote.objects.filter(workspace=ctx.ws, state="draft")
+            .filter(Q(enquiry__isnull=True) | Q(enquiry_edition=F("enquiry__edition")))
             .only("number", "customer_snapshot", "valid_until", "origin", "destination")
             .iterator()
         ):
@@ -237,20 +261,20 @@ def desk(ctx):
     if ctx.role in DESK:
         for m in (
             Enquiry.objects.filter(workspace=ctx.ws, state="new")
-            .only("number", "subject", "sender")
+            .only("number", "subject", "sender", "edition")
             .iterator()
         ):
             yield ctx.signal(
                 m,
                 "mail",
                 "sales",
-                "新委托待处理|New enquiry",
+                "补件待核对|Review reply" if m.edition else "新委托待处理|New enquiry",
                 f"/inbox/{m.pk}",
                 "委托尚未核对。|The source has not been checked.",
                 "对照来件确认客户、路线、时限和货量。|Verify the customer, lane, deadline and freight.",
                 title=m.subject,
                 refs=[m.sender],
-                proposal={"source": m.pk},
+                **({"proposal": {"source": m.pk}} if not m.edition else {"priority": 1}),
             )
 
 

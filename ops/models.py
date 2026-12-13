@@ -190,6 +190,7 @@ class Customer(Numbered):
 
 
 class Enquiry(Numbered):
+    edition = models.PositiveIntegerField(default=0, editable=False)
     subject = models.CharField(max_length=250)
     sender = models.EmailField(blank=True)
     body = models.TextField(max_length=60000)
@@ -263,6 +264,12 @@ class Rate(Pricing):
 
 
 class Quote(Pricing):
+    enquiry_edition = models.PositiveIntegerField(default=0, editable=False)
+
+    @property
+    def source_changed(self):
+        return bool(self.enquiry_id and self.enquiry_edition != self.enquiry.edition)
+
     precisions = models.JSONField(default=dict, blank=True)
     contract_snapshot = models.JSONField(default=dict, blank=True)
     weight = models.DecimalField(
@@ -548,7 +555,33 @@ class Rule(Record):
     active = models.BooleanField(default=True)
 
 
+class EnquiryReply(Record):
+    enquiry = models.ForeignKey(Enquiry, on_delete=models.PROTECT, related_name="replies")
+    edition = models.PositiveIntegerField()
+    subject = models.CharField(max_length=250)
+    sender = models.EmailField(blank=True)
+    body = models.TextField(max_length=60000)
+    source_hash = models.CharField(max_length=64)
+    source_name = models.CharField(max_length=200, blank=True)
+    original = models.BinaryField(null=True)
+    evidence = models.CharField(max_length=300)
+    received_by = models.ForeignKey(Membership, on_delete=models.PROTECT)
+    previous = models.JSONField(default=dict)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["enquiry", "edition"], name="enquiry_reply_order"),
+            models.UniqueConstraint(fields=["enquiry", "source_hash"], name="unique_enquiry_reply"),
+        ]
+
+
 class Attachment(Record):
+    reply = models.ForeignKey(
+        EnquiryReply, on_delete=models.PROTECT, related_name="attachments", null=True
+    )
+    replaced_by = models.ForeignKey(
+        EnquiryReply, on_delete=models.PROTECT, related_name="replaces", null=True
+    )
     enquiry = models.ForeignKey(Enquiry, on_delete=models.PROTECT, related_name="attachments")
     filename = models.CharField(max_length=200)
     mime = models.CharField(max_length=80)

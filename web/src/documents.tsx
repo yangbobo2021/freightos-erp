@@ -1,42 +1,18 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { Prepare } from "./studio"
 import { commercial } from "./labels"
-import { useEffect, useState } from "react"
+import { useState } from "react"
+import { OriginalImage, sourceLabel, Thread, ReplyButton, AttachmentEvidence } from "./inbound"
 import { Link, useNavigate } from "react-router-dom"
 import { Archive, Check, FileText, Paperclip, Sparkles, ArrowRight, RotateCcw } from "lucide-react"
 import { useApp, useLang, useQuery } from "./api"
 import { documents, writers, sales, fields, timestamp } from "./labels"
-import { DownloadButton, Flag, Heading, Spinner, Status, useSubmit, DetailList, Load } from "./ui"
+import { DownloadButton, Flag, Heading, Spinner, Status, useSubmit, DetailList } from "./ui"
 import { RelatedCard, Card, See, Difference, type PanelProps } from "./panels"
 import { CustomerField, ReviewFields } from "./editor"
 import type { Doc, Mail, Job, Recall } from "./types"
 
 type Values = Record<string, string>
-function OriginalImage({ path, name, mime }: { path: string; name: string; mime: string }) {
-  const { api } = useApp()
-  const [url, set] = useState("")
-  const [error, fail] = useState("")
-  useEffect(() => {
-    const ctrl = new AbortController()
-    let source = ""
-    api<Blob>(path, { signal: ctrl.signal, download: true })
-      .then((blob) => {
-        if (!ctrl.signal.aborted) {
-          source = URL.createObjectURL(blob.slice(0, blob.size, mime))
-          set(source)
-        }
-      })
-      .catch((e) => {
-        if (!ctrl.signal.aborted) fail(e.message)
-      })
-    return () => {
-      ctrl.abort()
-      if (source) URL.revokeObjectURL(source)
-    }
-  }, [api, path, mime])
-  return url ? <img className="doc-image" src={url} alt={name} /> : <Load error={error} />
-}
-
 function HistoryHints({
   memory,
   values,
@@ -166,7 +142,7 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
     delete less[key]
     setModel(Object.keys(less).length ? less : undefined)
   }
-  async function extract(mode: "vision" | "openai") {
+  async function extract(mode: "vision" | "openai", attachment?: number) {
     if (extracting) return
     toggle(true)
     fail("")
@@ -179,7 +155,7 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
         text: string
         truncated: boolean
       }>("assist", {
-        data: { id: row.id, purpose: isMail ? "inbox" : "document", mode },
+        data: { id: row.id, purpose: isMail ? "inbox" : "document", mode, attachment },
       })
       setModel(data.fields)
       setProposal(data.proposal)
@@ -190,14 +166,14 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
       toggle(false)
     }
   }
-  const reset = () => {
-    revise(row.version)
+  const reset = (next: Mail | Doc = row) => {
+    revise(next.version)
     setProposal(undefined)
     setRecall(undefined)
     setScan(undefined)
-    set(row.fields)
-    choose(isMail ? row.customer : null)
-    confirm(isMail && row.reviewed_by ? row.fields : {})
+    set(next.fields)
+    choose("subject" in next ? next.customer : null)
+    confirm("subject" in next && next.reviewed_by ? next.fields : {})
     setModel(undefined)
   }
   const submit = useSubmit(async (form, key) => {
@@ -305,6 +281,13 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
                 {t("归档", "Archive")}
               </button>
             )}
+            {isMail && edit && (
+              <ReplyButton
+                row={row}
+                update={reset}
+                disabled={dirty || changed || extracting || submit.busy}
+              />
+            )}
             {isMail && active && row.opportunity?.phase !== "lost" && (
               <Prepare input={{ source: row.id }} />
             )}
@@ -342,6 +325,28 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
         }
       />
       <div className="stack">
+        {isMail && row.outdated?.length > 0 && (
+          <Flag danger>
+            {t(
+              "旧报价已暂停使用。请核对补件并联系销售处理。",
+              "Earlier quotes are on hold. Verify the reply and contact sales.",
+            )}
+            {row.outdated.map((q) => (
+              <Link key={q.id} to={"/quotes/" + q.id} className="link">
+                {" "}
+                · {q.number} ↗
+              </Link>
+            ))}
+          </Flag>
+        )}
+        {isMail && !!row.edition && row.state === "new" && (
+          <Flag>
+            {t(
+              "新值仅填入空白字段。请核实此前的取值和客户的最新要求。",
+              "New values fill blanks only. Verify earlier values against the latest instructions.",
+            )}
+          </Flag>
+        )}
         {!isMail && context.error && <Flag danger>{context.error}</Flag>}
         {!isMail && context.data && (
           <Difference
@@ -352,6 +357,7 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
         )}
         <div className="duo review-layout">
           <div className="stack">
+            {isMail && <Thread row={row} />}
             <Card
               title={
                 <>
@@ -396,13 +402,17 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
               >
                 <div className="stack">
                   {row.attachments.map((file) => (
-                    <div className="attachment" key={file.id}>
-                      <div>
-                        {file.filename}
-                        <small>{t(...documents[file.kind])}</small>
-                      </div>
-                      <DownloadButton name={file.filename} path={path + "/attachment?id=" + file.id} />
-                    </div>
+                    <AttachmentEvidence
+                      key={file.id}
+                      row={row}
+                      file={file}
+                      scan={
+                        edit && workspace.vision && !changed
+                          ? () => extract("vision", file.id)
+                          : undefined
+                      }
+                      working={extracting}
+                    />
                   ))}
                 </div>
               </Card>
@@ -416,16 +426,7 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
                       <div>
                         {items.map((v, i) => (
                           <p key={i}>
-                            {v.value}{" "}
-                            <span>
-                              {v.source === "body"
-                                ? t("正文", "Message")
-                                : v.source === "subject"
-                                  ? t("主题", "Subject")
-                                  : v.source === "mail"
-                                    ? t("邮件", "Email")
-                                    : v.source}
-                            </span>
+                            {v.value} <span>{sourceLabel(t, v)}</span>
                           </p>
                         ))}
                       </div>
@@ -450,7 +451,7 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
             title={t("识别与复核", "Extract & review")}
             actions={
               edit && (
-                <button className="plain link" type="button" onClick={reset}>
+                <button className="plain link" type="button" onClick={() => reset()}>
                   <RotateCcw size={14} />
                   {t("还原", "Reset")}
                 </button>
@@ -592,12 +593,7 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
                                   confirm({ ...confirmed, [key]: v.value })
                                 }}
                               >
-                                {v.source === "body"
-                                  ? t("正文", "Body")
-                                  : v.source === "subject"
-                                    ? t("主题", "Subject")
-                                    : v.source}{" "}
-                                · {v.value}
+                                {sourceLabel(t, v)} · {v.value}
                               </button>
                             ))}
                             {values[key] &&

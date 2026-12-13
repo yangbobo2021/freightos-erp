@@ -74,6 +74,7 @@ export type Proposal = {
     state?: string
     subject?: string
     excerpt?: string
+    latest?: { subject: string; body: string; sender: string; edition: number }
     sender?: string
   }
   objective?: {
@@ -86,6 +87,7 @@ export type Proposal = {
   start?: string
   deadline?: string
   missing?: string[]
+  questions?: Partial<Record<Lang, string>>
   conflicts?: string[]
   changes?: Record<string, [string | null, string | null]>
   sources?: Record<string, string>
@@ -164,6 +166,7 @@ export const briefStates: Vocabulary = {
   withdrawn: ["已撤回", "Withdrawn"],
 }
 export const blocks: Vocabulary = {
+  amendment: ["委托已补件。请核对回复后再比价。", "Review new evidence in the inbox before repricing."],
   conflict: [
     "来件与附件有差异。请先在收件箱逐项确认。",
     "Resolve conflicting source values in the inbox.",

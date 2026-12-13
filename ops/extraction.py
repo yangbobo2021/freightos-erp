@@ -10,6 +10,10 @@ from .checks import FIELDS, NUMERIC
 from .movement import EQUIPMENT, Category, Direction, Mode
 from .ports import PORTS
 
+DUE = re.compile(
+    r"(?:最迟|不晚于|到达期限|最晚(?:到达)?|最迟到达|交付日|到货期限|arriv(?:e|al) by|deliver(?:y)? by|due|deadline)\s*[:：]?\s*(20\d\d-\d{2}-\d{2})",
+    re.I,
+)
 MAIL_KEYS = (
     "mode",
     "direction",
@@ -20,6 +24,7 @@ MAIL_KEYS = (
     "quantity",
     "goods",
     "ready_on",
+    "deliver_by",
     "incoterm",
     "shipper",
     "consignee",
@@ -98,7 +103,7 @@ def normalize_fields(raw, allowed):
                 text = airport_code(text)
             if not re.fullmatch("[A-Z]{2}[A-Z2-9]{3}", text):
                 raise ValidationError({key: "请使用五位港口代码。"})
-        if key == "ready_on":
+        if key in ("ready_on", "deliver_by"):
             try:
                 text = date.fromisoformat(text).isoformat()
             except ValueError as error:
@@ -177,6 +182,9 @@ def extract(text, keys=FIELDS):
         re.I,
     ):
         raw["ready_on"] = f"{match[1]}-{int(match[2]):02d}-{int(match[3]):02d}"
+    due = set(DUE.findall(text))
+    if len(due) == 1:
+        raw["deliver_by"] = due.pop()
     fields = {}
     for key in keys:
         try:

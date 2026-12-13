@@ -152,6 +152,8 @@ F013,web/tests/pricing.spec.ts::publish restricted terms with a second reviewer 
 F014,ops/tests/test_controls.py::TradeTests.test_air_qualification_before_acceptance_and_uplift
 F014,ops/tests/test_packets.py::DossierTests.test_special_air_import_checks_expiration_and_stale_sources
 F015,ops/tests/test_sea_units.py::ContainerTests.test_unreviewed_special_cargo_cannot_enter_physical_load
+F019,ops/tests/test_correspondence.py::Correspondence.test_local_scan_attribution_ownership_and_closed_source
+F019,ops/tests/test_correspondence.py::Correspondence.test_packet_integrity_atomicity_dedup_and_standalone
 F019,ops/tests/test_documents.py::DocumentTests.test_email_to_quote_to_job
 F019,ops/tests/test_entries.py::DeclarationTests.test_invoice_match_extracts_rows_freezes_approval_and_export
 F019,"web/tests/entries.spec.ts::prepare, reconcile, return and approve a versioned customs invoice"
@@ -228,6 +230,7 @@ F041,ops/tests/test_decisions.py::DecisionsTests.test_stale_proposal_replan_and_
 F041,ops/tests/test_insights.py::InsightsTests.test_actionable_suggestions_have_live_evidence_and_no_implicit_writes
 F041,ops/tests/test_sea_units.py::ContainerTests.test_cross_house_outturn_shortage_and_damage_workflow
 F041,web/tests/supply.spec.ts::compare a supply counteroffer and re-open negotiations from the suggested week
+F042,ops/tests/test_correspondence.py::Correspondence.test_local_scan_attribution_ownership_and_closed_source
 F042,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
 F042,ops/tests/test_insights.py::InsightsTests.test_external_model_requires_opt_in_and_preserves_business_data
 F043,ops/tests/test_sea_units.py::ContainerTests.test_cross_house_outturn_shortage_and_damage_workflow
@@ -453,9 +456,12 @@ F114,ops/tests/test_care.py::Requests.test_included_scope_does_not_bill_again
 F114,ops/tests/test_care.py::Requests.test_revisions_signoff_visibility_and_customer_copy
 F114,"web/tests/care.spec.ts::review extra services, check the customer copy and hand work off before finance can bill"
 F115,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
+F115,ops/tests/test_correspondence.py::Correspondence.test_customer_amendments_reach_sales_without_disclosing_quotes
+F115,ops/tests/test_correspondence.py::Correspondence.test_missing_volume_customer_question_reply_and_deadline_rerank
 F115,ops/tests/test_pipeline.py::Pipeline.test_alternatives_are_mutually_exclusive_with_one_operating_job
 F115,ops/tests/test_pipeline.py::Pipeline.test_reviewed_source_and_ai_offer_share_one_opportunity
 F115,ops/tests/test_pricing.py::PricingTests.test_approval_snapshot_duplicate_requests_and_conversion
+F115,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
 F115,web/tests/pipeline.spec.ts::qualify an opportunity and follow an air quote through approval into a shipment
 F116,ops/tests/test_pricing.py::PricingTests.test_approval_snapshot_duplicate_requests_and_conversion
 F117,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
@@ -471,6 +477,7 @@ F118,ops/tests/test_pipeline.py::Pipeline.test_reviewed_source_and_ai_offer_shar
 F118,web/tests/pipeline.spec.ts::qualify an opportunity and follow an air quote through approval into a shipment
 F118,web/tests/pipeline.spec.ts::record a lost customer decision and reopen without reviving a void offer
 F119,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
+F119,ops/tests/test_correspondence.py::Correspondence.test_missing_volume_customer_question_reply_and_deadline_rerank
 F119,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 F119,ops/tests/test_hauling.py::HaulTests.test_approval_precision_and_matching_scope_do_not_silently_tie_break
 F119,ops/tests/test_insights.py::InsightsTests.test_select_by_price_and_time_across_currencies
@@ -759,18 +766,25 @@ L007,ops/tests/test_rivermoves.py::BargeMovement.test_import_delivery_requires_r
 L007,web/tests/riverloads.spec.ts::allocate a sealed import container and recover capacity without releasing its seal
 L007,web/tests/rivermoves.spec.ts::load and discharge a barge with terminal receipts and sign off an import
 L008,"web/tests/field.spec.ts::share a scoped position, stop tracking, and exchange priority dispatch receipts"
+N001,ops/tests/test_correspondence.py::Correspondence.test_packet_integrity_atomicity_dedup_and_standalone
 N001,ops/tests/test_documents.py::DocumentTests.test_email_to_quote_to_job
 N001,ops/tests/test_road_intake.py::IntakeTests.test_email_workbook_disagreement_and_stale_preview_block_posting
+N001,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
+N002,ops/tests/test_correspondence.py::Correspondence.test_packet_integrity_atomicity_dedup_and_standalone
 N002,ops/tests/test_documents.py::DocumentTests.test_source_conflict_and_review_snapshot_survive_inbox_edits
 N002,ops/tests/test_road_intake.py::IntakeTests.test_email_workbook_disagreement_and_stale_preview_block_posting
+N002,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
 N003,ops/tests/test_recall.py::RecallTests.test_learn_only_from_independent_matches_and_audit_edits
+N004,ops/tests/test_correspondence.py::Correspondence.test_missing_volume_customer_question_reply_and_deadline_rerank
 N004,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N004,ops/tests/test_decisions.py::DecisionsTests.test_missing_data_and_conflicts
 N004,"web/tests/00-export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
+N005,ops/tests/test_correspondence.py::Correspondence.test_missing_volume_customer_question_reply_and_deadline_rerank
 N005,ops/tests/test_decisions.py::DecisionsTests.test_compare_weight_breaks_persist_chosen_and_hold_billing_basis
 N005,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N005,ops/tests/test_insights.py::InsightsTests.test_select_by_price_and_time_across_currencies
 N005,"web/tests/00-export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
+N005,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
 N006,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 N006,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N006,ops/tests/test_insights.py::InsightsTests.test_actionable_suggestions_have_live_evidence_and_no_implicit_writes
@@ -786,6 +800,8 @@ N007,ops/tests/test_road_batch.py::BatchTests.test_preview_recheck_write_and_who
 N007,ops/tests/test_teamwork.py::TeamTests.test_review_excludes_author_even_for_manager
 N007,web/tests/agenda.spec.ts::route a review to a second finance user and remove it when posted
 N008,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
+N008,ops/tests/test_correspondence.py::Correspondence.test_amendment_invalidates_previous_offers_and_transfers_current_files
+N008,ops/tests/test_correspondence.py::Correspondence.test_source_reply_stales_plans_and_requires_review_without_value_conflict
 N008,ops/tests/test_decisions.py::DecisionsTests.test_stale_proposal_replan_and_human_override
 N008,ops/tests/test_recall.py::RecallTests.test_recheck_evidence_before_accepting_a_suggestion
 N008,ops/tests/test_road_batch.py::BatchTests.test_xlsx_preserves_times_rejects_formulas_and_checks_current_site
@@ -793,7 +809,9 @@ N008,ops/tests/test_road_intake.py::IntakeTests.test_email_workbook_disagreement
 N008,ops/tests/test_roadissues.py::RecoveryTests.test_redelivery_stages_only_the_remaining_goods_and_replays_deadlines
 N008,ops/tests/test_routing.py::RoutingTests.test_breaks_waiting_and_stale_versions
 N008,ops/tests/test_teamwork.py::TeamTests.test_team_ownership_cross_workspace_revocation_and_commit_conflict
+N008,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
 N009,ops/tests/test_agenda.py::Evidence.test_source_mismatch_becomes_one_owned_followup
+N009,ops/tests/test_correspondence.py::Correspondence.test_amendment_invalidates_previous_offers_and_transfers_current_files
 N009,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 N009,ops/tests/test_decisions.py::DecisionsTests.test_stale_proposal_replan_and_human_override
 N009,ops/tests/test_schedule.py::ScheduleTests.test_preview_effect_confirm_replay_and_replacement

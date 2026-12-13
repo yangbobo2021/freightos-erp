@@ -6,7 +6,7 @@ from rest_framework.exceptions import ValidationError
 
 from ..access import SALES, Conflict, next_number, record_event, require, revise, scoped
 from ..commercial import QuoteSerializer
-from ..documents import collect_fields
+from ..correspondence import collect_fields
 from ..models import Brief, Customer, Enquiry, Membership, Rate, Task
 from ..recall import validate_recall
 from ..sales import service as pipeline
@@ -152,6 +152,8 @@ def make_task(request, plan, choice):
             title=f"{action} · {source.number}",
             due_on=choice["due_on"],
             source=choice["source"],
+            work_link=f"/inbox/{source.pk}",
+            customer_draft=plan.brief.get("questions", {}),
             notes=(" / ".join(missing) or plan.brief["block"]) + " · " + source.number,
         )
         record_event(request, source, "follow_up", task=task.number, plan=plan.number)

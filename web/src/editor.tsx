@@ -13,6 +13,7 @@ import type { Quote, Surcharge } from "./types"
 import { company, incoming, toReferences, type Reuse, type Entry } from "./directory/data"
 import { Profile } from "./directory/party"
 import { Picker } from "./directory/picker"
+import { UploadBatch, inputFiles } from "./inbound"
 import "./editor.css"
 
 const equipment = unitOptions((zh) => zh).map(([value]) => value)
@@ -561,6 +562,7 @@ export function ReviewFields({
         "equipment",
         "goods",
         "ready_on",
+        "deliver_by",
         "incoterm",
       ]
     : checks
@@ -577,7 +579,7 @@ export function ReviewFields({
             choices: choices(key === "mode" ? modes : key === "direction" ? directions : categories, t),
             label: fieldLabel(t, data.mode, key),
           })
-        if (key === "ready_on") f.type = "date"
+        if (key === "ready_on" || key === "deliver_by") f.type = "date"
         return (
           <Control
             key={key}
@@ -789,6 +791,7 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
   const [extras, setExtras] = useState<Surcharge[]>(
     edit && "surcharges" in edit ? edit.surcharges : JSON.parse(String(initial?.contractFees || "[]")),
   )
+  const [batch, setBatch] = useState(false)
   const [fileMode, fileToggle] = useState(kind === "documents")
   const navigate = useNavigate()
   const fileInput = kind === "inbox" || kind === "documents"
@@ -818,7 +821,12 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
         full: true,
       },
     )
-  const list = kind === "inbox" && fileMode ? [] : controls
+  const list =
+    kind === "inbox" && batch
+      ? controls.map((f) => ({ ...f, required: false }))
+      : kind === "inbox" && fileMode
+        ? []
+        : controls
   const submit = useSubmit(async (form, key) => {
     const body: Draft = {}
     for (const field of list) {
@@ -849,7 +857,14 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
     }
     let payload: object | FormData = kind === "quotes" ? { ...body, surcharges: extras } : body
     if (kind === "quotes" || kind === "rates") payload = { ...payload, breaks: bands(draft) }
-    if (fileInput && fileMode) {
+    if (kind === "inbox" && batch) {
+      const data = new FormData()
+      for (const file of inputFiles(form, t, true)) data.append("file", file)
+      Object.entries(body).forEach(([k, v]) => {
+        if (v) data.append(k, String(v))
+      })
+      payload = data
+    } else if (fileInput && fileMode) {
       const file = form.get("file")
       if (!(file instanceof File) || file.size === 0 || file.size > 8 * 1024 * 1024)
         throw Error(t("请选择 8 MB 以内的文件。", "Select a file up to 8 MB."))
@@ -942,9 +957,12 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
               {[false, true].map((mode) => (
                 <button
                   key={String(mode)}
-                  className={fileMode === mode ? "chosen" : ""}
+                  className={!batch && fileMode === mode ? "chosen" : ""}
                   type="button"
-                  onClick={() => fileToggle(mode)}
+                  onClick={() => {
+                    setBatch(false)
+                    fileToggle(mode)
+                  }}
                 >
                   {mode
                     ? kind === "inbox"
@@ -953,7 +971,30 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
                     : t("粘贴文本", "Paste text")}
                 </button>
               ))}
+              {kind === "inbox" && (
+                <button
+                  type="button"
+                  className={batch ? "chosen" : ""}
+                  onClick={() => {
+                    setBatch(true)
+                    fileToggle(false)
+                  }}
+                >
+                  {t("导入文件", "Upload files")}
+                </button>
+              )}
             </div>
+          )}
+          {batch && (
+            <>
+              <UploadBatch />
+              <small>
+                {t(
+                  "可选填来信信息。文件将归入同一份委托。",
+                  "Mail details are optional. All files will belong to one enquiry.",
+                )}
+              </small>
+            </>
           )}
           {kind === "consols" && edit && (edit as Consol).shipment_count > 0 && (
             <Flag>

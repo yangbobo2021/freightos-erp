@@ -148,6 +148,15 @@ function ProposalEvidence({ row }: { row: Brief }) {
             </>
           }
         >
+          {src?.latest && (
+            <div className="change-summary">
+              <b>
+                {t("最新补件", "Latest reply")} · {src.latest.edition} · {src.latest.subject}
+              </b>
+              {src.latest.sender && <small>{src.latest.sender}</small>}
+              <div className="prose source-excerpt">{src.latest.body}</div>
+            </div>
+          )}
           {src?.subject && <h3>{src.subject}</h3>}
           {src?.sender && <p className="hint">{src.sender}</p>}
           <div className="prose source-excerpt">
@@ -214,8 +223,9 @@ function Offers({
   choose: (key: string) => void
   edit: boolean
 }) {
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const data = row.brief
+  const questions = data.questions?.[lang]
   const options = data.offers || []
   const objective = data.objective!
   const currency = [...new Set(options.map((v) => v.currency))]
@@ -266,7 +276,7 @@ function Offers({
                   ))}
                 </div>
               ) : null}
-              {data.conflicts?.length && row.enquiry ? (
+              {(data.conflicts?.length || data.block === "amendment") && row.enquiry ? (
                 <Link className="link" to={"/inbox/" + row.enquiry}>
                   {" "}
                   {t("去复核", "Review")}
@@ -291,6 +301,15 @@ function Offers({
                 </Link>
               )}
             </Flag>
+          )}
+          {questions && (
+            <div className="question-draft">
+              <div>
+                <strong>{t("补件询问草稿 · 未发送", "Request for details · Unsent")}</strong>
+                <Copy value={questions} />
+              </div>
+              <p className="prose">{questions}</p>
+            </div>
           )}
           {currency.map((code) => (
             <div className="offer-list" key={code}>

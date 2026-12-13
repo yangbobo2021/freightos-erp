@@ -144,3 +144,4 @@ meta.md       规约的规约
 | [directory.md](packages/directory.md) | 往来单位、网点与常用货品 |
 | [pipeline.md](packages/pipeline.md) | 运输需求与销售机会 |
 | [care.md](packages/care.md) | 客户服务与追加作业 |
+| [correspondence.md](packages/correspondence.md) | 询价往来与补件 |

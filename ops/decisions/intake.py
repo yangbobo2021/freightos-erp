@@ -12,17 +12,13 @@ from ..access import scoped
 from ..airports import airport_code
 from ..directory.match import identify as identify_customer
 from ..documents import conflicts
-from ..extraction import MAIL_KEYS, extract, normalize_fields
+from ..extraction import DUE, MAIL_KEYS, extract, normalize_fields
 from ..models import Audit, Customer, Enquiry, Shipment
 from ..recall import recommend
 from .scoring import POLICIES, identify
 
 NUMBER = re.compile(r"(?<![A-Z0-9])([SE]\d{7,20})(?![A-Z0-9])", re.I)
 EMAIL = re.compile(r"(?<![\w.])([A-Za-z0-9_+.-]{1,64}@[A-Za-z0-9.-]+\.[A-Za-z]{2,})(?![a-zA-Z])")
-DUE = re.compile(
-    r"(?:最迟|不晚于|到达期限|最晚|交付日|arriv(?:e|al) by|deliver(?:y)? by|due|deadline)\s*[:：]?\s*(20\d\d-\d{2}-\d{2})",
-    re.I,
-)
 REQUIRED = (
     "mode",
     "direction",
@@ -165,13 +161,30 @@ def extract_intake(request, inputs, subject, actor):
         missing.append("customer")
     due = inputs.get("deadline")
     if "deadline" not in inputs:
-        dates = set(DUE.findall(text + "\n" + inputs["text"]))
+        dates = set(
+            DUE.findall(
+                inputs["text"]
+                if subject and subject.reviewed_by_id
+                else text + "\n" + inputs["text"]
+            )
+        )
         if len(dates) == 1:
             try:
                 due = date.fromisoformat(dates.pop()).isoformat()
             except ValueError:
                 due = None
-    target = identify(inputs["text"] or text, inputs.get("strategy"), firm, corrected)
+    if requested := corrected.get("deliver_by"):
+        due = min(due, requested) if due else requested
+    update = None
+    if subject and subject.edition:
+        update = (
+            subject.replies.filter(edition=subject.edition)
+            .values("body", "subject", "sender", "edition")
+            .get()
+        )
+        update["body"] = update["body"][:800]
+    objectives = (update["body"] + "\n" + text) if update else text
+    target = identify(inputs["text"] or objectives, inputs.get("strategy"), firm, corrected)
     return {
         "facts": corrected,
         "sources": origins,
@@ -196,6 +209,7 @@ def extract_intake(request, inputs, subject, actor):
             "subject": subject.subject,
             "sender": subject.sender,
             "excerpt": subject.body[:800],
+            "latest": update,
         }
         if subject
         else None,

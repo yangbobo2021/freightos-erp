@@ -17,11 +17,11 @@ from . import product, vision
 from .access import COMMERCIAL, DESK, STAFF, Scoped, positive_id, record_event, require, scoped
 from .advice import RATE_INTENT, compare
 from .checks import FIELDS
-from .extraction import MAIL_KEYS, normalize_fields
+from .extraction import MAIL_KEYS, extract, normalize_fields
 from .followups import resolve
 from .insights import overview
 from .metrics.profit import native_profit
-from .models import Document, Enquiry, Shipment
+from .models import Attachment, Document, Enquiry, Shipment
 from .records import text_input
 from .transport import ShipmentDetail, shipment_evidence
 
@@ -335,10 +335,25 @@ class Assistant(Scoped, APIView):
             return Response({"fields": fields, "mode": "openai" if remote else "local"})
         if request.data.get("mode") == "vision":
             require(request, (*DESK, "warehouse", "dispatch", "customs"))
-            if purpose != "document":
-                raise ValidationError("本机识别需要单证。")
-            source = scoped(request, Document, request.data.get("id"))
-            result = vision.recognize(source)
+            attribution = {}
+            if purpose == "inbox":
+                require(request, DESK)
+                source = scoped(request, Enquiry, request.data.get("id"))
+                file = scoped(request, Attachment, request.data.get("attachment"))
+                if (
+                    file.enquiry_id != source.pk
+                    or file.replaced_by_id
+                    or source.state in ("won", "archived")
+                ):
+                    raise ValidationError("请使用在办委托的有效附件。")
+                result = vision.recognize(file)
+                result["fields"] = extract(result["text"], MAIL_KEYS)
+                attribution = dict(attachment=file.pk, checksum=file.checksum)
+            elif purpose == "document":
+                source = scoped(request, Document, request.data.get("id"))
+                result = vision.recognize(source)
+            else:
+                raise ValidationError("本机识别需要单证或委托附件。")
             event = record_event(
                 request,
                 source,
@@ -346,6 +361,7 @@ class Assistant(Scoped, APIView):
                 fields=result["fields"],
                 version=source.version,
                 scanned=result["scanned"],
+                **attribution,
             )
             return Response({**result, "mode": "vision", "proposal": event.pk})
         if purpose in ("document", "inbox"):

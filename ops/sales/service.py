@@ -9,6 +9,7 @@ from rest_framework.exceptions import ValidationError
 from .. import pricing
 from ..access import LEADS, SALES, Conflict, record_event, require, revise, scoped
 from ..contracts.models import TariffRevision
+from ..correspondence import require_current
 from ..models import Quote
 from ..records import text_input
 from .models import LOST, OPEN, Offer, Opportunity, SalesEvent
@@ -59,7 +60,12 @@ def log(req, item, kind, evidence, before=None, **facts):
 
 
 def offers(item):
-    return Quote.objects.filter(workspace=item.workspace, offer__opportunity=item).order_by("pk")
+    return (
+        Quote.objects.filter(workspace=item.workspace, offer__opportunity=item)
+        .select_related("enquiry")
+        .defer("enquiry__original", "enquiry__body")
+        .order_by("pk")
+    )
 
 
 def unresolved(item):
@@ -80,6 +86,7 @@ def summary(q):
         equipment=q.equipment,
         quantity=q.quantity,
         valid_until=str(q.valid_until),
+        source_changed=q.source_changed,
         state=q.state,
         totals=pricing.totals(q),
     )
@@ -87,6 +94,7 @@ def summary(q):
 
 def compatible(item, q):
     active(item)
+    require_current(q)
     if (
         q.customer_id != item.customer_id
         or q.workspace_id != item.workspace_id
@@ -151,6 +159,16 @@ def link_quote(req, item):
     stale(req.data, "quote_version", q)
     connect(req, item, q)
     changed(req, q, "offer", item)
+
+
+def supplement(req, mail, reply):
+    item = getattr(mail, "opportunity", None)
+    if item and item.phase in OPEN:
+        before = snapshot(item)
+        revise(item)
+        log(
+            req, item, "supplement", reply.evidence, before, edition=reply.edition, mail=mail.number
+        )
 
 
 def protect_mail(mail, customer=None, archive=False):
@@ -296,6 +314,8 @@ def terms(v):
 
 def sign(req, item):
     active(item)
+    if item.enquiry_id and not item.enquiry.reviewed_by_id:
+        raise ValidationError("请先核对最新补件。")
     acknowledge(req, item)
     if item.phase == "lead":
         raise ValidationError("请先核实运输需求。")

@@ -133,6 +133,7 @@ export const fields: Record<string, [string, string]> = {
   minimum_sell: ["最低卖价", "Min. sell"],
   direct: ["直单，无分运单", "Direct shipment without house bill"],
   ready_on: ["货好日期", "Ready date"],
+  deliver_by: ["客户要求到达日", "Requested arrival"],
   packages: ["件数", "Packages"],
   weight: ["毛重 (kg)", "Weight (kg)"],
   volume: ["体积 (m³)", "Volume (m³)"],

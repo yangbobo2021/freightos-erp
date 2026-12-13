@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from . import pricing
 from .access import LEADS, SALES, next_number, positive_id, record_event, revise
 from .contracts import space
+from .correspondence import require_current
 from .directory.references import DirectorySerializer, on_conversion, price_party
 from .documents import inherit_attachments
 from .models import Charge, Quote, Rate, Shipment
@@ -93,6 +94,7 @@ class Rates(EditRecords):
 
 
 class QuoteSerializer(PriceSerializer):
+    source_changed = serializers.BooleanField(read_only=True)
     opportunity = serializers.SerializerMethodField()
 
     def get_opportunity(self, obj):
@@ -151,6 +153,8 @@ class QuoteSerializer(PriceSerializer):
 
     def validate(self, attrs):
         super().validate(attrs)
+        if self.instance:
+            require_current(self.instance)
         if self.instance and self.instance.state not in ("draft", "rejected"):
             raise ValidationError("已批准或终止的报价不能直接改价。")
         customer = self.value(attrs, "customer")
@@ -169,6 +173,9 @@ class QuoteSerializer(PriceSerializer):
                 prior = self.initial_data.get("enquiry_version")
                 if prior is not None and str(prior) != str(enquiry.version):
                     raise ValidationError({"enquiry": "客户委托已更新，请重新核对后报价。"})
+                if enquiry.edition and prior is None:
+                    raise ValidationError({"enquiry": "请核实补件后的最新委托版本。"})
+                attrs["enquiry_edition"] = enquiry.edition
                 attrs["cargo_snapshot"] = {
                     k: enquiry.fields[k]
                     for k in ("shipper", "consignee", "packages", "volume", "weight", "incoterm")
@@ -236,6 +243,7 @@ class QuoteSerializer(PriceSerializer):
 
 
 def convert(request, quote, evidence):
+    require_current(quote)
     if quote.state != "approved" or quote.valid_until < timezone.localdate():
         raise ValidationError("请使用已批准且未过期的报价。")
     if not quote.customer.active:
@@ -348,6 +356,7 @@ class Quotes(EditRecords):
     @action(detail=True, methods=["post"])
     def review(self, request, pk=None):
         quote = self.get_object()
+        require_current(quote)
         if quote.state != "draft":
             raise ValidationError("仅草稿可审批。")
         decision = serializers.ChoiceField(choices=["approved", "rejected"]).run_validation(

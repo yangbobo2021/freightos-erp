@@ -18,8 +18,8 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
   const customer = row.customer_snapshot
   const lead = leads.includes(workspace.role),
     seller = sales.includes(workspace.role)
-  const edit = row.state === "draft" || row.state === "rejected"
-  const approved = row.state === "approved" || row.state === "won"
+  const edit = !row.source_changed && (row.state === "draft" || row.state === "rejected")
+  const approved = !row.source_changed && (row.state === "approved" || row.state === "won")
   const expired = row.valid_until < day()
   const loss = Object.values(row.totals).some((item) => Number(item.margin) < 0)
   const review = (accept: boolean) =>
@@ -101,7 +101,7 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
         </button>
       )}
       {edit && <EditButton kind="quotes" row={row} />}
-      {lead && row.state === "draft" && (
+      {lead && !row.source_changed && row.state === "draft" && (
         <>
           <button className="btn" onClick={() => review(false)}>
             <Undo2 size={15} />
@@ -116,7 +116,7 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
         </>
       )}
       {approved && <PrintButton text={t("打印客户报价", "Print quote")} />}
-      {seller && row.state === "approved" && !expired && (
+      {seller && approved && row.state === "approved" && !expired && (
         <button
           className="btn primary"
           onClick={() =>
@@ -169,6 +169,17 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
           actions={actions}
         />
         <div className="stack">
+          {row.source_changed && row.state !== "void" && (
+            <Flag danger>
+              {t(
+                "客户已补充原委托，这份报价暂停使用。请核对补件并作废旧报价。",
+                "New evidence puts this quote on hold. Check the reply and void this quote.",
+              )}{" "}
+              <Link to={"/inbox/" + row.enquiry} className="link">
+                {t("核对补件", "Check reply")} →
+              </Link>
+            </Flag>
+          )}
           {!["won", "void"].includes(row.state) && expired && (
             <Flag danger>{t("报价已到期，不能转单。", "This quote has expired.")}</Flag>
           )}

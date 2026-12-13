@@ -18,6 +18,7 @@ from ..models import Quote, Rate, Shipment, Stage, Task
 from ..money import unit_text
 from ..movement import LANE_FIELDS, TARIFF_FIELDS, UNITS, Basis, next_step
 from ..pricing import breakdown, totals
+from .clarify import questions
 from .intake import extract_intake, resolve_subject, source_digest
 from .scoring import rank, reliability
 
@@ -174,6 +175,8 @@ def inquiry_plan(request, inputs, item, actor, priced):
     data.update(offers=[], actions=[], block="", unrated=0)
     if data["conflicts"]:
         data["block"] = "conflict"
+    elif item and item.edition and not item.reviewed_by_id:
+        data["block"] = "amendment"
     elif item and item.quotes.exclude(state="void").exists():
         data["block"] = "existing"
     elif data["missing"]:
@@ -182,6 +185,7 @@ def inquiry_plan(request, inputs, item, actor, priced):
         data["block"] = "desk"
     else:
         compare(request.workspace, data)
+    data["questions"] = questions(data)
     if data["offers"]:
         data["actions"] = [
             {
@@ -197,7 +201,7 @@ def inquiry_plan(request, inputs, item, actor, priced):
         "brief-"
         + digest([item.source_hash if item else source_digest(inputs["text"]), "collect"])[:36]
     )
-    if data["block"] and data["block"] not in ("existing", "conflict"):
+    if data["block"] and data["block"] not in ("existing", "conflict", "amendment"):
         current = Task.objects.filter(
             workspace=request.workspace, source=source, completed_at=None
         ).first()

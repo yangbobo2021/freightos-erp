@@ -1,5 +1,4 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
-import hashlib
 import io
 
 from django.db.models import Prefetch
@@ -11,15 +10,15 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 
+from . import correspondence, product
 from . import operator_hooks as optional
-from . import product
 from .access import DESK, next_number, record_event, revise, scoped
 from .checks import FIELDS, normalize
 from .directory.match import by_mail
 from .dossiers.service import on_document
 from .extraction import MAIL_KEYS, extract, normalize_fields
-from .files import limited, parse_email, read_file
-from .models import Attachment, Audit, Customer, Document, Enquiry, Shipment
+from .files import limited, read_file
+from .models import Attachment, Audit, Customer, Document, Enquiry, EnquiryReply, Shipment, Task
 from .recall import recommend, validate_recall
 from .records import ReadRecords, RecordSerializer, ensure_open, text_input
 from .sales.service import protect_mail
@@ -87,7 +86,38 @@ def conflicts(item):
     ]
 
 
+class ReplyDetail(RecordSerializer):
+    class Meta(RecordSerializer.Meta):
+        model = EnquiryReply
+        exclude = ("workspace", "original")
+
+
 class MailDetail(MailSerializer):
+    replies = serializers.SerializerMethodField()
+    requests = serializers.SerializerMethodField()
+    outdated = serializers.SerializerMethodField()
+
+    def get_replies(self, obj):
+        return ReplyDetail(obj.replies.defer("original").order_by("-edition"), many=True).data
+
+    def get_requests(self, obj):
+        return list(
+            Task.objects.filter(originating_brief__enquiry=obj, workspace=obj.workspace_id)
+            .order_by("-id")
+            .values("id", "title", "number", "completed_at", "owner_id", "due_on")
+        )
+
+    def get_outdated(self, obj):
+        req = self.context.get("request")
+        if req and req.commercial and obj.edition:
+            return list(
+                obj.quotes.exclude(state="void")
+                .exclude(enquiry_edition=obj.edition)
+                .order_by("id")
+                .values("id", "number", "state", "enquiry_edition")
+            )
+        return []
+
     opportunity = serializers.SerializerMethodField()
 
     def get_opportunity(self, obj):
@@ -116,29 +146,11 @@ class MailDetail(MailSerializer):
         )
 
 
-def collect_fields(subject, body, attachments):
-    fields = {}
-    candidates = {}
-
-    def add(source, text):
-        for k, v in extract(text, MAIL_KEYS).items():
-            fields.setdefault(k, v)
-            candidates.setdefault(k, []).append({"source": source, "value": v})
-
-    add("subject", subject)
-    add("body", body)
-    # Two route endpoints can be split between the subject and body.
-    joined = extract(subject + "\n" + body, MAIL_KEYS)
-    for key, value in joined.items():
-        if key not in fields:
-            fields[key] = value
-            candidates[key] = [{"source": "mail", "value": value}]
-    for file in attachments:
-        add(file["filename"], file["text"])
-    return fields, candidates
-
-
 class Inbound(ReadRecords):
+    def get_throttles(self):
+        self.throttle_scope = "intake" if self.action in ("create", "reply") else None
+        return [ScopedRateThrottle()] if self.throttle_scope else super().get_throttles()
+
     write_roles = DESK
     queryset = Enquiry.objects.defer("original").prefetch_related(
         Prefetch("attachments", Attachment.objects.defer("data", "text").order_by("id"))
@@ -148,7 +160,7 @@ class Inbound(ReadRecords):
     search_fields = ("subject", "number", "body", "sender")
 
     def get_serializer_class(self):
-        return MailDetail if self.action in ("retrieve", "review") else MailSerializer
+        return MailDetail if self.action in ("retrieve", "review", "reply") else MailSerializer
 
     @action(detail=True)
     def original(self, request, pk=None):
@@ -163,37 +175,46 @@ class Inbound(ReadRecords):
         )
 
     def create(self, request):
-        attachments = []
-        if upload := request.FILES.get("file"):
-            if not upload.name.lower().endswith(".eml"):
-                raise ValidationError("请上传 EML 文件。")
-            data = limited(upload)
-            payload, attachments = parse_email(data)
-            fingerprint = data
-        else:
-            payload = request.data
-            fingerprint = "\n".join(
-                str(payload.get(key, "")).strip() for key in ("sender", "subject", "body")
-            ).encode()
-        serializer = self.get_serializer(data=payload)
-        serializer.is_valid(raise_exception=True)
-        info = serializer.validated_data
-        fields, candidates = collect_fields(info["subject"], info["body"], attachments)
-        item = serializer.save(
+        data, files = correspondence.packet(request)
+        correspondence.available(request.workspace, data)
+        fields, candidates = correspondence.collect_fields(data["subject"], data["body"], files)
+        item = Enquiry.objects.create(
             workspace=request.workspace,
             number=next_number(request.workspace, "E"),
-            source_hash=hashlib.sha256(fingerprint).hexdigest(),
-            source_name=(upload.name[:196] + ".eml" if len(upload.name) > 200 else upload.name)
-            if upload
-            else "",
-            original=fingerprint if upload else None,
-            candidates=candidates,
             fields=fields,
+            candidates=candidates,
+            **data,
         )
-        for file in attachments:
-            Attachment.objects.create(enquiry=item, workspace=request.workspace, **file)
-        record_event(request, item, "receive", attachments=len(attachments))
+        correspondence.attach(request, item, files)
+        record_event(request, item, "receive", attachments=len(files), checksum=item.source_hash)
         return Response(self.get_serializer(item).data, status=201)
+
+    @action(detail=True, methods=["post"])
+    def reply(self, request, pk=None):
+        item = self.get_object()
+        correspondence.amend(request, item)
+        return self.saved(item)
+
+    @action(detail=True)
+    def reply_file(self, request, pk=None):
+        item = self.get_object()
+        reply = scoped(request, EnquiryReply, request.query_params.get("id"))
+        if item.pk != reply.enquiry_id or not reply.original or not reply.source_name:
+            raise ValidationError("请选择该委托的原始补件邮件。")
+        return FileResponse(
+            io.BytesIO(bytes(reply.original)),
+            filename=reply.source_name,
+            as_attachment=True,
+            content_type="application/octet-stream",
+        )
+
+    @action(detail=True)
+    def preview(self, request, pk=None):
+        item = self.get_object()
+        file = scoped(request, Attachment, request.query_params.get("id"))
+        if file.enquiry_id != item.pk:
+            raise ValidationError("附件不属于该委托。")
+        return Response({"text": file.text, "checksum": file.checksum})
 
     @action(detail=True, methods=["post"])
     def review(self, request, pk=None):
@@ -241,7 +262,9 @@ class Inbound(ReadRecords):
             customer=customer,
             reviewed_by=request.member,
             reviewed_at=timezone.now(),
-            state="reviewed" if item.state == "new" else item.state,
+            state="quoted"
+            if item.quotes.filter(enquiry_edition=item.edition).exclude(state="void").exists()
+            else "reviewed",
         )
         record_event(request, item, "review", **changes)
         return self.saved(item)
@@ -268,7 +291,7 @@ class Inbound(ReadRecords):
 
 def inherit_attachments(request, enquiry, job):
     seen = set()
-    for file in enquiry.attachments.all():
+    for file in enquiry.attachments.filter(replaced_by=None):
         if (file.checksum, file.kind) in seen:
             continue
         seen.add((file.checksum, file.kind))
@@ -282,7 +305,9 @@ def inherit_attachments(request, enquiry, job):
             checksum=file.checksum,
             data=file.data,
             text=file.text,
-            fields=extract(file.text),
+            fields=extract(
+                correspondence.source_lines({"filename": file.filename, "text": file.text})
+            ),
         )
         record_event(request, document, "inherit", shipment=job.number, enquiry=enquiry.number)
 

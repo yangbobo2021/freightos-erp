@@ -42,6 +42,11 @@ function Bid({ item: q }: { item: Offer }) {
           {t("有效至", "Valid to")} {q.valid_until}
         </span>
       </small>
+      {q.source_changed && q.state !== "void" && (
+        <Flag danger>
+          {t("客户已补件，请核对并重新报价。", "New evidence. Check the reply and reprice.")}
+        </Flag>
+      )}
       <QuoteFigures totals={q.totals} />
     </article>
   )
@@ -221,13 +226,13 @@ export function DealRecord({ id }: { id: string }) {
                 {t("核实需求", "Qualify")}
               </button>
             )}
-            {editing && lead && item.phase !== "lead" && (
+            {editing && lead && item.phase !== "lead" && item.mail?.state !== "new" && (
               <button className="btn" onClick={action("sign")}>
                 {t("登记签约", "Record agreement")}
               </button>
             )}
             {editing && (
-              <button className="btn primary" onClick={compose}>
+              <button className="btn primary" disabled={item.mail?.state === "new"} onClick={compose}>
                 {t("新建报价", "New quote")}
               </button>
             )}
@@ -235,6 +240,14 @@ export function DealRecord({ id }: { id: string }) {
         }
       />
       <div className="stack sales-page">
+        {item.mail?.state === "new" && (
+          <Flag danger>
+            {t("请先核对最新委托资料。", "Review the latest evidence first.")}{" "}
+            <Link className="link" to={"/inbox/" + item.mail.id}>
+              {item.mail.number} ↗
+            </Link>
+          </Flag>
+        )}
         {active ? (
           <div className={"op-action" + (item.next_on < day() || !item.can_follow ? " late" : "")}>
             <CalendarCheck2 size={22} />

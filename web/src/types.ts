@@ -290,6 +290,8 @@ export interface Surcharge {
 }
 export type QuoteTotals = Record<string, { buy: string; sell: string; margin: string }>
 export interface Quote extends Pricing {
+  source_changed: boolean
+  enquiry_edition: number
   opportunity?: { id: number; number: string; version: number; title: string; commitment: string } | null
   contract_snapshot?: Partial<QuotaBasis>
   weight: string | null
@@ -501,6 +503,8 @@ export interface Rule extends Row {
   active: boolean
 }
 export interface Attachment extends Row {
+  reply: number | null
+  replaced_by: number | null
   kind: string
   filename: string
   mime: string
@@ -514,7 +518,30 @@ export interface Recall {
     { value: string; examples: { number: string; id: number; version: number; similarity: number }[] }
   >
 }
+export type SourceValue = { source: string; value: string; edition?: number; checksum?: string }
+export interface EnquiryReply extends Row {
+  edition: number
+  body: string
+  subject: string
+  sender: string
+  evidence: string
+  source_name: string
+  source_hash: string
+  received_by: number
+  previous: Record<string, string>
+}
 export interface Mail extends Row {
+  edition: number
+  replies: EnquiryReply[]
+  requests: {
+    id: number
+    title: string
+    number: string
+    completed_at: string | null
+    due_on: string
+    owner_id: number | null
+  }[]
+  outdated: { id: number; number: string; state: string; enquiry_edition: number }[]
   opportunity?: { id: number; number: string; phase: string; version: number } | null
   recall: Recall | null
   subject: string
@@ -528,7 +555,7 @@ export interface Mail extends Row {
   source_hash: string
   reviewed_by: number | null
   reviewed_at: string | null
-  candidates: Record<string, { source: string; value: string }[]>
+  candidates: Record<string, SourceValue[]>
   conflicts: string[]
   customer_matches: { id: number; name: string; number: string }[]
 }
