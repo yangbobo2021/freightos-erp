@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { useState } from "react"
 import { FileText, Printer } from "lucide-react"
+import { PaperLocale, usePaperLanguage } from "../paper-language"
 import { Code } from "../barcode"
 import { useApp, useLang } from "../api"
 import { Block } from "./blocks"
@@ -38,6 +39,7 @@ export function PrintCopies({ docs }: { docs: Copy[] }) {
   const [to, setTo] = useState(1)
   const doc = docs[selected] || docs[0]
   const marks = doc.marks
+  const paper = usePaperLanguage(docs[0].code)
   const invalid =
     !!marks &&
     (!Number.isInteger(from) ||
@@ -66,6 +68,7 @@ export function PrintCopies({ docs }: { docs: Copy[] }) {
             </option>
           ))}
         </select>
+        {paper.selector}
         {marks && (
           <>
             <label>
@@ -97,31 +100,33 @@ export function PrintCopies({ docs }: { docs: Copy[] }) {
           {t("打印", "Print")}
         </button>
       </header>
-      {invalid ? (
-        <p className="negative">
-          {t(
-            "核对起止件号，每批最多打印 200 件。",
-            "Check the range. Print up to 200 pieces per batch.",
-          )}
-        </p>
-      ) : marks ? (
-        <Labels marks={marks} from={from} to={to} />
-      ) : (
-        <div className="work-print card">
-          <header>
-            <div>
-              <b>{workspace.name}</b>
-              <h2>{t(...doc.title)}</h2>
-            </div>
-            <strong>{doc.code}</strong>
-          </header>
-          {doc.barcode && <Code value={doc.barcode} />}
-          {doc.sections.map((s, i) => (
-            <Block key={i} section={s} embedded />
-          ))}
-          <footer>{t(...doc.footer)}</footer>
-        </div>
-      )}
+      <PaperLocale language={paper.language}>
+        {invalid ? (
+          <p className="negative">
+            {t(
+              "核对起止件号，每批最多打印 200 件。",
+              "Check the range. Print up to 200 pieces per batch.",
+            )}
+          </p>
+        ) : marks ? (
+          <Labels marks={marks} from={from} to={to} />
+        ) : (
+          <div className="work-print card" lang={paper.language}>
+            <header>
+              <div>
+                <b>{workspace.name}</b>
+                <h2>{paper.text(...doc.title)}</h2>
+              </div>
+              <strong>{doc.code}</strong>
+            </header>
+            {doc.barcode && <Code value={doc.barcode} />}
+            {doc.sections.map((s, i) => (
+              <Block key={i} section={s} embedded />
+            ))}
+            <footer>{paper.text(...doc.footer)}</footer>
+          </div>
+        )}
+      </PaperLocale>
     </>
   )
 }

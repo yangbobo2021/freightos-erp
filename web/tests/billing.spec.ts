@@ -12,6 +12,7 @@ import {
   fit,
   unique,
   colleague,
+  printedPage,
   peerAccess,
   type Add,
 } from "./support"
@@ -114,9 +115,26 @@ test("group shipments and review a bilingual bill before posting", async ({ page
       expect(body).toContain(word)
     for (const word of ["INTERNAL", "329.81", "Missing POD"]) expect(body).not.toContain(word)
     await manager.emulateMedia({ media: "screen" })
+    const printLanguage = manager.getByLabel("打印语言")
+    await expect(printLanguage).toHaveValue("dual")
+    await printLanguage.selectOption("en")
+    await expect(manager.locator("html")).toHaveAttribute("lang", "zh-CN")
+    const cover = manager.locator(".bill-paper")
+    await expect(cover).not.toContainText("收款方")
+    const copy = await printedPage(manager)
+    for (const v of ["Freight bill", "AR-" + token, "EUR 487.10", "reconciliation", "Terms agreed"])
+      expect(copy).toContain(v)
+    expect(copy).not.toMatch(/INTERNAL|Missing POD|329\.81|DRAFT|REVERSED/)
+    await printLanguage.selectOption("zh")
+    await expect(cover).toContainText("此单据仅供运费结算与核对")
+    await expect(cover).not.toContainText("Freight bill")
     await manager.getByLabel("账单版本").selectOption("1")
     await expect(manager.locator(".bill-tag")).toHaveText("已退回")
     await expect(manager.locator(".bill-page")).toContainText("INTERNAL-01")
+    await printLanguage.selectOption("en")
+    const earlier = await printedPage(manager)
+    expect(earlier).toContain("DRAFT")
+    expect(earlier).not.toContain("INTERNAL-01")
     await manager.getByLabel("账单版本").selectOption("2")
     await link(manager, "对账与核销").click()
     await expect(manager.locator(".statement")).toContainText("487.10")
@@ -173,6 +191,13 @@ test("resolve a dispute, credit one line and reverse a payment across bills", as
     await save(manager, "批准更正")
     await expect(manager.locator(".bill-tag")).toHaveText("有异议")
     await link(manager, "查看更正单").click()
+    await expect(button(manager, "打印更正单")).toBeVisible()
+    await manager.getByLabel("打印语言").selectOption("en")
+    await expect(manager.locator(".credit-paper")).toContainText("Freight credit note")
+    await expect(manager.locator(".credit-paper")).not.toContainText("原账单冲减")
+    const credit = await printedPage(manager)
+    expect(credit).toContain("EUR 3.20")
+    expect(credit).not.toMatch(/Private note|Agreed credit/)
     await manager.emulateMedia({ media: "print" })
     await expect(manager.locator(".credit-paper")).toContainText("EUR 3.20")
     await expect(manager.locator("body")).not.toContainText("Private note")

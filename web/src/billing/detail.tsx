@@ -13,6 +13,7 @@ import { amount, side, type Bill } from "./data"
 import { Tag } from "./tag"
 import { FinancialDelivery } from "./portal"
 import { OriginalBill, type InvoiceCopy } from "../client/invoicecopy"
+import { usePaperLanguage } from "../paper-language"
 import { Paper } from "./paper"
 import { Prepare } from "../studio"
 import type { Page } from "../types"
@@ -266,6 +267,7 @@ export function BillDetails({ bill: live }: { bill: Bill }) {
   const credit = live.credits.find(
     (x) => String(x.id) === params.get("credit") && x.state === "approved",
   )
+  const paper = usePaperLanguage((credit || live).number, true)
   if (credit)
     return (
       <>
@@ -274,14 +276,17 @@ export function BillDetails({ bill: live }: { bill: Bill }) {
             title={credit.number}
             back={url}
             actions={
-              <button className="btn primary" onClick={() => window.print()}>
-                <Printer size={16} />
-                {t("打印更正单", "Print credit")}
-              </button>
+              <>
+                {paper.selector}
+                <button className="btn primary" onClick={() => window.print()}>
+                  <Printer size={16} />
+                  {t("打印更正单", "Print credit")}
+                </button>
+              </>
             }
           />
         </div>
-        <CreditPaper b={live} x={credit} />
+        <CreditPaper b={live} x={credit} language={paper.value} />
       </>
     )
   const account = "/aging?" + queryString({ party: live.party, currency: c, direction: live.direction })
@@ -334,6 +339,7 @@ export function BillDetails({ bill: live }: { bill: Bill }) {
                 ) : (
                   !pending.loading && <Prepare input={{ bill: live.id }} />
                 ))}
+              {b && paper.selector}
               {b && (
                 <button type="button" className="btn" onClick={() => window.print()}>
                   <Printer size={16} />
@@ -529,7 +535,7 @@ export function BillDetails({ bill: live }: { bill: Bill }) {
           </div>
         )}
       </div>
-      {b && <Paper bill={b} />}
+      {b && <Paper bill={b} language={paper.value} />}
       {action && <Vote bill={live} action={action} close={() => vote(undefined)} />}
     </>
   )

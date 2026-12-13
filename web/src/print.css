@@ -85,3 +85,23 @@
     margin-top: 15mm;
   }
 }
+
+label.paper-language {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  position: relative;
+  max-width: 100%;
+  color: var(--muted);
+}
+label.paper-language svg {
+  position: absolute;
+  pointer-events: none;
+  left: 10px;
+}
+label.paper-language select {
+  width: auto;
+  max-width: 100%;
+  padding-left: 32px;
+  font-size: 13px;
+}

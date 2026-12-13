@@ -1,6 +1,19 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { expect } from "@playwright/test"
-import { test, open, lookup, save, fit, button, link, dialog, field, unique, fill } from "./support"
+import {
+  test,
+  printedPage,
+  open,
+  lookup,
+  save,
+  fit,
+  button,
+  link,
+  dialog,
+  field,
+  unique,
+  fill,
+} from "./support"
 import { day } from "../src/labels"
 
 test("assemble two airwaybills, preview cargo labels, search from capacity and reserve space", async ({
@@ -74,6 +87,14 @@ test("assemble two airwaybills, preview cargo labels, search from capacity and r
   await expect(p.locator(".work-board")).toContainText("BLC-A")
   await button(p, "单据与打印").click()
   await expect(p.locator(".work-print")).toContainText("BLC-B")
+  await p.getByLabel("打印语言").selectOption("en")
+  await expect(p.locator(".work-print")).toContainText("Master air waybill")
+  await p.getByLabel("选择单据").selectOption({ label: "分运单核对件 · BLC-A" })
+  const house = await printedPage(p)
+  for (const word of ["House air waybill", "947-12345675", "BLC-A", "Books", "Working copy"])
+    expect(house).toContain(word)
+  expect(house).not.toMatch(/BLC-B|核对件|操作备注/)
+  await p.getByLabel("打印语言").selectOption("zh")
   await p.getByLabel("选择单据").selectOption({ label: "货物标签 · BLC-A" })
   await expect(p.locator(".work-labels svg[role=img]")).toHaveCount(4)
   await expect(p.locator(".work-labels svg").first().locator("rect").first()).toBeAttached()

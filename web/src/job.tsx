@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { PaperLocale, usePaperLanguage } from "./paper-language"
 import { lazy, Suspense, useState } from "react"
 import { FlightPlan, airNext } from "./air/plan"
 import { SeaProgress, seaNext } from "./sea/plan"
@@ -291,6 +292,7 @@ function History({ job }: { job: Job }) {
 }
 
 export function JobView({ row: job, run }: PanelProps<Job>) {
+  const paper = usePaperLanguage(job.number)
   const { t } = useLang(),
     {
       members,
@@ -457,7 +459,12 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
                       {t("货物与委托", "Cargo & instructions")}
                     </>
                   }
-                  actions={<PrintButton text={t("打印托运草单", "Print instructions")} />}
+                  actions={
+                    <>
+                      {paper.selector}
+                      <PrintButton text={t("打印托运草单", "Print instructions")} />
+                    </>
+                  }
                 >
                   <div className="stack">
                     <DetailList
@@ -582,49 +589,51 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
           </>
         )}
       </div>
-      <Sheet title={t("托运指示 · 核对稿", "Shipping instructions · For review")} row={job}>
-        <DetailList
-          items={[
-            [t("客户", "Customer"), job.customer_name],
-            [t("装载单元", "Equipment"), job.quantity + " × " + job.equipment],
-          ]}
-        />
-        <ObjectDetails
-          data={job}
-          keys={[
-            "origin",
-            "destination",
-            "shipper",
-            "consignee",
-            "booking",
-            "hbl",
-            "goods",
-            "incoterm",
-            "packages",
-            "weight",
-            "volume",
-            "ready_on",
-          ]}
-        />
-        {job.sailing &&
-          (job.air_plan ? (
-            <ObjectDetails
-              data={{ ...job.sailing, etd: job.air_plan.etd, eta: job.air_plan.eta }}
-              keys={["mbl", "carrier", "etd", "eta"]}
-            />
-          ) : (
-            <ObjectDetails data={job.sailing} keys={["vessel", "voyage", "etd", "eta"]} />
-          ))}
-        {job.requires_boxes && (
-          <DetailList items={[[t("在用箱号", "Active containers"), job.boxes.join(", ")]]} />
-        )}
-        <p>
-          {t(
-            "供双方核对托运资料使用。请另行确认正本和订舱结果。",
-            "For checking shipment particulars only. Confirm official documents and booking separately.",
+      <PaperLocale language={paper.language}>
+        <Sheet title={paper.text("托运指示 · 核对稿", "Shipping instructions · For review")} row={job}>
+          <DetailList
+            items={[
+              [paper.text("客户", "Customer"), job.customer_name],
+              [paper.text("装载单元", "Equipment"), job.quantity + " × " + job.equipment],
+            ]}
+          />
+          <ObjectDetails
+            data={job}
+            keys={[
+              "origin",
+              "destination",
+              "shipper",
+              "consignee",
+              "booking",
+              "hbl",
+              "goods",
+              "incoterm",
+              "packages",
+              "weight",
+              "volume",
+              "ready_on",
+            ]}
+          />
+          {job.sailing &&
+            (job.air_plan ? (
+              <ObjectDetails
+                data={{ ...job.sailing, etd: job.air_plan.etd, eta: job.air_plan.eta }}
+                keys={["mbl", "carrier", "etd", "eta"]}
+              />
+            ) : (
+              <ObjectDetails data={job.sailing} keys={["vessel", "voyage", "etd", "eta"]} />
+            ))}
+          {job.requires_boxes && (
+            <DetailList items={[[paper.text("在用箱号", "Active containers"), job.boxes.join(", ")]]} />
           )}
-        </p>
-      </Sheet>
+          <p>
+            {paper.text(
+              "供双方核对托运资料使用。请另行确认正本和订舱结果。",
+              "For checking shipment particulars only. Confirm official documents and booking separately.",
+            )}
+          </p>
+        </Sheet>
+      </PaperLocale>
     </>
   )
 }

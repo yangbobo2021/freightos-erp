@@ -565,6 +565,10 @@
     width: 100%;
     table-layout: fixed;
   }
+  /* Keep the unit or waybill reference together on dense cargo lists. */
+  .work-print .work-scroll th:first-child:nth-last-child(n + 6) {
+    width: 18%;
+  }
   .work-print .work-scroll td,
   .work-print .work-scroll th {
     font-size: 8.5pt;

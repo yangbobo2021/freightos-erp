@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { paperText, type PaperLanguage } from "../paper-language"
 import { useState } from "react"
 import { Link } from "react-router-dom"
 import { Printer, ArrowRight } from "lucide-react"
@@ -322,30 +323,33 @@ export function Credits({ bill: b }: { bill: Bill }) {
   )
 }
 
-export function CreditPaper({ b, x }: { b: Bill; x: Credit }) {
+export function CreditPaper({ b, x, language }: { b: Bill; x: Credit; language: PaperLanguage }) {
+  const text = paperText(language)
   return (
-    <article className="credit-paper sheet bill-paper">
+    <article className="credit-paper sheet bill-paper" lang={language === "dual" ? undefined : language}>
       <header>
         <div>
           <b>{b.office.name}</b>
-          <h1>运费更正单</h1>
-          <p>Freight credit note</p>
+          <h1>{language === "en" ? "Freight credit note" : "运费更正单"}</h1>
+          {language === "dual" && <p>Freight credit note</p>}
         </div>
         <b>{x.reference}</b>
       </header>
       <div className="bill-paper-date">
         <span>{b.party}</span>
-        <span>原单 · Bill {b.reference}</span>
+        <span>
+          {text("原单", "Bill")} {b.reference}
+        </span>
         <span>{x.issued_on}</span>
       </div>
       <table>
         <thead>
           <tr>
-            <th>单票 · Job</th>
-            <th>费用 · Item</th>
-            <th>折让 · Credit</th>
-            <th>税额 · Tax</th>
-            <th>剩余 · Revised</th>
+            <th>{text("单票", "Job")}</th>
+            <th>{text("费用", "Item")}</th>
+            <th>{text("折让", "Credit")}</th>
+            <th>{text("税额", "Tax")}</th>
+            <th>{text("剩余", "Revised")}</th>
           </tr>
         </thead>
         <tbody>
@@ -361,12 +365,16 @@ export function CreditPaper({ b, x }: { b: Bill; x: Credit }) {
         </tbody>
       </table>
       <div className="bill-paper-sum">
-        <strong>原账单冲减 · Credit {amount(x.amount, b.currency)}</strong>
+        <strong>
+          {text("原账单冲减", "Credit")} {amount(x.amount, b.currency)}
+        </strong>
       </div>
       <footer>
-        本单用于更正业务结算记录。法定税务凭证另行出具。
-        <br />
-        For freight reconciliation. Any required tax document is issued separately.
+        {text(
+          "本单用于更正业务结算记录。法定税务凭证另行出具。",
+          "For freight reconciliation. Any required tax document is issued separately.",
+          true,
+        )}
       </footer>
     </article>
   )

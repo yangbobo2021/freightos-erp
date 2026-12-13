@@ -1,6 +1,19 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { expect } from "@playwright/test"
-import { test, button, field, dialog, open, fill, save, fit, lookup, unique, colleague } from "./support"
+import {
+  test,
+  printedPage,
+  button,
+  field,
+  dialog,
+  open,
+  fill,
+  save,
+  fit,
+  lookup,
+  unique,
+  colleague,
+} from "./support"
 import { day } from "../src/labels"
 
 test("combine two shipments for co-loading and record a carrier reply before booking", async ({
@@ -192,7 +205,11 @@ test("process an FCL export through packing, verified mass, master and house rel
   await expect(field(dialog(p), "clauses")).toHaveValue("Desks")
   await field(dialog(p), "kind").selectOption("electronic")
   await field(dialog(p), "freight").selectOption("prepaid")
-  await fill(dialog(p), { notify: "Notify Corp", provider: "Test eBL", evidence: "Authority" })
+  await fill(dialog(p), {
+    notify: "Notify Corp",
+    provider: "Test eBL",
+    evidence: "CT-PRIVATE Authority",
+  })
   await save(p)
   await expect(p.locator("h1 .badge")).toHaveText("待确认资料")
   await expect(p.locator(".work-block").filter({ hasText: "实装申报底稿" })).toContainText("CSQU3054383")
@@ -201,6 +218,13 @@ test("process an FCL export through packing, verified mass, master and house rel
   await save(p)
   await expect(p.locator("h1 .badge")).toHaveText("待核稿")
   await fit(p)
+  await button(p, "单据与打印").click()
+  await p.getByLabel("打印语言").selectOption("en")
+  const seaCopy = await printedPage(p)
+  for (const word of ["Working copy", "CSQU3054383", "Test eBL", "Desks", "Not valid for cargo release"])
+    expect(seaCopy).toContain(word)
+  expect(seaCopy).not.toMatch(/核对稿|实装申报底稿|CT-PRIVATE/)
+  await button(p, "返回作业").click()
   const masterURL = p.url()
   const lead = await colleague(browser, add, "manager")
   try {

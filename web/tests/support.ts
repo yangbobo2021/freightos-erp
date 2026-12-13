@@ -1,6 +1,21 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { expect, test as base, type Page, type Locator, type Browser } from "@playwright/test"
+import { execFileSync } from "node:child_process"
 import { randomBytes } from "node:crypto"
+
+export async function printedPage(page: Page) {
+  // An earlier screen override also affects Chrome's PDF renderer.
+  await page.emulateMedia({ media: null })
+  const bytes = await page.pdf({ format: "A4", printBackground: true })
+  return execFileSync(
+    "../.venv/bin/python",
+    [
+      "-c",
+      "import io, sys, pypdf; print(' '.join(p.extract_text() for p in pypdf.PdfReader(io.BytesIO(sys.stdin.buffer.read())).pages))",
+    ],
+    { encoding: "utf-8", input: bytes },
+  ).replace(/\s+/g, " ")
+}
 
 const company = "澜桥物流验收"
 export const button = (p: Page | Locator, name: string) => p.getByRole("button", { name, exact: true })

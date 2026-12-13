@@ -678,11 +678,17 @@ F158,ops/tests/test_imports.py::ImportTests.test_language_changes_only_preview_i
 F158,ops/tests/test_language.py::CatalogTests.test_release_guard_reconciles_templates_and_ignores_operator_only_sources
 F158,ops/tests/test_language.py::LanguageTests.test_billing_prompt_preserves_line_currency_amount_and_original_text
 F158,ops/tests/test_language.py::LanguageTests.test_nested_form_labels_and_missing_fields_use_selected_language
+F158,"web/tests/00-export.spec.ts::apply partial receipts, reverse with evidence, settle, close, filter and export"
+F158,"web/tests/00-export.spec.ts::record a booking, load a box, review source files, advance events and gate closing"
+F158,"web/tests/00-export.spec.ts::route an incoming message through a rate, review, client copy and conversion"
 F158,web/tests/billing.spec.ts::Explain competing bill drafts in English without losing the selected euro charges
 F158,web/tests/billing.spec.ts::group shipments and review a bilingual bill before posting
+F158,"web/tests/billing.spec.ts::resolve a dispute, credit one line and reverse a payment across bills"
 F158,"web/tests/language.spec.ts::Follow office language, override it on one device and keep client access independent"
 F158,web/tests/language.spec.ts::Resolve invalid airport details in the selected language before saving the flight
+F158,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
 F158,web/tests/stationtime.spec.ts::Use the airport clock at both ends and disambiguate a repeated hour
+F158,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 F161,ops/tests/test_supply.py::SupplyTests.test_qualify_products_order_changes_and_two_responses
 F161,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment
 F162,ops/tests/test_replenishment.py::ReplenishmentTests.test_counter_offer_recompute_independent_signoff_and_atomic_orders
@@ -1045,10 +1051,16 @@ K006,web/tests/oceantransfer.spec.ts::The destination reviews the FCL seal and l
 K006,"web/tests/officefiles.spec.ts::Review an electronic pack, file the original, post its receipt and relay actual local progress"
 K006,web/tests/transfers.spec.ts::Two-house packet stays private until review and retains the receiver's return
 K007,ops/tests/test_offices.py::OfficeTests.test_workspace_language_is_independent_and_admin_only
+K007,"web/tests/00-export.spec.ts::apply partial receipts, reverse with evidence, settle, close, filter and export"
 K007,"web/tests/00-export.spec.ts::initialize once, inspect training routes, trace discrepancies and switch languages"
+K007,"web/tests/00-export.spec.ts::record a booking, load a box, review source files, advance events and gate closing"
+K007,"web/tests/00-export.spec.ts::route an incoming message through a rate, review, client copy and conversion"
 K007,web/tests/billing.spec.ts::group shipments and review a bilingual bill before posting
+K007,"web/tests/billing.spec.ts::resolve a dispute, credit one line and reverse a payment across bills"
 K007,"web/tests/language.spec.ts::Follow office language, override it on one device and keep client access independent"
+K007,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
 K007,web/tests/people.spec.ts::Review the active team on a phone without opening freight or permission tools
+K007,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 L001,ops/tests/test_fleet.py::FleetTests.test_owned_and_contract_carriers_validate_distinct_resources
 L001,ops/tests/test_fleet.py::FleetTests.test_two_defects_remain_blocked_until_each_has_independent_release
 L002,ops/tests/test_cartage.py::CartageTests.test_calendar_uses_elapsed_minutes_for_clock_changes_and_closures

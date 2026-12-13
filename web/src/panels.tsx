@@ -152,8 +152,9 @@ export function PrintButton({ text }: { text: string }) {
 }
 export function Sheet({ title, row, children }: { title: string; row: Row; children: ReactNode }) {
   const { workspace } = useApp()
+  const { lang } = useLang()
   return (
-    <article className="only-print sheet">
+    <article className="only-print sheet" lang={lang}>
       <header>
         <Brand />
         <p>{workspace.name}</p>

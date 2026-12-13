@@ -148,6 +148,9 @@ test("route an incoming message through a rate, review, client copy and conversi
   await save(p, "确认")
   await expect(p.locator("h1 .badge")).toHaveText("已批准")
   await expect(p.locator(".prose")).toContainText("1,620.50")
+  await p.getByLabel("打印语言").selectOption("en")
+  await expect(p.locator(".sheet")).toContainText("Ocean freight quotation")
+  await expect(p.locator(".sheet")).toContainText("青枫灯具")
   const file = info.outputPath("client-copy.pdf")
   await p.pdf({ path: file, format: "A4", printBackground: true })
   const printed = execFileSync(
@@ -159,6 +162,7 @@ test("route an incoming message through a rate, review, client copy and conversi
     ],
     { encoding: "utf-8" },
   )
+  expect(printed).toContain("Ocean freight quotation")
   expect(printed).toContain("1,620.50")
   expect(printed).not.toMatch(/INTERNAL-ONLY|REVIEW-PRIVATE|1,251|369\.20/)
   await button(p, "确认成交并转单").click()
@@ -213,6 +217,11 @@ test("record a booking, load a box, review source files, advance events and gate
   })
   await save(p)
   await expect(p.locator(".card").getByText("BK-001", { exact: true })).toBeVisible()
+  await p.getByLabel("打印语言").selectOption("en")
+  await expect(p.locator(".sheet")).toContainText("Shipping instructions · For review")
+  await expect(p.locator(".sheet")).toContainText("North Lamp Co.")
+  await expect(p.locator(".sheet")).not.toContainText("1,251.30")
+  await expect(p.locator("html")).toHaveAttribute("lang", "zh-CN")
   await stage(p, "确认订舱", "已订舱")
   await p.locator(".job-tabs button").filter({ hasText: "待办" }).click()
   await link(p, "安排码头提柜").click()
@@ -321,6 +330,10 @@ test("apply partial receipts, reverse with evidence, settle, close, filter and e
     await fill(dialog(p), { reference: ar ? "RECEIVED-FULL" : "PAID-FULL" })
     await save(p, "确认")
     await expect(p.locator("h1 .badge")).toHaveText("已结清")
+    await p.getByLabel("打印语言").selectOption("en")
+    await expect(p.locator(".sheet")).toContainText("Outstanding")
+    await expect(p.locator(".sheet")).toContainText(ar ? "AR-411" : "AP-422")
+    await expect(p.locator(".sheet")).not.toContainText("RECEIVED-PART")
     await link(p, "费用结算").click()
   }
   await p.getByLabel("收付", { exact: true }).selectOption("AR")
