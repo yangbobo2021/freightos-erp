@@ -1,0 +1,139 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+from django.db.models import F, Prefetch, Q
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from rest_framework import serializers
+from rest_framework.decorators import action
+from rest_framework.response import Response
+
+from ..access import FINANCE, positive_id
+from ..records import ReadRecords, text_input
+from . import service
+from .models import BillLine, FreightBill
+from .snapshot import header, line_data, totals
+
+
+def bill_data(b, detail=True):
+    current = b.state != "cancelled"
+    rows = [line_data(r, b.currency, actual=current) for r in b.current_lines]
+    data = dict(
+        id=b.id,
+        **header(b),
+        **totals(rows, b.currency),
+        updated_at=b.updated_at,
+        created_at=b.created_at,
+    )
+    if detail:
+        data["lines"] = rows
+        data["history"] = [dict(edition=v.edition, at=v.created_at) for v in b.history.all()]
+    else:
+        for key in ("memo", "office", "evidence", "reason", "tax_id", "address"):
+            data.pop(key)
+    return data
+
+
+class Output(serializers.BaseSerializer):
+    def to_representation(self, b):
+        return bill_data(b, detail=self.context["view"].action != "list")
+
+
+def bill_query():
+    lines = (
+        BillLine.objects.filter(edition=F("bill__edition"))
+        .select_related("charge")
+        .prefetch_related("charge__payments")
+    )
+    return FreightBill.objects.select_related("preparer__user", "reviewer__user").prefetch_related(
+        Prefetch("lines", lines, to_attr="current_lines")
+    )
+
+
+class Bills(ReadRecords):
+    commercial_only = True
+    queryset = bill_query()
+    serializer_class = Output
+    write_roles = FINANCE
+    filters = {"party": "party", "direction": "direction", "currency": "currency", "state": "state"}
+    search_fields = (
+        "number",
+        "party",
+        "reference",
+        "lines__charge__number",
+        "lines__charge__shipment__number",
+    )
+    order = ("-updated_at", "-id")
+
+    def filter_queryset(self, query):
+        q = super().filter_queryset(query)
+        if self.detail:
+            return q
+        params = self.request.query_params
+        if pk := params.get("shipment"):
+            q = q.filter(lines__charge__shipment_id=positive_id(pk), lines__edition=F("edition"))
+        if params.get("pending") == "1":
+            q = q.filter(state="review").exclude(preparer=self.request.member)
+        if params.get("overdue") == "1":
+            q = q.filter(
+                state__in=("issued", "held"),
+                due_on__lt=timezone.localdate(),
+                lines__reserved=True,
+                lines__charge__state="invoiced",
+            )
+        if params.get("open") == "1":
+            q = q.filter(
+                state__in=("issued", "held"), lines__reserved=True, lines__charge__state="invoiced"
+            )
+        if params.get("mine") == "1":
+            q = q.filter(Q(preparer=self.request.member) | Q(reviewer=self.request.member))
+        return q.distinct()
+
+    @action(detail=False, methods=["get"])
+    def candidates(self, request):
+        from .candidates import candidates
+
+        return candidates(request)
+
+    def create(self, request):
+        b = service.draft(request)
+        return Response(bill_data(self.get_queryset().get(pk=b.pk)), status=201)
+
+    @action(detail=True, methods=["post"])
+    def edit(self, request, pk=None):
+        return self.saved(service.draft(request, self.get_object()))
+
+    @action(detail=True, methods=["post"])
+    def submit(self, request, pk=None):
+        b = self.get_object()
+        service.submit(request, b)
+        return self.saved(b)
+
+    @action(detail=True, methods=["post"])
+    def approve(self, request, pk=None):
+        b = self.get_object()
+        service.review(request, b)
+        return self.saved(b)
+
+    @action(detail=True, methods=["post"])
+    def reject(self, request, pk=None):
+        b = self.get_object()
+        service.review(request, b, text_input(request, "reason"))
+        return self.saved(b)
+
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        b = self.get_object()
+        service.cancel(request, b, text_input(request, "reason"))
+        return self.saved(b)
+
+    @action(detail=True, methods=["get"])
+    def edition(self, request, pk=None):
+        b = self.get_object()
+        edition = positive_id(request.query_params.get("number"))
+        old = get_object_or_404(b.history, edition=edition)
+        rows = [
+            line_data(r, b.currency, actual=False)
+            for r in b.lines.select_related("charge").filter(edition=edition)
+        ]
+        return Response(
+            dict(id=b.id, **old.header, **totals(rows, b.currency), lines=rows, at=old.created_at)
+        )

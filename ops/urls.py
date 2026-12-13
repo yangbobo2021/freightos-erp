@@ -4,6 +4,7 @@ from rest_framework.routers import SimpleRouter
 
 from .airports import Airports
 from .assistant import Assistant
+from .billing.views import Bills
 from .boards.related import Backlog
 from .boards.views import urlpatterns as board_urls
 from .commercial import Customers, Quotes, Rates
@@ -23,6 +24,7 @@ from .workflow import Rules, Tasks
 
 router = SimpleRouter()
 router.register("briefs", Briefs)
+router.register("bills", Bills)
 router.register("shipments", Shipments)
 router.register("cargo", Cargo)
 router.register("legs", Legs)

@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 
 from . import product
 from .access import COMMERCIAL, LEADS, Scoped, positive_id, require
+from .billing.models import FreightBill
 from .checks import discrepancies
 from .models import (
     Audit,
@@ -54,12 +55,13 @@ class History(ReadRecords):
         if not self.request.commercial and self.request.query_params.get("resource") in (
             "charge",
             "quote",
+            "freightbill",
         ):
             require(self.request, COMMERCIAL)
         if self.request.member.role not in (*LEADS, Role.AUDITOR):
             if not self.request.query_params.get("target") or self.request.query_params.get(
                 "resource"
-            ) not in ("shipment", "charge", "quote", "document", "task", "consol"):
+            ) not in ("shipment", "charge", "quote", "document", "task", "consol", "freightbill"):
                 require(self.request, LEADS)
             query = query.filter(
                 resource=self.request.query_params["resource"],
@@ -291,11 +293,12 @@ class Search(Scoped, APIView):
             Enquiry: ("inbox", "subject", "sender"),
             Document: ("documents", "filename", "shipment__number"),
             Charge: ("charges", "party", "invoice", "item"),
+            FreightBill: ("bills", "party", "reference"),
             Task: ("tasks", "title", "shipment__number"),
         }
         results = []
         for model, (kind, name, *more) in fields.items():
-            if model in (Quote, Charge) and not request.commercial:
+            if model in (Quote, Charge, FreightBill) and not request.commercial:
                 continue
             criteria = Q(number__icontains=term)
             for key in (name, *more):

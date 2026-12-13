@@ -1,0 +1,80 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+from django.db import models as m
+
+from ..models import Charge, Membership, Numbered, Record
+
+
+class FreightBill(Numbered):
+    direction = m.CharField(max_length=2, choices=[("AR", "应收"), ("AP", "应付")])
+    party = m.CharField(max_length=160)
+    currency = m.CharField(max_length=3)
+    state = m.CharField(max_length=12, default="draft")
+    edition = m.PositiveIntegerField(default=1)
+    reference = m.CharField(max_length=100)
+    identity = m.CharField(max_length=64, blank=True)
+    issue_on = m.DateField()
+    due_on = m.DateField()
+    office = m.JSONField()
+    address = m.CharField(max_length=400, blank=True)
+    tax_id = m.CharField(max_length=90, blank=True)
+    memo = m.TextField(max_length=1600, blank=True)
+    evidence = m.CharField(max_length=300, blank=True)
+    preparer = m.ForeignKey(Membership, on_delete=m.PROTECT, related_name="+")
+    reviewer = m.ForeignKey(Membership, on_delete=m.PROTECT, related_name="+", null=True)
+    submitted_at = m.DateTimeField(null=True)
+    approved_at = m.DateTimeField(null=True)
+    reason = m.CharField(max_length=300, blank=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["workspace", "identity"],
+                condition=~m.Q(identity=""),
+                name="bill_reference_scope",
+            ),
+            m.CheckConstraint(condition=m.Q(due_on__gte=m.F("issue_on")), name="bill_due_order"),
+        ]
+        indexes = [
+            m.Index(fields=["workspace", "state", "direction", "-issue_on"]),
+            m.Index(fields=["workspace", "party", "currency"]),
+        ]
+
+
+class BillLine(Record):
+    bill = m.ForeignKey(FreightBill, on_delete=m.PROTECT, related_name="lines")
+    edition = m.PositiveIntegerField()
+    sequence = m.PositiveIntegerField()
+    charge = m.ForeignKey(Charge, on_delete=m.PROTECT, related_name="bill_lines")
+    charge_version = m.PositiveIntegerField()
+    reserved = m.BooleanField(default=True)
+    shipment = m.JSONField()
+    item = m.CharField(max_length=100)
+    estimate = m.DecimalField(max_digits=17, decimal_places=3)
+    amount = m.DecimalField(max_digits=17, decimal_places=3)
+    tax = m.DecimalField(max_digits=17, decimal_places=3, default=0)
+    reason = m.CharField(max_length=300, blank=True)
+    note = m.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["sequence"]
+        constraints = [
+            m.UniqueConstraint(fields=["bill", "edition", "sequence"], name="bill_line_order"),
+            m.UniqueConstraint(
+                fields=["charge"], condition=m.Q(reserved=True), name="bill_single_reservation"
+            ),
+            m.CheckConstraint(
+                condition=m.Q(amount__gt=0, tax__gte=0, tax__lte=m.F("amount")),
+                name="bill_amount_positive",
+            ),
+        ]
+
+
+class BillEdition(Record):
+    bill = m.ForeignKey(FreightBill, on_delete=m.PROTECT, related_name="history")
+    edition = m.PositiveIntegerField()
+    header = m.JSONField()
+
+    class Meta:
+        constraints = [m.UniqueConstraint(fields=["bill", "edition"], name="unique_bill_edition")]
+        ordering = ["-edition"]

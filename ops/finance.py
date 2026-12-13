@@ -9,6 +9,7 @@ from rest_framework.exceptions import ValidationError
 
 from . import product
 from .access import FINANCE, LEADS, record_event, revise, scoped
+from .billing.identity import check_reference
 from .charge_sources import ensure_editable, manual, origin, with_sources
 from .ledger import received, settle
 from .models import Charge, Payment
@@ -108,9 +109,12 @@ class Charges(CreateRecords):
         "invoice",
         "shipment__number",
         "shipment__customer_name",
+        "shipment__hbl",
+        "shipment__reference",
     )
     filters = {
         "shipment": "shipment_id",
+        "party": "party",
         "direction": "direction",
         "state": "state",
         "currency": "currency",
@@ -124,6 +128,14 @@ class Charges(CreateRecords):
 
     def filter_queryset(self, query):
         query = super().filter_queryset(query)
+        if not self.detail and self.request.query_params.get("available") == "1":
+            query = query.filter(
+                state="estimated", shipment_id__isnull=False, pass_through=False
+            ).exclude(bill_lines__reserved=True)
+        if not self.detail and self.request.query_params.get("charge"):
+            from .access import positive_id
+
+            query = query.filter(pk=positive_id(self.request.query_params["charge"]))
         if not self.detail and self.request.query_params.get("overdue") == "1":
             query = query.filter(state="invoiced", due_on__lt=timezone.localdate())
         return query
@@ -137,6 +149,7 @@ class Charges(CreateRecords):
             raise ValidationError("仅预估费用可登记账单。")
         invoice = text_input(request, "invoice", 100)
         due = serializers.DateField().run_validation(request.data.get("due_on"))
+        check_reference(request.workspace, charge.direction, charge.party, invoice, manual=True)
         revise(charge, state="invoiced", invoice=invoice, due_on=due)
         record_event(request, charge, "invoice", invoice=invoice, due=due, amount=charge.amount)
         return self.saved(charge)
@@ -159,10 +172,17 @@ class Charges(CreateRecords):
     def reverse(self, request, pk=None):
         charge = self.get_object()
         ensure_editable(charge)
-        if charge.pass_through and (notice := getattr(charge, "duty_payable", None)):
+        if (
+            product.tracked(request.workspace, "customs")
+            and charge.pass_through
+            and (notice := getattr(charge, "duty_payable", None))
+        ):
             if notice.moves.exclude(state__in=("void", "rejected")).exists():
                 raise ValidationError("该付款已进入消费税运输，请先核对关联依据。")
-        if charge.agency_movements.filter(voided="").exists():
+        if (
+            product.tracked(request.workspace, "liner")
+            and charge.agency_movements.filter(voided="").exists()
+        ):
             raise ValidationError("该核销已进入船代收支，须先核实原归集凭证。")
         payment = scoped(request, Payment, request.data.get("payment"))
         if payment.charge_id != charge.pk or payment.reversed_reason:

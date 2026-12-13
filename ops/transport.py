@@ -287,8 +287,9 @@ def validate_step(job, target, day=None):
         if (
             job.stage not in (Stage.DRAFT, Stage.BOOKED)
             or job.charges.filter(state__in=["invoiced", "paid"]).exists()
+            or job.charges.filter(bill_lines__reserved=True).exists()
         ):
-            raise ValidationError("仅装箱前且没有已登记账单时可以取消。")
+            raise ValidationError("仅装箱前且没有已登记或制单中的费用时可以取消。")
         return
     if target != next_step(job):
         raise ValidationError("请按下一运输节点推进。")

@@ -125,3 +125,4 @@ meta.md       规约的规约
 | [yardbooking.md](packages/yardbooking.md) | 场站联动预约 |
 | [yardgate.md](packages/yardgate.md) | 现场队列与过磅 |
 | [scope.md](packages/scope.md) | 货代基本能力边界 |
+| [billing.md](packages/billing.md) | 货代账单 |

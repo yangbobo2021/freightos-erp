@@ -534,6 +534,10 @@ G001,ops/tests/test_product.py::ProfileTests.test_fresh_workspace_rejects_direct
 G001,ops/tests/test_product.py::ProfileTests.test_hidden_tasks_are_retained_but_omitted_from_work_search_and_ai
 G001,ops/tests/test_product.py::ProfileTests.test_profiles_are_independent_and_closing_blocks_old_replay_and_invites
 G001,web/tests/product.spec.ts::work with forwarding alone and do not offer operator roles or workspaces
+G007,ops/tests/test_billing.py::FreightBills.test_group_two_jobs_and_reconcile_customer_gross_and_balance
+G007,ops/tests/test_billing.py::FreightBills.test_same_party_direction_currency_dates_reference_and_eligibility
+G007,ops/tests/test_billing.py::FreightBills.test_supplier_review_back_to_preparer_and_edition_history
+G007,ops/tests/test_concurrency.py::ConcurrentOperations.test_two_drafts_compete_for_an_estimate
 K001,ops/tests/test_counts.py::CountTests.test_restricted_station_blind_rounds_and_release
 K001,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 K001,ops/tests/test_offices.py::OfficeTests.test_currency_lock_and_role_separation

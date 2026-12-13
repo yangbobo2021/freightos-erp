@@ -405,3 +405,40 @@ class ConcurrentOperations(TransactionTestCase):
         self.assertEqual(sorted(status for status, _ in result), [200, 409], result)
         self.assertEqual(StockPosition.objects.get().reserved, 10)
         self.assertEqual(audit(self.space)["errors"], 0)
+
+    def test_two_drafts_compete_for_an_estimate(self):
+        today = str(timezone.localdate())
+        name = "Importer"
+        customer = self.post(self.owner, "customers", dict(name=name)).json()
+        job = self.post(
+            self.owner,
+            "shipments",
+            dict(
+                customer=customer["id"],
+                origin="CNSHA",
+                destination="NLRTM",
+                quantity=1,
+                equipment="20GP",
+            ),
+        ).json()
+        line = self.post(
+            self.owner,
+            "charges",
+            dict(
+                shipment=job["id"],
+                party=name,
+                item="FREIGHT",
+                direction="AR",
+                currency="JPY",
+                amount="35100",
+            ),
+        ).json()
+        payload = dict(
+            issue_on=today,
+            due_on=today,
+            lines=[dict(charge=line["id"], version=1, amount=line["amount"])],
+        )
+        results = self.race("bills", [(u, payload, None) for u in [self.owner, self.peer]])
+        self.assertEqual(sorted(code for code, _ in results), [201, 400], results)
+        self.assertEqual(Charge.objects.get().bill_lines.filter(reserved=True).count(), 1)
+        self.assertEqual(Audit.objects.filter(resource="freightbill", action="create").count(), 1)

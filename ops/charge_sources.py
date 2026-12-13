@@ -1,9 +1,12 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Keep operational charge records governed by the workflow which issued them."""
 
+from django.db.models import Prefetch
 from rest_framework.exceptions import ValidationError
 
 from .access import record_event, revise
+from .billing.identity import reservation
+from .billing.models import BillLine
 from .models import Charge
 from .money import require_amount
 from .product import tracked
@@ -23,11 +26,21 @@ def with_sources(q, ws):
     ]
     return q.select_related(
         "workspace", "shipment", "dwell_share__assessment", "hub_posting__clearing", *related
-    ).prefetch_related("hub_sources")
+    ).prefetch_related(
+        "hub_sources",
+        Prefetch(
+            "bill_lines",
+            BillLine.objects.filter(reserved=True).select_related("bill"),
+            to_attr="current_bill",
+        ),
+    )
 
 
 def origin(charge):
     ws = charge.workspace
+    if line := reservation(charge):
+        b = line.bill
+        return dict(link=f"/bills/{b.pk}", number=b.number, held=b.state != "issued", state=b.state)
     if tracked(ws, "rail") and (posted := getattr(charge, "rail_posting", None)):
         b = posted.bill
         return dict(
