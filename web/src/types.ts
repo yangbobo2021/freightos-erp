@@ -527,6 +527,7 @@ export interface Payment extends Row {
   actor_name: string
 }
 export interface Charge extends Row {
+  carrier_order?: { number: string; link: string; revision: number } | null
   service?: { number: string; link: string; revision: number } | null
   origin: null | { link: string; number: string; held: boolean }
   shipment: number | null

@@ -717,7 +717,10 @@ G003,ops/tests/test_carriage.py::CarrierOrders.test_import_delivery_requires_rel
 G003,ops/tests/test_carriage.py::CarrierOrders.test_parcel_direct_booking_through_appointment_and_proof
 G003,ops/tests/test_carriage.py::CarrierOrders.test_proposals_recheck_scope_rejection_reassignment_and_cancellation
 G003,ops/tests/test_carriage.py::CarrierOrders.test_transfer_road_rail_waterway_preserves_real_sequence
+G003,ops/tests/test_carriercost.py::CarrierCosts.test_deadline_and_multi_currency_ranking_keep_review_separate_from_handover
+G003,ops/tests/test_carriercost.py::CarrierCosts.test_observed_results_rank_carriers_and_rejected_offers_never_change_instructions
 G003,"web/tests/carriage.spec.ts::Carrier waybill, final mile exception and partial receipts close a parcel job without a fleet"
+G003,"web/tests/carriage.spec.ts::Compare provider offers before dispatch, get independent pricing approval and reuse an estimate"
 G005,ops/tests/test_carriage.py::CarrierOrders.test_import_delivery_requires_release_and_incidents_stop_receipt
 G005,ops/tests/test_seacollection.py::DestinationReleaseTests.test_active_credit_hold_checked_at_exit_without_exposing_the_limit
 G005,ops/tests/test_seacollection.py::DestinationReleaseTests.test_authorized_transfer_requires_separate_arrival_and_customer_release
@@ -731,8 +734,10 @@ G007,ops/tests/test_billing.py::FreightBills.test_group_two_jobs_and_reconcile_c
 G007,ops/tests/test_billing.py::FreightBills.test_same_party_direction_currency_dates_reference_and_eligibility
 G007,ops/tests/test_billing.py::FreightBills.test_supplier_review_back_to_preparer_and_edition_history
 G007,ops/tests/test_care.py::Requests.test_dispute_rework_and_one_set_of_estimates_in_grouped_settlement
+G007,ops/tests/test_carriercost.py::CarrierCosts.test_matched_estimate_bill_variance_and_supplier_reversal_keep_both_amounts
 G007,ops/tests/test_concurrency.py::ConcurrentOperations.test_two_drafts_compete_for_an_estimate
 G007,web/tests/billing.spec.ts::group shipments and review a bilingual bill before posting
+G007,"web/tests/carriage.spec.ts::Compare provider offers before dispatch, get independent pricing approval and reuse an estimate"
 G008,ops/tests/test_agenda.py::FinancialAgenda.test_review_eligibility_live_receipts_and_multi_line_bill
 G008,ops/tests/test_creditnotes.py::Credits.test_failure_on_second_original_rolls_back_first_and_rejection_allows_recheck
 G008,ops/tests/test_creditnotes.py::Credits.test_negative_note_against_partial_payment_has_tax_and_independent_review
@@ -758,6 +763,9 @@ G010,ops/tests/test_settlement.py::Settlement.test_one_bank_payment_two_bills_re
 G010,ops/tests/test_settlement.py::Settlement.test_preview_orders_by_due_date_and_checks_exact_amount_before_posting
 G010,ops/tests/test_statements.py::PeriodTests.test_same_deposit_only_contributes_to_cash_at_receipt_and_refund
 G010,"web/tests/billing.spec.ts::resolve a dispute, credit one line and reverse a payment across bills"
+G011,ops/tests/test_carriercost.py::CarrierCosts.test_deadline_and_multi_currency_ranking_keep_review_separate_from_handover
+G011,ops/tests/test_carriercost.py::CarrierCosts.test_matched_estimate_bill_variance_and_supplier_reversal_keep_both_amounts
+G011,ops/tests/test_carriercost.py::CarrierCosts.test_other_vendor_and_currency_remain_visible_before_creating_additional_cost
 G011,ops/tests/test_profit.py::Earnings.test_accepted_quote_estimates_margin_and_unquoted_loss_by_customer
 G011,ops/tests/test_profit.py::Earnings.test_assistant_uses_registered_tax_and_omits_from_customer_draft
 G011,ops/tests/test_profit.py::Earnings.test_provision_is_a_subset_then_clears_to_actual_net_and_gross_variance

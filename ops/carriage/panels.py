@@ -6,6 +6,7 @@ from ..boards.forms import pair
 from ..boards.freight import CATEGORIES, MODES, lane
 from .models import FINAL
 from .plans import PURPOSE
+from .prices import sections as price_sections
 from .service import EVENTS, ISSUES, STATES, unbooked
 
 
@@ -179,6 +180,7 @@ def display(board, r):
     return page(
         context,
         *scope(r),
+        *price_sections(board, r, notes, extra),
         history,
         notes=notes,
         prints=copies(r, events),

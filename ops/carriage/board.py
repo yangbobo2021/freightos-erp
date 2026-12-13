@@ -3,13 +3,14 @@ from django.db.models import F
 from django.utils import timezone
 
 from ..access import OPERATIONS
-from ..boards.base import Board, cell, command, external, label, page, register, stamp, state
+from ..boards.base import cell, command, external, label, page, register, stamp, state
 from ..boards.forms import area, choice, count, instant, proof, ref, text
 from ..boards.freight import JOBS, MODES
 from ..models import Role
 from . import plans, service
 from .models import FINAL, CarrierOrder
 from .panels import display
+from .prices import Prices
 
 J = [ref("shipment", "单票|Shipment", JOBS)]
 ADDRESS = [
@@ -37,7 +38,7 @@ DESK = (*OPERATIONS, Role.DISPATCH)
 
 
 @register
-class Carriage(Board):
+class Carriage(Prices):
     slug = service.SLUG
     module = "land"
     model = CarrierOrder

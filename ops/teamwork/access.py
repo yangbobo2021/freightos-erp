@@ -110,7 +110,16 @@ def requirements(task):
         return Eligibility(roles, tuple(sorted({n for n in blocked if n})), code, obj.version)
 
     if slug == "carrier-orders":
+        from ..carriage.costs import SOURCE, current
         from ..carriage.service import next_action
+
+        if task.source == SOURCE:
+            p = current(obj)
+            if not p:
+                return Eligibility()
+            if p.state == "review":
+                return need("review-cost", p.author_id)
+            return need("check-cost") if p.state == "approved" else Eligibility()
 
         return need(next_action(obj))
     if slug == "service-cases":

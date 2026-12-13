@@ -92,3 +92,46 @@ class CarrierEvent(Record):
                 name="carriage_pod_reference",
             )
         ]
+
+
+PRICE_OPEN = ("review", "approved", "posted")
+
+
+class CarrierPrice(Record):
+    order = m.ForeignKey(CarrierOrder, on_delete=P, related_name="prices")
+    revision = m.PositiveIntegerField()
+    state = m.CharField(max_length=16, default="review")
+    original = m.JSONField()
+    comparison = m.JSONField()
+    selection = m.JSONField()
+    author = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    rationale = m.CharField(max_length=500)
+    reviewer = m.ForeignKey(Membership, on_delete=P, related_name="+", null=True)
+    reviewed = m.DateTimeField(null=True)
+    decision = m.CharField(max_length=500, blank=True)
+    charge = m.ForeignKey("ops.Charge", on_delete=P, related_name="carrier_prices", null=True)
+    new_estimate = m.BooleanField(default=False)
+    booked = m.JSONField(default=dict, blank=True)
+    poster = m.ForeignKey(Membership, on_delete=P, related_name="+", null=True)
+    posted = m.DateTimeField(null=True)
+    evidence = m.CharField(max_length=500, blank=True)
+    closed = m.DateTimeField(null=True)
+    closed_by = m.ForeignKey(Membership, on_delete=P, related_name="+", null=True)
+    reason = m.CharField(max_length=500, blank=True)
+
+    class Meta:
+        ordering = ["-revision"]
+        constraints = [
+            m.UniqueConstraint(fields=["order", "revision"], name="carriage_price_revision"),
+            m.UniqueConstraint(
+                fields=["order"], condition=m.Q(state__in=PRICE_OPEN), name="active_carrier_price"
+            ),
+            m.UniqueConstraint(
+                fields=["charge"], condition=m.Q(state="posted"), name="one_price_per_carrier_cost"
+            ),
+            m.CheckConstraint(
+                condition=~m.Q(state="posted")
+                | m.Q(charge__isnull=False, posted__isnull=False, poster__isnull=False),
+                name="carrier_price_posted",
+            ),
+        ]

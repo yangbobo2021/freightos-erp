@@ -109,6 +109,9 @@ def event(board, r, d, action, state, **changes):
         incident=d.get("incident", ""),
         forecast=d.get("forecast"),
     )
+    from .costs import transition
+
+    transition(board, r, d, action)
     follow(board, r, d["evidence"])
 
 

@@ -12,6 +12,7 @@ import {
   fit,
   unique,
   currentRecord,
+  colleague,
 } from "./support"
 import { day } from "../src/labels"
 
@@ -96,4 +97,107 @@ test("Carrier waybill, final mile exception and partial receipts close a parcel 
   expect(
     (await currentRecord(p, url)).carrier_orders.map((r: { received: number }) => r.received),
   ).toEqual([3, 3])
+})
+
+test("Compare provider offers before dispatch, get independent pricing approval and reuse an estimate", async ({
+  page: p,
+  add,
+  browser,
+}) => {
+  const id = unique(),
+    party = "Alder " + id
+  const c = await add("customers", { name: "Tides " + id })
+  const j = await add("shipments", {
+    mode: "road",
+    direction: "domestic",
+    origin: "CNCAN",
+    destination: "CNFOC",
+    equipment: "FTL",
+    quantity: 1,
+    goods: "Pulp",
+    packages: 3,
+    weight: "7020",
+    customer: c.id,
+  })
+  const c1 = await add("charges", {
+    shipment: j.id,
+    party,
+    direction: "AP",
+    currency: "USD",
+    item: "Collection",
+    amount: "710.25",
+  })
+  const at = (h: number) => day(2) + "T" + String(h).padStart(2, "0") + ":00"
+  await p.goto("/work/carrier-orders?shipment=" + j.id)
+  await open(p, "安排承运")
+  await button(dialog(p), "查看方案").click()
+  await button(p.locator(".work-choice").filter({ hasText: "上门取货" }), "核对方案").click()
+  await fill(dialog(p), {
+    carrier: party,
+    service: "Door",
+    collect: "Quay",
+    contact: "Terminal",
+    ready_at: at(7),
+    collect_by: at(9),
+    due_at: at(14),
+  })
+  await save(p, "保存")
+  await open(p, "承运比价")
+  await fill(dialog(p), {
+    "quotes-0-quote": "RA-" + id,
+    "quotes-0-amount": "710.25",
+    "quotes-0-expires": day(3),
+  })
+  await button(dialog(p), "添加行").click()
+  await fill(dialog(p), {
+    "quotes-1-carrier": "Other Yard",
+    "quotes-1-service": "Late transport",
+    "quotes-1-quote": "RB-" + id,
+    "quotes-1-amount": "600.50",
+    "quotes-1-eta": at(20),
+    "quotes-1-expires": day(3),
+  })
+  await button(dialog(p), "查看方案").click()
+  const choice = p.locator(".work-choice")
+  await expect(choice.first()).toContainText(party)
+  await expect(choice.last()).toContainText("超出约定")
+  await button(choice.first(), "核对方案").click()
+  await fill(dialog(p), { rationale: "Appointment takes priority" })
+  await save(p)
+  await expect(p.locator(".work-board")).toContainText("待核价")
+  const path = new URL(p.url()).pathname
+  const f = await colleague(browser, add, "finance")
+  try {
+    await f.goto(path)
+    await open(f, "复核承运报价", { decision_note: "Agreed cost" })
+    await field(dialog(f), "decision").selectOption("approve")
+    await save(f)
+    await p.reload()
+    await open(p, "登记交单", {
+      person: "Certified channel",
+      at: day(-1) + "T13:00",
+      evidence: "Dispatch log",
+    })
+    await save(p)
+    await open(p, "承运确认", { tracking: "A" + id, at: day(-1) + "T14:00", evidence: "Acknowledged" })
+    await save(p)
+    await f.reload()
+    await open(f, "核对应付")
+    await button(dialog(f), "查看方案").click()
+    await expect(f.locator(".work-choice")).toHaveCount(1)
+    await expect(f.locator(".work-choice")).toContainText(c1.number)
+    await button(dialog(f), "核对方案").click()
+    await fill(dialog(f), { basis: "Verified no further items on this invoice" })
+    await save(f)
+    await expect(f.locator(".work-board")).toContainText("已关联应付")
+    await link(f, c1.number).click()
+    await expect(f.locator("h1")).toContainText(c1.number)
+    await f.getByRole("link", { name: /^承运委托 · CT/ }).click()
+    await expect(f).toHaveURL(new RegExp(path + "$"))
+    expect((await currentRecord(f, path)).content.extra.price.new).toBe(false)
+    await f.setViewportSize({ width: 390, height: 840 })
+    await fit(f)
+  } finally {
+    await f.context().close()
+  }
 })

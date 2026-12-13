@@ -55,6 +55,17 @@ class PaymentSerializer(AmountOutput, RecordSerializer):
 
 
 class ChargeSerializer(AmountOutput, DirectorySerializer):
+    carrier_order = serializers.SerializerMethodField()
+
+    def get_carrier_order(self, obj):
+        for p in obj.carrier_prices.all():
+            if p.state == "posted":
+                return dict(
+                    number=p.order.number,
+                    link=f"/work/carrier-orders/{p.order_id}",
+                    revision=p.revision,
+                )
+
     service = serializers.SerializerMethodField()
 
     def get_service(self, obj):
@@ -110,8 +121,21 @@ class Charges(CreateRecords):
     queryset = Charge.objects.prefetch_related("payments__actor__user", "payments__remittance")
 
     def get_queryset(self):
-        return with_sources(super().get_queryset(), self.request.workspace).select_related(
-            "service_posting__plan__case"
+        from django.db.models import Prefetch
+
+        from .carriage.models import CarrierPrice
+
+        return (
+            with_sources(super().get_queryset(), self.request.workspace)
+            .select_related("service_posting__plan__case")
+            .prefetch_related(
+                Prefetch(
+                    "carrier_prices",
+                    CarrierPrice.objects.filter(state="posted")
+                    .select_related("order")
+                    .only("state", "revision", "charge_id", "order__number"),
+                )
+            )
         )
 
     serializer_class = ChargeSerializer
@@ -223,6 +247,8 @@ class Charges(CreateRecords):
         charge = self.get_object()
         manual(charge)
         ensure_editable(charge)
+        if charge.carrier_prices.filter(state="posted").exists():
+            raise ValidationError("请从承运委托核对并解除费用归属。")
         if charge.funds_lines.filter(active=True).exists():
             raise ValidationError("请先撤回此费用的付款申请。")
         if charge.accruals.filter(state="open").exists():

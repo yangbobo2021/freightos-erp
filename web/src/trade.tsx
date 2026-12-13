@@ -406,6 +406,12 @@ export function ChargeView({ row, run }: PanelProps<Charge>) {
           }
           actions={
             <>
+              {row.carrier_order && (
+                <Link className="btn" to={row.carrier_order.link}>
+                  {t("承运委托", "Carrier order")} · {row.carrier_order.number} R
+                  {row.carrier_order.revision}
+                </Link>
+              )}
               {row.service && (
                 <Link className="btn" to={row.service.link}>
                   {t("服务工单", "Service request")} · {row.service.number} R{row.service.revision}
@@ -421,23 +427,27 @@ export function ChargeView({ row, run }: PanelProps<Charge>) {
                   {t("来源单据", "Source")} · {row.origin.number}
                 </Link>
               )}
-              {lead && !row.origin && row.state !== "void" && !Number(row.paid) && (
-                <button
-                  className="btn negative"
-                  onClick={() =>
-                    run({
-                      title: t("作废费用", "Void charge"),
-                      path: base + "void",
-                      version: row.version,
-                      body: summary,
-                      inputs: [{ key: "reason", type: "area" }],
-                      danger: true,
-                    })
-                  }
-                >
-                  {t("作废", "Void")}
-                </button>
-              )}
+              {lead &&
+                !row.origin &&
+                !row.carrier_order &&
+                row.state !== "void" &&
+                !Number(row.paid) && (
+                  <button
+                    className="btn negative"
+                    onClick={() =>
+                      run({
+                        title: t("作废费用", "Void charge"),
+                        path: base + "void",
+                        version: row.version,
+                        body: summary,
+                        inputs: [{ key: "reason", type: "area" }],
+                        danger: true,
+                      })
+                    }
+                  >
+                    {t("作废", "Void")}
+                  </button>
+                )}
               {["invoiced", "paid"].includes(row.state) && (
                 <PrintButton text={t("打印对账单", "Print statement")} />
               )}
