@@ -1,7 +1,7 @@
 <!-- SPDX-FileCopyrightText: 2026 yangbobo2021 -->
 # 全球物流业务能力对照
 
-本项目以公开的客户业务结果确定目标，使用独立实现。公开产品页描述的能力不能证明私有接口、区域认证或实际网络覆盖。下面每个业务域都需要自己的操作、交付记录和验收结果。此表定义承诺范围，实际证据随版本维护。
+本项目以公开的客户业务结果确定目标，使用独立实现。公开产品页描述的能力不能证明私有接口、区域认证或实际网络覆盖。[货代业务边界](scope.md)区分基本能力、独立扩展与外部条件。下表用于查漏，当前版本的实际交付按范围单独核对。
 
 | 业务域和原始参考 | 应能在产品中完成的工作 | 需要独立核实的外部条件 |
 | --- | --- | --- |
@@ -25,7 +25,7 @@
 
 ## 从实际目标开始核查
 
-[交付核对表](capabilities.md) 的前缀 N 和 A 分别对应智能作业与航空场景。按 [航空业务](https://www.cargowise.com/solutions/cargowise-forwarding/air/) 和 [承运网络](https://www.cargowise.com/solutions/cargowise-carrier/carrier-connectivity/) 的公开范围，航空应分别跟踪计费重、航班、配载、主分运单、分批中转和异常。联网、运单格式及各机场的验收单列。E、K、L 补充客户履约、企业和陆侧结果。
+[交付核对表](capabilities.md) 的前缀 G 单列货代的基本责任。前缀 N 和 A 分别对应智能作业与航空场景。按 [航空业务](https://www.cargowise.com/solutions/cargowise-forwarding/air/) 和 [承运网络](https://www.cargowise.com/solutions/cargowise-carrier/carrier-connectivity/) 的公开范围，航空应分别跟踪计费重、航班、配载、主分运单、分批中转和异常。联网、运单格式及各机场的验收单列。E、K、L 补充客户履约、企业和陆侧结果。
 
 标记 F 的行用 [货代](https://www.cargowise.com/cargowise-value-pack/features-and-modules-freight-forwarding/)、[关务](https://www.cargowise.com/cargowise-value-pack/features-and-modules-customs-clearance-pack/)、[合同仓](https://www.cargowise.com/cargowise-value-pack/features-and-modules-contract-warehouse-pack/) 和 [陆运](https://www.cargowise.com/cargowise-value-pack/features-and-modules-land-transport-pack/) 的公开范围查漏。保留来源表格号、数据行序号与规范化文本摘要，归并重复行和脚注差异。来源写明服务面向哪些对象时，变动也会在复核时提示。培训、托管、付费数据和服务目标需要独立评价。清单只作核查依据，产品中的交互围绕当下需要做的决定设计。
 

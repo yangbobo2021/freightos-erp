@@ -28,6 +28,7 @@ meta.md       规约的规约
 | --- | --- | --- |
 | [DR-000](decisions/000-spec-structure-format.md) | 000-spec-structure-format.md | 规约结构、格式和命名约定 |
 | [DR-001](decisions/001-workspaces.md) | 001-workspaces.md | 工作空间与人工授权边界 |
+| [DR-002](decisions/002-forwarder-scope.md) | 002-forwarder-scope.md | 货代基本能力与经营扩展分离 |
 
 ## 规约包
 
@@ -123,3 +124,4 @@ meta.md       规约的规约
 | [yards.md](packages/yards.md) | 场站与堆场资源 |
 | [yardbooking.md](packages/yardbooking.md) | 场站联动预约 |
 | [yardgate.md](packages/yardgate.md) | 现场队列与过磅 |
+| [scope.md](packages/scope.md) | 货代基本能力边界 |

@@ -125,10 +125,44 @@ def fetch(offline):
             )
 
 
-TYPES = {"core": "业务", "network": "对接", "regional": "监管", "assurance": "独立验收"}
+TYPES = {"business": "业务", "network": "对接", "regional": "监管", "assurance": "独立验收"}
 LABELS = {"forward": "货代", "customs": "关务", "warehouse": "合同仓", "land": "陆运"}
 BASIS = {"forward": 229, "customs": 199, "warehouse": 195, "land": 198}
+TRACKS = {
+    "forwarding": "货代履约",
+    "billing": "账单与结算",
+    "analytics": "运营分析",
+    "intelligence": "智能作业",
+    "extension": "独立扩展",
+    "external": "外部服务与核验",
+}
+CORE = ("forwarding", "billing", "analytics", "intelligence")
+REQUIRED_CORE = {
+    **{
+        f"G{n:03d}": key
+        for key, nums in [
+            ("forwarding", (*range(1, 7), 20)),
+            ("billing", range(7, 12)),
+            ("analytics", range(12, 16)),
+            ("intelligence", range(16, 20)),
+        ]
+        for n in nums
+    },
+    **{f"A{n:03d}": "forwarding" for n in range(1, 15)},
+    **{f"N{n:03d}": "intelligence" for n in range(1, 19) if n != 13},
+}
+
+
+def selected(targets, scope):
+    if scope == "all":
+        return targets
+    if scope == "base":
+        return [r for r in targets if r["track"] in CORE]
+    return [r for r in targets if r["track"] == scope]
+
+
 REQUIRED = {
+    "G": 20,
     "Y": 16,
     "B": 13,
     "R": 20,
@@ -199,6 +233,10 @@ def check_inventory(rows, targets, evidence, root=ROOT):
             or not all(row.get(x, "").strip() for x in ("role", "domain", "goal"))
         ):
             raise ValueError("Incomplete/duplicate outcome " + k)
+        if row.get("track") not in TRACKS or (
+            k in REQUIRED_CORE and row["track"] != REQUIRED_CORE[k]
+        ):
+            raise ValueError("Missing or inconsistent delivery scope " + k)
         goals[k] = row
     if set(goals) != {f"{p}{i:03d}" for p, n in REQUIRED.items() for i in range(1, n + 1)}:
         raise ValueError("Missing independent scenario family")
@@ -257,7 +295,7 @@ def release_checks(targets, evidence, confirmations, rev):
     signed = {r["id"]: r for r in confirmations}
     for row in targets:
         key = row["id"]
-        if key not in checked and row["type"] == "core":
+        if key not in checked and (row["type"] == "business" or row.get("track") in CORE):
             yield key + " lacks a scenario"
         ack = signed.get(key, {})
         if (
@@ -270,12 +308,31 @@ def release_checks(targets, evidence, confirmations, rev):
             yield key + " pending " + row["type"] + " verification"
 
 
+def summary(targets, evidence):
+    known = {e["id"] for e in evidence}
+    for key, label in TRACKS.items():
+        targets_here = selected(targets, key)
+        size = len(targets_here)
+        count = sum(r["id"] in known for r in targets_here)
+        yield f"| {'基本' if key in CORE else '另列'} | {label} | {size} | {count} | {size - count} |"
+
+
 def report(targets, rows, evidence):
     out = [
         "<!-- SPDX-FileCopyrightText: 2026 yangbobo2021 -->",
         "# 交付核对表",
         "",
-        "这份索引用于找遗漏。每行说明一个要交付的业务结果和主责方。测试数指登记在 [证据索引](scope/evidence.csv) 的可执行场景，成功与否以相同提交的测试记录为准。即使已有测试，整项能力、地区、许可和真实联网仍需分别核验。",
+        "这份索引用于找遗漏。每行说明一个业务结果和主责方。测试数指登记在 [证据索引](scope/evidence.csv) 的场景引用，可能只覆盖其中一个环节。结果以相同提交的运行记录为准。联网、外部许可和完整场景另行核实。",
+        "",
+        "## 当前交付范围",
+        "",
+        "按[货代业务边界](scope.md)划分。基本能力合计 "
+        + str(len(selected(targets, "base")))
+        + " 项。扩展和外部条件保留在对照表中，单独核对。每列统计的是结果条数，不能据此计算完成率。",
+        "",
+        "| 范围 | 分类 | 结果 | 有测试引用 | 无引用 |",
+        "|---|---|---:|---:|---:|",
+        *summary(targets, evidence),
         "",
         "## 来源与边界",
         "",
@@ -311,21 +368,19 @@ def report(targets, rows, evidence):
         f"登记 {len(targets)} 项结果，其中 {len(set(e['id'] for e in evidence))} 项有关联场景。没有场景的条目保留为待核。",
         "",
     ]
-    domains = {}
-    for r in targets:
-        domains.setdefault(r["domain"], []).append(r)
+    domains = {label: selected(targets, key) for key, label in TRACKS.items()}
     counts = Counter(e["id"] for e in evidence)
     for domain, items in domains.items():
         out += [
             "## " + domain,
             "",
-            "| 编号 | 业务结果 | 主责 | 类型 | 测试 |",
-            "|---|---|---|---|---|",
+            "| 编号 | 业务域 | 业务结果 | 主责 | 类型 | 测试 |",
+            "|---|---|---|---|---|---|",
         ]
         for r in items:
             key = r["id"]
             out.append(
-                f"| {key} | {r['goal']} | {r['role']} | {TYPES[r['type']]} | {counts[key] or '待核'} |"
+                f"| {key} | {r['domain']} | {r['goal']} | {r['role']} | {TYPES[r['type']]} | {counts[key] or '待核'} |"
             )
         out += [""]
     return "\n".join(out).replace("§", chr(96))
@@ -337,6 +392,17 @@ def main():
     parser.add_argument("--from-dir", type=Path, help="compare local HTML exports")
     parser.add_argument("--render", action="store_true")
     parser.add_argument("--release", action="store_true")
+    parser.add_argument(
+        "--scope",
+        choices=("all", "base", *TRACKS),
+        default="all",
+        help="Limit the report on missing scenarios and the independent release check",
+    )
+    parser.add_argument(
+        "--gaps",
+        action="store_true",
+        help="List outcomes lacking references to executable scenarios",
+    )
     parser.add_argument("--confirmations", type=Path)
     args = parser.parse_args()
     rows, targets, evidence = [
@@ -346,6 +412,16 @@ def main():
     print(
         f"{len(rows)} source rows, {len(targets)} outcomes, {len(set(e['id'] for e in evidence))} with test references"
     )
+    scoped = selected(targets, args.scope)
+    if not scoped:
+        raise ValueError("Empty delivery scope")
+    if args.gaps or args.scope != "all":
+        ids = {e["id"] for e in evidence}
+        missing = [r for r in scoped if r["id"] not in ids]
+        print(f"{args.scope}: {len(scoped)} outcomes, {len(missing)} without references")
+        if args.gaps:
+            for r in missing:
+                print(r["id"], r["goal"])
     page = BASE.parent / "capabilities.md"
     expected = report(targets, rows, evidence)
     if args.render:
@@ -362,7 +438,7 @@ def main():
 
         rev = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
         signed = read_csv(args.confirmations) if args.confirmations else []
-        gaps = list(release_checks(targets, evidence, signed, rev))
+        gaps = list(release_checks(scoped, evidence, signed, rev))
         if gaps:
             raise ValueError(f"Open checks: {len(gaps)}\n" + "\n".join(gaps[:25]))
 

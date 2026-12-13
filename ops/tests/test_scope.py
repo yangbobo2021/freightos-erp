@@ -10,6 +10,7 @@ from scripts.reference_scope import (
     parse,
     read_csv,
     release_checks,
+    selected,
 )
 
 
@@ -46,6 +47,35 @@ class ScopeTests(SimpleTestCase):
                 "evidence": "receipt",
             }
         ]
-        rows = [{"id": "A001", "type": "core"}, {"id": "A002", "type": "network"}]
+        rows = [{"id": "A001", "type": "business"}, {"id": "A002", "type": "network"}]
         self.assertEqual(len(list(release_checks(rows, [], old, "today"))), 3)
         self.assertEqual(len(list(release_checks(rows, [{"id": "A001"}], old, "yesterday"))), 1)
+
+    def test_forwarder_scope_cannot_drop_air_billing_insights_or_decisions(self):
+        rows = selected(self.goals, "base")
+        core = {v["id"] for v in rows}
+        self.assertTrue({"A001", "G007", "G014", "N012", "G020"} <= core)
+        self.assertFalse({"E001", "Y001", "F099", "F220", "A017"} & core)
+        for ident, invalid in (
+            ("G007", "extension"),
+            ("A003", "external"),
+            ("N016", "extension"),
+            ("G012", ""),
+            ("F099", "unknown"),
+        ):
+            changed = [
+                dict(row, track=invalid) if row["id"] == ident else row for row in self.goals
+            ]
+            with self.assertRaisesRegex(ValueError, "scope " + ident):
+                check_inventory(self.rows, changed, self.evidence)
+        self.assertEqual(
+            len(rows)
+            + len(selected(self.goals, "extension"))
+            + len(selected(self.goals, "external")),
+            len(self.goals),
+        )
+        all_checks = list(release_checks(self.goals, self.evidence, [], "rev"))
+        base_checks = list(release_checks(rows, self.evidence, [], "rev"))
+        self.assertTrue(any(c.startswith("Y001") for c in all_checks))
+        self.assertFalse(any(c.startswith("Y001") for c in base_checks))
+        self.assertTrue(any(c.startswith("G014") for c in base_checks))
