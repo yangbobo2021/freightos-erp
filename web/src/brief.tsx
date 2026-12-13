@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { ReadingChoices, ReadingDetails } from "./reading"
+import { ReadingChoices, ReadingDetails, ModelEvidence } from "./reading"
 import { WeightApplied } from "./prices"
 import { useState } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
@@ -141,6 +141,7 @@ function ProposalEvidence({ row }: { row: Brief }) {
             ) : null,
           )}
         </dl>
+        <ModelEvidence checks={data.model_checks} values={facts} />
         {data.changes && Object.keys(data.changes).length > 0 && (
           <div className="change-summary">
             <b>{t("核对后的变更", "Changes")}</b>
@@ -643,6 +644,7 @@ function ReviewModal({
   const navigate = useNavigate()
   const b = row.brief
   const [values, change] = useState(b.facts)
+  const [checked, record] = useState<Record<string, string>>({})
   const [customer, select] = useState<number | null>(row.customer)
   const [strategy, setPolicy] = useState<Strategy | "">(row.inputs.strategy || "")
   const [deadline, setDue] = useState(b.deadline || "")
@@ -660,7 +662,22 @@ function ReviewModal({
   const rating = ["change", "useful"].includes(op)
   const submit = useSubmit(async (form, key) => {
     const reason = String(form.get("reason") || "")
-    const delta = Object.fromEntries(Object.entries(values).filter(([k, v]) => v !== b.facts[k]))
+    const delta = Object.fromEntries(
+      Object.entries(values).filter(([k, v]) => v !== b.facts[k] || checked[k] === v),
+    )
+    if (op === "replan" && row.kind === "quote") {
+      const pending = Object.entries(b.model_checks ?? {}).find(
+        ([k, v]) => v.decision === "review" && !(k in delta),
+      )
+      if (pending)
+        throw Error(
+          t("请先核实模型建议", "Resolve this suggestion first") +
+            " · " +
+            label(pending[0], t, values.mode),
+        )
+      if (!row.enquiry && b.conflicts?.some((k) => !values[k]?.trim()))
+        throw Error(t("请逐项核对原文中的不同取值。", "Resolve each source difference."))
+    }
     const payload =
       op === "replan"
         ? {
@@ -807,6 +824,15 @@ function ReviewModal({
                       />
                     </>
                   )}
+                  <ModelEvidence
+                    checks={b.model_checks}
+                    values={values}
+                    selected={checked}
+                    pick={(k, v) => {
+                      record({ ...checked, [k]: v })
+                      change({ ...values, [k]: v })
+                    }}
+                  />
                   <ReviewFields mail data={values} change={change} />
                 </>
               )}

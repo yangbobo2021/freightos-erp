@@ -319,13 +319,19 @@ class PricingEvidence(IntakeCase):
                     )
 
     @override_settings(OPENAI_API_KEY="contract-test-only")
-    @patch("ops.assistant.model_response", return_value={"weight": "100"})
+    @patch(
+        "ops.assistant.model_response",
+        return_value={
+            "items": [dict(field="weight", value="100", quote="毛重：100 kg", certainty="explicit")]
+        },
+    )
     def test_model_cannot_resolve_disputes_or_undo_a_reviewed_omission(self, model):
         self.call("post", "team", {"action": "ai", "active": True})
         reading = self.call("post", "studio/read", dict(text=self.text, use_model=True))
         held = self.create("briefs", dict(self.prompt, reading=reading["reading"]))["brief"]
         self.assertEqual(held["block"], "conflict")
         self.assertNotIn("weight", held["facts"])
+        self.assertEqual(held["model_checks"]["weight"]["decision"], "conflict")
         mail = self.create("inbox", self.letter)
         path = "inbox/" + str(mail["id"])
         fields = {k: v for k, v in mail["fields"].items() if k != "weight"}
@@ -336,4 +342,5 @@ class PricingEvidence(IntakeCase):
         plan = self.create("briefs", dict(source=mail["id"], reading=reading["reading"]))["brief"]
         self.assertNotIn("weight", plan["facts"])
         self.assertFalse(plan["offers"])
+        self.assertEqual(plan["model_checks"]["weight"]["decision"], "verified")
         self.assertEqual(model.call_count, 2)

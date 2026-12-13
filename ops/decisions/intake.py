@@ -16,6 +16,7 @@ from ..documents import conflicts
 from ..extraction import MAIL_KEYS, extract, normalize_fields, observations
 from ..models import Audit, Customer, Enquiry, Shipment
 from ..questions.accounts import BILL, EXTERNAL
+from ..reading.provider import REVISION, decisions
 from ..recall import recommend
 from .scoring import POLICIES, identify
 
@@ -182,24 +183,27 @@ def extract_intake(request, inputs, subject, actor):
     firm, method = customer_link(request, inputs, subject, text)
     proposals = {}
     provider = None
+    checks = {}
     if inputs.get("reading"):
         reading = scoped(request, Audit, inputs["reading"])
+        scope = subject or request.workspace
         if (
             reading.user_id != actor.user_id
             or reading.action != "brief_extract"
+            or reading.resource != scope._meta.model_name
+            or reading.target != scope.pk
+            or reading.changes.get("schema") != REVISION
             or reading.changes.get("input") != source_digest(text)
+            or reading.changes.get("version") != (subject.version if subject else None)
         ):
             raise ValidationError("识别结果与当前原文或操作人不符。")
         provider = reading.changes["model"]
         proposals = reading.changes["fields"]
-        for key, value in proposals.items():
-            if not facts.get(key) and key not in choices:
-                origins[key] = "model"
-                facts[key] = value
+        checks = reading.changes["checks"]
     memory = recommend(subject) if subject and inputs.get("use_history", True) else None
     if memory and firm and memory["customer"]["id"] == firm.pk:
         for key, detail in memory["suggestions"].items():
-            if not facts.get(key) and key not in choices:
+            if not facts.get(key) and key not in choices and key not in checks:
                 origins[key] = "memory"
                 facts[key] = detail["value"]
     else:
@@ -229,6 +233,7 @@ def extract_intake(request, inputs, subject, actor):
                 if origins.get(key) == "source":
                     origins[key] = "loadsheet"
     unresolved = pending if subject else [key for key in pending if not corrected.get(key)]
+    dispositions = decisions(checks, facts, corrected, inputs["fields"], unresolved, subject)
     missing = [k for k in REQUIRED if not corrected.get(k)]
     if not firm:
         missing.append("customer")
@@ -263,6 +268,7 @@ def extract_intake(request, inputs, subject, actor):
         "changes": changes,
         "reading": provider,
         "hints": proposals,
+        **({"model_checks": dispositions} if dispositions else {}),
         "memory": memory,
         "customer": {
             "id": firm.pk,

@@ -179,6 +179,8 @@ def inquiry_plan(request, inputs, item, actor, priced):
     data.update(offers=[], actions=[], block="", unrated=0)
     if data["conflicts"]:
         data["block"] = "conflict"
+    elif any(row["decision"] == "review" for row in data.get("model_checks", {}).values()):
+        data["block"] = "model_review"
     elif needs_review(item, data["facts"]):
         data["block"] = "loadsheet"
     elif item and item.edition and not item.reviewed_by_id:
@@ -209,7 +211,13 @@ def inquiry_plan(request, inputs, item, actor, priced):
         "brief-"
         + digest([item.source_hash if item else source_digest(inputs["text"]), "collect"])[:36]
     )
-    if data["block"] and data["block"] not in ("existing", "conflict", "amendment", "loadsheet"):
+    if data["block"] and data["block"] not in (
+        "existing",
+        "conflict",
+        "amendment",
+        "loadsheet",
+        "model_review",
+    ):
         current = Task.objects.filter(
             workspace=request.workspace, source=source, completed_at=None
         ).first()

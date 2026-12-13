@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { SourceLine, sourceLabel } from "./reading"
+import { SourceLine, sourceLabel, ModelEvidence } from "./reading"
 import { SheetPanel } from "./loadsheet/panel"
 import { needsNote } from "./loadsheet/data"
 import { Journey } from "./sales/journey"
@@ -14,7 +14,7 @@ import { documents, writers, sales, fields, timestamp } from "./labels"
 import { DownloadButton, Flag, Heading, Spinner, Status, useSubmit, DetailList } from "./ui"
 import { RelatedCard, Card, See, Difference, type PanelProps } from "./panels"
 import { CustomerField, ReviewFields } from "./editor"
-import type { Doc, Mail, Job, Recall } from "./types"
+import type { Doc, Mail, Job, Recall, ProviderCheck } from "./types"
 
 type Values = Record<string, string>
 function HistoryHints({
@@ -120,6 +120,7 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
   }
   const [extracting, toggle] = useState(false)
   const [model, setModel] = useState<Values>()
+  const [checks, setChecks] = useState<Record<string, ProviderCheck>>()
   const [confirmed, confirm] = useState<Values>(isMail && row.reviewed_by ? row.fields : {})
   const [proposal, setProposal] = useState<number>()
   const [scan, setScan] = useState<{
@@ -158,6 +159,7 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
     try {
       const data = await api<{
         fields: Values
+        checks?: Record<string, ProviderCheck>
         proposal: number
         scanned: number
         pages: number
@@ -166,7 +168,8 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
       }>("assist", {
         data: { id: row.id, purpose: isMail ? "inbox" : "document", mode, attachment },
       })
-      setModel(data.fields)
+      setChecks(data.checks)
+      setModel(data.checks ? undefined : data.fields)
       setProposal(data.proposal)
       setScan(mode === "vision" ? data : undefined)
     } catch (e) {
@@ -179,6 +182,7 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
     revise(next.version)
     checkSheets([])
     setProposal(undefined)
+    setChecks(undefined)
     setRecall(undefined)
     setScan(undefined)
     set(next.fields)
@@ -203,6 +207,7 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
     revise(result.version)
     checkSheets([])
     setProposal(undefined)
+    setChecks(undefined)
     setRecall(undefined)
     set(result.fields)
     confirm(result.fields)
@@ -561,6 +566,20 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
                   </div>
                 )}
                 {failure && <Flag danger>{failure}</Flag>}
+                {checks && (
+                  <>
+                    <ModelEvidence
+                      document
+                      checks={checks}
+                      values={values}
+                      baseline={row.fields}
+                      pick={(k, v) => set({ ...values, [k]: v })}
+                    />
+                    <button type="button" className="plain link" onClick={() => setChecks(undefined)}>
+                      {t("收起建议", "Hide suggestions")}
+                    </button>
+                  </>
+                )}
                 {model && (
                   <div className="suggestions">
                     {Object.entries(model).map(([key, suggestion]) => (

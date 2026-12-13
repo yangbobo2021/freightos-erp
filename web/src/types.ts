@@ -616,6 +616,16 @@ export interface Recall {
     { value: string; examples: { number: string; id: number; version: number; similarity: number }[] }
   >
 }
+export type ProviderCheck = {
+  value: string
+  certainty: "explicit" | "uncertain"
+  status: "agrees" | "different" | "located" | "uncertain" | "image" | "unsupported" | "conflict"
+  fragment?: string
+  line?: number
+  original?: string | null
+  decision?:
+    "agrees" | "review" | "conflict" | "ignored" | "verified" | "accepted" | "corrected" | "kept"
+}
 export type SourceValue = {
   source: string
   value: string

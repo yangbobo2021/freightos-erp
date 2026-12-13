@@ -69,3 +69,59 @@
 .reading-choices > div > small {
   color: var(--dark);
 }
+.reading-model {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 8px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.reading-model > p {
+  color: var(--muted);
+}
+.model-check {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-width: 0;
+}
+.model-check > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.model-check strong {
+  font-size: 12px;
+  font-weight: 600;
+  color: #934820;
+}
+.model-check .reading-snip {
+  background: var(--canvas);
+  margin: 0;
+  padding: 7px 8px;
+  border-radius: 6px;
+}
+.model-check small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.model-check button[aria-pressed="true"] {
+  background: var(--tint);
+  border-color: var(--teal);
+  color: var(--dark);
+}
+.model-check.check-agrees strong,
+.model-check.check-located strong {
+  color: var(--dark);
+}
+.model-check.check-unsupported strong {
+  color: var(--red);
+}
+.model-check .actions {
+  flex-wrap: wrap;
+}

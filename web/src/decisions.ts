@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import type { Row, Lang, RatedWeight, QuotaBasis, SourceValue } from "./types"
+import type { Row, Lang, RatedWeight, QuotaBasis, SourceValue, ProviderCheck } from "./types"
 import type { Vocabulary } from "./movement"
 export type Strategy = "balanced" | "speed" | "cost" | "reliability"
 export type Performance = {
@@ -110,6 +110,7 @@ export type Proposal = {
   changes?: Record<string, [string | null, string | null]>
   sources?: Record<string, string>
   source_values?: Record<string, SourceValue[]>
+  model_checks?: Record<string, ProviderCheck>
   sheet_sources?: Record<string, { source: string; digest: string }[]>
   offers?: Offer[]
   unrated?: number
@@ -192,6 +193,10 @@ export const briefStates: Vocabulary = {
   withdrawn: ["已撤回", "Withdrawn"],
 }
 export const blocks: Vocabulary = {
+  model_review: [
+    "请在「修订并重算」中核对模型提出的取值，再进行比价。",
+    "Resolve the AI suggestions in Revise plan before comparing rates.",
+  ],
   loadsheet: [
     "请先在委托中核实装箱资料及报价所用的件重尺。",
     "Review the packing sheet and pricing totals in the inbox first.",

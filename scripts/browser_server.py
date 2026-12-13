@@ -67,7 +67,13 @@ def main():
 
             settings.MIGRATION_MODULES = {a.label: None for a in apps.get_app_configs()}
         progress = MigrationProgress()
-        call_command("migrate", interactive=False, verbosity=1, stdout=progress, run_syncdb=quick)
+        call_command(
+            "migrate",
+            interactive=False,
+            verbosity=0 if quick else 1,
+            stdout=progress,
+            run_syncdb=quick,
+        )
         progress.progress("ready")
         extended = os.environ.get("PORTFOLD_BROWSER_PROFILE") == "operator"
         if extended:
@@ -102,7 +108,20 @@ def main():
 
             pre_save.connect(reject_grant, sender=Workspace, weak=False)
         logging.disable(logging.INFO)
-        call_command("runserver", "127.0.0.1:18467", use_reloader=False, verbosity=0)
+        # The only provider for disposable browser sessions is an in-process fixture.
+        from unittest.mock import patch
+
+        from django.test import override_settings
+
+        from scripts.fixture_provider import respond
+
+        with (
+            patch("ops.assistant.httpx.post", new=respond),
+            override_settings(
+                OPENAI_API_KEY="local-browser-fixture", OPENAI_MODEL="offline-browser-fixture"
+            ),
+        ):
+            call_command("runserver", "127.0.0.1:18467", use_reloader=False, verbosity=0)
 
 
 if __name__ == "__main__":

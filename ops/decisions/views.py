@@ -10,10 +10,10 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from .. import assistant
 from ..access import DESK, LEADS, SALES, STAFF, Scoped, record_event, require, revise
 from ..extraction import MAIL_KEYS
 from ..models import Brief, Enquiry, Shipment
+from ..reading import provider
 from ..records import ReadRecords, text_input
 from ..report_read import consistent_read
 from . import referrals
@@ -269,7 +269,7 @@ class ReadInstruction(Scoped, APIView):
         text = source_text(inputs, source)
         if len(text) > 12000:
             raise ValidationError("请将本次模型输入控制在 12000 字以内。")
-        result = assistant.model_response(assistant.EXTRACT, {"source": text}, keys=MAIL_KEYS)
+        result, checks = provider.request_review(text, MAIL_KEYS)
         proof = record_event(
             request,
             source or request.workspace,
@@ -277,8 +277,18 @@ class ReadInstruction(Scoped, APIView):
             model=settings.OPENAI_MODEL,
             input=source_digest(text),
             fields=result,
+            checks=checks,
+            schema=provider.REVISION,
+            version=source.version if source else None,
         )
-        return Response({"reading": proof.pk, "provider": settings.OPENAI_MODEL, "fields": result})
+        return Response(
+            {
+                "reading": proof.pk,
+                "provider": settings.OPENAI_MODEL,
+                "fields": result,
+                "checks": checks,
+            }
+        )
 
 
 class Studio(Scoped, APIView):

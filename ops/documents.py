@@ -43,7 +43,20 @@ def proposal_evidence(request, record, fields):
     ):
         raise ValidationError("请对当前版本重新识别，或还原后人工复核。")
     proposed = event.changes["fields"]
+    model_decisions = {}
+    for key, result in event.changes.get("checks", {}).items():
+        final = normalize(key, fields.get(key, ""))
+        if result["status"] == "unsupported":
+            state = "ignored"
+        elif final == normalize(key, record.fields.get(key, "")):
+            state = "kept"
+        elif final == normalize(key, result["value"]):
+            state = "accepted"
+        else:
+            state = "corrected"
+        model_decisions[key] = state
     return {
+        **({"model_decisions": model_decisions} if model_decisions else {}),
         "proposal": event.pk,
         "matched": [k for k, v in proposed.items() if fields.get(k) == v],
         "adjusted": [k for k, v in proposed.items() if fields.get(k) != v],

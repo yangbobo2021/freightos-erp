@@ -300,6 +300,9 @@ F041,web/tests/supply.spec.ts::compare a supply counteroffer and re-open negotia
 F042,ops/tests/test_correspondence.py::Correspondence.test_local_scan_attribution_ownership_and_closed_source
 F042,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
 F042,ops/tests/test_insights.py::InsightsTests.test_external_model_requires_opt_in_and_preserves_business_data
+F042,ops/tests/test_provenance.py::ProviderChecks.test_bind_evidence_to_source_revision_scope_and_operator
+F042,ops/tests/test_provenance.py::ProviderChecks.test_validate_quotes_scope_and_reprice_only_after_individual_review
+F042,web/tests/provenance.spec.ts::Choose an annotated field and keep local measurements without a second provider submission
 F043,ops/tests/test_sea_units.py::ContainerTests.test_cross_house_outturn_shortage_and_damage_workflow
 F043,ops/tests/test_sea_units.py::ContainerTests.test_verified_mass_revisions_variance_and_both_recipients
 F043,ops/tests/test_seacollection.py::DestinationReleaseTests.test_authorized_transfer_requires_separate_arrival_and_customer_release
@@ -1178,6 +1181,7 @@ N001,ops/tests/test_documents.py::DocumentTests.test_email_to_quote_to_job
 N001,ops/tests/test_inquiries.py::PortalInquiry.test_client_packing_totals_before_submission_and_desk_review
 N001,ops/tests/test_loadsheet.py::Sheets.test_air_intake_requires_checked_sheet_for_ai_pricing_and_document
 N001,ops/tests/test_loadsheet.py::Sheets.test_imperial_excel_and_physical_line_numbers
+N001,ops/tests/test_provenance.py::ProviderChecks.test_document_proposal_audit_and_inbox_attachment_privacy
 N001,ops/tests/test_reading.py::AnnotatedLetters.test_both_local_evidence_paths_across_modes_and_directions
 N001,ops/tests/test_reading.py::IntakeEvidence.test_air_subject_resolves_body_codes_and_source_locations
 N001,ops/tests/test_road_intake.py::IntakeTests.test_email_workbook_disagreement_and_stale_preview_block_posting
@@ -1218,6 +1222,7 @@ N006,"web/tests/00-export.spec.ts::rank three air carriers, exclude a late optio
 N006,web/tests/00-export.spec.ts::turn a discrepancy into one reviewed follow-up assigned to the shipment
 N006,"web/tests/agenda.spec.ts::prepare from a live enquiry, preserve a saved plan and never apply it just by viewing"
 N006,web/tests/loadsheet.spec.ts::review row totals through air pricing and import only the checked cargo
+N006,web/tests/provenance.spec.ts::Choose an annotated field and keep local measurements without a second provider submission
 N007,ops/tests/test_agenda.py::Evidence.test_draft_from_inbox_is_visible_only_under_permitted_scope
 N007,ops/tests/test_agenda.py::FinancialAgenda.test_review_eligibility_live_receipts_and_multi_line_bill
 N007,ops/tests/test_billplans.py::BillDecisions.test_named_financial_handoff_and_last_moment_balance_check
@@ -1328,15 +1333,24 @@ N014,ops/tests/test_teamwork.py::TeamTests.test_team_ownership_cross_workspace_r
 N014,"web/tests/teamwork.spec.ts::assign a live task, record personal acceptance and revisit the decision"
 N015,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
 N015,ops/tests/test_insights.py::InsightsTests.test_external_model_requires_opt_in_and_preserves_business_data
+N015,ops/tests/test_provenance.py::ProviderChecks.test_bind_evidence_to_source_revision_scope_and_operator
+N015,ops/tests/test_provenance.py::ProviderChecks.test_validate_quotes_scope_and_reprice_only_after_individual_review
 N015,ops/tests/test_questions.py::Reporting.test_model_can_name_only_authorized_metrics_without_business_record_context
+N015,web/tests/provenance.spec.ts::Keep provider advice separate from inbox fields and retry locally after interruption
 N016,ops/tests/test_decisions.py::DecisionsTests.test_missing_data_and_conflicts
 N016,ops/tests/test_learning.py::CustomerLearning.test_ambiguous_price_needs_verified_reason_and_latest_reply_outranks_the_first_request
+N016,ops/tests/test_provenance.py::ProviderChecks.test_document_proposal_audit_and_inbox_attachment_privacy
+N016,ops/tests/test_provenance.py::ProviderChecks.test_image_suggestions_have_no_verifiable_line_or_automatic_adoption
+N016,ops/tests/test_provenance.py::ProviderChecks.test_incomplete_or_contradictory_output_leaves_only_local_options
+N016,ops/tests/test_provenance.py::ProviderChecks.test_validate_quotes_scope_and_reprice_only_after_individual_review
 N016,ops/tests/test_reading.py::PricingEvidence.test_model_cannot_resolve_disputes_or_undo_a_reviewed_omission
 N016,ops/tests/test_reading.py::PricingEvidence.test_paste_holds_disputed_mass_until_manual_repricing
 N016,ops/tests/test_recall.py::RecallTests.test_source_scope_or_explicit_values_block_guesses
 N016,ops/tests/test_road_intake.py::IntakeTests.test_address_similarity_time_and_unsupported_units
 N016,ops/tests/test_road_intake.py::IntakeTests.test_reviewed_alias_customer_direction_and_withdrawal
 N016,web/tests/loadsheet.spec.ts::withhold a packing table with conflicting values and require review evidence
+N016,web/tests/provenance.spec.ts::Choose an annotated field and keep local measurements without a second provider submission
+N016,web/tests/provenance.spec.ts::Keep provider advice separate from inbox fields and retry locally after interruption
 N017,ops/tests/test_billplans.py::BillDecisions.test_decision_report_separates_approvals_from_execution_and_reversal
 N017,ops/tests/test_decision_cycle.py::ForwardingLoop.test_two_air_exports_reconcile_the_exact_proposals_and_change_the_next_choice
 N017,ops/tests/test_decisions.py::DecisionsTests.test_preferences_learn_only_from_explicit_useful_feedback
@@ -1351,6 +1365,8 @@ N018,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_chan
 N018,ops/tests/test_decisions.py::DecisionsTests.test_workbench_scopes_references_and_preserves_multiline_pasted_mail
 N018,ops/tests/test_loadsheet.py::Sheets.test_excel_formula_hidden_multiple_sheets_and_duplicate_headers
 N018,ops/tests/test_loadsheet.py::Transfer.test_roles_rollback_and_mismatched_goods
+N018,ops/tests/test_provenance.py::ProviderChecks.test_incomplete_or_contradictory_output_leaves_only_local_options
+N018,ops/tests/test_provenance.py::ProviderChecks.test_validate_quotes_scope_and_reprice_only_after_individual_review
 N018,ops/tests/test_questions.py::AccountQuestions.test_duplicate_invoice_reference_asks_for_disambiguation_without_issuing_orders
 N018,ops/tests/test_reading.py::PricingEvidence.test_model_cannot_resolve_disputes_or_undo_a_reviewed_omission
 N018,web/tests/goal.spec.ts::Keep the pasted enquiry intact from the dashboard to the plan and explain any reference override

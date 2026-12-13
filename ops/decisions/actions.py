@@ -94,6 +94,16 @@ def make_quote(request, plan, choice):
         customer_after=customer.pk,
         plan=plan.number,
         manual=plan.brief["changes"],
+        **(
+            {
+                "reading": plan.inputs["reading"],
+                "model_decisions": {
+                    k: v["decision"] for k, v in plan.brief.get("model_checks", {}).items()
+                },
+            }
+            if plan.inputs.get("reading")
+            else {}
+        ),
         confirmed=[
             k
             for k in plan.brief["changes"]

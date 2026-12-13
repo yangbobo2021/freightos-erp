@@ -47,6 +47,8 @@ def normalize_fields(raw, allowed):
         if key in NUMERIC or key == "quantity":
             if not re.fullmatch(r"(?:\d{1,3}(?:,\d{3})+|\d{1,10})(?:\.\d{1,3})?", text):
                 raise ValidationError({key: "请输入数值，最多三位小数。"})
+            if len(text.split(".")[0].replace(",", "")) > 10:
+                raise ValidationError({key: "数值超出范围。"})
             number = Decimal(text.replace(",", ""))
             if key in ("packages", "quantity") and (number % 1 or number <= 0):
                 raise ValidationError({key: "请输入正整数。"})

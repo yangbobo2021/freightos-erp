@@ -38,7 +38,8 @@ function usePropose() {
   const { api, refresh } = useApp(),
     { lang } = useLang()
   const [busy, setBusy] = useState(false),
-    [error, setError] = useState("")
+    [error, setError] = useState(""),
+    [failedSource, setFailed] = useState("")
   const guard = useRef(false)
   const navigate = useNavigate()
   async function propose(instruction: Prompt, remote = false, after?: () => void) {
@@ -46,12 +47,15 @@ function usePropose() {
     guard.current = true
     setBusy(true)
     setError("")
+    setFailed("")
+    let sending = remote
     try {
       const payload = { ...instruction, lang }
       if (remote) {
         const result = await api<{ reading: number }>("studio/read", {
           data: { ...payload, use_model: true },
         })
+        sending = false
         payload.reading = result.reading
       }
       const plan = await api<BriefRow>("briefs", { data: payload, key: crypto.randomUUID() })
@@ -60,12 +64,13 @@ function usePropose() {
       navigate("/studio/" + plan.id)
     } catch (error) {
       setError((error as Error).message)
+      if (sending) setFailed(instruction.text || "")
     } finally {
       setBusy(false)
       guard.current = false
     }
   }
-  return { propose, busy, error }
+  return { propose, busy, error, failedSource }
 }
 
 export function Prepare({
@@ -109,7 +114,7 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
     [remote, setRemote] = useState(false),
     [action, setAction] = useState<GoalMode>("auto")
   const input = useRef<HTMLTextAreaElement>(null)
-  const { propose, busy, error } = usePropose()
+  const { propose, busy, error, failedSource } = usePropose()
   const navigate = useNavigate()
   useLayoutEffect(() => {
     if (compact && input.current) {
@@ -358,7 +363,33 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
           )}
         </Flag>
       )}
-      {!!error && <Flag danger>{error}</Flag>}
+      {!!error && (
+        <Flag danger>
+          {error}
+          {failedSource && failedSource === text && quote && !provider && (
+            <div className="actions">
+              <button
+                className="btn tiny"
+                disabled={busy || exceeds}
+                type="button"
+                onClick={() =>
+                  propose(
+                    {
+                      text,
+                      strategy,
+                      use_history: history,
+                      ...(action === "mail" ? { as_enquiry: true } : {}),
+                    },
+                    false,
+                  )
+                }
+              >
+                {t("改用本地解析", "Continue locally")}
+              </button>
+            </div>
+          )}
+        </Flag>
+      )}
     </form>
   )
 }
