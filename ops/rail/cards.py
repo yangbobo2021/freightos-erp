@@ -19,6 +19,7 @@ from ..boards.freight import amount_text as num
 from ..controls.registers import CODES
 from . import common as c
 from . import equipment as a
+from . import timetable as t
 from .models import RailStation, RailWagon, WagonRenewal
 
 REVIEWED = ("author__user", "reviewer__user")
@@ -98,6 +99,28 @@ class Stations(c.RailBoard):
                     for x in r.wagons.order_by("serial")[:120]
                 ],
             ),
+            table(
+                "班列到发|Train calls",
+                [
+                    "班列|Train",
+                    "站序|Stop",
+                    "到达或开始|Arrival",
+                    "发车或结束|Departure",
+                    "状态|Status",
+                ],
+                [
+                    [
+                        c.train(x.train),
+                        x.seq,
+                        c.here(r, x.start),
+                        c.here(r, x.end),
+                        state(x.train.state, t.STATES),
+                    ]
+                    for x in r.calls.exclude(train__state__in=t.DORMANT)
+                    .select_related("train")
+                    .order_by("start")[:120]
+                ],
+            ),
             c.decisions(r),
             extra=dict(state=r.state),
         )
@@ -151,6 +174,7 @@ class Stations(c.RailBoard):
         style="danger",
     )
     def withdraw(self, r, d):
+        ensure(not r.calls.exclude(train__state__in=t.DORMANT).exists(), "货站已有待审或在用班列。")
         ensure(not r.wagons.exists(), "站内尚有车皮，请先办理交接。")
         revise(r, state="withdrawn", reason=d["evidence"])
 
@@ -269,6 +293,30 @@ class Wagons(c.RailBoard):
                     for x in r.renewals.order_by("-pk")
                 ],
             ),
+            table(
+                "班列安排|Train assignments",
+                [
+                    "班列|Train",
+                    "车序|Position",
+                    "起站|From",
+                    "开始|From",
+                    "终站|To",
+                    "结束|To",
+                    "状态|Status",
+                ],
+                [
+                    [
+                        c.train(x.train),
+                        x.position,
+                        c.station(x.first.station),
+                        c.here(x.first.station, x.first.start),
+                        c.station(x.last.station),
+                        c.here(x.last.station, x.last.end),
+                        state(x.state, t.SLOTS),
+                    ]
+                    for x in t.bookings(r.slots.all()).order_by("-first__start")[:120]
+                ],
+            ),
             c.decisions(r),
             notes=[
                 note(
@@ -374,6 +422,7 @@ class Wagons(c.RailBoard):
         style="danger",
     )
     def withdraw(self, r, d):
+        ensure(not r.slots.filter(state__in=t.LIVE).exists(), "车皮已有在用班列。")
         ensure(not r.held and not r.renewals.filter(state="draft").exists(), "尚有停用或续期事项。")
         revise(r, state="withdrawn", reason=d["evidence"])
         a.alert(self, r)

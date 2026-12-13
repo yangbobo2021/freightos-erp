@@ -78,3 +78,51 @@ export async function railway(add: Add, approve: Add) {
   }
   return { id, carrier, owner, accept, register, start, end, profile, wagon }
 }
+
+export async function schedule(
+  add: Add,
+  setup: Awaited<ReturnType<typeof railway>>,
+  options: {
+    start?: number
+    route?: { id: number }[]
+    ref?: string
+    carrier?: number
+    service?: string
+    step?: number
+    gauge?: number
+    limits?: object
+  } = {},
+) {
+  const { id, carrier, accept } = setup
+  const {
+    start = 6,
+    route = [setup.start, setup.end],
+    ref = "RUN-" + id,
+    service = "EX" + id,
+    step = 5,
+  } = options
+  const r = await add("work/rail-trains/0/new", {
+    carrier: options.carrier ?? carrier.id,
+    reference: ref,
+    service,
+    gauge: options.gauge ?? 1435,
+    ...verification,
+    calls: route.map((s, i) => ({
+      station: s.id,
+      start: afterHours(start + i * step),
+      end: afterHours(start + i * step + 1),
+      drop: i > 0,
+      ...(i === route.length - 1
+        ? {}
+        : {
+            cutoff: afterHours(start + i * step - 1),
+            km: 148,
+            gross: 230000,
+            length: 124,
+            positions: 6,
+            ...options.limits,
+          }),
+    })),
+  })
+  return accept(r)
+}

@@ -117,3 +117,60 @@ class RailCase(BoardCase):
         self.review(r)
         self.act(r, "receive", self.trace(received, "ENTER", station=(site or self.a)["id"]))
         return r
+
+    def train_data(
+        self,
+        *path,
+        reference="R1",
+        service="EX10",
+        start=6,
+        step=5,
+        gauge=1435,
+        gross=400000,
+        length=220,
+        positions=12,
+        **kw,
+    ):
+        stops = []
+        path = path or (self.a, self.b)
+        for i, s in enumerate(path):
+            n = start + i * step
+            row = dict(station=s["id"], start=self.at(n), end=self.at(n + 1), drop=bool(i))
+            if i < len(path) - 1:
+                row.update(
+                    km=100, gross=gross, length=length, positions=positions, cutoff=self.at(n - 1)
+                )
+            stops.append(row)
+        return dict(
+            dict(
+                calls=stops,
+                reference=reference,
+                service=service,
+                carrier=self.carrier["id"],
+                gauge=gauge,
+                **self.proof,
+            ),
+            **kw,
+        )
+
+    def train(self, *path, **kwargs):
+        r = self.add("rail-trains", self.train_data(*path, **kwargs))
+        self.review(r)
+        return r
+
+    def slot(self, w, position=1, first=1, last=2, reserve=0):
+        return dict(wagon=w["id"], position=position, first=first, last=last, reserve=reserve)
+
+    def place(self, r, *rows, code=200):
+        return self.act(r, "assign", dict(rows=list(rows), **self.proof), code)
+
+    def ask(self, r, *requests, goal="fit", code=200):
+        return self.act(
+            r,
+            "recommend",
+            dict(requests=[dict(dict(position=1), **v) for v in requests], goal=goal),
+            code,
+        )
+
+    def idea(self, r, *requests, goal="fit"):
+        return self.ask(r, *requests, goal=goal)["preview"]["options"][0]["values"] | self.proof

@@ -169,6 +169,17 @@ def record(board, w, kind, d, target, **details):
 
 
 def custody(board, w, kind, d):
+    from . import timetable as t
+
+    active = w.slots.filter(state__in=t.LIVE)
+    if kind in ("release", "receive"):
+        ensure(not active.exists(), "车皮已有在用班列。")
+    if kind == "handover" and active.exists():
+        ensure(
+            not active.filter(state="coupled").exists()
+            and active.order_by("first__start").first().first.start >= d["at"],
+            "交接时间与现有班列冲突。",
+        )
     target = (
         d.pop("station", None) if kind == "receive" else None if kind == "release" else w.station
     )
@@ -194,3 +205,6 @@ def custody(board, w, kind, d):
     else:
         changes.update(station=target, holder=d["counterparty"] if target else "")
     revise(w, **changes)
+    if kind in ("hold", "resume"):
+        for slot in active.select_related("train"):
+            t.held_task(board, slot.train)

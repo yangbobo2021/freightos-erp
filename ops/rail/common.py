@@ -168,3 +168,7 @@ def pending(r):
 
 def chronological(at, last=None):
     ensure(at <= timezone.now() and (last is None or at >= last), "请依次登记已发生的时间。")
+
+
+def train(t):
+    return link(t, TRAINS, "service", t.number)

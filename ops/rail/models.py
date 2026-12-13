@@ -2,7 +2,7 @@
 from django.db import models as m
 
 from ..controls.models import Reviewed
-from ..models import Customer, Membership, Numbered
+from ..models import Customer, Membership, Numbered, Record
 from ..supply.models import units
 
 P = m.PROTECT
@@ -106,3 +106,95 @@ class WagonEvent(Numbered):
             *Numbered.Meta.constraints,
             m.UniqueConstraint(fields=["wagon", "kind", "reference"], name="rail_wagon_event_once"),
         ]
+
+
+class RailTrain(Reviewed):
+    carrier = m.ForeignKey(Customer, on_delete=P, related_name="trains")
+    service = m.CharField(max_length=80)
+    reference = m.CharField(max_length=100)
+    gauge = m.PositiveIntegerField()
+    categories = m.JSONField()
+    origin = m.ForeignKey(RailStation, on_delete=P, related_name="+")
+    destination = m.ForeignKey(RailStation, on_delete=P, related_name="+")
+    departs = m.DateTimeField()
+    arrives = m.DateTimeField()
+    last_at = m.DateTimeField(null=True)
+    current = m.PositiveIntegerField(default=0)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["workspace", "carrier", "reference"],
+                condition=~m.Q(state__in=["rejected", "void"]),
+                name="distinct_carrier_train",
+            ),
+            m.CheckConstraint(
+                condition=m.Q(departs__lt=m.F("arrives")), name="train_direction_time"
+            ),
+        ]
+        indexes = [m.Index(fields=["workspace", "state", "departs"])]
+
+
+class RailCall(Record):
+    train = m.ForeignKey(RailTrain, on_delete=P, related_name="calls")
+    seq = m.PositiveIntegerField()
+    station = m.ForeignKey(RailStation, on_delete=P, related_name="calls")
+    start = m.DateTimeField()
+    end = m.DateTimeField()
+    cutoff = m.DateTimeField(null=True)
+    drop = m.BooleanField(default=False)
+    km = units(null=True)
+    gross = units(null=True)
+    length = units(null=True)
+    positions = m.PositiveIntegerField(null=True)
+    inbound = m.DateTimeField(null=True)
+    outbound = m.DateTimeField(null=True)
+
+    class Meta:
+        ordering = ("seq",)
+        constraints = [
+            m.UniqueConstraint(fields=["train", "seq"], name="train_call_once"),
+            m.CheckConstraint(condition=m.Q(start__lte=m.F("end")), name="station_call_time"),
+        ]
+        indexes = [m.Index(fields=["workspace", "station", "end"])]
+
+
+class TrainWagon(Record):
+    train = m.ForeignKey(RailTrain, on_delete=P, related_name="slots")
+    wagon = m.ForeignKey(RailWagon, on_delete=P, related_name="slots")
+    position = m.PositiveIntegerField()
+    first = m.ForeignKey(RailCall, on_delete=P, related_name="origins")
+    last = m.ForeignKey(RailCall, on_delete=P, related_name="destinations")
+    reserve = units()
+    state = m.CharField(max_length=16, default="planned")
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    method = m.CharField(max_length=24)
+    evidence = m.CharField(max_length=300)
+    reason = m.CharField(max_length=300, blank=True)
+    criteria = m.JSONField(default=dict)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(
+                fields=["train", "wagon"],
+                condition=~m.Q(state="void"),
+                name="single_wagon_per_train",
+            )
+        ]
+        indexes = [m.Index(fields=["workspace", "wagon", "state"])]
+
+
+class TrainChange(Record):
+    train = m.ForeignKey(RailTrain, on_delete=P, related_name="changes")
+    reference = m.CharField(max_length=100)
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    kind = m.CharField(max_length=16)
+    minutes = m.IntegerField()
+    first = m.PositiveIntegerField()
+    original = m.JSONField()
+    wagons = m.JSONField()
+    evidence = m.CharField(max_length=300)
+
+    class Meta:
+        constraints = [m.UniqueConstraint(fields=["train", "reference"], name="train_notice_once")]

@@ -20,6 +20,7 @@ dependencies = [
     "rapidfuzz>=3.13,<4",
     "lxml>=6.0,<7",
     "pillow>=11,<14",
+    "ortools>=9.14,<10",
 ]
 
 [dependency-groups]

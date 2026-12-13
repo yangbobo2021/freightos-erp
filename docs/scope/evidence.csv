@@ -542,8 +542,18 @@ R003,ops/tests/test_railcards.py::RailCardsTests.test_gauge_and_rights_must_matc
 R003,ops/tests/test_railcards.py::RailCardsTests.test_holds_position_release_renewal_and_receipt_guards
 R003,ops/tests/test_railcards.py::RailCardsTests.test_vehicle_identity_check_digit_registry_and_layouts
 R003,"web/tests/railcards.spec.ts::validate a lease, review a wagon independently and confirm station custody"
+R004,ops/tests/test_railruns.py::RailRunTests.test_timetable_station_scope_repeat_visits_utc_and_review
+R004,"web/tests/railruns.spec.ts::recommend wagons on a train, check segment capacity and trace a timetable change"
 R005,ops/tests/test_railcards.py::RailCardsTests.test_holds_position_release_renewal_and_receipt_guards
+R005,ops/tests/test_railruns.py::RailRunTests.test_changes_preserve_handoffs_reservations_and_remember_previous_timetable
+R005,ops/tests/test_railruns.py::RailRunTests.test_segments_reuse_positions_only_after_detach_and_limit_decimal_weight
 R005,"web/tests/railcards.spec.ts::validate a lease, review a wagon independently and confirm station custody"
+R007,ops/tests/test_railruns.py::RailRunTests.test_segments_reuse_positions_only_after_detach_and_limit_decimal_weight
+R007,ops/tests/test_railruns.py::RailRunTests.test_solver_explains_constraints_layouts_and_goal
+R007,ops/tests/test_railruns.py::RailRunTests.test_solver_saves_unique_qualified_wagon_for_restricted_slot_and_rechecks
+R007,"web/tests/railruns.spec.ts::recommend wagons on a train, check segment capacity and trace a timetable change"
+R015,ops/tests/test_railruns.py::RailRunTests.test_changes_preserve_handoffs_reservations_and_remember_previous_timetable
+R015,"web/tests/railruns.spec.ts::recommend wagons on a train, check segment capacity and trace a timetable change"
 T001,ops/tests/test_fleet.py::FleetTests.test_owned_and_contract_carriers_validate_distinct_resources
 T001,ops/tests/test_fleet.py::FleetTests.test_region_driver_category_approval_withdrawal_and_inactive_partner
 T002,ops/tests/test_fleet.py::FleetTests.test_local_expiry_includes_last_operating_day_and_rechecks_at_midnight
