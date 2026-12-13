@@ -125,3 +125,44 @@ class OfficeArrival(models.Model):
     record = models.JSONField()
     evidence = models.CharField(max_length=500)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class ExchangeFile(models.Model):
+    transfer = models.ForeignKey(OfficeTransfer, on_delete=models.PROTECT, related_name="files")
+    house = models.ForeignKey(ExchangeHouse, on_delete=models.PROTECT)
+    slot = models.PositiveSmallIntegerField()
+    issue = models.ForeignKey("ops.Handover", on_delete=models.PROTECT)
+    item = models.ForeignKey("ops.Deliverable", on_delete=models.PROTECT)
+    result = models.CharField(max_length=12, blank=True)
+    document = models.ForeignKey(
+        "ops.Document", on_delete=models.PROTECT, null=True, related_name="received_files"
+    )
+    decided = models.DateTimeField(null=True)
+    receipt = models.CharField(max_length=22, blank=True)
+    posted = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["transfer", "slot"], name="exchange_one_file_per_slot"),
+            models.UniqueConstraint(
+                fields=["issue", "item"], name="exchange_one_delivery_per_item"
+            ),
+        ]
+
+
+class ExchangeEvent(models.Model):
+    house = models.ForeignKey(ExchangeHouse, on_delete=models.PROTECT, related_name="updates")
+    milestone = models.ForeignKey("ops.Milestone", on_delete=models.PROTECT)
+    notice = models.CharField(max_length=22)
+    stage = models.CharField(max_length=16)
+    day = models.DateField()
+    zone = models.CharField(max_length=64)
+    sent = models.DateTimeField(auto_now_add=True)
+    checked = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["house", "milestone"], name="exchange_one_update_per_stage_event"
+            )
+        ]

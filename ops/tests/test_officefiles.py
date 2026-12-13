@@ -1,0 +1,163 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+from django.utils import timezone
+
+from ops.dossiers.models import Dossier
+from ops.models import Document, Milestone, Shipment
+
+from .packets import ArrivalCase
+from .trade import TradeCase
+
+
+class DeliveryTests(ArrivalCase, TradeCase):
+    def packet_for(self, j, recipient=None):
+        p = self.packet(
+            j, recipient=recipient or self.recipient.name, medium="electronic", purpose="trade"
+        )
+        d = self.document(j, kind="packing", text="Outer carton list")
+        second = self.document(j, kind="invoice", text="Approved commercial copy")
+        self.act(
+            p,
+            "list",
+            dict(
+                items=[
+                    dict(name="Private list", kind="packing", document=d["id"]),
+                    dict(name="Private price", kind="invoice", document=second["id"]),
+                ],
+                evidence="Checked original",
+            ),
+        )
+        self.submit(p)
+        return p, d
+
+    def write(self, p):
+        return self.draft(packs=[p["id"]], fields=["documents", "parties"])
+
+    def release(self, x):
+        self.use(self.issuing_lead, self.workspace)
+        sent = self.act_on(x, "publish", files_reviewed=True)
+        self.use(self.owner, self.remote)
+        return self.call("get", f"transfers/{sent['id']}")
+
+    def file(self, x, status=200, slot=1):
+        response = self.client.get(f"/api/transfers/{x['id']}/files/{slot}/")
+        self.assertEqual(response.status_code, status)
+        if status == 200:
+            return b"".join(response.streaming_content)
+
+    def test_select_only_reviewed_local_agent_files_then_reconcile_each_receipt(self):
+        p, _ = self.packet_for(self.job)
+        choices = self.call(
+            "get",
+            "transfers/papers",
+            {"link": self.link["id"], "kind": "shipment", "source": self.job["id"]},
+        )
+        self.assertEqual([v["id"] for v in choices], [p["id"]])
+        self.call("post", "transfers", dict(self.spec, fields=["documents"]), 400)
+        self.call("post", "transfers", dict(self.spec, packs=[p["id"]]), 400)
+        x = self.write(p)
+        self.assertEqual(self.file(x), b"Outer carton list")
+        self.use(self.owner, self.remote)
+        self.file(x, 404)
+        self.use(self.issuing_lead, self.workspace)
+        self.act_on(x, "publish", 409)
+        x = self.release(x)
+        self.assertNotIn("Private list", str(x))
+        self.assertNotIn("Private price", str(x))
+        self.assertEqual(self.file(x), b"Outer carton list")
+        self.assertEqual(Dossier.objects.get(pk=p["id"]).state, "sent")
+        self.act_on(x, "files/1/take", 409, result="accepted")
+        received = self.receive(x, self.read(x))
+        self.assertFalse(Document.objects.filter(workspace=self.remote).exists())
+        take = self.act_on(received, "files/1/take", result="accepted")
+        local = Document.objects.get(workspace=self.remote)
+        self.assertEqual(local.checksum, x["data"]["documents"][0]["checksum"])
+        self.assertIsNone(local.reviewed_by)
+        self.assertEqual(take["files"][0]["document"], local.pk)
+        self.act_on(take, "files/1/take", 409, result="accepted")
+        self.act_on(take, "files/2/take", result="returned")
+        self.file(x, 409, 2)
+        self.assertEqual(Dossier.objects.get(pk=p["id"]).state, "sent")
+        self.login()
+        sent = self.call("get", f"transfers/{x['id']}")
+        self.assertNotIn("document", sent["files"][0])
+        posted = self.act_on(sent, "files/1/post")
+        self.assertEqual(Dossier.objects.get(pk=p["id"]).state, "sent")
+        self.act_on(posted, "files/1/post", 409)
+        self.act_on(posted, "files/2/post")
+        self.assertEqual(Dossier.objects.get(pk=p["id"]).state, "change")
+
+    def test_documents_with_other_audience_and_revoked_delivery_cannot_be_shared(self):
+        p, _ = self.packet_for(self.job, "Different agent")
+        self.call("post", "transfers", dict(self.spec, packs=[p["id"]], fields=["documents"]), 400)
+        another = self.source_job()
+        other, d = self.packet_for(another)
+        self.call(
+            "post", "transfers", dict(self.spec, packs=[other["id"]], fields=["documents"]), 400
+        )
+        self.spec["source"] = another["id"]
+        x = self.release(self.write(other))
+        self.file(x)
+        self.login()
+        self.act(other, "reopen", dict(evidence="Review second edition"))
+        self.use(self.owner, self.remote)
+        self.file(x, 409)
+        self.assertFalse(Document.objects.filter(workspace=self.remote).exists())
+
+    def test_original_content_rechecked_at_publish_and_download(self):
+        p, d = self.packet_for(self.job)
+        x = self.write(p)
+        Document.objects.filter(pk=d["id"]).update(data=b"Changed attachment")
+        self.use(self.issuing_lead, self.workspace)
+        self.act_on(x, "publish", 409, files_reviewed=True)
+        self.assertEqual(Dossier.objects.get(pk=p["id"]).state, "ready")
+        Document.objects.filter(pk=d["id"]).update(data=b"Outer carton list")
+        x = self.release(x)
+        self.file(x)
+        Document.objects.filter(pk=d["id"]).update(data=b"Late change")
+        self.file(x, 409)
+
+    def test_destination_shares_recorded_event_only_sender_independently_checks(self):
+        x = self.publish(self.draft())
+        received = self.receive(x, self.read(x))
+        self.assertEqual(received["progress"]["options"], [])
+        j = Shipment.objects.get(workspace=self.remote)
+        m = Milestone.objects.create(
+            workspace=self.remote,
+            shipment=j,
+            stage="arrived",
+            actor=j.owner,
+            occurred_on=timezone.localdate(),
+            evidence="Internal warehouse record",
+        )
+        other = self.existing()
+        unrelated = Milestone.objects.create(
+            workspace=self.remote,
+            shipment_id=other["id"],
+            stage="booked",
+            actor=j.owner,
+            occurred_on=timezone.localdate(),
+            evidence="Other",
+        )
+        self.act_on(received, "progress/send", 404, milestone=unrelated.pk)
+        sent = self.act_on(
+            received, "progress/send", milestone=m.pk, evidence="Private disclosure decision"
+        )
+        self.assertEqual(sent["progress"]["options"], [])
+        self.act_on(sent, "progress/send", 409, milestone=m.pk)
+        self.login()
+        source = self.call("get", f"transfers/{x['id']}")
+        self.assertNotIn("Private disclosure", str(source))
+        self.assertNotIn("Internal warehouse", str(source))
+        event = source["progress"]["events"][0]
+        self.assertEqual(event["source"], self.job["number"])
+        self.assertEqual(event["zone"], "America/Los_Angeles")
+        self.assertEqual(event["stage"], "arrived")
+        result = self.act_on(source, "progress/check", notice=event["notice"])
+        self.act_on(result, "progress/check", 409, notice=event["notice"])
+        self.assertEqual(Shipment.objects.get(pk=self.job["id"]).stage, "draft")
+
+    def test_progress_is_opt_in_and_rechecked_on_every_action(self):
+        x = self.publish(self.draft(fields=["parties"]))
+        received = self.receive(x, self.read(x))
+        self.assertNotIn("progress", received)
+        self.act_on(received, "progress/send", 409, milestone=1)

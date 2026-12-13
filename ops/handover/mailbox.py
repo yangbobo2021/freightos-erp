@@ -79,6 +79,10 @@ def detail(req, x, full=False):
         return result
     if x.digest != digest(x):
         raise Conflict("交接摘要校验不一致，请联系原发件机构。")
+    if "documents" in x.payload:
+        from .files import replies
+
+        result["files"] = replies(x, out)
     prior = x.previous_id
     after = x.successors.filter(released__isnull=False).values_list("pk", flat=True).first()
     result.update(
@@ -88,6 +92,10 @@ def detail(req, x, full=False):
         next=after,
         connection=describe(x.link, req.workspace),
     )
+    if x.state == "accepted" and "progress" in x.payload["fields"]:
+        from .progress import feedback
+
+        result["progress"] = feedback(req, x, out)
     if out:
         result.update(
             author=x.author.user.get_username(),
@@ -199,10 +207,16 @@ def publish(req, x, proof):
         raise Conflict("请由另一位主管核准尚未发布的交接。")
     if x.digest != req.data.get("digest"):
         raise Conflict("请逐项核对将要发布的交接内容。")
+    if x.basis.get("packs") and req.data.get("files_reviewed") is not True:
+        raise Conflict("请核对电子原件中的全部内容并确认对外提供范围。")
     verify(x)
     if x.previous_id:
         revise(x.previous, current=False)
     revise(x, current=True, state="sent", reviewer=req.member, released=timezone.now())
+    if x.basis.get("packs"):
+        from .files import deliver
+
+        deliver(req, x)
     record_event(req, x, "transfer_published", digest=x.digest, review=proof, revision=x.revision)
 
 

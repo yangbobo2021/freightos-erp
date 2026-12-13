@@ -23,6 +23,11 @@ class Draft(serializers.Serializer):
     fields = serializers.ListField(
         child=serializers.ChoiceField(choices=OPTIONS), max_length=len(OPTIONS), default=list
     )
+    packs = serializers.ListField(
+        child=serializers.IntegerField(min_value=1, max_value=2**63 - 1),
+        max_length=100,
+        default=list,
+    )
     previous = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
 
 
@@ -85,10 +90,10 @@ def load_source(w, kind, pk):
     return job, job.consol, [job]
 
 
-def build(w, link, kind, source, fields):
+def build(w, link, kind, source, fields, packs):
     record, consol, jobs = load_source(w, kind, source)
     require_active(link, record.mode, fields)
-    ensure("documents" not in fields, "请使用已审核的指定交接文件。")
+    ensure(("documents" in fields) == bool(packs), "请明确勾选文件授权和实际交付批次。")
     lane = {k: getattr(record, k) for k in LANE}
     ensure(
         all(all(getattr(j, k) == v for k, v in lane.items()) for j in jobs), "集运路线和单票不符。"
@@ -131,6 +136,10 @@ def build(w, link, kind, source, fields):
             for j in jobs
         ],
     }
+    if packs:
+        from .files import files
+
+        basis["packs"], payload["documents"] = files(link, jobs, packs)
     return record, jobs, payload, basis
 
 
@@ -179,7 +188,7 @@ def validated(request):
     w = request.workspace
     link = get_object_or_404(links(True), workspace=w, pk=d["link"])
     args = (w, link, d["kind"], d["source"])
-    record, jobs, payload, basis = build(*args, d["fields"])
+    record, jobs, payload, basis = build(*args, d["fields"], d["packs"])
     previous = predecessor(*args, d.get("previous"), jobs)
     basis["previous"] = previous.version if previous else None
     check_overlap(link, jobs, previous)
@@ -189,7 +198,9 @@ def validated(request):
 def verify(x):
     kind = x.payload["kind"]
     args = (x.workspace, x.link, kind, getattr(x, kind + "_id"))
-    record, jobs, payload, basis = build(*args, x.payload["fields"])
+    record, jobs, payload, basis = build(
+        *args, x.payload["fields"], [p["id"] for p in x.basis.get("packs", [])]
+    )
     previous = predecessor(*args, x.previous_id, jobs)
     basis["previous"] = previous.version if previous else None
     check_overlap(x.link, jobs, previous, ignore=x)

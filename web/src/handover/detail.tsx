@@ -8,6 +8,7 @@ import { Heading, Load, DetailList, Modal, Flag, Status, FormFooter, useSubmit }
 import { Card } from "../panels"
 import { names, Terms } from "./scope"
 import { statuses, reasons, type Packet, type Payload } from "./transfer"
+import { Receipts, Updates } from "./receipts"
 import { AirBatches, OceanUnits } from "./prealert"
 import { Receive, Result } from "./receive"
 import { Compose } from "./compose"
@@ -23,7 +24,11 @@ function Decide({ item: x, action, close }: { item: Packet; action: string; clos
   const { api, refresh, notice } = useApp()
   const publish = action === "publish"
   const submit = useSubmit(async (form, key) => {
-    const data = { ...Object.fromEntries(form), digest: x.digest }
+    const data = {
+      ...Object.fromEntries(form),
+      digest: x.digest,
+      files_reviewed: form.has("files_reviewed"),
+    }
     await api("transfers/" + x.id + "/" + action, { data, key, version: x.version })
     refresh()
     notice(t("交接已更新", "Transfer updated"))
@@ -50,6 +55,15 @@ function Decide({ item: x, action, close }: { item: Packet; action: string; clos
                 {t("我已逐项核对", "I verified the contents")} · {x.size}
                 {t(" 票", " jobs")}
               </label>
+              {x.data.documents?.length && (
+                <label className="xl-check">
+                  <input type="checkbox" name="files_reviewed" required />
+                  {t(
+                    "已检查原件全文，包括价格和联系方式，确认可向本代理提供",
+                    "I checked the originals including any prices and contact data and authorize this agent to receive them",
+                  )}
+                </label>
+              )}
             </>
           )}
           {action === "return" && (
@@ -238,6 +252,8 @@ export function ReadTransfer() {
           </Flag>
         )}
         <Contents data={x.data} local={x.local} />
+        {x.data.documents && <Receipts x={x} />}
+        {x.progress && <Updates x={x} progress={x.progress} />}
         {x.arrival && (
           <Card title={t("本地接收记录", "Local receipt")}>
             <Result plan={x.arrival} />

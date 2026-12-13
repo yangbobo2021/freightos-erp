@@ -5,6 +5,7 @@ import { useApp, useLang } from "../api"
 import { ShipmentField, ConsolField } from "../editor"
 import { Modal, Flag, FormFooter, useSubmit } from "../ui"
 import { names, summary, SelectScope, type Connection } from "./scope"
+import { PaperOptions } from "./receipts"
 import { toItem, type Packet } from "./transfer"
 
 export function Compose({
@@ -23,7 +24,10 @@ export function Compose({
   const [source, choose] = useState<number | null>(prior?.source || null)
   const submit = useSubmit(async (form, key) => {
     if (!source) throw new Error(t("请选择业务来源", "Select a source"))
-    const data = { link: link.id, kind, source, previous: prior?.id, fields: form.getAll("fields") }
+    const packs = form.getAll("packs")
+    const fields = form.getAll("fields")
+    if (packs.length) fields.push("documents")
+    const data = { link: link.id, kind, source, previous: prior?.id, fields, packs }
     const x = await api<Packet>("transfers", { data, key })
     close()
     refresh()
@@ -79,6 +83,9 @@ export function Compose({
             select={prior ? { modes: [], fields: prior.data.fields } : undefined}
             modesFixed
           />
+          {source && link.scope.fields.includes("documents") && (
+            <PaperOptions key={kind + source} link={link.id} source={source} kind={kind} />
+          )}
           <Flag>
             {t(
               "先保存内部草稿。另一位主管核对送达内容后才能发布。",

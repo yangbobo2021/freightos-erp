@@ -88,7 +88,33 @@ export type Master = {
   etd: string
   eta: string
 }
+export type Paper = {
+  slot: number
+  job: string
+  pack: string
+  revision: number
+  name: string
+  kind: string
+  size: number
+  mime: string
+  checksum: string
+}
+export type PaperReceipt = {
+  slot: number
+  receipt: string
+  result: string
+  decided: string | null
+  posted: string | null
+  document?: number
+  pack?: number
+}
+export type EventFact = { stage: string; source: string; day: string }
+export type Progress = {
+  options: (EventFact & { id: number; job: string })[]
+  events: (EventFact & { notice: string; zone: string; sent: string; checked: string | null })[]
+}
 export type Payload = {
+  documents?: Paper[]
   kind: "shipment" | "consol"
   reference: string
   lane: { mode: string; origin: string; destination: string; direction: string }
@@ -104,6 +130,8 @@ export type Packet = Summary & {
   previous: number | null
   next: number | null
   arrival?: Decision
+  files?: PaperReceipt[]
+  progress?: Progress
   connection: Connection
   author?: string
   reviewer?: string

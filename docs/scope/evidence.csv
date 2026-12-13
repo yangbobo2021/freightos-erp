@@ -953,12 +953,15 @@ K006,ops/tests/test_connections.py::LinkTests.test_expiry_revalidation_and_revoc
 K006,ops/tests/test_connections.py::LinkTests.test_only_issuer_can_approve_reduced_scope_without_local_metadata
 K006,ops/tests/test_oceantransfer.py::OceanTransferTests.test_fcl_across_two_containers_conserves_quantities_and_rolls_back
 K006,ops/tests/test_oceantransfer.py::OceanTransferTests.test_multi_house_lcl_units_require_full_scope_and_no_original_evidence
+K006,ops/tests/test_officefiles.py::DeliveryTests.test_destination_shares_recorded_event_only_sender_independently_checks
+K006,ops/tests/test_officefiles.py::DeliveryTests.test_select_only_reviewed_local_agent_files_then_reconcile_each_receipt
 K006,ops/tests/test_transfers.py::PacketTests.test_return_correction_supersession_recall_and_concurrent_review
 K006,ops/tests/test_transfers.py::PacketTests.test_whole_consol_exact_scope_independent_publication_and_privacy
 K006,web/tests/airtransfer.spec.ts::Partner air pre-alert binds the external AWB and two confirmed allocations to one local house
 K006,web/tests/arrivals.spec.ts::Receiver verifies matching local draft and creates the other job without revealing either
 K006,web/tests/connections.spec.ts::Two offices agree on a reduced scope before either can transfer freight
 K006,web/tests/oceantransfer.spec.ts::The destination reviews the FCL seal and local manifest without asserting origin events
+K006,"web/tests/officefiles.spec.ts::Review an electronic pack, file the original, post its receipt and relay actual local progress"
 K006,web/tests/transfers.spec.ts::Two-house packet stays private until review and retains the receiver's return
 K007,"web/tests/00-export.spec.ts::initialize once, inspect training routes, trace discrepancies and switch languages"
 L001,ops/tests/test_fleet.py::FleetTests.test_owned_and_contract_carriers_validate_distinct_resources

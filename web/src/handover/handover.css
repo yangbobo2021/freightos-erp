@@ -196,3 +196,27 @@
 .xl-map .form-grid > div {
   min-width: 0;
 }
+.xl-choice .xl-file-option {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.xl-file-option small {
+  display: block;
+  color: var(--muted);
+}
+.xl-house .actions {
+  justify-content: start;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-top: 9px;
+}
+.xl-publish {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.xl-publish select {
+  flex: 1 1 260px;
+  min-width: 0;
+}
