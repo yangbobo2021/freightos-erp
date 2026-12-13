@@ -1044,6 +1044,7 @@ G018,ops/tests/test_journal.py::CloseAssistance.test_pending_bill_has_direct_lin
 G018,ops/tests/test_payables.py::SupplierBills.test_missing_ambiguous_out_of_scope_and_learned_accounts
 G018,ops/tests/test_payables.py::SupplierBills.test_parse_match_cost_variance_and_record_after_independent_review
 G018,ops/tests/test_remitnotice.py::PaymentNotices.test_unverified_payer_advice_blocks_old_collection_and_does_not_replace_bank_proof
+G018,web/tests/billplans.spec.ts::An accountant can paste a supplier bill at workbench and review it without an accidental enquiry
 G018,"web/tests/billplans.spec.ts::Review a payable from the daily queue, request approval and revisit the booked payment"
 G018,"web/tests/billplans.spec.ts::Review the full AR account, record the actual promise, then track partial receipts from a phone"
 G018,"web/tests/cashflow.spec.ts::reconcile a daily cash bar with underlying invoices, overdue obligations and export"
@@ -1149,12 +1150,14 @@ L007,web/tests/riverloads.spec.ts::allocate a sealed import container and recove
 L007,web/tests/rivermoves.spec.ts::load and discharge a barge with terminal receipts and sign off an import
 L008,"web/tests/field.spec.ts::share a scoped position, stop tracking, and exchange priority dispatch receipts"
 N001,ops/tests/test_correspondence.py::Correspondence.test_packet_integrity_atomicity_dedup_and_standalone
+N001,ops/tests/test_decisions.py::DecisionsTests.test_workbench_scopes_references_and_preserves_multiline_pasted_mail
 N001,ops/tests/test_documents.py::DocumentTests.test_email_to_quote_to_job
 N001,ops/tests/test_inquiries.py::PortalInquiry.test_client_packing_totals_before_submission_and_desk_review
 N001,ops/tests/test_loadsheet.py::Sheets.test_air_intake_requires_checked_sheet_for_ai_pricing_and_document
 N001,ops/tests/test_loadsheet.py::Sheets.test_imperial_excel_and_physical_line_numbers
 N001,ops/tests/test_road_intake.py::IntakeTests.test_email_workbook_disagreement_and_stale_preview_block_posting
 N001,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
+N001,web/tests/goal.spec.ts::Keep the pasted enquiry intact from the dashboard to the plan and explain any reference override
 N001,web/tests/loadsheet.spec.ts::review row totals through air pricing and import only the checked cargo
 N002,ops/tests/test_correspondence.py::Correspondence.test_packet_integrity_atomicity_dedup_and_standalone
 N002,ops/tests/test_documents.py::DocumentTests.test_source_conflict_and_review_snapshot_survive_inbox_edits
@@ -1168,6 +1171,7 @@ N004,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_iso
 N004,ops/tests/test_decisions.py::DecisionsTests.test_missing_data_and_conflicts
 N004,ops/tests/test_learning.py::CustomerLearning.test_ambiguous_price_needs_verified_reason_and_latest_reply_outranks_the_first_request
 N004,"web/tests/00-export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
+N004,web/tests/goal.spec.ts::Keep the pasted enquiry intact from the dashboard to the plan and explain any reference override
 N004,"web/tests/learning.spec.ts::Use customer evidence, opt out on revision and remove an exceptional case from subsequent ranking"
 N005,ops/tests/test_correspondence.py::Correspondence.test_missing_volume_customer_question_reply_and_deadline_rerank
 N005,ops/tests/test_decisions.py::DecisionsTests.test_compare_weight_breaks_persist_chosen_and_hold_billing_basis
@@ -1266,7 +1270,9 @@ N012,ops/tests/test_variance.py::QuestionScope.test_headline_text_filter_grain_a
 N012,ops/tests/test_variance.py::QuestionScope.test_previous_only_group_outranks_current_first_page_with_both_record_links
 N012,ops/tests/test_variance.py::QuestionScope.test_rate_changes_preserve_percentage_points_and_undetermined_samples
 N012,web/tests/00-export.spec.ts::turn a plain language request into an accountable follow-up and preserve feedback
+N012,web/tests/billplans.spec.ts::An accountant can paste a supplier bill at workbench and review it without an accidental enquiry
 N012,web/tests/closeout.spec.ts::Recheck a delivered shipment after a finance colleague posts a last charge
+N012,"web/tests/goal.spec.ts::Read a house, ask for a report and handle long input without creating a plan"
 N012,"web/tests/questions.spec.ts::Ask for a job share, read the full bill and start a separate plan on a phone"
 N012,web/tests/questions.spec.ts::Ask from a filtered report and detect a posting made after the chart was opened
 N012,web/tests/questions.spec.ts::English reader can inspect a scoped result and clear it for the next question
@@ -1304,9 +1310,11 @@ N017,web/tests/00-export.spec.ts::turn a plain language request into an accounta
 N017,"web/tests/results.spec.ts::Compare the accepted air plan against live payments, then revisit the original assessment after a reversal"
 N018,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N018,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
+N018,ops/tests/test_decisions.py::DecisionsTests.test_workbench_scopes_references_and_preserves_multiline_pasted_mail
 N018,ops/tests/test_loadsheet.py::Sheets.test_excel_formula_hidden_multiple_sheets_and_duplicate_headers
 N018,ops/tests/test_loadsheet.py::Transfer.test_roles_rollback_and_mismatched_goods
 N018,ops/tests/test_questions.py::AccountQuestions.test_duplicate_invoice_reference_asks_for_disambiguation_without_issuing_orders
+N018,web/tests/goal.spec.ts::Keep the pasted enquiry intact from the dashboard to the plan and explain any reference override
 R001,ops/tests/test_railcards.py::RailCardsTests.test_gauge_and_rights_must_match_actual_custody_date
 R001,ops/tests/test_railcards.py::RailCardsTests.test_stations_cover_network_scope_rail_services_and_independent_approval
 R002,ops/tests/test_railcards.py::RailCardsTests.test_vehicle_identity_check_digit_registry_and_layouts

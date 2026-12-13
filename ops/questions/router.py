@@ -38,8 +38,8 @@ def locate(req):
 def resolve(q, codes):
     req = q.req
     ref, text = split(q)
+    q.text = text
     if ref:
-        q.text = text
         codes = set(re.findall(r"(?<![A-Z0-9])S\d{7,20}(?![A-Z0-9])", text.upper()))
     refs = set(accounts.BILL.findall(text.upper()))
     external = accounts.EXTERNAL.findall(text)

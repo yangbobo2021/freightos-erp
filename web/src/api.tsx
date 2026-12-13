@@ -114,6 +114,7 @@ export interface FormRequest {
   onSave?: (row: AnyRow) => void
 }
 export type MenuRequest = {
+  runLocally?: boolean
   question?: string
   shipment?: number
   number?: string

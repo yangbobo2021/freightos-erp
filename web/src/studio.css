@@ -59,20 +59,44 @@
   color: #038577;
 }
 .plan-box textarea,
-.plan-mini input:not([type="checkbox"]),
+.plan-mini textarea,
 .plan-search input:not([type="checkbox"]) {
   border: none;
   background: transparent;
   box-shadow: none !important;
   border-radius: 0;
 }
-.plan-mini input:not([type="checkbox"]) {
+.plan-box .plan-mini textarea {
+  min-width: 0;
+  min-height: 24px;
+  line-height: 24px;
+  resize: none;
   font-size: 14px;
   flex: 1;
   padding: 0 14px;
   border-left: 1px solid #cddfdf;
   height: 24px;
   margin: 0 5px;
+}
+.plan-mini .btn {
+  flex-shrink: 0;
+}
+.plan-box select.goal-kind {
+  color: var(--teal);
+  font-size: 12px;
+  max-width: min(230px, 100%);
+  width: auto;
+  min-height: 34px;
+  border-color: #cbe3df;
+  background-color: #f6fbfa;
+}
+.goal-hint {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  margin-top: 10px;
+  line-height: 1.6;
+  font-size: 12px;
+  color: var(--muted);
 }
 .plan-box textarea {
   padding: 18px 0;
@@ -529,13 +553,18 @@
     display: grid;
     grid-template-columns: 1fr auto;
   }
-  .plan-mini input:not([type="checkbox"]) {
+  .plan-box .plan-mini textarea {
     grid-row: 2;
     grid-column: 1/-1;
     margin: 0;
     border: none;
     padding: 0;
     width: 100%;
+  }
+  .plan-mini .goal-kind {
+    grid-row: 3;
+    grid-column: 1/-1;
+    max-width: 100%;
   }
   .plan-mini .btn {
     grid-row: 1;

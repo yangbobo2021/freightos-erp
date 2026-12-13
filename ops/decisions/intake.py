@@ -4,6 +4,7 @@
 import hashlib
 import re
 from datetime import date
+from unicodedata import normalize as normalized_text
 
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
@@ -15,6 +16,7 @@ from ..directory.match import identify as identify_customer
 from ..documents import conflicts
 from ..extraction import DUE, MAIL_KEYS, extract, normalize_fields
 from ..models import Audit, Customer, Enquiry, Shipment
+from ..questions.accounts import BILL, EXTERNAL
 from ..recall import recommend
 from .scoring import POLICIES, identify
 
@@ -35,6 +37,7 @@ REQUIRED = (
 def validate_payload(payload):
     class Prompt(serializers.Serializer):
         text = serializers.CharField(max_length=12000, allow_blank=True, default="")
+        as_enquiry = serializers.BooleanField(required=False)
         bill = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
         source = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
         shipment = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
@@ -57,6 +60,10 @@ def validate_payload(payload):
     for key in ("source", "shipment", "deadline", "reading", "customer"):
         if key not in payload:
             values.pop(key, None)
+    if values.get("as_enquiry") and (
+        not values["text"] or any(values.get(k) for k in ("bill", "shipment", "source"))
+    ):
+        raise ValidationError("按委托原文处理时请只提供本次委托，不要同时指定原业务。")
     if values.get("bill"):
         if any(
             values.get(k)
@@ -91,7 +98,12 @@ def resolve_subject(request, inputs):
         return scoped(request, Enquiry, inputs["source"])
     if inputs.get("shipment"):
         return scoped(request, Shipment, inputs["shipment"])
-    codes = set(NUMBER.findall(inputs["text"].upper()))
+    # Subject detection never turns an invoice request into an enquiry. An explicit
+    # instruction to review pasted mail treats all references in that body as data.
+    text = normalized_text("NFKC", inputs["text"])
+    if not inputs.get("as_enquiry") and (BILL.search(text) or EXTERNAL.search(text)):
+        raise ValidationError("请用业务查询核对账单，或明确选择按委托原文处理。")
+    codes = set() if inputs.get("as_enquiry") else set(NUMBER.findall(text.upper()))
     if len(codes) > 1:
         raise ValidationError("请一次核实一个业务编号。")
     if codes:

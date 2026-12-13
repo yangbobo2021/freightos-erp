@@ -1786,5 +1786,7 @@
   "只能补录原件缺少的品名、原产地、包装类型或单元序号。": "Only missing descriptions, origins, package types and unit numbers may be filled in.",
   "请核实装箱原件行号。": "Check the packing sheet row numbers.",
   "请核实单证、件重尺和已有装载资料，当前不能转入。": "Check document status, shipment totals and existing packing records before importing.",
-  "请先预览本次转入的明细，确认后再提交。": "Preview the current cargo lines and confirm before submitting."
+  "请先预览本次转入的明细，确认后再提交。": "Preview the current cargo lines and confirm before submitting.",
+  "按委托原文处理时请只提供本次委托，不要同时指定原业务。": "To review pasted instructions, provide their text without linking an existing record.",
+  "请用业务查询核对账单，或明确选择按委托原文处理。": "Use business queries to check a bill, or explicitly treat the input as enquiry text."
 }

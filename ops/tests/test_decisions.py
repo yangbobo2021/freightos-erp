@@ -61,6 +61,44 @@ class DecisionsTests(BusinessCase):
     def revise(self, plan, op, data, status=200):
         return self.call("post", f"briefs/{plan['id']}/{op}", data, status, plan["version"])
 
+    @override_settings(OPENAI_API_KEY="contract-test-only")
+    @patch("ops.assistant.model_response", side_effect=AssertionError)
+    def test_workbench_scopes_references_and_preserves_multiline_pasted_mail(self, external):
+        self.call("post", "team", {"action": "ai", "active": True})
+        for text in (
+            '发票 "COPY-13"',
+            "BI12345678 的收款",
+            "What do we owe on VB12345678?",
+            "ＢＩ１２３４５６７８",
+        ):
+            self.call("post", "briefs", dict(text=text), 400)
+            self.call("post", "studio/read", dict(text=text, use_model=True), 400)
+        self.assertFalse(Brief.objects.exists())
+        external.assert_not_called()
+        item = self.create(
+            "shipments",
+            dict(self.lane, customer=self.client_org["id"], equipment="LOOSE", quantity=1),
+        )
+        number = item["number"]
+        self.assertEqual(self.plan(text=number + " 跟进")["kind"], "job")
+        self.call("post", "briefs", dict(text=number + " S99999999"), 400)
+        self.call("post", "briefs", dict(text=self.make, shipment=item["id"], as_enquiry=True), 400)
+        self.call("post", "briefs", dict(text="X" * 12001), 400)
+        raw = self.make + "\n参考旧票 " + number + "，本次仍按客户委托办理"
+        plan = self.plan(text=raw, as_enquiry=True)
+        self.assertEqual(plan["kind"], "quote")
+        self.assertEqual(plan["instruction"], raw)
+        self.assertEqual(plan["brief"]["facts"]["goods"], "样品")
+        self.assertEqual(plan["brief"]["facts"]["weight"], "180")
+        self.assertIsNone(plan["shipment"])
+        self.assertEqual(Shipment.objects.count(), 1)
+        self.assertFalse(Enquiry.objects.exists())
+        self.assertFalse(Quote.objects.exists())
+        self.use(self.owner, self.remote)
+        self.call("post", "briefs", dict(text=number), 400)
+        self.use(self.member("finance"), self.workspace)
+        self.call("post", "briefs", dict(text=raw, as_enquiry=True), 403)
+
     def test_cost_time_and_currency_isolation(self):
         self.create(
             "rates",

@@ -149,3 +149,30 @@ test("Review the full AR account, record the actual promise, then track partial 
     await peer.close()
   }
 })
+
+test("An accountant can paste a supplier bill at workbench and review it without an accidental enquiry", async ({
+  page: p,
+  browser,
+  add,
+}) => {
+  const peer = await colleague(browser, add, "accountant")
+  try {
+    const { bill } = await setup(add, await peerAccess(peer), "AP")
+    const count = (await currentRecord(p, "/briefs")).count
+    await peer.goto("/studio")
+    await field(peer, "instruction").fill(bill.number)
+    await expect(peer.locator(".goal-kind option:checked")).toContainText("核对账单")
+    await expect(peer.locator(".goal-kind option[value='mail']")).toHaveCount(0)
+    await button(peer.locator(".plan-box"), "查询").click()
+    const assistant = dialog(peer)
+    await expect(assistant.locator(".answer")).toContainText("127.50")
+    expect((await currentRecord(p, "/briefs")).count).toBe(count)
+    await button(assistant, "研判账单").click()
+    await expect(peer).toHaveURL(/studio\/\d+$/)
+    await expect(peer.locator(".ledger-sums")).toContainText("7.00")
+    expect((await currentRecord(p, "/bills/" + bill.id)).state).toBe("issued")
+    await fit(peer)
+  } finally {
+    await peer.close()
+  }
+})

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { useState, useRef, type FormEvent } from "react"
+import { useState, useRef, useLayoutEffect, type FormEvent } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import {
   ArrowRight,
@@ -31,6 +31,7 @@ import {
   type Strategy,
 } from "./decisions"
 import { nameOf } from "./movement"
+import { suggest, type GoalMode } from "./questions/goal"
 import "./studio.css"
 
 function usePropose() {
@@ -100,30 +101,156 @@ export function Prepare({
 }
 
 export function PlanningBox({ compact = false }: { compact?: boolean }) {
-  const { workspace, open } = useApp(),
+  const { workspace, open, ask } = useApp(),
     { t } = useLang()
   const [text, setText] = useState(""),
     [strategy, setStrategy] = useState<Strategy | "">(""),
     [history, setHistory] = useState(true),
-    [remote, setRemote] = useState(false)
+    [remote, setRemote] = useState(false),
+    [action, setAction] = useState<GoalMode>("auto")
+  const input = useRef<HTMLTextAreaElement>(null)
   const { propose, busy, error } = usePropose()
   const navigate = useNavigate()
+  useLayoutEffect(() => {
+    if (compact && input.current) {
+      input.current.style.height = "0px"
+      input.current.style.height = Math.min(160, input.current.scrollHeight) + "px"
+    }
+  }, [text, compact, action])
   if (!staff.includes(workspace.role)) return null
-  const canQuote = desk.includes(workspace.role)
-  const placeholder = canQuote
+  const deskWork = desk.includes(workspace.role)
+  const placeholder = deskWork
     ? t(
-        "粘贴客户委托，或输入单票编号和本次要解决的问题…",
-        "Paste shipment instructions or enter a job number and your goal…",
+        "粘贴多行委托、查件，或询问账单和经营指标…",
+        "Paste an enquiry, track freight, check a bill or ask about performance…",
       )
-    : t("输入单票编号和需要跟进的问题…", "Enter a shipment number and an issue…")
+    : finance.includes(workspace.role)
+      ? t(
+          "输入账单号、单票号，或询问经营指标…",
+          "Enter a bill or shipment number or ask about performance…",
+        )
+      : t("输入单票编号跟进，或查询运输进度…", "Enter a shipment number to follow up or track freight…")
+  const value = text.trim()
+  const automatic = suggest(value, "auto", deskWork)
+  const route = action === "auto" ? automatic : suggest(value, action, deskWork)
+  const question = route === "answer" || route === "finance" || route === "freight"
+  const quote = route === "quote" || route === "inbox"
+  const provider = !!value && !compact && quote && remote
+  const size = Array.from(value).length
+  const limit = question ? 1500 : 12000
+  const exceeds = size > limit
+  const label = {
+    answer: t("查询业务", "Business query"),
+    freight: t("查询运输", "Freight query"),
+    finance: t("核对账单", "Check bill"),
+    quote: t("委托方案", "Enquiry plan"),
+    job: t("单票跟进", "Job follow-up"),
+    inbox: t("来件方案", "Inbox plan"),
+  }[automatic]
+  const send = question
+    ? t("查询", "Ask")
+    : compact
+      ? t("生成方案", "Plan")
+      : t("生成方案", "Prepare plan")
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (!text.trim()) {
-      navigate("/studio")
+    if (busy || exceeds) return
+    if (!value) {
+      if (compact) navigate("/studio")
       return
     }
-    propose({ text, strategy, use_history: history }, remote)
+    if (question) {
+      ask({ question: value, runLocally: true })
+      return
+    }
+    void propose(
+      {
+        text,
+        ...(quote ? { strategy, use_history: history } : {}),
+        ...(action === "mail" ? { as_enquiry: true } : {}),
+      },
+      provider,
+    )
+    setRemote(false)
   }
+  const field = (
+    <textarea
+      name="instruction"
+      ref={input}
+      rows={compact ? 1 : 4}
+      placeholder={placeholder}
+      aria-label={t("业务目标", "Goal")}
+      required={!compact}
+      disabled={busy}
+      autoComplete="off"
+      value={text}
+      aria-invalid={exceeds}
+      onChange={(e) => {
+        setText(e.target.value)
+        setRemote(false)
+        if (
+          !e.target.value ||
+          (action === "work" && suggest(e.target.value, "auto", deskWork) === "finance")
+        )
+          setAction("auto")
+      }}
+      onKeyDown={(e) => {
+        if (
+          e.key === "Enter" &&
+          !e.nativeEvent.isComposing &&
+          (e.metaKey || e.ctrlKey || (compact && !e.shiftKey && !text.includes("\n")))
+        ) {
+          e.preventDefault()
+          e.currentTarget.form?.requestSubmit()
+        }
+      }}
+    />
+  )
+  const picker = !!value && (
+    <select
+      className="goal-kind"
+      aria-label={t("处理方式", "How to handle")}
+      value={action}
+      disabled={busy}
+      onChange={(e) => {
+        setRemote(false)
+        setAction(e.target.value as GoalMode)
+      }}
+    >
+      <option value="auto">
+        {t("自动", "Auto")} · {label}
+      </option>
+      <option value="query">{t("仅查询业务", "Query only")}</option>
+      {automatic !== "finance" && (
+        <option value="work">
+          {deskWork
+            ? t("按业务编号或委托规划", "Plan from a reference or enquiry")
+            : t("规划单票跟进", "Plan job follow-up")}
+        </option>
+      )}
+      {deskWork && <option value="mail">{t("按委托原文处理", "Treat as enquiry text")}</option>}
+    </select>
+  )
+  const submitButton = (
+    <button
+      className={"btn " + (compact ? "ai" : "primary")}
+      disabled={busy || exceeds || (!compact && !value)}
+    >
+      {busy ? (
+        <Spinner />
+      ) : compact ? (
+        <>
+          {value ? send : t("进入作业台", "Workbench")}
+          <ArrowRight size={16} />
+        </>
+      ) : (
+        <>
+          <ArrowUp size={16} />
+          {send}
+        </>
+      )}
+    </button>
+  )
   return (
     <form className={"plan-box" + (compact ? " compact" : "")} onSubmit={submit}>
       {compact ? (
@@ -131,19 +258,9 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
           <button type="button" className="plan-mark" onClick={() => navigate("/studio")}>
             <Sparkles size={17} /> {t("智能作业", "Plan work")}
           </button>
-          <input
-            name="instruction"
-            autoComplete="off"
-            maxLength={12000}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder={placeholder}
-            aria-label={t("业务目标", "Goal")}
-          />
-          <button className="btn ai" disabled={busy}>
-            {busy ? <Spinner /> : text.trim() ? t("生成方案", "Plan") : t("进入作业台", "Workbench")}
-            <ArrowRight size={16} />
-          </button>
+          {field}
+          {picker}
+          {submitButton}
         </div>
       ) : (
         <>
@@ -152,74 +269,94 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
               <Sparkles size={19} />
               {t("需要处理什么？", "What needs attention?")}
             </div>
-            <span>{remote ? workspace.model : t("本地处理", "Local processing")}</span>
+            <span>{provider ? workspace.model : t("本地处理", "Local processing")}</span>
           </div>
-          <textarea
-            name="instruction"
-            required
-            autoFocus={false}
-            rows={4}
-            aria-label={t("业务目标", "Goal")}
-            value={text}
-            maxLength={12000}
-            onChange={(e) => setText(e.target.value)}
-            placeholder={placeholder}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit()
-            }}
-          />
+          {field}
           <div className="plan-controls">
-            {canQuote && (
+            {picker}
+            {deskWork && (
               <>
                 <button type="button" className="plain link" onClick={() => open({ kind: "inbox" })}>
                   <Inbox size={15} />
                   {t("导入来件", "Import email")}
                 </button>
-                <select
-                  title={t("方案偏好", "Preference")}
-                  value={strategy}
-                  onChange={(e) => setStrategy(e.target.value as Strategy | "")}
-                >
-                  <option value="">{t("识别业务目标", "Infer objective")}</option>
-                  {Object.keys(strategies).map((s) => (
-                    <option key={s} value={s}>
-                      {nameOf(t, strategies, s)}
-                    </option>
-                  ))}
-                </select>
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={history}
-                    onChange={(e) => setHistory(e.target.checked)}
-                  />
-                  {t("参考客户历史", "Use customer history")}
-                </label>
-                {workspace.ai && workspace.provider && (
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={remote}
-                      onChange={(e) => setRemote(e.target.checked)}
-                    />
-                    {t("允许本次模型解析", "Use AI provider once")}
-                  </label>
+                {quote && (
+                  <>
+                    <select
+                      title={t("方案偏好", "Preference")}
+                      value={strategy}
+                      onChange={(e) => setStrategy(e.target.value as Strategy | "")}
+                    >
+                      <option value="">{t("识别业务目标", "Infer objective")}</option>
+                      {Object.keys(strategies).map((s) => (
+                        <option key={s} value={s}>
+                          {nameOf(t, strategies, s)}
+                        </option>
+                      ))}
+                    </select>
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        checked={history}
+                        onChange={(e) => setHistory(e.target.checked)}
+                      />
+                      {t("参考客户历史", "Use customer history")}
+                    </label>
+                    {workspace.ai && workspace.provider && (
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={remote}
+                          disabled={!value}
+                          onChange={(e) => setRemote(e.target.checked)}
+                        />
+                        {t("允许本次模型解析", "Use AI provider once")}
+                      </label>
+                    )}
+                  </>
                 )}
               </>
             )}
-            <button className="btn primary" disabled={busy || !text.trim()}>
-              {busy ? <Spinner /> : <ArrowUp size={16} />} {t("生成方案", "Prepare plan")}
-            </button>
+            {submitButton}
           </div>
-          {remote && (
-            <Flag>
-              {t(
-                "仅发送本次输入或指定来件的主题和正文至已配置的模型服务。请先确认可共享这些资料。",
-                "Only this text or the selected mail subject and body goes to the configured provider. Check permission before proceeding.",
-              )}
-            </Flag>
-          )}
         </>
+      )}
+      {exceeds ? (
+        <Flag danger>
+          {t(
+            `已输入 ${size} 字。本次最多 ${limit} 字，未截断或提交。`,
+            `${size} characters entered. Maximum ${limit}. Nothing was truncated or submitted.`,
+          )}
+        </Flag>
+      ) : (
+        !!value && (
+          <div className="goal-hint" role="status">
+            {question
+              ? t(
+                  "仅查询当前机构记录，不建立方案。",
+                  "Read-only check in this office. No plan will be created.",
+                )
+              : action === "mail"
+                ? t(
+                    "原文中的编号仅作为委托内容。先核对方案，再确认行动。",
+                    "Reference numbers stay in the pasted enquiry. Review the plan before confirming any action.",
+                  )
+                : route === "inbox"
+                  ? t("按来件编号读取收件箱中的原始内容。", "Uses the original message in your inbox.")
+                  : t(
+                      "先生成待核对方案，确认行动后才写入业务。",
+                      "Prepare a plan for review. No action until you confirm.",
+                    )}
+          </div>
+        )
+      )}
+      {provider && (
+        <Flag>
+          {t(
+            "仅发送本次输入或指定来件的主题和正文至已配置的模型服务。请先确认可共享这些资料。",
+            "Only this text or the selected mail subject and body goes to the configured provider. Check permission before proceeding.",
+          )}
+        </Flag>
       )}
       {!!error && <Flag danger>{error}</Flag>}
     </form>

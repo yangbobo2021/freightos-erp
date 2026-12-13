@@ -54,6 +54,7 @@ export type Choice = {
   task?: number
 }
 export type Prompt = {
+  as_enquiry?: boolean
   bill?: number
   text?: string
   customer?: number | null

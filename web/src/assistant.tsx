@@ -163,7 +163,10 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
     if (!busy && latest.current) latest.current.scrollIntoView({ block: "start" })
     else bottom.current?.scrollIntoView({ block: "end" })
   }, [results, busy])
-  useEffect(() => () => controller.current?.abort(), [])
+  useEffect(() => {
+    if (context.runLocally && context.question) void request(context.question)
+    return () => controller.current?.abort()
+  }, [])
   async function request(text: string, key?: TrackingKey) {
     const question = text.trim()
     if (busy || !question) return
