@@ -105,6 +105,8 @@ export type PaperReceipt = {
   result: string
   decided: string | null
   posted: string | null
+  pending: boolean
+  available: boolean
   document?: number
   pack?: number
 }

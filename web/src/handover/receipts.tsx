@@ -166,11 +166,19 @@ export function Receipts({ x }: { x: Packet }) {
                     {reply.receipt} ·{" "}
                     {reply.posted
                       ? t("回执已登记", "Receipt posted")
-                      : t("待发方核对", "Awaiting sender")}
+                      : reply.pending || !out
+                        ? t("待发方核对", "Awaiting sender")
+                        : t("原批次已处理或变更", "Original delivery resolved or revised")}
                   </p>
                 )}
                 <div className="actions">
+                  {reply && !reply.available && !reply.receipt && (
+                    <small>
+                      {t("原交单已变更，请联系发件方", "Original delivery revised. Contact the sender.")}
+                    </small>
+                  )}
                   {authorized &&
+                    reply?.available !== false &&
                     (active || (out && x.state === "draft" && x.active)) &&
                     reply?.result !== "returned" && (
                       <button className="btn" disabled={busy} onClick={() => download(f)}>
@@ -183,15 +191,21 @@ export function Receipts({ x }: { x: Packet }) {
                       {t("本地文件", "Filed copy")}
                     </Link>
                   )}
-                  {authorized && !out && active && x.state === "accepted" && !reply?.result && (
-                    <>
-                      {act(t("接收入档", "File locally"), "accepted")}
-                      {act(t("退补", "Return"), "returned")}
-                    </>
-                  )}
+                  {authorized &&
+                    !out &&
+                    active &&
+                    x.state === "accepted" &&
+                    reply?.pending &&
+                    !reply.result && (
+                      <>
+                        {act(t("接收入档", "File locally"), "accepted")}
+                        {act(t("退补", "Return"), "returned")}
+                      </>
+                    )}
                   {authorized &&
                     out &&
                     reply?.receipt &&
+                    reply.pending &&
                     !reply.posted &&
                     act(t("登记逐件回执", "Post receipt"))}
                 </div>

@@ -3,6 +3,7 @@
 
 from django.utils import timezone
 
+from ..handover.desk import matters as exchanges
 from ..sales.offers import followups
 from ..sales.service import opportunities
 from .operations import air, desk, documents_and_dates, open_tasks, plans
@@ -70,6 +71,7 @@ def entries(ctx):
     yield from air(ctx)
     yield from sea_orders(ctx)
     yield from finance(ctx)
+    yield from exchanges(ctx)
 
 
 def worklist(req, params, size=30):

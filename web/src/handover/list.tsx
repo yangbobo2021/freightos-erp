@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { useState } from "react"
-import { Link } from "react-router-dom"
+import { Link, useSearchParams } from "react-router-dom"
 import { RefreshCw } from "lucide-react"
 import { useApp, useLang, useDebounced, useQuery, queryString } from "../api"
 import { modes } from "../movement"
@@ -13,6 +13,8 @@ import { Sections } from "./sections"
 
 export function Mailbox({ out }: { out: boolean }) {
   const { workspace } = useApp()
+  const [params, setParams] = useSearchParams()
+  const shipment = params.get("shipment") || ""
   const { t } = useLang()
   const [query, set] = useState(""),
     [page, go] = useState(1),
@@ -23,6 +25,7 @@ export function Mailbox({ out }: { out: boolean }) {
       queryString({
         q,
         page,
+        shipment,
         direction: out ? "out" : "in",
         state: state === "pending" ? "" : state,
         pending: state === "pending" ? 1 : undefined,
@@ -47,6 +50,17 @@ export function Mailbox({ out }: { out: boolean }) {
         <section className="card">
           <div className="xl-tools">
             <h2>{out ? t("发件箱", "Outbox") : t("收件箱", "Inbox")}</h2>
+            {shipment && (
+              <button
+                className="btn tiny"
+                onClick={() => {
+                  setParams({})
+                  go(1)
+                }}
+              >
+                {t("仅看关联单票 · 清除", "Linked job only · Clear")}
+              </button>
+            )}
             <input
               type="search"
               placeholder={t("交接号、业务号、机构或回执", "Transfer, job, office or receipt")}

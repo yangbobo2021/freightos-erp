@@ -183,3 +183,4 @@ meta.md       规约的规约
 | [airtransfer.md](packages/airtransfer.md) | 跨机构空运预报 |
 | [oceantransfer.md](packages/oceantransfer.md) | 跨机构海运预报 |
 | [officefiles.md](packages/officefiles.md) | 跨机构文件与节点回执 |
+| [officequeue.md](packages/officequeue.md) | 交接待办与关联查询 |

@@ -129,6 +129,8 @@ class Mailbox(Scoped, APIView):
                 if outgoing
                 else Q(payload__from__name__icontains=q)
             )
+            if not outgoing:
+                peer |= Q(houses__arrival__number__icontains=q, houses__arrival__workspace=w)
             qs = qs.filter(
                 Q(reference__icontains=q)
                 | Q(number__icontains=q)

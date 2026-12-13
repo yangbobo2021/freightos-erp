@@ -91,7 +91,12 @@ class Related(Scoped, APIView):
             raise Http404
         model, key = SCOPES[scope]
         scoped(request, model, pk)
-        return Response(list(sets_for(request, key, pk)))
+        rows = list(sets_for(request, key, pk))
+        if key == "shipment":
+            from ..handover.desk import adjacent
+
+            rows.extend(adjacent(request, pk))
+        return Response(rows)
 
 
 def permitted_batch(request, tasks):

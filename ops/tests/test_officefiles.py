@@ -9,6 +9,28 @@ from .trade import TradeCase
 
 
 class DeliveryTests(ArrivalCase, TradeCase):
+    def pending(self):
+        rows = self.call("get", "decisions", {"group": "docs"})["results"]
+        return {v["kind"] for v in rows if v["kind"].startswith("transfer-")}
+
+    def test_recalling_a_batch_clears_pending_actions_without_erasing_decisions(self):
+        p, _ = self.packet_for(self.job)
+        x = self.release(self.write(p))
+        y = self.receive(x, self.read(x))
+        self.assertEqual(self.pending(), {"transfer-file"})
+        y = self.act_on(y, "files/1/take", result="accepted")
+        self.assertEqual(self.pending(), {"transfer-file"})
+        self.login()
+        self.assertEqual(self.pending(), {"transfer-receipt"})
+        self.act(p, "reopen", dict(evidence="Replaced before posting"))
+        self.assertEqual(self.pending(), set())
+        self.use(self.owner, self.remote)
+        self.assertEqual(self.pending(), set())
+        files = self.call("get", f"transfers/{x['id']}")["files"]
+        self.assertFalse(any(v["pending"] or v["available"] for v in files))
+        self.assertTrue(files[0]["document"])
+        self.act_on(y, "files/2/take", 409, result="returned")
+
     def packet_for(self, j, recipient=None):
         p = self.packet(
             j, recipient=recipient or self.recipient.name, medium="electronic", purpose="trade"
@@ -145,6 +167,7 @@ class DeliveryTests(ArrivalCase, TradeCase):
         self.assertEqual(sent["progress"]["options"], [])
         self.act_on(sent, "progress/send", 409, milestone=m.pk)
         self.login()
+        self.assertEqual(self.pending(), {"transfer-progress"})
         source = self.call("get", f"transfers/{x['id']}")
         self.assertNotIn("Private disclosure", str(source))
         self.assertNotIn("Internal warehouse", str(source))
@@ -153,6 +176,7 @@ class DeliveryTests(ArrivalCase, TradeCase):
         self.assertEqual(event["zone"], "America/Los_Angeles")
         self.assertEqual(event["stage"], "arrived")
         result = self.act_on(source, "progress/check", notice=event["notice"])
+        self.assertEqual(self.pending(), set())
         self.act_on(result, "progress/check", 409, notice=event["notice"])
         self.assertEqual(Shipment.objects.get(pk=self.job["id"]).stage, "draft")
 

@@ -237,6 +237,7 @@ def take(req, x, f, proof):
     if (
         x.state != "accepted"
         or f.decided
+        or not pending_file(x, f)
         or not f.house.arrival_id
         or f.house.arrival.workspace_id != req.workspace.pk
     ):
@@ -291,16 +292,25 @@ def take(req, x, f, proof):
     )
 
 
+def pending_file(x, f):
+    p = f.issue.dossier
+    return (
+        p.workspace_id == x.workspace_id
+        and f.issue.tracking == x.number
+        and f.item.dossier_id == p.pk
+        and p.revision == f.issue.revision
+        and p.state == f.issue.state == f.item.state == "sent"
+    )
+
+
 def post(req, x, f, proof):
     p = f.issue.dossier
     if not (
         f.decided
         and not f.posted
         and p.workspace_id == req.workspace.pk
-        and f.issue.tracking == x.number
-        and p.state == "sent"
+        and pending_file(x, f)
         and p.history.first().pk == f.issue_id
-        and f.item.state == "sent"
     ):
         raise Conflict("请核对原交单版本和未登记的逐件回执。")
     Packets(req).receive(
@@ -350,7 +360,19 @@ def replies(x, out):
             "decided": f.decided,
             "receipt": f.receipt,
             "posted": f.posted,
+            "pending": pending_file(x, f)
+            and (
+                out
+                or f.house.arrival_id is not None
+                and f.house.arrival.stage not in ("cancelled", "closed")
+            ),
+            "available": (
+                f.item.state in ("accepted", "sent")
+                and f.issue.state in ("sent", "complete")
+                and f.issue.dossier.state in ("sent", "complete")
+                and f.issue.dossier.revision == f.issue.revision
+            ),
             **({"pack": f.issue.dossier_id} if out else {"document": f.document_id}),
         }
-        for f in x.files.select_related("issue").order_by("slot")
+        for f in x.files.select_related("issue__dossier", "item", "house__arrival").order_by("slot")
     ]
