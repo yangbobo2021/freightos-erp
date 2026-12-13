@@ -141,3 +141,4 @@ meta.md       规约的规约
 | [finder.md](packages/finder.md) | 货代全局查找 |
 | [agenda.md](packages/agenda.md) | 按岗位处理业务 |
 | [routingdesk.md](packages/routingdesk.md) | 业务团队与任务分派 |
+| [directory.md](packages/directory.md) | 往来单位、网点与常用货品 |

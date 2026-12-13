@@ -15,6 +15,7 @@ from . import operator_hooks as optional
 from . import product
 from .access import DESK, next_number, record_event, revise, scoped
 from .checks import FIELDS, normalize
+from .directory.match import by_mail
 from .dossiers.service import on_document
 from .extraction import MAIL_KEYS, extract, normalize_fields
 from .files import limited, parse_email, read_file
@@ -101,9 +102,7 @@ class MailDetail(MailSerializer):
         if not obj.sender:
             return []
         return list(
-            Customer.objects.filter(
-                workspace_id=obj.workspace_id, email__iexact=obj.sender, active=True
-            )
+            by_mail(obj.workspace_id, [obj.sender])
             .values("id", "number", "name")
             .order_by("name")[:8]
         )

@@ -12,6 +12,7 @@ from .air.guards import protect_master, protect_milestone, protect_shipment
 from .checks import discrepancies
 from .contracts import space
 from .controls import service as controls
+from .directory.references import DirectorySerializer
 from .dossiers import service as trade_papers
 from .finance import summarize
 from .followups import followups
@@ -35,7 +36,7 @@ FINAL = (Stage.CLOSED, Stage.CANCELLED)
 STEPS = itinerary(Direction.EXPORT)
 
 
-class ConsolSerializer(RecordSerializer):
+class ConsolSerializer(DirectorySerializer):
     shipment_count = serializers.IntegerField(read_only=True, default=0)
 
     class Meta(RecordSerializer.Meta):
@@ -145,7 +146,7 @@ class MilestoneSerializer(RecordSerializer):
         model = Milestone
 
 
-class ShipmentSerializer(RecordSerializer):
+class ShipmentSerializer(DirectorySerializer):
     sailing = ConsolSerializer(source="consol", read_only=True)
     boxes = serializers.SerializerMethodField()
     itinerary = serializers.SerializerMethodField()

@@ -21,6 +21,7 @@ dependencies = [
     "lxml>=6.0,<7",
     "pillow>=11,<14",
     "ortools>=9.14,<10",
+    "phonenumberslite>=9,<10",
 ]
 
 [dependency-groups]

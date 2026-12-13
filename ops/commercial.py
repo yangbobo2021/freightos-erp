@@ -1,7 +1,6 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 from decimal import Decimal
 
-from django.db.models import Count
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.decorators import action
@@ -9,33 +8,18 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from . import pricing
-from .access import DESK, LEADS, SALES, next_number, positive_id, record_event, revise
+from .access import LEADS, SALES, next_number, positive_id, record_event, revise
 from .contracts import space
+from .directory.references import DirectorySerializer, on_conversion, price_party
 from .documents import inherit_attachments
-from .models import Charge, Customer, Quote, Rate, Shipment
+from .models import Charge, Quote, Rate, Shipment
 from .money import digits, unit_text
 from .movement import TARIFF_FIELDS
 from .records import EditRecords, RecordSerializer, text_input
 from .workflow import trigger
 
 
-class CustomerSerializer(RecordSerializer):
-    shipment_count = serializers.IntegerField(read_only=True, default=0)
-
-    class Meta(RecordSerializer.Meta):
-        model = Customer
-
-
-class Customers(EditRecords):
-    write_roles = DESK
-    prefix = "C"
-    queryset = Customer.objects.annotate(shipment_count=Count("shipments"))
-    serializer_class = CustomerSerializer
-    search_fields = ("number", "name", "contact", "email", "phone")
-    filters = {"active": "active"}
-
-
-class PriceSerializer(RecordSerializer):
+class PriceSerializer(DirectorySerializer):
     def to_representation(self, obj):
         result = super().to_representation(obj)
         for field in ("buy", "sell", "minimum_buy", "minimum_sell"):
@@ -203,9 +187,21 @@ class QuoteSerializer(PriceSerializer):
         attrs["precisions"] = {item["currency"]: digits(item["currency"]) for item in totals}
         if any(not Decimal(totals[0][key]) for key in ("sell", "buy")):
             raise ValidationError("实际运费收付均须大于零。")
-        attrs["customer_snapshot"] = {
-            k: getattr(customer, k) for k in ("name", "contact", "email", "address", "terms_days")
-        }
+        original = (
+            self.instance
+            and self.instance.customer_id == customer.pk
+            and "customer" not in self.initial_data.get("references", {})
+        )
+        if original:
+            attrs["customer_snapshot"] = self.instance.customer_snapshot
+        else:
+            chosen = attrs.get("directory", {}).get("customer", {})
+            branch = chosen.get("site", {})
+            attrs["customer_snapshot"] = {
+                k: (branch.get(k) if k in ("address", "contact", "email") else None)
+                or chosen.get(k, getattr(customer, k))
+                for k in ("name", "contact", "email", "address", "terms_days")
+            }
         attrs.update(state="draft", approval_note="", approved_by=None, approved_at=None)
         if self.instance and "enquiry" in attrs and self.instance.enquiry != attrs["enquiry"]:
             raise ValidationError("不能更改来源委托。")
@@ -236,6 +232,7 @@ def convert(request, quote, evidence):
         quote=quote,
         customer=quote.customer,
         customer_name=quote.customer_snapshot["name"],
+        directory=on_conversion(quote, cargo),
         **cargo,
         origin=quote.origin,
         mode=quote.mode,
@@ -266,6 +263,7 @@ def convert(request, quote, evidence):
                 shipment=job,
                 direction=direction,
                 party=party,
+                directory=price_party(quote, direction, party),
                 item=line["item"],
                 currency=line["currency"],
                 amount=price,

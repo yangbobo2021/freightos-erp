@@ -12,6 +12,7 @@ from .access import FINANCE, LEADS, record_event, revise, scoped
 from .billing import account
 from .billing.identity import check_reference
 from .charge_sources import ensure_editable, manual, origin, with_sources
+from .directory.references import DirectorySerializer
 from .ledger import received, reverse_allocations, settle
 from .models import Charge, Payment
 from .money import AmountOutput, formatted, require_amount
@@ -53,7 +54,7 @@ class PaymentSerializer(AmountOutput, RecordSerializer):
         model = Payment
 
 
-class ChargeSerializer(AmountOutput, RecordSerializer):
+class ChargeSerializer(AmountOutput, DirectorySerializer):
     origin = serializers.SerializerMethodField()
 
     def get_origin(self, obj):

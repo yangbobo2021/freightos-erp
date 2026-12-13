@@ -59,6 +59,8 @@ class RecordSerializer(serializers.ModelSerializer):
                 "equipment",
                 "incoterm",
                 "country",
+                "phone_country",
+                "place",
                 "hs_code",
             ):
                 if isinstance(data.get(key), str):

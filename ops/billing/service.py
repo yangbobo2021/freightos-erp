@@ -74,6 +74,9 @@ def updated_lines(req, data):
         raise Conflict("费用已变化或不存在，请刷新后重试。")
     if len({group(c) for c in charges.values()}) != 1:
         raise ValidationError("往来单位、币种、收付方向必须一致。")
+    identities = {c.directory["party"]["id"] for c in charges.values() if c.directory.get("party")}
+    if len(identities) > 1:
+        raise ValidationError("同名单位的资料编号不同，请逐一核对并分别组单。")
     lines = []
     for index, row in enumerate(data, 1):
         c = charges[row["charge"]]

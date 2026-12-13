@@ -13,8 +13,11 @@ from .billing.statements import Statements
 from .billing.views import Bills
 from .boards.related import Backlog
 from .boards.views import urlpatterns as board_urls
-from .commercial import Customers, Quotes, Rates
+from .commercial import Quotes, Rates
 from .decisions.views import Briefs, ReadInstruction, Studio
+from .directory.catalogue import Products, Sites
+from .directory.parties import Compare, Customers
+from .directory.references import Lookup as DirectoryLookup
 from .documents import Documents, Inbound
 from .finance import Charges
 from .finder import Search
@@ -53,6 +56,8 @@ router.register("rules", Rules)
 router.register("charges", Charges)
 router.register("remittances", Remittances)
 router.register("customers", Customers)
+router.register("sites", Sites)
+router.register("products", Products)
 router.register("rates", Rates)
 router.register("quotes", Quotes)
 router.register("documents", Documents)
@@ -67,6 +72,8 @@ urlpatterns = (
         path("field/<int:pk>/kit/<int:member>/<slug:action>/", DriverKit.as_view()),
         path("field/", FieldUpdates.as_view()),
         path("field/<int:pk>/", FieldUpdates.as_view()),
+        path("directory/compare/", Compare.as_view()),
+        path("directory/lookup/", DirectoryLookup.as_view()),
         path("teams/", team.Teams.as_view()),
         path("teams/<int:pk>/queue/", team.Dispatch.as_view()),
         path("teams/<int:pk>/preview/", team.Suggest.as_view()),

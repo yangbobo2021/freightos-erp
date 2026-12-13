@@ -8,6 +8,7 @@ from django.db.models import Count, Min, Q
 from django.utils import timezone
 
 from ..access import positive_id
+from ..directory.references import address as snapshot_address
 from ..models import Charge, Customer, Stage
 from ..money import formatted
 from ..records import Pagination
@@ -60,16 +61,34 @@ def candidates(req):
         for r in portion:
             match |= Q(**{k: r[k] for k in ("direction", "currency", "party")})
         values = defaultdict(int)
-        for d, c, party, v in (
-            fees.filter(match).values_list("direction", "currency", "party", "amount").iterator()
+        sources = defaultdict(set)
+        for d, c, party, v, sources_used in (
+            fees.filter(match)
+            .values_list("direction", "currency", "party", "amount", "directory")
+            .iterator()
         ):
             values[d, party, c] += v
+            if chosen := sources_used.get("party"):
+                sources[d, party, c].add(
+                    (chosen["id"], snapshot_address(chosen), chosen["terms_days"])
+                )
         for r in portion:
             customer = clients.get(r["party"]) if r["direction"] == "AR" else None
             terms = customer.terms_days if customer else None
+            address = customer.address if customer else ""
+            choices = sources[r["direction"], r["party"], r["currency"]]
+            if len(choices) == 1:
+                _, address, terms = next(iter(choices))
+                if r["direction"] == "AP":
+                    terms = None
+                if len(address) > 400:
+                    address = ""
+            elif len(choices) > 1:
+                address, terms = "", None
             r.update(
+                multiple_profiles=len(choices) > 1,
                 amount=formatted(values[r["direction"], r["party"], r["currency"]], r["currency"]),
-                address=customer.address if customer else "",
+                address=address,
                 terms=terms,
                 due_on=timezone.localdate() + timedelta(days=terms) if terms is not None else None,
             )

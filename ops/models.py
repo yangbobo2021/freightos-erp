@@ -139,7 +139,32 @@ CURRENCIES = currencies()
 PORT = RegexValidator(r"^[A-Z]{2}[A-Z2-9]{3}$", "请填写 5 位地点代码，如 CNSHA。")
 
 
+def client_role():
+    return ["customer"]
+
+
 class Customer(Numbered):
+    directory_terms = models.TextField(blank=True, editable=False)
+    local_name = models.CharField(max_length=160, blank=True)
+    aliases = models.JSONField(default=list, blank=True)
+    relations = models.JSONField(default=client_role)
+    segments = models.JSONField(default=list, blank=True)
+    country = models.CharField(max_length=2, blank=True)
+    registration = models.CharField(max_length=90, blank=True)
+    locale = models.CharField(max_length=12, blank=True)
+    phone_country = models.CharField(max_length=2, blank=True)
+    international = models.CharField(max_length=48, blank=True, editable=False)
+    parent = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="subsidiaries"
+    )
+    duplicate_of = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="duplicates",
+    )
     name = models.CharField(max_length=160)
     contact = models.CharField(max_length=80, blank=True)
     email = models.EmailField(blank=True)
@@ -153,6 +178,14 @@ class Customer(Numbered):
         constraints = [
             *Numbered.Meta.constraints,
             models.UniqueConstraint(Lower("name"), "workspace", name="customer_name"),
+            models.CheckConstraint(
+                condition=models.Q(duplicate_of=None) | models.Q(active=False),
+                name="duplicates_inactive",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(duplicate_of=models.F("pk")) & ~models.Q(parent=models.F("pk")),
+                name="org_no_self",
+            ),
         ]
 
 
@@ -190,6 +223,7 @@ class Lane(Numbered):
 
 
 class Pricing(Lane):
+    directory = models.JSONField(default=dict, blank=True, editable=False)
     category = models.CharField(max_length=16, choices=Category, default=Category.GENERAL)
     basis = models.CharField(max_length=12, choices=Basis, default=Basis.UNIT)
     divisor = models.PositiveIntegerField(
@@ -259,6 +293,7 @@ class Quote(Pricing):
 
 
 class Consol(Lane):
+    directory = models.JSONField(default=dict, blank=True, editable=False)
     carrier = models.CharField(max_length=100)
     vessel = models.CharField(max_length=100)
     voyage = models.CharField(max_length=40)
@@ -291,6 +326,7 @@ class Stage(models.TextChoices):
 
 
 class Shipment(Lane):
+    directory = models.JSONField(default=dict, blank=True, editable=False)
     direct = models.BooleanField(default=False)
     category = models.CharField(max_length=16, choices=Category, default=Category.GENERAL)
     quote = models.OneToOneField(
@@ -368,6 +404,7 @@ class Container(Record):
 
 
 class Charge(Numbered):
+    directory = models.JSONField(default=dict, blank=True, editable=False)
     pass_through = models.BooleanField(default=False, editable=False)
     shipment = models.ForeignKey(
         Shipment, on_delete=models.PROTECT, related_name="charges", null=True
@@ -558,6 +595,7 @@ class Location(Record):
 
 
 class CargoLine(Record):
+    directory = models.JSONField(default=dict, blank=True, editable=False)
     shipment = models.ForeignKey(Shipment, on_delete=models.PROTECT, related_name="cargo_lines")
     goods = models.CharField(max_length=200)
     category = models.CharField(max_length=16, choices=Category, default=Category.GENERAL)
@@ -611,6 +649,7 @@ class CargoLine(Record):
 
 
 class Leg(Record):
+    directory = models.JSONField(default=dict, blank=True, editable=False)
     shipment = models.ForeignKey(Shipment, on_delete=models.PROTECT, related_name="legs")
     sequence = models.PositiveSmallIntegerField(
         validators=[MinValueValidator(1), MaxValueValidator(100)]

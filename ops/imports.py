@@ -16,7 +16,8 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from .access import DESK, SALES, Scoped, record_event, require
-from .commercial import CustomerSerializer, RateSerializer
+from .commercial import RateSerializer
+from .directory.parties import CustomerSerializer
 from .files import limited, open_sheet
 from .models import Audit, Customer, Rate
 
@@ -32,6 +33,11 @@ COLUMNS = {
         "terms_days": "账期（天）",
         "notes": "备注",
         "active": "启用",
+        "country": "国家或地区代码",
+        "phone_country": "电话地区代码",
+        "registration": "登记号",
+        "local_name": "本地名称",
+        "locale": "语言偏好",
     },
     "rates": {
         "origin": "起运港",
@@ -238,7 +244,7 @@ def analyze(request, kind, blob, filename):
     clean = []
     issues = []
     for n, row in rows:
-        form = serializer(data=row, context={"request": request})
+        form = serializer(data=row, context={"request": request, "sheet": True})
         if not form.is_valid():
             message = " · ".join(
                 f"{COLUMNS[kind].get(k, k)} {str(v[0])}" for k, v in form.errors.items()
@@ -275,6 +281,11 @@ class SheetPreview(Scoped, APIView):
             {
                 "count": len(rows) + len(issues),
                 "invalid": len(issues),
+                "unverified_phones": [
+                    n
+                    for n, values in rows
+                    if values.get("phone") and not values.get("international")
+                ],
                 "errors": issues,
                 "sample": [{"row": n, "values": row} for n, row in rows[:15]],
                 "ticket": signing.dumps(proof(request, kind, blob), salt=SALT)

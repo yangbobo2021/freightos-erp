@@ -12,6 +12,7 @@ from rest_framework.response import Response
 from . import operator_hooks as optional
 from . import product
 from .access import OPERATIONS, record_event, revise
+from .directory.references import DirectorySerializer
 from .models import CargoLine, Leg, Role, Stage
 from .movement import REVIEWED, Category, Mode
 from .records import EditRecords, RecordSerializer, ensure_open, text_input
@@ -89,7 +90,7 @@ def editable(job, cargo):
         raise ValidationError("订舱确认后分段已锁定。")
 
 
-class ChildSerializer(RecordSerializer):
+class ChildSerializer(DirectorySerializer):
     class Meta(RecordSerializer.Meta):
         read_only_fields = RecordSerializer.Meta.read_only_fields + ("void_reason",)
 

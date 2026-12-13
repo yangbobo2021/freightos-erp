@@ -36,6 +36,7 @@ class ImportTests(BusinessCase):
         payload = stream.getvalue()
         check = self.sheet(payload, file="客户.xlsx")
         self.assertEqual(check["invalid"], 0)
+        self.assertEqual(check["unverified_phones"], [2, 3])
         self.assertFalse(Customer.objects.exists())
         self.sheet(b"name\na\nb\n", ticket=check["ticket"], status=400)
         self.use(self.owner, self.remote)

@@ -75,7 +75,14 @@ DIRECT = (
         "code",
         "seal",
     ),
-    Index("records", "customers", "客户|Customer", Customer, "name", "contact email phone"),
+    Index(
+        "records",
+        "customers",
+        "客户|Customer",
+        Customer,
+        "name",
+        "contact email phone international directory_terms registration local_name",
+    ),
     Index("records", "inbox", "委托|Enquiry", Enquiry, "subject", "sender customer__name"),
     Index(
         "records",

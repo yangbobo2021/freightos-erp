@@ -5,12 +5,12 @@ import hashlib
 import re
 from datetime import date
 
-from django.db.models import CharField, F, Q, Value
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
 from ..access import scoped
 from ..airports import airport_code
+from ..directory.match import identify as identify_customer
 from ..documents import conflicts
 from ..extraction import MAIL_KEYS, extract, normalize_fields
 from ..models import Audit, Customer, Enquiry, Shipment
@@ -105,17 +105,8 @@ def customer_link(request, inputs, subject, text):
         method = "user"
     else:
         emails = [subject.sender] if subject and subject.sender else EMAIL.findall(text)[:5]
-        query = Q(text__icontains=F("name"))
-        for email in emails:
-            query |= Q(email__iexact=email)
-        options = list(
-            Customer.objects.filter(workspace=request.workspace, active=True)
-            .annotate(text=Value(text, output_field=CharField()))
-            .filter(query)
-            .order_by("id")[:2]
-        )
-        if len(options) == 1:
-            firm = options[0]
+        firm = identify_customer(request.workspace, text, emails)
+        if firm:
             method = "match"
     if firm and not firm.active:
         raise ValidationError("所选客户已停用。")

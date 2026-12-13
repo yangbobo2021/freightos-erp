@@ -19,7 +19,8 @@ from rest_framework.exceptions import ValidationError
 
 from .access import Conflict
 from .checks import normalize
-from .models import Customer, Enquiry
+from .directory.match import by_mail
+from .models import Enquiry
 
 STABLE = (
     "mode",
@@ -77,11 +78,7 @@ def neighbours(target, history):
 def recommend(item):
     if item.state != "new" or not item.sender or item.reviewed_by_id:
         return None
-    matches = list(
-        Customer.objects.filter(
-            workspace_id=item.workspace_id, active=True, email__iexact=item.sender
-        ).values("id", "name")[:2]
-    )
+    matches = list(by_mail(item.workspace_id, [item.sender]).values("id", "name")[:2])
     if len(matches) != 1:
         return None
     customer = matches[0]
