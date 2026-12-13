@@ -59,8 +59,8 @@ class Offset(serializers.Serializer):
     items = Allocation(many=True, allow_empty=False, max_length=100)
 
 
-def read(req, form):
-    instance = form(data=req.data, context={"request": req})
+def read(req, form, *, payload=None):
+    instance = form(data=req.data if payload is None else payload, context={"request": req})
     instance.is_valid(raise_exception=True)
     return dict(instance.validated_data)
 
@@ -143,7 +143,11 @@ def request_order(req):
         ensure_open(fields["shipment"])
         require_amount(fields["amount"], fields["currency"])
         return new(req, kind, **fields)
-    fields = read(req, Request)
+    return payment_request(req)
+
+
+def payment_request(req, *, payload=None):
+    fields = read(req, Request, payload=payload)
     if "bills" in fields:
         allocation.check(req, fields)
         fields.pop("bills")
@@ -151,7 +155,7 @@ def request_order(req):
     first = rows[0][0]
     if first.direction != "AP":
         raise ValidationError("普通付款申请仅适用于应付账单。")
-    o = new(req, kind, party=first.party, direction="AP", currency=first.currency, **fields)
+    o = new(req, "payment", party=first.party, direction="AP", currency=first.currency, **fields)
     reserved = []
     for c, amount in rows:
         line = reservation(c)

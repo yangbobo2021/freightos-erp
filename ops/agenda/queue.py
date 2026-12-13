@@ -27,7 +27,12 @@ def entries(ctx):
         else:
             yield row
     pending = {}
+    finance_plans = {}
     for row in plans(ctx):
+        if row.get("bill"):
+            finance_plans.setdefault(
+                row["bill"], dict(id=row["id"], number=row["number"], path=row["path"])
+            )
         if row["shipment"] or row["enquiry"]:
             pending.setdefault(
                 (row["shipment"], row["enquiry"]),
@@ -70,7 +75,12 @@ def entries(ctx):
     yield from followups(ctx)
     yield from air(ctx)
     yield from sea_orders(ctx)
-    yield from finance(ctx)
+    for row in finance(ctx):
+        if target := (row.get("proposal") or {}).get("bill"):
+            if latest := finance_plans.get(target):
+                row.pop("proposal")
+                row["plan"] = latest
+        yield row
     yield from exchanges(ctx)
 
 

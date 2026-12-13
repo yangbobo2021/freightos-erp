@@ -189,3 +189,4 @@ meta.md       规约的规约
 | [learning.md](packages/learning.md) | 客户偏好与履约反馈 |
 | [referrals.md](packages/referrals.md) | 智能方案的跨岗位处理 |
 | [impact.md](packages/impact.md) | 变化影响与后续决策 |
+| [billplans.md](packages/billplans.md) | 账单研判与收付行动 |

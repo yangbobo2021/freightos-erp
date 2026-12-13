@@ -101,12 +101,16 @@ class Briefs(ReadRecords):
         "shipment__number",
         "enquiry__number",
         "task__number",
+        "bill__number",
+        "payout__number",
+        "collection__number",
     )
     filters = {
         "state": "state",
         "kind": "kind",
         "shipment": "shipment_id",
         "enquiry": "enquiry_id",
+        "bill": "bill_id",
         "customer": "customer_id",
     }
 
@@ -180,6 +184,8 @@ class Briefs(ReadRecords):
         plan = self.get_object()
         if plan.state != "review":
             raise ValidationError("只能修订待确认方案。")
+        if plan.kind == "bill" or request.data.get("bill"):
+            raise ValidationError("请在账单方案中按最新依据重算。")
         referrals.authorize(request, plan, "revise")
         new = propose(request, plan)
         return Response(self.get_serializer(new).data, status=201)
@@ -255,6 +261,8 @@ class ReadInstruction(Scoped, APIView):
         ):
             raise PermissionDenied("须启用模型并明确同意本次解析。")
         inputs = validate_payload(request.data)
+        if inputs.get("bill"):
+            raise ValidationError("账单研判直接核对本地账务依据。")
         source = resolve_subject(request, inputs)
         if isinstance(source, Shipment):
             raise ValidationError("在单票作业中请直接核实实际证据。")

@@ -276,6 +276,7 @@ def disputes(ctx):
             owner=x.owner_id if x.owner and x.owner.active and x.owner.role in FINANCE else None,
             refs=[b.reference, b.currency],
             held=True,
+            proposal=dict(bill=b.pk),
         )
 
 
@@ -324,6 +325,7 @@ def payables(ctx):
             customer=first.party,
             refs=[first.invoice, *[c.number for _, c, _ in available]],
             held=blocked,
+            **({"proposal": dict(bill=dest.pk)} if path.startswith("/bills/") else {}),
         )
 
 
@@ -360,6 +362,9 @@ def collections(ctx):
                 "约定日已过，银行到账未达承诺金额。",
                 "Receipt below the promised amount after the agreed date.",
             ]
+        selected = next((r["bill"] for r in rows if r["bill"] and r["collectible"]), None) or next(
+            (r["bill"] for r in rows if r["bill"]), None
+        )
         follow = card["follow_on"] or next((r["due_on"] for r in rows if r["collectible"]), None)
         yield ctx.signal(
             source,
@@ -374,4 +379,5 @@ def collections(ctx):
             customer=party,
             due=date.fromisoformat(follow) if follow else None,
             refs=[code, *[r["invoice"] for r in rows]],
+            **({"proposal": dict(bill=selected)} if selected else {}),
         )

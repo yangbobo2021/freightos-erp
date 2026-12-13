@@ -341,7 +341,7 @@ def plans(ctx):
     for p in (
         visible(ctx.req)
         .filter(state="review")
-        .only("number", "actor_id", "title", "shipment_id", "enquiry_id")
+        .only("number", "actor_id", "title", "shipment_id", "enquiry_id", "bill_id")
         .prefetch_related(Prefetch("assignments", queryset=active, to_attr="outstanding"))
         .order_by("-pk")
         .iterator(chunk_size=200)
@@ -391,6 +391,7 @@ def plans(ctx):
             title=p.title,
             shipment=p.shipment_id,
             enquiry=p.enquiry_id,
+            bill=p.bill_id,
         )
 
 

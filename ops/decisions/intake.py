@@ -34,6 +34,7 @@ REQUIRED = (
 def validate_payload(payload):
     class Prompt(serializers.Serializer):
         text = serializers.CharField(max_length=12000, allow_blank=True, default="")
+        bill = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
         source = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
         shipment = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
         customer = serializers.IntegerField(
@@ -55,6 +56,22 @@ def validate_payload(payload):
     for key in ("source", "shipment", "deadline", "reading", "customer"):
         if key not in payload:
             values.pop(key, None)
+    if values.get("bill"):
+        if any(
+            values.get(k)
+            for k in (
+                "text",
+                "customer",
+                "reading",
+                "source",
+                "shipment",
+                "fields",
+                "strategy",
+                "deadline",
+            )
+        ):
+            raise ValidationError("账单研判请单独选择一张账单。")
+        return values
     if not (values["text"] or values.get("source") or values.get("shipment")):
         raise ValidationError("请粘贴委托、选择来件或单票。")
     if values.get("shipment") and values.get("source"):
@@ -65,6 +82,10 @@ def validate_payload(payload):
 
 
 def resolve_subject(request, inputs):
+    if inputs.get("bill"):
+        from .billplans import resolve
+
+        return resolve(request, inputs["bill"])
     if inputs.get("source"):
         return scoped(request, Enquiry, inputs["source"])
     if inputs.get("shipment"):

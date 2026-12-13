@@ -70,8 +70,8 @@ def describe(a, items=None, bank=None):
     )
 
 
-def record(req):
-    form = Follow(data=req.data, context={"request": req})
+def record(req, *, payload=None):
+    form = Follow(data=req.data if payload is None else payload, context={"request": req})
     form.is_valid(raise_exception=True)
     data = dict(form.validated_data)
     party = data["party"]

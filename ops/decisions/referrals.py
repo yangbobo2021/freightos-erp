@@ -6,7 +6,18 @@ from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from .. import product
-from ..access import COMMERCIAL, DESK, LEADS, SALES, STAFF, Conflict, record_event, revise, scoped
+from ..access import (
+    COMMERCIAL,
+    DESK,
+    FINANCE,
+    LEADS,
+    SALES,
+    STAFF,
+    Conflict,
+    record_event,
+    revise,
+    scoped,
+)
 from ..models import Membership, PlanAssignment
 from ..records import text_input
 
@@ -20,6 +31,8 @@ def roles(p, purpose):
         )
     if purpose != "review" or not any(not a.get("task") for a in p.brief.get("actions", [])):
         return ()
+    if p.kind == "bill":
+        return FINANCE
     if p.kind == "quote":
         return SALES if p.priced else DESK
     return tuple(role for role in STAFF if not p.priced or role in COMMERCIAL)

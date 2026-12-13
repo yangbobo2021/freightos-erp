@@ -61,6 +61,9 @@ def observations(ws, q):
     rows = (
         Brief.objects.filter(workspace=ws, **q.window(field, True))
         .select_related(
+            "bill",
+            "payout",
+            "collection",
             "actor__user",
             "selected_by__user",
             "quote__shipment",
@@ -123,7 +126,12 @@ def observation(row, day):
     picked = result == "adopted"
     labels = {
         "kind": dim(
-            row.kind, "委托研判|Enquiry" if row.kind == "quote" else "运输跟进|Job follow-up"
+            row.kind,
+            {
+                "quote": "委托研判|Enquiry",
+                "bill": "账单研判|Bill review",
+                "job": "运输跟进|Job follow-up",
+            }.get(row.kind, row.kind),
         ),
         "selection": dim(result, DECISIONS.get(result)),
         "feedback": dim(row.outcome, FEEDBACK.get(row.outcome)),
@@ -141,6 +149,17 @@ def observation(row, day):
         "engine": dim(row.brief.get("engine")),
     }
     values = dict(
+        finance_reviews=bool(row.bill_id),
+        collections=bool(applied and row.collection_id),
+        promises=bool(applied and row.collection_id and row.collection.kind == "promise"),
+        payouts=bool(applied and row.payout_id),
+        cleared=bool(
+            applied
+            and row.payout_id
+            and row.payout.state in ("approved", "posted", "partial", "reversed")
+        ),
+        disbursed=bool(applied and row.payout_id and row.payout.state == "posted"),
+        returned=bool(applied and row.payout_id and row.payout.state in ("partial", "reversed")),
         proposed=candidate,
         waiting=result == "review",
         applied=applied,
@@ -177,6 +196,8 @@ def observation(row, day):
     details = [extra("方案标题|Plan", row.title)]
     refs = []
     for obj, title, path in [
+        (row.bill, "账单|Bill", "bills"),
+        (row.payout, "付款申请|Payment request", "funds"),
         (row.enquiry, "委托|Enquiry", "inbox"),
         (quote, "本版报价|Quote", "quotes"),
         (task, "跟进任务|Task", "tasks"),
@@ -185,6 +206,13 @@ def observation(row, day):
         if obj:
             refs.append(obj.number)
             details.append(extra(title, obj.number, f"/{path}/{obj.pk}"))
+    if row.collection_id:
+        from ..decisions.billplans import collection_path
+
+        details.append(
+            extra("应收跟进|Collections", row.collection.number, collection_path(row.bill))
+        )
+        refs.append(row.collection.number)
     if requested:
         details.append(extra("客户要求到达|Requested arrival", requested))
     if active and row.arrived:
@@ -220,6 +248,13 @@ EFFECTIVENESS = Report(
     ),
     (
         count("plans", "方案数|Plans"),
+        Measure("finance_reviews", "账单研判|Bill proposals"),
+        Measure("collections", "应收跟进|AR actions"),
+        Measure("promises", "登记付款承诺|Promises recorded"),
+        Measure("payouts", "付款申请|Payment requests"),
+        Measure("cleared", "已批未撤申请|Approved requests retained"),
+        Measure("disbursed", "已付款且未冲回|Payments posted, no reversals"),
+        Measure("returned", "含冲回付款|Reversed in part or full"),
         Measure("proposed", "有推荐|Recommendations"),
         Measure("applied", "已执行（不含撤回）|Applied, not withdrawn"),
         rate(

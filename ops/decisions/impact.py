@@ -138,6 +138,8 @@ def next_source(p):
     if p.state != "done":
         return None
     request = {"lang": p.inputs["lang"], "use_history": p.inputs.get("use_history", True)}
+    if p.bill_id:
+        return p.inputs
     if p.quote_id:
         # A new edition is a different commercial decision. It must not inherit the old conversion.
         target = Shipment.objects.filter(workspace_id=p.workspace_id, quote_id=p.quote_id).first()
@@ -225,7 +227,12 @@ def live_check(req, p):
     current = result["brief"]
     old = p.brief
     job = result["shipment"]
-    if job:
+    if p.bill_id:
+        from .billplans import changes
+
+        rows = compare(changes(old), changes(current), req)
+        answer["target"] = dict(to=f"/bills/{p.bill_id}", number=p.bill.number)
+    elif job:
         rows = compare(old.get("_watch", {}), current["_watch"], req)
         answer["duties"] = linked(req, job)
         answer["shipment"] = job.pk
@@ -266,7 +273,9 @@ def live_check(req, p):
             and (p.inputs.get("fields") or "deadline" in p.inputs or p.inputs.get("reading"))
         ):
             return answer, None
-        if not job and p.priced != (req.member.role in SALES) or job and p.priced != req.commercial:
+        if (not job and not p.bill_id and p.priced != (req.member.role in SALES)) or (
+            job and p.priced != req.commercial
+        ):
             return answer, None
     elif job and (
         job.stage in (Stage.CANCELLED, Stage.CLOSED) or not rows and not answer["open_actions"]

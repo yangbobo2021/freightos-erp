@@ -299,7 +299,13 @@ def job_plan(request, inputs, item, priced):
 
 def build(request, inputs, actor, priced=None):
     item = resolve_subject(request, inputs)
-    if isinstance(item, Shipment):
+    if inputs.get("bill"):
+        from .billplans import analyze
+
+        kind = "bill"
+        priced = True
+        title, data = analyze(request, item)
+    elif isinstance(item, Shipment):
         kind = "job"
         if priced is None:
             priced = request.commercial
@@ -318,9 +324,10 @@ def build(request, inputs, actor, priced=None):
         "kind": kind,
         "title": title[:240],
         "priced": priced,
-        "customer_id": (data["customer"] or {}).get("id"),
+        "customer_id": (data.get("customer") or {}).get("id"),
         "enquiry": item if kind == "quote" else None,
         "shipment": item if kind == "job" else None,
+        "bill": item if kind == "bill" else None,
         "instruction": inputs["text"],
         "inputs": inputs,
         "brief": data,

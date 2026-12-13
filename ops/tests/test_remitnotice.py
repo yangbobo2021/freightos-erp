@@ -190,3 +190,29 @@ class PaymentNotices(BillingClient):
         self.act_on(path, distinct=True, difference="Second instalment")
         self.assertEqual(Remittance.objects.count(), 2)
         self.assertEqual(self.bill(b)["balance"], "105.78")
+
+    def test_unverified_payer_advice_blocks_old_collection_and_does_not_replace_bank_proof(self):
+        b = self.approved(issue_on=self.date(-10), due_on=self.date(-4))
+        other = self.approved(issue_on=self.date(-10), due_on=self.date(-4))
+        payment_line = self.line(b)
+        old = self.create("briefs", dict(bill=other["id"]))
+        self.assertEqual(old["brief"]["actions"][0]["key"], "contact")
+        path = self.submit(payment_line)
+        self.call(
+            "post",
+            f"briefs/{old['id']}/execute",
+            dict(choice="contact", channel="email", contacted=True),
+            409,
+            old["version"],
+        )
+        now = self.create("briefs", dict(bill=other["id"]))
+        self.assertEqual(now["brief"]["block"], "reported")
+        self.assertEqual(now["brief"]["actions"][0]["key"], "reconcile")
+        self.assertFalse(now["brief"]["account"]["draft"])
+        self.assertEqual(now["brief"]["bill"]["balance"], "165.78")
+        self.assertEqual(now["brief"]["reports"][0]["amount"], "30.00")
+        self.assertFalse(Payment.objects.exists())
+        self.act_on(path)
+        fresh = self.create("briefs", dict(bill=b["id"]))
+        self.assertEqual(fresh["brief"]["bill"]["balance"], "135.78")
+        self.assertFalse(fresh["brief"]["reports"])

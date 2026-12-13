@@ -208,7 +208,7 @@ def catalogue(req):
         "行动方案|Action plan",
         visible(req),
         "title",
-        "shipment__number enquiry__number task__number quote__number",
+        "shipment__number enquiry__number task__number quote__number bill__number payout__number collection__number",
     )
     if req.commercial:
         yield from COMMERCIAL

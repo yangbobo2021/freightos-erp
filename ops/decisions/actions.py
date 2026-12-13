@@ -230,11 +230,14 @@ def execute(request, plan, key, reason):
         raise ValidationError("本次目标有否定或冲突，请注明核实依据或明确选择策略后重算。")
     if not choice["recommended"] and not reason:
         raise ValidationError("请填写改选方案的依据。")
-    result = (
-        make_quote(request, plan, choice)
-        if choice["type"] == "quote"
-        else make_task(request, plan, choice)
-    )
+    if choice["type"] == "finance":
+        from .billplans import apply
+
+        result = apply(request, plan, choice, reason)
+    elif choice["type"] == "quote":
+        result = make_quote(request, plan, choice)
+    else:
+        result = make_task(request, plan, choice)
     revise(
         plan,
         state="done",
@@ -257,6 +260,8 @@ def execute(request, plan, key, reason):
 
 
 def withdraw(request, plan, reason):
+    if plan.bill_id:
+        raise ValidationError("请从资金申请或应收跟进中更正财务记录。")
     if (
         plan.state != "done"
         or plan.outcome

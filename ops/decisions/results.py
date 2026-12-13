@@ -230,6 +230,10 @@ def current(req, plan):
             state=mail.state,
             reviewed=mail.reviewed_at,
         )
+    if plan.bill_id:
+        from .billplans import outcome
+
+        evidence["bill"] = outcome(req, plan)
     if job:
         evidence["job"] = job_facts(job, original)
         if plan.priced and req.commercial and job.stage != Stage.CANCELLED:

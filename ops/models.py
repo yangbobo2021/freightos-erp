@@ -786,6 +786,18 @@ class DecisionReview(Record):
 class Brief(Numbered):
     """A versioned, human-readable decision with source data and a reversible local result."""
 
+    bill = models.ForeignKey(
+        "ops.FreightBill", on_delete=models.PROTECT, null=True, related_name="proposals"
+    )
+    payout = models.OneToOneField(
+        "ops.FundsOrder", on_delete=models.PROTECT, null=True, related_name="originating_brief"
+    )
+    collection = models.OneToOneField(
+        "ops.CollectionAction",
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="originating_brief",
+    )
     reuse_preference = models.BooleanField(default=True)
     kind = models.CharField(max_length=30)
     state = models.CharField(max_length=20, default="review")

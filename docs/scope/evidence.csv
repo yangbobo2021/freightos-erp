@@ -506,6 +506,7 @@ F102,ops/tests/test_accruals.py::CostRecognition.test_actual_supplier_cost_super
 F102,ops/tests/test_accruals.py::CostRecognition.test_followup_belongs_to_one_supplier_and_effective_day
 F102,ops/tests/test_profit.py::Earnings.test_provision_is_a_subset_then_clears_to_actual_net_and_gross_variance
 F102,"web/tests/accruals.spec.ts::recognize a service, prepare a supplier note and recover the month-end balance"
+F103,ops/tests/test_billplans.py::BillDecisions.test_live_promises_recalculate_only_on_real_payments_and_reversals
 F103,ops/tests/test_collection.py::Collections.test_drafts_and_queue_exclude_unbilled_paid_ap_disputed_and_current
 F103,ops/tests/test_collection.py::Collections.test_promise_payment_window_excludes_earlier_later_and_reversed_cash
 F103,ops/tests/test_credit_control.py::AirCredit.test_air_house_hold_does_not_consume_capacity
@@ -517,6 +518,7 @@ F103,ops/tests/test_profit.py::Earnings.test_closing_aging_matches_period_statem
 F103,ops/tests/test_statements.py::PeriodTests.test_all_age_cutoffs_per_currency_even_when_paginated
 F103,web/tests/collections.spec.ts::follow a promise from a reminder draft through partial receipts and a reversal
 F103,web/tests/credit.spec.ts::release one booking without exposing a customer's limit to operations
+F104,ops/tests/test_billplans.py::BillDecisions.test_supplier_variance_partial_payment_and_pending_approval_are_separate
 F104,ops/tests/test_cashflow.py::Outlook.test_partial_payout_reserves_only_its_cash_and_execution_removes_it_once
 F104,ops/tests/test_funds.py::Payments.test_apply_for_selected_bills_review_settle_then_partially_reverse
 F104,ops/tests/test_funds.py::Payments.test_company_policy_for_all_payment_routes_but_not_receipts
@@ -538,6 +540,7 @@ F107,ops/tests/test_payables.py::SupplierBills.test_scan_original_kept_and_requi
 F107,web/tests/creditnotes.spec.ts::match one supplier note to two AP bills and approve the full set independently
 F107,"web/tests/payables.spec.ts::read CSV charges, explain an AP variance and review the bill with its source"
 F111,ops/tests/test_agency.py::AgencyTests.test_disbursement_controls_and_fx
+F111,ops/tests/test_billplans.py::BillDecisions.test_matching_advance_requires_an_offset_check
 F111,ops/tests/test_concurrency.py::ConcurrentOperations.test_refund_races_offset_without_using_same_deposit_twice
 F111,ops/tests/test_funds.py::Payments.test_advance_available_after_bank_proof_and_refund_in_opposite_direction
 F111,ops/tests/test_funds.py::Payments.test_customer_deposit_offsets_across_lines_and_reversal_restores_funds
@@ -927,6 +930,15 @@ G017,"web/tests/impact.spec.ts::Inspect a revised sailing, trace the customer no
 G017,web/tests/ocean.spec.ts::plan co-loading from an ocean job and check additions before creating the master
 G018,ops/tests/test_agenda.py::FinancialAgenda.test_pending_cost_and_payment_review_remove_duplicate_intent
 G018,ops/tests/test_agenda.py::FinancialAgenda.test_unbroken_promise_suppresses_contact_and_invoice_has_no_duplicate
+G018,ops/tests/test_billplans.py::BillDecisions.test_decision_report_separates_approvals_from_execution_and_reversal
+G018,ops/tests/test_billplans.py::BillDecisions.test_finance_desk_reuses_pending_bill_plan_without_exposing_it_to_sales
+G018,ops/tests/test_billplans.py::BillDecisions.test_live_promises_recalculate_only_on_real_payments_and_reversals
+G018,ops/tests/test_billplans.py::BillDecisions.test_matching_advance_requires_an_offset_check
+G018,ops/tests/test_billplans.py::BillDecisions.test_named_financial_handoff_and_last_moment_balance_check
+G018,ops/tests/test_billplans.py::BillDecisions.test_on_time_history_counts_open_bills_excludes_disputes_offsets_and_rechecks_returns
+G018,ops/tests/test_billplans.py::BillDecisions.test_supplier_comparison_uses_equal_item_group_and_never_preapproves
+G018,ops/tests/test_billplans.py::BillDecisions.test_supplier_reservations_dispute_advance_and_roles_block_repeated_payment
+G018,ops/tests/test_billplans.py::BillDecisions.test_supplier_variance_partial_payment_and_pending_approval_are_separate
 G018,ops/tests/test_cashflow.py::Outlook.test_partial_promise_allocated_by_oldest_and_no_past_day_in_forecast
 G018,ops/tests/test_collection.py::Collections.test_drafts_and_queue_exclude_unbilled_paid_ap_disputed_and_current
 G018,ops/tests/test_collection.py::Collections.test_offset_is_not_new_cash_and_requires_review
@@ -935,6 +947,7 @@ G018,ops/tests/test_collection.py::Collections.test_promise_payment_window_exclu
 G018,ops/tests/test_creditnotes.py::Credits.test_two_originals_commit_once_and_cannot_split_or_reuse_reference
 G018,ops/tests/test_payables.py::SupplierBills.test_missing_ambiguous_out_of_scope_and_learned_accounts
 G018,ops/tests/test_payables.py::SupplierBills.test_parse_match_cost_variance_and_record_after_independent_review
+G018,ops/tests/test_remitnotice.py::PaymentNotices.test_unverified_payer_advice_blocks_old_collection_and_does_not_replace_bank_proof
 G018,"web/tests/cashflow.spec.ts::reconcile a daily cash bar with underlying invoices, overdue obligations and export"
 G018,web/tests/collections.spec.ts::follow a promise from a reminder draft through partial receipts and a reversal
 G018,web/tests/creditnotes.spec.ts::match one supplier note to two AP bills and approve the full set independently
@@ -1043,6 +1056,7 @@ N006,web/tests/00-export.spec.ts::turn a discrepancy into one reviewed follow-up
 N006,"web/tests/agenda.spec.ts::prepare from a live enquiry, preserve a saved plan and never apply it just by viewing"
 N007,ops/tests/test_agenda.py::Evidence.test_draft_from_inbox_is_visible_only_under_permitted_scope
 N007,ops/tests/test_agenda.py::FinancialAgenda.test_review_eligibility_live_receipts_and_multi_line_bill
+N007,ops/tests/test_billplans.py::BillDecisions.test_named_financial_handoff_and_last_moment_balance_check
 N007,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N007,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 N007,ops/tests/test_impact.py::FollowCommercial.test_price_delta_review_lock_replay_and_no_automatic_business_action
@@ -1055,6 +1069,7 @@ N007,ops/tests/test_teamwork.py::TeamTests.test_review_excludes_author_even_for_
 N007,web/tests/agenda.spec.ts::route a review to a second finance user and remove it when posted
 N007,"web/tests/referrals.spec.ts::Hand an unpriced air enquiry from operations to pricing, return and retry, then confirm a private draft"
 N008,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
+N008,ops/tests/test_billplans.py::BillDecisions.test_supplier_reservations_dispute_advance_and_roles_block_repeated_payment
 N008,ops/tests/test_correspondence.py::Correspondence.test_amendment_invalidates_previous_offers_and_transfers_current_files
 N008,ops/tests/test_correspondence.py::Correspondence.test_source_reply_stales_plans_and_requires_review_without_value_conflict
 N008,ops/tests/test_correspondence.py::Correspondence.test_updated_sources_continue_from_the_signed_task_without_replaying_manual_overrides
@@ -1115,6 +1130,7 @@ N016,ops/tests/test_learning.py::CustomerLearning.test_ambiguous_price_needs_ver
 N016,ops/tests/test_recall.py::RecallTests.test_source_scope_or_explicit_values_block_guesses
 N016,ops/tests/test_road_intake.py::IntakeTests.test_address_similarity_time_and_unsupported_units
 N016,ops/tests/test_road_intake.py::IntakeTests.test_reviewed_alias_customer_direction_and_withdrawal
+N017,ops/tests/test_billplans.py::BillDecisions.test_decision_report_separates_approvals_from_execution_and_reversal
 N017,ops/tests/test_decisions.py::DecisionsTests.test_preferences_learn_only_from_explicit_useful_feedback
 N017,ops/tests/test_effectiveness.py::RecommendationReport.test_decision_denominators_and_different_outcomes_by_strategy
 N017,ops/tests/test_effectiveness.py::RecommendationReport.test_direct_conversion_and_late_arrival_are_distinct_from_subjective_feedback

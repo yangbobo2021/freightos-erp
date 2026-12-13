@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 from django.db.models import Q
 
-from ..access import DESK, LEADS, STAFF
+from ..access import DESK, FINANCE, LEADS, STAFF
 from ..models import Brief, PlanAssignment, Role
 
 
@@ -23,6 +23,8 @@ def visible(request):
         )
         if request.member.role not in DESK:
             rows = rows.exclude(kind="quote")
+    if request.member.role not in (*FINANCE, Role.AUDITOR):
+        rows = rows.exclude(kind="bill")
     if not request.commercial:
         rows = rows.filter(priced=False)
     return rows
