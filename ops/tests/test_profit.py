@@ -255,6 +255,34 @@ class Earnings(EarningsCase):
         self.assertEqual(values(self.report("aging"))["balance"], "9.00")
         self.assertEqual(values(self.report("aging", through=self.date(-1)))["balance"], "154.78")
 
+    def test_single_net_charge_across_credit_payments_and_reversal(self):
+        line = dict(self.charge(), tax="15.78")
+        bill = self.approve(line, issue_on=self.date(-8), due_on=self.date(-5))
+        pk = line["charge"]
+        self.adjust(bill, kind="reduce", items=[dict(charge=pk, amount="55.78", tax="5.78")])
+        initial = self.report()
+        costs = self.report("costs")
+        self.bank(pk, "33.71", "FIRST")
+        self.bank(pk, "27.11", "SECOND")
+        self.back(self.bank(pk, "4.01", "RETURNED"))
+        # Receipt movements have no effect on realized revenue or tax.
+        self.assertEqual(self.report()["digest"], initial["digest"])
+        self.assertEqual(values(initial)["profit"], "100.00")
+        updated = self.report("costs")
+        self.assertNotEqual(costs["digest"], updated["digest"])
+        totals = values(updated)
+        expected = dict(
+            charges="1",
+            net_sale="100.00",
+            ar_tax="10.00",
+            billed_AR="110.00",
+            settled_AR="60.82",
+            unpaid_AR="49.18",
+        )
+        self.assertEqual({k: totals[k] for k in expected}, expected)
+        self.assertEqual(values(self.report("aging"))["balance"], totals["unpaid_AR"])
+        self.assertEqual(self.lookup()["balance"], totals["unpaid_AR"])
+
     def test_snapshot_grain_closing_drill_and_missing_dates(self):
         pk = self.issue(n=-42)
         self.bank(pk, "100", n=-4)

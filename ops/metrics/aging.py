@@ -2,16 +2,17 @@
 """Rebuild close-of-business balances at aligned endpoints, including voided bills."""
 
 from decimal import Decimal
+from itertools import groupby
+from operator import attrgetter
 
-from django.db.models import Prefetch, Subquery
 from rest_framework.exceptions import ValidationError
 
-from ..billing.models import AccountEntry
 from ..ledger import BUCKETS, age_band
 from ..localization import message as localized
 from ..models import Charge
+from .charges import DETAIL, dimensions, job_ref
 from .definitions import Fact, Measure, Report, count, dim, extra
-from .profit import COST_DIMS, amount, dimensions, tagged
+from .profit import COST_DIMS, amount, tagged
 from .query import spans
 
 
@@ -19,32 +20,47 @@ def replay(ws, q):
     side = "AR" if q.report.key == "aging" else "AP"
     ends = [end for _, end in spans(q.start, q.end, q.grain)]
     days = [d - q.duration for d in ends] + ends
-    events = AccountEntry.objects.filter(workspace=ws, effective_on__lte=q.end)
     source = Charge.objects.filter(
-        workspace=ws, direction=side, pk__in=Subquery(events.values("charge_id"))
+        workspace=ws,
+        direction=side,
+        postings__workspace=ws,
+        postings__effective_on__lte=q.end,
     )
     if not q.money.sheet:
         source = source.filter(currency=q.money.target)
-    source = source.select_related(
-        "service_customer", "shipment__owner__user", "shipment__consol"
-    ).prefetch_related(
-        Prefetch("postings", events.order_by("effective_on", "pk"), to_attr="history"),
+    rows = source.order_by("-pk", "postings__effective_on", "postings__pk").values_list(
+        "pk",
+        "number",
+        "item",
+        "direction",
+        "currency",
+        "shipment_id",
+        *DETAIL,
+        "postings__effective_on",
+        "postings__event",
+        "postings__delta",
+        "postings__inferred",
+        "postings__reference",
+        named=True,
     )
-    for c in source.order_by("-pk").iterator(chunk_size=300):
+    for _, group in groupby(rows.iterator(), key=attrgetter("pk")):
+        history = list(group)
+        c = history[0]
+        job = job_ref(c)
         i = 0
         balance = Decimal(0)
         invoice = None
         due = c.due_on
-        dims = dimensions(c)
+        dims = dimensions(c, job)
         for day in days:
-            while i < len(c.history) and c.history[i].effective_on <= day:
-                e = c.history[i]
-                balance += e.delta
-                if e.event == "invoice":
+            while i < len(history) and history[i].postings__effective_on <= day:
+                e = history[i]
+                balance += e.postings__delta
+                if e.postings__event == "invoice":
                     invoice = e
                 i += 1
             if not balance:
-                if i == len(c.history):
+                if i == len(history):
                     break
                 continue
             if balance < 0 or not due or not invoice:
@@ -57,22 +73,20 @@ def replay(ws, q):
             values = dict(
                 balance=converted,
                 overdue=converted if late > 0 else 0,
-                inferred=int(invoice.inferred),
+                inferred=int(invoice.postings__inferred),
                 **{k: converted if band == k else 0 for k in BUCKETS},
             )
             attrs = [
                 extra(
-                    "推定开账日|Inferred issue" if invoice.inferred else "开账日|Issued",
-                    invoice.effective_on,
+                    "推定开账日|Inferred issue" if invoice.postings__inferred else "开账日|Issued",
+                    invoice.postings__effective_on,
                 ),
                 extra("到期日|Due", due),
                 extra("逾期天数|Days late", max(0, late)),
                 extra("期末原币余额|Closing in original currency", tagged(c.currency, balance)),
             ]
             if c.shipment_id:
-                attrs.append(
-                    extra("单票|Shipment", c.shipment.number, f"/shipments/{c.shipment_id}")
-                )
+                attrs.append(extra("单票|Shipment", job.number, f"/shipments/{c.shipment_id}"))
             yield Fact(
                 day,
                 c.number,
@@ -80,7 +94,7 @@ def replay(ws, q):
                 dict(**dims, band=dim(band)),
                 values,
                 attrs,
-                invoice.reference,
+                invoice.postings__reference,
             )
 
 

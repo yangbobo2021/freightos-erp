@@ -16,7 +16,7 @@ from ..assistant import workspace_job
 from ..billing.models import AccountEntry
 from ..followups import followups
 from ..ledger import received
-from ..metrics.profit import tax_amount
+from ..metrics.charges import check_tax
 from ..models import DecisionReview, Role, Shipment, Stage
 from ..money import formatted
 from ..sales.tracking import status
@@ -70,7 +70,7 @@ def finances(job):
         code = c.currency
         side = c.direction.lower()
         group = totals[code]
-        tax = tax_amount(c)
+        tax = check_tax(c, sum((e.tax_delta for e in c.events), Decimal(0)))
         if not c.pass_through:
             group["margin"] += (c.amount - tax) * (1 if side == "ar" else -1)
         billed = c.state != "estimated"
