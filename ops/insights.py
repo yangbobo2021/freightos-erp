@@ -31,6 +31,7 @@ from .models import (
     Task,
 )
 from .money import formatted, rounded
+from .movement import CONTAINERS
 from .offices import location_map
 from .records import ReadRecords
 from .transport import FINAL
@@ -369,7 +370,10 @@ class Analytics(Scoped, APIView):
                     for day in days
                 ],
                 "routes": jobs.values("origin", "destination")
-                .annotate(count=Count("id"), boxes=Sum("quantity"))
+                .annotate(
+                    count=Count("id"),
+                    boxes=Sum("quantity", filter=Q(equipment__in=CONTAINERS), default=0),
+                )
                 .order_by("-count", "origin")[:15],
                 "customers": [
                     {

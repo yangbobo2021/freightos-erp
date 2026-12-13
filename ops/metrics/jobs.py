@@ -1,0 +1,333 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+"""Shipment grain for trade mix, throughput, dwell and punctuality."""
+
+from collections import defaultdict
+from datetime import date
+from decimal import Decimal
+
+from django.db.models import OuterRef, Subquery
+from django.utils import timezone
+
+from ..models import Audit, Container, Milestone, Shipment, Stage
+from ..movement import CONTAINERS
+from ..sea.models import Stuffing
+from .definitions import (
+    JOBS,
+    Fact,
+    Measure,
+    Report,
+    count,
+    distinct,
+    extra,
+    job_dimensions,
+    mean,
+    rate,
+)
+from .query import chunks
+
+EVENTS = {"depart": Stage.DEPARTED, "arrive": Stage.ARRIVED, "deliver": Stage.DELIVERED}
+DATES = {
+    "created": "建单日|Created",
+    "etd": "最新计划离港日|Latest ETD",
+    "eta": "最新计划抵港日|Latest ETA",
+    "depart": "实际离港日|Actual departure",
+    "arrive": "实际抵港日|Actual arrival",
+    "deliver": "签收日|Delivered",
+}
+TEU = {"20": Decimal(1), "40": Decimal(2), "45": Decimal("2.25")}
+
+
+def jobs(ws, query):
+    q = Shipment.objects.filter(workspace=ws).exclude(stage=Stage.CANCELLED)
+    if query.by == "created":
+        q = q.filter(**query.window("created_at", True))
+        order = "created_at"
+    elif query.by in EVENTS:
+        events = Milestone.objects.filter(
+            workspace=ws, shipment_id=OuterRef("pk"), stage=EVENTS[query.by]
+        ).order_by("occurred_on", "id")
+        q = q.annotate(cohort=Subquery(events.values("occurred_on")[:1])).filter(
+            **query.window("cohort")
+        )
+        order = "cohort"
+    else:
+        order = "consol__" + query.by
+        q = q.filter(**query.window(order))
+    q = q.select_related("consol", "owner__user").order_by("-" + order, "-pk")
+    return chunks(q.iterator(chunk_size=300))
+
+
+def day(j, by, dates):
+    if by == "created":
+        return timezone.localdate(j.created_at)
+    if by in EVENTS:
+        return dates[EVENTS[by]]
+    return getattr(j.consol, by)
+
+
+def timeline(ws, ids):
+    dates = defaultdict(dict)
+    recorded = {}
+    events = (
+        Milestone.objects.filter(workspace=ws, shipment_id__in=ids)
+        .order_by("occurred_on", "id")
+        .values_list("shipment_id", "stage", "occurred_on", "created_at")
+    )
+    for pk, stage, when, logged in events:
+        dates[pk].setdefault(stage, when)
+        if stage in (Stage.LOADED, Stage.DEPARTED, Stage.ARRIVED, Stage.DELIVERED):
+            recorded.setdefault(pk, logged)
+    return dates, recorded
+
+
+def boxes(ws, ids, recorded):
+    # FCL sea units already point at a single-job Container. Do not count them twice.
+    out = defaultdict(dict)
+    for c in Container.objects.filter(workspace=ws, shipment_id__in=ids).order_by("pk"):
+        loaded = recorded.get(c.shipment_id)
+        if c.returned and not (loaded and c.created_at <= loaded <= c.updated_at):
+            continue
+        out[c.shipment_id]["c" + str(c.pk)] = extra(
+            "整箱|Full container", c.code, f"/containers/{c.pk}"
+        )
+    loose = Stuffing.objects.filter(
+        workspace=ws,
+        part__shipment_id__in=ids,
+        part__active=True,
+        voided="",
+        unit__booking__service="lcl",
+    ).exclude(unit__state="void")
+    for job, unit, code in loose.order_by("pk").values_list(
+        "part__shipment_id", "unit_id", "unit__code"
+    ):
+        out[job]["u" + str(unit)] = extra("拼箱|Shared container", code, f"/work/sea-units/{unit}")
+    return out
+
+
+def original_plans(ws, rows):
+    names = {j.pk: j.consol.number for j in rows if j.consol_id}
+    original = defaultdict(dict)
+    log = Audit.objects.filter(
+        workspace=ws, resource="shipment", action="schedule_change", target__in=list(names)
+    )
+    for job, changes in log.order_by("pk").values_list("target", "changes"):
+        if names[job] != changes.get("consol"):
+            continue
+        for key in ("etd", "eta"):
+            if prior := changes.get("changes", {}).get(key, {}).get("before"):
+                original[job].setdefault(key, date.fromisoformat(prior))
+    return original
+
+
+def job_links(j):
+    return [
+        extra("客户|Customer", j.customer_name, f"/customers/{j.customer_id}"),
+        extra("线路|Lane", j.origin + " → " + j.destination),
+        *(
+            [
+                extra("集运|Consolidation", j.consol.number, f"/consols/{j.consol_id}"),
+                extra("承运人|Carrier", j.consol.carrier),
+            ]
+            if j.consol_id
+            else []
+        ),
+    ]
+
+
+def traffic(ws, q):
+    for batch in jobs(ws, q):
+        ids = [j.pk for j in batch]
+        dates, recorded = timeline(ws, ids)
+        registered = boxes(ws, ids, recorded)
+        for j in batch:
+            marks = dates[j.pk]
+            n = j.quantity if j.equipment in CONTAINERS else 0
+            actual = registered[j.pk]
+            values = dict(
+                pieces=j.packages,
+                kg=j.weight,
+                cbm=j.volume,
+                planned=n,
+                teu=TEU.get(j.equipment[:2], 0) * n,
+                actual=tuple(actual),
+                complete=all(v is not None for v in (j.packages, j.weight, j.volume)),
+                missing_pieces=j.packages is None,
+                missing_kg=j.weight is None,
+                missing_cbm=j.volume is None,
+                masters=(j.consol_id,) if j.consol_id else (),
+                accounts=(j.customer_id,),
+                direct=j.direct,
+                departed=Stage.DEPARTED in marks,
+                delivered=Stage.DELIVERED in marks,
+            )
+            yield Fact(
+                day(j, q.by, marks),
+                j.number,
+                f"/shipments/{j.pk}",
+                job_dimensions(j),
+                values,
+                [
+                    *job_links(j),
+                    extra("装载单元|Units", f"{j.quantity} × {j.equipment}"),
+                    *actual.values(),
+                ],
+                j.reference,
+            )
+
+
+def punctual(actual, plan):
+    if actual is not None and plan is not None:
+        return actual <= plan
+
+
+def lag(actual, plan):
+    if actual is not None and plan is not None:
+        return max((actual - plan).days, 0)
+
+
+def service(ws, q):
+    for batch in jobs(ws, q):
+        dates, _ = timeline(ws, [j.pk for j in batch])
+        original = original_plans(ws, batch)
+        for j in batch:
+            marks = dates[j.pk]
+            c = j.consol
+            etd, eta = (c.etd, c.eta) if c else (None, None)
+            initial = original[j.pk]
+            first_etd = initial.get("etd", etd)
+            first_eta = initial.get("eta", eta)
+            dep, arr, end = (marks.get(s) for s in EVENTS.values())
+            missed_dep = bool(etd and etd < q.today and not dep)
+            missed_arr = bool(eta and eta < q.today and not arr)
+            wait = (end - arr).days if arr and end else None
+            ongoing = (q.today - arr).days if arr and not end else None
+            values = dict(
+                etd_hit=punctual(dep, first_etd),
+                eta_hit=punctual(arr, first_eta),
+                current_etd_hit=punctual(dep, etd),
+                current_eta_hit=punctual(arr, eta),
+                changed=bool(initial),
+                dep_delay=lag(dep, first_etd),
+                arr_delay=lag(arr, first_eta),
+                missing_dep=missed_dep,
+                missing_arr=missed_arr,
+                no_plan=not c,
+                delivered=bool(end),
+                dwell=wait,
+                awaiting=ongoing is not None,
+                open_dwell=ongoing,
+            )
+            details = [
+                *job_links(j),
+                extra("原计划离港|Initial ETD", first_etd),
+                extra("最新计划离港|Latest ETD", etd),
+                extra("实际离港|Departed", dep),
+                extra("原计划抵港|Initial ETA", first_eta),
+                extra("最新计划抵港|Latest ETA", eta),
+                extra("实际抵港|Arrived", arr),
+                extra("签收|Delivered", end),
+            ]
+            yield Fact(
+                day(j, q.by, marks),
+                j.number,
+                f"/shipments/{j.pk}",
+                job_dimensions(j),
+                values,
+                details,
+                j.reference,
+            )
+
+
+VOLUME = Report(
+    "volume",
+    "货量与流向|Volume & lanes",
+    "未取消的单票。件重体积按单票已填数据统计，未填项另列。实箱与集运按每个统计范围独立去重。|Non-cancelled jobs. Missing measurements are listed separately. Physical containers and consolidations are distinct within each selection.",
+    DATES,
+    JOBS,
+    (
+        count("jobs", "票量|Jobs"),
+        Measure("pieces", "总件数|Packages", mode="observed"),
+        Measure("kg", "毛重|Gross weight", "kg", mode="observed", places=3),
+        Measure("cbm", "体积|Volume", "m³", mode="observed", places=3),
+        Measure(
+            "planned",
+            "计划箱量|Planned containers",
+            note="只计集装箱型的计划数量。|Only container equipment counts.",
+        ),
+        Measure(
+            "teu",
+            "计划标准箱|Planned TEU",
+            "TEU",
+            places=2,
+            note="20 英尺计 1，40 英尺计 2，45 英尺计 2.25。|20 ft = 1, 40 ft = 2, 45 ft = 2.25.",
+        ),
+        distinct(
+            "actual",
+            "登记实箱|Registered boxes",
+            "整箱登记与已装入的拼箱。同一拼箱涉及多票时，分组不可直接相加。|FCL registrations and stuffed LCL units. Shared containers make group totals non-additive.",
+        ),
+        distinct("masters", "集运数|Consolidations"),
+        distinct("accounts", "客户数|Customers"),
+        Measure("direct", "直单票数|Direct jobs"),
+        Measure("departed", "已离港|Departed"),
+        Measure("delivered", "已签收|Delivered"),
+        rate(
+            "complete",
+            "件重资料完整率|Measurement coverage",
+            "件数、毛重、体积均已填的单票占比。|Jobs with pieces, weight and volume supplied.",
+        ),
+        Measure("missing_pieces", "缺件数|No package count"),
+        Measure("missing_kg", "缺毛重|No weight"),
+        Measure("missing_cbm", "缺体积|No volume"),
+    ),
+    traffic,
+    "mode",
+)
+
+SERVICE = Report(
+    "service",
+    "准点与停留|Service & dwell",
+    "按单票的集运计划与实际节点比较。原计划取该票首次改期前日期，缺失实际或计划的票不计入准点率。逾期待登记按最新计划判断。|Job milestones compared with the master schedule before the first recorded change. Missing plans and actuals are excluded from punctuality. Overdue flags use the latest plan.",
+    {"eta": DATES["eta"], **DATES},
+    JOBS,
+    (
+        count("jobs", "票量|Jobs"),
+        rate(
+            "eta_hit",
+            "抵港准点率|On-time arrivals",
+            "实际抵港不晚于原计划。|Arrived on or before the initial ETA.",
+        ),
+        rate(
+            "etd_hit",
+            "离港准点率|On-time departures",
+            "实际离港不晚于原计划。|Left on or before the initial ETD.",
+        ),
+        rate("current_eta_hit", "最新计划抵港准点率|On time vs latest ETA"),
+        rate("current_etd_hit", "最新计划离港准点率|On time vs latest ETD"),
+        mean(
+            "arr_delay",
+            "平均抵港延误|Mean arrival delay",
+            note="准点计零天，按原计划。|Measured against the initial plan. Early arrivals count as zero.",
+        ),
+        mean(
+            "dep_delay",
+            "平均离港延误|Mean departure delay",
+            note="准点计零天，按原计划。|Measured against the initial plan. Early departures count as zero.",
+        ),
+        Measure("missing_arr", "抵港逾期待登记|Arrival overdue"),
+        Measure("missing_dep", "离港逾期待登记|Departure overdue"),
+        Measure("changed", "曾改期|Rescheduled"),
+        Measure("no_plan", "未关联集运|No consolidation"),
+        Measure("delivered", "已签收|Delivered"),
+        mean("dwell", "抵港至签收|Arrival to delivery"),
+        Measure("awaiting", "已抵未签收|Arrived, undelivered"),
+        mean(
+            "open_dwell",
+            "仍待签收天数|Days awaiting delivery",
+            note="抵达后至今天，尚未签收。|From arrival to today, excluding delivered jobs.",
+        ),
+    ),
+    service,
+    "carrier",
+    "eta_hit",
+)

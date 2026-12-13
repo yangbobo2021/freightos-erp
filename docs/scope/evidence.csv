@@ -466,8 +466,11 @@ F136,ops/tests/test_ocean.py::BookingTests.test_co_load_proposals_exclude_cutoff
 F136,ops/tests/test_ocean.py::BookingTests.test_import_full_container_for_forwarder_cancel_after_booking
 F136,ops/tests/test_ocean.py::BookingTests.test_non_containerized_specific_account_and_explicit_timing_exception
 F136,web/tests/ocean.spec.ts::combine two shipments for co-loading and record a carrier reply before booking
+F146,ops/tests/test_metrics.py::TrafficReports.test_service_initial_and_revised_schedule_missing_receipt_and_open_dwell
 F147,ops/tests/test_ports.py::PortTests.test_actual_sequence_service_negotiation_and_interruption
 F147,ops/tests/test_ports.py::PortTests.test_forecast_separates_estimate_operator_override_and_actual
+F150,ops/tests/test_metrics.py::TrafficReports.test_one_shared_box_distinct_globally_and_within_either_customer
+F150,ops/tests/test_metrics.py::TrafficReports.test_separate_units_weights_countries_missing_and_cancelled_jobs
 F153,ops/tests/test_allotments.py::ContractTests.test_shared_balance_guarantees_partial_release_and_consumption
 F153,web/tests/ocean.spec.ts::combine two shipments for co-loading and record a carrier reply before booking
 F153,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment
@@ -582,6 +585,13 @@ G010,ops/tests/test_settlement.py::Settlement.test_preview_orders_by_due_date_an
 G010,ops/tests/test_statements.py::PeriodTests.test_same_deposit_only_contributes_to_cash_at_receipt_and_refund
 G010,"web/tests/billing.spec.ts::resolve a dispute, credit one line and reverse a payment across bills"
 G011,ops/tests/test_settlement.py::Settlement.test_reduce_preserves_original_and_cannot_consume_applied_cash
+G012,ops/tests/test_metrics.py::TrafficReports.test_local_date_comparison_and_drill_apply_the_same_filters_and_no_money
+G012,ops/tests/test_metrics.py::TrafficReports.test_one_shared_box_distinct_globally_and_within_either_customer
+G012,ops/tests/test_metrics.py::TrafficReports.test_separate_units_weights_countries_missing_and_cancelled_jobs
+G013,ops/tests/test_metrics.py::TrafficReports.test_service_initial_and_revised_schedule_missing_receipt_and_open_dwell
+G014,ops/tests/test_metrics.py::TrafficReports.test_invalid_scopes_and_paginated_intersections
+G014,ops/tests/test_metrics.py::TrafficReports.test_local_date_comparison_and_drill_apply_the_same_filters_and_no_money
+G014,ops/tests/test_metrics.py::TrafficReports.test_one_shared_box_distinct_globally_and_within_either_customer
 G014,"web/tests/cashflow.spec.ts::reconcile a daily cash bar with underlying invoices, overdue obligations and export"
 G018,ops/tests/test_cashflow.py::Outlook.test_partial_promise_allocated_by_oldest_and_no_past_day_in_forecast
 G018,ops/tests/test_collection.py::Collections.test_drafts_and_queue_exclude_unbilled_paid_ap_disputed_and_current

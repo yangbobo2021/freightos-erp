@@ -1,0 +1,255 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+"""Measures, dimensions and source rows for the operational reporting API."""
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import Decimal
+
+from ..money import rounded
+
+MISSING = "~"
+DIMENSIONS = {
+    "mode": "运输方式|Mode",
+    "direction": "业务方向|Direction",
+    "category": "货类|Cargo type",
+    "equipment": "装载单元|Equipment",
+    "customer": "客户|Customer",
+    "owner": "负责人|Owner",
+    "carrier": "承运人|Carrier",
+    "lane": "线路|Trade lane",
+    "origin": "起运地|Origin",
+    "destination": "目的地|Destination",
+    "from_country": "起运国家或地区|Origin country or region",
+    "to_country": "目的国家或地区|Destination country or region",
+    "stage": "业务状态|Status",
+    "consol": "集运|Consolidation",
+    "service": "服务类型|Service",
+    "incoterm": "贸易术语|Incoterm",
+    "kind": "类别|Type",
+    "state": "状态|State",
+    "priority": "优先级|Priority",
+    "office": "公司或分支|Office",
+}
+LANE = ("lane", "origin", "destination", "from_country", "to_country")
+TRADE = ("mode", "direction", "category", "customer", "carrier", *LANE, "equipment")
+JOBS = (*TRADE, "stage", "owner", "consol", "incoterm")
+
+
+def dim(key, label=None):
+    if key is None or key == "":
+        return (MISSING, "")
+    value = str(key)
+    # Keep empty, literal "~" and user-entered labels separate in groups.
+    return (
+        ("~" + value) if value.startswith("~") else value,
+        str(label if label is not None else key),
+    )
+
+
+def lane(row):
+    return dict(
+        origin=dim(row.origin),
+        destination=dim(row.destination),
+        lane=dim(row.origin + "-" + row.destination, row.origin + " → " + row.destination),
+        from_country=dim(row.origin[:2]),
+        to_country=dim(row.destination[:2]),
+    )
+
+
+def who(person):
+    return dim(person.pk, person.user.username) if person else dim(None)
+
+
+def job_dimensions(j):
+    c = j.consol
+    return dict(
+        **lane(j),
+        mode=dim(j.mode),
+        direction=dim(j.direction),
+        category=dim(j.category),
+        customer=dim(j.customer_id, j.customer_name),
+        owner=who(j.owner),
+        carrier=dim(c.carrier if c else None),
+        equipment=dim(j.equipment),
+        stage=dim(j.stage),
+        incoterm=dim(j.incoterm),
+        consol=dim(j.consol_id, c.number if c else None),
+    )
+
+
+def extra(label, value, href=""):
+    return (label, str(value) if value is not None else "", href)
+
+
+@dataclass(slots=True)
+class Fact:
+    day: date
+    number: str
+    href: str
+    dims: dict
+    values: dict
+    details: list = field(default_factory=list)
+    ref: str = ""
+
+    def matches(self, term):
+        return (
+            not term
+            or term in self.number.casefold()
+            or term in self.ref.casefold()
+            or any(term in label.casefold() for _, label in self.dims.values())
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class Measure:
+    key: str
+    title: str
+    unit: str = ""
+    mode: str = "sum"
+    places: int = 0
+    note: str = ""
+    base: str = ""
+
+    def describe(self):
+        return dict(
+            key=self.key,
+            title=self.title,
+            unit=self.unit,
+            mode=self.mode,
+            places=self.places,
+            note=self.note,
+        )
+
+    def value(self, values):
+        if self.mode == "count":
+            return 1
+        x = values.get(self.key)
+        if self.mode == "distinct" and not x:
+            return None
+        return x
+
+    def individual(self, values):
+        x = self.value(values)
+        if x is None:
+            return None
+        if self.mode == "distinct":
+            return str(len(set(x)))
+        if self.mode == "rate":
+            return "100" if x else "0"
+        if self.mode == "ratio":
+            base = values.get(self.base)
+            if not base:
+                return None
+            x = Decimal(x) * 100 / Decimal(base)
+        return str(rounded(int(x) if isinstance(x, bool) else x, self.places))
+
+
+def count(key, title, note=""):
+    return Measure(key, title, mode="count", note=note)
+
+
+def distinct(key, title, note=""):
+    return Measure(key, title, mode="distinct", note=note)
+
+
+def rate(key, title, note=""):
+    return Measure(key, title, "%", mode="rate", places=2, note=note)
+
+
+def mean(key, title, unit="天|days", note=""):
+    return Measure(key, title, unit, mode="mean", places=2, note=note)
+
+
+@dataclass(frozen=True, slots=True)
+class Report:
+    key: str
+    title: str
+    note: str
+    dates: dict
+    dimensions: tuple
+    measures: tuple
+    rows: Callable
+    group: str
+    metric: str = ""
+    commercial: bool = False
+    future: bool = False
+
+    def metadata(self):
+        return dict(
+            key=self.key,
+            title=self.title,
+            note=self.note,
+            dates=self.dates,
+            dimensions={k: DIMENSIONS[k] for k in self.dimensions},
+            measures=[m.describe() for m in self.measures],
+            group=self.group,
+            metric=self.metric or self.measures[0].key,
+            commercial=self.commercial,
+            future=self.future,
+        )
+
+
+class Stat:
+    __slots__ = ("measure", "seen", "n", "total", "den")
+
+    def __init__(self, m):
+        self.measure = m
+        self.seen = set() if m.mode == "distinct" else None
+        self.n = 0
+        self.total = 0
+        self.den = 0
+
+    def include(self, x, values):
+        if x is None:
+            return
+        self.n += 1
+        m = self.measure
+        if m.mode == "distinct":
+            self.seen.update(x)
+        else:
+            self.total += x
+            if m.mode == "ratio":
+                self.den += values.get(m.base, 0)
+
+    def result(self):
+        m = self.measure
+        n = self.n
+        value = self.total
+        if m.mode == "distinct":
+            value = len(self.seen)
+        elif m.mode in ("rate", "mean", "ratio"):
+            divisor = self.den if m.mode == "ratio" else n
+            value = Decimal(value) * (1 if m.mode == "mean" else 100) / divisor if divisor else None
+        elif m.mode == "observed" and not n:
+            value = None
+        return dict(
+            n=n,
+            value=format(rounded(value, m.places), "f") if value is not None else None,
+            **(
+                dict(
+                    sum=format(self.total, "f")
+                    if isinstance(self.total, Decimal)
+                    else str(self.total),
+                    denominator=str(self.den if m.mode == "ratio" else n),
+                )
+                if m.mode in ("rate", "mean", "ratio")
+                else {}
+            ),
+        )
+
+
+class Totals:
+    __slots__ = ("stats", "count")
+
+    def __init__(self, measures):
+        self.count = 0
+        self.stats = [Stat(m) for m in measures]
+
+    def add(self, values):
+        self.count += 1
+        for col in self.stats:
+            col.include(col.measure.value(values), values)
+
+    def summary(self):
+        return dict(count=self.count, measures={x.measure.key: x.result() for x in self.stats})

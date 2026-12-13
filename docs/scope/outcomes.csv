@@ -142,8 +142,8 @@ F140,经营分析,主管,assurance,核对标准经营报表全集,external
 F141,经营分析,主管,assurance,核对多维分析视图全集,external
 F142,经营分析,主管,business,向客户或代理开放适用承运表现,extension
 F143,经营分析,主管,business,按海运承运商统计订舱转化,analytics
-F144,经营分析,主管,business,按未来船期查看未履行预约,analytics
-F145,经营分析,主管,business,分线路分析订舱变化与原因,analytics
+F144,经营分析,主管,business,按未来船期对照历史接受率与未履行预约,analytics
+F145,经营分析,主管,business,按地区和分支分析海运订舱人工及自动办理比例与偏差,analytics
 F146,经营分析,主管,business,比较实际与计划船期的准点表现,analytics
 F147,经营分析,主管,business,衡量港口和船舶周转时长,extension
 F148,经营分析,主管,business,按未来货量预测柜型需求,extension
