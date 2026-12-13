@@ -21,6 +21,7 @@ export type Field = {
   places?: number
   scanner?: boolean
   template?: Phrase[]
+  station?: string
   readonly?: boolean
 }
 export type Command = { code: string; title: Phrase; preview: boolean; style: string; help: Phrase }

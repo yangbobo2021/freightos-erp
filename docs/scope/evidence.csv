@@ -13,6 +13,7 @@ A004,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_book
 A004,ops/tests/test_airmatch.py::Assemble.test_group_quote_and_standalone_jobs_rank_routes_and_link_charges_once
 A004,ops/tests/test_concurrency.py::ConcurrentOperations.test_last_flight_space_between_two_airfiles
 A004,ops/tests/test_concurrency.py::ConcurrentOperations.test_two_planners_assemble_against_the_same_available_space
+A004,web/tests/stationtime.spec.ts::Use the airport clock at both ends and disambiguate a repeated hour
 A004,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 A005,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_booking_lifecycle
 A005,ops/tests/test_airadvice.py::AdviceTests.test_independent_allotment_after_prealert_and_agent_rerouting
@@ -54,10 +55,12 @@ A012,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_dama
 A012,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through the assigned task and reconcile the master"
 A013,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 A014,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
+A014,ops/tests/test_air.py::AirTests.test_local_flight_clocks_resolve_exact_airports_for_registration_and_changes
 A014,ops/tests/test_airadvice.py::AdviceTests.test_independent_allotment_after_prealert_and_agent_rerouting
 A014,ops/tests/test_airprogress.py::ProgressTests.test_partner_changes_or_manual_progress_invalidate_previous_preview
 A014,ops/tests/test_airservice.py::AirService.test_split_connection_compares_last_batch_to_customer_date_and_replans
 A014,ops/tests/test_handling.py::GroundTests.test_actual_misconnection_rebooks_only_unflown_leg
+A014,web/tests/stationtime.spec.ts::Use the airport clock at both ends and disambiguate a repeated hour
 B001,ops/tests/test_riverfleet.py::RiverFleet.test_site_network_scope_approval_and_unique_ris
 B002,ops/tests/test_riverfleet.py::RiverFleet.test_identifier_scope_contract_deadline_and_format
 B002,ops/tests/test_riverfleet.py::RiverFleet.test_unavailable_or_inconsistent_vessel_cannot_gain_capacity
@@ -1007,8 +1010,10 @@ K002,ops/tests/test_air.py::AirTests.test_waybill_ranges_issue_void_and_access
 K002,ops/tests/test_concurrency.py::ConcurrentOperations.test_last_flight_space_between_two_airfiles
 K002,ops/tests/test_pricing.py::PricingTests.test_approval_snapshot_duplicate_requests_and_conversion
 K002,ops/tests/test_product.py::ProfileTests.test_profiles_are_independent_and_closing_blocks_old_replay_and_invites
+K004,ops/tests/test_air.py::AirTests.test_local_flight_clocks_resolve_exact_airports_for_registration_and_changes
 K004,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_booking_lifecycle
 K004,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
+K004,web/tests/stationtime.spec.ts::Use the airport clock at both ends and disambiguate a repeated hour
 K004,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 K006,ops/tests/test_airtransfer.py::AirTransferTests.test_split_confirmed_bookings_create_tracking_only_and_reuse_local_service
 K006,ops/tests/test_arrivals.py::ArrivalTests.test_accepted_correction_compares_instead_of_replacing_existing_facts

@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { useState, useRef, useEffect, useId } from "react"
-import { CalendarClock, ChevronDown, Plus, Trash2, X } from "lucide-react"
+import { ChevronDown, Plus, Trash2, X } from "lucide-react"
 import { useLang, useQuery, useDebounced } from "../api"
+import { TimeInput } from "./time-input"
 import { AirportField } from "../editor"
 import { ScanInput } from "./scan"
 import { PhotoInput, SignatureInput } from "./proof"
@@ -171,65 +172,14 @@ function Reference({
   )
 }
 
-function zone(offset: number) {
-  const pad = (n: number) => String(n).padStart(2, "0")
-  return (
-    (offset < 0 ? "-" : "+") + pad(Math.floor(Math.abs(offset) / 60)) + ":" + pad(Math.abs(offset) % 60)
-  )
-}
-const zones = Array.from({ length: 105 }, (_, i) => zone(i * 15 - 720))
-function TimeInput({
-  value,
-  name,
-  title,
-  required,
-  update,
-}: {
-  value: string
+type InputProps = {
+  station?: string
+  f: Field
+  current: Value
+  path: string
   name: string
-  title: string
-  required: boolean
-  update: (v: string) => void
-}) {
-  const { t } = useLang()
-  const [tz, set] = useState(() =>
-    value.endsWith("Z")
-      ? "+00:00"
-      : value.match(/[+-]\d\d:\d\d$/)?.[0] || zone(-new Date().getTimezoneOffset()),
-  )
-  const digits = value.replace(/(Z|[+-]\d\d:\d\d)$/, "")
-  return (
-    <div className="work-time">
-      <CalendarClock size={14} />
-      <input
-        aria-label={title}
-        name={name}
-        type="datetime-local"
-        min="1900-01-01T00:00"
-        max="9998-12-31T23:59"
-        step="any"
-        required={required}
-        value={digits}
-        onChange={(e) => update(e.target.value ? e.target.value + tz : "")}
-      />
-      <select
-        value={tz}
-        aria-label={title + t(" · 时区", " · UTC offset")}
-        onChange={(e) => {
-          set(e.target.value)
-          if (digits) update(digits + e.target.value)
-        }}
-      >
-        {zones.map((z) => (
-          <option value={z} key={z}>
-            UTC{z}
-          </option>
-        ))}
-      </select>
-    </div>
-  )
+  update: (v: Value) => void
 }
-type InputProps = { f: Field; current: Value; path: string; name: string; update: (v: Value) => void }
 function TextFileInput({ f, current, name, update }: InputProps) {
   const xml = f.kind === "xml"
   const edi = f.kind === "edi"
@@ -356,7 +306,7 @@ function TextFileInput({ f, current, name, update }: InputProps) {
   )
 }
 
-function Input({ f, current, path, name, update }: InputProps) {
+function Input({ f, current, path, name, update, station }: InputProps) {
   const { t } = useLang()
   const scalar = String(current ?? "")
   const title = t(...f.label)
@@ -388,7 +338,8 @@ function Input({ f, current, path, name, update }: InputProps) {
     )
   if (f.kind === "csv" || f.kind === "edi" || f.kind === "xml" || f.kind === "sheet")
     return <TextFileInput {...{ f, current, path, name, update }} />
-  if (f.kind === "instant") return <TimeInput {...common} title={title} update={update} />
+  if (f.kind === "instant")
+    return <TimeInput {...common} station={station} title={title} update={update} />
   if (f.kind === "bool")
     return (
       <input
@@ -511,6 +462,9 @@ export function Fields({
           const props = {
             f,
             current: data[f.name],
+            station: f.station
+              ? String(data[f.station] ?? (/^[A-Z]{5}$/.test(f.station) ? f.station : ""))
+              : undefined,
             path: path + f.name,
             name: prefix + f.name,
             update: (v: Value) => change(f.name, v),

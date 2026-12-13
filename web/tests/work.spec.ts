@@ -47,12 +47,14 @@ test("assemble two airwaybills, preview cargo labels, search from capacity and r
     destination: "FRA",
     cutoff: day(2) + "T05:00",
     depart: day(2) + "T09:00",
-    arrive: day(2) + "T22:30",
+    // Frankfurt local arrival is still on day 2 in the Shanghai office, before the original ETA.
+    arrive: day(2) + "T15:30",
     pieces: "10",
     weight: "220",
     volume: "2.4",
     reference: "S-88",
   })
+  await expect(dialog(p).locator(".work-time-box").last()).toContainText("Europe/Berlin")
   await save(p, "保存")
   await expect(p.locator("h1")).toContainText("PN721")
   await expect(p.locator(".work-facts")).toContainText("Asia/Shanghai")
@@ -87,6 +89,7 @@ test("assemble two airwaybills, preview cargo labels, search from capacity and r
     await expect(p.locator(".work-block").filter({ hasText: "分单凭据" })).toContainText(key)
   }
   await open(p, "智能选路", { earliest: day(1) + "T09:00", latest: day(3) + "T09:00" })
+  await expect(dialog(p).locator(".work-time-box").first()).toContainText("Asia/Shanghai · UTC+08:00")
   await button(dialog(p), "查看方案").click()
   await expect(p.locator(".work-choice")).toContainText("PN721")
   await button(dialog(p), "核对方案").click()

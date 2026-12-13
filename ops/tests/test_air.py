@@ -8,6 +8,44 @@ from .air import AirCase
 
 
 class AirTests(AirCase):
+    def test_local_flight_clocks_resolve_exact_airports_for_registration_and_changes(self):
+        hits = self.call("get", "airports", {"exact": "JFK"})
+        self.assertEqual([row["time_zone"] for row in hits], ["America/New_York"])
+        self.assertEqual(self.call("get", "airports", dict(exact="usjfk")), hits)
+        for wrong in ("", "CNJFK", "New York", "JFK1"):
+            self.assertEqual(self.call("get", "airports", dict(exact=wrong)), [])
+        form = self.call("get", "work/flights/0/new")
+
+        def stations(form):
+            return {f["name"]: f.get("station") for f in form["fields"] if f["kind"] == "instant"}
+
+        self.assertEqual(
+            stations(form), dict(cutoff="origin", depart="origin", arrive="destination")
+        )
+        self.add("flights", self.flight_data(depart="2027-11-07T01:35"), 400)
+        flight = self.flight(
+            start="PVG",
+            end="JFK",
+            cutoff="2027-11-06T12:00+08:00",
+            depart="2027-11-06T16:00+08:00",
+            arrive="2027-11-07T01:35-04:00",
+        )
+        self.assertEqual(
+            stations(self.form(flight, "impact")),
+            dict(cutoff="CNPVG", depart="CNPVG", arrive="USJFK"),
+        )
+        self.assertIn("01:35 -0400", str(self.view(flight)))
+        options = self.act(
+            flight,
+            "impact",
+            dict(
+                operation="reschedule",
+                arrive="2027-11-07T01:35-05:00",
+                evidence="Updated itinerary",
+            ),
+        )
+        self.assertIn("01:35 -0500", str(options))
+
     def test_waybill_ranges_issue_void_and_access(self):
         data = {
             "carrier": "Pine Air",

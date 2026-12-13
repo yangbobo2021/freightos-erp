@@ -75,6 +75,7 @@ class Field:
     readonly: bool = False
     scanner: bool = False
     template: tuple = ()
+    station: str = ""
 
     def public(self):
         data = {
@@ -84,6 +85,8 @@ class Field:
             "required": self.required,
             "default": self.default,
         }
+        if self.station:
+            data["station"] = self.station
         if self.template:
             data["template"] = [pair(v) for v in self.template]
         if self.scanner:

@@ -39,9 +39,9 @@ from .models import Flight
 from .planner import active_hops, capacity, feasible, hash_values, log_event
 
 TIMES = (
-    instant("cutoff", "承运截止|Carrier cutoff"),
-    instant("depart", "计划起飞|Departure"),
-    instant("arrive", "计划到达|Arrival"),
+    instant("cutoff", "承运截止|Carrier cutoff", station="origin"),
+    instant("depart", "计划起飞|Departure", station="origin"),
+    instant("arrive", "计划到达|Arrival", station="destination"),
 )
 
 
@@ -274,7 +274,7 @@ class Flights(Board):
         ],
         create=True,
         style="primary",
-        help="填写承运方确认的可分配件数、毛重与体积。时间可跨日。|Use confirmed sellable pieces, weight and volume. Dates can span time zones.",
+        help="填写已确认的可售舱位。截止与起飞默认使用起飞机场时间，到达使用目的机场时间。|Enter confirmed capacity. Cutoff and departure use the origin airport clock. Arrival uses destination time.",
     )
     def add_flight(self, obj, d):
         check_schedule(d)
@@ -290,9 +290,9 @@ class Flights(Board):
                 {"reschedule": "调整班期|Reschedule", "cancel": "停航|Cancel flight"},
                 default="reschedule",
             ),
-            instant("cutoff", "新截止|Revised cutoff", False),
-            instant("depart", "新起飞|Revised departure", False),
-            instant("arrive", "新到达|Revised arrival", False),
+            instant("cutoff", "新截止|Revised cutoff", False, station=r.origin),
+            instant("depart", "新起飞|Revised departure", False, station=r.origin),
+            instant("arrive", "新到达|Revised arrival", False, station=r.destination),
             proof("承运通知|Carrier notice"),
         ]
 

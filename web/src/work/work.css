@@ -640,3 +640,27 @@
 .work-selection details[open] {
   width: 100%;
 }
+
+.work-time-box {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.work-time-box small {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.work-time-box small.time-warning {
+  color: var(--danger, #9d3626);
+}
+.work-time-box input[aria-invalid="true"] {
+  border-color: var(--danger, #9d3626);
+}
+@media (max-width: 430px) {
+  .work-time-box .work-time {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

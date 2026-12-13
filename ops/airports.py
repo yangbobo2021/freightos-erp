@@ -82,6 +82,10 @@ class Airports(Scoped, APIView):
     def get(self, request):
         query = request.query_params.get("q", "").strip().casefold()[:100]
         data = airports()
+        if "exact" in request.query_params:
+            key = request.query_params["exact"].strip().upper()
+            match = data.get(key[-3:])
+            return Response([match] if match and key in (match["iata"], match["code"]) else [])
         if not query:
             return Response([data[code] for code in NAMES if code in data])
         fields = ("iata", "code", "icao", "city", "zh", "en")
