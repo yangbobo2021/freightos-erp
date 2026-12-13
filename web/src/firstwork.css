@@ -1,0 +1,133 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.starter-head,
+.start-progress,
+.start-checks,
+.start-choices,
+.start-checks .link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.starter-head,
+.start-progress {
+  justify-content: space-between;
+}
+.start-choices {
+  border-radius: 9px;
+  padding: 3px;
+  background: #f1f5f6;
+  gap: 3px;
+  max-width: 100%;
+}
+.start-choices button {
+  min-height: 33px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  padding: 5px 13px;
+  color: #546a75;
+  font-size: 13px;
+}
+.start-choices button:hover {
+  color: var(--dark);
+  background: #e2edee;
+}
+.start-choices button[aria-pressed="true"] {
+  background: #fff;
+  border-color: #d7e5e3;
+  box-shadow: 0 1px 3px #2548430d;
+  font-weight: 600;
+  color: var(--teal);
+}
+.start-progress,
+.start-checks,
+.first-job p {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+  margin: 13px 0 0;
+}
+.start-checks {
+  border-top: 1px solid var(--line);
+  padding-top: 11px;
+}
+.start-checks .link {
+  margin-left: auto;
+  gap: 5px;
+}
+.start-review {
+  color: #84500a;
+}
+.start-route {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin-top: 15px;
+}
+.start-route label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 550;
+  color: #476069;
+  flex: 1 1 156px;
+  min-width: 0;
+}
+.start-route label:last-of-type {
+  flex-basis: 205px;
+}
+.start-route select {
+  width: 100%;
+  min-width: 0;
+  font-weight: 400;
+  min-height: 39px;
+}
+.start-route .btn {
+  min-height: 39px;
+}
+.first-job .starter-actions > :is(a, button) {
+  background: #fff;
+  border-color: var(--line);
+}
+.first-job .starter-actions > :is(a, button):hover {
+  background: #f4faf9;
+  border-color: #b3dbd3;
+}
+.first-job .starter-actions > :is(a, button) > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .dashboard .first-job {
+    padding: 15px;
+  }
+  .start-choices {
+    display: grid;
+    grid-template-columns: auto auto auto;
+    width: 100%;
+  }
+  .start-choices button {
+    font-size: 12px;
+    padding: 5px 3px;
+    min-height: 36px;
+  }
+  .start-checks {
+    gap: 6px 14px;
+  }
+  .start-checks .link {
+    margin-left: 0;
+    min-height: 30px;
+  }
+  .start-route {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .start-route label:last-of-type:nth-child(3),
+  .start-route .btn {
+    grid-column: 1/-1;
+  }
+  .first-job .starter-actions > :is(a, button) {
+    padding: 10px;
+  }
+}

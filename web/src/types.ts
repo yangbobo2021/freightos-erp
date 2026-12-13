@@ -111,7 +111,14 @@ export type Balance = {
 }
 export type Totals = Record<string, Balance>
 export type Overview = {
-  first_job: { customers: boolean; inbox: boolean; quotes: boolean } | null
+  first_job: {
+    customers?: boolean
+    inbox?: boolean
+    quotes?: boolean
+    rates?: boolean
+    reviewer?: boolean
+    single: Partial<Record<"customers" | "inbox" | "quotes", { id: number; number: string }>>
+  } | null
   date: string
   active: number
   sea: number

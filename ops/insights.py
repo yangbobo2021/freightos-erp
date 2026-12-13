@@ -10,7 +10,7 @@ from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import product
+from . import firstwork, product
 from .access import COMMERCIAL, LEADS, Scoped, positive_id, require
 from .air.timetable import plan_day
 from .metrics.query import instant
@@ -18,12 +18,10 @@ from .models import (
     Audit,
     Charge,
     Container,
-    Customer,
     Document,
     Enquiry,
     Milestone,
     Payment,
-    Quote,
     Role,
     Shipment,
     Stage,
@@ -107,7 +105,7 @@ def totals(workspace, start=None, end=None):
 
 
 @consistent_read
-def overview(request):
+def overview(request, *, onboarding=False):
     from .agenda.queue import worklist
     from .sea.models import SeaUnit
 
@@ -141,14 +139,9 @@ def overview(request):
         .values_list("code", flat=True)
     )
     return {
-        "first_job": None
-        if workspace.training or shipments.exists()
-        else {
-            "customers": Customer.objects.filter(workspace=workspace, active=True).exists(),
-            "inbox": Enquiry.objects.filter(workspace=workspace).exclude(state="archived").exists(),
-            "quotes": commercial
-            and Quote.objects.filter(workspace=workspace).exclude(state="void").exists(),
-        },
+        "first_job": firstwork.facts(request)
+        if onboarding and not workspace.training and not shipments.exists()
+        else None,
         "date": today,
         "active": current.count(),
         "sea": sea.count(),
@@ -177,8 +170,9 @@ def overview(request):
 
 
 class Overview(Scoped, APIView):
+    @consistent_read
     def get(self, request):
-        return Response(overview(request))
+        return Response(overview(request, onboarding=True))
 
 
 class Decisions(Scoped, APIView):
