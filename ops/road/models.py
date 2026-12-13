@@ -513,6 +513,11 @@ class RoadRun(Numbered):
     reason = m.CharField(max_length=300, blank=True)
     began = m.DateTimeField(null=True)
     ended = m.DateTimeField(null=True)
+    last_at = m.DateTimeField(null=True)
+    current = m.PositiveIntegerField(default=1)
+    opening = units(null=True)
+    closing = units(null=True)
+    latest = m.JSONField(default=dict)
 
     class Meta(Numbered.Meta):
         constraints = [
@@ -546,6 +551,9 @@ class RoadStop(Record):
     arrived = m.DateTimeField(null=True)
     started = m.DateTimeField(null=True)
     departed = m.DateTimeField(null=True)
+    packages = m.PositiveIntegerField(default=0)
+    meter = units(null=True)
+    handled = m.DateTimeField(null=True)
     details = m.JSONField(default=dict)
 
     class Meta:
@@ -559,3 +567,25 @@ class RoadStop(Record):
             ),
         ]
         indexes = [m.Index(fields=["place", "kind", "departed"])]
+
+
+class RoadEvent(Numbered):
+    run = m.ForeignKey(RoadRun, on_delete=P, related_name="events")
+    stop = m.ForeignKey(RoadStop, on_delete=P, related_name="events", null=True)
+    kind = m.CharField(max_length=20)
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    at = m.DateTimeField()
+    reference = m.CharField(max_length=120, blank=True)
+    witness = m.CharField(max_length=120, blank=True)
+    pieces = m.PositiveIntegerField(default=0)
+    evidence = m.CharField(max_length=300)
+    details = m.JSONField(default=dict)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                "stop", Lower("reference"), condition=m.Q(kind="batch"), name="road_stop_receipt"
+            ),
+        ]
+        indexes = [m.Index(fields=["run", "at"])]

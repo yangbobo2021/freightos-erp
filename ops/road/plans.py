@@ -71,8 +71,19 @@ def export(v, t):
     )
 
 
-def choices(board, d):
-    work = Work(board, d)
+def choices(board, d, replacing=None):
+    if replacing:
+        # Only orders actually carried on this run can be moved.
+        d["orders"] = [
+            dict(order=x.order, pinned=None)
+            for x in replacing.stops.filter(kind="pickup")
+            .select_related("order")
+            .order_by("sequence")
+        ]
+        ensure(all(x["shift"] != replacing.shift for x in d["teams"]), "改派请选择其他班次。")
+    work = Work(board, d, replacing=bool(replacing))
+    if replacing:
+        work.inputs["replacing"] = (replacing.pk, replacing.version)
     candidates = work.candidates(d["focus"])
     query = parameters(d)
     results = []
@@ -128,17 +139,24 @@ def sync(board, plan):
         )
 
 
-def install(board, d):
+def install(board, d, replacing=None):
     selected = d.pop("snapshot")
     evidence = d.pop("evidence")
     partial = d.pop("partial")
-    work, query, candidates = choices(board, d)
+    work, query, candidates = choices(board, d, replacing)
     for sol, trips, report, signature in candidates:
         if signature == selected:
             break
     else:
         raise Conflict("候选班次、路段、预测样本或委托依据已有变化，请重新计算。")
     ensure(partial or not report["skipped"], "部分委托尚未分配，请确认保留。")
+    if replacing:
+        ensure(not report["skipped"], "改派须覆盖原运次所有委托。")
+        release(board, replacing, evidence)
+        revise(replacing.shift)
+        for x in work.all.values():
+            x.refresh_from_db()
+        report["replaces"] = replacing.number
     record = board.add(
         RoadPlan,
         "RPL",

@@ -186,6 +186,39 @@ def gaps(r):
     return notes
 
 
+def trips(board, r):
+    from . import dispatch, plans, routing
+
+    return table(
+        "运次交接|Trip history",
+        [
+            "运次|Trip",
+            "站序|Stop",
+            "作业|Task",
+            "场所|Site",
+            "预计到达|ETA",
+            "实际到达|Arrived",
+            "实交件数|Handed over",
+            "确认|Confirmed",
+            "状态|State",
+        ],
+        [
+            [
+                link(x.run, plans.RUNS) if board.req.member.role in c.INSPECT else x.run.number,
+                x.sequence,
+                label(routing.STOPS[x.kind]),
+                places.addr(x.place),
+                stamp(x.arrival),
+                stamp(x.arrived),
+                x.packages,
+                stamp(x.handled),
+                state(x.state, dispatch.STATES),
+            ]
+            for x in r.stops.select_related("place", "run").order_by("run_id", "sequence")
+        ],
+    )
+
+
 def latest(r):
     return table(
         "时段和变更|Prior windows",
@@ -292,6 +325,7 @@ class Orders(c.RoadBoard):
                     for x in r.onward.order_by("pk")
                 ],
             ),
+            trips(self, r),
             latest(r),
             *intake.audit_source(self, r, FORM),
             notes=gaps(r),

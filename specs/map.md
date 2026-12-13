@@ -86,3 +86,4 @@ meta.md       规约的规约
 | [cartage.md](packages/cartage.md) | 陆侧委托、地点与交接 |
 | [roadintake.md](packages/roadintake.md) | 智能取送受理与批量导入 |
 | [routing.md](packages/routing.md) | 有向路段与智能配车 |
+| [trips.md](packages/trips.md) | 派车与逐站交接 |

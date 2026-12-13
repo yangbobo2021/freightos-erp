@@ -112,9 +112,9 @@ def fingerprint(request):
 
 
 STATION_BOARDS = {
-    Role.DRIVER: "driver-duties",
-    Role.COUNTER: "stock-counts",
-    Role.HANDLER: "handling-jobs",
+    Role.DRIVER: ("driver-duties", "road-runs"),
+    Role.COUNTER: ("stock-counts",),
+    Role.HANDLER: ("handling-jobs",),
 }
 
 
@@ -163,7 +163,7 @@ class Scoped:
             raise PermissionDenied("无权使用该工作空间。")
         request.member = member
         if limited := STATION_BOARDS.get(member.role):
-            if not self.station_access or kwargs.get("slug") not in (None, limited):
+            if not self.station_access or kwargs.get("slug") not in (None, *limited):
                 raise PermissionDenied("该岗位仅可访问分派的现场作业。")
         timezone.activate(ZoneInfo(member.workspace.time_zone))
         request.commercial = member.role in COMMERCIAL

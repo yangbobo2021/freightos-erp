@@ -81,7 +81,7 @@ class Catalog(Scoped, APIView):
                 for b in BOARDS.values()
                 if b.module == key
                 and request.member.role in b.read
-                and STATION_BOARDS.get(request.member.role, b.slug) == b.slug
+                and b.slug in STATION_BOARDS.get(request.member.role, (b.slug,))
             ]
             if resources:
                 modules.append({"key": key, "title": pair(title), "boards": resources})

@@ -248,6 +248,12 @@ def update(board, r, d):
     person = d["person"]
     if kind == "drive":
         role(board, r, person)
+        ensure(
+            not r.runs.filter(
+                state__in=("active", "hold"), stops__state__in=("arrived", "handling", "handled")
+            ).exists(),
+            "请先完成本站交接并确认离场。",
+        )
         ensure(not r.flagged, "异常待核实，请暂缓开始新的驾驶时段。")
     else:
         check_activity(board, r)
@@ -275,6 +281,7 @@ def finish(board, r, d):
     check_activity(board, r)
     ensure(not r.runs.exclude(state__in=END_STATES).exists(), "请先完成或撤回未结运次。")
     ensure(not r.runs.filter(ended__gt=d["at"]).exists(), "收车早于运次结束。")
+    ensure(not r.runs.filter(closing__gt=d["km"]).exists(), "收车里程小于运次已报里程。")
     at, km = d["at"], d["km"]
     chronological(at, r.last_at)
     ensure(at > r.began, "结束时间须晚于出车时间。")

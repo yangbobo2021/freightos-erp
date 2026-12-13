@@ -109,9 +109,9 @@ class History:
         return self.estimates(self.service[r.unloading_id, "drop", r.category], r.unload_time)
 
 
-def shift_budget(s):
+def shift_budget(s, omit=None):
     """One active reservation. A later trip starts from the last proven end point."""
-    runs = RoadRun.objects.filter(shift=s)
+    runs = RoadRun.objects.filter(shift=s).exclude(pk=omit)
     ensure(not runs.exclude(state__in=END_STATES).exists(), "已有未结束的出车计划。")
     completed = list(runs.filter(state__in=["complete", "closed"]).order_by("ended"))
     km = sum((Decimal(r.snapshot.get("actual_km", str(r.km))) for r in completed), ZERO)
@@ -121,7 +121,7 @@ def shift_budget(s):
         ensure(s.activity != "drive", "请先完成在途行驶登记。")
         actual = roster.elapsed(s, s.last_at)
         minutes = max(minutes, actual["driven"] + actual["shared"])
-        continuous = actual["peak"]
+        continuous = max(roster.elapsed(s, s.last_at, segments=True).values())
     return km, minutes, continuous, completed[-1] if completed else None
 
 

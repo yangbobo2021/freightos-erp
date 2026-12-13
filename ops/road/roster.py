@@ -201,7 +201,7 @@ def verify(r, *, starting=None):
     )
 
 
-def elapsed(r, at):
+def elapsed(r, at, *, segments=False):
     log = r.events.filter(kind__in=("begin", "work", "drive", "rest", "finish")).order_by(
         "at", "pk"
     )
@@ -211,7 +211,7 @@ def elapsed(r, at):
     paused = 0
     last = None
     for event in [*log, None]:
-        end = event.at if event else at
+        end = min(at, event.at) if event else at
         if last:
             seconds = max(0, (end - last.at).total_seconds())
             if last.kind == "drive":
@@ -223,7 +223,11 @@ def elapsed(r, at):
                 paused += seconds
                 if seconds >= 60 * r.rule.pause:
                     segment = dict.fromkeys(segment, 0)
+        if event and event.at >= at:
+            break
         last = event
+    if segments:
+        return {k: ceil(v / 60) for k, v in segment.items()}
     return dict(
         driven=ceil(total["driver"] / 60),
         shared=ceil(total["partner"] / 60),

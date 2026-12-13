@@ -145,9 +145,14 @@ export async function points(add: Add, id = unique()) {
     })
   return { id, customer, site, first, last, order }
 }
-export async function routing(add: Add, review: Add) {
+export async function routing(
+  add: Add,
+  review: Add,
+  bind?: (driver: Awaited<ReturnType<Add>>) => Promise<void>,
+) {
   const garage = await roster(add, review)
   const { id } = garage
+  if (bind) await bind(garage.driver)
   const duty = await garage.assign()
   const pts = await points(add, id)
   const matrix = await add("work/road-matrices/0/new", {

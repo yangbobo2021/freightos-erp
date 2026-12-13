@@ -465,6 +465,9 @@ L002,web/tests/routing.spec.ts::compare duty routes inspect live stop data reser
 L003,ops/tests/test_routing.py::RoutingTests.test_bounds_clearances_mileage_duty_and_direction_checks
 L003,ops/tests/test_routing.py::RoutingTests.test_conflicts_exclusivity_priority_and_capacity_keep_open_work
 L003,ops/tests/test_routing.py::RoutingTests.test_pooling_cost_payload_stop_order_and_withdrawal
+L003,ops/tests/test_trips.py::TripTests.test_atomic_reassignment_rechecks_new_team_before_releasing_old
+L004,ops/tests/test_trips.py::TripTests.test_partial_pickup_and_delivery_replay_receipts_duty_and_actual_cost_basis
+L004,web/tests/trips.spec.ts::dispatch to one driver and reconcile station receipts and actual mileage on mobile
 L007,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 N001,ops/tests/test_documents.py::DocumentTests.test_email_to_quote_to_job
 N001,ops/tests/test_road_intake.py::IntakeTests.test_email_workbook_disagreement_and_stale_preview_block_posting
@@ -563,16 +566,32 @@ T011,ops/tests/test_routing.py::RoutingTests.test_directed_matrix_review_and_imp
 T011,ops/tests/test_routing.py::RoutingTests.test_intersect_temperature_limits_and_sparse_transfer_network
 T011,ops/tests/test_routing.py::RoutingTests.test_pooling_cost_payload_stop_order_and_withdrawal
 T011,ops/tests/test_routing.py::RoutingTests.test_sparse_matrix_accepts_only_connected_tour_and_checks_samples
+T011,ops/tests/test_trips.py::TripTests.test_five_completed_runs_feed_next_forecast_without_shrinking_limits
 T011,web/tests/routing.spec.ts::compare duty routes inspect live stop data reserve and release a run
 T012,ops/tests/test_routing.py::RoutingTests.test_multiple_teams_objectives_and_pinned_crew
+T012,ops/tests/test_trips.py::TripTests.test_five_completed_runs_feed_next_forecast_without_shrinking_limits
+T013,ops/tests/test_trips.py::TripTests.test_atomic_reassignment_rechecks_new_team_before_releasing_old
+T013,ops/tests/test_trips.py::TripTests.test_decline_releases_order_and_revoke_blocks_departure
 T013,web/tests/routing.spec.ts::compare duty routes inspect live stop data reserve and release a run
+T013,web/tests/trips.spec.ts::dispatch to one driver and reconcile station receipts and actual mileage on mobile
 T014,ops/tests/test_shifts.py::DutyTests.test_two_drivers_must_confirm_separately_and_not_submit_for_each_other
+T014,ops/tests/test_trips.py::TripTests.test_decline_releases_order_and_revoke_blocks_departure
+T014,ops/tests/test_trips.py::TripTests.test_driver_scope_hides_unreleased_runs_costs_customer_and_other_teams
+T014,ops/tests/test_trips.py::TripTests.test_partial_pickup_and_delivery_replay_receipts_duty_and_actual_cost_basis
+T014,ops/tests/test_trips.py::TripTests.test_weak_connection_replayed_receipt_does_not_duplicate_parts
 T014,"web/tests/shifts.spec.ts::accept the assigned duty on mobile, inspect a vehicle and record driving time"
+T014,web/tests/trips.spec.ts::dispatch to one driver and reconcile station receipts and actual mileage on mobile
+T017,ops/tests/test_trips.py::TripTests.test_weak_connection_replayed_receipt_does_not_duplicate_parts
 T019,ops/tests/test_routing.py::RoutingTests.test_directed_matrix_review_and_import_checks
+T023,ops/tests/test_trips.py::TripTests.test_driver_scope_hides_unreleased_runs_costs_customer_and_other_teams
+T023,ops/tests/test_trips.py::TripTests.test_partial_pickup_and_delivery_replay_receipts_duty_and_actual_cost_basis
 T024,ops/tests/test_fleet.py::FleetTests.test_meter_history_fuel_and_planned_maintenance_block_only_relevant_intervals
 T024,ops/tests/test_routing.py::RoutingTests.test_pooling_cost_payload_stop_order_and_withdrawal
 T024,ops/tests/test_shifts.py::DutyTests.test_equipment_overrun_and_unknown_driving_are_not_silently_cleared
+T024,ops/tests/test_trips.py::TripTests.test_five_completed_runs_feed_next_forecast_without_shrinking_limits
+T024,ops/tests/test_trips.py::TripTests.test_partial_pickup_and_delivery_replay_receipts_duty_and_actual_cost_basis
 T024,"web/tests/shifts.spec.ts::accept the assigned duty on mobile, inspect a vehicle and record driving time"
+T024,web/tests/trips.spec.ts::dispatch to one driver and reconcile station receipts and actual mileage on mobile
 V001,ops/tests/test_liner.py::LinerTests.test_rotation_copy_uses_local_day_and_assigns_a_new_identity
 V001,web/tests/liner.spec.ts::build a published rotation and confirm an optimized reefer request
 V002,ops/tests/test_liner.py::LinerTests.test_per_segment_capacity_and_scoped_allotments

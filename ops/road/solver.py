@@ -88,7 +88,7 @@ class Solution:
 
 
 class Work:
-    def __init__(self, board, d, *, replay=False):
+    def __init__(self, board, d, *, replay=False, replacing=False):
         self.matrix = m = d["matrix"]
         self.why = defaultdict(dict)
         self.jobs = {}
@@ -126,7 +126,12 @@ class Work:
             r.loading = points[r.loading_id]
             r.unloading = points[r.unloading_id]
             try:
-                ensure(r.state == "open" or replay, "委托已被占用。")
+                ensure(
+                    r.state == "open"
+                    or replay
+                    or (replacing and r.state in ("planned", "released")),
+                    "委托已被占用。",
+                )
                 if r.previous_id and r.previous.state == "open":
                     ensure(r.previous_id in self.all, "需同时计划未分配的上段委托。")
                     self.require[r.pk] = r.previous_id

@@ -29,8 +29,8 @@ class BusinessCase(TestCase):
         self.client.force_login(user)
         self.client.credentials(HTTP_X_WORKSPACE=str(workspace.pk))
 
-    def member(self, role):
-        user = User.objects.create_user("member_" + role)
+    def member(self, role, username=None):
+        user = User.objects.create_user(username or "member_" + role)
         Membership.objects.create(workspace=self.workspace, user=user, role=role)
         return user
 

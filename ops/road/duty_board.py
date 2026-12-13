@@ -251,6 +251,26 @@ class Duties(c.RoadBoard):
                 for x in s.limits(r, when, stats)
                 if x not in a.alerts(r)
             )
+        from . import dispatch, plans, routing
+
+        trips = r.runs.order_by("start")
+        if limited:
+            trips = trips.filter(state__in=dispatch.KNOWN)
+        sections.append(
+            table(
+                "当班运次|Trips",
+                ["运次|Run", "出发|Start", "收车|End", "状态|State"],
+                [
+                    [
+                        link(x, plans.RUNS),
+                        stamp(x.start),
+                        stamp(x.end),
+                        state(x.state, routing.RUN_STATES),
+                    ]
+                    for x in trips
+                ],
+            )
+        )
         sections.append(timeline(r, limited))
         if r.began:
             begin = next(x for x in r.events.all() if x.kind == "begin")

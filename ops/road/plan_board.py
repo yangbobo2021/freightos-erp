@@ -186,8 +186,23 @@ def preview_sections(work, sol, data):
         )
 
 
-def preview(board, d):
-    work, query, candidates = plans.choices(board, d)
+def preview(board, d, replacing=None):
+    work, query, candidates = plans.choices(board, d, replacing)
+    if replacing:
+        query.pop("orders")
+        if candidates and candidates[0][2]["skipped"]:
+            return suggestions(
+                "",
+                [
+                    option(
+                        "未完全覆盖，暂不能改派|Incomplete replacement",
+                        "请核对未覆盖的委托。|Review unassigned orders.",
+                        {},
+                        gaps(candidates[0][2]),
+                    )
+                ],
+                HELP,
+            )
     notes = []
     if work.clip:
         notes.append(
@@ -241,7 +256,7 @@ def preview(board, d):
                 FOCI[data["selected"]],
             )
         )
-    return suggestions("reserve", options, HELP, notes)
+    return suggestions("reassign" if replacing else "reserve", options, HELP, notes)
 
 
 def itinerary(run):
