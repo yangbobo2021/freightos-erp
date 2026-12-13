@@ -9,7 +9,7 @@ from rest_framework.exceptions import ValidationError
 from ..access import COMMERCIAL, positive_id, require
 from ..models import Shipment
 from ..report_read import consistent_read
-from . import accounts, closing
+from . import accounts, closing, register
 from .context import Question
 
 GLOBAL = re.compile(r"全公司|全机构|全部单票|全体|全局|company.wide|all shipments|workspace", re.I)
@@ -25,6 +25,15 @@ def resolve(q, codes):
         raise ValidationError(
             q.t("请先选择一个单票或账单编号。", "Choose a job or bill reference first.")
         )
+    if register.wants(q):
+        if codes or refs or external or (req.data.get("shipment") and not GLOBAL.search(text)):
+            raise ValidationError(
+                q.t(
+                    "业务账按机构核对，请先退出单票或账单范围。",
+                    "Check the register at office level without a job or bill.",
+                )
+            )
+        return register.answer(q)
     if closing.INTENT.search(text) and not GLOBAL.search(text):
         if refs or external:
             raise ValidationError(

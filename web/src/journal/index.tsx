@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { useEffect, useRef, useState } from "react"
 import { Link, useParams } from "react-router-dom"
-import { Archive, LockKeyhole, LockKeyholeOpen, Search } from "lucide-react"
-import { useLang, useQuery, queryString } from "../api"
+import { Archive, LockKeyhole, LockKeyholeOpen, Search, Sparkles } from "lucide-react"
+import { useApp, useLang, useQuery, queryString } from "../api"
 import { day } from "../labels"
 import { Heading, Empty, Load, Pager, DownloadButton, Flag } from "../ui"
 import { useLedgerQuery } from "../billing/filter"
@@ -15,6 +15,7 @@ import "./journal.css"
 
 function Register({ id }: { id?: string }) {
   const { t, lang } = useLang()
+  const { ask } = useApp()
   const { params, update, filter, page, query, q } = useLedgerQuery()
   const [modal, setModal] = useState<{ action: Action; data: Report } | null>(null)
   const focus = useRef<HTMLHeadingElement>(null)
@@ -160,6 +161,23 @@ function Register({ id }: { id?: string }) {
                   </div>
                 </div>
                 <div className="actions">
+                  {(!row || (row.operation === "close" && row.state === "pending")) && (
+                    <button
+                      className="btn ai"
+                      disabled={disabled}
+                      onClick={() =>
+                        ask({
+                          question: t(
+                            "截至 " + s.through + "，可以锁账吗？",
+                            "Can we close the period through " + s.through + "?",
+                          ),
+                        })
+                      }
+                    >
+                      <Sparkles size={15} />
+                      {t("核对锁账条件", "Check readiness")}
+                    </button>
+                  )}
                   {data.can_submit && (
                     <button disabled={disabled} className="btn primary" onClick={() => request("close")}>
                       <LockKeyhole size={15} />

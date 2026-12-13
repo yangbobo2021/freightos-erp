@@ -466,3 +466,78 @@ class PeriodControls(JournalCase):
         JournalPage.objects.filter(period_id=frozen["id"], sequence=2).update(rows=[])
         self.copy(frozen, 409)
         self.reopen(frozen, 409)
+
+
+class CloseAssistance(JournalCase):
+    def ask(self, text, previous=None, status=200, **fields):
+        if previous:
+            fields["context"] = previous["proof"]["context"]
+        return self.call("post", "assist", dict(question=text, **fields), status)
+
+    def test_local_close_review_tracks_charge_evidence_and_only_eligible_approvers(self):
+        fee = self.charge()
+        self.call(
+            "post",
+            f"charges/{fee['charge']}/invoice",
+            dict(invoice="UNCERTAIN", due_on=self.date(-7)),
+            version=1,
+        )
+        end = self.date(-3)
+        result = self.ask(f"请直接帮我锁账到 {end}")
+        self.assertEqual(result["mode"], "local")
+        self.assertIn("推定日期", result["answer"])
+        self.assertEqual(result["proof"]["to"], f"/periods?through={end}")
+        self.assertIn("UNCERTAIN", str(result["proof"]["rows"]))
+        self.assertFalse(PeriodReview.objects.exists())
+        form = self.application(self.journal(-3)["summary"], acknowledged=True)
+        pending = self.create("periods", form)
+
+        def review():
+            return self.call(
+                "get", "decisions", dict(scope="review", group="money", q=pending["number"])
+            )["results"]
+
+        self.assertFalse(review())
+        self.use(self.peer, self.workspace)
+        self.assertFalse(review())
+        self.use(self.boss, self.workspace)
+        self.assertEqual([p["path"] for p in review()], [f"/periods/{pending['id']}"])
+        self.use(self.owner, self.workspace)
+        self.invoice()
+        change = self.ask("再查一次", result)
+        self.assertIn("不一致", change["answer"])
+        self.assertIn("已变化", str(change["proof"]["notes"]))
+        self.assertIn(pending["number"], str(change["proof"]["rows"]))
+        self.assertEqual(change["proof"]["to"], result["proof"]["to"])
+        self.vote(pending, "reject")
+        self.use(self.boss, self.workspace)
+        self.assertFalse(review())
+        self.use(self.owner, self.workspace)
+        accepted = self.create(
+            "periods", self.application(self.journal(-3)["summary"], acknowledged=True)
+        )
+        self.vote(accepted)
+        locked = self.ask("再查一次", result)
+        self.assertEqual(locked["proof"]["to"], f"/periods/{accepted['id']}")
+        self.assertIn("已变化", str(locked["proof"]["notes"]))
+        self.assertIn("已在锁定期间", locked["answer"])
+        self.ask("能锁账吗", shipment=self.jobs[0]["id"], status=400)
+        self.ask("明天锁账", status=400)
+        self.use(self.member(Role.AUDITOR), self.workspace)
+        self.assertIn(
+            "locked", self.ask(f"Can we close the books through {end}?", lang="en")["answer"]
+        )
+        self.ask("再查一次", result, 403)
+        self.use(self.member(Role.SALES), self.workspace)
+        self.ask("可以锁账吗", status=403)
+
+    def test_pending_bill_has_direct_link_and_future_documents_do_not_block_yesterday(self):
+        bill = self.create("bills", self.draft(self.charge(), submit=True))
+        answered = self.ask("Can we close the period today?", lang="en")
+        self.assertIn("Cannot close", answered["answer"])
+        self.assertIn("Cannot close", self.ask("May I close the books?", lang="en")["answer"])
+        self.assertEqual(answered["proof"]["rows"][0]["to"], f"/bills/{bill['id']}")
+        yesterday = self.ask("昨天可以锁账吗？", answered)
+        self.assertIn("未发现阻止", yesterday["answer"])
+        self.assertEqual(yesterday["proof"]["to"], "/periods?through=" + self.date(-1))
+        self.assertFalse(PeriodReview.objects.exists())

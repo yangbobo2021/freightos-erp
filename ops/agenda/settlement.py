@@ -6,7 +6,7 @@ from datetime import date
 from decimal import Decimal
 from urllib.parse import urlencode
 
-from ..access import FINANCE
+from ..access import FINANCE, LEADS
 from ..billing.accruals import status_as_of
 from ..billing.collection import account_sources, open_items
 from ..billing.models import (
@@ -15,6 +15,7 @@ from ..billing.models import (
     CreditControl,
     FreightBill,
     FundsOrder,
+    PeriodReview,
     ReservedPayment,
 )
 from ..money import formatted
@@ -27,6 +28,29 @@ def finance(ctx):
         return
     member = ctx.req.member
     ws = ctx.ws
+    if ctx.role in LEADS:
+        for period in PeriodReview.objects.filter(workspace=ws, state="pending").exclude(
+            applicant=member
+        ):
+            close = period.operation == "close"
+            yield ctx.signal(
+                period,
+                "period",
+                "money",
+                "复核锁账申请|Review period close"
+                if close
+                else "复核账期重开|Review period reopening",
+                f"/periods/{period.pk}",
+                "申请锁定全部原币，待另一位主管核实。|A separate manager must verify the close across all currencies."
+                if close
+                else "原锁定继续生效，重开需由另一位主管复核。|The cutoff stays in effect until a separate manager approves.",
+                "核对原币余额、推定日期及申请依据。|Review balances, inferred dates and supporting evidence."
+                if close
+                else "核对补录范围、原版和恢复后的截止日。|Check the late entries, original copy and proposed cutoff.",
+                priority=1,
+                review=True,
+                refs=[period.through, *[x["currency"] for x in period.summary["books"]]],
+            )
     for b in (
         FreightBill.objects.filter(workspace=ws, state__in=("review", "returned", "draft"))
         .exclude(state="review", preparer=member)
