@@ -87,18 +87,22 @@ def who(person):
 
 def job_dimensions(j):
     c = j.consol
+    return shipment_dimensions(j, who(j.owner), c.number if c else None, c.carrier if c else None)
+
+
+def shipment_dimensions(j, owner, master, carrier):
     return dict(
         **lane(j),
         mode=dim(j.mode),
         direction=dim(j.direction),
         category=dim(j.category),
         customer=dim(j.customer_id, j.customer_name),
-        owner=who(j.owner),
-        carrier=dim(c.carrier if c else None),
+        owner=owner,
+        carrier=dim(carrier),
         equipment=dim(j.equipment),
         stage=dim(j.stage),
         incoterm=dim(j.incoterm),
-        consol=dim(j.consol_id, c.number if c else None),
+        consol=dim(j.consol_id, master),
     )
 
 

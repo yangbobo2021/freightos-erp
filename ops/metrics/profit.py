@@ -12,11 +12,12 @@ from .. import pricing
 from ..billing.models import AccountEntry, BillLine, CostAccrual
 from ..ledger import received
 from ..localization import message as localized
-from ..models import Charge, Stage
+from ..models import Charge, Quote, Stage
 from ..money import formatted
 from ..report_read import consistent_read
 from .definitions import JOBS, Fact, Measure, Report, count, dim, extra, job_dimensions
-from .jobs import DATES, day, job_links, jobs, timeline
+from .jobs import DATES, day, job_links, jobs
+from .jobs import dimensions as shipment_dims
 from .valuation import UNIT
 
 ZERO = Decimal(0)
@@ -259,13 +260,13 @@ COSTS = Report(
 )
 
 
-def quotes(j, money, attrs):
-    if not j.quote_id:
+def quotes(quote, money, attrs):
+    if not quote:
         return None
     both = [ZERO, ZERO]
     included = False
-    attrs.append(extra("成交报价|Accepted quote", j.quote.number, f"/quotes/{j.quote_id}"))
-    for row in pricing.entries(j.quote):
+    attrs.append(extra("成交报价|Accepted quote", quote.number, f"/quotes/{quote.pk}"))
+    for row in pricing.entries(quote):
         code = row["currency"]
         if not money.includes(code):
             continue
@@ -284,14 +285,16 @@ def quotes(j, money, attrs):
 def results(ws, q):
     for batch in jobs(ws, q):
         ids = [j.pk for j in batch]
-        dates, _ = timeline(ws, ids)
+        quote_ids = [j.quote_id for j in batch if j.quote_id]
+        accepted = Quote.objects.filter(workspace=ws).in_bulk(quote_ids)
         charges = defaultdict(list)
         source = charge_set(ws, q).filter(shipment_id__in=ids, pass_through=False)
         for c in source.order_by("pk"):
             charges[c.shipment_id].append(c)
         for j in batch:
             attrs = job_links(j)
-            quoted = quotes(j, q.money, attrs)
+            quote = accepted[j.quote_id] if j.quote_id else None
+            quoted = quotes(quote, q.money, attrs)
             if not quoted and not charges[j.pk]:
                 continue
             v = defaultdict(lambda: ZERO)
@@ -328,15 +331,13 @@ def results(ws, q):
                     profit_delta=v["profit"] - (sell - buy),
                 )
             yield Fact(
-                day(j, q.by, dates[j.pk]),
+                day(j, q.by),
                 j.number,
                 f"/shipments/{j.pk}",
-                {"job": dim(j.pk, j.number), **job_dimensions(j)},
+                {"job": dim(j.pk, j.number), **shipment_dims(j)},
                 dict(v),
                 attrs,
-                " · ".join(
-                    filter(None, [j.hbl, j.reference, j.quote.number if j.quote_id else ""])
-                ),
+                " · ".join(filter(None, [j.hbl, j.reference, quote.number if quote else ""])),
             )
 
 

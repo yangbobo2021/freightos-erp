@@ -137,7 +137,9 @@ def evaluate(ws, query, params, *, all_rows=False, records=None, all_groups=Fals
         records = []
     all_totals = Totals(spec.measures)
     prev = Totals(spec.measures)
-    selected = Totals(spec.measures)
+    # Without a drill-down every current source already contributes to the selection.
+    entire = not query.segment and not query.slice and query.include == "all"
+    selected = all_totals if entire else Totals(spec.measures)
     calendar, points = series(query)
     groups = {}
     menus = {k: {} for k in spec.dimensions}
@@ -201,9 +203,10 @@ def evaluate(ws, query, params, *, all_rows=False, records=None, all_groups=Fals
             continue
         if query.slice and bucket != query.slice:
             continue
-        if not supports(query.metric, row.values, query.include):
-            continue
-        selected.add(row.values)
+        if not entire:
+            if not supports(query.metric, row.values, query.include):
+                continue
+            selected.add(row.values)
         if all_rows or (page_no - 1) * limit < selected.count <= page_no * limit:
             records.append(detail(row, spec))
     if missing:

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Shipment grain for trade mix, throughput, dwell and punctuality."""
 
-from collections import defaultdict
+from collections import defaultdict, namedtuple
 from datetime import date
 from decimal import Decimal
 
@@ -18,11 +18,12 @@ from .definitions import (
     Measure,
     Report,
     count,
+    dim,
     distinct,
     extra,
-    job_dimensions,
     mean,
     rate,
+    shipment_dimensions,
 )
 from .query import chunks
 
@@ -36,6 +37,37 @@ DATES = {
     "deliver": "签收日|Delivered",
 }
 TEU = {"20": Decimal(1), "40": Decimal(2), "45": Decimal("2.25")}
+
+
+# Keep the row identical for the volume, service and financial reports.
+# Multiple charges and entries can refer to the same job.
+JobRef = namedtuple(
+    "JobRef",
+    (
+        "pk",
+        "number",
+        "origin",
+        "destination",
+        "mode",
+        "direction",
+        "category",
+        "customer_id",
+        "customer_name",
+        "owner_id",
+        "owner__user__username",
+        "equipment",
+        "stage",
+        "incoterm",
+        "consol_id",
+        "consol__number",
+        "consol__carrier",
+    ),
+)
+
+
+def dimensions(j):
+    owner = dim(j.owner_id, j.owner__user__username)
+    return shipment_dimensions(j, owner, j.consol__number, j.consol__carrier)
 
 
 def jobs(ws, query):
@@ -57,32 +89,37 @@ def jobs(ws, query):
     else:
         order = "plan_" + query.by
         q = q.filter(**query.window(order))
+    fields = list(JobRef._fields) + ["reference", order]
     if query.report.financial:
-        q = q.select_related("quote")
-    q = q.select_related("consol", "owner__user").order_by("-" + order, "-pk")
-    return chunks(q.iterator(chunk_size=300))
+        fields.extend(["quote_id", "hbl"])
+    elif query.report.key == "service":
+        fields.extend(["consol__etd", "consol__eta", "plan_etd", "plan_eta"])
+    else:
+        fields.extend(["quantity", "packages", "weight", "volume", "direct"])
+    rows = q.order_by("-" + order, "-pk").values_list(*dict.fromkeys(fields), named=True)
+    return chunks(rows.iterator(chunk_size=800), size=800)
 
 
-def day(j, by, dates):
+def day(j, by):
     if by == "created":
         return timezone.localdate(j.created_at)
     if by in EVENTS:
-        return dates[EVENTS[by]]
+        return j.cohort
     return getattr(j, "plan_" + by)
 
 
 def timeline(ws, ids):
     dates = defaultdict(dict)
     recorded = {}
+    relevant = (Stage.LOADED, *EVENTS.values())
     events = (
-        Milestone.objects.filter(workspace=ws, shipment_id__in=ids)
+        Milestone.objects.filter(workspace=ws, shipment_id__in=ids, stage__in=relevant)
         .order_by("occurred_on", "id")
         .values_list("shipment_id", "stage", "occurred_on", "created_at")
     )
     for pk, stage, when, logged in events:
         dates[pk].setdefault(stage, when)
-        if stage in (Stage.LOADED, Stage.DEPARTED, Stage.ARRIVED, Stage.DELIVERED):
-            recorded.setdefault(pk, logged)
+        recorded.setdefault(pk, logged)
     return dates, recorded
 
 
@@ -111,7 +148,7 @@ def boxes(ws, ids, recorded):
 
 
 def original_plans(ws, rows):
-    names = {j.pk: j.consol.number for j in rows if j.consol_id}
+    names = {j.pk: j.consol__number for j in rows if j.consol_id}
     original = defaultdict(dict)
     log = Audit.objects.filter(
         workspace=ws, resource="shipment", action="schedule_change", target__in=list(names)
@@ -131,8 +168,8 @@ def job_links(j):
         extra("线路|Lane", j.origin + " → " + j.destination),
         *(
             [
-                extra("集运|Consolidation", j.consol.number, f"/consols/{j.consol_id}"),
-                extra("承运人|Carrier", j.consol.carrier),
+                extra("集运|Consolidation", j.consol__number, f"/consols/{j.consol_id}"),
+                extra("承运人|Carrier", j.consol__carrier),
             ]
             if j.consol_id
             else []
@@ -167,10 +204,10 @@ def traffic(ws, q):
                 delivered=Stage.DELIVERED in marks,
             )
             yield Fact(
-                day(j, q.by, marks),
+                day(j, q.by),
                 j.number,
                 f"/shipments/{j.pk}",
-                job_dimensions(j),
+                dimensions(j),
                 values,
                 [
                     *job_links(j),
@@ -197,11 +234,10 @@ def service(ws, q):
         original = original_plans(ws, batch)
         for j in batch:
             marks = dates[j.pk]
-            c = j.consol
             etd, eta = j.plan_etd, j.plan_eta
             initial = original[j.pk]
-            first_etd = initial.get("etd", c.etd if c else None)
-            first_eta = initial.get("eta", c.eta if c else None)
+            first_etd = initial.get("etd", j.consol__etd)
+            first_eta = initial.get("eta", j.consol__eta)
             dep, arr, end = (marks.get(s) for s in EVENTS.values())
             missed_dep = bool(etd and etd < q.today and not dep)
             missed_arr = bool(eta and eta < q.today and not arr)
@@ -213,12 +249,12 @@ def service(ws, q):
                 current_etd_hit=punctual(dep, etd),
                 current_eta_hit=punctual(arr, eta),
                 changed=bool(initial) or bool(eta and (etd, eta) != (first_etd, first_eta)),
-                pending_plan=bool(c and eta is None),
+                pending_plan=bool(j.consol_id and eta is None),
                 dep_delay=lag(dep, first_etd),
                 arr_delay=lag(arr, first_eta),
                 missing_dep=missed_dep,
                 missing_arr=missed_arr,
-                no_plan=not c,
+                no_plan=not j.consol_id,
                 delivered=bool(end),
                 dwell=wait,
                 awaiting=ongoing is not None,
@@ -235,10 +271,10 @@ def service(ws, q):
                 extra("签收|Delivered", end),
             ]
             yield Fact(
-                day(j, q.by, marks),
+                day(j, q.by),
                 j.number,
                 f"/shipments/{j.pk}",
-                job_dimensions(j),
+                dimensions(j),
                 values,
                 details,
                 j.reference,
