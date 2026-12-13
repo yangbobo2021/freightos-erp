@@ -12,6 +12,7 @@ import {
   fit,
   unique,
   colleague,
+  peerAccess,
   type Add,
 } from "./support"
 import { day } from "../src/labels"
@@ -123,6 +124,78 @@ test("group shipments and review a bilingual bill before posting", async ({ page
     await p.locator('a[href^="/bills/"]').first().click()
     await expect(p).toHaveURL(url)
     await expect(p.locator(".bill-tag")).toHaveText("已开立")
+    await fit(p)
+  } finally {
+    await manager.close()
+  }
+})
+
+test("resolve a dispute, credit one line and reverse a payment across bills", async ({
+  page: p,
+  add,
+  browser,
+}) => {
+  const who = "Lighthouse " + unique()
+  const fees = await sample(add, who)
+  const manager = await colleague(browser, add, "accountant")
+  try {
+    const post = await peerAccess(manager)
+    const bills = []
+    for (const [i, fee] of fees.entries()) {
+      const bill = await add("bills", {
+        issue_on: day(),
+        due_on: day(i + 1),
+        lines: [{ charge: fee.id, version: fee.version, amount: i ? "329.81" : "153.20" }],
+        submit: true,
+      })
+      await post("bills/" + bill.id + "/approve", {}, bill.version)
+      bills.push(bill)
+    }
+    const url = "/bills/" + bills[0].id
+    await p.goto(url)
+    await open(p, "登记交接", { evidence: "Signed delivery" })
+    await save(p, "确认记录")
+    await expect(p.locator(".bill-event")).toContainText("Signed delivery")
+    await open(p, "登记异议", { evidence: "Claim A", reason: "Duplicate surcharge" })
+    await save(p, "确认记录")
+    await expect(p.locator(".bill-tag")).toHaveText("有异议")
+    await expect(button(p, "按账单核销")).toHaveCount(0)
+    await open(p, "申请更正", {
+      "credit-1": "3.20",
+      reference: "CR-" + unique(),
+      evidence: "Private note",
+      reason: "Duplicate surcharge",
+    })
+    await save(p, "提交更正")
+    await expect(p.locator(".bill-tag")).toHaveText("更正待审")
+    await manager.goto(url)
+    await open(manager, "批准更正", { reason: "Agreed credit" })
+    await save(manager, "批准更正")
+    await expect(manager.locator(".bill-tag")).toHaveText("有异议")
+    await link(manager, "查看更正单").click()
+    await manager.emulateMedia({ media: "print" })
+    await expect(manager.locator(".credit-paper")).toContainText("EUR 3.20")
+    await expect(manager.locator("body")).not.toContainText("Private note")
+    await manager.emulateMedia({ media: "screen" })
+    await p.reload()
+    await open(p, "解决异议", { evidence: "Signed confirmation", reason: "Credit accepted" })
+    await save(p, "确认记录")
+    await expect(p.locator(".bill-tag")).toHaveText("已开立")
+    await p.goto("/bills?party=" + encodeURIComponent(who))
+    for (const b of bills) await p.getByLabel("核销 " + b.number).check()
+    await open(p, "按账单核销 · 2", { amount: "200.00", reference: "REF" + unique() })
+    await button(dialog(p), "核对分配").click()
+    await expect(dialog(p).locator(".aggregate")).toContainText("279.81")
+    await save(p, "确认核销")
+    await expect(p).toHaveURL(/\/remittances\/\d+$/)
+    await expect(p.locator("tbody")).toContainText("150.00")
+    await expect(p.locator("tbody")).toContainText("50.00")
+    await open(p, "冲销整笔流水", { reason: "Reversal-33" })
+    await save(p, "确认冲销")
+    await expect(p.locator("tbody")).toContainText("Reversal-33")
+    await p.goto(url)
+    await expect(p.locator(".bill-facts")).toContainText("EUR 150.00")
+    await p.setViewportSize({ width: 375, height: 760 })
     await fit(p)
   } finally {
     await manager.close()

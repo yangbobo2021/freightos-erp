@@ -3,7 +3,7 @@ import { useState } from "react"
 import { Link, NavLink, useNavigate, useSearchParams, useParams } from "react-router-dom"
 import { ArrowRight, CheckCheck, Printer, Search } from "lucide-react"
 import { queryString, useApp, useDebounced, useLang, useQuery } from "./api"
-import { money, finance, day } from "./labels"
+import { money, finance, day, leads } from "./labels"
 import { Brand, Empty, Heading, Load, Pager, DetailList, FormFooter, Modal, Flag, useSubmit } from "./ui"
 import { Card, See } from "./panels"
 import { precision } from "./labels"
@@ -38,6 +38,7 @@ type Sheet = Page<Account> & {
   lines: Line[]
 }
 type Entry = {
+  version: number
   id: number
   number: string
   party: string
@@ -562,7 +563,49 @@ export function Remittances() {
     </>
   )
 }
+function Reverse({ entry: r, close }: { entry: Entry; close: () => void }) {
+  const { api, refresh, notice } = useApp(),
+    { t } = useLang()
+  const save = useSubmit(async (d, key) => {
+    await api("remittances/" + r.id + "/reverse", {
+      data: { reason: d.get("reason") },
+      key,
+      version: r.version,
+    })
+    notice(t("有效分配已全部冲销", "All active allocations reversed"))
+    refresh()
+    close()
+  })
+  return (
+    <Modal title={t("冲销整笔流水", "Reverse payment")} close={close} locked={save.busy}>
+      <form onSubmit={save.run}>
+        <div className="modal-body stack">
+          <Flag danger>
+            {r.reference} · {r.currency} {money(r.effective, r.currency)} ·{" "}
+            {t(
+              "本次将冲回所有仍有效的核销。此操作只更正系统记录。",
+              "Reverse all active allocations in these records. No funds will be moved.",
+            )}
+          </Flag>
+          <label>
+            {t("冲销原因和凭据", "Reason and evidence")}
+            <textarea rows={3} name="reason" maxLength={300} required />
+          </label>
+        </div>
+        <FormFooter
+          close={close}
+          busy={save.busy}
+          error={save.error}
+          submit={t("确认冲销", "Confirm reversal")}
+          danger
+        />
+      </form>
+    </Modal>
+  )
+}
 export function RemittanceView() {
+  const { workspace } = useApp()
+  const [reverse, ask] = useState(false)
   const { t } = useLang(),
     { id } = useParams()
   const query = useQuery<Entry>("remittances/" + id),
@@ -571,11 +614,20 @@ export function RemittanceView() {
   return (
     <>
       <Heading
+        actions={
+          leads.includes(workspace.role) &&
+          Number(data.effective) > 0 && (
+            <button className="btn negative" onClick={() => ask(true)}>
+              {t("冲销整笔流水", "Reverse payment")}
+            </button>
+          )
+        }
         back="/remittances"
         title={data.number}
         subtitle={data.party + " · " + data.direction + " · " + data.paid_on}
       />
       <div className="stack">
+        {reverse && <Reverse entry={data} close={() => ask(false)} />}
         <Card title={t("交易凭据", "Payment details")}>
           <DetailList
             items={[

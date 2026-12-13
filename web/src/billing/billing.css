@@ -142,10 +142,9 @@
 .bill-line {
   display: grid;
   align-items: center;
-  grid-template-columns: 22px minmax(160px, 1.6fr) minmax(125px, 1fr) minmax(110px, 0.8fr) minmax(
-      130px,
-      1.2fr
-    ) 32px;
+  grid-template-columns:
+    22px minmax(160px, 1.6fr) minmax(125px, 1fr) minmax(110px, 0.8fr) minmax(130px, 1.2fr)
+    32px;
   gap: 14px;
   border-top: 1px solid var(--line);
   padding: 16px 20px;
@@ -433,5 +432,126 @@
   .bill-paper h2 {
     color: #925110;
     margin: 2mm 0 6mm;
+  }
+}
+.bill-page .bill-pickbox {
+  vertical-align: middle;
+  margin: 0 9px 0 0;
+}
+.bill-intent {
+  max-height: 37vh;
+  overflow: auto;
+}
+.bill-intent p,
+.bill-cart,
+.bill-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.bill-intent p {
+  padding-block: 9px;
+  border-top: 1px solid var(--line);
+}
+.bill-cart {
+  margin-bottom: 12px;
+  background: var(--tint);
+  color: var(--dark);
+  border-radius: 10px;
+  padding: 12px 16px;
+  overflow-wrap: anywhere;
+}
+.bill-actions {
+  justify-content: flex-start;
+}
+.bill-tag.adjusting {
+  color: #805116;
+  background: #fff0d6;
+}
+.bill-event,
+.bill-reductions > div {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) 2fr minmax(120px, 1fr);
+  padding: 14px 20px;
+  border-top: 1px solid var(--line);
+  gap: 14px;
+  align-items: center;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.bill-reductions {
+  max-height: 35vh;
+  overflow: auto;
+}
+.bill-reductions > div {
+  grid-template-columns: 1.4fr 1fr 1fr;
+  padding-inline: 0;
+}
+.bill-reductions small {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+}
+@media screen {
+  .credit-paper {
+    padding: 32px;
+    background: white;
+    max-width: 900px;
+    margin: 0 auto;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .credit-paper header,
+  .credit-paper .bill-paper-date {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--teal);
+  }
+  .credit-paper .bill-paper-date {
+    border-bottom: 0;
+  }
+  .credit-paper table {
+    white-space: normal;
+    table-layout: fixed;
+  }
+  .credit-paper table td,
+  .credit-paper table th {
+    padding: 12px 4px;
+    max-width: none;
+    height: auto;
+  }
+  .credit-paper .bill-paper-sum {
+    text-align: right;
+    margin: 22px 0;
+    font-size: 17px;
+    color: var(--teal);
+  }
+  .credit-paper footer {
+    color: var(--muted);
+    font-size: 13px;
+  }
+}
+@media (max-width: 700px) {
+  .bill-event {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .bill-reductions > div {
+    grid-template-columns: 1fr 1fr;
+  }
+  .bill-reductions > div > div {
+    grid-column: 1/-1;
+  }
+  .credit-paper {
+    padding: 12px;
+  }
+  .credit-paper table td,
+  .credit-paper table th {
+    font-size: 11px;
   }
 }

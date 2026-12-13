@@ -1,4 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { useState } from "react"
+import { Cash, compatible } from "./cash"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { ArrowRight, FilePlus2, FilterX, Search } from "lucide-react"
 import { queryString, useApp, useDebounced, useLang, useQuery } from "../api"
@@ -16,6 +18,8 @@ import { Tag } from "./tag"
 function BillList() {
   const { t } = useLang(),
     { workspace } = useApp()
+  const [selected, choose] = useState<Summary[]>([])
+  const [cash, apply] = useState(false)
   const [params, update] = useSearchParams()
   const page = Number(params.get("page")) || 1
   const q = params.get("q") || ""
@@ -76,6 +80,22 @@ function BillList() {
         }
       />
       <LedgerNav />
+      {can && selected.length > 0 && (
+        <div className="bill-cart">
+          <div>
+            <b>{selected[0].party}</b> · {selected[0].direction} · {selected[0].currency}
+          </div>
+          <div className="actions">
+            <button type="button" className="btn" onClick={() => choose([])}>
+              {t("清空选择", "Clear")}
+            </button>
+            <button type="button" className="btn primary" onClick={() => apply(true)}>
+              {t("按账单核销", "Apply by bill")} · {selected.length}
+            </button>
+          </div>
+          {cash && <Cash bills={selected} close={() => apply(false)} />}
+        </div>
+      )}
       <section className="card">
         <div className="bill-tabs">
           {list.map(([key, text]) => (
@@ -179,6 +199,22 @@ function BillList() {
                     {show.results.map((b) => (
                       <tr key={b.id}>
                         <td>
+                          {can && b.state === "issued" && Number(b.balance) > 0 && (
+                            <input
+                              type="checkbox"
+                              aria-label={t("核销", "Apply") + " " + b.number}
+                              className="bill-pickbox"
+                              checked={selected.some((x) => x.id === b.id)}
+                              disabled={!!selected.length && !compatible(selected[0], b)}
+                              onChange={(e) =>
+                                choose(
+                                  e.target.checked
+                                    ? [...selected, b]
+                                    : selected.filter((x) => x.id !== b.id),
+                                )
+                              }
+                            />
+                          )}
                           <Link to={"/bills/" + b.id} className="link">
                             {b.number}
                           </Link>

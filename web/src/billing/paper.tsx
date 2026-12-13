@@ -22,6 +22,10 @@ export function Paper({ bill: b }: { bill: Bill }) {
       </header>
       {!former && <h2>待核对 · DRAFT</h2>}
       {b.state === "void" && <h2>已冲销 · REVERSED</h2>}
+      {b.state === "adjusting" && <h2>更正待审 · CREDIT PENDING</h2>}
+      {Number(b.credit) > 0 && b.state !== "void" && (
+        <h2>原始账单 · 已有更正单 · ORIGINAL BEFORE CREDITS</h2>
+      )}
       {b.state === "held" && <h2>有异议 · DISPUTED</h2>}
       {b.state === "cancelled" && <h2>已撤销 · CANCELLED</h2>}
       <div className="bill-paper-address">

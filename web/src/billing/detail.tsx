@@ -1,6 +1,10 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { useState } from "react"
-import { Link } from "react-router-dom"
+import { Handover, Contacts, events } from "./contact"
+import { Cash } from "./cash"
+import { Correct, Credits, CreditPaper } from "./credit"
+import type { Contact } from "./data"
+import { Link, useSearchParams } from "react-router-dom"
 import { ArrowRight, CheckCircle2, FilePenLine, Printer } from "lucide-react"
 import { queryString, useApp, useLang, useQuery } from "../api"
 import { finance, money, timestamp, type T } from "../labels"
@@ -153,7 +157,10 @@ function Sections({ bill: b }: { bill: Bill }) {
                     {money(l.variance, b.currency)}
                   </td>
                   <td className="numeric">{money(l.tax, b.currency)}</td>
-                  <td className="numeric strong">{money(l.amount, b.currency)}</td>
+                  <td className="numeric strong">
+                    {money(l.amount, b.currency)}
+                    {Number(l.credit) > 0 && <small>−{money(l.credit, b.currency)}</small>}
+                  </td>
                   <td className="numeric">{b.approved_at ? money(l.balance, b.currency) : "—"}</td>
                 </tr>
               ))}
@@ -236,6 +243,10 @@ export function BillDetails({ bill: live }: { bill: Bill }) {
     { user, workspace } = useApp()
   const [edition, change] = useState(live.edition)
   const [action, vote] = useState<Action>()
+  const [params] = useSearchParams()
+  const [cash, apply] = useState(false)
+  const [contact, set] = useState<Contact["event"]>()
+  const [correct, request] = useState(false)
   const earlier = edition !== live.edition
   const history = useQuery<Bill>(earlier ? "bills/" + live.id + "/edition?number=" + edition : null)
   const b = earlier ? history.data : live
@@ -245,6 +256,27 @@ export function BillDetails({ bill: live }: { bill: Bill }) {
   const review = live.state === "review"
   const url = "/bills/" + live.id
   const c = live.currency
+  const credit = live.credits.find(
+    (x) => String(x.id) === params.get("credit") && x.state === "approved",
+  )
+  if (credit)
+    return (
+      <>
+        <div className="noprint">
+          <Heading
+            title={credit.number}
+            back={url}
+            actions={
+              <button className="btn primary" onClick={() => window.print()}>
+                <Printer size={16} />
+                {t("打印更正单", "Print credit")}
+              </button>
+            }
+          />
+        </div>
+        <CreditPaper b={live} x={credit} />
+      </>
+    )
   const account = "/aging?" + queryString({ party: live.party, currency: c, direction: live.direction })
   function actionButton(kind: Action, primary = false) {
     return (
@@ -354,7 +386,61 @@ export function BillDetails({ bill: live }: { bill: Bill }) {
                 </div>
               ))}
             </section>
+            {!earlier && b.approved_at && (
+              <>
+                {editor && ["issued", "held"].includes(b.state) && (
+                  <div className="bill-actions">
+                    <button className="btn" onClick={() => set("delivered")}>
+                      {events(t).delivered}
+                    </button>
+                    {b.state === "held" ? (
+                      <button className="btn" onClick={() => set("resolved")}>
+                        {events(t).resolved}
+                      </button>
+                    ) : (
+                      Number(b.balance) > 0 && (
+                        <button className="btn" onClick={() => set("disputed")}>
+                          {events(t).disputed}
+                        </button>
+                      )
+                    )}
+                    {Number(b.balance) > 0 && (
+                      <button className="btn" onClick={() => request(true)}>
+                        {t("申请更正", "Request credit")}
+                      </button>
+                    )}
+                    {b.state === "issued" && Number(b.balance) > 0 && (
+                      <button className="btn primary" onClick={() => apply(true)}>
+                        {t("按账单核销", "Apply payment by bill")}
+                      </button>
+                    )}
+                  </div>
+                )}
+                {b.state === "held" && (
+                  <Flag danger>
+                    {t("异议处理中，暂停核销。", "Payments are on hold during a dispute.")}
+                  </Flag>
+                )}
+                {b.state === "adjusting" && (
+                  <Flag>
+                    {t("更正待复核，暂停核销。", "Awaiting credit review. Settlement is on hold.")}
+                  </Flag>
+                )}
+                {Number(b.credit) > 0 && (
+                  <Flag>
+                    {t("原账单已冲减", "Credit applied")} {amount(b.credit, c)} ·{" "}
+                    {t("调整后合计", "Revised total")} {amount(b.current, c)}
+                  </Flag>
+                )}
+                {b.state === "adjusting" && <Credits bill={b} />}
+              </>
+            )}
             <Sections bill={b} />
+            {!earlier && b.state !== "adjusting" && <Credits bill={b} />}
+            {!earlier && <Contacts bill={b} />}
+            {cash && <Cash bills={[live]} close={() => apply(false)} />}
+            {contact && <Handover bill={live} event={contact} close={() => set(undefined)} />}
+            {correct && <Correct bill={live} close={() => request(false)} />}
           </div>
         )}
       </div>

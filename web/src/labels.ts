@@ -169,6 +169,7 @@ export const fields: Record<string, [string, string]> = {
   item: ["费用项目", "Charge"],
   direction: ["收付", "Side"],
   amount: ["金额", "Amount"],
+  issue_on: ["账单日期", "Issue date"],
   due_on: ["到期日期", "Due date"],
   invoice: ["账单号", "Invoice ref."],
   code: ["箱号", "Container no."],

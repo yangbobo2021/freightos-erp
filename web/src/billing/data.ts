@@ -35,6 +35,8 @@ export type Line = {
   tax: string
   net: string
   variance: string
+  credit: string
+  current: string
   paid: string
   balance: string
   reason: string
@@ -62,6 +64,8 @@ export type Summary = Row &
     net: string
     estimate: string
     variance: string
+    credit: string
+    current: string
     paid: string
     balance: string
     preparer: string
@@ -70,7 +74,48 @@ export type Summary = Row &
     submitted_at: string | null
     approved_at: string | null
   }
+export type Contact = {
+  id: number
+  event: "delivered" | "disputed" | "resolved"
+  occurred_on: string
+  channel: string
+  party: string
+  actor: string
+  reason: string
+  evidence: string
+  owner: string
+  due_on: string | null
+}
+export type Credit = {
+  id: number
+  number: string
+  reference: string
+  state: "pending" | "approved" | "rejected" | "withdrawn"
+  kind: "reduce" | "reverse" | "replace"
+  issued_on: string
+  prepared: string
+  reviewed: string
+  decision: string
+  reason: string
+  evidence: string
+  tax: string
+  amount: string
+  items: {
+    charge: number
+    number: string
+    item: string
+    job: string
+    before: string
+    amount: string
+    tax: string
+    after: string
+    replacement?: number
+    replacement_number?: string
+  }[]
+}
 export type Bill = Summary & {
+  credits: Credit[]
+  contacts: Contact[]
   lines: Line[]
   reason: string
   memo: string
@@ -96,6 +141,7 @@ export function states(t: T): Record<string, string> {
     returned: t("已退回", "Returned"),
     issued: t("已开立", "Issued"),
     held: t("有异议", "Disputed"),
+    adjusting: t("更正待审", "Credit pending"),
     cancelled: t("已撤销", "Cancelled"),
     void: t("已冲销", "Reversed"),
   }

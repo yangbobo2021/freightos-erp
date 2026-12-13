@@ -418,7 +418,11 @@ export function ChargeView({ row, run }: PanelProps<Charge>) {
                       path: base + "invoice",
                       version: row.version,
                       body: summary,
-                      inputs: [{ key: "invoice" }, { key: "due_on", type: "date" }],
+                      inputs: [
+                        { key: "invoice" },
+                        { key: "issue_on", type: "date", optional: true, max: day() },
+                        { key: "due_on", type: "date" },
+                      ],
                     })
                   }
                 >
