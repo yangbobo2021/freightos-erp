@@ -19,6 +19,8 @@ export type Report = {
   metric: string
   future: boolean
   commercial: boolean
+  financial: boolean
+  snapshot: boolean
   measures: Measure[]
   dimensions: Record<string, string>
   dates: Record<string, string>
@@ -39,7 +41,28 @@ export type Item = {
   dimensions: Record<string, Dim>
 }
 export type Attr = Record<string, string>
+export type RateTable = {
+  id: number
+  number: string
+  series: string
+  edition: string
+  kind: "accounting" | "planning"
+  base: string
+  jurisdiction: string
+  start: string
+  end: string
+  units: string[]
+}
+export type Finance = {
+  units: string[]
+  may_convert: boolean
+  choices: RateTable[]
+  basis:
+    | (RateTable & { rates: Record<string, string>; source: string; version: number; checksum: string })
+    | null
+}
 export type Result = {
+  finance: Finance | null
   version: string
   office: string
   zone: string
@@ -76,6 +99,21 @@ export function useTitles() {
       const name = geography?.countries[label]?.[lang]
       return name ? label + " · " + name : label
     }
+    if (field === "pass_through")
+      return label === "yes" ? t("代收代付", "Pass-through") : t("常规费用", "Operating")
+    if (field === "side") return label === "AR" ? t("应收", "Receivable") : t("应付", "Payable")
+    if (field === "band")
+      return (
+        (
+          {
+            current: t("未逾期", "Not overdue"),
+            late30: t("1–30 天", "1–30 days"),
+            late60: t("31–60 天", "31–60 days"),
+            late90: t("61–90 天", "61–90 days"),
+            older: t("90 天以上", "Over 90 days"),
+          } as Attr
+        )[label] || label
+      )
     const vocab =
       field === "mode"
         ? modes
@@ -153,7 +191,11 @@ export function selectedCaption(data: Result, title: (k: string, v: string) => s
   const point = data.trend.find((i) => i.start === data.selection.slice)
   return [
     data.selection.segment ? title(data.scope.group, data.selected_label || "") : "",
-    point ? interval(point.start, point.end) : "",
+    point
+      ? data.report.snapshot
+        ? t("截至 ", "As of ") + point.end
+        : interval(point.start, point.end)
+      : "",
     data.selection.include !== "all" ? picks(t)[data.selection.include] : "",
   ]
     .filter(Boolean)

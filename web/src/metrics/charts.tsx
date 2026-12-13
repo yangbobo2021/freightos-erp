@@ -22,6 +22,10 @@ const highlights: Record<string, string[]> = {
   volume: ["jobs", "planned", "kg", "cbm"],
   service: ["eta_hit", "etd_hit", "missing_arr", "dwell"],
   tasks: ["overdue", "pending", "urgent", "ontime"],
+  profit: ["profit", "margin_pct", "revenue", "cost"],
+  costs: ["unpaid_AR", "unpaid_AP", "overdue_AR", "overdue_AP"],
+  aging: ["balance", "overdue", "late30", "older"],
+  payable_age: ["balance", "overdue", "late30", "older"],
   quotes: ["conversion", "offers", "accepted", "turnaround"],
   air: ["confirmed", "orders", "waiting", "response"],
   flights: ["kg", "flights", "jobs", "arr_ontime"],
@@ -68,9 +72,9 @@ export function Metrics({ data: r, change }: Props) {
   )
 }
 
-function titleOf(p: Period, m: Measure, t: ReturnType<typeof useLang>["t"]) {
+function titleOf(p: Period, m: Measure, t: ReturnType<typeof useLang>["t"], snapshot: boolean) {
   return (
-    interval(p.start, p.end) +
+    (snapshot ? t("截至 ", "As of ") + p.end : interval(p.start, p.end)) +
     " · " +
     format(m, p.current.value, t) +
     " · " +
@@ -116,13 +120,14 @@ export function Trend({ data: r, change }: Props) {
   const focus = r.trend.find((x) => x.start === hover) || selected
   const v = focus?.current || r.current.measures[m.key]
   const prior = focus?.previous || r.previous.measures[m.key]
-  const ratio = m.mode === "rate" || m.mode === "mean"
+  const ratio = ["rate", "mean", "ratio"].includes(m.mode)
+  const closing = r.report.snapshot
   return (
     <section className="card mt-trend">
       <div className="card-header">
         <h2>
           <ChartColumn size={17} />
-          {t("趋势", "Trend")}
+          {closing ? t("期末趋势", "Closing balances") : t("趋势", "Trend")}
         </h2>
         <div className="mt-grain">
           {Object.entries(titles(t)).map(([key, label]) => (
@@ -138,12 +143,22 @@ export function Trend({ data: r, change }: Props) {
       </div>
       <div className="mt-chart-top">
         <div>
-          <span>{focus ? interval(focus.start, focus.end) : t("本期", "Current")}</span>
+          <span>
+            {closing
+              ? focus?.end || r.scope.through
+              : focus
+                ? interval(focus.start, focus.end)
+                : t("本期", "Current")}
+          </span>
           <strong>{format(m, v.value, t)}</strong>
         </div>
         <div>
           <span>
-            {focus ? interval(focus.previous_start, focus.previous_end) : t("上期", "Previous")}
+            {closing
+              ? focus?.previous_end || r.previous_through
+              : focus
+                ? interval(focus.previous_start, focus.previous_end)
+                : t("上期", "Previous")}
           </span>
           <strong>{format(m, prior.value, t)}</strong>
         </div>
@@ -197,7 +212,7 @@ export function Trend({ data: r, change }: Props) {
                 <button
                   key={p.start}
                   aria-pressed={chosen}
-                  aria-label={titleOf(p, m, t)}
+                  aria-label={titleOf(p, m, t, closing)}
                   className={hover === p.start ? "focus" : ""}
                   onMouseEnter={() => set(p.start)}
                   onFocus={() => set(p.start)}
@@ -214,7 +229,7 @@ export function Trend({ data: r, change }: Props) {
                     />
                   )}
                   {p.previous.value != null && <i className="mt-dot" style={{ bottom: prev + "%" }} />}
-                  {show && <small>{p.start.slice(5)}</small>}
+                  {show && <small>{(closing ? p.end : p.start).slice(5)}</small>}
                 </button>
               )
             })}

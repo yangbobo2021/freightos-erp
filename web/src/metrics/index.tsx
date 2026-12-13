@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { useEffect, useState } from "react"
+import { useEffect, useState, useLayoutEffect, useRef } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import { Info, RefreshCw } from "lucide-react"
 import { useApp, useLang, useQuery } from "../api"
@@ -7,18 +7,43 @@ import { commercial } from "../labels"
 import { Heading, Load, Spinner } from "../ui"
 import { type Result, type Report, type Change, measure, text, interval } from "./data"
 import { Metrics, Trend, Groups } from "./charts"
+import { Valuation } from "./valuation"
 import { Toolbar } from "./controls"
 import { Records } from "./records"
 import "./metrics.css"
 
 export default function Performance() {
-  const { t } = useLang(),
+  const { t, lang } = useLang(),
     { workspace, user } = useApp()
   const can = commercial.includes(workspace.role)
   const [params, update] = useSearchParams()
   const meta = useQuery<{ reports: Report[] }>("performance?meta=1")
   const reports = meta.data?.reports
   const selected = params.get("report") || "volume"
+  const tabs = useRef<HTMLElement>(null)
+  const [overflow, indicate] = useState(false)
+  useLayoutEffect(() => {
+    const nav = tabs.current
+    if (!nav?.parentElement || !reports) return
+    const observer = new ResizeObserver(() => {
+      const items = Array.from(nav.children) as HTMLElement[]
+      const needed =
+        items.reduce((w, el) => w + el.getBoundingClientRect().width, 0) +
+        Math.max(items.length - 1, 0) * parseFloat(getComputedStyle(nav).columnGap)
+      indicate(needed > nav.parentElement!.clientWidth)
+    })
+    observer.observe(nav.parentElement)
+    for (const item of Array.from(nav.children)) observer.observe(item)
+    return () => observer.disconnect()
+  }, [reports, lang])
+  useLayoutEffect(() => {
+    const nav = tabs.current,
+      current = nav?.querySelector<HTMLElement>("[aria-pressed=true]")
+    if (!nav || !current || !nav.clientWidth) return
+    const delta = current.getBoundingClientRect().left - nav.getBoundingClientRect().left
+    if (delta < 0 || delta + current.clientWidth > nav.clientWidth)
+      nav.scrollLeft += delta - (nav.clientWidth - current.clientWidth) / 2
+  }, [reports, selected, overflow])
   const key = [workspace.id, user.id, workspace.role, selected].join(":")
   const query = new URLSearchParams(params)
   query.set("limit", "25")
@@ -57,6 +82,15 @@ export default function Performance() {
         if (next.dimensions[k] && params.has("f_" + k)) fresh.set("f_" + k, params.get("f_" + k)!)
       }
     }
+    if (next.snapshot && r && (fresh.get("through") || "") > r.today) {
+      fresh.delete("from_on")
+      fresh.delete("through")
+      fresh.delete("grain")
+    }
+    if (next.financial && r?.finance) {
+      for (const k of ["valuation_on", "currency", "sheet"])
+        if (params.has(k)) fresh.set(k, params.get(k)!)
+    }
     update(fresh)
   }
   const m = r ? measure(r) : null
@@ -91,13 +125,30 @@ export default function Performance() {
           </>
         }
       />
-      <nav className="mt-tabs" aria-label={t("分析报表", "Reports")}>
-        {reports?.map((item) => (
-          <button key={item.key} aria-pressed={selected === item.key} onClick={() => switchTo(item)}>
-            {text(t, item.title)}
-          </button>
-        ))}
-      </nav>
+      <div className="mt-reports">
+        <nav ref={tabs} className="mt-tabs" aria-label={t("分析报表", "Reports")}>
+          {reports?.map((item) => (
+            <button key={item.key} aria-pressed={selected === item.key} onClick={() => switchTo(item)}>
+              {text(t, item.title)}
+            </button>
+          ))}
+        </nav>
+        <select
+          className={overflow ? "mt-list mt-overflow" : "mt-list"}
+          aria-label={t("选择报表", "Choose report")}
+          value={selected}
+          onChange={(e) => {
+            const next = reports?.find((item) => item.key === e.target.value)
+            if (next) switchTo(next)
+          }}
+        >
+          {reports?.map((item) => (
+            <option key={item.key} value={item.key}>
+              {text(t, item.title)}
+            </option>
+          ))}
+        </select>
+      </div>
       {fail ? (
         <div className="card mt-error">
           <Load
@@ -107,7 +158,15 @@ export default function Performance() {
               meta.retry()
             }}
           />
-          <button className="btn" onClick={() => update({})}>
+          {params.has("sheet") && (
+            <button className="btn" onClick={() => change({ sheet: "", currency: "" }, true)}>
+              {t("切回原币", "Restore original currency")}
+            </button>
+          )}
+          <button
+            className="btn"
+            onClick={() => update(reports?.some((x) => x.key === selected) ? { report: selected } : {})}
+          >
             {t("重置条件", "Reset selection")}
           </button>
         </div>
@@ -116,6 +175,7 @@ export default function Performance() {
       ) : (
         <div aria-busy={result.loading} className="mt-sheet">
           <Toolbar data={r} change={change} />
+          <Valuation data={r} change={change} />
           <Metrics data={r} change={change} />
           <div className="mt-duo">
             <Trend key={key} data={r} change={change} />

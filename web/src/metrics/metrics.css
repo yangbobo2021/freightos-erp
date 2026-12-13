@@ -561,3 +561,125 @@
     font-size: 12px;
   }
 }
+
+.mt-reports {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+}
+.mt-tabs {
+  border-bottom: 0;
+  gap: clamp(12px, 1.2vw, 22px);
+  flex: 1;
+  min-width: 0;
+}
+.metric-page select.mt-list {
+  display: none;
+  max-width: 180px;
+  min-width: 94px;
+  flex: none;
+  margin-bottom: 4px;
+}
+.mt-valuation,
+.mt-valuation details {
+  font-size: 13px;
+  color: var(--muted);
+  min-width: 0;
+}
+.mt-flex,
+.mt-flex form,
+.mt-flex label,
+.mt-valuation summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-flow: row wrap;
+  min-width: 0;
+}
+.mt-flex {
+  gap: 8px 17px;
+}
+.mt-flex label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.mt-flex input {
+  min-height: 35px;
+  height: 35px;
+  width: auto;
+  font-size: 13px;
+}
+.mt-flex select {
+  max-width: min(100%, 320px);
+}
+.mt-flex small {
+  font-size: 12px;
+}
+.mt-valuation details {
+  margin-top: 9px;
+}
+.mt-valuation summary {
+  cursor: pointer;
+  color: var(--dark);
+  gap: 4px;
+}
+.mt-valuation details > div {
+  margin: 8px 0 2px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  background: var(--card);
+}
+.mt-valuation details p {
+  margin: 5px 0;
+}
+.mt-valuation dl {
+  margin: 10px 0 0;
+  display: grid;
+  gap: 7px;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+}
+.mt-valuation dl > div {
+  display: flex;
+  gap: 7px;
+}
+.mt-valuation dd {
+  margin: 0;
+  color: var(--ink);
+}
+.metric-page select.mt-list.mt-overflow {
+  display: block;
+}
+@media (max-width: 700px) {
+  .mt-reports {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 2px;
+  }
+  .mt-reports .mt-tabs {
+    display: none;
+  }
+  .metric-page select.mt-list {
+    display: block;
+    max-width: 100%;
+    width: 100%;
+  }
+  .mt-flex,
+  .mt-flex form {
+    gap: 7px;
+  }
+  .mt-flex input {
+    max-width: 138px;
+  }
+  .mt-flex label {
+    flex: 0 1 auto;
+  }
+  .mt-valuation summary {
+    align-items: flex-start;
+    flex-wrap: nowrap;
+  }
+}

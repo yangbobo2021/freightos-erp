@@ -172,8 +172,10 @@ export function Dashboard() {
   const navigate = useNavigate()
   const [recent, setRecent] = useState("")
   if (!data) return <Load />
-  const cur = data.totals[workspace.base_currency] ? workspace.base_currency : Object.keys(data.totals)[0] || workspace.base_currency
-  const difference = money(data.totals[cur]?.margin || "0",cur)
+  const cur = data.totals[workspace.base_currency]
+    ? workspace.base_currency
+    : Object.keys(data.totals)[0] || workspace.base_currency
+  const difference = money(data.totals[cur]?.margin || "0", cur)
   const missing = data.routes.filter((r) => !ports[r.origin] || !ports[r.destination]).length
   const chosen = (row: RouteTotal) =>
     navigate("/map?" + queryString({ origin: row.origin, destination: row.destination }))
@@ -559,9 +561,16 @@ export function Analytics() {
             </div>
             <BalanceTable totals={data.totals} />
             <div className="card-body">
-            <Link className="link" to={"/analytics?report=profit&from_on="+start+"&through="+end}>
-            {t("按建单日查看扣除已登记税额和代收代付后的业务毛利","See job profit by creation date, excluding recorded tax and pass-throughs")} ↗
-            </Link>
+              <Link
+                className="link"
+                to={"/analytics?report=profit&from_on=" + start + "&through=" + end}
+              >
+                {t(
+                  "按建单日查看扣除已登记税额和代收代付后的业务毛利",
+                  "See job profit by creation date, excluding recorded tax and pass-throughs",
+                )}{" "}
+                ↗
+              </Link>
             </div>
           </div>
           <div className="card card-body">

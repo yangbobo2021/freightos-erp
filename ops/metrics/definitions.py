@@ -126,6 +126,7 @@ class Measure:
     note: str = ""
     base: str = ""
     monetary: bool = False
+    ratio_unit: str = ""
 
     def describe(self):
         return dict(
@@ -254,10 +255,14 @@ class Stat:
             else None,
             **(
                 dict(
-                    sum=format(self.total, "f")
+                    sum=formatted(self.total, m.ratio_unit)
+                    if m.ratio_unit
+                    else format(self.total, "f")
                     if isinstance(self.total, Decimal)
                     else str(self.total),
-                    denominator=str(self.den if m.mode == "ratio" else n),
+                    denominator=formatted(self.den, m.ratio_unit)
+                    if m.ratio_unit
+                    else str(self.den if m.mode == "ratio" else n),
                 )
                 if m.mode in ("rate", "mean", "ratio")
                 else {}

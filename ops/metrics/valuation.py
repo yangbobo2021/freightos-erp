@@ -143,7 +143,11 @@ def bind(request, q, params):
         return q
     money = q.money = Valuation(request, q, params)
     measures = tuple(
-        replace(m, unit=money.target, places=money.places, monetary=True) if m.unit == UNIT else m
+        replace(m, unit=money.target, places=money.places, monetary=True)
+        if m.unit == UNIT
+        else replace(m, ratio_unit=money.target)
+        if m.mode == "ratio"
+        else m
         for m in q.report.measures
     )
     q.report = replace(q.report, measures=measures)

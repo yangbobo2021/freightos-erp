@@ -24,7 +24,12 @@ function Range({ data: r, change, close }: Props & { close: () => void }) {
     [t("未来 30 天", "Next 30 days"), today, relative(today, 29)],
     [t("本年至今", "Year to date"), today.slice(0, 4) + "-01-01", today],
   ]
-  const ok = start && end && start <= end && (Date.parse(end) - Date.parse(start)) / 86400000 <= 365
+  const ok =
+    start &&
+    end &&
+    (!r.report.snapshot || end <= today) &&
+    start <= end &&
+    (Date.parse(end) - Date.parse(start)) / 86400000 <= 365
   return (
     <Modal title={t("选择统计期间", "Reporting period")} close={close}>
       <form
@@ -37,19 +42,21 @@ function Range({ data: r, change, close }: Props & { close: () => void }) {
       >
         <div className="modal-body stack">
           <div className="actions">
-            {periods.map(([title, a, b]) => (
-              <button
-                className={"btn " + (a === start && b === end ? "primary" : "")}
-                key={title}
-                type="button"
-                onClick={() => {
-                  from(a)
-                  until(b)
-                }}
-              >
-                {title}
-              </button>
-            ))}
+            {periods
+              .filter((period) => !r.report.snapshot || period[2] <= today)
+              .map(([title, a, b]) => (
+                <button
+                  className={"btn " + (a === start && b === end ? "primary" : "")}
+                  key={title}
+                  type="button"
+                  onClick={() => {
+                    from(a)
+                    until(b)
+                  }}
+                >
+                  {title}
+                </button>
+              ))}
           </div>
           <div className="form-grid">
             <label>
@@ -68,6 +75,7 @@ function Range({ data: r, change, close }: Props & { close: () => void }) {
                 type="date"
                 required
                 name="through"
+                max={r.report.snapshot ? today : undefined}
                 value={end}
                 onChange={(e) => until(e.target.value)}
               />
@@ -85,7 +93,13 @@ function Range({ data: r, change, close }: Props & { close: () => void }) {
           close={close}
           busy={false}
           submit={t("应用期间", "Apply dates")}
-          error={!ok ? t("请选择 1 至 366 天", "Select a period of 1–366 days") : ""}
+          error={
+            r.report.snapshot && end > today
+              ? t("截止日不能晚于今天", "Choose a closing date through today")
+              : !ok
+                ? t("请选择 1 至 366 天", "Select a period of 1–366 days")
+                : ""
+          }
         />
       </form>
     </Modal>

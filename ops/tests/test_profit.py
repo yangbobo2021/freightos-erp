@@ -152,6 +152,7 @@ class Earnings(FollowCase):
         )
         self.assertEqual((r["cost_delta"], r["negative"], r["jobs"]), ("9.00", "1", "2"))
         self.assertEqual(r["margin_pct"], "8.07")
+        self.assertEqual(report["current"]["measures"]["margin_pct"]["denominator"], "570.00")
         self.assertEqual(report["groups"][0]["current"]["value"], r["margin_pct"])
         self.assertEqual(self.report(group="lane")["groups"][0]["current"]["value"], r["profit"])
         loss = self.report(include="negative")
