@@ -8,6 +8,7 @@ import json
 import re
 from pathlib import Path
 
+from django.db import models
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
@@ -43,6 +44,10 @@ def packet(request):
     raw = None
     name = ""
     payload = {k: request.data.get(k, "") for k in ("sender", "subject", "body")}
+    if hasattr(request, "portal"):
+        if any(file.name.lower().endswith(".eml") or len(file.name) > 200 for file in uploads):
+            raise ValidationError("请提交业务文件，文件名最多 200 字符。")
+        payload["sender"] = ""
     if any(file.name.lower().endswith(".eml") for file in uploads):
         if len(uploads) != 1 or any(payload.values()):
             raise ValidationError("EML 已含原文及附件，请单独提交。")
@@ -75,6 +80,14 @@ def packet(request):
         file.setdefault("kind", infer_kind(file))
         if file["filename"].casefold().endswith(".eml"):
             raise ValidationError("请单独上传原始邮件。")
+    if hasattr(request, "portal"):
+        identity = [
+            "client",
+            request.portal.pk,
+            request.data.get("price") or "",
+            hashlib.sha256(fingerprint).hexdigest(),
+        ]
+        fingerprint = json.dumps(identity).encode()
     checked = Input(data=payload)
     checked.is_valid(raise_exception=True)
     return {
@@ -183,7 +196,8 @@ def merge(item, reply, files, replaced):
 def amend(request, item):
     if item.state in ("archived", "won"):
         raise ValidationError("已归档或成交，请在当前业务处理后续资料。")
-    evidence = text_input(request, "evidence")
+    visitor = getattr(request, "portal", None)
+    evidence = ("客户门户 · " + visitor.number) if visitor else text_input(request, "evidence")
     data, files = packet(request)
     available(request.workspace, data, item)
     raw = (
@@ -195,6 +209,14 @@ def amend(request, item):
         raise ValidationError("请逐项选择要替换的附件。")
     replace = {positive_id(x) for x in raw}
     current = {f.pk: f for f in item.attachments.all() if not f.replaced_by_id}
+    if visitor:
+        allowed = set(
+            item.attachments.filter(
+                models.Q(reply=None) | models.Q(reply__portal=visitor)
+            ).values_list("pk", flat=True)
+        )
+        if replace - allowed:
+            raise ValidationError("请核对要替换的附件。")
     if replace - current.keys() or (replace and not files):
         raise ValidationError("只能用新文件替代当前委托的有效附件。")
     known = {old.checksum for old in current.values()}
@@ -208,7 +230,8 @@ def amend(request, item):
         workspace=request.workspace,
         enquiry=item,
         edition=item.edition + 1,
-        received_by=request.member,
+        received_by=getattr(request, "member", None),
+        portal=visitor,
         previous=item.fields,
         evidence=evidence,
         **data,
@@ -251,6 +274,8 @@ def amend(request, item):
             record_event(request, task, "retire_draft", enquiry=item.number, reply=reply.pk)
     for quote in item.quotes.exclude(state="void"):
         record_event(request, quote, "amended_source", enquiry=item.number, edition=item.edition)
+
+    return reply
 
 
 def require_current(quote):

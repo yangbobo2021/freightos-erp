@@ -9,6 +9,7 @@ import type { Session } from "../types"
 import { type CustomerGrant, range, labels, explain } from "./scope"
 import { PortalContext, type Environment, useClientData, usePortal } from "./runtime"
 import "./portal.css"
+import { Inquiries, InquiryDetail } from "./inquiries"
 import { Prices, PriceDetail } from "./prices"
 import { Papers, PaperDetail } from "./papers"
 import { Shipments, Shipment } from "./track"
@@ -22,6 +23,13 @@ const modules: {
   main: React.ComponentType
   detail?: React.ComponentType
 }[] = [
+  {
+    to: "inquiries",
+    permission: "quotes",
+    label: ["我的询价", "My enquiries"],
+    main: Inquiries,
+    detail: InquiryDetail,
+  },
   {
     to: "prices",
     permission: "quotes",

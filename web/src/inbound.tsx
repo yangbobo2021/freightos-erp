@@ -221,7 +221,7 @@ export function Thread({ row }: { row: Mail }) {
   const { t } = useLang(),
     { members } = useApp()
   const person = (id: number | null) => members.find((m) => m.id === id)?.name || "—"
-  if (!row.replies.length && !row.requests.length) return null
+  if (!row.replies.length && !row.requests.length && !row.client) return null
   return (
     <Card
       title={
@@ -232,6 +232,26 @@ export function Thread({ row }: { row: Mail }) {
       }
     >
       <div className="enquiry-thread">
+        {row.client && (
+          <div className="client-reference">
+            <strong>
+              {t("客户门户", "Client portal")} · {row.client.customer}
+            </strong>
+            <p>
+              {row.client.contact} · {row.client.number} {row.client.price && " · " + row.client.price}
+            </p>
+          </div>
+        )}
+        {row.client?.questions.map((q, k) => (
+          <details key={k}>
+            <summary>
+              {t("向客户提问", "Question")} ·{" "}
+              {q.answered_id ? t("已答复", "Answered") : t("待答复", "Open")}
+            </summary>
+            <small>{timestamp(q.created_at)}</small>
+            <p className="raw-text">{q.message}</p>
+          </details>
+        ))}
         {row.requests.map((item) => (
           <Link key={item.id} to={"/tasks/" + item.id}>
             <span>{item.title}</span>
@@ -248,7 +268,8 @@ export function Thread({ row }: { row: Mail }) {
               {reply.edition} · {reply.subject}
             </summary>
             <small>
-              {timestamp(reply.created_at)} · {person(reply.received_by)}{" "}
+              {timestamp(reply.created_at)} ·{" "}
+              {reply.portal ? row.client?.contact : person(reply.received_by)}{" "}
               {reply.sender && " · " + reply.sender}
             </small>
             <p className="raw-text">{reply.body}</p>
@@ -350,4 +371,95 @@ export function OriginalImage({ path, name, mime }: { path: string; name: string
     }
   }, [api, path, mime])
   return url ? <img className="doc-image" src={url} alt={name} /> : <Load error={error} />
+}
+
+export function AskClient({
+  row,
+  disabled,
+  update,
+}: {
+  row: Mail
+  disabled: boolean
+  update: (r: Mail) => void
+}) {
+  const { t, lang } = useLang(),
+    { api, refresh, notice } = useApp()
+  const [opened, show] = useState(false),
+    [message, set] = useState("")
+  function close() {
+    show(false)
+  }
+  const { busy, error, run } = useSubmit(async (form, key) => {
+    const result = await api<Mail>("inbox/" + row.id + "/ask", {
+      data: { message: form.get("message") },
+      version: row.version,
+      key,
+    })
+    update(result)
+    refresh()
+    notice(t("已发布到客户门户", "Delivered to client portal"))
+    close()
+  })
+  const info = row.client
+  if (!info) return null
+  return (
+    <>
+      <button
+        type="button"
+        className="btn"
+        disabled={disabled}
+        onClick={() => {
+          set(info.suggestion[lang] || "")
+          show(true)
+        }}
+      >
+        <MessageSquarePlus size={16} />
+        {t("向客户提问", "Ask client")}
+      </button>
+      {opened && (
+        <Modal title={t("向客户提问", "Ask client")} close={close} locked={busy}>
+          <form onSubmit={run}>
+            <div className="modal-body stack">
+              <p>
+                {info.customer} · {info.contact} · {info.number}
+              </p>
+              <p className="hint">
+                {t(
+                  "请核对待补项。提交后该联系人可在门户看到下方问题。",
+                  "Verify the missing information. The recipient will see this message in the portal.",
+                )}
+              </p>
+              {info.suggestion.zh && (
+                <div className="actions">
+                  <button type="button" className="link" onClick={() => set(info.suggestion.zh || "")}>
+                    {t("中文建议", "Chinese draft")}
+                  </button>
+                  <button type="button" className="link" onClick={() => set(info.suggestion.en || "")}>
+                    {t("英文建议", "English draft")}
+                  </button>
+                </div>
+              )}
+              <label>
+                {t("对客问题", "Question")}
+                <textarea
+                  name="message"
+                  value={message}
+                  onChange={(e) => set(e.target.value)}
+                  rows={6}
+                  required
+                  maxLength={1500}
+                />
+              </label>
+            </div>
+            <FormFooter
+              submit={t("发布问题", "Publish question")}
+              close={close}
+              busy={busy}
+              error={error}
+            />
+          </form>
+        </Modal>
+      )}
+    </>
+  )
 }

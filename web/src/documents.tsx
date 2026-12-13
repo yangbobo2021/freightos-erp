@@ -3,7 +3,14 @@ import { Journey } from "./sales/journey"
 import { Prepare } from "./studio"
 import { commercial } from "./labels"
 import { useState } from "react"
-import { OriginalImage, sourceLabel, Thread, ReplyButton, AttachmentEvidence } from "./inbound"
+import {
+  OriginalImage,
+  sourceLabel,
+  Thread,
+  AskClient,
+  ReplyButton,
+  AttachmentEvidence,
+} from "./inbound"
 import { Link, useNavigate } from "react-router-dom"
 import { Archive, Check, FileText, Paperclip, Sparkles, ArrowRight, RotateCcw } from "lucide-react"
 import { useApp, useLang, useQuery } from "./api"
@@ -282,6 +289,13 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
                 {t("归档", "Archive")}
               </button>
             )}
+            {isMail && edit && row.client && (
+              <AskClient
+                row={row}
+                update={reset}
+                disabled={dirty || changed || extracting || submit.busy}
+              />
+            )}
             {isMail && edit && (
               <ReplyButton
                 row={row}
@@ -538,7 +552,17 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
                     </button>
                   </div>
                 )}
-                {isMail && <CustomerField value={customer} update={choose} />}
+                {isMail &&
+                  (row.client ? (
+                    <div>
+                      <small>{t("提交客户", "Submitted by")}</small>
+                      <p>
+                        {row.client.customer} · {row.client.contact}
+                      </p>
+                    </div>
+                  ) : (
+                    <CustomerField value={customer} update={choose} />
+                  ))}
                 {isMail && !customer && row.customer_matches.length > 0 && (
                   <div className="suggestions">
                     <small>

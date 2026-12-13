@@ -608,10 +608,19 @@ export interface EnquiryReply extends Row {
   evidence: string
   source_name: string
   source_hash: string
-  received_by: number
+  received_by: number | null
+  portal: number | null
   previous: Record<string, string>
 }
 export interface Mail extends Row {
+  client?: {
+    contact: string
+    number: string
+    customer: string
+    price: string
+    suggestion: { zh?: string; en?: string }
+    questions: { message: string; created_at: string; answered_id: number | null }[]
+  } | null
   progress: {
     shipment: ShipmentCommitment | null
     quotes: (Edition & {

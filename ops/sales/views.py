@@ -96,7 +96,7 @@ class Touch(serializers.Serializer):
 
 
 def trail(item, earlier):
-    query = item.events.select_related("actor__user")
+    query = item.events.select_related("actor__user", "portal")
     if earlier:
         query = query.filter(pk__lt=positive_id(earlier))
     events = list(query[:31])
@@ -104,7 +104,7 @@ def trail(item, earlier):
         events=[
             dict(
                 id=e.pk,
-                actor=person(e.actor),
+                actor=person(e.actor) if e.actor else e.portal.contact + " · " + e.portal.number,
                 at=e.created_at,
                 kind=e.kind,
                 evidence=e.evidence,

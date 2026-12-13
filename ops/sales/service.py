@@ -46,7 +46,8 @@ def snapshot(item):
 def log(req, item, kind, evidence, before=None, **facts):
     e = SalesEvent.objects.create(
         workspace=req.workspace,
-        actor=req.member,
+        actor=getattr(req, "member", None),
+        portal=getattr(req, "portal", None),
         opportunity=item,
         kind=kind,
         evidence=evidence,
@@ -172,6 +173,8 @@ def supplement(req, mail, reply):
 
 
 def protect_mail(mail, customer=None, archive=False):
+    if mail.portal_id and not archive and mail.customer_id != getattr(customer, "pk", None):
+        raise ValidationError("门户询价须保留提交客户。")
     item = getattr(mail, "opportunity", None)
     if not item:
         return

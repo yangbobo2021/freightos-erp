@@ -61,7 +61,8 @@ class Offer(Record):
 
 class SalesEvent(Record):
     opportunity = m.ForeignKey(Opportunity, on_delete=P, related_name="events")
-    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+", null=True)
+    portal = m.ForeignKey("ClientAccess", on_delete=P, related_name="+", null=True)
     kind = m.CharField(max_length=24)
     evidence = m.CharField(max_length=1200)
     before = m.JSONField(default=dict)
@@ -71,6 +72,13 @@ class SalesEvent(Record):
     class Meta:
         ordering = ["-pk"]
         indexes = [m.Index(fields=["opportunity", "-id"])]
+        constraints = [
+            m.CheckConstraint(
+                condition=m.Q(actor=None, portal__isnull=False)
+                | m.Q(actor__isnull=False, portal=None),
+                name="sales_event_sender",
+            )
+        ]
 
 
 class QuoteRelease(Record):

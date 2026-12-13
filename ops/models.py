@@ -190,6 +190,12 @@ class Customer(Numbered):
 
 
 class Enquiry(Numbered):
+    portal = models.ForeignKey(
+        "ClientAccess", on_delete=models.PROTECT, null=True, related_name="enquiries"
+    )
+    client_price = models.ForeignKey(
+        "ClientRate", on_delete=models.PROTECT, null=True, related_name="enquiries"
+    )
     edition = models.PositiveIntegerField(default=0, editable=False)
     subject = models.CharField(max_length=250)
     sender = models.EmailField(blank=True)
@@ -571,11 +577,19 @@ class EnquiryReply(Record):
     source_name = models.CharField(max_length=200, blank=True)
     original = models.BinaryField(null=True)
     evidence = models.CharField(max_length=300)
-    received_by = models.ForeignKey(Membership, on_delete=models.PROTECT)
+    received_by = models.ForeignKey(Membership, on_delete=models.PROTECT, null=True)
+    portal = models.ForeignKey(
+        "ClientAccess", on_delete=models.PROTECT, null=True, related_name="replies"
+    )
     previous = models.JSONField(default=dict)
 
     class Meta:
         constraints = [
+            models.CheckConstraint(
+                condition=models.Q(received_by=None, portal__isnull=False)
+                | models.Q(received_by__isnull=False, portal=None),
+                name="enquiry_reply_sender",
+            ),
             models.UniqueConstraint(fields=["enquiry", "edition"], name="enquiry_reply_order"),
             models.UniqueConstraint(fields=["enquiry", "source_hash"], name="unique_enquiry_reply"),
         ]

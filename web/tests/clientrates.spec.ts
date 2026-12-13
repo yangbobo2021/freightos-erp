@@ -14,6 +14,7 @@ import {
   fill,
 } from "./support"
 import { portal } from "./client"
+import { link } from "./support"
 import { day } from "../src/labels"
 
 test("client uses released tariff with live estimates and old visibility ends on withdrawal", async ({
@@ -94,6 +95,12 @@ test("client uses released tariff with live estimates and old visibility ends on
     await expect(guest.locator(".cp-result")).toHaveCount(0)
     await button(guest, "试算费用").click()
     await expect(guest.locator(".cp-balance")).toContainText("862.00")
+    await link(guest, "按此价询价").click()
+    await expect(field(guest, "body")).toHaveValue(/1 x LCL/)
+    await button(guest, "核对本次资料").click()
+    await expect(guest.locator(".ci-preview")).toContainText("DEHAM")
+    await button(guest, "提交询价").click()
+    await expect(guest.locator(".cm-result")).toHaveText("已提交")
     await open(p, "收回查价权限", { evidence: "Withdrawn" })
     await lookup(p, "grant", "Vida")
     await save(p)

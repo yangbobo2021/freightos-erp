@@ -149,3 +149,14 @@ class ClientRate(Record):
             )
         ]
         indexes = [m.Index(fields=["workspace", "access", "until"])]
+
+
+class ClientQuestion(Record):
+    enquiry = m.ForeignKey("Enquiry", on_delete=P, related_name="questions")
+    author = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    message = m.CharField(max_length=1500)
+    answered = m.ForeignKey("EnquiryReply", on_delete=P, related_name="questions", null=True)
+
+    class Meta:
+        ordering = ["-pk"]
+        indexes = [m.Index(fields=["workspace", "enquiry", "answered"])]

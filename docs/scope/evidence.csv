@@ -449,8 +449,14 @@ F076,web/tests/submissions.spec.ts::ask for papers and return the first version 
 F082,ops/tests/test_clientrates.py::PriceAccess.test_customer_gets_only_public_terms_until_revocation_or_replacement
 F082,ops/tests/test_clientrates.py::PriceAccess.test_estimate_uses_higher_breaks_minima_and_does_not_draw_or_quote
 F082,ops/tests/test_clientrates.py::PriceAccess.test_read_role_cannot_open_or_view_after_reduced_authority
+F082,ops/tests/test_inquiries.py::LinkedInquiry.test_quote_request_checks_current_tariff_and_carries_selected_route
 F082,web/tests/clientrates.spec.ts::client uses released tariff with live estimates and old visibility ends on withdrawal
 F086,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
+F089,ops/tests/test_inquiries.py::LinkedInquiry.test_quote_request_checks_current_tariff_and_carries_selected_route
+F089,ops/tests/test_inquiries.py::PortalInquiry.test_preflight_without_persisting_and_separation_of_internal_mail
+F089,ops/tests/test_inquiries.py::PortalInquiry.test_staff_questions_corrections_replacement_and_quote_staleness
+F089,web/tests/clientrates.spec.ts::client uses released tariff with live estimates and old visibility ends on withdrawal
+F089,web/tests/inquiries.spec.ts::a client checks an air request and answers a specific question from operations
 F094,ops/tests/test_supply.py::SupplyTests.test_channel_sale_and_incremental_factory_handovers
 F094,ops/tests/test_supply.py::SupplyTests.test_qualify_products_order_changes_and_two_responses
 F094,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment

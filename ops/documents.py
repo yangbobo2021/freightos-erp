@@ -66,7 +66,7 @@ class MailSerializer(RecordSerializer):
 
     class Meta(RecordSerializer.Meta):
         model = Enquiry
-        exclude = ("workspace", "original", "recalled")
+        exclude = ("workspace", "original", "recalled", "portal", "client_price")
         read_only_fields = RecordSerializer.Meta.read_only_fields + (
             "state",
             "fields",
@@ -94,6 +94,13 @@ class ReplyDetail(RecordSerializer):
 
 
 class MailDetail(MailSerializer):
+    client = serializers.SerializerMethodField()
+
+    def get_client(self, obj):
+        from .portal.inquiries import for_staff
+
+        return for_staff(obj)
+
     progress = serializers.SerializerMethodField()
 
     def get_progress(self, obj):
@@ -166,7 +173,9 @@ class Inbound(ReadRecords):
     search_fields = ("subject", "number", "body", "sender")
 
     def get_serializer_class(self):
-        return MailDetail if self.action in ("retrieve", "review", "reply") else MailSerializer
+        return (
+            MailDetail if self.action in ("retrieve", "review", "reply", "ask") else MailSerializer
+        )
 
     @action(detail=True)
     def original(self, request, pk=None):
@@ -194,6 +203,14 @@ class Inbound(ReadRecords):
         correspondence.attach(request, item, files)
         record_event(request, item, "receive", attachments=len(files), checksum=item.source_hash)
         return Response(self.get_serializer(item).data, status=201)
+
+    @action(detail=True, methods=["post"])
+    def ask(self, request, pk=None):
+        from .portal.inquiries import ask
+
+        item = self.get_object()
+        ask(request, item)
+        return self.saved(item)
 
     @action(detail=True, methods=["post"])
     def reply(self, request, pk=None):

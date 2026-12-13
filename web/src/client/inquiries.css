@@ -1,0 +1,64 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+
+.ci-new {
+  max-width: 800px;
+  margin: auto;
+}
+.ci-fields {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.ci-fields label,
+.ci-fields input,
+.ci-fields textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+.ci-checks {
+  background: #edf5f4;
+  padding: 14px;
+  border-radius: 10px;
+}
+.ci-checks label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-top: 10px;
+  line-height: 1.65;
+  font-weight: 400;
+}
+.ci-checks input {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.ci-open {
+  border-left: 4px solid #d29a41;
+}
+.ci-preview {
+  padding: 16px;
+  background: #f6fafa;
+  border-radius: 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.ci-evidence {
+  display: grid;
+  grid-template-columns: minmax(85px, 30%) 1fr;
+  gap: 12px;
+  font-size: 13px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.ci-preview p {
+  font-size: 13px;
+  color: var(--dark);
+}
+.ci-new .form-footer {
+  border-radius: 0 0 15px 15px;
+}

@@ -169,6 +169,17 @@ function CalculatorForm({ r }: { r: Price }) {
   const { t } = useLang(),
     { api } = usePortal()
   const [result, show] = useState<Estimate>()
+  const seed = result
+    ? [
+        result.quantity + " x " + r.equipment,
+        t("货好日期", "Ready on") + ": " + result.ready,
+        result.weight && t("毛重", "Weight") + ": " + result.weight + " kg",
+        result.volume && t("体积", "Volume") + ": " + result.volume + " m³",
+        result.deadline && t("到达期限", "Arrive by") + ": " + result.deadline,
+      ]
+        .filter(Boolean)
+        .join("\n") + "\n"
+    : ""
   const { busy, run, error } = useSubmit(async (form, key) => {
     const data = Object.fromEntries([...form].filter(([, v]) => v !== ""))
     const next = await api<Estimate>("client/prices/" + r.id + "/estimate", { data, key })
@@ -242,6 +253,15 @@ function CalculatorForm({ r }: { r: Price }) {
           {result.within && <CostLines value={result} />}
         </div>
       )}
+      <Link
+        className="btn"
+        style={{ marginTop: 16 }}
+        to={"/client/inquiries/new?price=" + r.id}
+        state={{ seed }}
+      >
+        {t("按此价询价", "Request a quote")}
+        <ArrowRight size={15} />
+      </Link>
     </section>
   )
 }

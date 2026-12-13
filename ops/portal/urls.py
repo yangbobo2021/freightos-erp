@@ -4,6 +4,7 @@ from rest_framework.response import Response
 
 from .access import ClientEndpoint, profile
 from .grants import ClientManagement
+from .inquiries import Inquiries, Original, Preview
 from .mailbox import Download, Mailbox
 from .prices import Estimate, Prices
 from .submissions import Papers
@@ -29,5 +30,9 @@ urlpatterns = [
     path("client/prices/", Prices.as_view()),
     path("client/prices/<int:pk>/", Prices.as_view()),
     path("client/prices/<int:pk>/estimate/", Estimate.as_view()),
+    path("client/inquiries/", Inquiries.as_view()),
+    path("client/inquiries/preview/", Preview.as_view()),
+    path("client/inquiries/<int:pk>/", Inquiries.as_view()),
+    path("client/inquiries/<int:pk>/files/<int:file>/", Original.as_view()),
     path("client/", Overview.as_view()),
 ]
