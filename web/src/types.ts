@@ -470,6 +470,11 @@ export interface Followup {
   task: number | null
 }
 export type CargoLine = Row & {
+  origin_document: number | null
+  origin_row: number | null
+  planned_unit: number | null
+  net: string | null
+  marks: string
   shipment: number
   goods: string
   category: string
@@ -588,6 +593,7 @@ export interface Rule extends Row {
   active: boolean
 }
 export interface Attachment extends Row {
+  loadsheet?: import("./loadsheet/data").Sheet
   reply: number | null
   replaced_by: number | null
   kind: string

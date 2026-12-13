@@ -1,4 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { SheetPanel } from "./loadsheet/panel"
+import { needsNote } from "./loadsheet/data"
 import { Journey } from "./sales/journey"
 import { Prepare } from "./studio"
 import { commercial } from "./labels"
@@ -104,6 +106,11 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
   const path = kind + "/" + row.id
   const context = useQuery<Job>(isMail ? null : "shipments/" + row.shipment)
   const [values, set] = useState<Values>(row.fields)
+  const sheets = (isMail ? row.attachments.filter((f) => !f.replaced_by) : [row]).filter(
+    (f) => f.loadsheet?.digest,
+  )
+  const [checkedSheets, checkSheets] = useState<string[]>([])
+  const needNote = sheets.some((f) => needsNote(f.loadsheet!, values))
   const [revision, revise] = useState(row.version)
   const [customer, choose] = useState<number | null>(isMail ? row.customer : null)
   const [recall, setRecall] = useState<{ signature: string; keys: string[] }>()
@@ -176,6 +183,7 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
   }
   const reset = (next: Mail | Doc = row) => {
     revise(next.version)
+    checkSheets([])
     setProposal(undefined)
     setRecall(undefined)
     setScan(undefined)
@@ -188,15 +196,18 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
     const checked = isMail ? row.conflicts.filter((k) => confirmed[k] && confirmed[k] === values[k]) : []
     if (isMail && checked.length !== row.conflicts.length)
       throw Error(t("请逐项核实不同来源的差异值。", "Resolve each source mismatch first."))
+    if (sheets.some((f) => !checkedSheets.includes(f.loadsheet!.digest)))
+      throw Error(t("请先勾选每份装箱表的核对确认。", "Check each packing sheet above first."))
     const payload = isMail
       ? { fields: values, customer, confirmed: checked, recall }
       : { fields: values, note: form.get("note") }
     const result = await api<Mail | Doc>(path + "/review", {
       version: revision,
       key,
-      data: { ...payload, proposal },
+      data: { ...payload, proposal, checked_sheets: checkedSheets, sheet_note: form.get("note") || "" },
     })
     revise(result.version)
+    checkSheets([])
     setProposal(undefined)
     setRecall(undefined)
     set(result.fields)
@@ -204,7 +215,10 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
     setModel(undefined)
     notice(t("已保存复核结果", "Review saved"))
     refresh()
-    if (!isMail) navigate("/shipments/" + row.shipment + "?tab=documents")
+    if (!isMail) {
+      if (!sheets.length) navigate("/shipments/" + row.shipment + "?tab=documents")
+      else document.querySelector(".ls-sheet")?.scrollIntoView({ block: "start" })
+    }
   })
   const dirty =
     Object.keys({ ...values, ...row.fields }).some(
@@ -370,6 +384,29 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
             )}
           />
         )}
+        {sheets.map((file) => (
+          <SheetPanel
+            key={file.id + "-" + row.version}
+            path={path}
+            file={file}
+            mail={isMail}
+            editable={edit && !changed}
+            values={values}
+            edited={dirty || changed}
+            checked={checkedSheets.includes(file.loadsheet!.digest)}
+            onCheck={(v) =>
+              checkSheets((old) =>
+                v ? [...old, file.loadsheet!.digest] : old.filter((d) => d !== file.loadsheet!.digest),
+              )
+            }
+            apply={(chosen) => {
+              set({ ...values, ...chosen })
+              notice(
+                t("已填入验算合计，请核实后保存。", "Calculated totals entered. Review before saving."),
+              )
+            }}
+          />
+        ))}
         <div className="duo review-layout">
           <div className="stack">
             {isMail && <Journey row={row} />}
@@ -639,19 +676,34 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
                   </div>
                 )}
                 <ReviewFields mail={isMail} data={values} change={set} />
-                {!isMail && (
+                {(!isMail || sheets.length > 0) && (
                   <label>
                     {t("复核说明", "Review note")}
+                    {needNote && <em>*</em>}
                     <textarea
                       name="note"
+                      required={needNote}
                       rows={2}
                       maxLength={300}
-                      placeholder={t(
-                        "空字段复核或改动已复核结果时必填",
-                        "Required for empty or corrected reviews",
-                      )}
+                      placeholder={
+                        sheets.length
+                          ? t(
+                              "原表有异常或与采用值不一致时，请说明核实经过",
+                              "Explain any issue or discrepancy with the sheet totals.",
+                            )
+                          : t(
+                              "空字段复核或改动已复核结果时必填",
+                              "Required for empty or corrected reviews",
+                            )
+                      }
                     />
                   </label>
+                )}
+                {sheets.length > 0 && (
+                  <small className="hint">
+                    {t("本次复核已勾选装箱表 ", "Sheets checked for this review ")}
+                    {checkedSheets.length} / {sheets.length}
+                  </small>
                 )}
                 {submit.error && <Flag danger>{submit.error}</Flag>}
                 <div className="actions">

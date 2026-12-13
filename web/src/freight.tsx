@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { useState } from "react"
+import { Link } from "react-router-dom"
 import { ArrowRight, Box, CircleCheck, Plus, Route, Pencil, Check } from "lucide-react"
 import { useApp, useLang } from "./api"
 import { ops, timestamp, money, precision } from "./labels"
@@ -78,7 +79,9 @@ function CargoEditor({
   const submit = useSubmit(async (form, key) => {
     let data: Draft = { shipment: job.id }
     for (const [k, v] of form.entries())
-      data[k] = String(v).trim() || (["value", "temp_min", "temp_max"].includes(k) ? null : "")
+      data[k] =
+        String(v).trim() ||
+        (["value", "temp_min", "temp_max", "net", "planned_unit"].includes(k) ? null : "")
     let path = tab + (row ? "/" + row.id : "")
     if (flow === "sync") {
       path = "shipments/" + job.id
@@ -241,6 +244,16 @@ function CargoEditor({
                 {input("package_type", t("包装类型", "Packaging"), true, "text", "CTN")}
                 {input("packages", t("件数", "Pieces"), true, "number", 1, 1)}
                 {input("weight", t("总毛重 (kg)", "Gross kg"), true, "number", undefined, 0.001, 0.001)}
+                {input("net", t("总净重 (kg)", "Net kg"), false, "number", undefined, 0.001, 0.001)}
+                {input(
+                  "planned_unit",
+                  t("计划单元序号", "Planned unit number"),
+                  false,
+                  "number",
+                  undefined,
+                  1,
+                )}
+                {input("marks", t("唛头", "Marks"))}
                 <label className="check">
                   <input
                     type="checkbox"
@@ -542,6 +555,13 @@ export function FreightPanel({ tab, job }: { tab: Tab; job: Job }) {
                           </td>
                           <td>
                             {r.packages} {r.package_type}
+                            {r.planned_unit && (
+                              <small>
+                                {t("计划单元 ", "Planned unit ")}
+                                {r.planned_unit}
+                              </small>
+                            )}
+                            {r.marks && <small>{r.marks}</small>}
                             {r.length_cm && (
                               <small>
                                 {[r.length_cm, r.width_cm, r.height_cm].map(Number).join(" × ")} cm
@@ -549,7 +569,14 @@ export function FreightPanel({ tab, job }: { tab: Tab; job: Job }) {
                             )}
                           </td>
                           <td>
-                            {r.weight} kg<small>{r.volume} m³</small>
+                            {r.weight} kg
+                            {r.net && (
+                              <small>
+                                {t("净重 ", "Net ")}
+                                {r.net} kg
+                              </small>
+                            )}
+                            <small>{r.volume} m³</small>
                           </td>
                           <td>{r.value ? r.currency + " " + money(r.value, r.currency) : "—"}</td>
                           <td>
@@ -559,6 +586,16 @@ export function FreightPanel({ tab, job }: { tab: Tab; job: Job }) {
                               </small>
                             )}
                             {r.clearance_ref || "—"}
+                            {r.origin_document && (
+                              <small>
+                                <Link
+                                  className="link"
+                                  to={"/documents/" + r.origin_document + "?line=" + r.origin_row}
+                                >
+                                  {t("查看装箱原件", "Packing source")} · #{r.origin_row}
+                                </Link>
+                              </small>
+                            )}
                             <small>{r.notes}</small>
                           </td>
                           <td>{r.void_reason || act(r)}</td>

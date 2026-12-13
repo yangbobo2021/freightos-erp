@@ -5,6 +5,7 @@ A001,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, se
 A002,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_and_conversion
 A002,"web/tests/00-export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
 A002,"web/tests/00-export.spec.ts::rate an air import by chargeable weight, reconcile cold cargo and clear after arrival"
+A002,web/tests/loadsheet.spec.ts::review row totals through air pricing and import only the checked cargo
 A003,ops/tests/test_allotments.py::ContractTests.test_kg_allocation_changes_and_old_quotes_blocked_by_calendar
 A003,ops/tests/test_decisions.py::DecisionsTests.test_compare_weight_breaks_persist_chosen_and_hold_billing_basis
 A003,ops/tests/test_decisions.py::DecisionsTests.test_higher_break_not_authorized_and_minimum_not_duplicated
@@ -212,6 +213,7 @@ F019,ops/tests/test_documents.py::DocumentTests.test_email_to_quote_to_job
 F019,ops/tests/test_entries.py::DeclarationTests.test_invoice_match_extracts_rows_freezes_approval_and_export
 F019,ops/tests/test_loadsheet.py::Sheets.test_air_intake_requires_checked_sheet_for_ai_pricing_and_document
 F019,"web/tests/entries.spec.ts::prepare, reconcile, return and approve a versioned customs invoice"
+F019,web/tests/loadsheet.spec.ts::review row totals through air pricing and import only the checked cargo
 F020,ops/tests/test_saved.py::Preferences.test_private_scope_role_changes_rename_archive_and_stale_version
 F020,ops/tests/test_saved.py::Preferences.test_published_operations_view_never_contains_rates_or_other_role_filters
 F020,ops/tests/test_saved.py::Preferences.test_role_shortcuts_resolve_under_the_current_membership
@@ -679,6 +681,7 @@ F151,ops/tests/test_directory.py::DirectoryTests.test_product_scope_dimensions_a
 F151,ops/tests/test_directory.py::DirectoryTests.test_quote_rate_job_charge_and_bill_share_original_party_and_goods
 F151,web/tests/directory.spec.ts::reuse a customer site and saved cargo on a shipment from the directory
 F153,ops/tests/test_allotments.py::ContractTests.test_shared_balance_guarantees_partial_release_and_consumption
+F153,web/tests/loadsheet.spec.ts::review row totals through air pricing and import only the checked cargo
 F153,web/tests/ocean.spec.ts::combine two shipments for co-loading and record a carrier reply before booking
 F153,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment
 F155,ops/tests/test_directory.py::DirectoryTests.test_group_hierarchy_aliases_international_phone_and_scope
@@ -1003,6 +1006,7 @@ G016,ops/tests/test_loadsheet.py::Sheets.test_air_intake_requires_checked_sheet_
 G016,ops/tests/test_offers.py::CustomerQuotes.test_question_reply_rate_comparison_repricing_and_actual_arrival_trace
 G016,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
 G016,"web/tests/impact.spec.ts::Review a new air rate, recalculate and continue from a confirmed quote to a verified job plan"
+G016,web/tests/loadsheet.spec.ts::review row totals through air pricing and import only the checked cargo
 G016,"web/tests/offers.spec.ts::record an issued offer, reprice with approval and trace customer consent to the shipment"
 G017,ops/tests/test_dispatches.py::NoticeTests.test_change_task_and_delivery_receipt_are_distinct
 G017,ops/tests/test_dispatches.py::NoticeTests.test_replaced_pack_obsolete_text_and_corrupt_attachment_cannot_be_used
@@ -1147,11 +1151,13 @@ N001,ops/tests/test_loadsheet.py::Sheets.test_air_intake_requires_checked_sheet_
 N001,ops/tests/test_loadsheet.py::Sheets.test_imperial_excel_and_physical_line_numbers
 N001,ops/tests/test_road_intake.py::IntakeTests.test_email_workbook_disagreement_and_stale_preview_block_posting
 N001,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
+N001,web/tests/loadsheet.spec.ts::review row totals through air pricing and import only the checked cargo
 N002,ops/tests/test_correspondence.py::Correspondence.test_packet_integrity_atomicity_dedup_and_standalone
 N002,ops/tests/test_documents.py::DocumentTests.test_source_conflict_and_review_snapshot_survive_inbox_edits
 N002,ops/tests/test_loadsheet.py::Sheets.test_correction_retains_evidence_and_rechecks_only_current_files
 N002,ops/tests/test_road_intake.py::IntakeTests.test_email_workbook_disagreement_and_stale_preview_block_posting
 N002,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
+N002,web/tests/loadsheet.spec.ts::withhold a packing table with conflicting values and require review evidence
 N003,ops/tests/test_recall.py::RecallTests.test_learn_only_from_independent_matches_and_audit_edits
 N004,ops/tests/test_correspondence.py::Correspondence.test_missing_volume_customer_question_reply_and_deadline_rerank
 N004,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
@@ -1172,6 +1178,7 @@ N006,ops/tests/test_insights.py::InsightsTests.test_actionable_suggestions_have_
 N006,"web/tests/00-export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
 N006,web/tests/00-export.spec.ts::turn a discrepancy into one reviewed follow-up assigned to the shipment
 N006,"web/tests/agenda.spec.ts::prepare from a live enquiry, preserve a saved plan and never apply it just by viewing"
+N006,web/tests/loadsheet.spec.ts::review row totals through air pricing and import only the checked cargo
 N007,ops/tests/test_agenda.py::Evidence.test_draft_from_inbox_is_visible_only_under_permitted_scope
 N007,ops/tests/test_agenda.py::FinancialAgenda.test_review_eligibility_live_receipts_and_multi_line_bill
 N007,ops/tests/test_billplans.py::BillDecisions.test_named_financial_handoff_and_last_moment_balance_check
@@ -1271,6 +1278,7 @@ N016,ops/tests/test_learning.py::CustomerLearning.test_ambiguous_price_needs_ver
 N016,ops/tests/test_recall.py::RecallTests.test_source_scope_or_explicit_values_block_guesses
 N016,ops/tests/test_road_intake.py::IntakeTests.test_address_similarity_time_and_unsupported_units
 N016,ops/tests/test_road_intake.py::IntakeTests.test_reviewed_alias_customer_direction_and_withdrawal
+N016,web/tests/loadsheet.spec.ts::withhold a packing table with conflicting values and require review evidence
 N017,ops/tests/test_billplans.py::BillDecisions.test_decision_report_separates_approvals_from_execution_and_reversal
 N017,ops/tests/test_decision_cycle.py::ForwardingLoop.test_two_air_exports_reconcile_the_exact_proposals_and_change_the_next_choice
 N017,ops/tests/test_decisions.py::DecisionsTests.test_preferences_learn_only_from_explicit_useful_feedback

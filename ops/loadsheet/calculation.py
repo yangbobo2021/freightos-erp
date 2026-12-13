@@ -72,6 +72,34 @@ def summarize(table):
         return calculate(**table)
 
 
+def looks_like_rollup(rows, specs, raw):
+    # Unknown total labels and bare numeric footers must never turn into chargeable goods.
+    if len(rows) < 2 or any(
+        raw.get(k)
+        for k in ("sku", "serial", "lot", "marks", "country", "package_type", "unit", *DIMENSIONS)
+    ):
+        return False
+    if raw.get("goods") and not compact(raw["goods"]).startswith(
+        ("total", "合计", "总计", "總計", "grandtotal")
+    ):
+        return False
+    try:
+        packages = quantity(raw["packages"], "packages", "", False, None)
+    except ValueError:
+        return False
+    if sum(d["values"].get("packages", 0) for d in rows) != packages:
+        return False
+    for key in ("weight", "net", "volume"):
+        if raw.get(key) and all(key in d["values"] for d in rows):
+            try:
+                total = quantity(raw[key], key, specs[key]["unit"], False, None)
+            except ValueError:
+                continue
+            if sum(Decimal(d["values"][key]) for d in rows) == Decimal(total):
+                return True
+    return False
+
+
 def calculate(sheet, header, columns, rows, issues, checksum):
     problems = []
     problem_count = 0
@@ -109,6 +137,9 @@ def calculate(sheet, header, columns, rows, issues, checksum):
             issue(number, "", "multiple" if is_total else "trailing")
             continue
         raw = {key: row[c["index"]] if c["index"] < len(row) else "" for key, c in specs.items()}
+        if not is_total and looks_like_rollup(details, specs, raw):
+            issue(number, "", "unlabelled")
+            is_total = True
         values = {}
         cells = {k: v for k, v in raw.items() if v and (not is_total or compact(v) not in TOTALS)}
         if not cells:

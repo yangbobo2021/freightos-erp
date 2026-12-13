@@ -32,6 +32,12 @@ NAMES = {
         "package qty",
         "pkgs",
         "ctn qty",
+        "qty ctns",
+        "carton qty",
+        "no of boxes",
+        "carton count",
+        "包件数",
+        "包装总件数",
         "no. of cartons",
         "no of ctns",
         "no of packages",
@@ -130,8 +136,23 @@ PER = (
     "单件",
     "单箱",
 )
-TOTAL = ("total", "grand total", "合计", "总计", "总合计", "总数", "總計", "合計", "totals")
-SUBTOTAL = ("subtotal", "page total", "小计", "本页合计")
+TOTAL = (
+    "total",
+    "grand total",
+    "shipment total",
+    "total quantity",
+    "总合",
+    "总和",
+    "总计数量",
+    "合计",
+    "总计",
+    "总合计",
+    "总数",
+    "總計",
+    "合計",
+    "totals",
+)
+SUBTOTAL = ("subtotal", "page total", "subtotal amount", "页小计", "小計", "小计", "本页合计")
 
 
 def compact(text):

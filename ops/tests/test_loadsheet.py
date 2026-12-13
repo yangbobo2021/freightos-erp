@@ -211,6 +211,17 @@ class Sheets(IntakeCase):
             1,
         )
 
+    def test_do_not_count_unmarked_footer_as_a_third_cargo_line(self):
+        raw = "Goods,Boxes,G.W (lb),CBM\nA,1,1,.25\nB,2,4,.50\n,3,5,.75"
+        item = self.send_grid(raw, body="Review totals")
+        _, proof = self.mail_details(item)
+        self.assertEqual(proof["count"], 2)
+        self.assertEqual(proof["totals"]["packages"], 3)
+        self.assertEqual(proof["total_row"], 4)
+        self.assertEqual(proof["problems"][0]["code"], "unlabelled")
+        self.assertFalse(proof["usable"])
+        self.assertNotIn("packages", item["fields"])
+
     def test_excel_formula_hidden_multiple_sheets_and_duplicate_headers(self):
         def hidden(book):
             book.active.row_dimensions[2].hidden = True
