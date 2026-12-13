@@ -63,6 +63,18 @@ class ClientSummary(PortalCase):
 
 
 class Balances(BillingClient):
+    def test_high_value_released_lines_keep_fraction_after_partial_receipt(self):
+        lines = [self.charge(currency="KWD", amount="99000000000.001") for _ in range(11)]
+        bill = self.approved(lines)
+        self.deliver(bill)
+        other = self.approved([self.charge(currency="KWD", amount="0.005")])
+        self.assertNotEqual(bill["id"], other["id"])
+        shown = self.retrieve("home")["balances"]
+        self.assertEqual(shown, [dict(currency="KWD", balance="1089000000000.011")])
+        self.create("remittances", self.bank(bill["lines"][:1], amount="0.002"))
+        shown = self.retrieve("home")["balances"]
+        self.assertEqual(shown, [dict(currency="KWD", balance="1089000000000.009")])
+
     def test_original_currency_payment_and_same_customer_contact_isolation(self):
         first = self.approved()
         path = self.deliver(first)

@@ -3,7 +3,11 @@
 
 from decimal import ROUND_HALF_UP, Decimal, localcontext
 from fractions import Fraction
+from itertools import groupby
+from operator import itemgetter
 
+from django.db import connections
+from django.db.models import Sum
 from rest_framework.exceptions import ValidationError
 
 from .localization import message as localized
@@ -31,9 +35,26 @@ def formatted(value, code, places=None):
     # Preserve historical balances recorded at a finer precision until they are settled.
     n = Decimal(value)
     precision = digits(code) if places is None else places
-    if n != rounded(n, precision):
-        precision = max(precision, -n.normalize().as_tuple().exponent)
-    return format(n, f".{precision}f")
+    if not n.is_finite():
+        raise ValidationError("金额超出可登记范围。")
+    # Split the exact decimal text instead of quantizing and comparing. Keep
+    # significant legacy fractions and any sign, including a signed zero.
+    whole, _, fraction = format(n, "f").partition(".")
+    fraction = fraction.rstrip("0").ljust(precision, "0")
+    return whole + "." + fraction if fraction else whole
+
+
+def totals_by(query, field, *groups):
+    """Aggregate stored monetary lines. SQLite SUM can introduce float drift."""
+    ordered = query.order_by(*groups)
+    if connections[query.db].vendor == "postgresql":
+        yield from ordered.values(*groups).annotate(total=Sum(field)).iterator()
+        return
+    values = ordered.values(*groups, field).iterator()
+    for _, entries in groupby(values, key=itemgetter(*groups)):
+        first = next(entries)
+        total = sum((r[field] for r in entries), first[field])
+        yield {**{k: first[k] for k in groups}, "total": total}
 
 
 def unit_text(value):

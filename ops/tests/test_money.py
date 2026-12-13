@@ -144,6 +144,58 @@ class MoneyTests(BusinessCase):
         )
         self.assertEqual(self.call("get", path)["outstanding"], "0.001")
 
+    def test_sum_of_original_currency_lines_keeps_last_thousandth(self):
+        job = self.create("shipments", self.route)
+        amount = Decimal("99000000000.001")
+        Charge.objects.bulk_create(
+            [
+                Charge(
+                    workspace=self.workspace,
+                    number=f"AR-{i}",
+                    direction="AR",
+                    shipment_id=job["id"],
+                    party="International",
+                    item="Origin",
+                    currency="KWD",
+                    amount=amount,
+                    state="invoiced",
+                    invoice=f"INV-{i}",
+                    due_on=self.day,
+                )
+                for i in range(103)
+            ]
+        )
+        expected = str(amount * 103)
+        self.assertEqual(self.call("get", "overview")["totals"]["KWD"]["unpaid_ar"], expected)
+        totals = self.call("get", "analytics")
+        self.assertEqual(totals["customers"][0]["ar"], expected)
+        self.assertEqual(totals["totals"]["KWD"]["ar"], expected)
+        costs = self.call("get", "performance", dict(report="costs", currency="KWD"))
+        self.assertEqual(costs["current"]["measures"]["unpaid_AR"]["value"], expected)
+
+    def test_amount_text_does_not_round_finer_balances_or_change_sign(self):
+        samples = (
+            "100",
+            "0.000",
+            "-0.00",
+            "-0.00100",
+            "-1.02",
+            "12.3456",
+            "0.010000",
+            "0.000001",
+            "9E4",
+            "-0.000000000001",
+            "1234567890123456.789",
+        )
+        for code, precision in (("JPY", 0), ("USD", 2), ("KWD", 3)):
+            for raw in samples:
+                original = Decimal(raw)
+                display = formatted(original, code)
+                self.assertEqual(Decimal(display), original)
+                self.assertEqual(original.is_signed(), display.startswith("-"))
+                places = max(precision, -original.normalize().as_tuple().exponent)
+                self.assertEqual(display, format(original, f".{places}f"))
+
     def test_rounding_remainders_positive_negative_and_zero_basis(self):
         self.assertEqual(distribute(100, [1, 1, 1], "JPY"), [34, 33, 33])
         self.assertEqual(distribute("-0.001", [0, 3, 2], "KWD"), [0, Decimal("-0.001"), 0])

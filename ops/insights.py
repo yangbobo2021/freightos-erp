@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 from . import product
 from .access import COMMERCIAL, LEADS, Scoped, positive_id, require
 from .air.timetable import plan_day
+from .metrics.query import instant
 from .models import (
     Audit,
     Charge,
@@ -28,7 +29,7 @@ from .models import (
     Stage,
     Task,
 )
-from .money import formatted, rounded
+from .money import formatted, totals_by
 from .movement import CONTAINERS
 from .offices import location_map
 from .records import ReadRecords
@@ -79,12 +80,12 @@ def month_dates(day):
 def totals(workspace, start=None, end=None):
     charges = Charge.objects.filter(workspace=workspace).exclude(state="void")
     if start:
-        charges = charges.filter(created_at__date__gte=start)
+        charges = charges.filter(created_at__gte=instant(start))
     if end:
-        charges = charges.filter(created_at__date__lt=end)
+        charges = charges.filter(created_at__lt=instant(end))
     rows = {}
     zero = Decimal("0.00")
-    for item in charges.values("currency", "direction", "state").annotate(total=Sum("amount")):
+    for item in totals_by(charges, "amount", "currency", "direction", "state"):
         fields = ("ar", "ap", "paid_ar", "paid_ap", "unpaid_ar", "unpaid_ap", "margin")
         row = rows.setdefault(item["currency"], dict.fromkeys(fields, zero))
         side = item["direction"].lower()
@@ -93,16 +94,14 @@ def totals(workspace, start=None, end=None):
         if item["state"] in ("paid", "invoiced"):
             row["unpaid_" + side] += item["total"]
     payments = Payment.objects.filter(workspace=workspace, charge__in=charges, reversed_reason="")
-    for item in payments.values("charge__currency", "charge__direction").annotate(
-        total=Sum("amount")
-    ):
+    for item in totals_by(payments, "amount", "charge__currency", "charge__direction"):
         row = rows.get(item["charge__currency"])
         if row:
             side = item["charge__direction"].lower()
             row["paid_" + side] = item["total"]
             row["unpaid_" + side] -= item["total"]
     return {
-        k: {name: formatted(rounded(value, 3), k) for name, value in entry.items()}
+        k: {name: formatted(value, k) for name, value in entry.items()}
         for k, entry in sorted(rows.items())
     }
 
@@ -161,7 +160,7 @@ def overview(request):
         .exclude(direction="import", stage=Stage.CLEARED)
         .count(),
         "routes": sailings,
-        "new": shipments.filter(created_at__date__gte=month).count(),
+        "new": shipments.filter(created_at__gte=instant(month)).count(),
         "mail": Enquiry.objects.filter(workspace=workspace, state="new").count(),
         "review": Document.objects.filter(
             workspace=workspace, archived_reason="", reviewed_by=None
@@ -198,6 +197,7 @@ class Ports(Scoped, APIView):
 class Analytics(Scoped, APIView):
     commercial_only = True
 
+    @consistent_read
     def get(self, request):
         workspace = request.workspace
         today = timezone.localdate()
@@ -207,9 +207,10 @@ class Analytics(Scoped, APIView):
         end = field.run_validation(request.query_params.get("end", today))
         if end < start or (end - start).days > 365 or end.year >= 9999:
             raise serializers.ValidationError("请选择 1 至 366 天的日期范围。")
-        jobs = Shipment.objects.filter(
-            workspace=workspace, created_at__date__range=(start, end)
-        ).exclude(stage=Stage.CANCELLED)
+        window = dict(
+            created_at__gte=instant(start), created_at__lt=instant(end + timedelta(days=1))
+        )
+        jobs = Shipment.objects.filter(workspace=workspace, **window).exclude(stage=Stage.CANCELLED)
         new = {
             row["day"]: row["count"]
             for row in jobs.annotate(day=TruncDate("created_at"))
@@ -222,21 +223,33 @@ class Analytics(Scoped, APIView):
             ).values_list("occurred_on", flat=True)
         )
         days = [start + timedelta(days=i) for i in range((end - start).days + 1)]
-        revenue = Charge.objects.filter(
-            workspace=workspace, created_at__date__range=(start, end), pass_through=False
-        ).exclude(state="void")
-        customers = (
-            revenue.annotate(
-                account_name=Coalesce("shipment__customer_name", "service_customer__name"),
-                account_id=Coalesce("shipment__customer_id", "service_customer_id"),
-            )
-            .values("currency", "account_name", "account_id")
-            .annotate(
-                ar=Sum("amount", filter=Q(direction="AR"), default=Decimal("0")),
-                ap=Sum("amount", filter=Q(direction="AP"), default=Decimal("0")),
-            )
-            .order_by("currency", "-ar")[:500]
+        revenue = Charge.objects.filter(workspace=workspace, pass_through=False, **window).exclude(
+            state="void"
         )
+        turnover = revenue.annotate(
+            account_name=Coalesce("shipment__customer_name", "service_customer__name"),
+            account_id=Coalesce("shipment__customer_id", "service_customer_id"),
+        )
+        accounts = {}
+        for r in totals_by(
+            turnover, "amount", "currency", "account_name", "account_id", "direction"
+        ):
+            key = (r["currency"], r["account_id"], r["account_name"])
+            account = accounts.setdefault(
+                key,
+                dict(
+                    currency=r["currency"],
+                    account_id=r["account_id"],
+                    account_name=r["account_name"],
+                    ar=Decimal(0),
+                    ap=Decimal(0),
+                ),
+            )
+            account[r["direction"].lower()] = r["total"]
+        customers = sorted(
+            accounts.values(),
+            key=lambda r: (r["currency"], -r["ar"], r["account_id"], r["account_name"]),
+        )[:500]
         return Response(
             {
                 "start": start,
@@ -249,18 +262,20 @@ class Analytics(Scoped, APIView):
                     {"day": day, "new": new.get(day, 0), "departed": departures[day]}
                     for day in days
                 ],
-                "routes": jobs.values("origin", "destination")
-                .annotate(
-                    count=Count("id"),
-                    boxes=Sum("quantity", filter=Q(equipment__in=CONTAINERS), default=0),
-                )
-                .order_by("-count", "origin")[:15],
+                "routes": list(
+                    jobs.values("origin", "destination")
+                    .annotate(
+                        count=Count("id"),
+                        boxes=Sum("quantity", filter=Q(equipment__in=CONTAINERS), default=0),
+                    )
+                    .order_by("-count", "origin", "destination")[:15]
+                ),
                 "customers": [
                     {
                         "shipment__customer_id": c["account_id"],
                         "shipment__customer_name": c["account_name"],
                         "currency": c["currency"],
-                        **{k: formatted(rounded(c[k], 3), c["currency"]) for k in ("ar", "ap")},
+                        **{k: formatted(c[k], c["currency"]) for k in ("ar", "ap")},
                     }
                     for c in customers
                 ],

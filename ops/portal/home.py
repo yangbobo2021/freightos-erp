@@ -1,12 +1,12 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Rank only work already visible to the contact, linking back to its own workflow."""
 
-from django.db.models import Count, Q, Sum, Window
+from django.db.models import Count, Q, Window
 from django.utils import timezone
 from rest_framework.response import Response
 
 from ..billing.models import AccountEntry
-from ..money import formatted
+from ..money import formatted, totals_by
 from ..report_read import consistent_read
 from ..sales.offers import OPEN
 from . import (
@@ -129,9 +129,7 @@ def balances(req):
         charge__bill_lines__bill_id__in=bills,
         charge__bill_lines__reserved=True,
     )
-    totals = (
-        entries.values("charge__currency").annotate(total=Sum("delta")).order_by("charge__currency")
-    )
+    totals = totals_by(entries, "delta", "charge__currency")
     return [
         dict(currency=r["charge__currency"], balance=formatted(r["total"], r["charge__currency"]))
         for r in totals
