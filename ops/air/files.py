@@ -22,6 +22,7 @@ from ..boards.base import (
 )
 from ..boards.forms import Lookup, area, choice, instant, proof, ref, text
 from ..freight import verify_cargo
+from ..localization import message as localized
 from ..models import Stage
 from ..movement import Direction, reached
 from ..planning import SNAPSHOT
@@ -361,7 +362,9 @@ class AirFiles(Board):
             labels.add(j.hbl)
             verify_cargo(j)
             total += Amount(j.packages, j.weight, j.volume)
-        demand(Amount.of(d) == total, f"主单与单票汇总不一致。单票合计为 {total.show()}。")
+        demand(
+            Amount.of(d) == total, localized("主单与单票汇总不一致。单票合计为 {0}。", total.show())
+        )
         awb = Waybill.objects.filter(workspace=self.ws, code=code).first()
         if awb:
             demand(awb.state == "issued" and awb.consol_id == c.pk, "请核对主单领用状态。")

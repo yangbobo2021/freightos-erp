@@ -9,6 +9,7 @@ from ..boards.freight import canonical_digest, ensure
 from ..dossiers import service as papers
 from ..dossiers.common import cargo, shipment_facts, source
 from ..freight import verify_cargo
+from ..localization import message as localized
 from ..models import Stage
 from ..movement import Direction, reached
 from .models import BrokerCase
@@ -125,7 +126,7 @@ def documents(c, at):
             and p.recipient == c.identity["name"]
             and p.direction == "out"
             and p.purpose == "customs",
-            p.number + " · 报关行尚未收妥本票交单。",
+            localized("{0} · 报关行尚未收妥本票交单。", p.number),
         )
         h = papers.check(p, timezone.localdate(at))
         ensure(
@@ -136,7 +137,7 @@ def documents(c, at):
             not p.items.exclude(state="void")
             .exclude(state="accepted", received_at__lte=at)
             .exists(),
-            p.number + " · 受理时间早于文件收妥回执。",
+            localized("{0} · 受理时间早于文件收妥回执。", p.number),
         )
         bundles.append(
             dict(
@@ -169,16 +170,18 @@ def basis(c, at, doc):
 
 def approved(c, at=None):
     prefix = c.number + " · "
-    ensure(c.state == "released", prefix + "尚未核实报关行放行依据。")
+    ensure(c.state == "released", localized("{0}尚未核实报关行放行依据。", prefix))
     r = c.releases.select_related("original").filter(revision=c.revision).first()
     ensure(
         r and r.state == "released" and r.reviewer_id and r.author_id != r.reviewer_id,
-        prefix + "请核实放行版本和复核人。",
+        localized("{0}请核实放行版本和复核人。", prefix),
     )
     if at:
         limit = r.at if isinstance(at, datetime) else timezone.localdate(r.at)
-        ensure(limit <= at, prefix + "本次操作早于实际放行。")
-    ensure(r.basis == basis(c, r.at, r.original), prefix + "放行依据已变化，应重新核实。")
+        ensure(limit <= at, localized("{0}本次操作早于实际放行。", prefix))
+    ensure(
+        r.basis == basis(c, r.at, r.original), localized("{0}放行依据已变化，应重新核实。", prefix)
+    )
     return r
 
 

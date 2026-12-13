@@ -8,6 +8,7 @@ from rest_framework import serializers
 from ..access import Conflict
 from ..boards.freight import canonical_digest, ensure
 from ..freight import verify_cargo
+from ..localization import message as localized
 from ..models import Consol, Shipment, Stage
 from .authority import OPTIONS, links, require_active
 from .models import ExchangeHouse, OfficeTransfer
@@ -36,7 +37,7 @@ def house(job, fields):
     ensure(job.customer.active and not job.customer.duplicate_of_id, "请核实委托方是否有效。")
     ensure(
         job.goods and job.packages and job.weight and job.volume is not None,
-        f"{job.number} 请补全品名、件数、毛重和体积。",
+        localized("{0} 请补全品名、件数、毛重和体积。", job.number),
     )
     verify_cargo(job)
     row = {
@@ -52,7 +53,7 @@ def house(job, fields):
         "volume": str(job.volume),
     }
     if "parties" in fields:
-        ensure(job.shipper and job.consignee, f"{job.number} 请补齐收发货人名称。")
+        ensure(job.shipper and job.consignee, localized("{0} 请补齐收发货人名称。", job.number))
         row.update(shipper=job.shipper, consignee=job.consignee)
     if "references" in fields:
         row["reference"] = job.reference

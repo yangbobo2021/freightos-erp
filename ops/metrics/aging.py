@@ -8,6 +8,7 @@ from rest_framework.exceptions import ValidationError
 
 from ..billing.models import AccountEntry
 from ..ledger import BUCKETS, age_band
+from ..localization import message as localized
 from ..models import Charge
 from .definitions import Fact, Measure, Report, count, dim, extra
 from .profit import COST_DIMS, amount, dimensions, tagged
@@ -47,7 +48,9 @@ def replay(ws, q):
                     break
                 continue
             if balance < 0 or not due or not invoice:
-                raise ValidationError("存在日期或余额不一致的费用，请先核对 " + c.number)
+                raise ValidationError(
+                    localized("存在日期或余额不一致的费用，请先核对 {0}", c.number)
+                )
             late = (day - due).days
             band = age_band(late)
             converted = q.money.amount(balance, c.currency)

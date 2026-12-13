@@ -201,3 +201,31 @@ test("resolve a dispute, credit one line and reverse a payment across bills", as
     await manager.close()
   }
 })
+
+test("Explain competing bill drafts in English without losing the selected euro charges", async ({
+  page: p,
+  add,
+}) => {
+  const party = "海港 " + unique()
+  const [fee] = await sample(add, party)
+  await p.goto("/charges/" + fee.id)
+  await link(p, "合并制单").click()
+  await p.locator(".bill-candidate").filter({ hasText: party }).click()
+  await expect(field(p, "gross-0")).toHaveValue(/153\.20/)
+  await p.locator(".lang").click()
+  await expect(button(p, "Save draft")).toBeVisible()
+  await expect(p.locator(".bill-recap")).toContainText("EUR 153.20")
+  await add("bills", {
+    issue_on: day(),
+    due_on: day(7),
+    lines: [{ charge: fee.id, version: fee.version, amount: "153.20" }],
+  })
+  await button(p, "Save draft").click()
+  await expect(p.locator(".bill-commit").getByRole("alert")).toContainText(
+    /linked statement|charge changed|bill|review/i,
+  )
+  await expect(p.locator(".bill-commit").getByRole("alert")).not.toContainText(/[一-龟]/)
+  await expect(field(p, "gross-0")).toHaveValue(/153\.20/)
+  await expect(p.locator(".bill-recap")).toContainText("EUR 153.20")
+  await fit(p)
+})

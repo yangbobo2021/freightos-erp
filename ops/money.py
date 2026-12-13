@@ -6,6 +6,7 @@ from fractions import Fraction
 
 from rest_framework.exceptions import ValidationError
 
+from .localization import message as localized
 from .regions import master_data
 
 
@@ -48,7 +49,7 @@ def require_amount(value, code, *, positive=True):
         raise ValidationError("金额须大于零。")
     result = cash(amount, code)
     if amount != result:
-        raise ValidationError(f"{code} 金额最多保留 {digits(code)} 位小数。")
+        raise ValidationError(localized("{0} 金额最多保留 {1} 位小数。", code, digits(code)))
     return result
 
 

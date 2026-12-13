@@ -6,6 +6,7 @@ from django.utils import timezone
 from ..access import record_event, revise
 from ..boards.duties import request_action, resolve_action
 from ..boards.freight import ensure
+from ..localization import message as localized
 from ..models import Stage
 from ..product import tracked
 from .common import available, current, path, ready_at, required, touch
@@ -51,18 +52,18 @@ def dispatch(board, run, d):
         transit_gate(job, "depart", now)
         ensure(
             job.stage == Stage.DEPARTED and plan.state in ("transit", "reserved"),
-            f"请核对 {job.number} 启运节点和异常。",
+            localized("请核对 {0} 启运节点和异常。", job.number),
         )
         ensure(available(run, required(job)), "站点或代理不能承接当前货物。")
         seq = p.leg.sequence
         prev = current(plan)[seq - 2] if seq > 1 else None
-        ensure(not prev or prev.state == "done", f"{job.number} 上一段交接未完成。")
+        ensure(not prev or prev.state == "done", localized("{0} 上一段交接未完成。", job.number))
         if prev and tracked(board.ws, "stock"):
             from ..warehouse.relay import hand_over
 
             hand_over(board, prev, p, now, d["evidence"])
         ready = ready_at(prev) if prev else plan.ready
-        ensure(now >= max(ready, plan.ready), f"{job.number} 尚未满足备货或换装时间。")
+        ensure(now >= max(ready, plan.ready), localized("{0} 尚未满足备货或换装时间。", job.number))
         ensure(
             not job.milestones.filter(occurred_on__gt=timezone.localdate(now)).exists(),
             "班次出发早于全程启运。",

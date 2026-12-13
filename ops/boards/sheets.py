@@ -10,6 +10,7 @@ from hashlib import sha256
 from rest_framework.exceptions import ValidationError
 
 from ..files import open_sheet
+from ..localization import message as localized
 from .freight import ensure
 
 
@@ -20,14 +21,14 @@ def cells(data, width, limit):
         sheet = book.worksheets[0]
         ensure(
             (sheet.max_column or 0) <= width and (sheet.max_row or 0) <= limit + 1,
-            f"表格不能超过 {width} 列、{limit} 条记录。请清除表外单元格。",
+            localized("表格不能超过 {0} 列、{1} 条记录。请清除表外单元格。", width, limit),
         )
         sheet.reset_dimensions()
         for n, row in enumerate(sheet.iter_rows(), 1):
             ensure(len(row) <= width and n <= limit + 1, "表格超出行列限制。")
             ensure(
                 not any(c.data_type in ("f", "e") for c in row),
-                f"第 {n} 行含公式或错误，请改为值。",
+                localized("第 {0} 行含公式或错误，请改为值。", n),
             )
             values = [
                 c.value.isoformat() if isinstance(c.value, (date, time)) else c.value for c in row
@@ -51,12 +52,13 @@ def read(source, limit=200, width=40):
         content = []
         for n, row in enumerate(rows, 1):
             ensure(
-                n <= limit + 1 and len(row) <= width, f"表格不能超过 {width} 列、{limit} 条记录。"
+                n <= limit + 1 and len(row) <= width,
+                localized("表格不能超过 {0} 列、{1} 条记录。", width, limit),
             )
             values = ["" if v is None else str(v).strip() for v in row]
             ensure(
                 all(len(v) <= 2000 and "\x00" not in v for v in values),
-                f"第 {n} 行有过长或无效的内容。",
+                localized("第 {0} 行有过长或无效的内容。", n),
             )
             if n == 1 or any(values):
                 content.append((n, values))

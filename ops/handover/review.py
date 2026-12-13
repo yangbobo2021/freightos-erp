@@ -14,6 +14,7 @@ from ..access import next_number
 from ..boards.freight import ensure
 from ..boards.sheets import message
 from ..freight import verify_cargo
+from ..localization import message as localized
 from ..models import Customer, Shipment, Stage
 from ..movement import REVIEWED, Direction
 from ..transport import ShipmentSerializer
@@ -128,7 +129,9 @@ def decide(req, x, source, h, d, route, prior):
                 fields[key] = value
             else:
                 differences[key] = [str(current) if current is not None else "", str(value)]
-        ensure(prior or not differences, "与原单不符，请先核对 " + ", ".join(differences))
+        ensure(
+            prior or not differences, localized("与原单不符，请先核对 {0}", ", ".join(differences))
+        )
         action = "compare" if prior else "complete" if fields else "link"
     if fields:
         form = ShipmentSerializer(j, data=fields, partial=bool(j), context={"request": req})

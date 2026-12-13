@@ -25,6 +25,7 @@ from .access import (
     revise,
     scoped,
 )
+from .localization import message as localized
 from .models import Audit, Consol, Milestone, Stage, Task
 from .records import text_input
 from .sea import sailing
@@ -58,12 +59,16 @@ def extract_dates(source, overrides):
         if overrides.get(key):
             detected[key] = serializers.DateField().run_validation(overrides[key])
         elif len(dates) > 1:
-            raise ValidationError(f"{NAMES[key]} 存在多个日期，请在人工核对栏填写确认后的日期。")
+            raise ValidationError(
+                localized("{0} 存在多个日期，请在人工核对栏填写确认后的日期。", NAMES[key])
+            )
         elif dates:
             try:
                 detected[key] = date(*next(iter(dates)))
             except ValueError as error:
-                raise ValidationError(f"{NAMES[key]} 日期无效，请人工核对。") from error
+                raise ValidationError(
+                    localized("{0} 日期无效，请人工核对。", NAMES[key])
+                ) from error
     return detected
 
 

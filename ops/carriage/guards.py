@@ -4,6 +4,7 @@
 from django.utils import timezone
 
 from ..boards.freight import ensure
+from ..localization import message as localized
 from ..models import Stage
 from ..movement import LANE_FIELDS
 from ..product import tracked
@@ -106,15 +107,15 @@ def guard_step(job, target, day, prospective=False):
             and not prospective
         )
         if needs:
-            ensure(r.state == "done", f"{r.number} · 请先完成外包交接。")
+            ensure(r.state == "done", localized("{0} · 请先完成外包交接。", r.number))
             ensure(
                 not day or day >= timezone.localdate(r.received_at),
-                f"{r.number} · 日期早于委托签收。",
+                localized("{0} · 日期早于委托签收。", r.number),
             )
         if target == Stage.DEPARTED and (r.purpose == "main" or (r.leg_id and r.leg.sequence == 1)):
             ensure(
                 r.collected_at and r.state in ("moving", "done"),
-                f"{r.number} · 请在承运委托登记首段实际取货。",
+                localized("{0} · 请在承运委托登记首段实际取货。", r.number),
             )
             ensure(
                 not day or day == timezone.localdate(r.collected_at),
@@ -143,7 +144,7 @@ def release_for_delivery(job, at):
             for stage in ("out", "custody", "stripped"):
                 when = last(unit, stage)
                 if when:
-                    ensure(when.at <= at, f"{unit.code} · 派送提货早于出场或转交。")
+                    ensure(when.at <= at, localized("{0} · 派送提货早于出场或转交。", unit.code))
     previous = active(job).filter(purpose__in=("main", "leg"), received_at__gt=at)
     ensure(
         not previous.exists() and not job.legs.filter(void_reason="", arrived_at__gt=at).exists(),

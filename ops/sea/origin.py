@@ -11,6 +11,7 @@ from ..boards.forms import choice, instant, lines, proof, text
 from ..boards.freight import ensure
 from ..controls.service import guard
 from ..freight import verify_cargo
+from ..localization import message as localized
 from ..models import Stage
 from ..movement import REVIEWED, Direction
 from ..quantities import FIELDS, Amount
@@ -101,7 +102,7 @@ def onboard(board, r, d):
         ensure(u and u.advised_equipment, "同一装载单元不能重复登记。")
         ensure(
             u.seal == row["seal"] and unit_amount(u) == Amount.of(row),
-            f"{u.code} 的箱封或件重体积与清单不符。",
+            localized("{0} 的箱封或件重体积与清单不符。", u.code),
         )
         for item in active(u):
             j = item.part.shipment

@@ -10,6 +10,7 @@ from ..access import Conflict
 from ..boards.freight import canonical_digest, ensure
 from ..entries.validation import attrs
 from ..freight import active
+from ..localization import message as localized
 from ..models import Stage
 from .catalog import applicable
 from .models import AdvancePolicy
@@ -128,7 +129,7 @@ def snapshot(r):
 def current(r):
     v = r.versions.first()
     if not v or v.edition != r.edition or v.digest != canonical_digest(snapshot(r)):
-        raise Conflict(r.number + " · 舱单与当前基础不符，请办理更正。")
+        raise Conflict(localized("{0} · 舱单与当前基础不符，请办理更正。", r.number))
     return v
 
 
@@ -160,12 +161,13 @@ def guard(job, point, at=None, checked=None):
         .select_related("policy", "consol")
     ):
         ensure(
-            r.state == "completed" and r.permitted_at, r.number + " · 尚缺完整预报回执及独立核实。"
+            r.state == "completed" and r.permitted_at,
+            localized("{0} · 尚缺完整预报回执及独立核实。", r.number),
         )
         permitted = (
             r.permitted_at if isinstance(at, datetime) else timezone.localdate(r.permitted_at)
         )
-        ensure(permitted <= at, r.number + " · 实际作业早于已核实的允许时间。")
+        ensure(permitted <= at, localized("{0} · 实际作业早于已核实的允许时间。", r.number))
         if point == r.policy.stage:
             ensure(
                 r.policy.valid_from <= local(at, r.policy) <= r.policy.valid_until,
@@ -175,7 +177,9 @@ def guard(job, point, at=None, checked=None):
         required.pop(r.policy_id, None)
     ensure(
         not required,
-        "请核实强制舱单规则和应办回执。" + "、".join(p.code for p in required.values()),
+        localized(
+            "请核实强制舱单规则和应办回执。{0}", "、".join(p.code for p in required.values())
+        ),
     )
     if checked is not None:
         checked.add(c.pk)

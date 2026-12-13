@@ -26,6 +26,7 @@ then
     .venv/bin/ruff check ops portfold manage.py scripts
     .venv/bin/ruff format --check ops portfold manage.py scripts
     .venv/bin/python scripts/reference_scope.py
+    .venv/bin/python scripts/check_locales.py
     .venv/bin/python manage.py makemigrations --dry-run --check
     if [ "$profile" != operator ]; then .venv/bin/python scripts/check_suites.py; fi
     .venv/bin/python manage.py test --product="$profile"

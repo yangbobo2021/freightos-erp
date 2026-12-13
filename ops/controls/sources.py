@@ -16,6 +16,7 @@ from rapidfuzz import fuzz, process
 from rest_framework.exceptions import ValidationError
 
 from ..boards.freight import ensure
+from ..localization import message as localized
 from .models import ListArchive, ScreeningList
 
 CSL = "https://data.trade.gov/downloadable_consolidated_screening_list/v1/consolidated.csv"
@@ -44,23 +45,25 @@ def parse(raw, fmt):
         for n, r in enumerate(rows, 2):
             ensure(n <= 100001, "每次最多核验 100,000 条。")
             ensure(
-                None not in r and all(v is not None for v in r.values()), f"第 {n} 条列数不一致。"
+                None not in r and all(v is not None for v in r.values()),
+                localized("第 {0} 条列数不一致。", n),
             )
             a, k, name, alt, address, program, reference = [r[x].strip() for x in keys]
-            ensure(a and k and name, f"第 {n} 条缺少机构、来源编号或名称。")
-            ensure((a, k) not in seen, f"第 {n} 条机构和编号重复。")
+            ensure(a and k and name, localized("第 {0} 条缺少机构、来源编号或名称。", n))
+            ensure((a, k) not in seen, localized("第 {0} 条机构和编号重复。", n))
             if fmt == "csl":
                 ensure(
-                    re.fullmatch(r"https://[^/\s]+(?:/\S*)?", reference), f"第 {n} 条缺少来源链接。"
+                    re.fullmatch(r"https://[^/\s]+(?:/\S*)?", reference),
+                    localized("第 {0} 条缺少来源链接。", n),
                 )
-            ensure(fold(name), f"第 {n} 条缺少可检索名称。")
+            ensure(fold(name), localized("第 {0} 条缺少可检索名称。", n))
             seen.add((a, k))
             aliases = tuple(dict.fromkeys(x.strip() for x in alt.split(";") if x.strip()))
             ensure(
                 len(aliases) <= 500
                 and max(map(len, [a, k, name, *aliases])) <= 1000
                 and max(len(reference), len(address), len(program)) <= 6000,
-                f"第 {n} 条字段过长。",
+                localized("第 {0} 条字段过长。", n),
             )
             yield dict(
                 agency=a,

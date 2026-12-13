@@ -15,6 +15,7 @@ from . import product
 from .access import FINANCE, LEADS, Conflict, Scoped, record_event, revise
 from .billing import account, allocation, payment_rules
 from .charge_sources import ensure_editable, payable, with_sources
+from .localization import message as localized
 from .models import CURRENCIES, Charge, Payment, Remittance
 from .money import AmountOutput, formatted, require_amount, rounded
 from .records import Pagination, ReadRecords, RecordSerializer, text_input
@@ -44,7 +45,7 @@ def settle(request, entries, paid_on, reference, total, *, order=None):
         if amount != balance:
             require_amount(amount, charge.currency)
         if amount > balance:
-            raise ValidationError(f"{charge.number} 核销金额超过未结余额。")
+            raise ValidationError(localized("{0} 核销金额超过未结余额。", charge.number))
         balances[charge.pk] = balance
     if len(set((c.party, c.currency, c.direction) for c, _ in entries)) != 1:
         raise ValidationError("只能合并相同往来单位、币种和收付方向。")

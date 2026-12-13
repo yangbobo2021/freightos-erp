@@ -14,6 +14,7 @@ from ..boards.forms import choice, day, instant, lines, ref, text
 from ..boards.freight import canonical_digest, currency, ensure, money
 from ..exchange.boards import sheets
 from ..exchange.service import convert, source
+from ..localization import message as localized
 from ..money import formatted, require_amount
 from ..planning import seal
 from ..records import ensure_open
@@ -137,16 +138,17 @@ def compute(r, d):
     for i, row in enumerate(d["quotes"], 1):
         party = key(row["carrier"])
         ident = party, key(row["quote"])
-        ensure(ident not in refs, f"第 {i} 行 · 同一承运人的报价编号重复。")
+        ensure(ident not in refs, localized("第 {0} 行 · 同一承运人的报价编号重复。", i))
         refs.add(ident)
         ensure(
-            not fixed(r) or party == key(r.carrier), f"第 {i} 行 · 已有承运约定，请核对指定承运人。"
+            not fixed(r) or party == key(r.carrier),
+            localized("第 {0} 行 · 已有承运约定，请核对指定承运人。", i),
         )
         ensure(
             r.state == "ready" or key(row["service"]) == key(r.service),
             "已交单，请使用原委托服务。",
         )
-        ensure(row["expires"] >= day, f"第 {i} 行 · 报价在核价日已失效。")
+        ensure(row["expires"] >= day, localized("第 {0} 行 · 报价在核价日已失效。", i))
         ensure(row["eta"] > r.ready_at, "承诺交付必须晚于最早取货。")
         code = row["currency"]
         amount = require_amount(row["amount"], code)

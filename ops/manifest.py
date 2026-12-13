@@ -13,6 +13,7 @@ from .access import next_number, record_event
 from .boards.forms import validate
 from .boards.sheets import message, read
 from .freight import verify_cargo
+from .localization import message as localized
 from .models import Customer, Shipment, Stage
 from .movement import REVIEWED, Category
 from .quantities import FIELDS, WEIGHT_ONLY_FIELDS, Amount, demand
@@ -104,11 +105,11 @@ def source(content, extra=None, required=()):
     )
     rows = []
     for n, values in lines:
-        demand(len(values) <= len(headers), f"第 {n} 行存在无列名的内容。")
+        demand(len(values) <= len(headers), localized("第 {0} 行存在无列名的内容。", n))
         raw = {**dict.fromkeys(headers, ""), **dict(zip(headers, values, strict=False))}
         demand(
             not any(s.startswith("=") or s[:1] in ("+", "@") for s in values),
-            f"第 {n} 行包含疑似公式，请提供普通文本。",
+            localized("第 {0} 行包含疑似公式，请提供普通文本。", n),
         )
         for field in ("shipment", "hawb"):
             if field in raw:
@@ -214,7 +215,7 @@ def proposed(board, route, raw, n, client, j, master, direct):
             if k != "direct" and current not in ("", None) and current != value:
                 conflicts.append(k)
             setattr(draft, k, value)
-        demand(not conflicts, "与原单票不符 " + ", ".join(conflicts))
+        demand(not conflicts, localized("与原单票不符 {0}", ", ".join(conflicts)))
         demand(draft.goods and draft.shipper and draft.consignee, "请核实品名、发货人与收货人。")
         verify_cargo(draft)
     overlap = ()
@@ -275,7 +276,7 @@ def reconcile_rows(board, d, route, master, rows):
     if errors:
         raise ValidationError(errors)
     total = sum((r.amount for r in result), Amount())
-    demand(total == Amount.of(d), f"预报清单为 {total.show()}，与主单不符。")
+    demand(total == Amount.of(d), localized("预报清单为 {0}，与主单不符。", total.show()))
     return result
 
 

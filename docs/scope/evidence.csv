@@ -674,6 +674,15 @@ F156,ops/tests/test_directory.py::DirectoryTests.test_reversible_duplicate_prese
 F156,web/tests/directory.spec.ts::compare aliases and reverse a duplicate decision without losing either account
 F157,ops/tests/test_directory.py::DirectoryTests.test_group_hierarchy_aliases_international_phone_and_scope
 F157,web/tests/directory.spec.ts::compare aliases and reverse a duplicate decision without losing either account
+F158,ops/tests/test_imports.py::ImportTests.test_language_changes_only_preview_issues_and_keeps_row_identity
+F158,ops/tests/test_language.py::CatalogTests.test_release_guard_reconciles_templates_and_ignores_operator_only_sources
+F158,ops/tests/test_language.py::LanguageTests.test_billing_prompt_preserves_line_currency_amount_and_original_text
+F158,ops/tests/test_language.py::LanguageTests.test_nested_form_labels_and_missing_fields_use_selected_language
+F158,web/tests/billing.spec.ts::Explain competing bill drafts in English without losing the selected euro charges
+F158,web/tests/billing.spec.ts::group shipments and review a bilingual bill before posting
+F158,"web/tests/language.spec.ts::Follow office language, override it on one device and keep client access independent"
+F158,web/tests/language.spec.ts::Resolve invalid airport details in the selected language before saving the flight
+F158,web/tests/stationtime.spec.ts::Use the airport clock at both ends and disambiguate a repeated hour
 F161,ops/tests/test_supply.py::SupplyTests.test_qualify_products_order_changes_and_two_responses
 F161,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment
 F162,ops/tests/test_replenishment.py::ReplenishmentTests.test_counter_offer_recompute_independent_signoff_and_atomic_orders
@@ -1037,6 +1046,7 @@ K006,"web/tests/officefiles.spec.ts::Review an electronic pack, file the origina
 K006,web/tests/transfers.spec.ts::Two-house packet stays private until review and retains the receiver's return
 K007,ops/tests/test_offices.py::OfficeTests.test_workspace_language_is_independent_and_admin_only
 K007,"web/tests/00-export.spec.ts::initialize once, inspect training routes, trace discrepancies and switch languages"
+K007,web/tests/billing.spec.ts::group shipments and review a bilingual bill before posting
 K007,"web/tests/language.spec.ts::Follow office language, override it on one device and keep client access independent"
 K007,web/tests/people.spec.ts::Review the active team on a phone without opening freight or permission tools
 L001,ops/tests/test_fleet.py::FleetTests.test_owned_and_contract_carriers_validate_distinct_resources

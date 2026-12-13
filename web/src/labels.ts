@@ -166,6 +166,8 @@ export const fields: Record<string, [string, string]> = {
   segments: ["分组", "Groups"],
   aliases: ["别名", "Aliases"],
   locale: ["语言偏好", "Language preference"],
+  language: ["工作语言", "Working language"],
+  value: ["数值", "Value"],
   email: ["电子邮箱", "Email"],
   username: ["用户名", "Username"],
   notes: ["备注", "Notes"],

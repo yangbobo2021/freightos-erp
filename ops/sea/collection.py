@@ -10,6 +10,7 @@ from ..boards.base import external, group, label, link, stamp, table
 from ..boards.duties import request_action, resolve_action
 from ..boards.forms import instant, proof, text
 from ..boards.freight import ensure
+from ..localization import message as localized
 from ..models import Milestone, Stage
 from ..movement import Direction
 from .bill_control import require_papers
@@ -55,13 +56,13 @@ def check_exit(u, jobs, d, *, transfer):
     for j in jobs:
         ensure(
             j.milestones.filter(stage=Stage.ARRIVED, occurred_on__lte=day).exists(),
-            f"{j.number} · 请先核对到达事件。",
+            localized("{0} · 请先核对到达事件。", j.number),
         )
         target = DESTINATION.get(j.direction)
         if target and not transfer:
             ensure(
                 j.milestones.filter(stage=target, occurred_on__lte=day).exists(),
-                f"{j.number} · 请先核对目的地放行凭证和日期。",
+                localized("{0} · 请先核对目的地放行凭证和日期。", j.number),
             )
         # For consolidated deliveries the house is checked at individual handover.
         if u.booking.service == "fcl" and not transfer:
@@ -122,7 +123,7 @@ def verify_delivery(u, day):
     receipt = last(u, "custody")
     ensure(
         receipt and (not day or timezone.localdate(receipt.at) <= day),
-        f"{u.code} · 请先核对监管转场接收凭据及时间。",
+        localized("{0} · 请先核对监管转场接收凭据及时间。", u.code),
     )
 
 

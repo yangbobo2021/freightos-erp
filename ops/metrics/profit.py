@@ -11,6 +11,7 @@ from rest_framework.exceptions import ValidationError
 from .. import pricing
 from ..billing.models import AccountEntry, BillLine, CostAccrual
 from ..ledger import received
+from ..localization import message as localized
 from ..models import Charge, Stage
 from ..money import formatted
 from ..report_read import consistent_read
@@ -66,7 +67,7 @@ def charge_set(ws, q):
 def tax_amount(c):
     tax = sum((e.tax_delta for e in c.events), ZERO)
     if tax < 0 or tax > c.amount:
-        raise ValidationError("请核对费用的税额 " + c.number)
+        raise ValidationError(localized("请核对费用的税额 {0}", c.number))
     return tax
 
 
@@ -156,7 +157,7 @@ def cost_rows(ws, q):
         unpaid = gross - paid if billed else ZERO
         late = unpaid if c.due_on and c.due_on < q.today else ZERO
         if unpaid < 0 or (billed and not c.due_on):
-            raise ValidationError("请核对到期日和收付记录 " + c.number)
+            raise ValidationError(localized("请核对到期日和收付记录 {0}", c.number))
         estimate = q.money.amount(line.estimate, c.currency) if billed and line else None
         data = dict(
             accrued=gross if c.accrued else ZERO,

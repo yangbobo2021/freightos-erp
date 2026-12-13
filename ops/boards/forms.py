@@ -13,6 +13,8 @@ from rest_framework import serializers as s
 from rest_framework.exceptions import ValidationError
 
 from ..access import positive_id
+from ..localization import english
+from ..localization import message as localized
 
 
 def pair(value):
@@ -119,7 +121,9 @@ class Field:
     def validate(self, req, obj, raw):
         if raw is None or raw == "":
             if self.required:
-                raise ValidationError("请填写" + pair(self.label)[0] + "。")
+                if english():
+                    raise ValidationError("This field is required.")
+                raise ValidationError(localized("请填写{0}。", pair(self.label)[0]))
             return (
                 ""
                 if self.kind
@@ -131,12 +135,12 @@ class Field:
                 if self.kind == "sheet":
                     raise ValidationError("文件过大，请缩小批次。")
                 raise ValidationError(
-                    f"请使用不大于 {self.limit} 字节的 UTF-8 {self.kind.upper()}。"
+                    localized("请使用不大于 {0} 字节的 UTF-8 {1}。", self.limit, self.kind.upper())
                 )
             return raw
         if self.kind == "lines":
             if not isinstance(raw, list) or not self.lo <= len(raw) <= self.hi:
-                raise ValidationError(f"请提供 {self.lo} 到 {self.hi} 行。")
+                raise ValidationError(localized("请提供 {0} 到 {1} 行。", self.lo, self.hi))
             result = []
             for i, line in enumerate(raw, 1):
                 try:
@@ -215,7 +219,7 @@ def validate(fields, req, obj, payload):
         try:
             result[f.key] = f.validate(req, obj, payload.get(f.key, f.default))
         except ValidationError as exc:
-            errors[pair(f.label)[0]] = exc.detail
+            errors[pair(f.label)[1 if english() else 0]] = exc.detail
     if errors:
         raise ValidationError(errors)
     return result

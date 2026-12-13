@@ -14,6 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import exception_handler as drf_exception_handler
 
 from . import product
+from .localization import error_fields
 from .models import Audit, Membership, Receipt, Role, Workspace
 
 LEADS = (Role.ADMIN, Role.MANAGER)
@@ -40,8 +41,12 @@ def exception_handler(exc, context):
     if isinstance(exc, Replay):
         return Response(exc.receipt.response, status=exc.receipt.status)
     if isinstance(exc, IntegrityError):
-        return Response({"detail": "记录重复或依赖已变更，请核对后重试。"}, status=409)
-    return drf_exception_handler(exc, context)
+        response = Response({"detail": "记录重复或依赖已变更，请核对后重试。"}, status=409)
+    else:
+        response = drf_exception_handler(exc, context)
+    if response is not None and response.status_code >= 400:
+        response.data = error_fields(response.data)
+    return response
 
 
 def positive_id(value):

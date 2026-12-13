@@ -19,6 +19,8 @@ from .access import DESK, SALES, Scoped, record_event, require
 from .commercial import RateSerializer
 from .directory.parties import CustomerSerializer
 from .files import limited, open_sheet
+from .localization import english, error_fields
+from .localization import message as localized
 from .models import Audit, Customer, Rate
 
 LIMIT = 1000
@@ -177,7 +179,7 @@ def read_table(filename, data, keys, required):
             if not cells:
                 continue
             if len(cells) > len(headers):
-                raise ValidationError(f"第 {n} 行存在没有列名的数据。")
+                raise ValidationError(localized("第 {0} 行存在没有列名的数据。", n))
             payload = {k: v for k, v in zip(headers, cells, strict=False) if v}
             if "active" in payload:
                 payload["active"] = {
@@ -253,15 +255,16 @@ def analyze(request, kind, blob, filename):
     for n, row in rows:
         form = serializer(data=row, context={"request": request, "sheet": True})
         if not form.is_valid():
+            labels = {} if english() else COLUMNS[kind]
             message = " · ".join(
-                f"{COLUMNS[kind].get(k, k)} {str(v[0])}" for k, v in form.errors.items()
+                f"{labels.get(k, k)} {v[0]}" for k, v in error_fields(form.errors).items()
             )
             issues.append({"row": n, "message": message})
             continue
         values = form.validated_data
         key = identity(kind, values)
         if key in seen:
-            issues.append({"row": n, "message": "与现有数据或本文件早前记录重复。"})
+            issues.append({"row": n, "message": localized("与现有数据或本文件早前记录重复。")})
             continue
         seen.add(key)
         clean.append((n, values))

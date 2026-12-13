@@ -9,6 +9,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from ..access import Conflict, next_number, record_event, revise
 from ..charge_sources import ensure_editable
+from ..localization import message as localized
 from ..models import Charge
 from ..money import formatted, require_amount
 from . import account
@@ -81,7 +82,9 @@ def adjustments(b, kind, items, day):
             delta, tax_delta = c.amount, prev
         after = c.amount - delta
         if delta <= 0 or after < paid or tax_delta > min(prev, delta) or prev - tax_delta > after:
-            raise ValidationError(f"{c.number} 折让不能超过未结金额，税额与未税额不能为负。")
+            raise ValidationError(
+                localized("{0} 折让不能超过未结金额，税额与未税额不能为负。", c.number)
+            )
         if c.state != "invoiced" or not line.reserved:
             raise Conflict()
         results.append(

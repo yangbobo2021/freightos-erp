@@ -5,6 +5,7 @@ from decimal import ROUND_CEILING, Decimal, localcontext
 
 from rest_framework import serializers
 
+from .localization import message as localized
 from .models import CURRENCIES
 from .money import digits, require_amount, rounded, unit_text
 from .movement import LABELS, Basis
@@ -57,10 +58,10 @@ def normalize_breaks(value):
     for i, raw in enumerate(value, 1):
         tier = WeightBreak(data=raw)
         if not tier.is_valid():
-            raise serializers.ValidationError(f"第 {i} 档需有正数起算公斤和买卖单价。")
+            raise serializers.ValidationError(localized("第 {0} 档需有正数起算公斤和买卖单价。", i))
         threshold = tier.validated_data["threshold"]
         if threshold <= minimum:
-            raise serializers.ValidationError(f"第 {i} 档起算公斤必须大于上一档。")
+            raise serializers.ValidationError(localized("第 {0} 档起算公斤必须大于上一档。", i))
         normalized.append(normalize_rates(tier.data))
         minimum = threshold
     return normalized

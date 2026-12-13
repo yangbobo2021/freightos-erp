@@ -9,6 +9,7 @@ from ..access import record_event, revise
 from ..boards.base import command, label, link, register, state, table
 from ..boards.forms import choice, count, flag, instant, lines, proof
 from ..freight import verify_cargo
+from ..localization import message as localized
 from . import station
 from .bookings import BookingBoard, next_hop
 from .common import FIELDS, GROUND, INCIDENTS, PLANNING, Amount, demand, task
@@ -108,7 +109,7 @@ def verify_load(hop, at, point="load", *, receipt=None):
         from ..carriage.guards import first_handover
 
         first_handover(h.shipment, at)
-        demand(h.reviewed_at, f"请先在航空档案中复核运单 {h.label}。")
+        demand(h.reviewed_at, localized("请先在航空档案中复核运单 {0}。", h.label))
         guard(h.shipment, day=timezone.localdate(at))
         customs_release(h.shipment, "export", at, before_load=point == "load")
         advance(h.shipment, point, at, checked)

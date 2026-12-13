@@ -7,6 +7,7 @@ from ..access import LEADS, OPERATIONS, Conflict
 from ..boards.forms import Lookup
 from ..boards.freight import amount_text as fmt
 from ..boards.freight import ensure
+from ..localization import message as localized
 from ..models import Document, Role, Stage
 from .models import Certificate
 
@@ -162,17 +163,17 @@ def fresh(c, v=None):
 
 def verify(c, when):
     if not fresh(c):
-        raise Conflict(c.number + " · 当前货物与申请底稿不符，请办理补正。")
+        raise Conflict(localized("{0} · 当前货物与申请底稿不符，请办理补正。", c.number))
     ensure(
         c.state == "verified"
         and c.document_id
         and c.document.version == c.file_version
         and not c.document.archived_reason,
-        c.number + " · 请核对有效凭据及复核版本。",
+        localized("{0} · 请核对有效凭据及复核版本。", c.number),
     )
     ensure(
         c.effective <= when and (not c.expires or c.expires >= when),
-        c.number + " · 使用日期不在有效期内。",
+        localized("{0} · 使用日期不在有效期内。", c.number),
     )
 
 

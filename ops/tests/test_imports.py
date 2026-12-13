@@ -22,6 +22,26 @@ class ImportTests(BusinessCase):
         self.assertEqual(response.status_code, status, response.data)
         return response.json()
 
+    def test_language_changes_only_preview_issues_and_keeps_row_identity(self):
+        source = "name,email\n海岸,team@example.org\n海岸,sale@example.org\nOcean,wrong".encode()
+        zh = self.sheet(source)
+        self.client.credentials(HTTP_X_WORKSPACE=str(self.workspace.pk), HTTP_ACCEPT_LANGUAGE="en")
+        en = self.sheet(source)
+        self.assertEqual(en["sample"], zh["sample"])
+        self.assertEqual(en["sample"][0]["values"]["name"], "海岸")
+        for result in (en, zh):
+            self.assertEqual(result["count"], 3)
+            self.assertEqual(result["invalid"], 2)
+            self.assertEqual([r["row"] for r in result["errors"]], [3, 4])
+            self.assertFalse(result["ticket"])
+        self.assertNotRegex(str(en["errors"]), "[一-龟]")
+        self.assertIn("duplicate", en["errors"][0]["message"].lower())
+        self.assertIn("email", en["errors"][1]["message"])
+        self.assertIn("电子邮箱", zh["errors"][1]["message"])
+        invalid = self.sheet(b"name\nABC,DEF", status=400)
+        self.assertIn("Row 2", str(invalid))
+        self.assertFalse(Customer.objects.exists())
+
     def test_template_and_atomic_customer_sheet(self):
         template = self.client.get("/api/imports/", {"kind": "customers"})
         self.assertEqual(template.status_code, 200)

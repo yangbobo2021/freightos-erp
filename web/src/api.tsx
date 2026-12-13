@@ -51,6 +51,7 @@ export function createClient(
 ): Client {
   return async <T,>(path: string, options: Options = {}) => {
     const headers = new Headers()
+    headers.set("Accept-Language", lang === "zh" ? "zh-Hans" : "en")
     if (workspace) headers.set("X-Workspace", String(workspace))
     if (customer) {
       headers.set("X-Client-Access", String(customer.id))

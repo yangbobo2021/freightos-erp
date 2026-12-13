@@ -11,6 +11,7 @@ from rest_framework.exceptions import ValidationError
 from ..access import Conflict, record_event, revise
 from ..billing import service as billing
 from ..decisions.engine import digest
+from ..localization import message as localized
 from ..models import Charge
 from ..money import formatted, require_amount
 from .extract import FIELDS, LINE
@@ -78,12 +79,17 @@ def verified(data):
         total += require_amount(row["amount"], code)
         tax += require_amount(row["tax"], code, positive=False)
         if row["amount"] < row["tax"]:
-            raise ValidationError(f"供应商账单第 {i} 行税额超过含税金额。")
+            raise ValidationError(localized("供应商账单第 {0} 行税额超过含税金额。", i))
         for k in ("amount", "tax"):
             row[k] = formatted(row[k], code)
     if total != d["total"] or d.get("tax_total", tax) != tax:
         raise ValidationError(
-            f"明细合计 {code} {formatted(total, code)}，内含税 {formatted(tax, code)}，与原单不符。"
+            localized(
+                "明细合计 {0} {1}，内含税 {2}，与原单不符。",
+                code,
+                formatted(total, code),
+                formatted(tax, code),
+            )
         )
     d.update(total=formatted(total, code), tax_total=formatted(tax, code))
     return {**d, "issue_on": str(d["issue_on"]), "due_on": str(d["due_on"])}
@@ -143,7 +149,9 @@ def merge(req, doc, ranked, choices):
         if (
             counts[c.pk] > 1 or c.pk != option["proposed"] or Decimal(row["amount"]) != c.amount
         ) and not reason:
-            raise ValidationError(f"第 {i} 行涉及手选、合并或预估偏差，请写明核实依据。")
+            raise ValidationError(
+                localized("第 {0} 行涉及手选、合并或预估偏差，请写明核实依据。", i)
+            )
         groups[c.pk].append((i, row, reason))
         assignments.append(
             dict(

@@ -9,6 +9,7 @@ from ..boards.base import Board, command
 from ..boards.forms import choice, count, instant, proof, text
 from ..boards.freight import ensure
 from ..checks import discrepancies
+from ..localization import message as localized
 from ..models import Document, Stage
 from .instructions import (
     ACTIONS,
@@ -84,19 +85,22 @@ def require_papers(r, job=None, *, kind="sent", at=None, day=None):
     for key, description in needed(r, job).items():
         if kind == "unit" and key != "master":
             continue
-        ensure(key in documents, f"{description} · 请先制作运输单据。")
+        ensure(key in documents, localized("{0} · 请先制作运输单据。", description))
         b = documents[key]
-        ensure(b.state in ("sent", "approved", *CONTROLLED), f"{title(b)} · 待核对补料或退修。")
+        ensure(
+            b.state in ("sent", "approved", *CONTROLLED),
+            localized("{0} · 待核对补料或退修。", title(b)),
+        )
         verify(b)
         if kind != "sent":
-            ensure(b.state == "released", f"{title(b)} · 请先核对放货指令。")
+            ensure(b.state == "released", localized("{0} · 请先核对放货指令。", title(b)))
             if kind in ("unit", "collection"):
                 ensure(
                     b.released_at <= at <= b.valid_until
                     and not b.entries.filter(
                         event="extend", revision=b.revision, at__gt=at
                     ).exists(),
-                    f"{title(b)} · 提离时放货指令未生效或已过期。",
+                    localized("{0} · 提离时放货指令未生效或已过期。", title(b)),
                 )
             elif b.part_id and day:
                 ensure(
@@ -104,7 +108,7 @@ def require_papers(r, job=None, *, kind="sent", at=None, day=None):
                     and not b.entries.filter(
                         event="extend", revision=b.revision, at__date__gt=day
                     ).exists(),
-                    f"{title(b)} · 交付日不符合分单放货期限。",
+                    localized("{0} · 交付日不符合分单放货期限。", title(b)),
                 )
 
 
@@ -183,7 +187,7 @@ class Control(Board):
             ):
                 ensure(
                     not discrepancies(item.shipment),
-                    item.shipment.number + " · 请先消除关联单证差异。",
+                    localized("{0} · 请先消除关联单证差异。", item.shipment.number),
                 )
             verify(b)
         entry(self, b, d["decision"], d)
@@ -233,7 +237,7 @@ class Control(Board):
                 u,
                 "aboard" if d["clause"] == "board" else "origin" if u.advised_equipment else "open",
             )
-            ensure(v and v.at <= when, f"{u.code} · 请先核对实际装船或接货时间。")
+            ensure(v and v.at <= when, localized("{0} · 请先核对实际装船或接货时间。", u.code))
         source = b.provider or b.issuer
         ensure(
             not BillEntry.objects.filter(

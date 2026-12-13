@@ -10,6 +10,7 @@ from .. import pricing
 from ..access import LEADS, SALES, Conflict, record_event, require, revise, scoped
 from ..contracts.models import TariffRevision
 from ..correspondence import require_current
+from ..localization import message as localized
 from ..models import Quote
 from ..records import text_input
 from .models import LOST, OPEN, Offer, Opportunity, SalesEvent
@@ -214,7 +215,7 @@ def check_order(q):
     from ..portal.reservations import OPEN as pending
 
     if FreightRequest.objects.filter(release__quote=q, state__in=pending).exists():
-        raise Conflict("报价 " + q.number + " 已关联待处理的订舱委托，请先核实客户要求。")
+        raise Conflict(localized("报价 {0} 已关联待处理的订舱委托，请先核实客户要求。", q.number))
 
 
 def close_alternatives(req, item, reason, winner=None):

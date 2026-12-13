@@ -14,6 +14,7 @@ from rest_framework.renderers import JSONRenderer
 
 from .. import product
 from ..access import Conflict, record_event, revise
+from ..localization import message as localized
 from ..models import Task
 from .access import group, in_scope, requirements
 from .config import describe, status
@@ -110,7 +111,7 @@ def suggestions(ws, team, items, tasks):
         if t.version != item["version"]:
             raise Conflict("任务已更新，请重新选择。")
         if not info["applicable"]:
-            raise ValidationError(f"{t.number} 与团队承接范围不符。")
+            raise ValidationError(localized("{0} 与团队承接范围不符。", t.number))
         need = requirements(t)
         candidates = []
         for seat in seats:

@@ -9,6 +9,7 @@ from django.utils import timezone
 from ..access import record_event
 from ..boards.duties import request_action, resolve_action
 from ..boards.freight import canonical_digest, ensure
+from ..localization import message as localized
 from .guards import on_master
 from .instructions import PROTECTED, follow
 
@@ -34,7 +35,7 @@ def name(text, key, manual=False):
     title, limit, _ = FIELDS[key]
     ensure(
         isinstance(text, str) and text.strip() and len(text.strip()) <= limit,
-        f"请核对新{title}及长度。",
+        localized("请核对新{0}及长度。", title),
     )
     value = text.strip()
     ensure(
@@ -43,7 +44,7 @@ def name(text, key, manual=False):
     )
     ensure(
         not UNCERTAIN.search(value) and (manual or " / " not in value),
-        f"新{title}含混，请单独填写确认后的{title}。",
+        localized("新{0}含混，请单独填写确认后的{1}。", title, title),
     )
     return value
 
@@ -59,7 +60,7 @@ def replacements(c, source, manual):
             match = re.match(r"^\s*" + pattern + r"\s*[:=]\s*(.*)$", line, re.I)
             if match:
                 hits.add(name(match[1], key))
-        ensure(len(hits) <= 1, f"存在多个新{title}，请在人工核对栏确认。")
+        ensure(len(hits) <= 1, localized("存在多个新{0}，请在人工核对栏确认。", title))
         if hits:
             result[key] = hits.pop()
     if result:
@@ -91,7 +92,7 @@ def inspect(c, changes):
             for b in r.bills.exclude(state="void").order_by("pk"):
                 ensure(
                     b.state not in PROTECTED,
-                    f"{b.number} 已核稿或签发，请先核实收回核稿或作废改单凭据。",
+                    localized("{0} 已核稿或签发，请先核实收回核稿或作废改单凭据。", b.number),
                 )
                 shown["papers"].append(
                     dict(id=b.pk, number=b.number, version=b.version, state=b.state)

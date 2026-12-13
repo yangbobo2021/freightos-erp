@@ -22,6 +22,7 @@ from ..access import (
 )
 from ..documents import download
 from ..files import MAX_TEXT, limited, read_file
+from ..localization import message as localized
 from ..models import Membership, Role, Workspace
 from ..records import ReadRecords, text_input
 from . import credits, extract, reader, service
@@ -146,7 +147,9 @@ class Packets(ReadRecords):
             workspace=request.workspace, checksum=source["checksum"]
         ).first()
         if old:
-            raise Conflict({"detail": "该原件已经收录 · " + old.number, "existing": old.id})
+            raise Conflict(
+                {"detail": localized("该原件已经收录 · {0}", old.number), "existing": old.id}
+            )
         p = SupplierPacket(
             workspace=request.workspace,
             actor=request.member,

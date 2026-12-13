@@ -22,6 +22,7 @@ from rest_framework.views import APIView
 
 from . import product, vision
 from .access import Scoped, record_event, require, scoped
+from .localization import message
 from .models import Audit, Invitation, LoginAttempt, Membership, Role, Workspace
 
 
@@ -167,12 +168,12 @@ class Session(APIView):
         if attempt.updated_at < timezone.now() - timedelta(minutes=10):
             attempt.count = 0
         if attempt.count >= 8:
-            return Response({"detail": "尝试次数过多，十分钟后重试。"}, status=429)
+            return Response({"detail": message("尝试次数过多，十分钟后重试。")}, status=429)
         user = authenticate(request, username=username, password=password)
         if not user:
             attempt.count += 1
             attempt.save()
-            return Response({"detail": "用户名或密码不正确。"}, status=400)
+            return Response({"detail": message("用户名或密码不正确。")}, status=400)
         attempt.delete()
         login(request, user)
 

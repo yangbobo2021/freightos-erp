@@ -12,6 +12,7 @@ from ..boards.duties import request_action, resolve_action
 from ..boards.forms import area, choice, count, proof, text
 from ..boards.freight import amount_text as fmt
 from ..boards.freight import ensure
+from ..localization import message as localized
 from ..models import Role, Stage
 from .loads import validate_total
 from .models import BillEntry, Instructions, OceanBill, Stuffing
@@ -219,7 +220,7 @@ def intact(b):
 
 def verify(b):
     if not intact(b):
-        raise Conflict(title(b) + " 与当前装运资料不符，请核对并保留新版本。")
+        raise Conflict(localized("{0} 与当前装运资料不符，请核对并保留新版本。", title(b)))
     validate_facts(b.booking, b.part, frozen(b).basis)
 
 

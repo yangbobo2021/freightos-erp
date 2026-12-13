@@ -15,6 +15,7 @@ from ..billing.models import AccountEntry
 from ..billing.views import bill_query
 from ..decisions.engine import digest
 from ..ledger import received
+from ..localization import message as localized
 from ..money import formatted
 from . import match, service
 from .models import SupplierCorrection
@@ -53,7 +54,10 @@ def originals(ws, doc):
         b = bills.get(original_id(doc, row))
         if not b:
             raise ValidationError(
-                f"第 {i} 行未找到同公司、同供应商与币种的可冲减账单，请核对原账单号和付款审批。"
+                localized(
+                    "第 {0} 行未找到同公司、同供应商与币种的可冲减账单，请核对原账单号和付款审批。",
+                    i,
+                )
             )
         credits.reviewable(b, date.fromisoformat(doc["issue_on"]))
     return bills
@@ -116,7 +120,9 @@ def match_note(req, packet):
         choices = [c for c in sets[b.pk] if fits(row, c)]
         if not choices:
             raise ValidationError(
-                "原账单 " + b.reference + " 未结余额或可冲减税额不足，请核对原件和已核销金额。"
+                localized(
+                    "原账单 {0} 未结余额或可冲减税额不足，请核对原件和已核销金额。", b.reference
+                )
             )
         options = match.evaluate(row, doc["vendor"], doc["currency"], choices, learned)
         for o in options:
@@ -172,12 +178,14 @@ def assignments(plan, rows, bills):
             raise Conflict("所选原账单费用已变化，请重新匹配。")
         chosen = pk == pick["proposed"]
         if (counts[pk] > 1 or not chosen) and not choice["reason"]:
-            raise ValidationError(f"第 {n} 行手工改配或合并，请写明依据。")
+            raise ValidationError(localized("第 {0} 行手工改配或合并，请写明依据。", n))
         total = totals.setdefault(pk, dict(charge=pk, amount=Decimal(0), tax=Decimal(0)))
         for k in ("amount", "tax"):
             total[k] += Decimal(line[k])
         if not fits(total, c):
-            raise ValidationError(f"第 {n} 行累计冲减金额、税额或未税金额不在余额范围。")
+            raise ValidationError(
+                localized("第 {0} 行累计冲减金额、税额或未税金额不在余额范围。", n)
+            )
         saved.append(
             dict(
                 **choice,

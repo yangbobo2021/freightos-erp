@@ -16,6 +16,7 @@ from django.core import signing
 from rest_framework.exceptions import ValidationError
 
 from ..boards.freight import amount_text, ensure
+from ..localization import message as localized
 from ..regions import master_data
 
 ECB = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
@@ -45,14 +46,14 @@ def rates(rows, base):
     currencies = master_data()["currencies"]
     for i, (cc, raw) in enumerate(rows, 1):
         name = cc.strip().upper()
-        ensure(name in currencies, f"第 {i} 条币种不在本期币种表。")
+        ensure(name in currencies, localized("第 {0} 条币种不在本期币种表。", i))
         v = str(raw).strip()
         ensure(
             re.fullmatch(r"[0-9]{1,10}(?:\.[0-9]{1,12})?", v) and Decimal(v) > 0,
-            f"{name} 汇率须为正数，最多十二位小数。",
+            localized("{0} 汇率须为正数，最多十二位小数。", name),
         )
         value = amount_text(Decimal(v))
-        ensure(result.get(name, value) == value, f"{name} 存在冲突汇率。")
+        ensure(result.get(name, value) == value, localized("{0} 存在冲突汇率。", name))
         result[name] = value
     ensure(len(result) > 1, "至少需要一项外币汇率。")
     return result

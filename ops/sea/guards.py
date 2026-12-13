@@ -2,6 +2,7 @@
 """Shared checks used by generic job, planning and professional workflows."""
 
 from ..boards.freight import ensure
+from ..localization import message as localized
 from ..models import Stage
 from ..movement import LANE_FIELDS
 from .bill_control import require_papers
@@ -127,9 +128,9 @@ def verify_physical(job, r, target, day):
         if target == Stage.CLOSED:
             ensure(
                 not u.assessments.exclude(state__in=("posted", "void")).exists(),
-                f"{u.code} · 尚有未完成的费用核对。",
+                localized("{0} · 尚有未完成的费用核对。", u.code),
             )
-        ensure(u.state in status, f"{u.code} · 请先核对装箱、装卸、点收或还箱进度。")
+        ensure(u.state in status, localized("{0} · 请先核对装箱、装卸、点收或还箱进度。", u.code))
         stage = {
             Stage.LOADED: "origin" if u.advised_equipment else "sealed",
             Stage.DEPARTED: "aboard",

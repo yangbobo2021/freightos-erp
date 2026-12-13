@@ -7,6 +7,7 @@ from ..access import Conflict, record_event, revise
 from ..boards.duties import request_action, resolve_action
 from ..boards.freight import ensure
 from ..checks import discrepancies
+from ..localization import message as localized
 from ..models import Stage
 from ..movement import itinerary, reached
 from .common import CERTIFICATES, pack_path, shipment_facts, verify
@@ -58,18 +59,22 @@ def update(req, p, state, evidence, **changes):
 def check_attachment(row, when):
     d = row.document
     ensure(
-        d and not d.archived_reason and d.reviewed_by_id, row.name + " · 请选择已复核的本票原件。"
+        d and not d.archived_reason and d.reviewed_by_id,
+        localized("{0} · 请选择已复核的本票原件。", row.name),
     )
     ensure(row.dossier.shipment_id == d.shipment_id, "文件不属于本票。")
     if row.kind in CERTIFICATES:
         c = row.certificate
         ensure(
             c and c.kind == row.kind and c.document_id == d.pk and c.shipment_id == d.shipment_id,
-            row.name + " · 请核对证书类型及关联原件。",
+            localized("{0} · 请核对证书类型及关联原件。", row.name),
         )
         verify(c, when)
     else:
-        ensure(row.kind == d.kind and not row.certificate_id, row.name + " · 请核对单证类型。")
+        ensure(
+            row.kind == d.kind and not row.certificate_id,
+            localized("{0} · 请核对单证类型。", row.name),
+        )
 
 
 def capture(p, when):
@@ -112,7 +117,7 @@ def capture(p, when):
 def check(p, when, h=None):
     h = h or p.history.first()
     if not h or h.snapshot["contents"] != capture(p, when):
-        raise Conflict(p.number + " · 交接资料已变更，请对照旧版重审。")
+        raise Conflict(localized("{0} · 交接资料已变更，请对照旧版重审。", p.number))
     return h
 
 
@@ -162,13 +167,13 @@ def guard(job, target, day=None):
     when = day or timezone.localdate()
     for p in active.select_related("shipment"):
         if p.gate == target or target == Stage.CLOSED or reached(job, p.gate):
-            ensure(p.state == "complete", p.number + " · 约定交单尚未收妥。")
+            ensure(p.state == "complete", localized("{0} · 约定交单尚未收妥。", p.number))
             for item in p.items.exclude(state="void"):
                 ensure(
                     item.state == "accepted"
                     and item.received_at
                     and timezone.localdate(item.received_at) <= when,
-                    p.number + " · 事件日早于交接回执。",
+                    localized("{0} · 事件日早于交接回执。", p.number),
                 )
             actual = (
                 job.milestones.filter(stage=p.gate).order_by("-pk").first()

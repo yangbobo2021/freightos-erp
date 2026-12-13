@@ -9,6 +9,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from ..access import Conflict, next_number, record_event, revise
 from ..charge_sources import ensure_editable, manual, with_sources
+from ..localization import message as localized
 from ..models import Charge
 from ..money import require_amount
 from . import account
@@ -84,9 +85,9 @@ def updated_lines(req, data):
         gross = require_amount(row["amount"], c.currency)
         tax = require_amount(row["tax"], c.currency, positive=False)
         if tax > gross:
-            raise ValidationError(f"第 {index} 行内含税不能超过该行金额。")
+            raise ValidationError(localized("第 {0} 行内含税不能超过该行金额。", index))
         if gross != c.amount and not row["reason"]:
-            raise ValidationError(f"请填写第 {index} 行金额与预估不同的原因。")
+            raise ValidationError(localized("请填写第 {0} 行金额与预估不同的原因。", index))
         lines.append(
             BillLine(
                 workspace=ws,

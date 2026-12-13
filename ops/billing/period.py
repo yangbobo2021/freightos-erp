@@ -13,6 +13,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
 from ..ledger import BUCKETS, DIRECTIONS, ZERO, age_band
+from ..localization import message as localized
 from ..models import CURRENCIES
 from ..money import formatted
 from .models import AccountEntry, FundsMovement
@@ -242,7 +243,9 @@ def period_report(ws, period):
         if not balance:
             continue
         if balance < 0 or not due or not issued:
-            raise ValidationError("存在日期或余额不一致的费用，请先核对 " + x["charge__number"])
+            raise ValidationError(
+                localized("存在日期或余额不一致的费用，请先核对 {0}", x["charge__number"])
+            )
         row["count"] += 1
         row["inferred"] |= inferred
         days = (end - due).days

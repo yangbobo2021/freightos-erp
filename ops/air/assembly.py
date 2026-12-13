@@ -12,6 +12,7 @@ from ..access import Conflict, record_event
 from ..boards.base import external, group, label, note, option, suggestions, table
 from ..boards.forms import Lookup, area, code, count, flag, instant, lines, proof, ref, text
 from ..freight import verify_cargo
+from ..localization import message as localized
 from ..models import CargoLine, Shipment, Stage
 from ..planning import SNAPSHOT, seal, unseal
 from .common import DIRECTIONS, Amount, demand, lane, local_time
@@ -111,17 +112,20 @@ def job_parts(rows):
             == (target.origin, target.destination, target.direction),
             "只能组合机场、方向相同的单票。",
         )
-        demand(not j.hbl or not r["house"] or j.hbl == r["house"], f"{j.number} 分单号与单票不符。")
+        demand(
+            not j.hbl or not r["house"] or j.hbl == r["house"],
+            localized("{0} 分单号与单票不符。", j.number),
+        )
         demand(
             not j.packages or not r["pieces"] or j.packages == r["pieces"],
-            f"{j.number} 件数与单票不符。",
+            localized("{0} 件数与单票不符。", j.number),
         )
         r["direct"] = r["direct"] or j.direct
         r["house"] = r["house"] or j.hbl
         r["pieces"] = j.packages or r["pieces"]
         demand(
             r["pieces"] and j.weight and j.volume and j.goods,
-            f"{j.number} 请先核实品名、件数、重量及体积。",
+            localized("{0} 请先核实品名、件数、重量及体积。", j.number),
         )
         demand(
             (r["direct"] and len(rows) == 1 and not r["house"])

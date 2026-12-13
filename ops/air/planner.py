@@ -13,6 +13,7 @@ from rest_framework.renderers import JSONRenderer
 from ..access import Conflict, record_event, revise
 from ..boards.base import link, note, option, suggestions, table
 from ..boards.forms import Lookup, choice, count, flag, instant, lines, ref, text
+from ..localization import message as localized
 from .common import ACTIVE, FIELDS, Amount, clock, demand, lane, local_time
 from .models import AirBooking, AirLoad, Flight, Hop
 
@@ -189,7 +190,9 @@ def feasible(
         else:
             demand(f.inventory, "仅供跟踪的班次没有可分配的商业舱位。")
             demand(recorded or f.cutoff > now, "已超过承运人截止时间，请核实航班。")
-            demand(amount.fits(capacity(f, skip)), f"{f.code} 剩余件数、重量或体积不足。")
+            demand(
+                amount.fits(capacity(f, skip)), localized("{0} 剩余件数、重量或体积不足。", f.code)
+            )
         visited.add(f.destination)
         cursor = f.destination
         after = f.arrive

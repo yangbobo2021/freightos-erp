@@ -9,6 +9,7 @@ from hashlib import sha256
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
+from ..localization import message as localized
 from .definitions import Totals
 from .query import spans
 
@@ -207,9 +208,10 @@ def evaluate(ws, query, params, *, all_rows=False, records=None, all_groups=Fals
             records.append(detail(row, spec))
     if missing:
         raise ValidationError(
-            "所选汇率表缺少 "
-            + "、".join(sorted(missing))
-            + "，已停止合计。请更换汇率表或切回原币。"
+            localized(
+                "所选汇率表缺少 {0}，已停止合计。请更换汇率表或切回原币。",
+                "、".join(sorted(missing)),
+            )
         )
     ranking = sorted_groups(groups, query.sort)
     return dict(

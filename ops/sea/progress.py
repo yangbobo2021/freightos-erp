@@ -11,6 +11,7 @@ from ..boards.base import external, label, note, option, stamp, suggestions, tab
 from ..boards.duties import request_action
 from ..boards.forms import choice, instant, location, proof, text, validate
 from ..boards.freight import canonical_digest, ensure
+from ..localization import message as localized
 from ..models import Stage
 from ..movement import next_step, reached
 from ..planning import seal, unseal
@@ -174,9 +175,9 @@ def movement(r, d, stage, records):
     for u in units:
         on = last(u, "aboard")
         off = last(u, "landed")
-        ensure(on and on.at <= at, f"{u.code} 尚无装船记录，或本次时刻早于装船。")
+        ensure(on and on.at <= at, localized("{0} 尚无装船记录，或本次时刻早于装船。", u.code))
         if off:
-            ensure(at <= off.at, f"{u.code} 本次时刻晚于已有卸船记录。")
+            ensure(at <= off.at, localized("{0} 本次时刻晚于已有卸船记录。", u.code))
     updates = []
     done = []
     for p in records:
@@ -184,11 +185,11 @@ def movement(r, d, stage, records):
         if reached(j, stage):
             ensure(
                 j.milestones.filter(stage=stage, occurred_on=timezone.localdate(at)).exists(),
-                f"{j.number} 已登记的节点日期与回执不同。",
+                localized("{0} 已登记的节点日期与回执不同。", j.number),
             )
             done.append((j, "已记录同日节点|Already recorded on this date"))
             continue
-        ensure(next_step(j) == stage, f"{j.number} 尚未完成前序节点，请先核实。")
+        ensure(next_step(j) == stage, localized("{0} 尚未完成前序节点，请先核实。", j.number))
         updates.append(Move(j, stage, at, d["evidence"], [d["port"], d["source"]]))
     return updates, done
 

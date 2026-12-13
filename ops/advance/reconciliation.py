@@ -17,6 +17,7 @@ from ..boards.base import label, option, suggestions, table
 from ..boards.forms import area, choice, count, csvfile, lines, text
 from ..boards.freight import amount_text, canonical_digest, ensure
 from ..freight import verify_cargo
+from ..localization import message as localized
 from ..models import Stage
 
 COLUMNS = "master,bill,reference,packages,gross,shipper,consignee"
@@ -44,7 +45,7 @@ def read(data):
     result = []
     try:
         reader = csv.reader(io.StringIO(data.lstrip("\ufeff"), newline=""), strict=True)
-        ensure(next(reader, []) == COLUMNS.split(","), "核对表表头须为 " + COLUMNS)
+        ensure(next(reader, []) == COLUMNS.split(","), localized("核对表表头须为 {0}", COLUMNS))
         for row in reader:
             if not row:
                 continue

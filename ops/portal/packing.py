@@ -11,6 +11,7 @@ from ..access import Conflict, next_number, record_event, revise
 from ..boards.base import route
 from ..boards.duties import request_action, resolve_action
 from ..boards.freight import ensure
+from ..localization import message as localized
 from ..models import CargoLine, Stage
 from ..movement import Category
 from ..records import text_input
@@ -109,7 +110,10 @@ def normalized(job, rows):
     numbers = set()
     start = 1
     for i, raw in enumerate(rows, 1):
-        ensure(isinstance(raw, dict) and not set(raw) - COLUMNS.keys(), f"第 {i} 行含不支持的列。")
+        ensure(
+            isinstance(raw, dict) and not set(raw) - COLUMNS.keys(),
+            localized("第 {0} 行含不支持的列。", i),
+        )
         values = {k: v for k, v in raw.items() if v not in (None, "")}
         values.setdefault("category", job.category)
         if isinstance(values.get("country"), str):
@@ -120,7 +124,7 @@ def normalized(job, rows):
         line = {k: v for k, v in form.data.items() if v not in (None, "")}
         serial = line.get("serial")
         if serial:
-            ensure(serial.casefold() not in numbers, f"第 {i} 行序列号重复。")
+            ensure(serial.casefold() not in numbers, localized("第 {0} 行序列号重复。", i))
             numbers.add(serial.casefold())
         end = start + line["packages"] - 1
         ensure(end <= 2147483647, "请核实总件数。")

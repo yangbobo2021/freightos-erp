@@ -6,6 +6,7 @@ from django.utils import timezone
 from ..access import record_event, revise
 from ..boards.base import label, stamp, table
 from ..boards.forms import instant, lines, proof, text
+from ..localization import message as localized
 from .common import FIELDS, Amount, demand
 from .models import GroundReceipt
 from .planner import log_event
@@ -39,7 +40,7 @@ def reconcile(loads, rows):
         expected = Amount.of(load)
         demand(
             Amount.of(row) == expected,
-            f"{load.house.label} 实收件重体积不符，请核对回执或登记短装。",
+            localized("{0} 实收件重体积不符，请核对回执或登记短装。", load.house.label),
         )
         result.append({"load": str(load.pk), "house": load.house.label, **expected.payload()})
     demand(not pending, "地勤回执尚未覆盖本航段全部运单。")

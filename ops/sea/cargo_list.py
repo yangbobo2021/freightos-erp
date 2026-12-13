@@ -10,6 +10,7 @@ from .. import manifest, operator_hooks
 from ..boards.forms import text, validate
 from ..boards.freight import ensure
 from ..boards.sheets import message
+from ..localization import message as localized
 from ..models import Container
 from ..movement import CONTAINERS, WATER
 from ..quantities import DIMENSIONS, WEIGHT_ONLY_FIELDS, Amount
@@ -132,13 +133,17 @@ def group(board, d):
         n, header = jobs[key]
         types = {u.equipment for u, r in pairs}
         if d["service"] != "lcl":
-            ensure(len(types) == 1, f"第 {n} 行所在单票混用箱型或批次类型，请核对。")
+            ensure(len(types) == 1, localized("第 {0} 行所在单票混用箱型或批次类型，请核对。", n))
         mode = "LCL" if d["service"] == "lcl" else next(iter(types))
         count = len({u.code for u, r in pairs})
-        ensure(header.get("equipment", mode).upper() == mode, f"第 {n} 行单票装载单元不符。")
+        ensure(
+            header.get("equipment", mode).upper() == mode,
+            localized("第 {0} 行单票装载单元不符。", n),
+        )
         if fcl:
             ensure(
-                header.get("quantity", str(count)) == str(count), f"第 {n} 行整箱数量与清单不符。"
+                header.get("quantity", str(count)) == str(count),
+                localized("第 {0} 行整箱数量与清单不符。", n),
             )
             header["quantity"] = str(count)
         elif "quantity" not in header:
@@ -154,14 +159,21 @@ def reconcile_lines(line, pieces):
     left = {c.pk: Amount(c.packages, c.weight, c.volume) for c in cargo}
     for row in pieces:
         if not cargo:
-            ensure(not row.sku, f"第 {row.position} 行 SKU 缺少已登记的货物明细。")
+            ensure(not row.sku, localized("第 {0} 行 SKU 缺少已登记的货物明细。", row.position))
             continue
         items = [c for c in cargo if not row.sku or c.sku == row.sku]
-        ensure(len(items) == 1, f"第 {row.position} 行无法唯一对应货物明细，请核实 SKU。")
+        ensure(
+            len(items) == 1, localized("第 {0} 行无法唯一对应货物明细，请核实 SKU。", row.position)
+        )
         row.cargo = c = items[0]
-        ensure(row.amount.fits(left[c.pk]), f"第 {row.position} 行超过该货物的剩余数量。")
+        ensure(
+            row.amount.fits(left[c.pk]), localized("第 {0} 行超过该货物的剩余数量。", row.position)
+        )
         left[c.pk] = left[c.pk] - row.amount
-    ensure(not any(v != Amount() for v in left.values()), f"{line.waybill} 逐项件重体积未核对完。")
+    ensure(
+        not any(v != Amount() for v in left.values()),
+        localized("{0} 逐项件重体积未核对完。", line.waybill),
+    )
 
 
 def check(board, d, route):
@@ -187,9 +199,11 @@ def check(board, d, route):
             job = by_house[u.rows[0].house].job
             ensure(
                 d["service"] == "fcl" and job and box.shipment_id == job.pk,
-                f"{u.code} 已分配给其他业务。",
+                localized("{0} 已分配给其他业务。", u.code),
             )
-            ensure(not box.seal or box.seal == u.seal, f"{u.code} 和已分配的封志不符。")
+            ensure(
+                not box.seal or box.seal == u.seal, localized("{0} 和已分配的封志不符。", u.code)
+            )
             operator_hooks.container(board.ws, box)
             u.container = box
     for line in lines:
@@ -197,6 +211,6 @@ def check(board, d, route):
         if line.job:
             ensure(
                 not line.job.containers.filter(returned=False).exclude(code__in=codes).exists(),
-                f"{line.job.number} 有未列入清单的箱号。",
+                localized("{0} 有未列入清单的箱号。", line.job.number),
             )
     return checksum, lines, units

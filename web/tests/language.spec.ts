@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { expect } from "@playwright/test"
-import { test, button, link, dialog, field, fill, save, unique, fit } from "./support"
+import { test, button, link, dialog, field, fill, save, unique, fit, open } from "./support"
 
 test("Follow office language, override it on one device and keep client access independent", async ({
   page: p,
@@ -48,5 +48,54 @@ test("Follow office language, override it on one device and keep client access i
   await expect(workspace).toHaveText(name)
   await link(p, "Settings").click()
   await p.setViewportSize({ width: 375, height: 800 })
+  await fit(p)
+})
+
+test("Resolve invalid airport details in the selected language before saving the flight", async ({
+  page: p,
+  add,
+}) => {
+  expect(add).toBeDefined()
+  await p.goto("/work/flights")
+  await p.locator(".lang").click()
+  const code = "TB" + (10000 + parseInt(unique().slice(0, 4), 16))
+  await open(p, "Add flight", {
+    code,
+    carrier: "星港 " + unique(),
+    aircraft: "B777",
+    origin: "PVG",
+    destination: "PVG",
+    cutoff: "2027-08-14T06:00",
+    depart: "2027-08-14T10:00",
+    arrive: "2027-08-14T13:45",
+    pieces: "110",
+    weight: "290",
+    volume: "7",
+    reference: "Space confirmation " + code,
+  })
+  const form = dialog(p)
+  await expect(form.locator(".work-time-box").last()).toContainText("UTC+08:00")
+  await button(form, "Save").click()
+  await expect(form.getByRole("alert")).toContainText("Departure and arrival airports must differ.")
+  await expect(field(form, "carrier")).toHaveValue(/^星港 /)
+  let release!: () => void
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await p.route(/\/api\/airports\/\?.*exact=NRT/, async (route) => {
+    await waiting
+    await route.continue()
+  })
+  await fill(form, { destination: "NRT" })
+  try {
+    await expect(button(form, "Checking airport times")).toBeDisabled()
+    await expect(button(form, "Cancel")).toBeEnabled()
+  } finally {
+    release()
+  }
+  await expect(form.locator(".work-time-box").last()).toContainText("Asia/Tokyo · UTC+09:00")
+  await save(p, "Save")
+  await expect(p.locator("h1")).toContainText(code)
+  await expect(p.locator(".work-facts")).toContainText("13:45 +0900")
   await fit(p)
 })
