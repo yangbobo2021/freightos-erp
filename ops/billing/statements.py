@@ -75,7 +75,7 @@ EVENTS = {
 MONETARY = set(FIELDS) | {"delta", "funds", "balance", "amount", "paid"}
 
 
-def workbook(request, report, number=""):
+def workbook(request, report, number="", *, public=False):
     en = int(request.query_params.get("lang") == "en")
     d = report["period"]
     code = d.get("currency", "")
@@ -106,6 +106,8 @@ def workbook(request, report, number=""):
         return v
 
     def table(zh, name, keys, rows):
+        if public:
+            keys = [k for k in keys if k not in ("reference", "number", "transaction")]
         return (
             name if en else zh,
             caption,
@@ -184,6 +186,10 @@ class Edition(serializers.BaseSerializer):
         )
         if self.context["view"].action != "list":
             result["report"] = obj.payload
+            if self.context["request"].member.role in FINANCE and obj.direction == "AR":
+                from ..portal.reconciliation import threads
+
+                result.update(threads=threads(obj), version=obj.version)
         return result
 
 
@@ -213,6 +219,13 @@ class Statements(ReadRecords):
             data["count"] = len(rows)
             data["results"] = self.paginate_queryset(rows)
         return Response(data)
+
+    @action(detail=True, methods=["get", "post"])
+    @consistent_read
+    def portal(self, request, pk=None):
+        from ..portal.reconciliation import manage
+
+        return manage(request, self.get_object())
 
     @action(detail=True, methods=["get"])
     def sheet(self, request, pk=None):

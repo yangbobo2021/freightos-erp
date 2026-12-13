@@ -291,3 +291,31 @@ class BillDelivery(FinancialDelivery):
             ),
         ]
         indexes = [m.Index(fields=["workspace", "portal", "-created_at"])]
+
+
+class StatementDelivery(FinancialDelivery):
+    statement = m.ForeignKey("ops.StatementEdition", on_delete=P, related_name="deliveries")
+    status = m.CharField(max_length=12, default="pending")
+    latest = m.ForeignKey("self", null=True, on_delete=P, related_name="previous")
+
+    class Meta(FinancialDelivery.Meta):
+        constraints = [
+            *FinancialDelivery.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["portal", "statement"],
+                condition=m.Q(hidden_at=None),
+                name="one_statement_delivery",
+            ),
+        ]
+        indexes = [m.Index(fields=["workspace", "portal", "-created_at"])]
+
+
+class StatementReply(Record):
+    delivery = m.ForeignKey(StatementDelivery, on_delete=P, related_name="replies")
+    actor = m.ForeignKey(Membership, on_delete=P, null=True, related_name="+")
+    kind = m.CharField(max_length=12)
+    note = m.CharField(max_length=600, blank=True)
+    evidence = m.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["pk"]

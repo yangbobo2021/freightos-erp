@@ -1,4 +1,7 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { Threads } from "./response"
+import { FinancialDelivery } from "../billing/portal"
+import { StatementPaper, type StatementCopy } from "../client/statementcopy"
 import { useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { Printer } from "lucide-react"
@@ -105,6 +108,21 @@ export function Detail({ data, edition }: { data: Report; edition?: Edition }) {
                 <Printer size={16} />
                 {t("打印对账单", "Print statement")}
               </button>
+              {edition && ar && finance.includes(workspace.role) && (
+                <FinancialDelivery<StatementCopy>
+                  path={"statements/" + edition.id + "/portal"}
+                  title={t("门户交付", "Customer portal")}
+                  published={t("已发布对账单", "Statement released")}
+                  paper={(body) => <StatementPaper doc={body} />}
+                >
+                  <small>
+                    {t(
+                      "客户将看到整段期间的往来和期末余额。本版会取代向同一联系人发布的相同期间和币种的旧版。",
+                      "Shows the full period and closing balances. Replaces the same period and currency for this contact.",
+                    )}
+                  </small>
+                </FinancialDelivery>
+              )}
               {!edition && finance.includes(workspace.role) && (
                 <button className="btn primary" onClick={() => set(true)}>
                   {t("保存对账版本", "Save statement")}
@@ -124,6 +142,7 @@ export function Detail({ data, edition }: { data: Report; edition?: Edition }) {
           </div>
         )}
       </div>
+      {edition && !!edition.threads?.length && <Threads st={edition} />}
       <section className="period-paper">
         <header className="only-print">
           <h1>

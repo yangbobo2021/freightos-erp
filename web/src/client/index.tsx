@@ -17,6 +17,7 @@ import { Packing, PackDetail } from "./packing"
 import { Services, ServiceDetail } from "./services"
 import { Papers, PaperDetail } from "./papers"
 import { Shipments, Shipment } from "./track"
+import { ClientStatements, ClientStatement } from "./statements"
 import { ClientBills, InvoiceDetail } from "./invoices"
 import { Notices, NoticeDetail } from "./mailbox"
 import { type Permission } from "./scope"
@@ -85,6 +86,13 @@ const modules: {
     label: ["运费账单", "Freight bills"],
     main: ClientBills,
     detail: InvoiceDetail,
+  },
+  {
+    to: "statements",
+    permission: "billing",
+    label: ["期间对账", "Statements"],
+    main: ClientStatements,
+    detail: ClientStatement,
   },
 ]
 

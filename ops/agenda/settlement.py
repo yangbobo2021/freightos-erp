@@ -179,6 +179,7 @@ def finance(ctx):
                 customer=a.charge.party,
                 refs=[a.charge.number, amount(a.charge.currency, a.amount)],
             )
+    yield from statement_issues(ctx)
     yield from disputes(ctx)
     yield from payables(ctx)
     yield from collections(ctx)
@@ -186,6 +187,34 @@ def finance(ctx):
 
 def amount(code, value):
     return f"{code} {formatted(value, code)}"
+
+
+def statement_issues(ctx):
+    from ..portal.models import StatementDelivery
+
+    for d in (
+        StatementDelivery.objects.filter(workspace=ctx.ws, status="issue")
+        .select_related("statement", "actor")
+        .defer("statement__payload", "original")
+        .iterator()
+    ):
+        st = d.statement
+        yield ctx.signal(
+            d,
+            "statement_issue",
+            "money",
+            "核对客户对账差异|Review statement discrepancy",
+            f"/statements/{st.pk}",
+            [
+                f"{st.from_on} – {st.as_of} · {st.currency}",
+                f"{st.from_on} – {st.as_of} · {st.currency}",
+            ],
+            "核对期末与最新账目，答复客户或发布更正版。|Reconcile the saved period against new activity and respond.",
+            customer=st.party,
+            priority=1,
+            owner=d.actor_id if d.actor.active and d.actor.role in FINANCE else None,
+            refs=[st.number, st.currency],
+        )
 
 
 def disputes(ctx):

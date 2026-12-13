@@ -174,3 +174,4 @@ meta.md       规约的规约
 | [clientpacking.md](packages/clientpacking.md) | 装载方案与包件标签 |
 | [clientservices.md](packages/clientservices.md) | 客户自助服务和追加费用 |
 | [clientbills.md](packages/clientbills.md) | 客户账单与异议 |
+| [clientstatements.md](packages/clientstatements.md) | 期间对账与客户回执 |

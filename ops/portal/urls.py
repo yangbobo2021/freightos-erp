@@ -10,6 +10,7 @@ from .invoices import Invoices
 from .mailbox import Download, Mailbox
 from .prices import Estimate, Prices
 from .quotes import Copy, Quotes
+from .reconciliation import Statements
 from .reservations import Bookings
 from .reservations import Preview as BookingCheck
 from .services import Services
@@ -31,6 +32,9 @@ urlpatterns = [
     path("client/jobs/", Tracking.as_view()),
     path("client/bills/", Invoices.as_view()),
     path("client/bills/<int:pk>/", Invoices.as_view()),
+    path("client/statements/", Statements.as_view()),
+    path("client/statements/<int:pk>/", Statements.as_view()),
+    path("client/statements/<int:pk>/sheet/", Statements.as_view(), {"sheet": True}),
     path("client/services/", Services.as_view()),
     path("client/services/<int:pk>/", Services.as_view()),
     path("client/jobs/<int:pk>/", Tracking.as_view()),

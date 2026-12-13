@@ -77,6 +77,8 @@ export type Report = {
   digest: string
 }
 export type Edition = Period & {
+  version?: number
+  threads?: import("./response").Thread[]
   id: number
   number: string
   actor: string
