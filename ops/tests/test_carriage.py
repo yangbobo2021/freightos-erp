@@ -318,3 +318,38 @@ class AirHandover(FirstMile, StationCase):
             "options"
         ]
         self.assertEqual([o["title"][1] for o in options], ["Final delivery"])
+
+
+class HandoverKpis(CarriageCase):
+    def test_followup_estimates_do_not_reset_original_pickup_or_delivery_promises(self):
+        j = self.job()
+        first = self.setup_order("Collection")
+        main = self.setup_order()
+        self.book(main)
+        self.pickup(first, 4)
+        self.move(first, "issue", 6, incident="delay")
+        self.move(first, "recover", 7, forecast=self.at(19))
+        self.pod(first, 17)
+        self.advance("loaded")
+        self.pickup(main, 18)
+        self.pod(main, 19, pieces=2)
+        r = self.call(
+            "get",
+            "performance",
+            dict(report="carriage", by="due_at", group="carrier", q=j["number"]),
+        )
+        v = r["current"]["measures"]
+        self.assertEqual(r["current"]["count"], 2)
+        self.assertEqual(v["jobs"]["value"], "1")
+        self.assertEqual(v["partial"]["value"], "1")
+        self.assertEqual(v["issues"]["value"], "1")
+        self.assertEqual(v["ontime"]["value"], "0.00")
+        self.assertEqual(v["ontime"]["n"], 1)
+        self.assertEqual(v["appointment"]["value"], "50.00")
+        self.assertEqual(v["late_hours"]["value"], "2.00")
+        self.assertEqual({x["href"] for x in r["results"]}, {first["link"], main["link"]})
+        result = self.call(
+            "get", "performance", dict(report="carriage", by="received_at", f_kind="first")
+        )
+        self.assertEqual(result["results"][0]["number"], first["number"])
+        self.assertEqual(result["current"]["count"], 1)

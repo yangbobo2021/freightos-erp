@@ -133,10 +133,17 @@ class CarrierCosts(CarriageCase):
         self.post(r)
         c = Charge.objects.get()
         self.assertEqual((c.party, c.currency, c.amount), ("Leaf", "JPY", 2500))
+        self.assertEqual(self.report(sheet=sheet["id"], currency="USD")["approved"], "25.00")
+        self.assertEqual(self.report(currency="JPY")["approved"], "2500")
         self.assertFalse(Task.objects.filter(source="carrier-price", completed_at=None).exists())
         self.unlink(r)
         self.assertEqual(Charge.objects.get().state, "void")
         self.assertEqual(CarrierOrder.objects.get().carrier, "Leaf")
+
+    def report(self, **options):
+        result = self.call("get", "performance", dict(report="carriercost", **options))
+        self.assertEqual(result["current"]["count"], 1)
+        return {k: row["value"] for k, row in result["current"]["measures"].items()}
 
     def test_matched_estimate_bill_variance_and_supplier_reversal_keep_both_amounts(self):
         self.job()
@@ -148,6 +155,10 @@ class CarrierCosts(CarriageCase):
         self.assertIn(c["number"], str(choices))
         self.post(r)
         self.assertEqual(Charge.objects.count(), 1)
+        before = self.report(currency="USD")
+        self.assertEqual(before["waiting"], "27.20")
+        self.assertIsNone(before["actual"])
+        self.assertIsNone(before["delta"])
         self.assertEqual(
             self.call("get", "charges/" + str(c["id"]))["carrier_order"]["link"], r["link"]
         )
@@ -172,6 +183,16 @@ class CarrierCosts(CarriageCase):
         self.assertEqual(b["variance"], "0.85")
         self.assertEqual(self.extra(r)["price"]["booked"]["amount"], "27.20")
         self.assertIn("USD 28.05", str(self.view(r)))
+        billed = self.report(q="SUP-1", group="service")
+        self.assertEqual(
+            (billed["actual"], billed["delta"], billed["outstanding"]), ("28.05", "0.85", "28.05")
+        )
+        self.use(self.clerk, self.workspace)
+        self.call("get", "performance", dict(report="carriercost"), 400)
+        view = self.call("get", "performance", dict(report="carriage", f_mode="parcel"))
+        self.assertNotIn("SUP-1", str(view))
+        self.assertNotIn("28.05", str(view))
+        self.use(self.other, self.workspace)
         self.unlink(r, 400)
         credit = self.step(
             b,
@@ -185,6 +206,11 @@ class CarrierCosts(CarriageCase):
         self.use(self.owner, self.workspace)
         self.step(credit, "decide", decision="approve", reason="Reviewed")
         self.assertEqual(Charge.objects.get().state, "void")
+        reversed_report = self.report(group="customer")
+        self.assertEqual(reversed_report["void"], "1")
+        self.assertEqual(reversed_report["linked"], "27.20")
+        self.assertIsNone(reversed_report["delta"])
+        self.assertIsNone(reversed_report["actual"])
         self.unlink(r)
         self.assertIn(c["number"], str(self.view(r)))
         self.assertEqual(CarrierPrice.objects.get().state, "withdrawn")

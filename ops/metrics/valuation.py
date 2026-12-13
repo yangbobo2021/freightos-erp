@@ -40,7 +40,9 @@ class Valuation:
         codes = Charge.objects.filter(workspace=ws)
         if q.report.snapshot:
             codes = codes.filter(direction="AR" if q.report.key == "aging" else "AP")
-        if not q.report.snapshot:
+        if q.report.key == "carriercost":
+            codes = codes.filter(carrier_prices__state="posted")
+        elif not q.report.snapshot:
             codes = codes.exclude(state="void")
         if q.report.key == "profit":
             codes = codes.filter(pass_through=False, shipment__isnull=False)

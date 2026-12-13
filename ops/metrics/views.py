@@ -10,6 +10,7 @@ from ..models import Role
 from ..report_read import consistent_read
 from .aging import AGING, PAYABLE_AGE
 from .air import AIR, FLIGHTS
+from .carriage import CARRIAGE, CARRIER_COST
 from .desk import QUOTES, TASKS
 from .engine import evaluate
 from .jobs import SERVICE, VOLUME
@@ -35,6 +36,8 @@ REPORTS = (
     OCEAN,
     FORWARD,
     PORT_TIME,
+    CARRIAGE,
+    CARRIER_COST,
 )
 
 

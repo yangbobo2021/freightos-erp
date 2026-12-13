@@ -70,6 +70,18 @@ PRESETS = {
         "next",
         dict(report="forward", group="carrier", metric="open", include="positive"),
     ),
+    "delayed-carriage": (
+        "委托到期未签收|Overdue carrier handovers",
+        "month",
+        dict(report="carriage", by="due_at", group="carrier", metric="overdue", include="positive"),
+    ),
+    "carrier-variance": (
+        "承运成本超出核定|Carrier costs above approval",
+        "month",
+        dict(
+            report="carriercost", by="posted", group="carrier", metric="delta", include="positive"
+        ),
+    ),
     "imports": (
         "进口流向|Inbound volume",
         "month",
@@ -114,11 +126,13 @@ def starters(role):
     if role in LEADS:
         return ("exceptions", "revenue", "sales", "cash")
     if role in FINANCE or role == Role.AUDITOR:
-        return ("cash", "variance", "revenue")
+        return ("cash", "variance", "revenue", "carrier-variance")
     if role in COMMERCIAL:
         return ("sales", "volume", "revenue")
     if role == Role.CUSTOMS:
         return ("imports", "arrivals", "exceptions")
+    if role == Role.DISPATCH:
+        return ("delayed-carriage", "arrivals", "exceptions", "air", "ocean")
     if role == Role.VIEWER:
         return ("volume", "imports", "arrivals")
     return ("exceptions", "arrivals", "air", "ocean")
