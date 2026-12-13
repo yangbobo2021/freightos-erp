@@ -283,7 +283,16 @@ class Matrices(c.RoadBoard):
     )
     def revoke(self, r, d):
         revise(r, state="revoked", reason=d["evidence"])
+        from django.db.models import Q
+
+        from .models import RoadPlan
         from .plans import warn
 
-        for plan in r.plans.exclude(state__in=("void", "complete")):
+        for plan in (
+            RoadPlan.objects.filter(
+                Q(runs__revised_matrix=r) | Q(matrix=r, runs__revised_matrix=None)
+            )
+            .exclude(state__in=("void", "complete"))
+            .distinct()
+        ):
             warn(self, plan, "路段数据已撤回")

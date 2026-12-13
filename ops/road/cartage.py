@@ -130,11 +130,9 @@ def guard_step(job, target, day):
         return
     q = active(job).filter(purpose__in=stages)
     ensure(not q.exclude(state="complete").exists(), "存在未完成的陆侧委托。")
-    if target == Stage.DELIVERED:
-        ensure(
-            not q.exclude(disposition__in=("signed", "handed")).exists(),
-            "有退回或未确认的陆侧交付。",
-        )
+    ensure(
+        not q.exclude(disposition__in=("signed", "handed")).exists(), "有退回或未确认的陆侧交付。"
+    )
     if day:
         latest = q.order_by("-completed").values_list("completed", flat=True).first()
         ensure(not latest or timezone.localdate(latest) <= day, "单票节点早于陆侧交接。")

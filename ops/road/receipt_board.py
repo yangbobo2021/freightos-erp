@@ -165,6 +165,8 @@ class Receipts(c.RoadBoard):
             if e.stop.kind == "drop"
             else ["提货证明", "Proof of pickup"]
         )
+        if e.stop.kind == "return":
+            title = ["返货交接证明", "Return receipt"]
         return page(
             *sections,
             group(

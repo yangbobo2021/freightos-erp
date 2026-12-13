@@ -80,11 +80,17 @@ def manifest(stops, limited):
                 if x.order_id
                 else "",
                 x.order.reference if x.order_id else "",
-                (x.order.pickup_ref if x.kind == "pickup" else x.order.delivery_ref)
+                (
+                    x.appointment
+                    if x.earliest
+                    else x.order.pickup_ref
+                    if x.kind == "pickup"
+                    else x.order.delivery_ref
+                )
                 if x.order_id
                 else "",
                 x.order.goods if x.order_id else "",
-                x.order.packages if x.order_id else "",
+                x.expected if x.order_id else "",
                 num(x.order.gross) if x.order_id else "",
                 x.order.container.code if x.order_id and x.order.container_id else "",
                 places.at(x.place, x.arrival),
@@ -146,6 +152,13 @@ def action(r, x):
         ("实际到达|Arrival", stamp(x.arrived)),
         ("开始交接|Handling", stamp(x.started)),
     ]
+    if x.kind == "stage":
+        rows.extend(
+            [
+                ("经停分钟|Staging minutes", x.duration),
+                ("经停预约|Staging appointment", x.appointment),
+            ]
+        )
     if o := x.order:
         lo, hi = a.allowance(x)
         rows.extend(
@@ -156,8 +169,15 @@ def action(r, x):
                     "窗口（当地）|Local window",
                     places.at(x.place, lo) + " → " + places.at(x.place, hi),
                 ),
-                ("预约|Slot", o.pickup_ref if x.kind == "pickup" else o.delivery_ref),
-                ("已交 / 要求|Confirmed / required", f"{x.packages} / {o.packages}"),
+                (
+                    "预约|Slot",
+                    x.appointment
+                    if x.earliest
+                    else o.pickup_ref
+                    if x.kind == "pickup"
+                    else o.delivery_ref,
+                ),
+                ("已交 / 要求|Confirmed / required", f"{x.packages} / {x.expected}"),
                 ("货物|Goods", o.goods),
                 ("货柜|Container", o.container.code if o.container_id else ""),
                 ("核定温区 °C|Temperature °C", f"{o.low} – {o.high}" if o.low is not None else ""),
@@ -208,9 +228,20 @@ def display(board, r):
     jobs = manifest(stops, limited)
     notes = []
     sections = []
+    from . import recovery
+
+    if r.state == "hold":
+        notes.append(
+            note(
+                "异常已记录，暂缓后续作业，等待独立核实。|Trip held for independent review.",
+                "warning",
+            )
+        )
     if current and r.state not in routing.END_STATES:
         sections.append(action(r, current))
-        if r.shift.flagged or r.plan.state == "warning":
+        if r.shift.flagged or (
+            r.plan.state == "warning" and r.latest.get("checked_plan") != r.plan.version
+        ):
             notes.append(
                 note(
                     "存在需复核的班次或路段变更，请联系调度。|Contact dispatch to review changes.",
@@ -222,6 +253,28 @@ def display(board, r):
                 note("本站尚未登记抵达，已超过预计到达时间。|Station arrival overdue.", "warning")
             )
     sections.extend([first, path.overview(r, stops), jobs, progress(stops), log(r, limited)])
+    sections.append(
+        table(
+            "异常记录|Disruptions",
+            [
+                "事件|Issue",
+                "类型|Reason",
+                "涉及件数|Pending pieces",
+                "决定|Decision",
+                "时间|Reported",
+            ],
+            [
+                [
+                    x.number if limited else link(x, recovery.ISSUES),
+                    label(recovery.REASONS[x.kind]),
+                    x.pending,
+                    label(recovery.CHOICES[x.decision]) if x.decision else "",
+                    stamp(x.at),
+                ]
+                for x in r.issues.order_by("pk")
+            ],
+        )
+    )
     if not limited:
         sections.append(cost(r))
     observed = r.ended is not None
@@ -304,7 +357,8 @@ def dashboard(q):
                 state(x.state, a.STATES),
                 stamp(t),
                 label("待核实|Review", "blocked")
-                if r.shift.flagged or r.plan.state == "warning"
+                if r.shift.flagged
+                or (r.plan.state == "warning" and r.latest.get("checked_plan") != r.plan.version)
                 else label("已超时|Overdue", "blocked")
                 if t < now
                 else label("计划内|Scheduled", "ready"),

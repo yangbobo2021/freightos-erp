@@ -33,7 +33,16 @@ from ..liner import calls  # noqa: F401
 from ..lowvalue import boards as parcel_clearance  # noqa: F401
 from ..models import Role
 from ..ncts import boards as ncts_exchanges  # noqa: F401
-from ..road import batches, duty_board, matrix, orders, plan_board, run_board, shift_rules  # noqa: F401
+from ..road import (  # noqa: F401
+    batches,
+    duty_board,
+    issue_board,  # noqa: F401
+    matrix,
+    orders,
+    plan_board,
+    run_board,
+    shift_rules,
+)
 from ..road import profiles as carrier_profiles  # noqa: F401
 from ..sea import bookings as ocean_bookings  # noqa: F401
 from ..supply import catalog, dispatch, planning, programs  # noqa: F401

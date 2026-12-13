@@ -466,6 +466,8 @@ L003,ops/tests/test_routing.py::RoutingTests.test_bounds_clearances_mileage_duty
 L003,ops/tests/test_routing.py::RoutingTests.test_conflicts_exclusivity_priority_and_capacity_keep_open_work
 L003,ops/tests/test_routing.py::RoutingTests.test_pooling_cost_payload_stop_order_and_withdrawal
 L003,ops/tests/test_trips.py::TripTests.test_atomic_reassignment_rechecks_new_team_before_releasing_old
+L004,ops/tests/test_roadissues.py::RecoveryTests.test_redelivery_stages_only_the_remaining_goods_and_replays_deadlines
+L004,ops/tests/test_roadissues.py::RecoveryTests.test_rejected_balance_returned_to_sender_with_fresh_receipt
 L004,ops/tests/test_trips.py::TripTests.test_partial_pickup_and_delivery_replay_receipts_duty_and_actual_cost_basis
 L004,web/tests/trips.spec.ts::dispatch to one driver and reconcile station receipts and actual mileage on mobile
 L007,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
@@ -495,6 +497,7 @@ N008,ops/tests/test_decisions.py::DecisionsTests.test_stale_proposal_replan_and_
 N008,ops/tests/test_recall.py::RecallTests.test_recheck_evidence_before_accepting_a_suggestion
 N008,ops/tests/test_road_batch.py::BatchTests.test_xlsx_preserves_times_rejects_formulas_and_checks_current_site
 N008,ops/tests/test_road_intake.py::IntakeTests.test_email_workbook_disagreement_and_stale_preview_block_posting
+N008,ops/tests/test_roadissues.py::RecoveryTests.test_redelivery_stages_only_the_remaining_goods_and_replays_deadlines
 N008,ops/tests/test_routing.py::RoutingTests.test_breaks_waiting_and_stale_versions
 N009,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 N009,ops/tests/test_decisions.py::DecisionsTests.test_stale_proposal_replan_and_human_override
@@ -546,6 +549,7 @@ T007,web/tests/cartage.spec.ts::book pickup and delivery across sites and keep t
 T008,ops/tests/test_cartage.py::CartageTests.test_empty_and_loaded_boxes_do_not_consume_same_cargo_or_release_early
 T008,ops/tests/test_cartage.py::CartageTests.test_partial_capacity_and_linked_handoffs_protect_the_shipment
 T008,ops/tests/test_cartage.py::CartageWarehouse.test_released_warehouse_assignment_uses_actual_cartons_and_blocks_duplicate_delivery
+T008,ops/tests/test_roadissues.py::RecoveryTests.test_short_delivery_requires_review_and_is_never_marked_signed
 T009,ops/tests/test_cartage.py::CartageTests.test_chassis_and_special_goods_require_matching_actuals
 T009,ops/tests/test_cartage.py::CartageTests.test_empty_and_loaded_boxes_do_not_consume_same_cargo_or_release_early
 T010,ops/tests/test_road_batch.py::BatchTests.test_late_row_failure_rolls_back_orders_tasks_and_header
@@ -570,17 +574,25 @@ T011,ops/tests/test_trips.py::TripTests.test_five_completed_runs_feed_next_forec
 T011,web/tests/routing.spec.ts::compare duty routes inspect live stop data reserve and release a run
 T012,ops/tests/test_routing.py::RoutingTests.test_multiple_teams_objectives_and_pinned_crew
 T012,ops/tests/test_trips.py::TripTests.test_five_completed_runs_feed_next_forecast_without_shrinking_limits
+T013,ops/tests/test_roadissues.py::RecoveryTests.test_unplanned_stop_records_actual_distance_before_rerouting
 T013,ops/tests/test_trips.py::TripTests.test_atomic_reassignment_rechecks_new_team_before_releasing_old
 T013,ops/tests/test_trips.py::TripTests.test_decline_releases_order_and_revoke_blocks_departure
 T013,web/tests/routing.spec.ts::compare duty routes inspect live stop data reserve and release a run
 T013,web/tests/trips.spec.ts::dispatch to one driver and reconcile station receipts and actual mileage on mobile
+T014,ops/tests/test_roadissues.py::RecoveryTests.test_redelivery_stages_only_the_remaining_goods_and_replays_deadlines
+T014,ops/tests/test_roadissues.py::RecoveryTests.test_unplanned_stop_records_actual_distance_before_rerouting
 T014,ops/tests/test_shifts.py::DutyTests.test_two_drivers_must_confirm_separately_and_not_submit_for_each_other
 T014,ops/tests/test_trips.py::TripTests.test_decline_releases_order_and_revoke_blocks_departure
 T014,ops/tests/test_trips.py::TripTests.test_driver_scope_hides_unreleased_runs_costs_customer_and_other_teams
 T014,ops/tests/test_trips.py::TripTests.test_partial_pickup_and_delivery_replay_receipts_duty_and_actual_cost_basis
 T014,ops/tests/test_trips.py::TripTests.test_weak_connection_replayed_receipt_does_not_duplicate_parts
+T014,web/tests/roadissues.spec.ts::a driver holds a partial pickup until independent approval of the balance
 T014,"web/tests/shifts.spec.ts::accept the assigned duty on mobile, inspect a vehicle and record driving time"
 T014,web/tests/trips.spec.ts::dispatch to one driver and reconcile station receipts and actual mileage on mobile
+T015,ops/tests/test_roadissues.py::RecoveryTests.test_redelivery_stages_only_the_remaining_goods_and_replays_deadlines
+T015,ops/tests/test_roadissues.py::RecoveryTests.test_rejected_balance_returned_to_sender_with_fresh_receipt
+T015,ops/tests/test_roadissues.py::RecoveryTests.test_short_delivery_requires_review_and_is_never_marked_signed
+T015,web/tests/roadissues.spec.ts::a driver holds a partial pickup until independent approval of the balance
 T016,ops/tests/test_roadproof.py::RoadProofTests.test_authority_image_capture_integrity_and_scoped_download
 T016,ops/tests/test_roadproof.py::RoadProofTests.test_reused_image_review_and_immutable_correction_versions
 T016,web/tests/trips.spec.ts::dispatch to one driver and reconcile station receipts and actual mileage on mobile

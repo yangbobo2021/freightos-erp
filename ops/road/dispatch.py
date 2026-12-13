@@ -29,6 +29,8 @@ EVENTS = {
     "batch": "批次交接|Hand over",
     "depart": "离场|Leave site",
     "finish": "回场|Finish",
+    "incident": "现场异常|Incident",
+    "resolve": "恢复安排|Resolved",
 }
 STATES = {
     "planned": "待抵达|Pending",
@@ -246,8 +248,9 @@ def travel(board, r, d):
     at = d["at"].astimezone(UTC)
     ensure(x and x.state == "planned", "请核对下一站。")
     ensure(s.activity != "drive", "请先结束前次行驶记录。")
+    matrix = r.revised_matrix or r.plan.matrix
     ensure(
-        r.plan.matrix.state == "active" and r.plan.matrix.start <= at < r.plan.matrix.end,
+        matrix.state == "active" and matrix.start <= at < matrix.end,
         "原路段版本失效，请先核实。",
     )
     ensure(
@@ -256,12 +259,15 @@ def travel(board, r, d):
         "下站不可用。",
     )
     if x.road_id:
-        ensure(r.plan.state != "warning", "场所或路段发生变化，请调度复核。")
+        ensure(
+            r.plan.state != "warning" or r.latest.get("checked_plan") == r.plan.version,
+            "场所或路段发生变化，请调度复核。",
+        )
         latest = r.latest.get("stops", [])
         planned = latest[x.sequence - 1]["drive"] if len(latest) >= x.sequence else x.drive
         estimate = max(planned, x.drive)
         ensure(
-            at + estimate * routing.MINUTES <= min(s.end, r.plan.matrix.end),
+            at + estimate * routing.MINUTES <= min(s.end, matrix.end),
             "无法在限定时间内抵达，请调度核实。",
         )
         member = board.req.member
@@ -314,16 +320,14 @@ def finish(board, r, x, d):
     empty = Decimal(0)
     waiting = driving = late = 0
     for stop in trips:
+        if stop.state == "void":
+            continue
         if stop.details.get("empty"):
             empty += stop.meter - last
         last = stop.meter
         driving += stop.details.get("observed_drive", 0)
         waiting += roster.minutes(stop.started - stop.arrived) if stop.started else 0
-        if (
-            stop.handled
-            and stop.order_id
-            and stop.handled > (stop.order.collect_by if stop.kind == "pickup" else stop.order.due)
-        ):
+        if stop.handled and stop.order_id and stop.handled > allowance(stop)[1]:
             late += 1
     actual = d["km"] - r.opening
     snapshot = dict(
@@ -356,7 +360,9 @@ def arrive(board, r, d):
     x = check_stop(r, d, "planned")
     s = r.shift
     at = d["at"]
-    prev = r.stops.filter(sequence=x.sequence - 1).first()
+    prev = (
+        r.stops.filter(sequence__lt=x.sequence).exclude(state="void").order_by("-sequence").first()
+    )
     last = prev.meter if prev else r.opening
     depart = prev.departed if prev else r.began
     ensure(
@@ -378,6 +384,8 @@ def arrive(board, r, d):
     track(board, r, "arrive", d, x, km=num(x.meter), observed_drive=drive)
     if x.meter - s.opening > s.km and not s.flagged:
         shifts.flag(board, s, ["km"])
+    if x.kind == "stage":
+        revise(x, state="handled", started=at, handled=at)
     if x.kind == "base":
         revise(x, state="complete", started=at, handled=at, departed=at)
         return finish(board, r, x, d)
@@ -385,6 +393,8 @@ def arrive(board, r, d):
 
 
 def allowance(x):
+    if x.earliest:
+        return x.earliest, x.deadline
     o = x.order
     if x.kind == "pickup":
         return o.ready, o.collect_by
@@ -417,7 +427,12 @@ def verify_source(x, at):
 def authorize(x, at):
     first, last = allowance(x)
     ensure(first <= at <= last, "当前不在客户核准窗口，请联系调度。")
-    ranges = cartage.windows(x.order)[0 if x.kind == "pickup" else 1]
+    if x.earliest:
+        from . import places
+
+        ranges = places.slots(x.place, first, last, x.duration, x.appointment)
+    else:
+        ranges = cartage.windows(x.order)[0 if x.kind == "pickup" else 1]
     ensure(any(lo <= at <= hi for lo, hi in ranges), "请核对有效营业时间和临时闭场安排。")
     verify_source(x, at)
 
@@ -450,25 +465,36 @@ def handover(board, r, d):
         "交接凭据已使用。",
     )
     count = x.packages + d["pieces"]
-    ensure(count <= o.packages, "交接件数超过待交数量。")
-    final = count == o.packages
+    ensure(count <= x.expected, "交接件数超过待交数量。")
+    final = count == x.expected
     if x.kind == "pickup":
         if final:
             revise(o, collected=at, state="collected")
         else:
             revise(o)
     else:
-        ensure(o.accepted == x.packages, "累计交接数不一致，请先复核。")
+        returned = o.returned + (d["pieces"] if x.kind == "return" else 0)
+        accepted = o.accepted + (d["pieces"] if x.kind == "drop" else 0)
+        total = accepted + returned + o.shortage
+        ensure(
+            total <= o.packages and (total == o.packages) == final, "累计交接数不一致，请先复核。"
+        )
         if final:
+            status = "handed" if o.onward.exclude(state="void").exists() else "signed"
+            if o.shortage:
+                status = "short"
+            if returned:
+                status = "partial_return" if accepted else "returned"
             revise(
                 o,
-                accepted=count,
+                accepted=accepted,
+                returned=returned,
                 completed=at,
                 state="complete",
-                disposition="handed" if o.onward.exclude(state="void").exists() else "signed",
+                disposition=status,
             )
         else:
-            revise(o, accepted=count)
+            revise(o, accepted=accepted, returned=returned)
     touch(r.shift, at)
     revise(
         x, packages=count, state="handled" if final else "handling", handled=at if final else None
@@ -484,10 +510,17 @@ def handover(board, r, d):
 
 def leave(board, r, d):
     check_actor(board, r, d, moving=True)
-    x = check_stop(r, d, "handled")
-    ensure(x.packages == x.order.packages, "交接尚未完成。")
-    revise(x, state="complete", departed=d["at"])
-    revise(r, current=r.current + 1)
+    pending = next_stop(r)
+    redirected = pending and pending.state == "diverted"
+    x = check_stop(r, d, "diverted" if redirected else "handled")
+    if x.kind == "stage":
+        ensure(d["at"] >= x.arrived + x.duration * routing.MINUTES, "尚未达到经停时长。")
+    else:
+        ensure(x.packages == x.expected, "交接尚未完成。")
+    revise(x, state="diverted" if redirected else "complete", departed=d["at"])
+    following = r.stops.filter(sequence__gt=r.current, state="planned").order_by("sequence").first()
+    ensure(following, "未找到后续站序。")
+    revise(r, current=following.sequence)
     travel(board, r, d)
     track(board, r, "depart", d, x)
     task(board, r)

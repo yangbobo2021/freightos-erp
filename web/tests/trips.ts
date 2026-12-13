@@ -41,3 +41,17 @@ export async function tripFixture(p: Page, add: Add, manager: Page, mobile: Page
   await add(url.slice(1) + "/offer", { at: inMinutes(-160), ...fileEvidence }, run.version)
   return { ...built, plan, url, run, respond, info }
 }
+
+export async function startTrip(f: Awaited<ReturnType<typeof tripFixture>>) {
+  const { duty, respond, info, url, id } = f
+  const step = async (action: string, n: number, values: object = {}, link = url) =>
+    respond(
+      link.slice(1) + "/" + action,
+      { at: inMinutes(n), ...fileEvidence, ...values },
+      (await info(link)).version,
+    )
+  await step("respond", -155, { decision: "accept" })
+  await step("begin", -150, { power: "RG" + id, km: 50000, check_0_0: true, check_0_1: true }, duty.link)
+  await step("begin", -106, { site: "A" + id, plate: "RG" + id, km: 50000 })
+  return step
+}

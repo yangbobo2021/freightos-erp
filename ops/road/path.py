@@ -51,6 +51,8 @@ def overview(run, stops=None):
     if stops is None:
         stops = run.stops.select_related("place", "order").order_by("sequence")
     for x in stops:
+        if x.state == "void":
+            continue
         p = site(x.place, STOPS[x.kind], x.arrival)
         points.append(
             p

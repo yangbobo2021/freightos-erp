@@ -9,7 +9,7 @@ from ..boards.forms import choice, count, instant, proof, scan, text
 from ..boards.freight import amount_text as num
 from . import common as c
 from . import dispatch as a
-from . import places, plan_board, plans, proofs, roster, routing, trip_sheet
+from . import places, plan_board, plans, proofs, recovery, roster, routing, trip_sheet
 from .maintenance import KM
 from .models import RoadRun
 from .plan_board import SHIFT_JOIN
@@ -23,11 +23,12 @@ DRIVING = choice(
 ELIGIBLE = ("planned", "offered", "accepted")
 CHANGE = [x for x in plan_board.INPUT if x.key != "orders"]
 CARRY = [x for x in plan_board.HIDDEN if x.key != "orders"]
-OPS = {"respond", "begin", "arrive", "work", "handover", "leave"}
+OPS = {"respond", "begin", "arrive", "work", "handover", "leave", "report", "interrupt"}
 
 
 def onsite(r, expected):
-    return r.state == "active" and r.stops.filter(sequence=r.current, state=expected).exists()
+    choices = [expected, "diverted"] if expected == "handled" else [expected]
+    return r.state == "active" and r.stops.filter(sequence=r.current, state__in=choices).exists()
 
 
 def stop_fields(r):
@@ -230,6 +231,43 @@ class Runs(c.RoadBoard):
     )
     def handover(self, r, d):
         a.handover(self, r, d)
+
+    @command(
+        "interrupt",
+        "登记途中停靠|Report unplanned stop",
+        "arrival_fields",
+        roles=OPERATORS,
+        style="danger",
+        when=lambda r: (
+            onsite(r, "planned") and r.stops.filter(sequence=r.current, road__isnull=False).exists()
+        ),
+        help="仅在已实际停靠后填报调度确认的中途场所与里程。后续行程将暂停，等待重新核准。|Record the confirmed intermediate site after stopping. The remaining trip will require review.",
+    )
+    def interrupt(self, r, d):
+        recovery.interrupt(self, r, d)
+
+    def incident_fields(self, r):
+        return [
+            *stop_fields(r),
+            choice("kind", "异常类别|Incident", recovery.REASONS),
+            proof("现场情况、交接差额与依据|Incident, affected pieces and evidence"),
+        ]
+
+    @command(
+        "report",
+        "报告交接异常|Report incident",
+        "incident_fields",
+        roles=OPERATORS,
+        style="danger",
+        when=lambda r: (
+            r.state == "active"
+            and r.stops.filter(
+                sequence=r.current, state__in=["arrived", "handling", "handled", "diverted"]
+            ).exists()
+        ),
+    )
+    def report(self, r, d):
+        recovery.report(self, r, d)
 
     def departure_fields(self, r):
         return [*stop_fields(r), DRIVING, proof("离场依据|Departure evidence")]

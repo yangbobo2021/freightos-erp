@@ -344,6 +344,8 @@ class RoadOrder(Numbered):
     collected = m.DateTimeField(null=True)
     completed = m.DateTimeField(null=True)
     accepted = m.PositiveIntegerField(default=0)
+    returned = m.PositiveIntegerField(default=0)
+    shortage = m.PositiveIntegerField(default=0)
     disposition = m.CharField(max_length=20, blank=True)
     source = m.JSONField(default=dict)
     mail = m.ForeignKey("ops.Enquiry", on_delete=P, null=True, related_name="cartage")
@@ -518,6 +520,7 @@ class RoadRun(Numbered):
     opening = units(null=True)
     closing = units(null=True)
     latest = m.JSONField(default=dict)
+    revised_matrix = m.ForeignKey(RoadMatrix, null=True, on_delete=P, related_name="revisions")
 
     class Meta(Numbered.Meta):
         constraints = [
@@ -554,7 +557,19 @@ class RoadStop(Record):
     packages = m.PositiveIntegerField(default=0)
     meter = units(null=True)
     handled = m.DateTimeField(null=True)
+    required = m.PositiveIntegerField(null=True)
+    earliest = m.DateTimeField(null=True)
+    deadline = m.DateTimeField(null=True)
+    duration = m.PositiveIntegerField(null=True)
+    appointment = m.CharField(max_length=90, blank=True)
+
     details = m.JSONField(default=dict)
+
+    @property
+    def expected(self):
+        if self.required is not None:
+            return self.required
+        return self.order.packages if self.order_id else 0
 
     class Meta:
         constraints = [
@@ -617,4 +632,29 @@ class RoadReceipt(Reviewed):
         indexes = [
             m.Index(fields=["workspace", "signed_hash"]),
             m.Index(fields=["workspace", "photo_hash"]),
+        ]
+
+
+class RoadIssue(Numbered):
+    run = m.ForeignKey(RoadRun, on_delete=P, related_name="issues")
+    stop = m.ForeignKey(RoadStop, on_delete=P, related_name="issues")
+    kind = m.CharField(max_length=24)
+    reporter = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    at = m.DateTimeField()
+    evidence = m.CharField(max_length=300)
+    state = m.CharField(max_length=12, default="open")
+    before = m.JSONField()
+    pending = m.PositiveIntegerField()
+    decision = m.CharField(max_length=20, blank=True)
+    reviewer = m.ForeignKey(Membership, on_delete=P, related_name="+", null=True)
+    decided = m.DateTimeField(null=True)
+    resolution = m.CharField(max_length=300, blank=True)
+    results = m.JSONField(default=dict)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["run"], condition=m.Q(state="open"), name="road_incident_open"
+            ),
         ]

@@ -30,7 +30,13 @@ RUN_STATES = {
     "void": "已撤回|Withdrawn",
     "declined": "已退回|Declined",
 }
-STOPS = {"pickup": "提货|Pick up", "drop": "交付|Deliver", "base": "收车点|End point"}
+STOPS = {
+    "pickup": "提货|Pick up",
+    "drop": "交付|Deliver",
+    "base": "收车点|End point",
+    "return": "退回交接|Return",
+    "stage": "经停|Staging",
+}
 ACTIVE = "active"
 MINUTES = timedelta(minutes=1)
 MIN_SAMPLE = 5
@@ -349,11 +355,13 @@ class Vehicle:
         require(not p.clearance or self.height <= p.clearance, p.code + " · 车辆超过场所限高")
         require(not p.gross or gross <= p.gross, p.code + " · 超过场所限重")
 
-    def extend(self, t, code):
+    def extend(self, t, code, *, way=None):
         r = self.allowed.get(abs(code))
-        finish = code == 0
+        finish = code == 0 and not way
         pickup = code > 0
-        if finish:
+        if way:
+            site = way[0]
+        elif finish:
             require(not t.load, "尚有货物未交付")
             site = self.destination
         elif pickup:
@@ -395,7 +403,9 @@ class Vehicle:
         weight = t.weight
         volume = t.volume
         pallets = t.pallets
-        if finish:
+        if way:
+            _, windows, service = way
+        elif finish:
             windows = self.returns
         else:
             windows = self.ctx.windows[code]

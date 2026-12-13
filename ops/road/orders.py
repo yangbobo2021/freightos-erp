@@ -138,6 +138,8 @@ def goods(r):
 
 
 def terms(r):
+    from . import recovery
+
     return group(
         "委托与责任|Terms",
         [
@@ -157,6 +159,10 @@ def terms(r):
             ("专项依据|Special cargo evidence", r.clearances),
             ("依据|Evidence", r.evidence),
             ("变更|Change", r.reason),
+            ("实收件数|Accepted", r.accepted),
+            ("退回件数|Returned", r.returned),
+            ("确认短少|Shortage", r.shortage),
+            ("交付结果|Outcome", label(recovery.OUTCOMES[r.disposition]) if r.disposition else ""),
             ("实际提取|Collected", stamp(r.collected)),
             ("实际交接|Completed", stamp(r.completed)),
         ],

@@ -254,7 +254,10 @@ def update(board, r, d):
             ).exists(),
             "请先完成本站交接并确认离场。",
         )
-        ensure(not r.flagged, "异常待核实，请暂缓开始新的驾驶时段。")
+        ensure(
+            not r.flagged and not r.runs.filter(state="hold").exists(),
+            "异常待核实，请暂缓开始新的驾驶时段。",
+        )
     else:
         check_activity(board, r)
         ensure(not person, "仅驾驶时段填写驾驶人。")
