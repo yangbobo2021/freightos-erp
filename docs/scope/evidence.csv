@@ -24,6 +24,7 @@ A006,ops/tests/test_airmatch.py::Assemble.test_same_last_space_two_proposals_and
 A006,"web/tests/airmatch.spec.ts::plan from a shipment, retain the basis and commit a two-house space request once"
 A007,ops/tests/test_advance.py::ReportsTest.test_air_match_assignment_correction_and_version
 A007,ops/tests/test_air.py::AirTests.test_master_reconciliation_and_protected_originals
+A007,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
 A007,ops/tests/test_airadvice.py::AdviceTests.test_csv_reuse_quoted_job_plus_new_house_without_inventory_or_uplift
 A007,ops/tests/test_airmatch.py::Assemble.test_group_quote_and_standalone_jobs_rank_routes_and_link_charges_once
 A007,ops/tests/test_station.py::StationTests.test_handler_receipt_differences_require_review_and_block_mixed_packing
@@ -34,6 +35,7 @@ A008,ops/tests/test_airadvice.py::AdviceTests.test_xlsx_direct_chinese_manifest_
 A008,ops/tests/test_airmatch.py::Assemble.test_same_last_space_two_proposals_and_stock_assignment
 A008,ops/tests/test_movement.py::MovementTests.test_air_intake_codes_and_operational_handoffs
 A008,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
+A009,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
 A009,ops/tests/test_handling.py::GroundTests.test_pack_units_across_houses_enforce_volume_seals_and_return
 A009,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through the assigned task and reconcile the master"
 A010,ops/tests/test_airprogress.py::ProgressTests.test_split_house_waits_for_final_batch_then_uses_latest_dates
@@ -134,6 +136,7 @@ E006,ops/tests/test_outward.py::Shipping.test_sales_order_from_warehouse_through
 E006,ops/tests/test_returns.py::ReturnTests.test_replacement_uses_only_accepted_goods_and_releases_on_void
 E006,ops/tests/test_returns.py::ReturnTests.test_return_balance_reject_cancel_and_independent_review
 E006,ops/tests/test_returns.py::ReturnTests.test_short_receipt_refund_authority_and_private_external_match
+F001,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
 F001,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 F001,ops/tests/test_sea_bills.py::BillTests.test_paper_house_surrender_releases_individually_after_master_gate
 F001,ops/tests/test_sea_units.py::ContainerTests.test_bulk_zero_volume_has_no_mass_or_empty_return_obligation
@@ -298,6 +301,7 @@ F044,ops/tests/test_agenda.py::AirAgenda.test_first_live_leg_cutoff_and_change_p
 F044,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 F044,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_damage_and_release
 F044,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through the assigned task and reconcile the master"
+F045,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
 F045,ops/tests/test_carriage.py::CarrierOrders.test_transfer_road_rail_waterway_preserves_real_sequence
 F045,ops/tests/test_carriage.py::HandoverKpis.test_followup_estimates_do_not_reset_original_pickup_or_delivery_promises
 F045,ops/tests/test_cartage.py::CartageTests.test_partial_capacity_and_linked_handoffs_protect_the_shipment
@@ -1006,6 +1010,7 @@ G019,ops/tests/test_results.py::OutcomeTests.test_live_receivables_reconcile_by_
 G019,ops/tests/test_results.py::OutcomeTests.test_override_repricing_and_conversion_belong_to_the_exact_version
 G019,ops/tests/test_results.py::OutcomeTests.test_prior_evidence_survives_events_and_only_independent_roles_can_access_reviews
 G019,"web/tests/results.spec.ts::Compare the accepted air plan against live payments, then revisit the original assessment after a reversal"
+G020,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
 G020,ops/tests/test_decision_cycle.py::ForwardingLoop.test_two_air_exports_reconcile_the_exact_proposals_and_change_the_next_choice
 G020,"web/tests/00-export.spec.ts::rate an air import by chargeable weight, reconcile cold cargo and clear after arrival"
 G020,web/tests/airadvice.spec.ts::receive a partner pre-alert CSV and verify handler evidence through final delivery
@@ -1178,6 +1183,7 @@ N010,ops/tests/test_road_batch.py::BatchTests.test_row_errors_overrides_and_conf
 N010,ops/tests/test_road_intake.py::IntakeTests.test_reviewed_alias_customer_direction_and_withdrawal
 N010,"web/tests/learning.spec.ts::Use customer evidence, opt out on revision and remove an exceptional case from subsequent ranking"
 N011,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
+N012,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
 N012,ops/tests/test_combinations.py::Combinations.test_all_forwarding_roles_check_finance_analytics_ai_and_cross_office_access
 N012,ops/tests/test_combinations.py::Combinations.test_all_freight_profiles_reconcile_to_report_across_borders
 N012,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment

@@ -6,55 +6,10 @@ from django.utils import timezone
 from ops.air.models import AirIncident, House, Packing
 from ops.models import Role, Task
 
-from .air import AirCase
+from .air import GroundCase
 
 
-class GroundTests(AirCase):
-    def review(self, house=None, code=200, **d):
-        return self.act(
-            self.file,
-            "review",
-            {
-                "house": house or self.allocations[0]["house"],
-                "evidence": "Signed instructions",
-                **d,
-            },
-            code,
-        )
-
-    def unit(self, f, unit="AKE19878ZZ", code=201, **d):
-        return self.add(
-            "air-units",
-            {
-                "flight": f["id"],
-                "code": unit,
-                "owner": "Pine",
-                "tare": "80",
-                "gross_limit": "250",
-                "cube_limit": "1.9",
-                **d,
-            },
-            code=code,
-        )
-
-    def packed(self, o, receipt="P-01"):
-        return self.act(o, "pack", {"receipt": receipt})
-
-    def receipt(self, o, event, at=None, code=200, **data):
-        if at is not None:
-            data["at"] = self.t(at)
-        return self.act(o, event, {"evidence": "Reference " + event, **data}, code)
-
-    def history(self, flights, ref="PA-1", **kwargs):
-        return self.book(flights, ref, recorded=True, confirmation="Carrier signed", **kwargs)
-
-    def finish(self, o, depart, arrive):
-        self.packed(o)
-        self.receipt(o, "receive", depart - 1)
-        self.receipt(o, "depart", depart)
-        self.receipt(o, "arrive", arrive)
-        self.receipt(o, "handover")
-
+class GroundTests(GroundCase):
     def test_credentials_for_shipper_carrier_and_acceptance(self):
         f = self.setup_file()
         today = timezone.localdate()
