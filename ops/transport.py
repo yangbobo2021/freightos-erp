@@ -17,6 +17,7 @@ from .checks import discrepancies
 from .contracts import space
 from .controls import service as controls
 from .directory.references import DirectorySerializer
+from .dispatches import service as notices
 from .dossiers import service as trade_papers
 from .finance import summarize
 from .followups import followups
@@ -118,6 +119,10 @@ class Consols(EditRecords):
 
         before = serializer.instance.mbl
         super().perform_update(serializer)
+        notices.refresh(
+            self.request,
+            notices.DispatchNotice.objects.filter(shipment__consol=serializer.instance),
+        )
         if before != serializer.instance.mbl:
             for job in serializer.instance.shipments.filter(broker_cases__isnull=False).distinct():
                 on_job(self.request, job)
@@ -208,6 +213,7 @@ class ShipmentSerializer(DirectorySerializer):
         if previous:
             ensure_open(previous)
             service_cases.guard_edit(previous, attrs)
+            notices.protect(previous, attrs)
             carriage.protect(previous, attrs)
             brokerage.protect(previous, attrs)
             fixed = set()
@@ -273,6 +279,13 @@ class ShipmentSerializer(DirectorySerializer):
 
 
 class ShipmentDetail(ShipmentSerializer):
+    notices = serializers.SerializerMethodField()
+
+    def get_notices(self, obj):
+        from .dispatches.panels import facts
+
+        return facts(obj, self.context["request"])
+
     broker_cases = serializers.SerializerMethodField()
 
     def get_broker_cases(self, obj):
@@ -357,6 +370,7 @@ def validate_step(job, target, day=None, *, prospective=False):
 
     advance.guard_step(job, target, day)
     service_cases.guard_step(job, target)
+    notices.guard(job, target)
     carriage.guard_step(job, target, day, prospective)
     brokerage.guard_step(job, target, day)
     if (
@@ -453,6 +467,7 @@ def record_stage(request, job, target, day, evidence):
     from .brokerage.service import milestone as broker_milestone
 
     broker_milestone(request, job)
+    notices.job_changed(request, job)
     trigger(request, job, day)
     record_event(request, job, "advance", stage=target, evidence=evidence, date=day)
     return event
@@ -557,6 +572,7 @@ class Shipments(EditRecords):
 
         super().perform_update(serializer)
         on_job(self.request, serializer.instance)
+        notices.job_changed(self.request, serializer.instance)
 
     def perform_create(self, serializer):
         super().perform_create(serializer)

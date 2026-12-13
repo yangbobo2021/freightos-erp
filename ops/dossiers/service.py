@@ -28,8 +28,10 @@ def items(p):
 def update(req, p, state, evidence, **changes):
     revise(p, state=state, **changes)
     from ..brokerage.service import on_pack
+    from ..dispatches.service import pack_changed
 
     on_pack(req, p)
+    pack_changed(req, p)
     resolve_action(req, pack_path(p), "handover", evidence)
     if state not in ("complete", "void"):
         request_action(

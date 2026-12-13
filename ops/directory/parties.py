@@ -137,6 +137,13 @@ class Customers(EditRecords):
     prefix = "C"
     queryset = Customer.objects.annotate(shipment_count=Count("shipments"))
     serializer_class = CustomerSerializer
+
+    def perform_update(self, serializer):
+        from ..dispatches.service import refresh
+
+        super().perform_update(serializer)
+        refresh(self.request, serializer.instance.dispatch_notices.all())
+
     search_fields = (
         "number",
         "name",

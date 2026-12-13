@@ -291,6 +291,9 @@ class Schedule(Scoped, APIView):
                 changes=preview["changes"],
                 task=task.number,
             )
+            from .dispatches.service import job_changed
+
+            job_changed(request, job)
             rows.append(
                 {
                     "id": task.pk,

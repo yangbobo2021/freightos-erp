@@ -12,6 +12,7 @@ import { Heading, Lane, DetailList, ObjectDetails, Status, Flag, Load, Add } fro
 import { ActionForm, rateDraft, type Operation } from "./editor"
 import { Card, See, EditButton, RelatedCard, type PanelProps } from "./panels"
 import { MoveSailing, MessageDraft, ScheduleHistory } from "./schedule"
+import { PrepareNotice } from "./notices"
 import { JobView } from "./job"
 import { QuoteView, ChargeView } from "./trade"
 import { ReviewView } from "./documents"
@@ -426,6 +427,12 @@ function WorkView({ row, run }: PanelProps<Task | Rule>) {
                 >
                   {t("接手任务", "Accept assignment")}
                 </button>
+              )}
+            {task &&
+              row.shipment &&
+              !row.completed_at &&
+              (row.source.startsWith("sailing-") || row.source.startsWith("flight-")) && (
+                <PrepareNotice id={row.shipment} change />
               )}
             {task && row.work_link && (
               <Link className="btn primary" to={row.work_link}>

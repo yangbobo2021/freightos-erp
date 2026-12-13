@@ -41,6 +41,13 @@ class Sites(EditRecords):
     prefix = "ST"
     queryset = DirectorySite.objects.select_related("party")
     serializer_class = SiteSerializer
+
+    def perform_update(self, serializer):
+        from ..dispatches.service import DispatchNotice, refresh
+
+        super().perform_update(serializer)
+        refresh(self.request, DispatchNotice.objects.filter(editions__site=serializer.instance))
+
     filters = {"party": "party_id", "active": "active", "country": "country", "place": "place"}
     search_fields = (
         "label",

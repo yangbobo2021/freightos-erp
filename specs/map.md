@@ -162,3 +162,4 @@ meta.md       规约的规约
 | [carriercost.md](packages/carriercost.md) | 承运比价与应付核对 |
 | [carriermetrics.md](packages/carriermetrics.md) | 承运商履约与成本分析 |
 | [brokerage.md](packages/brokerage.md) | 受托报关与放行核对 |
+| [dispatches.md](packages/dispatches.md) | 客户与代理通知 |

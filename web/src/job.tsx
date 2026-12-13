@@ -5,6 +5,7 @@ import { SeaProgress, seaNext } from "./sea/plan"
 import { Commitment } from "./sales/journey"
 import { RelatedWork } from "./work/related"
 import { Prepare } from "./studio"
+import { Notices } from "./notices"
 import { Brokerage, brokerNext } from "./brokerage"
 import { carrierNext } from "./carriage"
 import { FreightPanel } from "./freight"
@@ -337,6 +338,9 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
       ? [["containers", t("货柜", "Containers") + " · " + job.boxes.length + "/" + job.quantity]]
       : []),
     ["documents", t("单证", "Documents") + " · " + job.documents_count],
+    ...(ops.includes(role) || ["auditor", "service", "sales"].includes(role)
+      ? [["notices", t("通知", "Notices")]]
+      : []),
     ...(commercial.includes(role) ? [["charges", t("费用", "Charges")]] : []),
     ["tasks", t("待办", "Tasks") + " · " + job.pending_tasks],
   ]
@@ -536,6 +540,7 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
             <Brokerage job={job} canEdit={edit || role === "customs"} />
           </>
         )}
+        {current === "notices" && <Notices job={job} open={open} />}
         {current === "tasks" && (
           <RelatedCard
             kind="tasks"

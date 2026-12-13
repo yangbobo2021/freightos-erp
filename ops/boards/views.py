@@ -20,6 +20,7 @@ from ..cds import board as cds_transmissions  # noqa: F401
 from ..cds import inbox as cds_notices  # noqa: F401
 from ..contracts import agreements, draws, offices, pools  # noqa: F401
 from ..controls import cases as trade_reviews  # noqa: F401
+from ..dispatches import board as job_notices  # noqa: F401
 from ..dossiers import certificates, packets  # noqa: F401
 from ..duty import estimates, notices, plans  # noqa: F401
 from ..dwell import assessments  # noqa: F401

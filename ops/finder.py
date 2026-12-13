@@ -174,6 +174,7 @@ FINANCIAL = (
 # Direct fields or forward foreign keys only. Returning a value from a many-side
 # join would repeat results or show an unrelated sibling's reference.
 CONTEXT = {
+    "dispatch-notices": ("recipient__name", "shipment__number"),
     "broker-cases": ("shipment__number", "reference"),
     "carrier-orders": ("carrier", "tracking"),
     "air-files": ("consol__number", "waybill__code"),

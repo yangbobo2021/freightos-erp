@@ -44,10 +44,14 @@ def tokenize(text):
 
 
 def recognize(text):
-    """Compare the user's instruction to seed utterances using TF-IDF cosine similarity."""
+    return classify(text, EXAMPLES, "balanced")
+
+
+def classify(text, examples, fallback):
+    """Compare the user's instruction to example utterances using TF-IDF cosine similarity."""
     supported = []
     query = tokenize(text[:4096])
-    corpus = [(strategy, tokenize(doc)) for strategy, docs in EXAMPLES.items() for doc in docs]
+    corpus = [(strategy, tokenize(doc)) for strategy, docs in examples.items() for doc in docs]
     count = Counter(token for _, bag in corpus for token in bag)
 
     def vector(bag):
@@ -67,13 +71,13 @@ def recognize(text):
             supported.append((round(score, 4), key, sorted(v.keys() & target.keys())))
     supported.sort(reverse=True)
     if not supported or supported[0][0] < 0.11:
-        return "balanced", []
+        return fallback, []
     if (
         len(supported) > 1
         and supported[0][1] != supported[1][1]
         and supported[0][0] - supported[1][0] < 0.06
     ):
-        return "balanced", sorted(set(supported[0][2] + supported[1][2]))
+        return fallback, sorted(set(supported[0][2] + supported[1][2]))
     return supported[0][1], supported[0][2]
 
 
