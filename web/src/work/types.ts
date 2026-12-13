@@ -20,6 +20,7 @@ export type Field = {
   maxLength?: number
   places?: number
   scanner?: boolean
+  template?: Phrase[]
   readonly?: boolean
 }
 export type Command = { code: string; title: Phrase; preview: boolean; style: string; help: Phrase }

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 from django.utils import timezone
 
-from ..access import revise
+from ..access import Conflict, record_event, revise
 from ..boards.base import (
     Board,
     command,
@@ -10,13 +10,17 @@ from ..boards.base import (
     label,
     link,
     note,
+    option,
     page,
     stamp,
     state,
+    suggestions,
     table,
 )
-from ..boards.forms import proof
+from ..boards.forms import proof, text, validate
 from ..models import Task
+from ..planning import SNAPSHOT, seal, unseal
+from . import partner
 from .common import BOOKING, PLANNING, SEGMENT, Amount, clock, complete, demand, lane
 from .models import AirBooking, Hop
 from .planner import (
@@ -87,7 +91,7 @@ def release_capacity(req, order, reason, status, action):
     revise(order.file)
 
 
-def check_remaining(order, chain, minutes):
+def check_remaining(order, chain, minutes, *, partner=()):
     origin, at, done = start_of(order)
     demand(len(done) + len(chain) <= 4, "本次订舱最多包含四段。")
     demand(
@@ -95,9 +99,49 @@ def check_remaining(order, chain, minutes):
         "不可重复经过已飞起点。",
     )
     feasible(
-        chain, origin, order.file.consol.destination, Amount.of(order), minutes, True, order.pk, at
+        chain,
+        origin,
+        order.file.consol.destination,
+        Amount.of(order),
+        minutes,
+        True,
+        order.pk,
+        at,
+        partner=partner,
     )
     return done
+
+
+AGENT_CHANGE = [
+    text("prealert", "代理通知号|Agent change reference", 160),
+    partner.SECTORS,
+    SCHEDULE[0],
+    proof("代理改订回执|Agent confirmation"),
+]
+
+
+def agent_replaceable(order):
+    return replaceable(order) and all(h.partner for h in active_hops(order) if not h.depart)
+
+
+def agent_plan(board, order, inputs):
+    origin, after, done = start_of(order)
+    old = [h for h in active_hops(order) if not h.depart]
+    ensure_unpacked(old)
+    chain = partner.plan(
+        board,
+        inputs,
+        origin=origin,
+        destination=order.file.consol.destination,
+        after=after,
+        previous=done,
+    )
+    demand([s.flight_id for s in old] != [f.pk for f in chain], "航段未变，请核对原衔接。")
+    return (
+        chain,
+        done,
+        [partner.snapshot(chain), [v.version for v in old], after.isoformat() if after else None],
+    )
 
 
 class BookingBoard(Board):
@@ -198,6 +242,7 @@ class BookingBoard(Board):
                 "承运航段|Itinerary",
                 [
                     "航段|Leg",
+                    "订舱方|Booked by",
                     "航班|Flight",
                     "机场|Route",
                     "计划起飞|Scheduled departure",
@@ -210,6 +255,7 @@ class BookingBoard(Board):
                 [
                     [
                         h.sequence,
+                        label("代理|Agent" if h.partner else "本公司|Our desk"),
                         link(h.flight, "flights", "code", h.flight.carrier),
                         lane(h.flight.origin, h.flight.destination),
                         clock(h.flight.depart, h.flight.origin),
@@ -330,7 +376,9 @@ class BookingBoard(Board):
     def check(self, r, d):
         chain = [h.flight for h in active_hops(r) if not h.depart]
         if chain:
-            check_remaining(r, chain, r.min_transfer)
+            check_remaining(
+                r, chain, r.min_transfer, partner={h.flight_id for h in active_hops(r) if h.partner}
+            )
         log_event(self.req, r, "check", d["evidence"], review=False)
         finish_reviews(self.req, r, d["evidence"])
 
@@ -346,6 +394,58 @@ class BookingBoard(Board):
         return plan(self.ws, r.file, d, r)
 
     @command(
+        "agent-change",
+        "核对代理改配|Review agent reroute",
+        AGENT_CHANGE,
+        preview=True,
+        when=agent_replaceable,
+        style="ai",
+        help="按代理回执登记未飞段的替代安排，保留已飞航段。|Use the agent's amended confirmation. Flown legs are retained.",
+    )
+    def agent_change(self, r, d):
+        chain, done, signature = agent_plan(self, r, d)
+        new = " → ".join(f.code for f in chain)
+        inputs = dict(self.req.data)
+        return suggestions(
+            "agent-apply",
+            [
+                option(
+                    [new, new],
+                    [
+                        f"保留 {len(done)} 个已飞段。只更新代理订舱。",
+                        f"Retain {len(done)} flown sectors. Changes partner bookings only.",
+                    ],
+                    dict(snapshot=seal(self, r, "agent-change", [inputs, signature])),
+                    [partner.schedule(chain)],
+                )
+            ],
+        )
+
+    @command(
+        "agent-apply",
+        "确认代理改配|Confirm agent reroute",
+        [SNAPSHOT],
+        when=agent_replaceable,
+        style="hidden",
+    )
+    def agent_apply(self, r, d):
+        raw, expected = unseal(self, r, "agent-change", d["snapshot"])
+        inputs = validate(AGENT_CHANGE, self.req, r, raw)
+        chain, done, actual = agent_plan(self, r, inputs)
+        if expected != actual:
+            raise Conflict("代理航段或交接凭据已更新，请重新核实。")
+        partner.record(self, chain)
+        self.swap(r, inputs, chain, done, True)
+        record_event(
+            self.req,
+            r,
+            "partner_reroute",
+            reference=inputs["prealert"],
+            evidence=inputs["evidence"],
+            route=partner.snapshot(chain),
+        )
+
+    @command(
         "replace",
         "改配后续航段|Rebook remaining sectors",
         [*ROUTE, *SCHEDULE, proof("改订回执|Carrier change reference")],
@@ -357,12 +457,15 @@ class BookingBoard(Board):
         done = check_remaining(r, chain, d["min_transfer"])
         if not d["recorded"]:
             demand(all(f.cutoff > timezone.now() for f in chain), "有班次已超过截止时间。")
+        self.swap(r, d, chain, done, False)
+
+    def swap(self, r, d, chain, done, external):
         old = [h for h in active_hops(r) if not h.depart]
         ensure_unpacked(old)
         for h in old:
             revise(h, active=False, retired=d["evidence"])
         for i, flight in enumerate(chain, len(done) + 1):
-            self.add(Hop, flight=flight, booking=r, sequence=i)
+            self.add(Hop, flight=flight, booking=r, sequence=i, partner=external)
         touch([*[h.flight for h in old], *chain])
         log_event(
             self.req, r, "replace", d["evidence"], review=False, min_transfer=d["min_transfer"]

@@ -351,6 +351,13 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                       key={path}
                       to={path}
                       end={path === "/" || path === "/work"}
+                      className={({ isActive }) =>
+                        isActive ||
+                        (path === "/work/air-files" &&
+                          /^\/work\/(air-[^/]+|waybills|flights)(?:\/|$)/.test(pathname))
+                          ? "active"
+                          : undefined
+                      }
                       onClick={() => setMobile(false)}
                     >
                       <Icon size={18} />

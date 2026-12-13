@@ -74,6 +74,7 @@ class Field:
     hint: str = ""
     readonly: bool = False
     scanner: bool = False
+    template: tuple = ()
 
     def public(self):
         data = {
@@ -83,6 +84,8 @@ class Field:
             "required": self.required,
             "default": self.default,
         }
+        if self.template:
+            data["template"] = [pair(v) for v in self.template]
         if self.scanner:
             data["scanner"] = True
         if self.scanner or self.kind in (

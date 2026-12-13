@@ -32,6 +32,7 @@ export type AirPlan = {
     flights: {
       id: number
       code: string
+      partner: boolean
       origin: string
       destination: string
       status: string
@@ -114,6 +115,7 @@ export function FlightPlan({ job }: { job: Job }) {
           {b.flights.map((f) => (
             <div key={f.id}>
               <Link to={"/work/flights/" + f.id}>{f.code}</Link>
+              {f.partner && <span>{t("代理订舱", "Agent booking")}</span>}
               <span>
                 {f.origin.slice(-3)} → {f.destination.slice(-3)}
               </span>

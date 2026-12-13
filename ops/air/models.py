@@ -77,6 +77,7 @@ class House(Record, FreightAmount):
 
 
 class Flight(Numbered, FreightAmount):
+    inventory = m.BooleanField(default=True)
     code = m.CharField(max_length=16)
     carrier = m.CharField(max_length=100)
     aircraft = m.CharField(max_length=60)
@@ -84,7 +85,7 @@ class Flight(Numbered, FreightAmount):
     destination = m.CharField(max_length=5)
     depart = m.DateTimeField()
     arrive = m.DateTimeField()
-    cutoff = m.DateTimeField()
+    cutoff = m.DateTimeField(null=True)
     state = m.CharField(max_length=16, default="scheduled")
     reference = m.CharField(max_length=160)
     terminal = m.CharField(max_length=120, blank=True)
@@ -93,6 +94,11 @@ class Flight(Numbered, FreightAmount):
     class Meta(Numbered.Meta):
         constraints = [
             *Numbered.Meta.constraints,
+            m.CheckConstraint(
+                condition=m.Q(inventory=True, cutoff__isnull=False)
+                | m.Q(inventory=False, pieces=0, weight=0, volume=0),
+                name="flight_inventory_or_tracking",
+            ),
             m.UniqueConstraint(
                 fields=["workspace", "code", "origin", "depart"], name="flight_occurrence"
             ),
@@ -131,6 +137,7 @@ class AirLoad(Record, FreightAmount):
 
 
 class Hop(Record):
+    partner = m.BooleanField(default=False)
     booking = m.ForeignKey(AirBooking, on_delete=P, related_name="hops")
     flight = m.ForeignKey(Flight, on_delete=P, related_name="hops")
     sequence = m.PositiveSmallIntegerField()
@@ -217,3 +224,15 @@ class AirCredential(Numbered):
             *Numbered.Meta.constraints,
             m.UniqueConstraint(fields=["workspace", "issuer", "reference"], name="credential_key"),
         ]
+
+
+class AirAdvice(Record):
+    file = m.OneToOneField(AirFile, on_delete=P, related_name="advice")
+    booking = m.OneToOneField(AirBooking, on_delete=P, related_name="advice")
+    actor = m.ForeignKey(Membership, on_delete=P)
+    checksum = m.CharField(max_length=64)
+    kind = m.CharField(max_length=5)
+    source = m.BinaryField()
+    rows = m.JSONField()
+    evidence = m.CharField(max_length=300)
+    route = m.JSONField()

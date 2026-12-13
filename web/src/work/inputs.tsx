@@ -277,6 +277,24 @@ function TextFileInput({ f, current, name, update }: InputProps) {
   }
   return (
     <div className="stack">
+      {f.template?.length ? (
+        <div>
+          <a
+            className="link"
+            download={"portfold-" + f.name + ".csv"}
+            href={
+              "data:text/csv;charset=utf-8," +
+              encodeURIComponent(
+                "\ufeff" +
+                  f.template.map((v) => '"' + t(...v).replaceAll('"', '""') + '"').join(",") +
+                  "\r\n",
+              )
+            }
+          >
+            {t("下载空白清单模板", "Download blank template")} · CSV
+          </a>
+        </div>
+      ) : null}
       <input
         type="file"
         aria-label={t(...f.label)}

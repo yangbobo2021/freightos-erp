@@ -3,6 +3,7 @@ import re
 from datetime import timedelta
 
 from django.db.models import Sum
+from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from ..access import Conflict, record_event, revise
@@ -12,6 +13,7 @@ from ..boards.base import (
     group,
     label,
     link,
+    note,
     option,
     page,
     register,
@@ -43,8 +45,15 @@ TIMES = (
 )
 
 
+def check_code(value):
+    demand(re.fullmatch(r"[A-Z0-9]{2,3}[0-9]{1,5}[A-Z]?", value), "请填写承运人代码和航班号。")
+
+
 def check_schedule(d):
-    demand(d["cutoff"] <= d["depart"] < d["arrive"], "请按承运截止、起飞、到达的时刻顺序填写。")
+    demand(
+        (not d["cutoff"] or d["cutoff"] <= d["depart"]) and d["depart"] < d["arrive"],
+        "请按承运截止、起飞、到达的时刻顺序填写。",
+    )
     demand(
         d["arrive"] - d["depart"] <= timedelta(days=3),
         "单一航段超过 72 小时，请核对所用时区和经停航段。",
@@ -71,6 +80,13 @@ def check_change(f, d):
         demand(all(not d[k] for k in proposed), "停航不能同时修改时刻。")
     impacted = []
     for h in bookings:
+        if (
+            h.partner
+            and not cancel
+            and proposed["depart"] == f.depart
+            and proposed["arrive"] == f.arrive
+        ):
+            continue
         order = h.booking
         sequence = active_hops(order)
         chain = [s.flight for s in sequence]
@@ -89,6 +105,7 @@ def check_change(f, d):
                     order.min_transfer,
                     True,
                     order.pk,
+                    partner={h.flight_id for h in sequence if h.partner},
                 )
             except ValidationError:
                 conflict = True
@@ -137,16 +154,21 @@ class Flights(Board):
             lane(r.origin, r.destination),
             clock(r.depart, r.origin),
             clock(r.arrive, r.destination),
-            capacity(r).show() if planned(r) else "",
+            label("仅跟踪|Tracking only")
+            if not r.inventory
+            else capacity(r).show()
+            if planned(r)
+            else "",
             state(r.state, self.states),
         ]
 
     def overview(self, q):
         open_flights = q.filter(state="scheduled")
-        data = open_flights.aggregate(p=Sum("pieces"), w=Sum("weight"))
+        data = open_flights.filter(inventory=True).aggregate(p=Sum("pieces"), w=Sum("weight"))
         return page(
             metrics=[
                 ("计划航班|Scheduled", open_flights.count()),
+                ("仅跟踪|Tracking only", open_flights.filter(inventory=False).count()),
                 ("登记总件数|Total pieces", data["p"] or 0),
                 ("登记舱位 kg|Total kg", format(data["w"] or 0, ".3f")),
             ]
@@ -167,20 +189,31 @@ class Flights(Board):
                     ("承运人|Carrier", r.carrier),
                     ("机型|Aircraft", r.aircraft),
                     ("货站|Terminal", r.terminal),
-                    ("截止|Cutoff", clock(r.cutoff, r.origin)),
+                    ("截止|Cutoff", clock(r.cutoff, r.origin) if r.cutoff else ""),
                     ("起飞|Departure", clock(r.depart, r.origin)),
                     ("到达|Arrival", clock(r.arrive, r.destination)),
-                    ("登记总舱位|Total capacity", Amount.of(r).show()),
+                    (
+                        "登记总舱位|Total capacity",
+                        Amount.of(r).show() if r.inventory else label("仅跟踪|Tracking only"),
+                    ),
                     ("数据来源|Source", r.reference),
                     ("变更凭据|Last notice", r.change),
                 ],
             ),
             table(
-                "舱位占用|Allocations",
-                ["订舱|Booking", "预占|Capacity", "状态|State", "交接|Custody", "须处理|Review"],
+                "相关订舱|Related bookings",
+                [
+                    "订舱|Booking",
+                    "订舱方|Booked by",
+                    "货量|Freight",
+                    "状态|State",
+                    "交接|Custody",
+                    "须处理|Review",
+                ],
                 [
                     [
                         link(h.booking, "air-bookings"),
+                        label("代理|Agent" if h.partner else "本公司|Our desk"),
                         Amount.of(h.booking).show(),
                         state(h.booking.state, BOOKING),
                         state(h.state, SEGMENT),
@@ -208,9 +241,17 @@ class Flights(Board):
                 ("余容 m³|Open m³", str(free.volume)),
                 ("在用订舱|Bookings", len(hops)),
             ]
-            if planned(r)
+            if planned(r) and r.inventory
+            else [],
+            notes=[
+                note(
+                    "该班次仅用于跟踪外部订舱，没有可分配舱位。|This service tracks partner bookings. No inventory is available."
+                )
+            ]
+            if not r.inventory
             else [],
             extra={
+                "inventory": r.inventory,
                 "remaining": free.payload() if planned(r) else Amount().payload(),
                 "depart": r.depart,
                 "arrive": r.arrive,
@@ -237,9 +278,7 @@ class Flights(Board):
     )
     def add_flight(self, obj, d):
         check_schedule(d)
-        demand(
-            re.fullmatch(r"[A-Z0-9]{2,3}[0-9]{1,5}[A-Z]?", d["code"]), "请填写承运人代码和航班号。"
-        )
+        check_code(d["code"])
         demand(d["origin"] != d["destination"], "起降机场不能相同。")
         return self.add(Flight, "FL", **d)
 
@@ -340,10 +379,38 @@ class Flights(Board):
             )
 
     @command(
+        "allot",
+        "登记本公司舱位|Open local inventory",
+        [
+            instant("cutoff", "我方承运截止|Our cutoff"),
+            text("aircraft", "机型|Aircraft", 60),
+            *FIELDS,
+            proof("商业舱位依据|Local allotment evidence", "reference", 160),
+        ],
+        when=lambda r: planned(r) and not r.inventory,
+        help="仅登记另行取得的商业配额。代理已订货量保持独立。|Record a separately confirmed allotment. Partner bookings stay separate.",
+    )
+    def allot(self, r, d):
+        demand(
+            not any(h.depart for h in live(r)) and timezone.now() < d["cutoff"] <= r.depart,
+            "请核对本公司可用配额的有效期和实际起飞。",
+        )
+        demand(not r.aircraft or r.aircraft == d["aircraft"], "机型不符，请先核实班次。")
+        record_event(
+            self.req,
+            r,
+            "allocate_inventory",
+            previous=r.reference,
+            reference=d["reference"],
+            capacity=Amount.of(d).payload(),
+        )
+        revise(r, inventory=True, **d)
+
+    @command(
         "capacity",
         "调整舱位|Update capacity",
         [*FIELDS, proof("配额调整凭据|Allocation revision")],
-        when=planned,
+        when=lambda r: planned(r) and r.inventory,
     )
     def capacity_change(self, r, d):
         demand(all(not h.depart for h in live(r)), "航班已起飞，不能调整舱位。")

@@ -78,7 +78,9 @@ def mark_unviable(req, order, hop):
         return
     f = following.flight
     at = clear_time(hop)
-    if at > f.cutoff or f.depart - at < timedelta(minutes=order.min_transfer):
+    if (not following.partner and f.cutoff and at > f.cutoff) or f.depart - at < timedelta(
+        minutes=order.min_transfer
+    ):
         log_event(req, order, "change", f"{hop.flight.code} → {f.code}", review=True)
         for item in open_loads(hop).values():
             task(

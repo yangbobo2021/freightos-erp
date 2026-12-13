@@ -21,6 +21,7 @@ DIMENSIONS = {
     "channel": "申请方式|Submission channel",
     "reply_channel": "回执方式|Reply channel",
     "reply": "承运回复|Carrier response",
+    "booked_by": "订舱方|Booked by",
     "aircraft": "机型|Aircraft",
     "leg": "航段类型|Leg type",
     "flight": "航班号|Flight code",

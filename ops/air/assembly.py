@@ -335,10 +335,14 @@ def join(board, job, attrs, evidence, *, new=False):
         pieces=result.packages,
         direct=result.direct,
     )
+    if new:
+        from ..workflow import trigger
+
+        trigger(board.req, result, timezone.localdate())
     return result
 
 
-def reserve(board, file, chain, total, minutes, request_ref, confirmation=""):
+def reserve(board, file, chain, total, minutes, request_ref, confirmation="", *, partner=False):
     order = build(
         board,
         file,
@@ -353,6 +357,7 @@ def reserve(board, file, chain, total, minutes, request_ref, confirmation=""):
             confirmation=confirmation,
             recorded=bool(confirmation),
         ),
+        partner=partner,
     )
     demand(Amount.of(order) == total, "申请总量与主单不符。")
     return order

@@ -148,3 +148,4 @@ meta.md       规约的规约
 | [offers.md](packages/offers.md) | 客户报价与履约追踪 |
 | [airservice.md](packages/airservice.md) | 空运分批时效与承诺 |
 | [airmatch.md](packages/airmatch.md) | 空运配舱与建档 |
+| [airadvice.md](packages/airadvice.md) | 空运预报与外部订舱 |

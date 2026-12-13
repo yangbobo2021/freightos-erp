@@ -3,11 +3,11 @@
 
 from datetime import datetime
 
-from django.db.models import Prefetch
+from django.db.models import Exists, OuterRef, Prefetch
 from django.utils import timezone
 
 from ..air.common import BOOKING, SEGMENT
-from ..air.models import AirBooking, AirLoad, Hop
+from ..air.models import AirAdvice, AirBooking, AirLoad, Hop
 from .definitions import (
     LANE,
     Fact,
@@ -48,9 +48,14 @@ def house_ids(parcels):
     return tuple(p.house.shipment_id for p in parcels)
 
 
+def source(partner):
+    return dim("partner", "代理|Agent") if partner else dim("desk", "本公司|Our desk")
+
+
 def bookings(ws, q):
     orders = (
         AirBooking.objects.filter(workspace=ws, **q.window("created_at", True))
+        .annotate(partner=Exists(AirAdvice.objects.filter(booking_id=OuterRef("pk"))))
         .select_related("file__consol", "owner__user")
         .prefetch_related(Prefetch("loads", loads()))
         .order_by("-created_at", "-pk")
@@ -66,6 +71,7 @@ def bookings(ws, q):
             carrier=dim(master.carrier),
             direction=dim(master.direction),
             owner=who(b.owner),
+            booked_by=source(b.partner),
             state=dim(b.state, BOOKING[b.state]),
             office=dim(ws.pk, ws.name),
         )
@@ -142,6 +148,7 @@ def activity(ws, q):
             state=dim(h.state, SEGMENT[h.state]),
             leg=dim("first", "首程|First leg") if principal else dim("transfer", "中转|Connecting"),
             aircraft=dim(f.aircraft),
+            booked_by=source(h.partner),
             flight=dim(f.code),
             office=dim(ws.pk, ws.name),
         )
@@ -192,7 +199,7 @@ AIR = Report(
     "空运订舱|Air bookings",
     "按订舱登记日、主单承运人及全程起讫地统计。补录已确认舱位纳入确认量，不推算回复时长。|By booking registration date, master carrier and through lane. Previously confirmed orders count as accepted without an inferred reply time.",
     {"created": "订舱登记日|Recorded"},
-    ("carrier", *LANE, "owner", "direction", "state", "office"),
+    ("carrier", *LANE, "booked_by", "owner", "direction", "state", "office"),
     (
         count("orders", "订舱批次|Bookings"),
         distinct("files", "主单作业|Master files"),
@@ -233,7 +240,7 @@ FLIGHTS = Report(
         "plan": "计划起飞日|Scheduled departure",
         "eta": "计划抵达日|Scheduled arrival",
     },
-    ("carrier", *LANE, "flight", "aircraft", "leg", "state", "direction", "office"),
+    ("carrier", *LANE, "booked_by", "flight", "aircraft", "leg", "state", "direction", "office"),
     (
         count("legs", "批次航段|Lot segments"),
         distinct("flights", "航班数|Flights"),

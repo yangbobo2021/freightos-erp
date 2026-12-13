@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 from datetime import datetime
 
+from django.db.models import Sum
 from django.utils import timezone
 
 from ..access import LEADS, record_event, revise
@@ -23,7 +24,8 @@ from ..boards.forms import Lookup, area, choice, instant, proof, ref, text
 from ..freight import verify_cargo
 from ..models import Stage
 from ..movement import Direction, reached
-from . import assembly
+from ..product import tracked
+from . import advice, assembly
 from .common import ACTIVE, BOOKING, CONTROL, DIRECTIONS, FIELDS, PLANNING, Amount, demand, lane
 from .guards import canonical
 from .models import AirCredential, AirFile, House, Waybill
@@ -111,6 +113,21 @@ class AirFiles(Board):
             state(r.state, self.states),
         ]
 
+    def visible(self, obj):
+        actions = super().visible(obj)
+        if obj is None or obj.state != "open":
+            return actions
+        occupied = obj.bookings.filter(state__in=ACTIVE)
+        assigned = occupied.aggregate(n=Sum("pieces"))["n"] or 0
+        hide = set()
+        if assigned:
+            hide.add("cancel")
+        if assigned == obj.pieces:
+            hide.update(("request", "plan"))
+        if assigned < obj.pieces or occupied.exclude(state="arrived").exists():
+            hide.add("reconcile")
+        return [a for a in actions if a["code"] not in hide]
+
     def display(self, r):
         c = r.consol
         houses = list(
@@ -128,10 +145,14 @@ class AirFiles(Board):
                         f"尚待分配 {spare.show()}，可按货量查询直飞或中转组合。|Unassigned {spare.show()}. Check direct or connecting services."
                     )
                 )
-            if any(not h.reviewed_at for h in houses):
+            if todo := [h.label for h in houses if not h.reviewed_at]:
+                names = ", ".join(todo[:4]) + ("…" if len(todo) > 4 else "")
                 notices.append(
                     note(
-                        "收运前请逐单复核委托与适用资质。|Review each consignment and applicable credentials before acceptance.",
+                        [
+                            f"收运前还需复核 {len(todo)} 票 · {names}",
+                            f"Check {len(todo)} waybills before acceptance · {names}",
+                        ],
                         "warning",
                     )
                 )
@@ -143,6 +164,35 @@ class AirFiles(Board):
                     )
                 )
         return page(
+            table(
+                "分批订舱|Bookings",
+                [
+                    "订舱|Booking",
+                    "有效航班|Active services",
+                    "申请凭据|Request",
+                    "确认回执|Response",
+                    "货量|Freight",
+                    "进度|Progress",
+                    "变更|Change",
+                ],
+                [
+                    [
+                        link(o, "air-bookings"),
+                        " → ".join(
+                            h.flight.code
+                            for h in sorted(o.hops.all(), key=lambda h: h.sequence)
+                            if h.active
+                        ),
+                        o.request_ref,
+                        o.confirmation,
+                        Amount.of(o).show(),
+                        state(o.state, BOOKING),
+                        label("需核对|Review", "review") if o.review else "",
+                    ]
+                    for o in orders
+                ],
+                "全部或部分货量可组合订舱。|Book all or part of a consignment.",
+            ),
             group(
                 "主运单|Master",
                 [
@@ -178,36 +228,14 @@ class AirFiles(Board):
                         h.shipment.shipper,
                         h.shipment.consignee,
                         Amount.of(h).show(),
-                        remaining(h).show(),
+                        remaining(h).show() if remaining(h).pieces else "—",
                         stamp(h.reviewed_at),
                         stamp(h.released_at),
                     ]
                     for h in houses
                 ],
             ),
-            table(
-                "分批订舱|Bookings",
-                [
-                    "订舱|Booking",
-                    "申请凭据|Request",
-                    "确认回执|Response",
-                    "货量|Freight",
-                    "进度|Progress",
-                    "变更|Change",
-                ],
-                [
-                    [
-                        link(o, "air-bookings"),
-                        o.request_ref,
-                        o.confirmation,
-                        Amount.of(o).show(),
-                        state(o.state, BOOKING),
-                        label("需核对|Review", "review") if o.review else "",
-                    ]
-                    for o in orders
-                ],
-                "全部或部分货量可组合订舱。|Book all or part of a consignment.",
-            ),
+            advice.audit(advice.original(r)),
             table(
                 "分单凭据|House evidence",
                 [
@@ -299,7 +327,12 @@ class AirFiles(Board):
                 location == airports().get(location[-3:], {}).get("code"), "请核实集运的起讫机场。"
             )
         code = canonical(c.mbl)
-        jobs = list(c.shipments.exclude(stage=Stage.CANCELLED).order_by("id"))
+        valid = c.shipments.exclude(stage=Stage.CANCELLED)
+        if tracked(self.ws, "supply"):
+            demand(
+                not valid.filter(order_batches__state="reserved").exists(), "请先核对订单发运实装。"
+            )
+        jobs = list(valid.prefetch_related("cargo_lines").order_by("id")[:301])
         demand(1 <= len(jobs) <= 300, "请先关联 1 到 300 票有效单票。")
         total = Amount()
         labels = set()
@@ -312,7 +345,6 @@ class AirFiles(Board):
                 "直单须独占主单，拼单需逐票提供唯一的分单号。",
             )
             labels.add(j.hbl)
-            demand(not j.order_batches.filter(state="reserved").exists(), "请先核对订单发运实装。")
             verify_cargo(j)
             total += Amount(j.packages, j.weight, j.volume)
         demand(Amount.of(d) == total, f"主单与单票汇总不一致。单票合计为 {total.show()}。")
@@ -351,6 +383,35 @@ class AirFiles(Board):
         revise(c)
         record_event(self.req, c, "open_airfile", file=file.number, master=code, houses=len(jobs))
         return file
+
+    def downloads(self, r):
+        return advice.downloads(self, r)
+
+    def download(self, r, key):
+        return advice.download(self, r, key)
+
+    @command(
+        "read-advice",
+        "核对代理预报|Review pre-alert",
+        advice.READ,
+        create=True,
+        preview=True,
+        style="ai",
+        help="据代理确认的主单填写总件重及航段，再上传一份分单清单。结果可核对后修正。|Enter master totals and partner-confirmed flights, then upload the house manifest for review.",
+    )
+    def read_advice(self, obj, d):
+        return advice.preview(self, d)
+
+    @command(
+        "import-advice",
+        "接收代理预报|Accept pre-alert",
+        advice.CONFIRM,
+        create=True,
+        style="hidden",
+        help="请按原件逐项核实，特别检查相似单票和时效变化。保存只登记资料与代理订舱确认。|Check the originals, similar jobs and any delivery changes. Saves information and agent space confirmation only.",
+    )
+    def intake(self, obj, d):
+        return advice.ingest(self, d)
 
     def review_fields(self, r):
         return [

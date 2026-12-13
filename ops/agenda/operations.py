@@ -211,7 +211,11 @@ def air(ctx):
             next_step = (
                 "核实运单复核、配载与收运凭据。|Check the AWB, allocations and acceptance receipt."
             )
-            due = f.cutoff
+            due = f.cutoff or f.depart
+            if hop.partner:
+                due = f.depart
+                name = "核实代理收运|Check agent handover"
+                next_step = "向起运代理核对实际交接和承运凭据。|Check handover and actual carrier evidence with the origin agent."
         elif hop.state == "accepted":
             if ctx.role not in PLANNING:
                 continue

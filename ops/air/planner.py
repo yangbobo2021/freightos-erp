@@ -22,7 +22,7 @@ FLIGHT_REF = Lookup(
     lambda r: (
         f"{r.code} · {lane(r.origin, r.destination)} · {local_time(r.depart, r.origin)} · {r.number}"
     ),
-    {"state": "scheduled"},
+    {"state": "scheduled", "inventory": True},
 )
 
 SCHEDULE = (
@@ -103,7 +103,9 @@ def allocations(file, rows):
 
 def flight_pool(ws, start, end):
     return (
-        Flight.objects.filter(workspace=ws, state="scheduled", depart__gte=start, arrive__lte=end)
+        Flight.objects.filter(
+            workspace=ws, state="scheduled", inventory=True, depart__gte=start, arrive__lte=end
+        )
         .prefetch_related(
             Prefetch(
                 "hops",
@@ -120,7 +122,7 @@ def capacity(flight, skip=None):
     taken = [
         hop.booking
         for hop in flight.hops.all()
-        if hop.active and hop.booking.state in ACTIVE and hop.booking_id != skip
+        if hop.active and not hop.partner and hop.booking.state in ACTIVE and hop.booking_id != skip
     ]
     return Amount.of(flight) - Amount.total(taken)
 
@@ -157,7 +159,17 @@ def revision(chain, skip):
 
 
 def feasible(
-    flights, origin, destination, amount, minutes, recorded=False, skip=None, after=None, now=None
+    flights,
+    origin,
+    destination,
+    amount,
+    minutes,
+    recorded=False,
+    skip=None,
+    after=None,
+    now=None,
+    *,
+    partner=(),
 ):
     now = now or timezone.now()
     visited = {origin}
@@ -168,9 +180,16 @@ def feasible(
         demand(f.origin == cursor and f.destination not in visited, "航段不衔接或有回路。")
         if after:
             demand(f.depart - after >= timedelta(minutes=minutes), "未满足最短衔接时间。")
-            demand(f.cutoff >= after, "上一段到达时已超过下一航段截止时刻。")
-        demand(recorded or f.cutoff > now, "已超过承运人截止时间，请核实航班。")
-        demand(amount.fits(capacity(f, skip)), f"{f.code} 剩余件数、重量或体积不足。")
+            demand(
+                f.pk in partner or not f.cutoff or f.cutoff >= after,
+                "上一段到达时已超过下一航段截止时刻。",
+            )
+        if f.pk in partner:
+            demand(recorded, "外部订舱需有代理的确认凭据。")
+        else:
+            demand(f.inventory, "仅供跟踪的班次没有可分配的商业舱位。")
+            demand(recorded or f.cutoff > now, "已超过承运人截止时间，请核实航班。")
+            demand(amount.fits(capacity(f, skip)), f"{f.code} 剩余件数、重量或体积不足。")
         visited.add(f.destination)
         cursor = f.destination
         after = f.arrive
@@ -368,7 +387,7 @@ def touch(flights):
         revise(flight)
 
 
-def build(board, file, d):
+def build(board, file, d, *, partner=False):
     pairs = allocations(file, d["allocations"])
     from ..billing.exposure import guard
 
@@ -376,7 +395,15 @@ def build(board, file, d):
     total = sum((a for h, a in pairs), Amount())
     c = file.consol
     flights = chosen(d)
-    feasible(flights, c.origin, c.destination, total, d["min_transfer"], d["recorded"])
+    feasible(
+        flights,
+        c.origin,
+        c.destination,
+        total,
+        d["min_transfer"],
+        d["recorded"],
+        partner={f.pk for f in flights} if partner else (),
+    )
     recorded = d["recorded"]
     if recorded:
         demand(d["confirmation"], "补录已确认舱位需要承运人回执。")
@@ -396,7 +423,7 @@ def build(board, file, d):
     for house, part in pairs:
         board.add(AirLoad, booking=order, house=house, **part.data())
     for i, f in enumerate(flights, 1):
-        board.add(Hop, booking=order, flight=f, sequence=i)
+        board.add(Hop, booking=order, flight=f, sequence=i, partner=partner)
     touch(flights)
     record_event(
         board.req,
@@ -404,6 +431,7 @@ def build(board, file, d):
         "booking_request",
         basis=d["request_ref"],
         confirmed=recorded,
+        partner=partner,
         origin=c.origin,
         destination=c.destination,
         flights=[f.number for f in flights],

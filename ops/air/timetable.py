@@ -99,6 +99,7 @@ def timetable(job):
                 flights=[
                     dict(
                         id=h.flight_id,
+                        partner=h.partner,
                         code=h.flight.code,
                         origin=h.flight.origin,
                         destination=h.flight.destination,
@@ -129,7 +130,9 @@ def timetable(job):
         phase="confirmed" if ready else "review" if any(p["review"] for p in parts) else "pending",
         etd=day(f[0].flight.depart for f in flights),
         eta=day(f[-1].flight.arrive for f in flights),
-        cutoff=day((f[0].flight.cutoff for f in flights), min),
+        cutoff=day((f[0].flight.cutoff for f in flights), min)
+        if all(f[0].flight.cutoff and not f[0].partner for f in flights)
+        else None,
         zone=timezone.get_current_timezone_name(),
         batches=parts,
         reviewed=bool(house.reviewed_at),
