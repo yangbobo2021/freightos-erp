@@ -64,6 +64,7 @@ const Settings = lazy(() => import("./settings").then((m) => ({ default: m.Setti
 const Remittances = lazy(() => import("./ledger").then((m) => ({ default: m.Remittances })))
 const RemittanceView = lazy(() => import("./ledger").then((m) => ({ default: m.RemittanceView })))
 const Aging = lazy(() => import("./ledger").then((m) => ({ default: m.Aging })))
+const Statements = lazy(() => import("./statements"))
 const Funds = lazy(() => import("./funds"))
 const Accruals = lazy(() => import("./billing/accruals"))
 const Payables = lazy(() => import("./payables"))
@@ -225,7 +226,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
       (kind !== "audit" || auditors.includes(workspace.role)) &&
       (billing || !["rates", "quotes", "charges"].includes(kind)),
   )
-  const section = /^\/(aging|remittances|bills|payables|accruals|funds)/.test(pathname)
+  const section = /^\/(aging|remittances|bills|payables|accruals|funds|statements)/.test(pathname)
     ? "charges"
     : pathname.split("/")[1]
   const current = groups.flatMap((g) => g[1]).find(([path]) => path === "/" + section)
@@ -571,6 +572,14 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                         }
                       />
                     )}
+                    <Route
+                      path="/statements/:id?"
+                      element={
+                        <Suspense fallback={<Load />}>
+                          <Statements />
+                        </Suspense>
+                      }
+                    />
                     <Route path="/analytics" element={<Analytics />} />
                     <Route
                       path="/accruals"

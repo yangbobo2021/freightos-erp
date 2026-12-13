@@ -557,6 +557,7 @@
 }
 .cost-date,
 .cost-totals {
+  flex-direction: row;
   display: flex;
   align-items: center;
   flex-wrap: wrap;

@@ -564,6 +564,7 @@ G009,ops/tests/test_statements.py::PeriodTests.test_inferred_day_can_only_move_b
 G009,ops/tests/test_statements.py::PeriodTests.test_late_reversal_and_void_do_not_change_older_aging
 G009,ops/tests/test_statements.py::PeriodTests.test_same_deposit_only_contributes_to_cash_at_receipt_and_refund
 G009,ops/tests/test_statements.py::PeriodTests.test_workbook_exact_totals_references_and_no_formula_cells
+G009,web/tests/statements.spec.ts::recalculate after a backdated payment while preserving the printed statement
 G010,ops/tests/test_funds.py::Payments.test_customer_deposit_offsets_across_lines_and_reversal_restores_funds
 G010,ops/tests/test_settlement.py::Settlement.test_one_bank_payment_two_bills_reverse_checks_all_jobs_then_restores
 G010,ops/tests/test_settlement.py::Settlement.test_preview_orders_by_due_date_and_checks_exact_amount_before_posting

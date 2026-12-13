@@ -110,6 +110,7 @@ tbody tr + tr td {
 }
 .find {
   display: flex;
+  flex-direction: row;
   align-items: center;
   position: relative;
   max-width: 100%;
@@ -124,6 +125,8 @@ tbody tr + tr td {
 }
 .find svg {
   position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
   left: 11px;
 }
 @media (max-width: 1230px) {

@@ -436,6 +436,19 @@ export function Aging() {
       <div className="noprint">
         <Heading
           back={party ? "/aging?direction=" + side : "/charges"}
+          actions={
+            party && (
+              <Link
+                className="btn"
+                to={
+                  "/statements?" +
+                  queryString({ direction: side, currency: params.get("currency"), party })
+                }
+              >
+                {t("查看期间对账", "Period statement")}
+              </Link>
+            )
+          }
           title={party ? t("往来对账", "Statement") : t("账龄与对账", "Aging & statements")}
           subtitle={t(
             "按原币统计已登记且尚未结清的账单。账龄按到期日计算。",

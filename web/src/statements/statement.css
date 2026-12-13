@@ -1,0 +1,171 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.period-filter,
+.period-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  padding: 15px 18px;
+  margin-bottom: 16px;
+}
+.period-filter label {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  align-items: center;
+  max-width: 100%;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.period-filter input {
+  width: auto;
+  max-width: 100%;
+}
+.period-note {
+  justify-content: space-between;
+  background: #edf5f4;
+  color: var(--teal);
+  border-radius: 10px;
+}
+.period-report .overdue-amount {
+  color: #b14e24;
+  font-weight: 600;
+}
+.period-tip,
+.period-book footer {
+  padding: 12px 18px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.period-book .card-header {
+  font-size: 13px;
+  color: var(--muted);
+}
+.period-figures,
+.period-ages {
+  padding: 18px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px 16px;
+  border-top: 1px solid var(--line);
+}
+.period-figures.alt {
+  background: #f2f8f8;
+}
+.period-ages {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.period-figures b,
+.period-ages b {
+  display: block;
+  font-size: 18px;
+  letter-spacing: -0.012em;
+  font-weight: 570;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  margin-top: 5px;
+}
+.period-figures div:last-child b {
+  color: var(--teal);
+}
+.period-ages span {
+  display: block;
+  background: #c98948;
+  height: 4px;
+  border-radius: 2px;
+  margin-top: 10px;
+}
+.period-ages div:first-child span {
+  background: var(--teal);
+}
+@media (max-width: 900px) {
+  .period-figures,
+  .period-ages {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .period-filter {
+    gap: 12px;
+  }
+}
+@media (max-width: 640px) {
+  .period-filter label {
+    justify-content: space-between;
+    flex-basis: 100%;
+  }
+  .period-figures b,
+  .period-ages b {
+    font-size: 15px;
+  }
+}
+@media print {
+  .period-paper header {
+    margin-bottom: 7mm;
+    padding-bottom: 4mm;
+    border-bottom: 2px solid #00796b;
+  }
+  .period-paper header p {
+    margin-top: 3mm;
+    overflow-wrap: anywhere;
+  }
+  .period-paper .stack {
+    display: block;
+  }
+  .period-paper .card {
+    break-inside: auto;
+    border: none;
+    overflow: visible;
+    margin-bottom: 4mm;
+  }
+  .period-paper .table-wrap {
+    overflow: visible;
+  }
+  .period-paper .card-header {
+    padding-inline: 0;
+    break-after: avoid;
+  }
+  .period-paper .card-header h2 {
+    font-size: 11pt;
+  }
+  .period-report .period-paper td,
+  .period-report .period-paper th,
+  .period-report .period-paper small,
+  .period-report .period-paper a {
+    font-size: 8pt;
+    max-width: none;
+    min-width: 0 !important;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    color: #152c39;
+    line-height: 1.3;
+  }
+  .period-paper table {
+    width: 100%;
+    table-layout: fixed;
+    min-width: 0;
+  }
+  .period-paper td,
+  .period-paper th {
+    padding: 2mm 1mm;
+    height: auto;
+  }
+  .period-paper tr,
+  .period-paper .period-book {
+    break-inside: avoid;
+  }
+  .period-paper .period-figures {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 3mm;
+    padding: 3mm 1mm;
+  }
+  .period-paper .period-ages {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 3mm;
+    padding: 3mm 1mm;
+  }
+  .period-paper b {
+    font-size: 10pt;
+  }
+  .period-book footer {
+    font-size: 8pt;
+  }
+}
