@@ -40,6 +40,31 @@ def main():
 
             settings.MIGRATION_MODULES = {a.label: None for a in apps.get_app_configs()}
         call_command("migrate", interactive=False, verbosity=0, run_syncdb=quick)
+        extended = os.environ.get("PORTFOLD_BROWSER_PROFILE") == "operator"
+        if extended:
+            from django.db.models.signals import post_save
+
+            from ops.models import Workspace
+            from ops.product import OPTIONS
+
+            # Only the isolated operator fixture gets an explicit grant. A fresh
+            # office or a production DB must never inherit another firm's modules.
+            def grant(sender, instance, created, **kw):
+                if created and instance.name == "澜桥物流验收":
+                    call_command(
+                        "product_scope",
+                        "--workspace",
+                        str(instance.pk),
+                        "--set",
+                        *OPTIONS,
+                        "--revision",
+                        str(instance.version),
+                        "--evidence",
+                        "Browser operator fixture",
+                    )
+                    instance.refresh_from_db()
+
+            post_save.connect(grant, sender=Workspace, weak=False)
         logging.disable(logging.INFO)
         call_command("runserver", "127.0.0.1:18467", use_reloader=False, verbosity=0)
 

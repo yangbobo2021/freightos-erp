@@ -7,6 +7,8 @@ from .boards import BoardCase
 
 
 class SupplyCase(BoardCase):
+    extensions = ("supply",)
+
     def setUp(self):
         super().setUp()
         self.day = timezone.localdate()

@@ -13,6 +13,8 @@ CARGO = [dict(category=c) for c in ("general", "bulk")]
 
 
 class RiverCase(BoardCase):
+    extensions = ("river",)
+
     def setUp(self):
         super().setUp()
         self.lead = self.member(Role.MANAGER)

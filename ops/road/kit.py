@@ -44,6 +44,7 @@ def point(x):
 
 
 class DriverKit(Scoped, APIView):
+    extension = "road"
     station_access = True
     write_roles = (Role.DRIVER,)
 

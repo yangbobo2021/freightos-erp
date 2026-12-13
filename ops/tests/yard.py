@@ -13,6 +13,8 @@ PROOF = dict(evidence="Manager approval H28")
 
 
 class YardCase(BoardCase):
+    extensions = ("yard", "road")
+
     def setUp(self):
         super().setUp()
         self.keeper = self.member(Role.WAREHOUSE)

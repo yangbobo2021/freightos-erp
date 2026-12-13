@@ -9,6 +9,7 @@ from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from .. import product
 from ..access import (
     OPERATIONS,
     STAFF,
@@ -360,7 +361,7 @@ class Board:
 
 def resolve(request, slug):
     board = BOARDS.get(slug)
-    if not board:
+    if not board or not product.permitted(request.workspace, board):
         raise Http404
     if request.member.role not in board.read:
         raise PermissionDenied("当前岗位无权查阅此业务。")

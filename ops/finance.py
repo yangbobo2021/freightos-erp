@@ -7,6 +7,7 @@ from rest_framework import serializers
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 
+from . import product
 from .access import FINANCE, LEADS, record_event, revise, scoped
 from .charge_sources import JOINS, ensure_editable, manual, origin
 from .ledger import received, settle
@@ -54,7 +55,10 @@ class ChargeSerializer(AmountOutput, RecordSerializer):
     origin = serializers.SerializerMethodField()
 
     def get_origin(self, obj):
-        return origin(obj)
+        data = origin(obj)
+        if data and not product.has_access(self.context["request"].workspace, data["link"]):
+            return {**data, "link": ""}
+        return data
 
     payments = PaymentSerializer(many=True, read_only=True)
     shipment_number = serializers.CharField(source="shipment.number", read_only=True, default="")

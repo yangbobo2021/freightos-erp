@@ -234,6 +234,7 @@ def inbox(board):
 
 
 class FieldUpdates(Scoped, APIView):
+    extension = "road"
     station_access = True
     write_roles = (*c.DISPATCH, Role.DRIVER)
 

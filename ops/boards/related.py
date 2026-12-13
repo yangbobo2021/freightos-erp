@@ -13,6 +13,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .. import product
 from ..access import STAFF, Scoped, require, scoped
 from ..models import Consol, Container, Customer, Shipment, Task
 from .base import BOARDS, route
@@ -40,7 +41,11 @@ def sets_for(request, key, pk):
     queries = []
     for slug, cls in BOARDS.items():
         field = cls.filters.get(key)
-        if request.member.role not in cls.read or not field:
+        if (
+            request.member.role not in cls.read
+            or not field
+            or not product.permitted(request.workspace, cls)
+        ):
             continue
         board = cls(request)
         scoped_ids = linked(board.query(), field, pk).order_by("-pk").values("pk").distinct()[:5]
@@ -95,7 +100,7 @@ def permitted_batch(request, tasks):
     for item in tasks:
         match = re.fullmatch(r"/work/([a-z0-9-]+)/([1-9][0-9]{0,17})", item.work_link)
         cls = BOARDS.get(match[1]) if match else None
-        if cls and request.member.role in cls.read:
+        if cls and request.member.role in cls.read and product.permitted(request.workspace, cls):
             targets[cls].add(int(match[2]))
     queries = [
         cls(request)

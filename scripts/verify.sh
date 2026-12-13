@@ -36,4 +36,5 @@ fi
 if [ "$mode" != --postgres-only ] && [ "$mode" != --sqlite-only ]
 then
     npm --prefix web run e2e
+    npm --prefix web run e2e:operator
 fi

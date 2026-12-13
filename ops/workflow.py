@@ -6,6 +6,7 @@ from rest_framework import serializers
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 
+from . import product
 from .access import LEADS, STAFF, next_number, record_event, revise
 from .followups import resolve
 from .models import Rule, Task
@@ -79,6 +80,9 @@ class TaskSerializer(RecordSerializer):
 
 
 class Tasks(EditRecords):
+    def get_queryset(self):
+        return product.tasks(self.request.workspace, super().get_queryset())
+
     prefix = "T"
     queryset = Task.objects.select_related("shipment")
     serializer_class = TaskSerializer

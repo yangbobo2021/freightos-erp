@@ -13,6 +13,8 @@ from .boards import BoardCase
 
 
 class CustomsCase(BoardCase):
+    extensions = ("customs", "supply")
+
     def setUp(self):
         super().setUp()
         index.cache_clear()

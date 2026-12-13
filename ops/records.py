@@ -4,6 +4,7 @@ from rest_framework import mixins, serializers, viewsets
 from rest_framework.exceptions import ValidationError
 from rest_framework.pagination import PageNumberPagination
 
+from . import product
 from .access import Scoped, check_version, next_number, positive_id, record_event
 from .airports import airport_code
 from .models import Membership, Record, Stage
@@ -27,7 +28,9 @@ class ScopedKey(serializers.PrimaryKeyRelatedField):
     def get_queryset(self):
         query = super().get_queryset().filter(workspace=self.context["request"].workspace)
         if query.model == Membership:
-            query = query.filter(active=True)
+            query = query.filter(
+                active=True, role__in=product.roles(self.context["request"].workspace)
+            )
         return query
 
     def to_internal_value(self, data):

@@ -5,6 +5,7 @@ from rest_framework import serializers
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 
+from . import product
 from .access import DESK, LEADS, OPERATIONS, record_event, require, revise
 from .air.guards import protect_master, protect_milestone, protect_shipment
 from .checks import discrepancies
@@ -278,7 +279,11 @@ class ShipmentDetail(ShipmentSerializer):
         return summarize(obj.charges.all()) if self.context["request"].commercial else {}
 
     def get_pending_tasks(self, obj):
-        return sum(not task.completed_at for task in obj.tasks.all())
+        return sum(
+            not task.completed_at
+            and product.has_access(self.context["request"].workspace, task.work_link)
+            for task in obj.tasks.all()
+        )
 
     def get_documents_count(self, obj):
         return sum(not doc.archived_reason for doc in obj.documents.all())
@@ -347,6 +352,11 @@ def validate_step(job, target, day=None):
             raise ValidationError("仍有未核销费用。")
         if job.containers.filter(returned=False).exists():
             raise ValidationError("请先登记还柜。")
+        if any(
+            not product.has_access(job.workspace, t.work_link)
+            for t in job.tasks.filter(completed_at=None)
+        ):
+            raise ValidationError("有未解决的历史业务限制，请联系管理员恢复相关模块办理。")
         if job.tasks.filter(completed_at=None).exists():
             raise ValidationError("请处理未完成的任务。")
         if (

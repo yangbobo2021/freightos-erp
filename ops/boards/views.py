@@ -4,6 +4,7 @@ from django.urls import path
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .. import product
 from ..access import STATION_BOARDS, Conflict, Scoped, record_event
 from ..advance import reports as advance_reports  # noqa: F401
 from ..agency import accounts as agency_accounts  # noqa: F401
@@ -106,6 +107,7 @@ class Catalog(Scoped, APIView):
                 b.info()
                 for b in BOARDS.values()
                 if b.module == key
+                and product.permitted(request.workspace, b)
                 and request.member.role in b.read
                 and b.slug in STATION_BOARDS.get(request.member.role, (b.slug,))
             ]

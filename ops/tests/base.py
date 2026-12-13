@@ -10,11 +10,19 @@ from ops.models import Membership
 
 
 class BusinessCase(TestCase):
+    extensions = ()
+
     @classmethod
     def setUpTestData(cls):
         cls.owner = User.objects.create_user("kira", password="Globe-Test-case77")
         cls.workspace = initialize("North", cls.owner)
         cls.remote = initialize("South", cls.owner)
+        if cls.extensions:
+            from ops.product import validate
+
+            for company in (cls.workspace, cls.remote):
+                company.extensions = validate(cls.extensions)
+                company.save(update_fields=["extensions"])
 
     def setUp(self):
         # TestCase rolls back the user sequence, not DRF's per-user counters.

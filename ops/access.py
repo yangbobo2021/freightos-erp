@@ -13,6 +13,7 @@ from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import exception_handler as drf_exception_handler
 
+from . import product
 from .models import Audit, Membership, Receipt, Role, Workspace
 
 LEADS = (Role.ADMIN, Role.MANAGER)
@@ -163,6 +164,8 @@ class Scoped:
         if not member:
             raise PermissionDenied("无权使用该工作空间。")
         request.member = member
+        product.check_role(member.workspace, member.role)
+        product.check_access(member.workspace, self, kwargs.get("slug"))
         if limited := STATION_BOARDS.get(member.role):
             if not self.station_access or kwargs.get("slug") not in (None, *limited):
                 raise PermissionDenied("该岗位仅可访问分派的现场作业。")

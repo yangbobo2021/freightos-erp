@@ -3,6 +3,8 @@ from .containers import BoxCase
 
 
 class LinerCase(BoxCase):
+    extensions = ("liner",)
+
     def rotation(self, delay=0):
         def call(port, arrival, zone):
             h = arrival + delay

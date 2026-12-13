@@ -10,6 +10,7 @@ from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from . import product
 from .access import COMMERCIAL, LEADS, Scoped, positive_id, require
 from .checks import discrepancies
 from .models import (
@@ -163,7 +164,9 @@ def attention(workspace, today, commercial):
         .order_by("consol__eta")
     ):
         yield card("eta", 1, job, job.consol.eta, customer=job.customer_name)
-    tasks = Task.objects.filter(workspace=workspace, completed_at=None).order_by("due_on", "id")
+    tasks = product.tasks(
+        workspace, Task.objects.filter(workspace=workspace, completed_at=None)
+    ).order_by("due_on", "id")
     for obj in tasks:
         yield card(
             "task",
@@ -206,7 +209,7 @@ def overview(workspace, commercial):
         .order_by("-sea", "-count", "origin")
     )
     sailings = list(lanes)
-    tasks = Task.objects.filter(workspace=workspace, completed_at=None)
+    tasks = product.tasks(workspace, Task.objects.filter(workspace=workspace, completed_at=None))
     issues = alerts(workspace, today, commercial)
     return {
         "first_job": None
@@ -297,12 +300,10 @@ class Search(Scoped, APIView):
             criteria = Q(number__icontains=term)
             for key in (name, *more):
                 criteria |= Q(**{key + "__icontains": term})
-            query = (
-                model.objects.filter(criteria, workspace=request.workspace)
-                .values("id", "number", name)
-                .distinct()
-                .order_by("-id")[:6]
-            )
+            matches = model.objects.filter(criteria, workspace=request.workspace)
+            if model is Task:
+                matches = product.tasks(request.workspace, matches)
+            query = matches.values("id", "number", name).distinct().order_by("-id")[:6]
             results.extend(
                 {"kind": kind, "id": row["id"], "number": row["number"], "label": row[name]}
                 for row in query

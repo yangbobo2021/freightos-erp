@@ -35,6 +35,8 @@ export type Workspace = {
   id: number
   name: string
   role: Role
+  roles: Role[]
+  extensions: string[]
   training: boolean
   ai: boolean
   vision: boolean

@@ -42,6 +42,8 @@ def station_data(operator, code, place, gauges=(1435,), services=SUPPORT, **kw):
 
 
 class RailCase(BoardCase):
+    extensions = ("rail",)
+
     def setUp(self):
         super().setUp()
         self.now = timezone.now().replace(microsecond=0)

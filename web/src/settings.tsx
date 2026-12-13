@@ -17,13 +17,19 @@ type Close = { close: () => void }
 
 function RolePicker({ role }: { role: Role }) {
   const { t } = useLang()
+  const { workspace } = useApp()
   return (
     <label>
       {t("岗位权限", "Role")}
       <select name="role" defaultValue={role}>
-        {Object.entries(roles).map(([key, text]) => (
+        {!workspace.roles.includes(role) && (
+          <option value={role}>
+            {t(...roles[role])} · {t("扩展已停用", "Extension disabled")}
+          </option>
+        )}
+        {workspace.roles.map((key) => (
           <option key={key} value={key}>
-            {t(...text)}
+            {t(...roles[key])}
           </option>
         ))}
       </select>

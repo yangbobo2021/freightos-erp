@@ -13,7 +13,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from . import vision
+from . import product, vision
 from .access import COMMERCIAL, DESK, STAFF, Scoped, positive_id, record_event, require, scoped
 from .advice import RATE_INTENT, compare
 from .checks import FIELDS
@@ -134,7 +134,7 @@ def job_context(job, request):
     info["tasks"] = [
         {"number": t.number, "title": t.title, "due_on": t.due_on}
         for t in job.tasks.all()
-        if not t.completed_at
+        if not t.completed_at and product.has_access(request.workspace, t.work_link)
     ][:12]
     info["documents"] = [
         {"number": d.number, "kind": d.kind, "fields": d.fields}

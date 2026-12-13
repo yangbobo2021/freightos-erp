@@ -5,8 +5,13 @@ import { randomBytes } from "node:crypto"
 process.env.PORTFOLD_TEST_RUN_PASSWORD ??= randomBytes(24).toString("hex")
 
 const baseURL = "http://127.0.0.1:18467"
+// New workflows run with forwarding alone by default. Operator suites use a fresh database.
+const operators =
+  /\/(?:borders|cartage|cartons|counts|driverkit|driverpay|duty|energy|entries|equipment|field|fleet|hauling|inventory|liner|lowvalue|principal|rail\w+|receiving|rent|river\w+|road\w+|routing|shifts|supply|tariff|transit|trips|yard\w+)\.spec\.ts$/
+const extended = process.env.PORTFOLD_BROWSER_PROFILE === "operator"
 export default defineConfig({
   testDir: "./tests",
+  ...(extended ? { testMatch: operators } : { testIgnore: operators }),
   fullyParallel: false,
   workers: 1,
   retries: 0,

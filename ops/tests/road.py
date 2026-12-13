@@ -85,6 +85,8 @@ def scope(areas=("GB",), cats=("general",)):
 
 
 class RoadCase(BoardCase):
+    extensions = ("road",)
+
     def setUp(self):
         super().setUp()
         self.supervisor = self.member(Role.MANAGER)

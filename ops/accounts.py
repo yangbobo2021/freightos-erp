@@ -20,7 +20,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import vision
+from . import product, vision
 from .access import Scoped, record_event, require, scoped
 from .models import Audit, Invitation, LoginAttempt, Membership, Role, Workspace
 
@@ -93,6 +93,8 @@ def session_data(request):
                     "base_currency": m.workspace.base_currency,
                     "version": m.workspace.version,
                     "role": m.role,
+                    "roles": product.roles(m.workspace),
+                    "extensions": m.workspace.extensions,
                     "training": m.workspace.training,
                     "vision": vision.enabled(),
                     "ai": bool(m.workspace.ai_enabled and settings.OPENAI_API_KEY),
@@ -102,6 +104,7 @@ def session_data(request):
                 for m in request.user.membership_set.filter(active=True)
                 .select_related("workspace")
                 .order_by("id")
+                if m.role in product.roles(m.workspace)
             ],
         )
     return result
@@ -187,6 +190,7 @@ class Session(APIView):
         invite = get_object_or_404(Invitation.objects.select_for_update(), digest=token)
         if invite.used_at or invite.expires_at <= timezone.now():
             raise ValidationError("该邀请已失效。")
+        product.check_role(invite.workspace, invite.role)
         user = request.user if request.user.is_authenticated else account(request.data)
         if Membership.objects.filter(workspace=invite.workspace, user=user, active=True).exists():
             raise ValidationError("你已是该空间的成员。")
@@ -211,7 +215,7 @@ class Team(Scoped, APIView):
             .order_by("id")
         )
         if request.member.role != Role.ADMIN:
-            members = members.filter(active=True)
+            members = members.filter(active=True, role__in=product.roles(request.workspace))
         return Response(
             [
                 {
@@ -240,6 +244,7 @@ class Team(Scoped, APIView):
             role = serializers.ChoiceField(choices=Role.choices).run_validation(
                 request.data.get("role")
             )
+            product.check_role(request.workspace, role)
             token = secrets.token_urlsafe(32)
             invite = Invitation.objects.create(
                 workspace=request.workspace,
@@ -264,6 +269,8 @@ class Team(Scoped, APIView):
                 request.data.get("role")
             )
             member.active = serializers.BooleanField().run_validation(request.data.get("active"))
+            if member.active:
+                product.check_role(request.workspace, member.role)
             member.save()
             if previous["role"] == Role.GATE and (not member.active or member.role != Role.GATE):
                 from .yard.resources import end_assignments

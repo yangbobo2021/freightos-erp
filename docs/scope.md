@@ -29,3 +29,29 @@
 - `python scripts/reference_scope.py --scope base --gaps` 列出基本能力中还没有测试引用的结果。开发前需核实实际工作目标。已有引用仍需审阅测试内容及执行结果。`--scope billing`、`--scope analytics` 和 `--scope intelligence` 可分别核查。
 - `python scripts/reference_scope.py --scope base --release --confirmations /path/to/review.csv` 核对基本交付的独立验收证据。省略 `--scope` 时核对完整对标范围。两种运行都检查来源、范围及场景索引完整性。缺失的独立复核记录会阻止通过。
 - 扩展不属于默认使用的前置条件。针对既有数据保留业务约束。扩展停用不改变历史账目、合同义务或未解决的限制。
+
+## 在公司之间隔离
+
+新公司、分支和培训空间默认使用基本配置。系统保留仓储交接岗位，供货代处理空运地服、实箱和中转。独立盘点、搬运、司机和门岗岗位随相应扩展开放。既有团队的岗位授权、历史账目和审计记录保留。关闭后，专属岗位无法进入该公司的现场作业，管理人员仍能查看人员授权并撤销。重新开通前务必检查已有成员与邀请。
+
+部署管理员在受控主机上运行 `python manage.py product_scope --workspace 8` 查询指定公司的配置和版本。此处用 8 作为示例。变更时必须提供该公司的当前版本和内部操作依据。`--set` 后列出的名称替换原来的完整扩展清单，不会自动开通依赖。下面两个示例分别表示选择自营公路与场站、恢复基本配置。
+
+```sh
+python manage.py product_scope --workspace 8 --revision 1 --evidence CHANGE-123 --set road yard
+python manage.py product_scope --workspace 8 --revision 2 --evidence CHANGE-124 --set
+```
+
+| 名称 | 适用范围 | 必要扩展 |
+|---|---|---|
+| `supply` | 采购、产品和渠道履约 | 无 |
+| `stock` | 自营合同仓和配送 | `supply` |
+| `road` | 自营车辆和司机调度 | 无 |
+| `yard` | 自营场站资源与预约 | `road` |
+| `rail` | 铁路设备、班列和交接 | 无 |
+| `river` | 内河船队与航次 | 无 |
+| `liner` | 班轮经营和船代 | 无 |
+| `customs` | 专业报关、核税、保税与转关 | 无 |
+
+升级自早期版本时，先核对公司的历史业务、未完任务和未结算费用，在正式切换前决定启用清单。变更会提高公司版本并写入审计，关闭扩展不会删除原始记录。基本业务与可选模块共用同一个数据库架构和发布包。安装扩展功能不代表开通外部网络、许可或法定资质。
+
+`npm --prefix web run e2e` 和 `npm --prefix web run e2e:operator` 各使用一个独立的临时数据库。前者按默认基本配置验收。后者在启动时给测试公司显式登记扩展。部署验证脚本分别运行两组。

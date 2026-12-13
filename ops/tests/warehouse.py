@@ -49,6 +49,8 @@ def bin_data(site, code="A01", usage="reserve", **kw):
 
 
 class WarehouseCase(CustomsCase):
+    extensions = ("stock", "supply", "customs")
+
     def setUp(self):
         super().setUp()
         self.keeper = self.member(Role.WAREHOUSE)

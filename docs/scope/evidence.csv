@@ -528,13 +528,20 @@ F232,ops/tests/test_rent.py::RentTests.test_stale_calculation_and_late_positive_
 F232,"web/tests/rent.spec.ts::price warehouse days, post standalone AR and match a receipt"
 F233,ops/tests/test_equipment.py::HandlingTests.test_device_sequence_identity_replay_and_human_verification
 F233,ops/tests/test_equipment.py::HandlingTests.test_exception_holds_both_ends_until_independent_retry_or_void
+G001,ops/tests/test_product.py::ProfileTests.test_fresh_workspace_rejects_direct_extension_access_before_lookup_or_write
+G001,ops/tests/test_product.py::ProfileTests.test_hidden_tasks_are_retained_but_omitted_from_work_search_and_ai
+G001,ops/tests/test_product.py::ProfileTests.test_profiles_are_independent_and_closing_blocks_old_replay_and_invites
+G001,web/tests/product.spec.ts::work with forwarding alone and do not offer operator roles or workspaces
 K001,ops/tests/test_counts.py::CountTests.test_restricted_station_blind_rounds_and_release
 K001,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 K001,ops/tests/test_offices.py::OfficeTests.test_currency_lock_and_role_separation
+K001,ops/tests/test_product.py::ProfileTests.test_fresh_workspace_rejects_direct_extension_access_before_lookup_or_write
+K001,ops/tests/test_product.py::ProfileTests.test_profiles_are_independent_and_closing_blocks_old_replay_and_invites
 K001,web/tests/counts.spec.ts::assign a blind counter and approve only after the physical submission
 K002,ops/tests/test_air.py::AirTests.test_waybill_ranges_issue_void_and_access
 K002,ops/tests/test_concurrency.py::ConcurrentOperations.test_last_flight_space_between_two_airfiles
 K002,ops/tests/test_pricing.py::PricingTests.test_approval_snapshot_duplicate_requests_and_conversion
+K002,ops/tests/test_product.py::ProfileTests.test_profiles_are_independent_and_closing_blocks_old_replay_and_invites
 K004,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_booking_lifecycle
 K004,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 K004,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
