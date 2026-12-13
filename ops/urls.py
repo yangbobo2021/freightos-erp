@@ -5,6 +5,7 @@ from rest_framework.routers import SimpleRouter
 from .airports import Airports
 from .assistant import Assistant
 from .billing.accruals import Accruals
+from .billing.collection_views import Collections
 from .billing.credit_control import CreditControls
 from .billing.fund_views import Funds
 from .billing.statements import Statements
@@ -30,6 +31,7 @@ from .workflow import Rules, Tasks
 router = SimpleRouter()
 router.register("briefs", Briefs)
 router.register("bills", Bills)
+router.register("collections", Collections)
 router.register("credit-controls", CreditControls)
 router.register("statements", Statements)
 router.register("accruals", Accruals)

@@ -132,3 +132,4 @@ meta.md       规约的规约
 | [funds.md](packages/funds.md) | 付款申请和预收预付 |
 | [statements.md](packages/statements.md) | 期间对账与账龄追溯 |
 | [creditcontrol.md](packages/creditcontrol.md) | 客户授信与单票例外 |
+| [collection.md](packages/collection.md) | 应收跟进与承诺核验 |

@@ -1,0 +1,67 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.rc-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.rc-layout > * {
+  min-width: 0;
+}
+.rc-layout .rc-advice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px;
+  background: #f2faf8;
+  border-color: #cfe6e0;
+}
+.rc-advice svg {
+  flex-shrink: 0;
+  color: var(--teal);
+}
+.rc-advice p,
+.rc-history p,
+.rc-promise p {
+  margin: 6px 0;
+  line-height: 1.55;
+}
+.rc-history {
+  padding: 18px 20px;
+  overflow-wrap: anywhere;
+}
+.rc-history + .rc-history {
+  border-top: 1px solid var(--line);
+}
+.rc-history > b {
+  display: block;
+  margin: 9px 0 0;
+}
+.rc-history summary {
+  cursor: pointer;
+  color: var(--teal);
+  font-size: 12px;
+  margin: 10px 0 4px;
+}
+.rc-promise {
+  padding: 12px 0 0;
+  margin: 14px 0 4px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.rc-letter {
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-bottom: 18px;
+}
+.bill-page .rc-due {
+  color: #a23d25;
+  font-weight: 600;
+}
+@media (max-width: 1120px) {
+  .rc-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

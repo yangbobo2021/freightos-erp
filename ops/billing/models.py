@@ -325,3 +325,42 @@ class CreditControl(Numbered):
             ),
         ]
         indexes = [m.Index(fields=["workspace", "state", "customer", "currency"])]
+
+
+class CollectionAction(Numbered):
+    party = m.CharField(max_length=160)
+    currency = m.CharField(max_length=3)
+    kind = m.CharField(max_length=16)
+    occurred_on = m.DateField()
+    actor = m.ForeignKey(Membership, on_delete=m.PROTECT, related_name="+")
+    owner = m.ForeignKey(Membership, on_delete=m.PROTECT, related_name="+")
+    next_on = m.DateField(null=True)
+    channel = m.CharField(max_length=12, blank=True)
+    evidence = m.CharField(max_length=300)
+    decision = m.CharField(max_length=300, blank=True)
+    promised = m.DecimalField(max_digits=19, decimal_places=3, default=0)
+    pay_by = m.DateField(null=True)
+    start_after = m.PositiveBigIntegerField(default=0)
+    stop_at = m.PositiveBigIntegerField(null=True)
+    released = m.CharField(max_length=300, blank=True)
+    snapshot = m.JSONField()
+    advice = m.JSONField()
+    digest = m.CharField(max_length=64)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["workspace", "party", "currency"],
+                condition=m.Q(kind="promise", stop_at=None),
+                name="one_current_promise",
+            ),
+            m.CheckConstraint(
+                condition=~m.Q(kind="promise") | m.Q(pay_by__isnull=False, promised__gt=0),
+                name="promise_amount_and_day",
+            ),
+        ]
+        indexes = [
+            m.Index(fields=["workspace", "party", "currency", "-id"]),
+            m.Index(fields=["workspace", "kind", "next_on"]),
+        ]

@@ -416,6 +416,7 @@ function Statement({ data }: { data: Sheet }) {
 }
 
 export function Aging() {
+  const { workspace } = useApp()
   const { t } = useLang()
   const [params, update] = useSearchParams()
   const party = params.get("party") || ""
@@ -438,15 +439,27 @@ export function Aging() {
           back={party ? "/aging?direction=" + side : "/charges"}
           actions={
             party && (
-              <Link
-                className="btn"
-                to={
-                  "/statements?" +
-                  queryString({ direction: side, currency: params.get("currency"), party })
-                }
-              >
-                {t("查看期间对账", "Period statement")}
-              </Link>
+              <>
+                {side === "AR" &&
+                  params.get("currency") &&
+                  (finance.includes(workspace.role) || workspace.role === "auditor") && (
+                    <Link
+                      className="btn"
+                      to={"/collections?" + queryString({ party, code: params.get("currency") })}
+                    >
+                      {t("查看回款跟进", "View collections")}
+                    </Link>
+                  )}
+                <Link
+                  className="btn"
+                  to={
+                    "/statements?" +
+                    queryString({ direction: side, currency: params.get("currency"), party })
+                  }
+                >
+                  {t("查看期间对账", "Period statement")}
+                </Link>
+              </>
             )
           }
           title={party ? t("往来对账", "Statement") : t("账龄与对账", "Aging & statements")}
