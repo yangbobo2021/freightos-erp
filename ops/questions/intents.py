@@ -196,12 +196,12 @@ GROUP_PREFIX = (
 )
 PATTERNS = {key: re.compile(value, re.I) for key, value in METRICS.items()}
 QUOTED = re.compile(
-    r"""(客户|承运人|航司|船公司|往来方|供应商|customer|client|carrier|party|supplier)\s*[：:]?\s*["“「]([^"”」]{1,160})["”」]""",
+    r"""(客户|承运人|航司|船公司|往来方|供应商|负责人|经办人|团队|customer|client|carrier|party|supplier|owner|team)\s*[：:]?\s*["“「]([^"”」]{1,160})["”」]""",
     re.I,
 )
 
 
-def measure(text):
+def spans(text):
     count_requested = re.search(
         r"票量|票数|单票数|业务量|货量|几票|多少(?:张|个|笔)?(?:票|单|业务)|shipment volume|job count|how many (?:jobs|shipments)",
         text,
@@ -225,7 +225,16 @@ def measure(text):
             found.append(key)
     if len(found) > 1 and "volume.jobs" in found and not count_requested:
         found.remove("volume.jobs")
-    return found
+    return found, covered
+
+
+def measure(text):
+    return spans(text)[0]
+
+
+def residual(text):
+    _, covered = spans(text)
+    return "".join(" " if omit else char for char, omit in zip(text, covered, strict=True))
 
 
 def matching(options, text):

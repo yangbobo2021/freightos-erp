@@ -1300,6 +1300,8 @@ N011,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_dupli
 N012,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
 N012,ops/tests/test_combinations.py::Combinations.test_all_forwarding_roles_check_finance_analytics_ai_and_cross_office_access
 N012,ops/tests/test_combinations.py::Combinations.test_all_freight_profiles_reconcile_to_report_across_borders
+N012,ops/tests/test_constraints.py::BusinessFilters.test_endpoint_country_changing_the_lane_and_clearing
+N012,ops/tests/test_constraints.py::BusinessFilters.test_exact_customer_alternative_names_cannot_inject_route_currency_or_job_switch
 N012,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 N012,ops/tests/test_insights.py::InsightsTests.test_explicit_job_overrides_context_and_limits_email_facts
 N012,ops/tests/test_jobresults.py::Results.test_assistant_traces_the_job_and_rechecks_actual_sources_without_including_money_in_customer_text
@@ -1308,6 +1310,7 @@ N012,ops/tests/test_journey.py::Delivery.test_elapsed_plan_without_arrival_does_
 N012,ops/tests/test_journey.py::Delivery.test_partial_signature_and_pause_never_imply_final_delivery
 N012,ops/tests/test_journey.py::ReleaseReview.test_broker_signoff_and_credit_hold_are_distinct_no_financials_in_transport_answer
 N012,ops/tests/test_journey.py::SeaTransit.test_expired_delivery_order_and_actual_terminal_exit_are_not_a_delivery
+N012,ops/tests/test_periods.py::ReportDates.test_a_route_connector_cannot_join_unrelated_dates_and_invalid_ranges_do_not_default
 N012,ops/tests/test_postings.py::Activity.test_query_distinguishes_cash_from_applying_an_advance_and_currency_choice
 N012,ops/tests/test_postings.py::Activity.test_questions_trace_allocations_not_unrelated_issues_and_keep_three_dates_distinct
 N012,ops/tests/test_questions.py::AccountQuestions.test_bill_and_invoice_shares_keep_separate_directions_currencies_and_reversal_proof
@@ -1325,6 +1328,10 @@ N012,ops/tests/test_transport.py::OperationsTests.test_closeout_reuses_current_c
 N012,ops/tests/test_variance.py::QuestionScope.test_headline_text_filter_grain_and_amounts_survive_both_directions
 N012,ops/tests/test_variance.py::QuestionScope.test_previous_only_group_outranks_current_first_page_with_both_record_links
 N012,ops/tests/test_variance.py::QuestionScope.test_rate_changes_preserve_percentage_points_and_undetermined_samples
+N012,ops/tests/test_wording.py::Wording.test_finance
+N012,ops/tests/test_wording.py::Wording.test_freight
+N012,ops/tests/test_wording.py::Wording.test_operations
+N012,ops/tests/test_wording.py::Wording.test_selection
 N012,web/tests/00-export.spec.ts::turn a plain language request into an accountable follow-up and preserve feedback
 N012,web/tests/billplans.spec.ts::An accountant can paste a supplier bill at workbench and review it without an accidental enquiry
 N012,web/tests/closeout.spec.ts::Recheck a delivered shipment after a finance colleague posts a last charge
@@ -1357,6 +1364,7 @@ N015,ops/tests/test_questions.py::Reporting.test_model_can_name_only_authorized_
 N015,web/tests/provenance.spec.ts::Keep provider advice separate from inbox fields and retry locally after interruption
 N016,ops/tests/test_decisions.py::DecisionsTests.test_missing_data_and_conflicts
 N016,ops/tests/test_learning.py::CustomerLearning.test_ambiguous_price_needs_verified_reason_and_latest_reply_outranks_the_first_request
+N016,ops/tests/test_periods.py::ReportDates.test_a_route_connector_cannot_join_unrelated_dates_and_invalid_ranges_do_not_default
 N016,ops/tests/test_provenance.py::ProviderChecks.test_detail_is_not_a_shipment_total_even_when_located
 N016,ops/tests/test_provenance.py::ProviderChecks.test_document_proposal_audit_and_inbox_attachment_privacy
 N016,ops/tests/test_provenance.py::ProviderChecks.test_image_suggestions_have_no_verifiable_line_or_automatic_adoption
@@ -1369,6 +1377,8 @@ N016,ops/tests/test_reading.py::TextTables.test_checked_textual_total_uses_the_s
 N016,ops/tests/test_recall.py::RecallTests.test_source_scope_or_explicit_values_block_guesses
 N016,ops/tests/test_road_intake.py::IntakeTests.test_address_similarity_time_and_unsupported_units
 N016,ops/tests/test_road_intake.py::IntakeTests.test_reviewed_alias_customer_direction_and_withdrawal
+N016,ops/tests/test_wording.py::Wording.test_guard
+N016,ops/tests/test_wording.py::Wording.test_uncertain
 N016,web/tests/loadsheet.spec.ts::withhold a packing table with conflicting values and require review evidence
 N016,web/tests/provenance.spec.ts::Choose an annotated field and keep local measurements without a second provider submission
 N016,web/tests/provenance.spec.ts::Keep provider advice separate from inbox fields and retry locally after interruption
@@ -1382,6 +1392,7 @@ N017,ops/tests/test_results.py::OutcomeTests.test_override_repricing_and_convers
 N017,ops/tests/test_results.py::OutcomeTests.test_prior_evidence_survives_events_and_only_independent_roles_can_access_reviews
 N017,web/tests/00-export.spec.ts::turn a plain language request into an accountable follow-up and preserve feedback
 N017,"web/tests/results.spec.ts::Compare the accepted air plan against live payments, then revisit the original assessment after a reversal"
+N018,ops/tests/test_constraints.py::BusinessFilters.test_exact_customer_alternative_names_cannot_inject_route_currency_or_job_switch
 N018,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N018,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
 N018,ops/tests/test_decisions.py::DecisionsTests.test_workbench_scopes_references_and_preserves_multiline_pasted_mail

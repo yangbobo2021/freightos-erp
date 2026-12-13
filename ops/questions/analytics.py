@@ -15,7 +15,7 @@ from ..metrics.engine import evaluate
 from ..metrics.views import validated, visible
 from ..movement import Category, Direction, Mode
 from ..report_read import consistent_read
-from . import filters, intents, limits, variance
+from . import constraints, filters, intents, limits, variance
 from .sources import Sample
 
 SCOPE = r"按|各|分组|上月|近\d+天|累计|统计|上周|今年|上季|昨天|去年|总计|同比|环比|排行|[0-9]{4}[-年]|\b(?:total|per|report|by|last|previous|compare|breakdown|statistics|group)\b"
@@ -155,6 +155,8 @@ def analyze(q, remote):
             or filters.CLEAR.search(match)
             or intents.QUOTED.search(text)
             or filters.LANE.search(match)
+            or constraints.FOLLOW.search(match)
+            or constraints.TERMS.search(match)
             or intents.matching(intents.MODES, match)
             or intents.matching(intents.DIRECTIONS, match)
             or REPORT.search(text)
@@ -249,6 +251,8 @@ def render(q, report, metric, group, old, text, mode):
     for field, value in args.filters.items():
         choices = values["facets"][field]["choices"]
         display = next((option["label"] for option in choices if option["key"] == value), value)
+        if display == value:
+            display = filters.named_caption(q, field, value)
         selections.append(label(q, DIMENSIONS[field]) + " " + titles(q, field, display))
     title = f"{name} · {chosen}"
     answer = [

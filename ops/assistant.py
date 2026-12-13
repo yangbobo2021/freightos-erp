@@ -2,7 +2,6 @@
 import base64
 import json
 import re
-from unicodedata import normalize as normalized_text
 
 import httpx
 from django.conf import settings
@@ -430,17 +429,15 @@ class Assistant(Scoped, APIView):
         question = text_input(request, "question", 1500)
         en = request.data.get("lang") == "en"
         workspace = request.workspace
+        from .questions.router import ask, without_names
+
         codes = set(
-            re.findall(
-                r"(?<![A-Z0-9])S\d{7,20}(?![A-Z0-9])", normalized_text("NFKC", question).upper()
-            )
+            re.findall(r"(?<![A-Z0-9])S\d{7,20}(?![A-Z0-9])", without_names(question).upper())
         )
         if len(codes) > 1:
             raise ValidationError(
                 "Please ask about one shipment at a time." if en else "请每次只查询一个单票编号。"
             )
-        from .questions.router import ask
-
         if scoped_answer := ask(request, question, codes, en, remote):
             return Response(scoped_answer)
         if NOTICE.search(question):

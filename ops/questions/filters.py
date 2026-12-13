@@ -4,13 +4,15 @@
 import re
 import unicodedata
 
+from django.db.models import Q
 from rest_framework.exceptions import ValidationError
 
-from ..airports import airport_code
+from ..directory.validation import normalized
 from ..metrics.definitions import dim
-from ..models import CURRENCIES, Customer
+from ..models import CURRENCIES, Customer, Membership
 from ..movement import EQUIPMENT
-from . import intents, periods
+from ..teamwork.models import DeskTeam
+from . import constraints, intents, periods
 
 CODES = frozenset(k for k, _ in CURRENCIES)
 UNITS = frozenset(k for k, _ in EQUIPMENT)
@@ -24,10 +26,7 @@ SYMBOLS = {
     "加元": "CAD",
     "澳元": "AUD",
 }
-LANE = re.compile(
-    r"(?<![a-z0-9])([a-z]{3}|[a-z]{2}[a-z2-9]{3})\s*(?:到|至|—>|->|→|–|-|\bto\b)\s*([a-z]{3}|[a-z]{2}[a-z2-9]{3})(?![a-z0-9])",
-    re.I,
-)
+LANE = constraints.LANE
 EDIT = re.compile(
     r"改(?:查|为|成|看|按)|换(?:为|成|看|按)|去掉|取消|只看|仅看|呢[？?]?$|还是|重新核对|上个?月|本月|这周|这个月|明年|今日|今天|昨天|上周|本周|近\d+天|明细|来源|重算|刷新|筛选|列出|展开|更多|\b(?:by|instead|only|change|same|what about|refresh|show|break down|today|yesterday|last|this|sources?|details?)\b",
     re.I,
@@ -44,7 +43,10 @@ CURRENCY_WORDS = re.compile(r"(?<![A-Z])([A-Z]{3})(?![A-Z])")
 
 
 def cleaned(text):
-    return unicodedata.normalize("NFKC", text).strip()
+    text = unicodedata.normalize("NFKC", text).strip()
+    if not intents.QUOTED.search(text):
+        text = constraints.PLAIN_CUSTOMER.sub(lambda m: '客户 "' + m[1].strip() + '"', text)
+    return text
 
 
 def currencies(text):
@@ -79,6 +81,44 @@ def strip_groups(text):
     return text
 
 
+def customer_ids(q, name):
+    needle = normalized(name)
+    records = Customer.objects.filter(
+        Q(name__iexact=name)
+        | Q(local_name__iexact=name)
+        | Q(number__iexact=name)
+        | Q(directory_terms__icontains=name),
+        workspace=q.ws,
+    ).only("pk", "name", "local_name", "number", "aliases")
+    hits = []
+    for record in records.iterator(chunk_size=100):
+        if any(
+            normalized(v) == needle
+            for v in (record.number, record.name, record.local_name, *record.aliases)
+        ):
+            hits.append(record.pk)
+            if len(hits) > 1:
+                break
+    return hits
+
+
+def named_caption(q, key, value):
+    if not str(value).isascii() or not str(value).isdecimal() or len(str(value)) > 18:
+        return value
+    sources = {
+        "customer": (Customer, "name"),
+        "owner": (Membership, "user__username"),
+        "team": (DeskTeam, "name"),
+    }
+    if key not in sources:
+        return value
+    model, column = sources[key]
+    return (
+        model.objects.filter(workspace=q.ws, pk=value).values_list(column, flat=True).first()
+        or value
+    )
+
+
 def attributes(q, text):
     selections = {}
     for kind, name in intents.QUOTED.findall(text):
@@ -87,16 +127,32 @@ def attributes(q, text):
             raise ValidationError(q.t("请填写名称。", "Specify a name."))
         key = kind.casefold()
         if key in ("客户", "customer", "client"):
-            matches = list(Customer.objects.filter(workspace=q.ws, name__iexact=name)[:2])
+            matches = customer_ids(q, name)
             if len(matches) != 1:
                 raise ValidationError(
                     q.t(
-                        "未能唯一确定这家客户，请使用完整名称。",
-                        "Use the exact name of one customer.",
+                        "未能唯一确定这家客户，请使用完整名称或客户编号。",
+                        "Use one exact customer name or customer number.",
                     )
                 )
             column = "customer"
-            value = str(matches[0].pk)
+            value = str(matches[0])
+        elif key in ("负责人", "经办人", "owner", "团队", "team"):
+            if key in ("团队", "team"):
+                column = "team"
+                rows = DeskTeam.objects.filter(workspace=q.ws, name__iexact=name)
+            else:
+                column = "owner"
+                rows = Membership.objects.filter(workspace=q.ws, user__username__iexact=name)
+            ids = list(rows.values_list("pk", flat=True)[:2])
+            if len(ids) != 1:
+                raise ValidationError(
+                    q.t(
+                        "请填写本机构的完整团队名或负责人用户名。",
+                        "Use an exact team name or owner username from this office.",
+                    )
+                )
+            value = str(ids[0])
         elif key in ("承运人", "航司", "船公司", "carrier"):
             column = "carrier"
             value = dim(name)[0]
@@ -111,31 +167,9 @@ def attributes(q, text):
 
 def criteria(q, text, report, metric, group, old):
     markers = intents.QUOTED.sub(" ", text)
-    base = strip_groups(markers)
-    route = LANE.findall(base)
-    base = LANE.sub(" ", base)
-    if re.search(
-        r"(?:到|→|\bto\b)[^\s，。](?:港|机场)|(?:上海|宁波|北京|广州|东京|纽约|深圳|香港|汉堡|洛杉矶)(?:到|至)|\bfrom\s+[a-z]+\s+to\s+[a-z]+",
-        base,
-        re.I,
-    ):
-        raise ValidationError(
-            q.t(
-                "请用地点代码指定线路，例如 CNSHA 到 DEHAM。",
-                "Use location codes for lanes, such as CNSHA to DEHAM.",
-            )
-        )
-    if re.search(
-        r"(?:客户|供应商|承运人|carrier|customer|supplier)\s*[:：]|[「“\"]|(?:客户|供应商|承运人|航司|船公司)\s*[a-z0-9]",
-        base,
-        re.I,
-    ):
-        raise ValidationError(
-            q.t(
-                "请用客户、承运人或往来方加双引号内的完整名称。",
-                "Use customer, carrier or party followed by its full name in quotes.",
-            )
-        )
+    dates, undated = periods.recognize(q, markers)
+    base, places = constraints.locations(q, strip_groups(undated))
+    constraints.remaining(q, intents.residual(base))
     old = old or {}
     keep = old.get("report") == report.key
     output = dict(report=report.key, metric=metric)
@@ -154,7 +188,6 @@ def criteria(q, text, report, metric, group, old):
         output["sort"] = "low"
     elif not re.search(r"最多|最高|降序|highest|most|\bdesc\b", markers, re.I) and old.get("sort"):
         output["sort"] = old["sort"]
-    dates = periods.parse(q, markers)
     if dates:
         output.update(dates)
     elif old.get("from_on") and old.get("through"):
@@ -170,7 +203,15 @@ def criteria(q, text, report, metric, group, old):
         conditions.pop("mode", None)
     if re.search(r"所有方向|全部方向|不限方向|all directions", base, re.I):
         conditions.pop("direction", None)
-    conditions.update(attributes(q, text))
+    selected = attributes(q, text)
+    if constraints.MINE.search(base):
+        mine = str(q.req.member.pk)
+        if selected.get("owner", mine) != mine:
+            raise ValidationError(q.t("请一次指定一名负责人。", "Select one owner at a time."))
+        selected["owner"] = mine
+    conditions.update(selected)
+    if term := single([x.upper() for x in constraints.TERMS.findall(base)], q):
+        conditions["incoterm"] = term
     for k, options in (
         ("mode", intents.MODES),
         ("direction", intents.DIRECTIONS),
@@ -196,21 +237,17 @@ def criteria(q, text, report, metric, group, old):
     units = set(re.findall(r"(?<![A-Z0-9])([A-Z0-9]{2,10})(?![A-Z0-9])", base.upper())) & UNITS
     if key := single(sorted(units), q):
         conditions["equipment"] = key
-    if codes := single(route, q):
-        codes = [c.upper() for c in codes]
-        if all(len(c) == 3 for c in codes):
-            if conditions.get("mode", "air") != "air":
-                raise ValidationError(
-                    q.t(
-                        "非空运请使用五位地点代码。",
-                        "Use five-character locations for non-air routes.",
-                    )
+    if places.get("mode"):
+        if conditions.get("mode", "air") != "air":
+            raise ValidationError(
+                q.t(
+                    "非空运请使用五位地点代码。", "Use five-character locations for non-air routes."
                 )
-            codes = [airport_code(c) for c in codes]
-            conditions["mode"] = "air"
-        if any(len(c) != 5 for c in codes):
-            raise ValidationError(q.t("请核对地点代码。", "Check the location codes."))
-        conditions["lane"] = "-".join(codes)
+            )
+        if report.key in ("air", "flights"):
+            places.pop("mode")
+    conditions.update(places)
+    constraints.verify(q, conditions)
     if set(conditions) - set(report.dimensions):
         raise ValidationError(
             q.t(

@@ -12,7 +12,7 @@ from ..assistant import NOTICE
 from ..models import Shipment
 from ..records import text_input
 from ..report_read import consistent_read
-from . import accounts, checkpoints, closing, register
+from . import accounts, checkpoints, closing, filters, intents, register
 from .context import Question
 from .lookup import lookup
 from .references import KINDS, Reference, normalized, split
@@ -108,8 +108,13 @@ def resolve(q, codes):
         return accounts.job_account(q, job, selected)
 
 
+def without_names(text):
+    return intents.QUOTED.sub(" ", filters.cleaned(text))
+
+
 def ask(req, text, codes, en, remote):
-    q = Question(req, text, en)
+    routed = without_names(text)
+    q = Question(req, routed, en)
     result = resolve(q, codes)
     if result:
         if accounts.MUTATION.search(q.text):
@@ -119,8 +124,9 @@ def ask(req, text, codes, en, remote):
                 + result["answer"]
             )
         return result
-    if NOTICE.search(text) or codes or req.data.get("shipment") and not GLOBAL.search(text):
+    if NOTICE.search(routed) or codes or req.data.get("shipment") and not GLOBAL.search(routed):
         return None
     from .analytics import analyze
 
+    q.text = text
     return analyze(q, remote)
