@@ -92,6 +92,7 @@ class Field:
             "location",
             "csv",
             "xml",
+            "edi",
             "sheet",
             "signature",
             "photo",
@@ -119,7 +120,7 @@ class Field:
                 in ("text", "area", "select", "airport", "location", "code", "signature", "photo")
                 else None
             )
-        if self.kind in ("csv", "xml", "sheet"):
+        if self.kind in ("csv", "xml", "edi", "sheet"):
             if not isinstance(raw, str) or len(raw.encode("utf-8")) > self.limit:
                 if self.kind == "sheet":
                     raise ValidationError("文件过大，请缩小批次。")
@@ -289,6 +290,10 @@ def csvfile(key, label, limit=2_000_000, **kw):
 
 def xmlfile(key, label, limit=4_000_000, **kw):
     return Field(key, label, "xml", limit=limit, **kw)
+
+
+def edifile(key, label, limit=1_000_000, **kw):
+    return Field(key, label, "edi", limit=limit, **kw)
 
 
 def sheetfile(key, label, limit=2_000_000, **kw):

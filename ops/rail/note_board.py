@@ -396,6 +396,8 @@ class Notes(c.RailBoard):
         return json.dumps(contents, ensure_ascii=False, indent=2).encode(), "application/json"
 
     def display(self, r):
+        from ..railnet.instruction_board import READ, ledger
+
         sections = [
             p.header(r.facts),
             parties(r),
@@ -422,6 +424,9 @@ class Notes(c.RailBoard):
                 ],
             ),
             *sections,
+            ledger(r.instructions.all())
+            if r.profile == "na" and self.req.member.role in READ
+            else None,
             c.decisions(r),
             notes=[note(notice)],
             prints=[

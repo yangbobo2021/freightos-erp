@@ -227,7 +227,10 @@ def review(board, n, d):
 
 
 def accept(board, n, d):
+    from ..railnet.instructions import conclusion
+
     fresh(n)
+    conclusion(n, d["at"], True)
     since = n.plan.order.confirmed_at
     if n.predecessor_id:
         since = max(since, n.predecessor.accepted_at)
@@ -259,6 +262,9 @@ def accept(board, n, d):
 
 
 def revoke(board, n, d):
+    from ..railnet.instructions import conclusion
+
+    conclusion(n, d["at"], False)
     ensure(not n.reconsigned.filter(state__in=p.LIVE).exists(), "请先处理重办的后程运单。")
     ensure(
         not n.coverage.filter(active=True).exclude(load__state="planned").exists(),

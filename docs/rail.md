@@ -105,3 +105,20 @@
 4. 经授权可从实际到发准备 4005 或每份至多 500 辆的 5020，在适用时准备 2007。核准后在实际外部通道交出，回填时间与凭证。[TD104 共同接口第 29–30 页](https://gitlab.com/era-europa-eu/public/era-telematics-tsi/tsi_telematics/-/blob/2daa71cfb37b87ee16b5e85352a365fde9a3dc91/pdf/ERA_TD_104.pdf) 解释了技术回复。本约定核验 Appendix E 格式的 Web Service 回复，要求按原报头引用两端代码、消息类型、版本、编号和时间。ACK、收件通知及处理警告仍需追踪业务结果，NACK 和处理失败另作退回。按真实业务答复核对结果。
 
 当前实现校验与交接文件，未运行欧洲伙伴的共同接口，也没有通过 ERA 或伙伴的互操作性认证。
+
+## 北美单车托运
+
+在「北美铁路交换约定」配置签约承运方、ISA 与 GS 标识、时区、段终止符和测试或正式用途。由另一名主管核准。文件限单信封、单组、单笔原始托运，单车单项普通货，北美车号，直达，按托运人认证称重资料制单。使用前须按双方获准的交换版本、计费及授权重新确认适用性。测试与正式记录不混用。
+
+| 伙伴约定 | 核对要点 |
+|---|---|
+| [BNSF 004010 参考指南](https://www.bnsf.com/ship-with-bnsf/support-services/pdf/bnsf_404_4010.pdf) | 美国境内，计费信息，M3 B，公斤。核对预付或到付、Section 7、定价依据。公开旧版指南仅供已明确使用相应约定的伙伴核对。还需查阅[后续核验通知](https://www.bnsf.com/news-media/customer-notifications/notification.page?notId=upcoming-enhancements-to-waybill-validation-for-single-carload-traffic-effective-august-1-2025)及本方账户要求。 |
+| [CN 美国境内](https://cnr-p-001.sitecorecontenthub.cloud/api/public/content/2838d73270cc43a89c064bee6666354a?v=49a5ae75)、[加拿大境内](https://cnr-p-001.sitecorecontenthub.cloud/api/public/content/cfe58b04b45b46c5ae700ce05818f5ea?v=54fb4564) | 008050。美国发货用磅，加拿大发货当前使用公斤。M3 R 具有放车含义，须核实授权和条件。限预付、发货人付费。 |
+| [CN 美国至加拿大](https://cnr-p-001.sitecorecontenthub.cloud/api/public/content/9bf7884f3bc74b6d800e62bdcf6132a0?v=708755ec) | 另核 XQ 代理、税则号、封志、ITN 或取得证明的 CEN。原产国保留在核查记录中。 |
+| [CN 加拿大至美国](https://cnr-p-001.sitecorecontenthub.cloud/api/public/content/f403641f2ce04be9ad2e4fbdf582d481?v=42a83d16) | 另核 XU 代理、税则、封志、原产地、形式发票件数单位与金额币种。只适用于收货人也是进口人且符合所选单据条件的情况。 |
+
+1. 在约定中选择同一签发方已复核、尚未签认的北美运单。核实件数、编码、地址和净重。系统只在同一客户、伙伴、站点、收发方和地址相符，且至少两份相似已接受指令一致时建议城市、州省、邮编、包装。沿用建议的字段不再作为独立样本。
+2. 对磅数使用 [NIST 换算表](https://www.nist.gov/system/files/documents/2025/12/23/2026_NIST_HB133_AppendixE-20251222.pdf#page=17) 的精确千克系数 0.45359237 核对毛重。输出保留申报单位，禁止直接截短过长字段。核实信封、组和事务号。主管确认前逐段比较，按运单与输入重建核验后方能下载。实际交出在双方指定的外部通道完成，回填交接编号、时刻和凭证。
+3. 在「铁路托运指令 404」导入回复原文。核对收发双方、环境、版本、时间、配对控制号和总段数。主管确认后，[997](https://cnr-p-001.sitecorecontenthub.cloud/api/public/content/17aec6c38de147b586f40b55847ad930?v=4c507431) 只更新格式结果，[824](https://cnr-p-001.sitecorecontenthub.cloud/api/public/content/36d8cbea9bea4af185180c5380ccc809?v=6b4f6d64) 以 OTI 关联原单、组和事务。两种回执顺序可互换。明确拒绝无法改为接受，带差错或另收结论需要按有权回复单独核实。BNSF 如仅收到格式确认，业务结论需另有承运方依据。已交出的正式指令未获接受时禁止签认。被拒后可凭新控制号重报。签认和正本保管仍在「铁路运单」另行登记。
+
+[CN 电子交换目录](https://www.cn.ca/en/customer-centre/tools/apis-and-electronic-data)与公开示例不能证明生产登记、线路覆盖或伙伴接入成功。当前文件约定限 ASCII、星号分隔、约定的段终止符、指定时区和上述业务条件。未接入 Railinc、承运人生产网络或外部授权系统。未经双方测试的版本、批量与更正交易、联运设备及专项货物不可套用。

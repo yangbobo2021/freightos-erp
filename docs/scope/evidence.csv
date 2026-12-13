@@ -628,6 +628,16 @@ R018,ops/tests/test_railtel.py::Telematics.test_partner_wagon_event_matches_real
 R018,ops/tests/test_railtel.py::Telematics.test_positive_technical_ack_and_receipt_do_not_decide_business_outcome
 R018,ops/tests/test_railtel.py::Telematics.test_unresolved_or_confirmed_revision_stops_adoption_of_initial_report
 R018,web/tests/railtel.spec.ts::verify a European partner report before posting an actual movement
+R019,ops/tests/test_railx12.py::Carload.test_404_requires_evidence_rebuild_and_separate_original
+R019,ops/tests/test_railx12.py::Carload.test_bnsf_billing_only_and_test_environment
+R019,ops/tests/test_railx12.py::Carload.test_canada_domestic_and_manual_history_only
+R019,ops/tests/test_railx12.py::Carload.test_mailbox_independence_tenant_isolation_and_control_domain
+R019,ops/tests/test_railx12.py::Carload.test_mismatched_envelope_group_reference_equipment_or_time
+R019,ops/tests/test_railx12.py::Carload.test_northbound_and_export_reference
+R019,ops/tests/test_railx12.py::Carload.test_out_of_order_and_duplicate_advice_cannot_mask_errors
+R019,ops/tests/test_railx12.py::Carload.test_refused_instruction_needs_a_new_control_and_verified_reply
+R019,ops/tests/test_railx12.py::Carload.test_southbound_pro_forma_conditions_and_value
+R019,web/tests/railx12.spec.ts::approve a carload 404 and import the matching functional acknowledgement
 T001,ops/tests/test_fleet.py::FleetTests.test_owned_and_contract_carriers_validate_distinct_resources
 T001,ops/tests/test_fleet.py::FleetTests.test_region_driver_category_approval_withdrawal_and_inactive_partner
 T002,ops/tests/test_fleet.py::FleetTests.test_local_expiry_includes_last_operating_day_and_rechecks_at_midnight

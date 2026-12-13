@@ -232,8 +232,9 @@ function TimeInput({
 type InputProps = { f: Field; current: Value; path: string; name: string; update: (v: Value) => void }
 function TextFileInput({ f, current, name, update }: InputProps) {
   const xml = f.kind === "xml"
+  const edi = f.kind === "edi"
   const sheet = f.kind === "sheet"
-  const format = xml ? "XML" : "CSV"
+  const format = edi ? "EDI" : xml ? "XML" : "CSV"
   const { t } = useLang()
   const [failure, fail] = useState("")
   const [loading, busy] = useState(false)
@@ -279,7 +280,15 @@ function TextFileInput({ f, current, name, update }: InputProps) {
       <input
         type="file"
         aria-label={t(...f.label)}
-        accept={xml ? ".xml,application/xml,text/xml" : sheet ? ".csv,text/csv,.xlsx" : ".csv,text/csv"}
+        accept={
+          edi
+            ? ".edi,.txt,.x12,text/plain,application/edi-x12"
+            : xml
+              ? ".xml,application/xml,text/xml"
+              : sheet
+                ? ".csv,text/csv,.xlsx"
+                : ".csv,text/csv"
+        }
         name={name}
         onChange={(e) => void read(e.target.files?.[0])}
       />
@@ -307,7 +316,7 @@ function TextFileInput({ f, current, name, update }: InputProps) {
           required={f.required}
           value={value}
           readOnly={loading}
-          rows={xml ? 12 : 3}
+          rows={xml || edi ? 12 : 3}
           spellCheck={false}
           maxLength={f.maxLength}
           placeholder={t(
@@ -359,7 +368,7 @@ function Input({ f, current, path, name, update }: InputProps) {
         required={f.required}
       />
     )
-  if (f.kind === "csv" || f.kind === "xml" || f.kind === "sheet")
+  if (f.kind === "csv" || f.kind === "edi" || f.kind === "xml" || f.kind === "sheet")
     return <TextFileInput {...{ f, current, path, name, update }} />
   if (f.kind === "instant") return <TimeInput {...common} title={title} update={update} />
   if (f.kind === "bool")
@@ -492,7 +501,7 @@ export function Fields({
           const input = <Input {...props} />
           const bool = f.kind === "bool"
           const wide =
-            ["instant", "ref", "area", "csv", "xml", "sheet"].includes(f.kind) ||
+            ["instant", "ref", "area", "csv", "xml", "sheet", "edi"].includes(f.kind) ||
             (f.kind === "select" && f.options?.some(([, phrase]) => phrase[0].length > 24))
           const control = (
             <>
@@ -510,6 +519,7 @@ export function Fields({
             f.kind === "instant" ||
             f.kind === "csv" ||
             f.kind === "sheet" ||
+            f.kind === "edi" ||
             f.kind === "signature" ||
             f.kind === "photo" ||
             f.kind === "xml" ? (

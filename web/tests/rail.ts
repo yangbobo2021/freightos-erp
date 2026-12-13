@@ -128,10 +128,15 @@ export async function schedule(
   return accept(r)
 }
 
-export async function wayJob(add: Add, setup: Awaited<ReturnType<typeof railway>>, extra: object = {}) {
+export async function wayJob(
+  add: Add,
+  setup: Awaited<ReturnType<typeof railway>>,
+  extra: object = {},
+  path: object = {},
+) {
   const { id } = setup
   const customer = await add("customers", { name: "Rail Logistics " + id })
-  const lane = { origin: "DEBER", destination: "DEHAM", mode: "rail", direction: "domestic" }
+  const lane = { origin: "DEBER", destination: "DEHAM", mode: "rail", direction: "domestic", ...path }
   const consol = await add("consols", {
     ...lane,
     carrier: "Rail " + id,

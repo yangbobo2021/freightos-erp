@@ -85,3 +85,93 @@ class RailResponse(Record):
         constraints = [
             m.UniqueConstraint(fields=["packet", "reference"], name="rail_response_once")
         ]
+
+
+class RailMailbox(Reviewed):
+    carrier = m.ForeignKey(Customer, on_delete=P, related_name="rail_mailboxes")
+    profile = m.CharField(max_length=20)
+    usage = m.CharField(max_length=8)
+    sender = m.CharField(max_length=15)
+    application = m.CharField(max_length=12)
+    qualifier = m.CharField(max_length=2)
+    zone = m.CharField(max_length=64)
+    agreement = m.CharField(max_length=140)
+    separator = m.CharField(max_length=12)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["workspace", "profile", "usage", "sender"],
+                condition=m.Q(state__in=("draft", "active")),
+                name="rail_mailbox_unique",
+            ),
+        ]
+
+
+class RailInstruction(Reviewed):
+    account = m.ForeignKey(RailMailbox, on_delete=P, related_name="instructions")
+    note = m.ForeignKey("ops.RailNote", on_delete=P, related_name="instructions")
+    domain = m.CharField(max_length=64)
+    interchange = m.CharField(max_length=9)
+    batch = m.CharField(max_length=9)
+    transaction = m.CharField(max_length=9)
+    terms = m.JSONField()
+    summary = m.JSONField()
+    original = m.TextField()
+    checksum = m.CharField(max_length=64)
+    generated = m.DateTimeField()
+    sent = m.DateTimeField(null=True)
+    external = m.CharField(max_length=100, blank=True)
+    clerk = m.ForeignKey(Membership, on_delete=P, null=True, related_name="+")
+    proof = m.CharField(max_length=300, blank=True)
+    functional = m.CharField(max_length=8, blank=True)
+    outcome = m.CharField(max_length=12, blank=True)
+    outcome_at = m.DateTimeField(null=True)
+    resolution = m.JSONField(default=dict)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["workspace", "domain", "interchange"], name="rail_interchange_once"
+            ),
+            m.UniqueConstraint(fields=["workspace", "domain", "batch"], name="rail_group_once"),
+            m.UniqueConstraint(
+                fields=["account", "external"],
+                condition=~m.Q(external=""),
+                name="rail_dispatch_ref",
+            ),
+            m.UniqueConstraint(
+                fields=["account", "note"],
+                condition=m.Q(state__in=("draft", "ready", "sent", "attention", "accepted")),
+                name="rail_original_once",
+            ),
+        ]
+
+
+class RailAdvice(Reviewed):
+    instruction = m.ForeignKey(RailInstruction, on_delete=P, related_name="notices")
+    domain = m.CharField(max_length=64)
+    interchange = m.CharField(max_length=9)
+    batch = m.CharField(max_length=9)
+    transaction = m.CharField(max_length=9)
+    message = m.CharField(max_length=3)
+    status = m.CharField(max_length=8)
+    received = m.DateTimeField()
+    original = m.TextField()
+    checksum = m.CharField(max_length=64)
+    facts = m.JSONField()
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["workspace", "domain", "interchange"], name="rail_reply_once"
+            ),
+            m.UniqueConstraint(
+                fields=["instruction", "message"],
+                condition=m.Q(state__in=("draft", "applied")),
+                name="rail_live_advice",
+            ),
+        ]
