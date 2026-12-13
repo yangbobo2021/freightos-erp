@@ -33,7 +33,7 @@
 {"id":"per-pack","text":"毛重每件 5 公斤，共 4 件。单件体积 0.012 方。","expect":{"packages":"4"}}
 {"id":"range","text":"Gross weight: 12-14 kg, volume: 1.3 ~ 1.6 cbm","expect":{}}
 {"id":"negative","text":"毛重：-8.30公斤；件数：-2件；体积：-0.19 cbm","expect":{}}
-{"id":"unsupported","text":"Gross weight: 12 tons\nVolume: 45 ft³\nPackages: 0","expect":{}}
+{"id":"unsupported","text":"Gross weight: 12 tons\nVolume: 45 ft³\nPackages: 0","expect":{"volume":"1.274"}}
 {"id":"ambiguous-comma","text":"毛重：12,50 kg；体积：3,7 cbm","expect":{}}
 {"id":"partial","text":"Gross weight: 100.0005 kg, packages: 1.5 pcs\nReady on: 2027-02-29","expect":{}}
 {"id":"payday","text":"Invoice payment due 2027-12-24.\nQuote deadline: 2027-01-31","expect":{}}
