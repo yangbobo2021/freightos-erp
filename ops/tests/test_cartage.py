@@ -98,6 +98,37 @@ class CartageTests(RoadCase):
             ),
         )
 
+    def test_deactivation_does_not_void_a_physical_commitment(self):
+        import io
+
+        from django.core.management import call_command
+
+        j = self.job()
+        order = self.create_move(shipment=j["id"])
+        url = f"shipments/{j['id']}"
+
+        def configure(*args):
+            self.workspace.refresh_from_db()
+            call_command(
+                "product_scope",
+                "--workspace",
+                str(self.workspace.pk),
+                "--revision",
+                str(self.workspace.version),
+                "--evidence",
+                "Operator change",
+                "--set",
+                *args,
+                stdout=io.StringIO(),
+            )
+
+        configure()
+        self.call("get", order["link"][1:], status=404)
+        self.call("patch", url, {"weight": "800"}, 400, version=j["version"])
+        configure("road")
+        self.act(order, "void", self.proof)
+        self.call("patch", url, {"weight": "800"}, version=j["version"])
+
     def test_partial_capacity_and_linked_handoffs_protect_the_shipment(self):
         j = self.job()
         s = j["id"]
@@ -187,6 +218,8 @@ class CartageTests(RoadCase):
 
 
 class CartageWarehouse(ShippingCase):
+    extensions = ShippingCase.extensions + ("road",)
+
     def test_released_warehouse_assignment_uses_actual_cartons_and_blocks_duplicate_delivery(self):
         order, cartons = self.staged()
         self.release_boxes(order, cartons)

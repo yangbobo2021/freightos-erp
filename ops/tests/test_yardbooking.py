@@ -148,6 +148,8 @@ class Appointments(YardCase):
 
 
 class LinkedDispatch(TripCase):
+    extensions = TripCase.extensions + ("yard",)
+
     def test_linked_appointment_must_fit_assigned_driver_and_stop(self):
         self.mount()
         stop = RoadStop.objects.get(order_id=self.order["id"], place_id=self.a["id"])

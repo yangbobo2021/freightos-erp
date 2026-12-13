@@ -9,6 +9,8 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
+from . import operator_hooks as optional
+from . import product
 from .access import OPERATIONS, record_event, revise
 from .models import CargoLine, Leg, Role, Stage
 from .movement import REVIEWED, Category, Mode
@@ -68,30 +70,19 @@ def verify_legs(job):
 
 def editable(job, cargo):
     from .air.guards import linked
-    from .rail.guards import uncommitted
-    from .river.guards import uncommitted as river_free
 
     ensure_open(job)
-    uncommitted(job)
-    river_free(job)
+    optional.uncommitted(job)
     if job.hub_plans.exclude(state="void").exists():
         raise ValidationError("枢纽已预留该票运力，请在联运计划中管理分段。")
-    if cargo and job.cartage.exclude(state="void").exists():
-        raise ValidationError("该票已有关联陆侧委托，请先核对提送安排。")
-    if cargo and job.releases.filter(state__in=("ready", "sent", "delivered")).exists():
-        raise ValidationError("仓库已复核放行，货物资料不能直接修改。")
-    if cargo and job.order_batches.exclude(state="void").exists():
-        raise ValidationError("请从订单批次核对实装货物。")
+    if cargo:
+        optional.cargo(job)
     if linked(job):
         raise ValidationError("航空档案已核对，请在航空作业中管理配载和各段。")
     if cargo:
         from .sea.guards import protect_cargo
 
         protect_cargo(job)
-        from .bonded.service import originals
-
-        if originals(job).exists():
-            raise ValidationError("货项已有监管入区记录。")
         if job.stage not in (Stage.DRAFT, Stage.BOOKED):
             raise ValidationError("货物资料已锁定。")
     elif job.stage != Stage.DRAFT:
@@ -224,9 +215,15 @@ class Legs(ChildRecords):
     def event(self, request, pk=None):
         leg = self.get_object()
         job = leg.shipment
-        if leg.river_orders.exclude(state="void").exists():
+        if (
+            product.tracked(request.workspace, "river")
+            and leg.river_orders.exclude(state="void").exists()
+        ):
             raise ValidationError("请在内河作业核实本段实绩。")
-        if leg.rail_orders.exclude(state="void").exists():
+        if (
+            product.tracked(request.workspace, "rail")
+            and leg.rail_orders.exclude(state="void").exists()
+        ):
             raise ValidationError("请在铁路作业核实本段实绩。")
         if hasattr(leg, "passage"):
             raise ValidationError("请在枢纽班次完成发运与分拨。")
@@ -249,7 +246,7 @@ class Legs(ChildRecords):
 
         if kind == "depart" or leg.destination == job.destination:
             advance(job, kind, when)
-            from .transit.process import guard as transit_gate
+            from .operator_hooks import transit_gate
 
             transit_gate(job, kind, when)
         if kind == "depart":

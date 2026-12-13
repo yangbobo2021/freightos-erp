@@ -359,7 +359,7 @@ class Control(Board):
     )
     def release(self, b, d):
         from ..controls.service import guard
-        from ..entries.guards import guard as customs_release
+        from ..operator_hooks import customs_release
 
         for part in scope(b):
             guard(part.shipment, recipient=d["recipient"], day=timezone.localdate(d["at"]))

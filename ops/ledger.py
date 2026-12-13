@@ -11,7 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .access import FINANCE, Conflict, Scoped, next_number, record_event, revise
-from .charge_sources import ensure_editable, payable
+from .charge_sources import ensure_editable, payable, with_sources
 from .models import CURRENCIES, Charge, Payment, Remittance
 from .money import AmountOutput, formatted, require_amount, rounded
 from .records import Pagination, ReadRecords, RecordSerializer
@@ -152,8 +152,7 @@ class Remittances(ReadRecords):
         if len(ids) != len(items):
             raise ValidationError("同一账单不能重复分摊。")
         jobs = (
-            Charge.objects.filter(workspace=request.workspace)
-            .select_related("shipment")
+            with_sources(Charge.objects.filter(workspace=request.workspace), request.workspace)
             .prefetch_related("payments")
             .in_bulk(ids)
         )

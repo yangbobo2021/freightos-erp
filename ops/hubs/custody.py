@@ -7,6 +7,7 @@ from ..access import record_event, revise
 from ..boards.duties import request_action, resolve_action
 from ..boards.freight import ensure
 from ..models import Stage
+from ..product import tracked
 from .common import available, current, path, ready_at, required, touch
 from .models import HandOff
 
@@ -45,7 +46,7 @@ def dispatch(board, run, d):
         job = plan.shipment
         guard(job, day=timezone.localdate(now))
         advance(job, "depart", now, checked)
-        from ..transit.process import guard as transit_gate
+        from ..operator_hooks import transit_gate
 
         transit_gate(job, "depart", now)
         ensure(
@@ -56,7 +57,7 @@ def dispatch(board, run, d):
         seq = p.leg.sequence
         prev = current(plan)[seq - 2] if seq > 1 else None
         ensure(not prev or prev.state == "done", f"{job.number} 上一段交接未完成。")
-        if prev:
+        if prev and tracked(board.ws, "stock"):
             from ..warehouse.relay import hand_over
 
             hand_over(board, prev, p, now, d["evidence"])
@@ -119,9 +120,10 @@ def complete(board, run, p, at, pieces, reason):
     remaining = rows[p.leg.sequence :]
     revise(plan, state="transit" if remaining else "done")
     if remaining:
-        from ..warehouse.relay import onboard
+        if tracked(req.workspace, "stock"):
+            from ..warehouse.relay import onboard
 
-        onboard(board, p)
+            onboard(board, p)
         first = remaining[0].run
         if any(s.run.state == "cancelled" for s in remaining) or first.depart < ready_at(p):
             missed(req, plan, first, "后续班次已撤销或可用换装时间不足。")
@@ -157,7 +159,7 @@ def close(board, run, d):
         from ..advance.guards import guard as advance
 
         advance(job, "arrive", at)
-        from ..transit.process import guard as transit_gate
+        from ..operator_hooks import transit_gate
 
         transit_gate(job, "arrive", at)
     revise(p.leg, arrived_at=at, arrival_evidence=d["evidence"], arrived_by=board.req.member)

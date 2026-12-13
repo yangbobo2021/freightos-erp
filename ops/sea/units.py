@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from django.utils import timezone
 
+from .. import operator_hooks as optional
 from ..access import LEADS, record_event, revise
 from ..boards.base import (
     command,
@@ -22,7 +23,6 @@ from ..boards.forms import choice, code, flag, instant, number, pair, proof, tex
 from ..boards.freight import amount_text as fmt
 from ..boards.freight import ensure
 from ..models import Stage
-from ..river.guards import protect_box as river_check
 from . import weighing
 from .loads import (
     EVENTS,
@@ -150,12 +150,7 @@ def activity(board, u, target, d):
             "请先解决未复核的点收差异。",
         )
         if u.container_id:
-            from ..rail.guards import protect_box as rail_check
-            from ..road.cartage import protect_box
-
-            rail_check(u.container)
-            river_check(u.container)
-            protect_box(u.container)
+            optional.container(u.workspace, u.container)
             revise(u.container, returned=True)
             record_event(
                 board.req, u.container, "release", u.code, reason=d["evidence"], unit=u.number
@@ -420,10 +415,7 @@ class Units(weighing.Weighing):
         ensure(load(u).weight + d["extras"] <= max_payload(u), "货物及材料合计超过可用载重。")
         if u.container_id:
             if u.container.seal != d["seal"]:
-                from ..rail.guards import protect_box
-
-                protect_box(u.container)
-                river_check(u.container)
+                optional.container(u.workspace, u.container, road=False)
             revise(u.container, seal=d["seal"])
             record_event(self.req, u.container, "seal", u.code, seal=d["seal"])
         event(self, u, "sealed", d["at"], d["evidence"], seal=d["seal"], extras=fmt(d["extras"]))
@@ -451,10 +443,7 @@ class Units(weighing.Weighing):
             "已推进作业，不能直接启封。",
         )
         if u.container_id:
-            from ..rail.guards import protect_box
-
-            protect_box(u.container)
-            river_check(u.container)
+            optional.container(u.workspace, u.container, road=False)
             revise(u.container, seal="")
         event(self, u, "reopen", d["at"], d["evidence"])
         weighing.clear(self.req, u, d["evidence"])
@@ -526,12 +515,7 @@ class Units(weighing.Weighing):
     )
     def void(self, u, d):
         if u.container_id and u.created_box:
-            from ..rail.guards import protect_box as rail_check
-            from ..road.cartage import protect_box
-
-            rail_check(u.container)
-            river_check(u.container)
-            protect_box(u.container)
+            optional.container(u.workspace, u.container)
             revise(u.container, returned=True)
             record_event(self.req, u.container, "release", u.code, reason=d["evidence"])
         event(self, u, "void", timezone.now(), d["evidence"])

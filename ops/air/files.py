@@ -467,7 +467,7 @@ class AirFiles(Board):
         h = r.houses.get(pk=d["house"])
         j = h.shipment
         from ..controls.service import guard
-        from ..entries.guards import guard as customs_release
+        from ..operator_hooks import customs_release
 
         guard(j, recipient=d["release_to"], day=timezone.localdate(d["at"]))
         customs_release(j, at=d["at"])

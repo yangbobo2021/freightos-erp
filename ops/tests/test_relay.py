@@ -8,6 +8,8 @@ from .warehouse import bin_data, house_data
 
 
 class RelayTests(HubCase):
+    extensions = HubCase.extensions + ("stock", "supply")
+
     def setUp(self):
         super().setUp()
         self.site = self.add(

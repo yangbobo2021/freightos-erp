@@ -6,44 +6,51 @@ from rest_framework.exceptions import ValidationError
 from .access import record_event, revise
 from .models import Charge
 from .money import require_amount
+from .product import tracked
 from .records import ensure_open
 
-JOINS = (
-    "rail_posting__bill",
-    "energy_statement",
-    "road_posting__bill",
-    "storage_bill",
-    "dwell_share__assessment",
-    "hub_posting__clearing",
-    "duty_recovery",
-    "duty_payable",
-)
+ADDITIONAL = {
+    "rail": ("rail_posting__bill",),
+    "road": ("energy_statement", "road_posting__bill"),
+    "stock": ("storage_bill",),
+    "customs": ("duty_recovery", "duty_payable"),
+}
+
+
+def with_sources(q, ws):
+    related = [
+        field for group, fields in ADDITIONAL.items() if tracked(ws, group) for field in fields
+    ]
+    return q.select_related(
+        "workspace", "shipment", "dwell_share__assessment", "hub_posting__clearing", *related
+    ).prefetch_related("hub_sources")
 
 
 def origin(charge):
-    if posted := getattr(charge, "rail_posting", None):
+    ws = charge.workspace
+    if tracked(ws, "rail") and (posted := getattr(charge, "rail_posting", None)):
         b = posted.bill
         return dict(
             link=f"/work/rail-settlements/{b.pk}", number=b.number, held=b.state != "issued"
         )
-    if energy := getattr(charge, "energy_statement", None):
+    if tracked(ws, "road") and (energy := getattr(charge, "energy_statement", None)):
         return dict(
             link=f"/work/fleet-energy/{energy.pk}",
             number=energy.number,
             held=energy.state != "issued",
         )
-    if posted := getattr(charge, "road_posting", None):
+    if tracked(ws, "road") and (posted := getattr(charge, "road_posting", None)):
         settlement = posted.bill
         return dict(
             link=f"/work/road-settlements/{settlement.pk}",
             number=settlement.number,
             held=settlement.recheck or settlement.state != "issued",
         )
-    if bill := getattr(charge, "storage_bill", None):
+    if tracked(ws, "stock") and (bill := getattr(charge, "storage_bill", None)):
         from .warehouse.rent_service import blocked
 
         return dict(link=f"/work/storage-bills/{bill.pk}", number=bill.number, held=blocked(bill))
-    if charge.pass_through:
+    if charge.pass_through and tracked(ws, "customs"):
         notice = getattr(charge, "duty_recovery", None) or getattr(charge, "duty_payable", None)
         if notice:
             return dict(

@@ -34,9 +34,12 @@ class Command(BaseCommand):
             except ValueError as exc:
                 raise CommandError(str(exc)) from exc
             if before != after:
+                ws.retained_extensions = sorted(
+                    set(ws.retained_extensions).union(before) - set(after)
+                )
                 ws.extensions = after
                 ws.version += 1
-                ws.save(update_fields=["extensions", "version"])
+                ws.save(update_fields=["extensions", "retained_extensions", "version"])
                 Audit.objects.create(
                     workspace=ws,
                     action="extensions",

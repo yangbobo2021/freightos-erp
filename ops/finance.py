@@ -9,7 +9,7 @@ from rest_framework.exceptions import ValidationError
 
 from . import product
 from .access import FINANCE, LEADS, record_event, revise, scoped
-from .charge_sources import JOINS, ensure_editable, manual, origin
+from .charge_sources import ensure_editable, manual, origin, with_sources
 from .ledger import received, settle
 from .models import Charge, Payment
 from .money import AmountOutput, formatted, require_amount
@@ -93,9 +93,11 @@ class ChargeSerializer(AmountOutput, RecordSerializer):
 
 class Charges(CreateRecords):
     commercial_only = True
-    queryset = Charge.objects.select_related("shipment", *JOINS).prefetch_related(
-        "payments__actor__user", "payments__remittance", "hub_sources"
-    )
+    queryset = Charge.objects.prefetch_related("payments__actor__user", "payments__remittance")
+
+    def get_queryset(self):
+        return with_sources(super().get_queryset(), self.request.workspace)
+
     serializer_class = ChargeSerializer
     write_roles = FINANCE
     action_roles = {"void": LEADS, "reverse": LEADS}

@@ -11,10 +11,11 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 
+from . import operator_hooks as optional
+from . import product
 from .access import DESK, next_number, record_event, revise, scoped
 from .checks import FIELDS, normalize
 from .dossiers.service import on_document
-from .entries import impact as declaration_impact
 from .extraction import MAIL_KEYS, extract, normalize_fields
 from .files import limited, parse_email, read_file
 from .models import Attachment, Audit, Customer, Document, Enquiry, Shipment
@@ -210,7 +211,10 @@ class Inbound(ReadRecords):
             if item.quotes.exists():
                 raise ValidationError("不能清除已报价委托的客户。")
             customer = None
-        if item.cartage.exclude(state="void").exclude(customer=customer).exists():
+        if (
+            product.tracked(request.workspace, "road")
+            and item.cartage.exclude(state="void").exclude(customer=customer).exists()
+        ):
             raise ValidationError("已生成提送委托，请核对对应客户。")
         recalled, evidence = validate_recall(request.data.get("recall"), item, customer, fields)
         changes = {
@@ -359,11 +363,7 @@ class Documents(ReadRecords):
         ensure_open(doc.shipment)
         if doc.archived_reason:
             raise ValidationError("已归档单证不可更改。")
-        from .rail.notes import protect as rail_protect
-
-        rail_protect(doc)
-        if doc.duty_notices.filter(state="issued").exists():
-            raise ValidationError("已办理税单的凭据不能修改，请先按原税单处理更正。")
+        optional.protect_document(doc)
         if doc.certificates.filter(state__in=("received", "verified")).exists():
             raise ValidationError("已经作为签发凭据，请先登记原证明撤销。")
         before = doc.fields
@@ -375,7 +375,7 @@ class Documents(ReadRecords):
         )
         revise(doc, fields=fields, reviewed_by=request.member, method=method)
         on_document(request, doc)
-        declaration_impact.on_document(request, doc)
+        optional.on_document(request, doc)
         record_event(request, doc, "review", before=before, after=fields, note=note, **evidence)
         record_event(request, doc.shipment, "review_document", document=doc.number, note=note)
         return self.saved(doc)
@@ -386,16 +386,12 @@ class Documents(ReadRecords):
         ensure_open(doc.shipment)
         if doc.archived_reason:
             raise ValidationError("单证已归档。")
-        from .rail.notes import protect as rail_protect
-
-        rail_protect(doc)
-        if doc.duty_notices.filter(state="issued").exists():
-            raise ValidationError("已办理税单的凭据不能修改，请先按原税单处理更正。")
+        optional.protect_document(doc)
         if doc.certificates.filter(state__in=("received", "verified")).exists():
             raise ValidationError("已经作为签发凭据，请先登记原证明撤销。")
         revise(doc, archived_reason=text_input(request, "reason"))
         on_document(request, doc)
-        declaration_impact.on_document(request, doc)
+        optional.on_document(request, doc)
         record_event(request, doc, "archive", reason=doc.archived_reason)
         record_event(
             request,

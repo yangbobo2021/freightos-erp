@@ -144,6 +144,8 @@ class ReceivingTests(ReceivingCase):
 
 
 class DispatchNoticeTests(SupplyCase):
+    extensions = SupplyCase.extensions + ("stock",)
+
     def test_import_actual_remaining_from_ready_purchase_order(self):
         site = self.add("warehouses", house_data(place="DEHAM", zone="Europe/Berlin"))
         terms = self.add("storage-contracts", terms_data(site, self.client_org))
@@ -175,6 +177,8 @@ class DispatchNoticeTests(SupplyCase):
 
 
 class BondReceivingTests(BondCase):
+    extensions = BondCase.extensions + ("stock",)
+
     def test_physical_bond_requires_authorization_and_prevents_double_receipt(self):
         lot = self.stocked()
         wh = self.add("warehouses", house_data(kind="bonded", bond=self.site["id"]))

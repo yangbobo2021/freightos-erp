@@ -131,6 +131,8 @@ class Releases(OutboundCase):
 
 
 class SaleToWarehouse(SupplyCase):
+    extensions = SupplyCase.extensions + ("stock",)
+
     def setUp(self):
         super().setUp()
         site = self.add("warehouses", house_data(place="CNSHA"))

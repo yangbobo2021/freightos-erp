@@ -96,7 +96,7 @@ def verify_load(hop, at, point="load"):
     checked = set()
     demand(hop.flight.state == "scheduled", "航班不可用。")
     from ..controls.service import guard
-    from ..entries.guards import guard as customs_release
+    from ..operator_hooks import customs_release
 
     parts = hop.packing.filter(active=True)
     for load in open_loads(hop).values():
@@ -106,7 +106,7 @@ def verify_load(hop, at, point="load"):
         customs_release(h.shipment, "export", at)
         advance(h.shipment, point, at, checked)
         if point == "depart":
-            from ..transit.process import guard as transit_gate
+            from ..operator_hooks import transit_gate
 
             transit_gate(h.shipment, "depart", at)
         verify_party(h, timezone.localdate(at))

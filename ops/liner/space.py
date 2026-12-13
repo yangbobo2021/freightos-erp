@@ -180,6 +180,10 @@ def notify_change(board, v, reason):
 
 
 def forwarding_guard(b, action):
+    from ..product import tracked
+
+    if not tracked(b.workspace, "liner"):
+        return
     linked = (
         b.allocations.filter(state__in=ACTIVE)
         .select_related(
@@ -289,6 +293,10 @@ def move(board, r, v, origin, destination, proof):
 
 
 def guard_job(booking, stage, day):
+    from ..product import tracked
+
+    if not tracked(booking.workspace, "liner"):
+        return
     from ..models import Stage
     from .tally import pending
 

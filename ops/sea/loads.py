@@ -121,7 +121,7 @@ def open_unit(board, r, d):
     code = d["code"]
     if r.service != "loose":
         code = box_code(code)
-        from ..river.guards import protect_empty
+        from ..operator_hooks import empty as protect_empty
 
         protect_empty(board.ws, code)
         ensure(d["tare"] > 0, "集装箱需提供箱体自重。")

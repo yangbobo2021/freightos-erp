@@ -77,11 +77,9 @@ class Start:
 
 
 def prep(job, data, plan):
-    from ..rail.guards import uncommitted
-    from ..river.guards import uncommitted as river_free
+    from ..operator_hooks import uncommitted
 
     uncommitted(job)
-    river_free(job)
     start = data["ready"]
     deadline = data["deadline"]
     ensure(not deadline or deadline > start, "交付时限须晚于可发运时间。")

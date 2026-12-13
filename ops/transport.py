@@ -5,6 +5,7 @@ from rest_framework import serializers
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 
+from . import operator_hooks as optional
 from . import product
 from .access import DESK, LEADS, OPERATIONS, record_event, require, revise
 from .air.guards import protect_master, protect_milestone, protect_shipment
@@ -25,13 +26,9 @@ from .freight import (
 from .hubs import common as hubs
 from .models import Consol, Container, Document, Milestone, Role, Shipment, Stage
 from .movement import CONTAINERS, LANE_FIELDS, Direction, itinerary, next_step, reached
-from .rail import guards as rail
 from .records import EditRecords, RecordSerializer, ensure_open, text_input
-from .river import guards as river
-from .road import cartage
 from .sea import guards as sea
 from .sea.service import progress as ocean_progress
-from .supply.dispatch import guard_job, guard_step, on_milestone
 from .workflow import trigger
 
 FINAL = (Stage.CLOSED, Stage.CANCELLED)
@@ -107,10 +104,7 @@ class ContainerSerializer(RecordSerializer):
 
     def validate(self, attrs):
         job = self.value(attrs, "shipment")
-        cartage.protect_box(self.instance)
-        rail.protect_box(self.instance)
-        river.protect_box(self.instance)
-        river.protect_empty(job.workspace, self.value(attrs, "code"))
+        optional.container(job.workspace, self.instance, self.value(attrs, "code"))
         sea.protect_container(self.instance, job.workspace, self.value(attrs, "code"))
         if job.equipment not in CONTAINERS:
             raise ValidationError("仅整柜运输可登记货柜。")
@@ -134,9 +128,7 @@ class Containers(EditRecords):
     @action(detail=True, methods=["post"])
     def release(self, request, pk=None):
         box = self.get_object()
-        cartage.protect_box(box)
-        rail.protect_box(box)
-        river.protect_box(box)
+        optional.container(request.workspace, box)
         sea.protect_container(box, request.workspace)
         if box.returned or box.shipment.stage not in (Stage.DRAFT, Stage.BOOKED, Stage.DELIVERED):
             raise ValidationError("仅可在装箱前或签收后释放在用柜。")
@@ -180,26 +172,17 @@ class ShipmentSerializer(RecordSerializer):
         super().validate(attrs)
         protect_shipment(self, attrs)
         sea.protect(self.instance, attrs)
-        guard_job(self.instance, attrs)
-        cartage.guard_shipment(self.instance, attrs)
-        rail.protect(self.instance, attrs)
-        river.protect(self.instance, attrs)
-        from .bonded import service as bonded
-
-        bonded.guard_job(self.instance, attrs)
-        from .warehouse import incoming
-
-        incoming.guard_job(self.instance, attrs)
-        from .fulfilment import service as outward
-
-        outward.guard_job(self.instance, attrs)
+        optional.shipment(self.instance, attrs)
         space.protect(self.instance, attrs)
         hubs.protect(self.instance, attrs)
         previous = self.instance
         if previous:
             ensure_open(previous)
             fixed = set()
-            if previous.entries.exclude(state="void").exists():
+            if (
+                product.tracked(previous.workspace, "customs")
+                and previous.entries.exclude(state="void").exists()
+            ):
                 fixed.update(("customer", *LANE_FIELDS))
             if (
                 previous.dossiers.exclude(state="void").exists()
@@ -292,32 +275,11 @@ class ShipmentDetail(ShipmentSerializer):
 def validate_step(job, target, day=None):
     ensure_open(job)
     protect_milestone(job, target, day)
-    guard_step(job, target, day)
-    cartage.guard_step(job, target, day)
-    rail.guard_step(job, target, day)
-    river.guard_step(job, target, day)
+    optional.guard_step(job, target, day)
     sea.guard_step(job, target, day)
     trade_papers.guard(job, target, day)
     hubs.guard_step(job, target, day)
     controls.guard_step(job, target, day)
-    from .entries import guards as declarations
-
-    declarations.guard_step(job, target, day)
-    from .bonded import service as bonded
-
-    bonded.guard_step(job, target)
-    from .warehouse import incoming
-
-    incoming.guard_step(job, target)
-    from .fulfilment import service as outward
-
-    outward.guard_step(job, target, day)
-    from .transit import process as transit
-
-    transit.guard_step(job, target, day)
-    from .excise import service as excise
-
-    excise.guard_step(job, target, day)
     from .advance import guards as advance
 
     advance.guard_step(job, target, day)
@@ -484,10 +446,7 @@ class Shipments(EditRecords):
             occurred_on=day,
         )
         revise(job, stage=target)
-        on_milestone(request, job, target, evidence)
-        from .fulfilment.shipping import milestone as warehouse_milestone
-
-        warehouse_milestone(request, job, target, day, evidence)
+        optional.milestone(request, job, target, day, evidence)
         space.milestone(request, job, target, day, evidence)
         ocean_progress(request, job, target)
         trigger(request, job, day)

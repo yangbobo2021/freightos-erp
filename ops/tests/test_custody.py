@@ -112,6 +112,8 @@ class CustodyTests(WarehouseCase):
 
 
 class SupervisedTransfers(BondCase):
+    extensions = BondCase.extensions + ("stock",)
+
     def setUp(self):
         super().setUp()
         self.lot = self.stocked()

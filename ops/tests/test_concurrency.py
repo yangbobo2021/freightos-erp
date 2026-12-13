@@ -275,6 +275,8 @@ class ConcurrentOperations(TransactionTestCase):
         self.assertEqual(Charge.objects.count(), 2)
 
     def test_last_guarantee_capacity_between_transit_movements(self):
+        self.space.extensions = ["customs"]
+        self.space.save(update_fields=["extensions"])
         from ops.transit.models import GuaranteeEntry, TransitMovement
 
         from .transit import guarantee_input, job_input, transit_input
@@ -308,6 +310,8 @@ class ConcurrentOperations(TransactionTestCase):
         self.assertEqual(str(GuaranteeEntry.objects.get().available), "299.900")
 
     def test_bonded_shipments_compete_for_site_exposure(self):
+        self.space.extensions = ["customs", "supply"]
+        self.space.save(update_fields=["extensions"])
         from ops.bonded.models import BondLot
 
         from .bonded import admission_data, product_data, site_data
@@ -353,6 +357,8 @@ class ConcurrentOperations(TransactionTestCase):
         self.assertEqual(str(BondLot.objects.get().duty), "100.010")
 
     def test_last_stock_between_outbound_orders(self):
+        self.space.extensions = ["stock", "supply"]
+        self.space.save(update_fields=["extensions"])
         from ops.warehouse.audit import audit
         from ops.warehouse.models import StockPosition
 

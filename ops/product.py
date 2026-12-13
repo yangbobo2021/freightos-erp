@@ -42,6 +42,11 @@ def option(board):
     return OVERRIDES.get(board.slug, board.module)
 
 
+def tracked(workspace, key):
+    """Keep controls in force after disabling an operation which wrote durable facts."""
+    return key in workspace.extensions or key in workspace.retained_extensions
+
+
 def permitted(workspace, board):
     key = option(board)
     return not key or key in OPTIONS and key in workspace.extensions
