@@ -7,13 +7,14 @@ from hashlib import sha256
 from django.http import Http404
 from django.utils import timezone
 
+from .. import manifest
 from ..access import OPERATIONS, Conflict, record_event, require
 from ..boards.base import external, group, label, link, note, option, stamp, suggestions, table
 from ..boards.forms import area, choice, proof, sheetfile, text, validate
 from ..boards.freight import digest
 from ..models import Consol
 from ..planning import SNAPSHOT, seal, unseal
-from . import assembly, manifest, partner
+from . import assembly, partner
 from .common import DIRECTIONS, FIELDS, Amount, demand
 from .guards import canonical
 from .models import AirAdvice, AirBooking, Waybill
@@ -202,7 +203,7 @@ def ingest(board, submitted):
     )
     ledger = []
     for line in rows:
-        job = assembly.join(board, line.job, dict(line.values, consol=c.pk), evidence, new=line.new)
+        job = manifest.join(board, line.job, dict(line.values, consol=c.pk), evidence, new=line.new)
         ledger.append(
             dict(
                 row=line.position,

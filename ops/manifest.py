@@ -6,14 +6,16 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 from django.db.models import Q
+from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from ..boards.forms import validate
-from ..boards.sheets import message, read
-from ..freight import verify_cargo
-from ..models import Customer, Shipment, Stage
-from ..movement import REVIEWED, Category
-from .common import FIELDS, Amount, demand
+from .access import next_number, record_event
+from .boards.forms import validate
+from .boards.sheets import message, read
+from .freight import verify_cargo
+from .models import Customer, Shipment, Stage
+from .movement import REVIEWED, Category
+from .quantities import FIELDS, Amount, demand
 
 COLUMNS = {
     "shipment": "单票号",
@@ -78,7 +80,7 @@ class Line:
                 j.pk,
                 j.version,
                 j.quote.version if j.quote_id else None,
-                [[c.pk, c.version] for c in j.cargo_lines.all()],
+                [[c.pk, c.version] for c in sorted(j.cargo_lines.all(), key=lambda row: row.pk)],
             ]
             if j
             else None,
@@ -90,11 +92,14 @@ def key(value):
     return "".join(value.casefold().replace("_", " ").split())
 
 
-def source(content):
+def source(content, extra=None, required=()):
+    aliases = ALIASES | (extra or {})
     checksum, names, lines = read(content, limit=300, width=24)
-    headers = [ALIASES.get(key(s)) for s in names]
+    headers = [aliases.get(key(s)) for s in names]
     demand(
-        all(headers) and len(set(headers)) == len(headers) and REQUIRED.issubset(headers),
+        all(headers)
+        and len(set(headers)) == len(headers)
+        and REQUIRED.union(required).issubset(headers),
         "请使用清单列名，不得重复或包含未知列。至少包含客户、分单号、件数、毛重和体积。",
     )
     rows = []
@@ -143,7 +148,7 @@ def matches(board, records):
 
 
 def proposed(board, route, raw, n, client, j, master, direct):
-    from ..transport import ShipmentSerializer
+    from .transport import ShipmentSerializer
 
     amount = Amount.of(
         validate(FIELDS, board.req, None, {k: raw[k] for k in ("pieces", "weight", "volume")})
@@ -219,6 +224,10 @@ def proposed(board, route, raw, n, client, j, master, direct):
 
 def reconcile(board, d, route, master):
     checksum, rows = source(d["manifest"])
+    return checksum, reconcile_rows(board, d, route, master, rows)
+
+
+def reconcile_rows(board, d, route, master, rows):
     clients = parties(board, rows)
     numbers, houses = matches(board, rows)
     result = []
@@ -235,7 +244,7 @@ def reconcile(board, d, route, master):
             client = next(iter(found.values()))
             kind = row.get("kind", "").casefold()
             demand(
-                kind in ("", "house", "hawb", "分单", "direct", "直单"),
+                kind in ("", "house", "hawb", "hbl", "分单", "direct", "直单"),
                 "请将运单类型填写为分单或直单。",
             )
             direct = kind in ("direct", "直单")
@@ -260,4 +269,43 @@ def reconcile(board, d, route, master):
         raise ValidationError(errors)
     total = sum((r.amount for r in result), Amount())
     demand(total == Amount.of(d), f"预报清单为 {total.show()}，与主单不符。")
-    return checksum, result
+    return result
+
+
+def create_master(board, data, *, evidence=""):
+    from .transport import ConsolSerializer
+
+    form = ConsolSerializer(data=data, context={"request": board.req})
+    form.is_valid(raise_exception=True)
+    c = form.save(workspace=board.ws, number=next_number(board.ws, "M"))
+    record_event(board.req, c, "create", source=board.slug, evidence=evidence)
+    return c
+
+
+def join(board, job, attrs, evidence, *, new=False):
+    from .transport import ShipmentSerializer
+
+    form = ShipmentSerializer(job, data=attrs, partial=not new, context={"request": board.req})
+    form.is_valid(raise_exception=True)
+    result = (
+        form.save(workspace=board.ws, number=next_number(board.ws, "S"), owner=board.req.member)
+        if new
+        else form.save(version=job.version + 1)
+    )
+    record_event(
+        board.req,
+        result,
+        board.module + "_assembly",
+        source=board.slug,
+        evidence=evidence,
+        created=new,
+        consol=result.consol.number,
+        hbl=result.hbl,
+        pieces=result.packages,
+        direct=result.direct,
+    )
+    if new:
+        from .workflow import trigger
+
+        trigger(board.req, result, timezone.localdate())
+    return result

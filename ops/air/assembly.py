@@ -7,7 +7,8 @@ from datetime import date, datetime, time, timedelta
 from django.db.models import Prefetch
 from django.utils import timezone
 
-from ..access import Conflict, next_number, record_event
+from .. import manifest
+from ..access import Conflict, record_event
 from ..boards.base import external, group, label, note, option, suggestions, table
 from ..boards.forms import Lookup, area, code, count, flag, instant, lines, proof, ref, text
 from ..freight import verify_cargo
@@ -301,45 +302,11 @@ def recover_flights(board, ticket):
 
 
 def create_master(board, data, stock=None, evidence=""):
-    from ..transport import ConsolSerializer
-
-    form = ConsolSerializer(data=data, context={"request": board.req})
-    form.is_valid(raise_exception=True)
-    c = form.save(workspace=board.ws, number=next_number(board.ws, "M"))
-    record_event(board.req, c, "create", source=board.slug, evidence=evidence)
+    c = manifest.create_master(board, data, evidence=evidence)
     if stock:
         Waybills(board.req).issue(stock, dict(consol=c, evidence=evidence))
         record_event(board.req, stock, "issue", stock.code, consol=c.number, evidence=evidence)
     return c
-
-
-def join(board, job, attrs, evidence, *, new=False):
-    from ..transport import ShipmentSerializer
-
-    form = ShipmentSerializer(job, data=attrs, partial=not new, context={"request": board.req})
-    form.is_valid(raise_exception=True)
-    result = (
-        form.save(workspace=board.ws, number=next_number(board.ws, "S"), owner=board.req.member)
-        if new
-        else form.save(version=job.version + 1)
-    )
-    record_event(
-        board.req,
-        result,
-        "air_assembly",
-        source=board.slug,
-        evidence=evidence,
-        created=new,
-        consol=result.consol.number,
-        hbl=result.hbl,
-        pieces=result.packages,
-        direct=result.direct,
-    )
-    if new:
-        from ..workflow import trigger
-
-        trigger(board.req, result, timezone.localdate())
-    return result
 
 
 def reserve(board, file, chain, total, minutes, request_ref, confirmation="", *, partner=False):
@@ -403,7 +370,7 @@ def assemble(board, d):
         d["evidence"],
     )
     for row in rows:
-        join(
+        manifest.join(
             board,
             row["shipment"],
             dict(consol=c.pk, hbl=row["house"], direct=row["direct"], packages=row["pieces"]),
