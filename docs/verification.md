@@ -23,3 +23,8 @@ PORTFOLD_BROWSER_QUICK=1 PORTFOLD_BROWSER=chrome npm --prefix web run e2e -- tes
 ```
 
 业务覆盖和外部对接证据见[对标方法](benchmark.md)与[核查清单](capabilities.md)。
+## 从受理到学习的交叉核验
+
+`ops.tests.test_decision_cycle` 在没有经营扩展的机构中，通过业务接口办理两份合成空运出口委托。六个岗位分别完成定价、审批、操作、收付、独立账单复核和审计核对。每份委托有独立报价、成交记录、运输单据和签收节点。测试把两票应收和两票应付各合并为一张账单，核对结清后两笔建议的履约证据，再模拟银行退回并由主管整笔冲回。旧评价保留。新的复盘不再支持原定价偏好，依赖旧依据的第三个待确认方案应停止执行。
+
+该用例使用本地引擎和测试库，不连接银行、承运人或模型服务。浏览器中的分岗操作、报价、运输计划、账单及问答见 `web/tests/{referrals,impact,results,learning,billplans,questions}.spec.ts`。
