@@ -946,6 +946,9 @@ K002,ops/tests/test_product.py::ProfileTests.test_profiles_are_independent_and_c
 K004,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_booking_lifecycle
 K004,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 K004,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
+K006,ops/tests/test_connections.py::LinkTests.test_expiry_revalidation_and_revocation_leave_bilateral_records
+K006,ops/tests/test_connections.py::LinkTests.test_only_issuer_can_approve_reduced_scope_without_local_metadata
+K006,web/tests/connections.spec.ts::Two offices agree on a reduced scope before either can transfer freight
 K007,"web/tests/00-export.spec.ts::initialize once, inspect training routes, trace discrepancies and switch languages"
 L001,ops/tests/test_fleet.py::FleetTests.test_owned_and_contract_carriers_validate_distinct_resources
 L001,ops/tests/test_fleet.py::FleetTests.test_two_defects_remain_blocked_until_each_has_independent_release

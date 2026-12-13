@@ -53,12 +53,12 @@ async function prepare(p: Page): Promise<Add> {
   return sessionAccess(p, await login.json())
 }
 
-export async function peerAccess(page: Page): Promise<Add> {
-  return sessionAccess(page, await (await page.request.get("/api/session/")).json())
+export async function peerAccess(page: Page, officeId?: number): Promise<Add> {
+  return sessionAccess(page, await (await page.request.get("/api/session/")).json(), officeId)
 }
 
-function sessionAccess(p: Page, session: Session): Add {
-  const ws = session.workspaces.find((w) => w.name === company)!
+function sessionAccess(p: Page, session: Session, officeId?: number): Add {
+  const ws = session.workspaces.find((w) => (officeId ? w.id === officeId : w.name === company))!
   return async (url, data, version) => {
     const r = await p.request.post("/api/" + url + "/", {
       headers: {

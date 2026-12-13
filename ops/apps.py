@@ -28,6 +28,7 @@ class OpsConfig(AppConfig):
         from .exchange import models as exchange_models  # noqa: F401
         from .excise import models as excise_models  # noqa: F401
         from .fulfilment import models as fulfilment_models  # noqa: F401
+        from .handover import models as handover_models  # noqa: F401
         from .hubs import models as hub_models  # noqa: F401
         from .liner import models as liner_models  # noqa: F401
         from .lowvalue import models as lowvalue_models  # noqa: F401

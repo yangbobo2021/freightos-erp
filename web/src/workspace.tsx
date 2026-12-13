@@ -4,6 +4,7 @@ import { leads, finance, commercial, auditors, staff, setOfficeZone, setCurrency
 import { startTransition, useState, useCallback, useEffect } from "react"
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom"
 import {
+  ArrowLeftRight,
   Bell,
   BookOpenCheck,
   Boxes,
@@ -79,6 +80,7 @@ const Funds = lazy(() => import("./funds"))
 const Accruals = lazy(() => import("./billing/accruals"))
 const Payables = lazy(() => import("./payables"))
 const Billing = lazy(() => import("./billing"))
+const Handover = lazy(() => import("./handover"))
 const Work = lazy(() => import("./work"))
 const BriefView = lazy(() => import("./brief"))
 type Navigation = [string, LucideIcon, string, number?]
@@ -89,6 +91,7 @@ function navigation(
   billing: boolean,
   planning: boolean,
   reporting: boolean,
+  handover: boolean,
 ): [string, Navigation[]][] {
   const entry = (kind: Kind, icon: LucideIcon, count?: number): Navigation => [
     "/" + kind,
@@ -113,6 +116,9 @@ function navigation(
         ["/work/air-files", Plane, t("空运中心", "Air freight")],
         entry("shipments", Ship),
         entry("consols", Boxes),
+        ...(handover
+          ? [["/handover", ArrowLeftRight, t("机构交接", "Office transfers")] as Navigation]
+          : []),
         entry("containers", Container),
         entry("documents", FileCheck2),
         ["/map", Map, t("航线地图", "Route map")],
@@ -184,6 +190,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
   const billing = commercial.includes(workspace.role)
   const reporting =
     staff.includes(workspace.role) || workspace.role === "viewer" || workspace.role === "auditor"
+  const handover = [...leads, "ops", "service", "auditor"].includes(workspace.role)
   const groups = navigation(
     t,
     info.data,
@@ -191,6 +198,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
     billing,
     staff.includes(workspace.role),
     reporting,
+    handover,
   )
   const accessible = (Object.keys(labels) as Kind[]).filter(
     (kind) =>
@@ -542,6 +550,16 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                   <Route path="/client-access/:id" element={<AccessGrants key={pathname} />} />
                 )}
                 {leads.includes(workspace.role) && <Route path="/teamwork" element={<Teamwork />} />}
+                {handover && (
+                  <Route
+                    path="/handover/:section?/:id?"
+                    element={
+                      <Suspense fallback={<Load />}>
+                        <Handover key={pathname} />
+                      </Suspense>
+                    }
+                  />
+                )}
                 <Route path="/map" element={<NetworkPage />} />
                 {reporting && (
                   <Route

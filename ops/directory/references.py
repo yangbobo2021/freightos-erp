@@ -288,6 +288,13 @@ def lookup(request, key, term):
             | Q(registration__icontains=term)
             | Q(pk__in=site_matches.values("party_id"))
         )
+    if key == "agent":
+        for org in orgs.filter(relations__icontains='"agent"', duplicate_of=None).order_by(
+            "name", "id"
+        )[:30]:
+            if "agent" in org.relations:
+                yield party(org)
+        return
     items = list(orgs.order_by("name", "id")[:25])
     choices = {}
     if term:
@@ -307,9 +314,9 @@ class Lookup(Scoped, APIView):
     @consistent_read
     def get(self, request):
         require(request, STAFF)
-        key = serializers.ChoiceField(choices=set.union(*FIELDS.values())).run_validation(
-            request.query_params.get("key")
-        )
+        key = serializers.ChoiceField(
+            choices=set.union(*FIELDS.values()) | {"agent"}
+        ).run_validation(request.query_params.get("key"))
         term = serializers.CharField(max_length=160, allow_blank=True).run_validation(
             request.query_params.get("q", "")
         )

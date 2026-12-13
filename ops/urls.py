@@ -22,6 +22,7 @@ from .documents import Documents, Inbound
 from .finance import Charges
 from .finder import Search
 from .freight import Cargo, Legs
+from .handover.urls import urlpatterns as handover_urls
 from .imports import Imports, SheetPreview
 from .insights import Analytics, Decisions, History, Overview, Ports
 from .ledger import Aging, Remittances
@@ -72,6 +73,7 @@ urlpatterns = (
     router.urls
     + board_urls
     + client_urls
+    + handover_urls
     + [
         path("payables/<int:pk>/read/", PacketReader.as_view()),
         path("field/<int:pk>/kit/", DriverKit.as_view()),
