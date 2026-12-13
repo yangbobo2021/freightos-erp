@@ -78,7 +78,10 @@ class OceanBusiness(Ask, BoxCase):
         self.assertEqual(first["conflicts"], ["volume"], first["facts"])
         self.assertFalse(first["actions"])
         self.assertFalse(first["offers"])
-        self.assertFalse(Quote.objects.exists() or Enquiry.objects.exists())
+        self.assertFalse(
+            Quote.objects.filter(workspace=self.workspace).exists()
+            or Enquiry.objects.filter(workspace=self.workspace).exists()
+        )
         decided = self.create(
             f"briefs/{draft['id']}/replan",
             dict(params, fields={"volume": "5"}, reason="Counterparty confirmed second line"),
@@ -108,7 +111,7 @@ class OceanBusiness(Ask, BoxCase):
 
         done = confirm()
         self.assertEqual(confirm(), done)
-        self.assertEqual(Quote.objects.count(), 1)
+        self.assertEqual(Quote.objects.filter(workspace=self.workspace).count(), 1)
         self.assertEqual(self.call("get", f"inbox/{done['enquiry']}")["fields"]["volume"], "5")
         path = f"quotes/{done['quote']}"
         self.call("post", path + "/review", dict(decision="approved"), 403, 1)
@@ -395,4 +398,4 @@ class OceanBusiness(Ask, BoxCase):
         self.assertEqual(after["learning"]["late"], 1)
         self.assertEqual(after["learning"]["samples"], 1)
         self.assertIsNone(after["history"])
-        self.assertEqual(Quote.objects.count(), 1)
+        self.assertEqual(Quote.objects.filter(workspace=self.workspace).count(), 1)

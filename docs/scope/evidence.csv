@@ -1157,6 +1157,11 @@ K004,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_book
 K004,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 K004,web/tests/stationtime.spec.ts::Use the airport clock at both ends and disambiguate a repeated hour
 K004,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
+K005,ops/tests/test_recovery.py::Backup.test_an_inventory_from_another_point_in_time_never_passes_restore
+K005,ops/tests/test_recovery.py::Backup.test_concurrent_copy_includes_originals_but_not_an_update_committed_during_capture
+K005,ops/tests/test_recovery.py::Backup.test_inconsistent_original_stops_publication_without_overwriting_other_backups
+K005,ops/tests/test_recovery.py::Backup.test_legacy_backup_remains_recoverable_with_explicit_verification_limits
+K005,ops/tests/test_recovery.py::Backup.test_reject_overwrite_incomplete_publication_and_damaged_archive
 K006,ops/tests/test_airtransfer.py::AirTransferTests.test_split_confirmed_bookings_create_tracking_only_and_reuse_local_service
 K006,ops/tests/test_arrivals.py::ArrivalTests.test_accepted_correction_compares_instead_of_replacing_existing_facts
 K006,ops/tests/test_arrivals.py::ArrivalTests.test_all_transport_modes_support_local_receipt_without_advancing_operations

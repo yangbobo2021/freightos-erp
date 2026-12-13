@@ -29,6 +29,9 @@ from ops.hubs.models import Station, ServiceRun
 from ops.portal.models import ClientInvite, ClientAccess
 import hashlib
 from ops.training import populate
+from scripts.recovery_work import generate
+generate()
+Session.objects.all().delete()
 u=User.objects.create_user('drill')
 ws=initialize('Testing only',u,training=True)
 populate(ws,u)
@@ -174,7 +177,7 @@ def main():
                 run("check", "--deploy", "--fail-level", "WARNING")
                 run("collectstatic", "--noinput", "-v", "0", PORTFOLD_STATIC_ROOT=tmp + "/assets")
                 run("shell", "-c", PRODUCTION_CHECK, PORTFOLD_STATIC_ROOT=tmp + "/assets")
-            run("shell", "-c", SEED)
+            run("shell", "-c", SEED, PORTFOLD_ENV="test")
             records, transient = fingerprints(source, pg)
             assert transient == [1, 1, 1]
             assert (
@@ -185,12 +188,21 @@ def main():
                 > 0
             )
             run("snapshot", "backup", "--output", backup)
-            run("snapshot", "verify", backup)
+            assert "Verified" in run("snapshot", "verify", backup)
             run("snapshot", "backup", "--output", backup, reject="already exists")
             run("snapshot", "restore", backup, "--to", source, reject="already exists")
-            run("snapshot", "restore", backup, "--to", target)
+            restored = run("snapshot", "restore", backup, "--to", target)
             tracked.append(target)
+            assert "Content matched" in restored
             assert fingerprints(target, pg) == (records, [0, 0, 0])
+            run(
+                "shell",
+                "-c",
+                "from scripts.recovery_work import check; check()",
+                PORTFOLD_ENV="test",
+                PORTFOLD_DATABASE_URL=("postgresql:///" if pg else "sqlite:///") + target,
+            )
+            assert fingerprints(target, pg)[0]["enquiry"][0] == records["enquiry"][0] + 2
             assert fingerprints(source, pg) == (records, transient)
             with open(backup, "r+b") as out:
                 out.seek(-1, 2)
