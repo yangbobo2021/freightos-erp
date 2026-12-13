@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { useState } from "react"
+import { Link } from "react-router-dom"
 import { CalendarClock, ArrowRight } from "lucide-react"
 import { useApp, useLang, useQuery } from "./api"
 import { fields, timestamp } from "./labels"
@@ -19,14 +20,23 @@ type Impact = {
   stage: string
   assignee: string
   draft: Record<Lang, string>
+  ready: string | null
+  deadline: string | null
+}
+type Effect = {
+  booking: null | { id: number; number: string; state: string }
+  papers: { id: number; number: string }[]
+  reports: number
 }
 type Preview = {
+  affected: Effect
   jobs: Impact[]
   changes: Changes
   replaces: { id: number; number: string }[]
   signature: string
 }
 type History = {
+  affected?: Effect
   id: number
   version: number
   notice: string
@@ -36,6 +46,36 @@ type History = {
   tasks: { id: number; number: string; shipment: string }[]
 }
 const dates = ["cutoff", "etd", "eta"] as const
+
+function Related({ effect }: { effect?: Effect }) {
+  const { t } = useLang()
+  if (!effect || (!effect.booking && !effect.papers.length && !effect.reports)) return null
+  return (
+    <div className="schedule-related">
+      {effect.booking && (
+        <p>
+          {t("核对海运订舱", "Check the sea booking")} ·{" "}
+          <Link to={"/work/ocean-bookings/" + effect.booking.id}>{effect.booking.number}</Link>
+        </p>
+      )}
+      {!!effect.papers.length && (
+        <p>
+          {t("复查运输单证", "Recheck transport documents")} ·{" "}
+          {effect.papers.map((b) => (
+            <Link key={b.id} to={"/work/ocean-bills/" + b.id}>
+              {b.number}
+            </Link>
+          ))}
+        </p>
+      )}
+      {!!effect.reports && (
+        <p>
+          {t("关务复核舱单", "Reports for customs review")} · {effect.reports}
+        </p>
+      )}
+    </div>
+  )
+}
 
 function Differences({ changes }: { changes: Changes }) {
   const { t } = useLang()
@@ -54,7 +94,9 @@ function Differences({ changes }: { changes: Changes }) {
           </div>
           <span className={line.days && line.days > 0 ? "later" : ""}>
             {line.days == null
-              ? t("新增", "New")
+              ? line.before
+                ? t("更换", "Replaced")
+                : t("新增", "New")
               : (line.days > 0 ? "+" : "") + line.days + t(" 天", " days")}
           </span>
         </div>
@@ -83,6 +125,7 @@ function ScheduleForm({ row, close }: { row: Consol; close: () => void }) {
   const [manual, setManual] = useState<Record<string, string>>({})
   const [preview, set] = useState<Preview>()
   const [explicit, expand] = useState(false)
+  const water = ["river", "ocean"].includes(row.mode) || !!row.sea_booking
   const submit = useSubmit(async (_form, key) => {
     const data = { consol: row.id, notice: source, manual }
     if (!preview) {
@@ -95,7 +138,7 @@ function ScheduleForm({ row, close }: { row: Consol; close: () => void }) {
     notice(
       t(
         "已更新计划并创建 " + preview.jobs.length + " 项通知任务。",
-        "Updated dates and created " + preview.jobs.length + " tasks.",
+        "Updated plan and created " + preview.jobs.length + " tasks.",
       ),
     )
     close()
@@ -137,8 +180,12 @@ function ScheduleForm({ row, close }: { row: Consol; close: () => void }) {
               </label>
               <p className="hint">
                 {t(
-                  "在本地提取日期。系统会保留原文，预览期间不会改期或创建任务。",
-                  "Dates are parsed locally. The notice is retained on confirmation. Preview changes nothing.",
+                  water
+                    ? "换船时可将“新船名”和“新航次”各写一行，用冒号分隔名称和值。预览不修改业务。"
+                    : "在本地提取日期。系统会保留原文，预览期间不会改期或创建任务。",
+                  water
+                    ? "For replacements use separate lines for New vessel and New voyage. Follow each label with a colon and its value. Preview changes nothing."
+                    : "Dates are parsed locally. The notice is retained on confirmation. Preview changes nothing.",
                 )}
               </p>
               <div className="schedule-dates">
@@ -154,13 +201,34 @@ function ScheduleForm({ row, close }: { row: Consol; close: () => void }) {
                 onToggle={(e) => expand(e.currentTarget.open)}
                 className="schedule-manual"
               >
-                <summary>{t("人工核对日期", "Manual date overrides")}</summary>
+                <summary>
+                  {water
+                    ? t("人工核对船名、航次或日期", "Manual vessel, voyage or dates")
+                    : t("人工核对日期", "Manual date overrides")}
+                </summary>
                 <p className="hint">
                   {t(
-                    "仅填写要覆盖的日期，留空则按通知提取或保留原值。",
-                    "Enter overrides only. Other dates come from the notice or remain unchanged.",
+                    "仅填写要更改的项目，留空则按通知提取或保留原值。",
+                    "Enter overrides only. Other values come from the notice or remain unchanged.",
                   )}
                 </p>
+                {water && (
+                  <div className="schedule-dates schedule-names">
+                    {(["vessel", "voyage"] as const).map((k) => (
+                      <label key={k}>
+                        {t(...fields[k])}
+                        <input
+                          type="text"
+                          name={k}
+                          maxLength={k === "vessel" ? 100 : 40}
+                          placeholder={row[k]}
+                          value={manual[k] || ""}
+                          onChange={(e) => setManual({ ...manual, [k]: e.target.value })}
+                        />
+                      </label>
+                    ))}
+                  </div>
+                )}
                 <div className="schedule-dates">
                   {dates.map((k) => (
                     <label key={k}>
@@ -179,6 +247,7 @@ function ScheduleForm({ row, close }: { row: Consol; close: () => void }) {
           ) : (
             <>
               <Differences changes={preview.changes} />
+              <Related effect={preview.affected} />
               <details className="schedule-manual">
                 <summary>{t("核对改期依据", "View the source notice")}</summary>
                 <p className="raw-text">{source}</p>
@@ -194,6 +263,16 @@ function ScheduleForm({ row, close }: { row: Consol; close: () => void }) {
                       <span>
                         {t("负责人", "Assignee")} · {job.assignee}
                       </span>
+                      {job.ready && (
+                        <b className="schedule-risk">
+                          {t("备货晚于截点", "Ready after cutoff")} · {job.ready}
+                        </b>
+                      )}
+                      {job.deadline && (
+                        <b className="schedule-risk">
+                          {t("预计晚于交期", "ETA past deadline")} · {job.deadline}
+                        </b>
+                      )}
                     </summary>
                     <p className="raw-text">{job.draft[lang]}</p>
                   </details>
@@ -210,8 +289,8 @@ function ScheduleForm({ row, close }: { row: Consol; close: () => void }) {
               )}
               <Flag>
                 {t(
-                  "确认后只更新计划日期。每票建立一项今天到期的通知任务，点击单票可预览草稿。邮件需人工核对并发送。",
-                  "Updates planned dates only. Creates one task per shipment due today. Expand a row to review the draft. No email is sent.",
+                  "确认后更新计划，并为每票建立一项今天到期的通知任务。展开单票核对草稿，邮件需经办人发送。",
+                  "Updates the plan and creates one notification task per shipment due today. Expand a row to review the draft. No email is sent.",
                 )}
               </Flag>
             </>
@@ -256,6 +335,7 @@ export function ScheduleHistory({ id }: { id: number }) {
             </summary>
             <div className="stack">
               <Differences changes={log.changes} />
+              <Related effect={log.affected} />
               <p className="raw-text">{log.notice}</p>
               <div className="actions">
                 {log.tasks.map((task) => (

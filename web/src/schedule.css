@@ -108,3 +108,39 @@
     margin: 4px 0 0;
   }
 }
+
+.schedule-diff,
+.schedule-lane {
+  overflow-wrap: anywhere;
+}
+.schedule-diff > div > div {
+  min-width: 0;
+}
+.schedule-diff svg {
+  flex: none;
+}
+.schedule-related {
+  padding: 10px 14px;
+  border-left: 3px solid var(--teal);
+  background: #f3f8f8;
+  font-size: 13px;
+}
+.schedule-related p {
+  margin: 4px 0;
+}
+.schedule-related a {
+  margin-right: 8px;
+  color: var(--teal);
+  font-weight: 650;
+}
+.schedule-risk {
+  display: block;
+  margin-top: 4px;
+  color: #a65414;
+  font-size: 12px;
+}
+@media (min-width: 551px) {
+  .schedule-names {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

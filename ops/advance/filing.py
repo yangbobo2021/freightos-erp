@@ -60,6 +60,8 @@ ACTIVE = ("approved", "sent", "held", "accepted", "completed", "refused")
 def task(board, r):
     path = route(REPORTS, r.pk)
     resolve_action(board.req, path, "advance", STATES[r.state].split("|")[0])
+    if r.state in ("review", "draft", "void"):
+        resolve_action(board.req, path, "advance-change", STATES[r.state].split("|")[0])
     if r.state not in ["completed", "void"]:
         request_action(
             board.req,

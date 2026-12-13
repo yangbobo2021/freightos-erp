@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
-from django.db.models import Count, Prefetch, Q
+from django.db.models import Count, OuterRef, Prefetch, Q, Subquery
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.decorators import action
@@ -9,6 +9,7 @@ from . import operator_hooks as optional
 from . import product
 from .access import DESK, LEADS, OPERATIONS, record_event, require, revise
 from .air.guards import protect_master, protect_milestone, protect_shipment
+from .air.models import AirFile
 from .care import flow as service_cases
 from .checks import discrepancies
 from .contracts import space
@@ -30,6 +31,8 @@ from .models import Consol, Container, Document, Milestone, Role, Shipment, Stag
 from .movement import CONTAINERS, LANE_FIELDS, Direction, itinerary, next_step, reached
 from .records import EditRecords, RecordSerializer, ensure_open, text_input
 from .sea import guards as sea
+from .sea.models import RELEASED as SEA_RELEASED
+from .sea.models import Booking as SeaBooking
 from .sea.service import progress as ocean_progress
 from .workflow import trigger
 
@@ -39,6 +42,8 @@ STEPS = itinerary(Direction.EXPORT)
 
 class ConsolSerializer(DirectorySerializer):
     shipment_count = serializers.IntegerField(read_only=True, default=0)
+    air_file = serializers.IntegerField(read_only=True, default=None)
+    sea_booking = serializers.IntegerField(read_only=True, default=None)
 
     class Meta(RecordSerializer.Meta):
         model = Consol
@@ -65,17 +70,17 @@ class ConsolSerializer(DirectorySerializer):
                 for k in ("etd", "eta", "cutoff")
             ):
                 raise ValidationError("请使用船期变更，先核对受影响的单票。")
-            if (
-                any(
-                    k in attrs and attrs[k] != getattr(self.instance, k)
-                    for k in ("vessel", "voyage")
-                )
-                and jobs.filter(
+            if any(
+                k in attrs and attrs[k] != getattr(self.instance, k) for k in ("vessel", "voyage")
+            ) and (
+                self.instance.mode in ("ocean", "river")
+                and jobs.exists()
+                or jobs.filter(
                     tasks__completed_at=None,
                     tasks__source__startswith=f"sailing-{self.instance.pk}-",
                 ).exists()
             ):
-                raise ValidationError("请先处理未完成的改期通知，再调整船名或航次。")
+                raise ValidationError("请按船期或班期变更核对船名航次和未完成的通知。")
             if (
                 jobs.filter(milestones__stage=Stage.DEPARTED).exists()
                 and self.value(attrs, "mbl") != self.instance.mbl
@@ -88,7 +93,17 @@ class Consols(EditRecords):
     write_roles = OPERATIONS
     prefix = "M"
     queryset = Consol.objects.annotate(
-        shipment_count=Count("shipments", filter=~Q(shipments__stage=Stage.CANCELLED))
+        shipment_count=Count("shipments", filter=~Q(shipments__stage=Stage.CANCELLED)),
+        air_file=Subquery(
+            AirFile.objects.filter(consol=OuterRef("pk"))
+            .exclude(state="cancelled")
+            .values("pk")[:1]
+        ),
+        sea_booking=Subquery(
+            SeaBooking.objects.filter(consol=OuterRef("pk"))
+            .exclude(state__in=SEA_RELEASED)
+            .values("pk")[:1]
+        ),
     )
     serializer_class = ConsolSerializer
     search_fields = ("number", "vessel", "voyage", "carrier", "mbl", "origin", "destination")

@@ -219,13 +219,24 @@ function ConsolView({ row }: PanelProps<Consol>) {
           <>
             <EditButton kind="consols" row={row} />
             {row.mode === "air" && (
-              <Link className="btn" to={"/work/air-files?consol=" + row.id}>
+              <Link
+                className="btn"
+                to={
+                  row.air_file ? "/work/air-files/" + row.air_file : "/work/air-files?consol=" + row.id
+                }
+              >
                 {t("航空档案", "Air files")}
                 <ArrowRight size={15} />
               </Link>
             )}
-            {row.shipment_count > 0 && ops.includes(role) && <MoveSailing row={row} />}
-            {desk.includes(role) && (
+            {row.sea_booking && (
+              <Link className="btn" to={"/work/ocean-bookings/" + row.sea_booking}>
+                {t("海运订舱", "Sea booking")}
+                <ArrowRight size={15} />
+              </Link>
+            )}
+            {row.shipment_count > 0 && !row.air_file && ops.includes(role) && <MoveSailing row={row} />}
+            {desk.includes(role) && !row.air_file && !row.sea_booking && (
               <button
                 className="btn primary"
                 onClick={() =>

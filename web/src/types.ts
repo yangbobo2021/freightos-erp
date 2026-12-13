@@ -398,6 +398,8 @@ export interface Consol extends Row, FreightProfile {
   eta: string
   cutoff: string | null
   shipment_count: number
+  air_file?: number | null
+  sea_booking?: number | null
   notes: string
 }
 export interface Box extends Row {

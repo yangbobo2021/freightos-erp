@@ -263,6 +263,27 @@ test("plan co-loading from an ocean job and check additions before creating the 
   await expect(chosen).toContainText(other.number)
   await expect(chosen).toContainText(seed.number)
   await expect(button(p, "登记订舱申请")).toBeVisible()
+  const bookingUrl = p.url()
   await p.setViewportSize({ width: 390, height: 844 })
+  await p.locator('.work-facts a[href^="/consols/"]').first().click()
+  await open(p, "船期变更", {
+    notice: "New vessel: Jade\nNew voyage: R1\nNew voyage: R2\nInternal message",
+  })
+  await dialog(p).getByText("人工核对船名、航次或日期", { exact: true }).click()
+  await field(dialog(p), "voyage").fill("JR-2")
+  await button(dialog(p), "预览影响").click()
+  await expect(dialog(p).locator(".schedule-diff")).toContainText("JR-2")
+  await expect(dialog(p).locator(".schedule-impact details")).toHaveCount(2)
+  await dialog(p).locator(".schedule-impact summary").first().click()
+  await expect(dialog(p).locator(".schedule-impact .raw-text").first()).toContainText("Jade JR-2")
+  await expect(dialog(p).locator(".schedule-impact .raw-text").first()).not.toContainText(
+    "Internal message",
+  )
+  await fit(p)
+  await button(p, "确认改期并创建任务").click()
+  await expect(p.locator(".schedule-log")).toContainText("JR-2")
+  await p.locator(".schedule-log .schedule-related a").click()
+  await expect(p).toHaveURL(bookingUrl)
+  await expect(p.locator(".work-facts")).toContainText("Jade · JR-2")
   await fit(p)
 })

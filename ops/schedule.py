@@ -27,6 +27,8 @@ from .access import (
 )
 from .models import Audit, Consol, Milestone, Stage, Task
 from .records import text_input
+from .sea import sailing
+from .sea.planning import due
 
 LABELS = {
     "cutoff": r"cut[\s-]?off|截关(?:日[期]?|时间)?",
@@ -37,7 +39,7 @@ DAY = r"(?<!\d)(20\d{2})[\-./年](\d{1,2})[\-./月](\d{1,2})(?!\d)"
 BOUNDARY = r"(?<![a-zA-Z])(" + "|".join(LABELS.values()) + r")(?![a-zA-Z])"
 LABEL_PATTERN = re.compile(BOUNDARY, re.I)
 MBL = re.compile(r"(?<!\w)(?:M/?B/?L(?:\s*NO\.?)?|主单号)\s*[:#=]\s*([A-Z0-9/_-]{2,48})", re.I)
-NAMES = {"etd": "ETD", "eta": "ETA", "cutoff": "Cut-off"}
+NAMES = {"etd": "ETD", "eta": "ETA", "cutoff": "Cut-off", "vessel": "Vessel", "voyage": "Voyage"}
 
 
 def extract_dates(source, overrides):
@@ -70,10 +72,21 @@ def customer_message(job, consol, changes):
         f"{NAMES[key]} {row['before'] or '—'} → {row['after']}" for key, row in changes.items()
     )
     route = f"{job.origin} → {job.destination}"
-    sailing = f"{consol.vessel} {consol.voyage}"
+
+    def latest(key):
+        return changes[key]["after"] if key in changes else getattr(consol, key)
+
+    service = f"{latest('vessel')} {latest('voyage')}"
+    plan = f"ETD {latest('etd')} · ETA {latest('eta')}"
+    if latest("cutoff"):
+        plan += f" · Cut-off {latest('cutoff')}"
+    combined_zh = " · ".join(
+        f"{ {'vessel': '船名', 'voyage': '航次', 'cutoff': '截关'}.get(key, NAMES[key]) } {row['before'] or '—'} → {row['after']}"
+        for key, row in changes.items()
+    )
     message = {
-        "zh": f"主题：{job.number} 船期调整通知\n\n您好，\n\n您委托的 {route} 货物（{job.number}）计划船期发生调整。\n船名航次：{sailing}\n{combined}\n\n以上为当前计划，实际时间以承运人确认为准。若影响您的交付安排，请与我们联系。\n\n顺祝商祺",
-        "en": f"Subject: Schedule update for {job.number}\n\nHello,\n\nThe planned schedule has changed for shipment {job.number} ({route}).\nVessel and voyage: {sailing}\n{combined}\n\nThese dates are estimates subject to carrier confirmation. Please let us know if this affects your delivery arrangements.\n\nBest regards",
+        "zh": f"主题：{job.number} 船期调整通知\n\n您好，\n\n您委托的 {route} 货物（{job.number}）计划船期发生调整。\n船名航次：{service}\n{plan}\n调整内容：{combined_zh}\n\n以上为当前计划，实际时间以承运人确认为准。若影响您的交付安排，请与我们联系。\n\n顺祝商祺",
+        "en": f"Subject: Schedule update for {job.number}\n\nHello,\n\nThe planned schedule has changed for shipment {job.number} ({route}).\nVessel and voyage: {service}\n{plan}\nChanges: {combined}\n\nThese dates are estimates subject to carrier confirmation. Please let us know if this affects your delivery arrangements.\n\nBest regards",
     }
     if consol.mode not in ("ocean", "river"):
         message["zh"] = message["zh"].replace("船期", "班期").replace("船名航次", "承运班次")
@@ -87,7 +100,10 @@ def prepare(request, consol):
     if any(code.upper() != consol.mbl.upper() for code in MBL.findall(source)):
         raise ValidationError("通知中的主单号与该集运不一致，请先核对主单。")
     manual = request.data.get("manual", {})
-    values = extract_dates(source, manual)
+    if not isinstance(manual, dict) or manual.keys() - NAMES.keys():
+        raise ValidationError("无效的船期字段。")
+    values = extract_dates(source, {k: v for k, v in manual.items() if k in LABELS})
+    replacements = sailing.replacements(consol, source, manual)
     dates = {k: values.get(k, getattr(consol, k)) for k in LABELS}
     changes = {}
     for key, new in dates.items():
@@ -99,17 +115,22 @@ def prepare(request, consol):
                 "days": (new - old).days if old else None,
                 "manual": bool(manual.get(key)),
             }
+    for key, new in replacements.items():
+        changes[key] = dict(
+            before=getattr(consol, key), after=new, days=None, manual=bool(manual.get(key))
+        )
     from .contracts.space import check_master
 
     check_master(consol, departure=dates["etd"])
     if not changes:
-        raise ValidationError("未发现明确的新日期，请核对原文或填写人工确认的日期。")
+        raise ValidationError("未发现明确的船期或班期调整，请核对原文或人工确认。")
     if dates["eta"] < dates["etd"] or dates["cutoff"] and dates["cutoff"] > dates["etd"]:
         raise ValidationError("请核实截关、预计离港和预计到港的先后顺序。")
     jobs = list(
         consol.shipments.filter(workspace=request.workspace)
         .exclude(stage=Stage.CANCELLED)
-        .select_related("owner__user")
+        .select_related("owner__user", "quote")
+        .prefetch_related("order_batches")
         .order_by("id")
     )
     if not jobs:
@@ -120,7 +141,7 @@ def prepare(request, consol):
     ):
         raise ValidationError("已有到港、签收或结案业务，不能更改历史船期。")
     if Stage.DEPARTED in stages:
-        if "etd" in changes or "cutoff" in changes:
+        if changes.keys() - {"eta"}:
             raise ValidationError("已有业务开船，仅能调整预计到港日期。")
         if Milestone.objects.filter(
             workspace=request.workspace,
@@ -141,9 +162,12 @@ def prepare(request, consol):
         .exclude(shipment__stage=Stage.CANCELLED)
         .order_by("id")
     )
+    affected, bound = sailing.inspect(consol, changes)
     impacts = []
     for job in jobs:
         owner = job.owner if job.owner and job.owner.active else request.member
+        deadline = due(job)
+        cut = dates["cutoff"] or dates["etd"]
         impacts.append(
             {
                 "id": job.pk,
@@ -151,6 +175,8 @@ def prepare(request, consol):
                 "version": job.version,
                 "stage": job.stage,
                 "customer": job.customer_name,
+                "ready": job.ready_on.isoformat() if job.ready_on and job.ready_on > cut else None,
+                "deadline": deadline.isoformat() if deadline and deadline < dates["eta"] else None,
                 "owner": owner.pk,
                 "assignee": owner.user.first_name or owner.user.username,
                 "draft": customer_message(job, consol, changes),
@@ -160,16 +186,20 @@ def prepare(request, consol):
         "consol": consol.pk,
         "version": consol.version,
         "notice": notice,
+        "affected": affected,
         "changes": changes,
         "today": timezone.localdate().isoformat(),
         "jobs": impacts,
         "replaces": [{"id": t.pk, "number": t.number, "version": t.version} for t in outstanding],
     }
     key = hashlib.sha256(
-        json.dumps([request.workspace.pk, request.member.pk, preview], sort_keys=True).encode()
+        json.dumps(
+            [request.workspace.pk, request.member.pk, request.member.role, preview, bound],
+            sort_keys=True,
+        ).encode()
     ).hexdigest()
     preview["signature"] = Signer(salt="portfold.schedule").signature(key)
-    return preview, dates, jobs, outstanding
+    return preview, dates | replacements, jobs, outstanding
 
 
 class SchedulePreview(Scoped, APIView):
@@ -219,6 +249,7 @@ class Schedule(Scoped, APIView):
         from .sea.guards import on_schedule
 
         on_schedule(request, consol)
+        sailing.reconcile(request, consol, preview["changes"])
         for task in old:
             revise(
                 task,
@@ -277,5 +308,6 @@ class Schedule(Scoped, APIView):
             tasks=rows,
             version=consol.version,
             replaces=preview["replaces"],
+            affected=preview["affected"],
         )
         return Response({"id": event.pk, "version": consol.version, "tasks": rows}, status=201)

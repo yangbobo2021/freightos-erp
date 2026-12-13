@@ -156,3 +156,4 @@ meta.md       规约的规约
 | [porttime.md](packages/porttime.md) | 目的港作业分析 |
 | [seacollection.md](packages/seacollection.md) | 提离与受监管转场 |
 | [seaassembly.md](packages/seaassembly.md) | 从委托生成海运预配 |
+| [sailingchange.md](packages/sailingchange.md) | 船名航次变更和影响核对 |

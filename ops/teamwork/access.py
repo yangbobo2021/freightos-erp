@@ -183,6 +183,8 @@ def requirements(task):
             return need("review", item.author_id) if item else Eligibility()
         return need({"ready": "send", "sent": "receive"}.get(obj.state, "supply"))
     if slug == "advance-reports":
+        if task.source == "advance-change" and obj.state not in ("review", "draft"):
+            return need("amend")
         if obj.state == "review":
             return need("review", obj.editor_id)
         return need(
