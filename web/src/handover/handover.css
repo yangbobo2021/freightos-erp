@@ -112,3 +112,46 @@
     flex: 1;
   }
 }
+.xl-nav {
+  display: flex;
+  gap: 23px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.xl-nav a {
+  padding: 0 1px 10px;
+  font-weight: 550;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+}
+.xl-nav a.active {
+  color: var(--teal);
+  border-color: currentColor;
+}
+.xl-hash {
+  font-size: 12px;
+  word-break: break-all;
+}
+.xl-houses {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 12px;
+}
+.xl-house {
+  background: #f6f9fa;
+  border: 1px solid #ebeff2;
+  padding: 14px 16px;
+  border-radius: 8px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.xl-house p {
+  font-size: 13px;
+  color: #475e6b;
+}
+.xl-check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}

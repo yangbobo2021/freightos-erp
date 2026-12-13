@@ -38,7 +38,7 @@ export type Connection = Offer & {
   offer: Scope
   direction: "out" | "in"
 }
-export function names(value: Offer) {
+export function names(value: Pick<Offer, "peer">) {
   return [value.peer.name, value.peer.code, value.peer.country].filter(Boolean).join(" · ")
 }
 export function summary(scope: Scope, t: (a: string, b: string) => string) {

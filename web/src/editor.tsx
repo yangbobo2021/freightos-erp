@@ -317,6 +317,22 @@ export function ShipmentField({
     <FinderField field={jobLink} value={value} update={(v) => update(v ? Number(v) : null)} draft={{}} />
   )
 }
+export function ConsolField({
+  value,
+  update,
+}: {
+  value: number | null
+  update: (v: number | null) => void
+}) {
+  return (
+    <FinderField
+      field={{ key: "consol", related: "consols", required: true }}
+      value={value}
+      update={(v) => update(v ? Number(v) : null)}
+      draft={{}}
+    />
+  )
+}
 export function CustomerField({
   value,
   update,

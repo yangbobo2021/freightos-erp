@@ -178,3 +178,4 @@ meta.md       规约的规约
 | [remitnotice.md](packages/remitnotice.md) | 客户付款通知与回款核验 |
 | [clienthome.md](packages/clienthome.md) | 客户首页与快捷办理 |
 | [connections.md](packages/connections.md) | 机构交接授权 |
+| [transfers.md](packages/transfers.md) | 交接发布与版本 |

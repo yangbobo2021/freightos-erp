@@ -43,3 +43,73 @@ class OfficeLink(Numbered):
                 condition=~models.Q(workspace=models.F("destination")), name="link_other_office"
             ),
         ]
+
+
+class OfficeTransfer(Numbered):
+    """Private draft until an independent lead releases this exact projection."""
+
+    link = models.ForeignKey(OfficeLink, on_delete=models.PROTECT, related_name="transfers")
+    shipment = models.ForeignKey(
+        "ops.Shipment", on_delete=models.PROTECT, null=True, related_name="+"
+    )
+    consol = models.ForeignKey("ops.Consol", on_delete=models.PROTECT, null=True, related_name="+")
+    previous = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, related_name="successors"
+    )
+    revision = models.PositiveIntegerField(default=1)
+    current = models.BooleanField(default=False)
+    state = models.CharField(max_length=12, default="draft")
+    mode = models.CharField(max_length=12)
+    reference = models.CharField(max_length=22)
+    size = models.PositiveSmallIntegerField()
+    digest = models.CharField(max_length=64)
+    payload = models.JSONField()
+    basis = models.JSONField()
+    author = models.ForeignKey("ops.Membership", on_delete=models.PROTECT, related_name="+")
+    reviewer = models.ForeignKey(
+        "ops.Membership", on_delete=models.PROTECT, null=True, related_name="+"
+    )
+    released = models.DateTimeField(null=True)
+    answered = models.DateTimeField(null=True)
+    receipt = models.CharField(max_length=22, blank=True)
+    result = models.CharField(max_length=18, blank=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            models.CheckConstraint(
+                condition=(
+                    models.Q(shipment__isnull=True, consol__isnull=False)
+                    | models.Q(shipment__isnull=False, consol__isnull=True)
+                ),
+                name="transfer_one_source",
+            ),
+            models.CheckConstraint(
+                condition=(models.Q(current=False) | models.Q(released__isnull=False)),
+                name="transfer_published",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["link", "-released"]),
+            models.Index(fields=["workspace", "state", "-id"]),
+        ]
+
+
+class ExchangeHouse(models.Model):
+    """Scoped local references are never part of the other company's projection."""
+
+    transfer = models.ForeignKey(OfficeTransfer, on_delete=models.PROTECT, related_name="houses")
+    source = models.ForeignKey(
+        "ops.Shipment", on_delete=models.PROTECT, related_name="outbound_transfers"
+    )
+    arrival = models.ForeignKey(
+        "ops.Shipment", on_delete=models.PROTECT, related_name="inbound_transfers", null=True
+    )
+    position = models.PositiveSmallIntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["transfer", "source"], name="exchange_source_once"),
+            models.UniqueConstraint(fields=["transfer", "arrival"], name="transfer_arrival_once"),
+            models.UniqueConstraint(fields=["transfer", "position"], name="transfer_house_order"),
+        ]

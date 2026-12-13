@@ -1,16 +1,27 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { useState } from "react"
 import { ArrowDownLeft, ArrowUpRight, RefreshCw, MailOpen } from "lucide-react"
-import { Link } from "react-router-dom"
+import { Link, useParams } from "react-router-dom"
 import { useApp, useLang, useQuery, useDebounced, queryString } from "../api"
-import { leads } from "../labels"
+import { leads, ops } from "../labels"
 import { Add, Heading, Empty, Flag, Load, Pager, Status } from "../ui"
 import type { Page } from "../types"
 import { Agreement, type EditLink } from "./agreement"
 import { Terms, states, names, type Connection } from "./scope"
+import { Compose } from "./compose"
+import { ReadTransfer } from "./detail"
+import { Mailbox } from "./list"
+import { Sections } from "./sections"
 import "./handover.css"
 
 export default function Handover() {
+  const { section, id } = useParams()
+  if (id) return <ReadTransfer />
+  if (section === "in" || section === "out") return <Mailbox out={section === "out"} />
+  return <Connections />
+}
+function Connections() {
+  const [compose, prepare] = useState<Connection>()
   const { workspace } = useApp()
   const { t } = useLang()
   const [page, turn] = useState(1),
@@ -42,6 +53,8 @@ export default function Handover() {
         }
       />
       <div className="stack">
+        <Sections />
+        {compose && <Compose link={compose} close={() => prepare(undefined)} />}
         {!ready && lead && (
           <Flag>
             {t("先在机构资料中设置代码，再建立合作关系。", "Add an office code before connecting.")}{" "}
@@ -120,6 +133,11 @@ export default function Handover() {
                       </small>
                     </div>
                     <div className="actions">
+                      {out && row.state === "active" && ops.includes(workspace.role) && (
+                        <button className="btn primary" onClick={() => prepare(row)}>
+                          {t("准备交接", "Prepare transfer")}
+                        </button>
+                      )}
                       <button className="btn" onClick={() => show({ action: "inspect", row })}>
                         {row.code ? t("查看核对码", "View code") : t("详情", "Details")}
                       </button>
