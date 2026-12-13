@@ -216,6 +216,11 @@ class ShipmentSerializer(DirectorySerializer):
             service_cases.guard_edit(previous, attrs)
             notices.protect(previous, attrs)
             submissions.protect(previous, attrs)
+            if (
+                hasattr(previous, "client_order")
+                and attrs.get("customer", previous.customer) != previous.customer
+            ):
+                raise ValidationError("已关联客户订舱委托，请保留委托方。")
             carriage.protect(previous, attrs)
             brokerage.protect(previous, attrs)
             fixed = set()

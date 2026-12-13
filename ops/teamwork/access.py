@@ -29,7 +29,7 @@ def group(t):
         slug = t.work_link.split("/")[2]
         if slug == "carrier-orders":
             return "carrier"
-        if slug in ("service-cases", "dispatch-notices"):
+        if slug in ("service-cases", "dispatch-notices", "client-bookings"):
             return "care"
         if slug.startswith("air-"):
             return "air"
@@ -129,6 +129,14 @@ def requirements(task):
             return need("check-cost") if p.state == "approved" else Eligibility()
 
         return need(next_action(obj))
+    if slug == "client-bookings":
+        if obj.state == "change":
+            return need("decline")
+        return (
+            need("convert" if obj.release_id else "accept")
+            if obj.state == "submitted"
+            else Eligibility()
+        )
     if slug == "client-papers":
         if obj.state in ("requested", "change"):
             return Eligibility(roles=board.write, version=obj.version)

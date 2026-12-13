@@ -8,6 +8,8 @@ from .inquiries import Inquiries, Original, Preview
 from .mailbox import Download, Mailbox
 from .prices import Estimate, Prices
 from .quotes import Copy, Quotes
+from .reservations import Bookings
+from .reservations import Preview as BookingCheck
 from .submissions import Papers
 from .tracking import Tracking
 
@@ -20,6 +22,9 @@ class Overview(ClientEndpoint):
 urlpatterns = [
     path("client-access/", ClientManagement.as_view()),
     path("client-access/<int:pk>/", ClientManagement.as_view()),
+    path("client/bookings/", Bookings.as_view()),
+    path("client/bookings/preview/", BookingCheck.as_view()),
+    path("client/bookings/<int:pk>/", Bookings.as_view()),
     path("client/jobs/", Tracking.as_view()),
     path("client/jobs/<int:pk>/", Tracking.as_view()),
     path("client/notices/", Mailbox.as_view()),

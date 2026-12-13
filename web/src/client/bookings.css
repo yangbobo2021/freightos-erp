@@ -1,0 +1,120 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.cb-composer {
+  width: min(100%, 840px);
+  margin: 0 auto;
+}
+.cb-composer .form-footer {
+  border-radius: 0 0 15px 15px;
+}
+.cb-intro,
+.cb-input,
+.cb-composer fieldset > section,
+.cb-summary,
+.cb-response {
+  padding: 24px 28px;
+}
+.cb-intro {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.cb-intro b {
+  font-size: 13px;
+  color: var(--teal);
+}
+.cb-input,
+.cb-response {
+  background: #f0f7f6;
+}
+.cb-input .actions {
+  margin-top: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.cb-input .actions > small,
+.cb-composer small,
+.cb-record small {
+  color: #536e7a;
+}
+.cb-composer h3 {
+  margin: 0 0 8px;
+}
+.cb-composer fieldset > section + section {
+  border-top: 1px solid var(--line);
+}
+.cb-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+  margin-top: 18px;
+}
+.cb-wide {
+  grid-column: 1/-1;
+}
+.cb-grid em {
+  font-style: normal;
+  color: #a44d26;
+}
+.cb-grid small {
+  color: var(--teal);
+}
+.cb-grid input:read-only,
+.cb-grid select:disabled {
+  color: #405665;
+  background: #f3f6f6;
+  opacity: 1;
+}
+.cb-grid select {
+  min-width: 0;
+  max-width: 100%;
+}
+.cb-summary p,
+.cb-response {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cb-record small {
+  display: block;
+  margin-top: 6px;
+}
+.cb-summary summary {
+  cursor: pointer;
+  color: var(--teal);
+}
+.cb-summary details {
+  border-top: 1px solid var(--line);
+}
+.cb-summary .details {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin: 20px 0;
+}
+.cb-record .file-hash {
+  margin-top: 18px;
+}
+@media (max-width: 650px) {
+  .cb-intro,
+  .cb-input,
+  .cb-composer fieldset > section,
+  .cb-summary,
+  .cb-response {
+    padding: 17px;
+  }
+  .cb-grid {
+    gap: 14px 12px;
+  }
+  .cb-summary .details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cb-grid label:has(input[type="date"]),
+  .cb-grid label:has(input[name="shipper"]),
+  .cb-grid label:has(input[name="consignee"]) {
+    grid-column: 1/-1;
+  }
+  .cb-grid input[type="date"] {
+    width: 100%;
+  }
+}

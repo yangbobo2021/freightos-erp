@@ -119,7 +119,12 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
         </>
       )}
       {approved && <PrintButton text={t("打印客户报价", "Print quote")} />}
-      {seller && approved && row.state === "approved" && !expired && (
+      {seller && row.exchange.release?.booking && (
+        <Link className="btn primary" to={"/work/client-bookings/" + row.exchange.release.booking.id}>
+          {t("查看订舱委托", "Booking request")} · {row.exchange.release.booking.number}
+        </Link>
+      )}
+      {seller && approved && row.state === "approved" && !expired && !row.exchange.release?.booking && (
         <button
           className="btn primary"
           onClick={() =>

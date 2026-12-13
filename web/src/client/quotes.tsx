@@ -39,7 +39,9 @@ export type Terms = Lane &
     weight: string | null
     volume: string | null
   }
-type Detail = ClientQuote & {
+export type OfferDetails = ClientQuote & {
+  can_book: boolean
+  booking: { id: number; number: string } | null
   digest: string
   copy: Terms
   revision: number
@@ -136,7 +138,7 @@ export function ClientQuotes() {
   )
 }
 
-function Options({ item: r }: { item: Detail }) {
+function Options({ item: r }: { item: OfferDetails }) {
   const { t } = useLang()
   const choices: Vocabulary = {
     accepted: ["接受报价", "Accept quote"],
@@ -208,7 +210,7 @@ export function ClientQuoteDetail() {
     { grant } = usePortal(),
     { id } = useParams(),
     path = "quotes/" + id
-  const { data: r, error, retry } = useClientData<Detail>(path)
+  const { data: r, error, retry } = useClientData<OfferDetails>(path)
   if (!r) return <Load error={error} retry={retry} />
   const c = r.copy
   return (
@@ -280,6 +282,22 @@ export function ClientQuoteDetail() {
           </div>
         )}
       </article>
+      {r.can_book && (
+        <div className="portal-sheet portal-line noprint">
+          <b>{t("继续安排出运", "Arrange shipping")}</b>
+          <Link className="btn primary" to={"/client/bookings/new?offer=" + r.id}>
+            {t("按此报价订舱", "Book this offer")} <ChevronRight size={15} />
+          </Link>
+        </div>
+      )}
+      {r.booking && (
+        <Link className="portal-sheet portal-line noprint" to={"/client/bookings/" + r.booking.id}>
+          <b>
+            {t("订舱委托", "Booking request")} · {r.booking.number}
+          </b>
+          <ChevronRight size={16} />
+        </Link>
+      )}
       <Options item={r} />
       {!!r.replies.length && (
         <section className="portal-sheet noprint">

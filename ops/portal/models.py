@@ -160,3 +160,62 @@ class ClientQuestion(Record):
     class Meta:
         ordering = ["-pk"]
         indexes = [m.Index(fields=["workspace", "enquiry", "answered"])]
+
+
+class FreightRequest(Numbered):
+    access = m.ForeignKey(ClientAccess, on_delete=P, related_name="bookings")
+    customer = m.ForeignKey(Customer, on_delete=P, related_name="+")
+    reference = m.CharField(max_length=120)
+    normalized = m.CharField(max_length=360)
+    release = m.ForeignKey("QuoteRelease", on_delete=P, null=True, related_name="orders")
+    shipment = m.OneToOneField(Shipment, on_delete=P, null=True, related_name="client_order")
+    state = m.CharField(max_length=16, default="submitted")
+    revision = m.PositiveIntegerField(default=1)
+    origin = m.CharField(max_length=5)
+    destination = m.CharField(max_length=5)
+    mode = m.CharField(max_length=16)
+    ready_on = m.DateField()
+    deliver_by = m.DateField(null=True)
+    owner = m.ForeignKey(Membership, on_delete=P, null=True, related_name="+")
+    evidence = m.CharField(max_length=300, blank=True)
+    withdrawal = m.CharField(max_length=300, blank=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["customer", "normalized"],
+                condition=m.Q(state__in=("submitted", "change", "opened")),
+                name="live_client_reference",
+            ),
+            m.UniqueConstraint(
+                fields=["release"],
+                condition=m.Q(state__in=("submitted", "change", "opened")),
+                name="one_active_quote_request",
+            ),
+            m.CheckConstraint(
+                condition=m.Q(state="opened", shipment__isnull=False, owner__isnull=False)
+                | m.Q(state__in=("submitted", "change", "withdrawn", "declined"), shipment=None),
+                name="valid_client_request",
+            ),
+        ]
+        indexes = [m.Index(fields=["workspace", "state", "ready_on"])]
+
+
+class FreightVersion(Record):
+    request = m.ForeignKey(FreightRequest, on_delete=P, related_name="editions")
+    revision = m.PositiveIntegerField()
+    instructions = m.TextField(max_length=4000, blank=True)
+    cargo = m.JSONField()
+    extracted = m.JSONField(default=dict)
+    checksum = m.CharField(max_length=64)
+    answer = m.CharField(max_length=300, blank=True)
+    result = m.CharField(max_length=16, blank=True)
+    answered_at = m.DateTimeField(null=True)
+    answered_by = m.ForeignKey(Membership, on_delete=P, null=True, related_name="+")
+
+    class Meta:
+        ordering = ["-revision"]
+        constraints = [
+            m.UniqueConstraint(fields=["request", "revision"], name="client_order_history")
+        ]

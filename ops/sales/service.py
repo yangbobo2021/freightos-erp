@@ -209,12 +209,21 @@ def activity(req, item, data):
     log(req, item, kind, evidence, before)
 
 
+def check_order(q):
+    from ..portal.models import FreightRequest
+    from ..portal.reservations import OPEN as pending
+
+    if FreightRequest.objects.filter(release__quote=q, state__in=pending).exists():
+        raise Conflict("报价 " + q.number + " 已关联待处理的订舱委托，请先核实客户要求。")
+
+
 def close_alternatives(req, item, reason, winner=None):
     alternatives = unresolved(item)
     if winner:
         alternatives = alternatives.exclude(pk=winner.pk)
     ended = []
     for q in alternatives:
+        check_order(q)
         ended.append(summary(q))
         revise(q, state="void")
         record_event(req, q, "void", reason=reason, opportunity=item.number)

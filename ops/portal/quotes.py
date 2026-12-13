@@ -128,8 +128,18 @@ def detail(req, item):
     shipment = None
     if q.state == "won" and permitted(req, "track"):
         shipment = published(req).filter(quote=q).values("id", "number").first()
+    booking = None
+    eligible = permitted(req, "booking") and item.status == "accepted"
+    if eligible:
+        booking = (
+            item.orders.filter(access=req.portal, state__in=("submitted", "change", "opened"))
+            .values("id", "number")
+            .first()
+        )
     return dict(
         **summary(item),
+        booking=booking,
+        can_book=bool(eligible and not booking and current(q)),
         digest=item.digest,
         copy=item.presentation,
         revision=item.version_sent,

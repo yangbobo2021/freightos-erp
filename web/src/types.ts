@@ -325,6 +325,7 @@ export type OfferEvent = {
   follow_on: string | null
 }
 export type Publication = {
+  booking: { id: number; number: string; state: string } | null
   hidden_at: string | null
   id: number
   owner: number

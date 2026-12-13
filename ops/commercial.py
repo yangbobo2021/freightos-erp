@@ -254,7 +254,15 @@ class QuoteDetail(QuoteSerializer):
         return offers.describe(obj)
 
 
-def convert(request, quote, evidence):
+def convert(request, quote, evidence, *, order=None):
+    from .portal.models import FreightRequest
+    from .portal.reservations import OPEN
+
+    live = FreightRequest.objects.filter(
+        workspace=request.workspace, release__quote=quote, state__in=OPEN
+    ).first()
+    if live != order:
+        raise Conflict("已有关联客户订舱委托，请在客户订舱工作台核实并转单。")
     presentation.current(quote)
     if quote.state != "approved" or quote.valid_until < timezone.localdate():
         raise ValidationError("请使用已批准且未过期的报价。")
@@ -274,6 +282,14 @@ def convert(request, quote, evidence):
     for k in ("weight", "volume"):
         if getattr(quote, k) is not None:
             cargo[k] = getattr(quote, k)
+    fields = {}
+    if order:
+        from .portal.reservations import checked
+
+        fields = checked(order).cargo
+        for k in ("shipper", "consignee", "incoterm", "weight", "volume", "packages"):
+            if fields.get(k):
+                cargo[k] = fields[k]
     job = Shipment.objects.create(
         workspace=workspace,
         number=next_number(workspace, "S"),
@@ -289,10 +305,10 @@ def convert(request, quote, evidence):
         destination=quote.destination,
         equipment=quote.equipment,
         quantity=quote.quantity,
-        goods=quote.goods,
-        ready_on=quote.ready_on,
+        goods=fields.get("goods") or quote.goods,
+        ready_on=order.ready_on if order else quote.ready_on,
         owner=request.member,
-        reference=quote.number,
+        reference=order.reference if order else quote.number,
     )
     if contract:
         tariff = quote.rate.agreement
@@ -333,6 +349,7 @@ def convert(request, quote, evidence):
         revise(enquiry, state="won")
         record_event(request, enquiry, "won", shipment=job.number)
         for other in enquiry.quotes.exclude(pk=quote.pk).exclude(state="void"):
+            pipeline.check_order(other)
             revise(other, state="void")
             record_event(request, other, "void", reason="同一委托已有成交报价")
     trigger(request, job, timezone.localdate())
@@ -476,6 +493,7 @@ class Quotes(EditRecords):
         if quote.state in ("won", "void"):
             raise ValidationError("报价已结束。")
         note = text_input(request, "reason")
+        pipeline.check_order(quote)
         revise(quote, state="void")
         record_event(request, quote, "void", reason=note)
         pipeline.changed(request, quote, "withdraw")

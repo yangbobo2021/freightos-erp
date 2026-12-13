@@ -10,6 +10,7 @@ import { type CustomerGrant, range, labels, explain } from "./scope"
 import { PortalContext, type Environment, useClientData, usePortal } from "./runtime"
 import "./portal.css"
 import { Inquiries, InquiryDetail } from "./inquiries"
+import { Bookings, BookingDetail } from "./bookings"
 import { ClientQuotes, ClientQuoteDetail } from "./quotes"
 import { Prices, PriceDetail } from "./prices"
 import { Papers, PaperDetail } from "./papers"
@@ -44,6 +45,13 @@ const modules: {
     label: ["专属价", "My rates"],
     main: Prices,
     detail: PriceDetail,
+  },
+  {
+    to: "bookings",
+    permission: "booking",
+    label: ["我的订舱", "My bookings"],
+    main: Bookings,
+    detail: BookingDetail,
   },
   { to: "jobs", permission: "track", label: labels.track, main: Shipments, detail: Shipment },
   {

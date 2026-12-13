@@ -113,6 +113,9 @@ def describe(q):
     summary["release"] = dict(
         id=release.pk,
         hidden_at=release.hidden_at,
+        booking=release.orders.filter(state__in=("submitted", "change", "opened"))
+        .values("id", "number", "state")
+        .first(),
         owner=release.owner_id,
         sent_by=release.issued_by_id,
         issued_on=release.issued_on,
