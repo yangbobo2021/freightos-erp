@@ -67,6 +67,7 @@ const RemittanceView = lazy(() => import("./ledger").then((m) => ({ default: m.R
 const Aging = lazy(() => import("./ledger").then((m) => ({ default: m.Aging })))
 const Pipeline = lazy(() => import("./sales"))
 const Catalogue = lazy(() => import("./directory/catalogue"))
+const AccessGrants = lazy(() => import("./client/grants"))
 const Teamwork = lazy(() => import("./teamwork"))
 const Performance = lazy(() => import("./metrics"))
 const CashFlow = lazy(() => import("./cashflow"))
@@ -472,6 +473,12 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                         <Globe2 />
                         {lang === "zh" ? "English" : "简体中文"}
                       </button>
+                      {!!session.portals?.length && (
+                        <a href="/client/">
+                          <Globe2 />
+                          {t("客户门户", "Client portal")}
+                        </a>
+                      )}
                       <button onClick={onLogout}>
                         <LogOut />
                         {t("退出登录", "Sign out")}
@@ -530,6 +537,9 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                 <Route path="/decisions" element={<Decisions />} />
                 {billing && <Route path="/pipeline/:id?" element={<Pipeline key={pathname} />} />}
                 <Route path="/directory/:kind" element={<Catalogue key={pathname} />} />
+                {leads.includes(workspace.role) && (
+                  <Route path="/client-access/:id" element={<AccessGrants key={pathname} />} />
+                )}
                 {leads.includes(workspace.role) && <Route path="/teamwork" element={<Teamwork />} />}
                 <Route path="/map" element={<NetworkPage />} />
                 {reporting && (

@@ -94,9 +94,9 @@ def scoped(request, model, pk):
     return get_object_or_404(model, workspace=request.workspace, pk=positive_id(pk))
 
 
-def fingerprint(request):
+def fingerprint(request, identity=None):
     digest = hashlib.sha256(
-        f"{request.member.role} {request.method} {request.get_full_path()}".encode()
+        f"{identity or request.member.role} {request.method} {request.get_full_path()}".encode()
     )
     if request.content_type.startswith("multipart/form-data"):
         for name in sorted(request.POST):
@@ -120,15 +120,11 @@ STATION_BOARDS = {
 }
 
 
-class Scoped:
-    """Resolve membership on every request, serialize writes within one workspace."""
+class AtomicWork:
+    """Share the unit of work but keep staff and client authority checks separate."""
 
-    write_roles = (Role.ADMIN,)
-    commercial_only = False
-    action_roles = {}
     readonly_post = False
-    use_receipts = True
-    station_access = False
+    receipt_model = Receipt
 
     def dispatch(self, request, *args, **kwargs):
         with timezone.override(None):
@@ -143,12 +139,22 @@ class Scoped:
             if not 200 <= response.status_code < 300:
                 transaction.set_rollback(True)
             elif getattr(self, "receipt", None) and not response.exception:
-                Receipt.objects.create(
+                self.receipt_model.objects.create(
                     **self.receipt,
                     response=json.loads(JSONRenderer().render(response.data)),
                     status=response.status_code,
                 )
             return response
+
+
+class Scoped(AtomicWork):
+    """Resolve membership on every request, serialize writes within one workspace."""
+
+    write_roles = (Role.ADMIN,)
+    commercial_only = False
+    action_roles = {}
+    use_receipts = True
+    station_access = False
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)

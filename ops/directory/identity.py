@@ -278,6 +278,11 @@ def decide(req, source):
     )
     if decision == "duplicate":
         revise(source, active=False, duplicate_of=keeper)
+        from ..dispatches.service import refresh
+        from ..portal.grants import on_party
+
+        on_party(req, source)
+        refresh(req, source.dispatch_notices.all())
     else:
         revise(source)
     revise(keeper)

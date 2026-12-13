@@ -143,6 +143,9 @@ class Customers(EditRecords):
 
         super().perform_update(serializer)
         refresh(self.request, serializer.instance.dispatch_notices.all())
+        from ..portal.grants import on_party
+
+        on_party(self.request, serializer.instance)
 
     search_fields = (
         "number",

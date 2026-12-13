@@ -1,0 +1,132 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.grant-list > button,
+.grant-pick button,
+.grant-event {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(120px, 1fr) minmax(120px, 1.35fr) minmax(156px, 0.95fr) auto;
+  gap: 14px;
+  text-align: left;
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  padding: 17px 10px;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.grant-list > button:hover,
+.grant-pick button:hover:not(:disabled) {
+  background: #f2f9f8;
+}
+.grant-list small,
+.access-rights small,
+.grant-event small,
+.grant-pick small {
+  display: block;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.grant-list [data-status="active"],
+.grant-list svg,
+.grant-event svg,
+.access-subject b {
+  color: var(--dark);
+}
+.grant-list [data-status="pending"] {
+  color: #975300;
+}
+.grant-list [data-status="revoked"],
+.grant-list [data-status="expired"] {
+  color: var(--muted);
+}
+.grant-empty {
+  padding: 32px 0;
+  text-align: center;
+  color: var(--muted);
+}
+.grant-event {
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start;
+  padding: 12px 0;
+  gap: 8px;
+}
+.grant-event svg {
+  margin-top: 3px;
+}
+.grant-event p {
+  margin: 5px 0;
+}
+.grant-jobs label {
+  margin: 7px 0;
+}
+.grant-pick {
+  max-height: 165px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.grant-pick button {
+  grid-template-columns: 0.9fr 1.2fr 1fr;
+  font-size: 13px;
+  padding: 9px 12px;
+}
+.grant-pick button:first-child {
+  border: 0;
+}
+.grant-pick button:disabled {
+  opacity: 0.5;
+}
+.access-rights {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.access-rights .check,
+.access-subject {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.access-rights .check:has(:checked),
+.access-subject {
+  background: #eff9f7;
+  border-color: #c0e3dc;
+}
+.access-subject {
+  display: flex;
+  gap: 8px 18px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.access-rights .check {
+  align-items: flex-start;
+}
+.access-rights input {
+  margin-top: 3px;
+}
+@media (max-width: 740px) {
+  .grant-list > button {
+    grid-template-columns: 1fr auto;
+    gap: 6px 9px;
+    padding: 14px 0;
+  }
+  .grant-list > button div {
+    grid-column: 1;
+  }
+  .grant-list > button svg {
+    grid-row: 1/4;
+    grid-column: 2;
+  }
+  .access-rights {
+    grid-template-columns: 1fr;
+  }
+  .grant-pick button {
+    grid-template-columns: 1fr auto;
+    gap: 5px;
+  }
+  .grant-pick small {
+    grid-column: 1/-1;
+  }
+}

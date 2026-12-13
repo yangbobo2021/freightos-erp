@@ -75,7 +75,10 @@ def session_data(request):
         "setup": settings.ALLOW_SETUP and not Workspace.objects.exists(),
     }
     if request.user.is_authenticated:
+        from .portal.access import sessions
+
         result.update(
+            portals=sessions(request.user),
             user={
                 "id": request.user.pk,
                 "name": request.user.first_name or request.user.username,
@@ -132,6 +135,10 @@ class Session(APIView):
             self.first_run(request)
         elif op == "join":
             self.join(request)
+        elif op == "client_join":
+            from .portal.grants import claim
+
+            claim(request)
         elif op == "password" and request.user.is_authenticated:
             if not request.user.check_password(str(request.data.get("old", ""))):
                 raise ValidationError("原密码错误。")
@@ -193,6 +200,8 @@ class Session(APIView):
             raise ValidationError("该邀请已失效。")
         product.check_role(invite.workspace, invite.role)
         user = request.user if request.user.is_authenticated else account(request.data)
+        if user.portal_access.filter(workspace=invite.workspace).exclude(state="revoked").exists():
+            raise PermissionDenied("请先核实当前客户授权或使用独立的员工账号。")
         if Membership.objects.filter(workspace=invite.workspace, user=user, active=True).exists():
             raise ValidationError("你已是该空间的成员。")
         member, _ = Membership.objects.update_or_create(

@@ -45,7 +45,13 @@ export type Workspace = {
   model: string
 }
 export type User = { id: number; username: string; name: string }
-export type Session = { user: User | null; workspaces?: Workspace[]; setup: boolean; csrf: string }
+export type Session = {
+  portals?: import("./client/scope").CustomerGrant[]
+  user: User | null
+  workspaces?: Workspace[]
+  setup: boolean
+  csrf: string
+}
 export type Member = User & { user: number; role: Role; active: boolean }
 export type Port = { zh: string; en: string; lon: number; lat: number }
 export type Ports = Record<string, Port>

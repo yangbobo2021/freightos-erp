@@ -26,6 +26,7 @@ from django.utils import timezone
 from ops.accounts import initialize
 from ops.models import Invitation, Enquiry, Attachment, Customer
 from ops.hubs.models import Station, ServiceRun
+from ops.portal.models import ClientInvite, ClientAccess
 import hashlib
 from ops.training import populate
 u=User.objects.create_user('drill')
@@ -45,6 +46,9 @@ e=Enquiry.objects.create(workspace=ws,number="IN00001",source_name="mail.eml",or
 Attachment.objects.create(workspace=ws,enquiry=e,filename="packing.txt",mime="text/plain",data=blob,checksum=hashlib.sha256(blob).hexdigest())
 Session.objects.create(session_key='test',session_data='',expire_date=timezone.now())
 Invitation.objects.create(workspace=ws,role='sales',digest='test',expires_at=timezone.now())
+access=ClientAccess.objects.create(workspace=ws,customer=ws.customer_set.first(),creator=ws.membership_set.first(),
+    number="CA-DR",username="drill-customer",contact="Customer",scope="account",permissions=["track"],until=timezone.localdate())
+ClientInvite.objects.create(access=access,digest='test-client',expires_at=timezone.now())
 """
 PRODUCTION_CHECK = """
 from django.test import Client
@@ -85,7 +89,8 @@ def fingerprints(name, postgres):
         persisted = [
             v[0][4:]
             for v in conn.execute(tables)
-            if re.fullmatch(r"ops_[a-z0-9_]+", v[0]) and v[0] != "ops_invitation"
+            if re.fullmatch(r"ops_[a-z0-9_]+", v[0])
+            and v[0] not in ("ops_invitation", "ops_clientinvite")
         ]
         for table in sorted(persisted):
             h = hashlib.sha256()
@@ -102,7 +107,7 @@ def fingerprints(name, postgres):
             assert hashlib.sha256(data).hexdigest() == checksum
         transient = [
             conn.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
-            for t in ("django_session", "ops_invitation")
+            for t in ("django_session", "ops_invitation", "ops_clientinvite")
         ]
         return result, transient
 
@@ -171,7 +176,7 @@ def main():
                 run("shell", "-c", PRODUCTION_CHECK, PORTFOLD_STATIC_ROOT=tmp + "/assets")
             run("shell", "-c", SEED)
             records, transient = fingerprints(source, pg)
-            assert transient == [1, 1]
+            assert transient == [1, 1, 1]
             assert (
                 min(
                     records[t][0]
@@ -185,7 +190,7 @@ def main():
             run("snapshot", "restore", backup, "--to", source, reject="already exists")
             run("snapshot", "restore", backup, "--to", target)
             tracked.append(target)
-            assert fingerprints(target, pg) == (records, [0, 0])
+            assert fingerprints(target, pg) == (records, [0, 0, 0])
             assert fingerprints(source, pg) == (records, transient)
             with open(backup, "r+b") as out:
                 out.seek(-1, 2)

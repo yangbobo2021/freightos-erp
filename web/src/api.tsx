@@ -43,10 +43,19 @@ export type Options = {
   download?: boolean
 }
 export type Client = <T = unknown>(path: string, options?: Options) => Promise<T>
-export function createClient(lang: Lang, csrf: string, workspace?: number): Client {
+export function createClient(
+  lang: Lang,
+  csrf: string,
+  workspace?: number,
+  customer?: { id: number; version: number },
+): Client {
   return async <T,>(path: string, options: Options = {}) => {
     const headers = new Headers()
     if (workspace) headers.set("X-Workspace", String(workspace))
+    if (customer) {
+      headers.set("X-Client-Access", String(customer.id))
+      headers.set("X-Client-Version", String(customer.version))
+    }
     let body
     if (options.data !== undefined) {
       headers.set("X-CSRFToken", csrf)
@@ -74,7 +83,7 @@ export function createClient(lang: Lang, csrf: string, workspace?: number): Clie
         : lang === "zh"
           ? "请求失败，请刷新后重试。"
           : "Request failed. Refresh and try again."
-      if (response.status === 403 && resource !== "session")
+      if ((response.status === 403 || (customer && response.status === 409)) && resource !== "session")
         window.dispatchEvent(new Event("check-session"))
       throw new ApiError(response.status, message)
     }

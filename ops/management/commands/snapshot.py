@@ -15,7 +15,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 CHECK_TABLES = ("ops_workspace", "ops_audit", "ops_document", "ops_charge")
-DISCARD = ("django_session", "ops_invitation")
+DISCARD = ("django_session", "ops_invitation", "ops_clientinvite")
 
 
 @contextmanager
@@ -38,7 +38,13 @@ def sqlite_copy(source, destination, *, restoring=False):
         reader.backup(writer)
         if restoring:
             with writer:
+                tables = {
+                    row[0]
+                    for row in writer.execute("SELECT name FROM sqlite_master WHERE type='table'")
+                }
                 for table in DISCARD:
+                    if table == "ops_clientinvite" and table not in tables:
+                        continue
                     writer.execute(f"DELETE FROM {table}")
     check_sqlite(destination)
 
@@ -114,6 +120,11 @@ def pg_restore(path, target):
             for table in CHECK_TABLES:
                 db.execute(sql.SQL("SELECT id FROM {} LIMIT 1").format(sql.Identifier(table)))
             for table in DISCARD:
+                if (
+                    table == "ops_clientinvite"
+                    and not db.execute("SELECT to_regclass(%s)", [table]).fetchone()[0]
+                ):
+                    continue
                 db.execute(sql.SQL("DELETE FROM {}").format(sql.Identifier(table)))
     except Exception as err:
         raise CommandError(

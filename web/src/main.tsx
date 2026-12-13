@@ -42,6 +42,8 @@ function Account({
   const { t } = useLang()
   const [visible, setVisible] = useState(false)
   const [existing, setExisting] = useState(false)
+  const forClient = location.pathname.startsWith("/client/") || location.pathname === "/client"
+  const redeem = forClient ? "client_join" : "join"
   const joining = !!token,
     setup = session.setup && !joining
   const register = setup || (joining && !existing && !session.user)
@@ -51,14 +53,18 @@ function Account({
     let next = await api<Session>("session", {
       data: {
         ...data,
-        action: setup ? "setup" : register || session.user ? "join" : "login",
+        action: setup ? "setup" : register || session.user ? redeem : "login",
         training: !!data.training,
         token,
       },
     })
     if (joining && existing && !session.user)
-      next = await createClient("zh", next.csrf)<Session>("session", { data: { action: "join", token } })
-    if (joining) history.replaceState({}, "", "/")
+      next = await createClient("zh", next.csrf)<Session>("session", { data: { action: redeem, token } })
+    if (joining) history.replaceState({}, "", forClient ? "/client/" : "/")
+    if (forClient && joining) {
+      const target = next.portals?.find((x) => x.state === "pending")
+      if (target) localStorage.setItem("pf-portal", String(target.id))
+    }
     complete(next, setup || joining ? next.workspaces?.at(-1)?.id : undefined)
   })
   return (
@@ -89,8 +95,12 @@ function Account({
             {setup
               ? t("创建工作空间", "Create workspace")
               : joining
-                ? t("加入团队", "Join your team")
-                : t("欢迎回来", "Welcome back")}
+                ? forClient
+                  ? t("开通客户门户", "Join the client portal")
+                  : t("加入团队", "Join your team")
+                : forClient
+                  ? t("登录客户门户", "Client sign in")
+                  : t("欢迎回来", "Welcome back")}
           </h1>
           <p>
             {setup
@@ -101,8 +111,15 @@ function Account({
               : joining
                 ? session.user
                   ? t("以当前账号加入", "Join as") + " " + session.user.username
-                  : t("使用一次性邀请加入工作空间。", "Redeem a single-use invitation.")
-                : t("登录你的物流工作空间。", "Sign in to your operations workspace.")}
+                  : forClient
+                    ? t(
+                        "请使用邀请指定的账号。货代核实身份后即可访问授权业务。",
+                        "Use the account named on the invitation. Your forwarder will verify access.",
+                      )
+                    : t("使用一次性邀请加入工作空间。", "Redeem a single-use invitation.")
+                : forClient
+                  ? t("查询货物、核对单证和账单。", "Track your freight, documents and invoices.")
+                  : t("登录你的物流工作空间。", "Sign in to your operations workspace.")}
           </p>
           {setup && (
             <label>
@@ -204,7 +221,19 @@ function Account({
                     : t("使用已有账号", "Use an existing account")}
                 </button>
               )}
-              <a className="muted" href="/">
+              {session.user && (
+                <button
+                  type="button"
+                  className="plain accent"
+                  onClick={async () => {
+                    await api("session", { data: { action: "logout" } })
+                    location.reload()
+                  }}
+                >
+                  {t("换个账号", "Switch account")}
+                </button>
+              )}
+              <a className="muted" href={forClient ? "/client/" : "/"}>
                 {t("取消", "Cancel")}
               </a>
             </div>
@@ -224,6 +253,7 @@ function Account({
   )
 }
 
+const ClientPortal = lazy(() => import("./client"))
 function App() {
   const [lang, setLang] = useState<Lang>(() => (localStorage.getItem("pf-lang") === "en" ? "en" : "zh"))
   const locale = useMemo(
@@ -238,7 +268,10 @@ function App() {
   const [failure, setFailure] = useState("")
   const [selected, setSelected] = useState(Number(localStorage.getItem("pf-workspace")))
   const [token, setToken] = useState(
-    () => new URLSearchParams(location.hash.slice(1)).get("invite") || "",
+    () =>
+      new URLSearchParams(location.hash.slice(1)).get(
+        location.pathname.startsWith("/client/") ? "client" : "invite",
+      ) || "",
   )
   const workspace = session?.workspaces?.find((w) => w.id === selected) ?? session?.workspaces?.[0]
   const api = useMemo(
@@ -277,7 +310,7 @@ function App() {
   const logout = async () => {
     setSession(await api<Session>("session", { data: { action: "logout" } }))
     setToken("")
-    history.replaceState({}, "", "/")
+    history.replaceState({}, "", location.pathname.startsWith("/client/") ? "/client/" : "/")
   }
   return (
     <Locale.Provider value={locale}>
@@ -294,6 +327,14 @@ function App() {
             setSession(s)
           }}
         />
+      ) : location.pathname === "/client" ||
+        location.pathname.startsWith("/client/") ||
+        (!workspace && session.portals?.length) ? (
+        <Suspense fallback={<Load />}>
+          <BrowserRouter>
+            <ClientPortal session={session} logout={logout} reload={reload} />
+          </BrowserRouter>
+        </Suspense>
       ) : workspace ? (
         <BrowserRouter>
           <WorkspaceApp

@@ -53,6 +53,11 @@ function CustomerView({ row }: PanelProps<Customer>) {
         actions={
           <>
             {!row.duplicate_of && <EditButton kind="customers" row={row} />}
+            {leads.includes(workspace.role) && (
+              <Link className="btn" to={"/client-access/" + row.id}>
+                {t("客户门户授权", "Client access")}
+              </Link>
+            )}
             {commercial.includes(workspace.role) && (
               <Link className="btn" to={"/credit?customer=" + row.id}>
                 {t("客户授信", "Credit")}
