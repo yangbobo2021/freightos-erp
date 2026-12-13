@@ -14,6 +14,7 @@ import { company, incoming, toReferences, type Reuse, type Entry } from "./direc
 import { Profile } from "./directory/party"
 import { Picker } from "./directory/picker"
 import { UploadBatch, inputFiles } from "./inbound"
+import { useOptions } from "./options"
 import "./editor.css"
 
 const equipment = unitOptions((zh) => zh).map(([value]) => value)
@@ -355,7 +356,8 @@ function FinderField({ field, value, update, draft }: Props) {
   const [show, setShow] = useState(false)
   const [filter, setFilter] = useState("")
   const [quick, setQuick] = useState(false)
-  const search = useDebounced(filter)
+  const target = useRef<HTMLButtonElement>(null)
+  const search = useDebounced(filter, 160)
   const holder = useRef<HTMLDivElement>(null)
   const type = field.related!
   const linked = useQuery<Customer | Consol | Shipment>(value ? type + "/" + value : null)
@@ -369,17 +371,38 @@ function FinderField({ field, value, update, draft }: Props) {
   if (type === "shipments") query.open = 1
   if (type === "customers") query.active = true
   const options = useQuery<Page<Customer | Consol | Shipment>>(
-    show ? type + "?" + queryString(query) : null,
+    show && filter === search ? type + "?" + queryString(query) : null,
   )
   useEffect(() => {
     if (!show) return
     const close = (e: PointerEvent) => {
-      if (!holder.current?.contains(e.target as Node)) setShow(false)
+      if (!holder.current?.contains(e.target as Node)) {
+        setShow(false)
+        setFilter("")
+      }
     }
     document.addEventListener("pointerdown", close)
     return () => document.removeEventListener("pointerdown", close)
   }, [show])
   const label = field.label || t(...fields[field.key])
+  const loading = filter !== search || options.loading
+  const close = () => {
+    setShow(false)
+    setFilter("")
+    target.current?.focus()
+  }
+  const choices = useOptions({
+    open: show,
+    loading,
+    label,
+    rows: options.data?.results,
+    choose: (option) => {
+      update(option.id)
+      close()
+    },
+    escape: close,
+    onTab: close,
+  })
   return (
     <div className="lookup" ref={holder}>
       <div className="lookup-label">
@@ -405,10 +428,20 @@ function FinderField({ field, value, update, draft }: Props) {
       <div className="lookup-value">
         <button
           type="button"
+          ref={target}
           aria-expanded={show}
+          aria-haspopup="listbox"
+          aria-controls={show ? choices.list.id : undefined}
           aria-label={label}
+          title={linked.data && referenceName(linked.data)}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+              e.preventDefault()
+              setShow(true)
+            }
+          }}
           disabled={field.locked}
-          onClick={() => setShow(!show)}
+          onClick={() => (show ? close() : setShow(true))}
         >
           <span className={value ? "" : "muted"}>
             {value
@@ -424,52 +457,42 @@ function FinderField({ field, value, update, draft }: Props) {
             type="button"
             className="icon"
             aria-label={t("清除选择", "Clear")}
-            onClick={() => update(null)}
+            onClick={() => {
+              update(null)
+              close()
+            }}
           >
             <X size={14} />
           </button>
         )}
       </div>
       {show && (
-        <div
-          className="picker"
-          onKeyDown={(e) => {
-            if (e.key === "Escape") {
-              e.preventDefault()
-              setShow(false)
-            }
-            if (e.key === "Enter") e.preventDefault()
-          }}
-        >
+        <div className="picker">
           <div className="search-line">
             <Search size={15} />
             <input
+              {...choices.input}
               autoFocus
+              maxLength={160}
               value={filter}
               placeholder={t("输入名称或编号…", "Type a name or reference…")}
               onChange={(e) => setFilter(e.target.value)}
             />
           </div>
-          {options.loading ? (
-            <Spinner />
-          ) : options.data?.results.length ? (
-            options.data.results.map((option) => (
-              <button
-                type="button"
-                key={option.id}
-                onClick={() => {
-                  update(option.id)
-                  setShow(false)
-                  setFilter("")
-                }}
-              >
-                {referenceName(option)}
-                {option.id === Number(value) && <Check size={15} />}
-              </button>
-            ))
-          ) : (
-            <p>{options.error || t("未找到符合条件的记录", "No matching records")}</p>
-          )}
+          <div className="picker-list" {...choices.list}>
+            {loading ? (
+              <Spinner />
+            ) : choices.results?.length ? (
+              choices.results.map((option, i) => (
+                <button type="button" key={option.id} {...choices.item(i)}>
+                  {referenceName(option)}
+                  {option.id === Number(value) && <Check size={15} />}
+                </button>
+              ))
+            ) : (
+              <p role="status">{options.error || t("未找到符合条件的记录", "No matching records")}</p>
+            )}
+          </div>
         </div>
       )}
       {quick && (

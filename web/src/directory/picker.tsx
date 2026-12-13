@@ -4,6 +4,7 @@ import { BookOpenText, ChevronRight, MapPin, X } from "lucide-react"
 import { Link } from "react-router-dom"
 import { useLang, useQuery, useDebounced, queryString } from "../api"
 import { fields } from "../labels"
+import { useOptions } from "../options"
 import { categories } from "../movement"
 import { Empty, Load, Modal } from "../ui"
 import type { Entry, Slots, Snapshot } from "./data"
@@ -44,7 +45,9 @@ export function Picker({
   const [search, set] = useState("")
   const q = useDebounced(search)
   const { data, ...state } = useQuery<Entry[]>(
-    open ? "directory/lookup?" + queryString({ key: slot, customer: customer || undefined, q }) : null,
+    open && search === q
+      ? "directory/lookup?" + queryString({ key: slot, customer: customer || undefined, q })
+      : null,
   )
   const goods = slot === "goods"
   const label = title || t(...fields[slot])
@@ -57,6 +60,18 @@ export function Picker({
     show(false)
     set("")
   }
+  const loading = search !== q || state.loading
+  const choices = useOptions({
+    open,
+    loading,
+    label: button,
+    rows: data,
+    choose: (item) => {
+      choose(item)
+      close()
+    },
+    escape: close,
+  })
   return (
     <div className="directory-pick">
       {picked ? (
@@ -83,7 +98,8 @@ export function Picker({
         <Modal title={button} close={close}>
           <section className="modal-body directory-dialog">
             <input
-              type="search"
+              type="text"
+              {...choices.input}
               autoFocus
               maxLength={160}
               placeholder={
@@ -92,26 +108,16 @@ export function Picker({
                   : t("名称、别名、网点、城市或登记号", "Name, alias, site, city or registration")
               }
               value={search}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") e.preventDefault()
-              }}
               onChange={(e) => set(e.target.value)}
             />
-            <div className="directory-options">
-              {!data ? (
+            <div className="directory-options" {...choices.list}>
+              {!choices.results ? (
                 <Load {...state} />
-              ) : !data.length ? (
+              ) : !choices.results.length ? (
                 <Empty>{t("没有符合条件的有效资料", "No active matches")}</Empty>
               ) : (
-                data.map((item) => (
-                  <button
-                    key={item.id + "-" + (item.site?.id || "")}
-                    type="button"
-                    onClick={() => {
-                      choose(item)
-                      close()
-                    }}
-                  >
+                choices.results.map((item, i) => (
+                  <button key={item.id + "-" + (item.site?.id || "")} type="button" {...choices.item(i)}>
                     <div>
                       <b>{heading(item)}</b>
                       <small>{meta(item)}</small>

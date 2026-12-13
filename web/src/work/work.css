@@ -282,8 +282,7 @@
   font-weight: 400;
   overflow-wrap: anywhere;
 }
-.work-options button[aria-selected="true"],
-.work-options button:hover {
+.work-options button[aria-selected="true"] {
   background: var(--tint);
   color: var(--dark);
 }

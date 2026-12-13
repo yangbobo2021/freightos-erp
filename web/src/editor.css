@@ -58,10 +58,13 @@
   left: 0;
   width: 100%;
   padding: 5px;
-  max-height: 200px;
-  overflow: auto;
   z-index: 8;
   box-shadow: 0 5px 24px #0c2d4120;
+}
+.picker-list {
+  max-height: min(158px, 36dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 .picker .search-line {
   display: flex;
@@ -70,8 +73,7 @@
   border-bottom: 1px solid var(--line);
   padding: 0 9px;
   background: white;
-  position: sticky;
-  top: -5px;
+  min-width: 0;
 }
 .picker button,
 .picker p {
@@ -84,11 +86,20 @@
   padding: 10px;
   text-align: left;
 }
-.picker button:hover {
+.picker-list button,
+.picker-list p {
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.picker-list svg {
+  flex: none;
+}
+.picker button[aria-selected="true"] {
+  color: var(--dark);
   background: var(--tint);
 }
 .modal-body:has(.picker) {
-  padding-bottom: 210px;
+  padding-bottom: 224px;
 }
 .upload {
   display: flex;

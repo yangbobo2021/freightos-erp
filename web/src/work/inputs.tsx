@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { useState, useRef, useEffect, useId } from "react"
+import { useState, useRef, useEffect } from "react"
 import { ChevronDown, Plus, Trash2, X } from "lucide-react"
 import { useLang, useQuery, useDebounced } from "../api"
 import { TimeInput, stationCode } from "./time-input"
@@ -7,6 +7,7 @@ import { AirportField } from "../editor"
 import { ScanInput } from "./scan"
 import { PhotoInput, SignatureInput } from "./proof"
 import { Spinner } from "../ui"
+import { useOptions } from "../options"
 import type { Field, Values, Value } from "./types"
 
 type Selection = { id: number; text: string }
@@ -46,21 +47,22 @@ function Reference({
   const [query, type] = useState("")
   const [open, show] = useState(false)
   const [selected, set] = useState<Selection>()
-  const [cursor, aim] = useState(0)
   const root = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
-  const list = useId()
   const term = useDebounced(query, 160)
-  const items = useQuery<Selection[]>(open ? url + "?q=" + encodeURIComponent(term) : null)
+  const items = useQuery<Selection[]>(
+    open && term === query ? url + "?q=" + encodeURIComponent(term) : null,
+  )
   const initial = useQuery<Selection[]>(id && id !== selected?.id ? url + "?id=" + id : null)
   const value = id ? (id === selected?.id ? selected : initial.data?.[0]) : undefined
-  useEffect(() => {
-    aim(0)
-  }, [term])
+  const cancel = () => {
+    show(false)
+    type("")
+  }
   useEffect(() => {
     if (!open) return
     function close(e: MouseEvent) {
-      if (!root.current?.contains(e.target as Node)) show(false)
+      if (!root.current?.contains(e.target as Node)) cancel()
     }
     document.addEventListener("mousedown", close)
     return () => document.removeEventListener("mousedown", close)
@@ -73,19 +75,24 @@ function Reference({
     show(false)
   }
   const message = initial.error || items.error
+  const loading = term !== query || items.loading
+  const choices = useOptions({
+    open,
+    loading,
+    label: title,
+    rows: items.data,
+    choose: pick,
+    escape: cancel,
+    onTab: cancel,
+    expand: () => show(true),
+  })
   return (
     <div className="work-ref" ref={root}>
       <div className="work-refbox">
         <input
           name={name}
           ref={input}
-          role="combobox"
-          aria-label={title}
-          autoComplete="off"
-          aria-expanded={open}
-          aria-controls={list}
-          aria-autocomplete="list"
-          aria-activedescendant={open && items.data?.[cursor] ? list + "-" + cursor : undefined}
+          {...choices.input}
           onFocus={() => {
             if (!id) show(true)
           }}
@@ -97,34 +104,7 @@ function Reference({
           value={open ? query : value?.text || ""}
           onChange={(e) => {
             type(e.target.value)
-            if (id) choose(null)
             show(true)
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Tab") {
-              show(false)
-              return
-            }
-            if (e.key === "Escape" && open) {
-              e.preventDefault()
-              e.stopPropagation()
-              show(false)
-              return
-            }
-            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-              e.preventDefault()
-              show(true)
-              const next = Math.max(
-                0,
-                Math.min((items.data?.length || 1) - 1, cursor + (e.key === "ArrowUp" ? -1 : 1)),
-              )
-              aim(next)
-              document.getElementById(list + "-" + next)?.scrollIntoView({ block: "nearest" })
-            }
-            if (e.key === "Enter" && open) {
-              e.preventDefault()
-              if (items.data?.[cursor] && term === query) pick(items.data[cursor])
-            }
           }}
         />
         <button
@@ -146,25 +126,21 @@ function Reference({
       </div>
       {message && <small className="negative">{message}</small>}
       {open && (
-        <div className="work-options" id={list} role="listbox" aria-label={title}>
-          {items.loading ? (
+        <div className="work-options" {...choices.list}>
+          {loading ? (
             <Spinner />
-          ) : items.data?.length ? (
-            items.data.map((row, i) => (
-              <button
-                type="button"
-                key={row.id}
-                id={list + "-" + i}
-                role="option"
-                tabIndex={-1}
-                aria-selected={cursor === i}
-                onClick={() => pick(row)}
-              >
+          ) : choices.results?.length ? (
+            choices.results.map((row, i) => (
+              <button type="button" key={row.id} {...choices.item(i)}>
                 {row.text}
               </button>
             ))
           ) : (
-            <p className="hint">{t("暂无符合条件的记录", "No matches")}</p>
+            !message && (
+              <p className="hint" role="status">
+                {t("暂无符合条件的记录", "No matches")}
+              </p>
+            )
           )}
         </div>
       )}

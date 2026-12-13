@@ -37,7 +37,7 @@ export async function pair(page: Page, add: Add) {
 
 export async function selectAgent(p: Page, name: string) {
   await button(dialog(p), "从资料库选代理").click()
-  await dialog(p).getByRole("button").filter({ hasText: name }).click()
+  await dialog(p).getByRole("option").filter({ hasText: name }).click()
 }
 
 export async function connected(page: Page, add: Add) {

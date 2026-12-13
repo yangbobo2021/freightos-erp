@@ -147,7 +147,11 @@
   cursor: pointer;
   font: inherit;
 }
-.directory-options button:hover,
+.directory-options button {
+  scroll-margin-block-start: 52px;
+  overflow-wrap: anywhere;
+}
+.directory-options button[aria-selected="true"],
 .directory-options button:focus-visible {
   background: var(--tint);
 }

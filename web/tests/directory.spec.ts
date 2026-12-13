@@ -91,8 +91,19 @@ test("reuse a customer site and saved cargo on a shipment from the directory", a
     ["选常用货品", "Light " + tag],
   ]) {
     await button(dialog(p), title).click()
-    await dialog(p).getByRole("searchbox").fill(tag)
-    await dialog(p).locator(".directory-options button").filter({ hasText: term }).click()
+    const search = dialog(p).getByRole("combobox", { name: title })
+    await search.fill(tag)
+    const target = dialog(p).getByRole("option").filter({ hasText: term })
+    await expect(target).toBeVisible()
+    if (title === "选择客户网点") await target.click()
+    else {
+      await search.fill(tag + "-missing")
+      await search.press("Enter")
+      await expect(dialog(p)).toContainText("没有符合条件的有效资料")
+      await search.fill(term)
+      await expect(target).toHaveAttribute("aria-selected", "true")
+      await search.press("Enter")
+    }
   }
   await expect(field(dialog(p), "goods")).toHaveValue("Light " + tag)
   await save(p, "保存")
