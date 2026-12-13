@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { useEffect, useState, useLayoutEffect, useRef } from "react"
 import { Link, useSearchParams } from "react-router-dom"
-import { Info, RefreshCw } from "lucide-react"
+import { Info, RefreshCw, Sparkles } from "lucide-react"
 import { useApp, useLang, useQuery } from "../api"
 import { commercial } from "../labels"
 import { Heading, Load, Spinner } from "../ui"
@@ -15,7 +15,7 @@ import "./metrics.css"
 
 export default function Performance() {
   const { t, lang } = useLang(),
-    { workspace, user } = useApp()
+    { workspace, user, ask } = useApp()
   const can = commercial.includes(workspace.role)
   const [params, update] = useSearchParams()
   const meta = useQuery<{ reports: Report[] }>("performance?meta=1")
@@ -116,6 +116,29 @@ export default function Performance() {
         }
         actions={
           <>
+            {r?.question_context && m && (
+              <button
+                className="btn ai"
+                disabled={result.loading}
+                onClick={() =>
+                  ask({
+                    report: {
+                      context: r.question_context,
+                      title: text(t, m.title) + " · " + text(t, r.report.dimensions[r.scope.group]),
+                      intro:
+                        interval(r.scope.from_on, r.scope.through) +
+                        " · " +
+                        text(t, r.report.dates[r.scope.by]) +
+                        (r.scope.currency ? " · " + r.scope.currency : "") +
+                        (r.scope.sheet ? t(" · 按表换算", " · Converted") : ""),
+                    },
+                  })
+                }
+              >
+                <Sparkles size={15} />
+                {t("追问报表", "Ask about report")}
+              </button>
+            )}
             {reports && (
               <SavedActions
                 data={result.loading ? undefined : result.data}

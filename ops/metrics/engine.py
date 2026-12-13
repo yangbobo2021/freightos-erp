@@ -128,7 +128,7 @@ def options(facets, filters):
     return result
 
 
-def evaluate(ws, query, params, *, all_rows=False, records=None):
+def evaluate(ws, query, params, *, all_rows=False, records=None, all_groups=False):
     spec = query.report
     page_no, limit = page(params)
     gpage, glimit = page(params, "group_", 15)
@@ -238,7 +238,9 @@ def evaluate(ws, query, params, *, all_rows=False, records=None):
             for a, b, p in points
         ],
         group_count=len(ranking),
-        groups=ranking if all_rows else ranking[(gpage - 1) * glimit : gpage * glimit],
+        groups=ranking
+        if all_rows or all_groups
+        else ranking[(gpage - 1) * glimit : gpage * glimit],
         selected_label=groups[query.segment].label if query.segment in groups else None,
         results=records,
         digest=digest.hexdigest(),

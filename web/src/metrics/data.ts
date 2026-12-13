@@ -62,6 +62,7 @@ export type Finance = {
     | null
 }
 export type Result = {
+  question_context: string
   finance: Finance | null
   version: string
   office: string

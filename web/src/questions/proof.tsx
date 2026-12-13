@@ -12,6 +12,7 @@ type Evidence = {
   note: string
   to?: string
   ask?: string
+  prior?: string
 }
 
 export interface Proof {
@@ -73,6 +74,11 @@ export function EvidencePanel({
               </Link>
             ) : (
               <div>{fields}</div>
+            )}
+            {r.prior && (
+              <Link to={r.prior} className="basis-prior" onClick={close}>
+                {t("核对上期明细", "Previous records")} <ArrowUpRight size={13} />
+              </Link>
             )}
             {active && !!r.ask && (
               <button

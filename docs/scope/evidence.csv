@@ -868,6 +868,7 @@ G012,ops/tests/test_metrics.py::TrafficReports.test_one_shared_box_distinct_glob
 G012,ops/tests/test_metrics.py::TrafficReports.test_separate_units_weights_countries_missing_and_cancelled_jobs
 G012,ops/tests/test_questions.py::Reporting.test_source_counts_and_filter_corrections_never_reuse_the_previous_total
 G012,ops/tests/test_seaprogress.py::OceanProgressTests.test_port_waiting_and_elapsed_units_deduplicate_one_box_with_two_jobs
+G012,ops/tests/test_variance.py::QuestionScope.test_previous_only_group_outranks_current_first_page_with_both_record_links
 G012,web/tests/metrics.spec.ts::filter trade flow and trace a data point to its two contributing freight records
 G013,ops/tests/test_activity.py::AirActivity.test_accepted_rejected_and_pending_request_times
 G013,ops/tests/test_activity.py::AirActivity.test_prior_confirmation_has_no_response_interval_and_replaced_segment_excluded
@@ -898,12 +899,15 @@ G014,ops/tests/test_saved.py::Workbooks.test_all_rows_and_groups_include_other_p
 G014,ops/tests/test_saved.py::Workbooks.test_require_screen_digest_filter_scope_and_live_role
 G014,ops/tests/test_saved.py::Workbooks.test_slice_aging_exports_only_its_closing_balance_and_preserves_rates
 G014,ops/tests/test_seaprogress.py::OceanProgressTests.test_port_waiting_and_elapsed_units_deduplicate_one_box_with_two_jobs
+G014,ops/tests/test_variance.py::QuestionScope.test_headline_text_filter_grain_and_amounts_survive_both_directions
+G014,ops/tests/test_variance.py::QuestionScope.test_rate_changes_preserve_percentage_points_and_undetermined_samples
 G014,"web/tests/carriage.spec.ts::Compare provider offers before dispatch, get independent pricing approval and reuse an estimate"
 G014,"web/tests/cashflow.spec.ts::reconcile a daily cash bar with underlying invoices, overdue obligations and export"
 G014,web/tests/metrics.spec.ts::filter trade flow and trace a data point to its two contributing freight records
 G014,web/tests/metrics.spec.ts::switch the operational date basis and retain an empty report without inventing on-time records
 G014,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
 G014,web/tests/profit.spec.ts::verify two currencies against a reviewed rate table from one job to charge detail
+G014,web/tests/questions.spec.ts::Ask from a filtered report and detect a posting made after the chart was opened
 G014,web/tests/questions.spec.ts::Question to report keeps corrected filters and the exact live source rows
 G014,web/tests/saved.spec.ts::block export of an obsolete result and refresh before downloading
 G014,web/tests/saved.spec.ts::share an operations preset and re-open its filters as another role without private views
@@ -916,6 +920,7 @@ G015,ops/tests/test_profit.py::Earnings.test_provision_is_a_subset_then_clears_t
 G015,ops/tests/test_profit.py::Earnings.test_tax_credit_history_and_reissue_are_not_counted_twice
 G015,ops/tests/test_questions.py::AccountQuestions.test_bill_and_invoice_shares_keep_separate_directions_currencies_and_reversal_proof
 G015,ops/tests/test_saved.py::Workbooks.test_slice_aging_exports_only_its_closing_balance_and_preserves_rates
+G015,ops/tests/test_variance.py::QuestionScope.test_headline_text_filter_grain_and_amounts_survive_both_directions
 G015,"web/tests/carriage.spec.ts::Compare provider offers before dispatch, get independent pricing approval and reuse an estimate"
 G015,web/tests/profit.spec.ts::verify two currencies against a reviewed rate table from one job to charge detail
 G016,ops/tests/test_airmatch.py::Assemble.test_group_quote_and_standalone_jobs_rank_routes_and_link_charges_once
@@ -1130,8 +1135,12 @@ N012,ops/tests/test_questions.py::AccountQuestions.test_bill_and_invoice_shares_
 N012,ops/tests/test_questions.py::AccountQuestions.test_context_cannot_be_replayed_after_role_or_company_change
 N012,ops/tests/test_questions.py::AccountQuestions.test_duplicate_invoice_reference_asks_for_disambiguation_without_issuing_orders
 N012,ops/tests/test_questions.py::Reporting.test_new_records_and_single_source_currency_are_recomputed
+N012,ops/tests/test_variance.py::QuestionScope.test_headline_text_filter_grain_and_amounts_survive_both_directions
+N012,ops/tests/test_variance.py::QuestionScope.test_previous_only_group_outranks_current_first_page_with_both_record_links
+N012,ops/tests/test_variance.py::QuestionScope.test_rate_changes_preserve_percentage_points_and_undetermined_samples
 N012,web/tests/00-export.spec.ts::turn a plain language request into an accountable follow-up and preserve feedback
 N012,"web/tests/questions.spec.ts::Ask for a job share, read the full bill and start a separate plan on a phone"
+N012,web/tests/questions.spec.ts::Ask from a filtered report and detect a posting made after the chart was opened
 N012,web/tests/questions.spec.ts::English reader can inspect a scoped result and clear it for the next question
 N012,web/tests/questions.spec.ts::Question to report keeps corrected filters and the exact live source rows
 N013,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes

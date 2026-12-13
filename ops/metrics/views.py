@@ -7,6 +7,7 @@ from rest_framework.views import APIView
 
 from ..access import STAFF, Conflict, Scoped, require
 from ..models import Role
+from ..questions.context import report_token
 from ..report_read import consistent_read
 from .aging import AGING, PAYABLE_AGE
 from .air import AIR, FLIGHTS
@@ -70,4 +71,5 @@ class Operations(Scoped, APIView):
         data = evaluate(request.workspace, q, args)
         if args.get("digest") and data["digest"] != args["digest"]:
             raise Conflict("数据或筛选条件已变化，请重新核对。")
+        data["question_context"] = report_token(request, data)
         return Response(data)

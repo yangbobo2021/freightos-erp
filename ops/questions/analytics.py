@@ -14,7 +14,7 @@ from ..metrics.engine import evaluate
 from ..metrics.views import validated, visible
 from ..movement import Category, Direction, Mode
 from ..report_read import consistent_read
-from . import filters, intents
+from . import filters, intents, variance
 
 SCOPE = r"按|各|分组|上月|近\d+天|累计|统计|上周|今年|上季|昨天|去年|总计|同比|环比|排行|[0-9]{4}[-年]|\b(?:total|per|report|by|last|previous|compare|breakdown|statistics|group)\b"
 REPORT = re.compile(
@@ -131,6 +131,8 @@ def analyze(q, remote):
         and not (
             groups
             or filters.EDIT.search(match)
+            or filters.NATIVE.search(match)
+            or variance.REQUESTED.search(match)
             or re.search(SCOPE, match, re.I)
             or intents.matching(intents.CARGO, match)
             or filters.currencies(match)
@@ -187,17 +189,22 @@ def render(q, report, metric, group, old, text, mode):
     t = q.t
     if args.money and not params.get("currency") and len(args.money.native_units) > 1:
         return prompt(q, params, "currency", args.money.native_units)
-    values = evaluate(q.ws, args, dict(params, limit=6, group_limit=8))
+    compare = bool(variance.REQUESTED.search(intents.QUOTED.sub(" ", text)))
+    values = evaluate(q.ws, args, dict(params, limit=6, group_limit=8), all_groups=compare)
     measure = args.metric
 
     def show(stat):
         if stat["value"] is None:
             return t("样本不足", "Insufficient data")
-        unit = measure.unit
+        unit = label(q, measure.unit) if measure.unit else ""
         return (
             (unit + " " if measure.monetary else "")
             + stat["value"]
-            + ("" if measure.monetary else unit)
+            + (
+                ""
+                if measure.monetary or not unit
+                else ((" " if q.en and unit != "%" else "") + unit)
+            )
         )
 
     def sample(stat):
@@ -214,6 +221,8 @@ def render(q, report, metric, group, old, text, mode):
     basis = label(q, report.dates[args.by])
     period = str(args.end) if report.snapshot else f"{args.start} – {args.end}"
     selections = []
+    if args.q:
+        selections.append(t("检索文字 ", "Search ") + args.q)
     for field, value in args.filters.items():
         choices = values["facets"][field]["choices"]
         display = next((option["label"] for option in choices if option["key"] == value), value)
@@ -237,7 +246,7 @@ def render(q, report, metric, group, old, text, mode):
             note=sample(r["current"]) + " · " + t("上期 ", "Prior ") + show(r["previous"]),
             to=url + "&" + urlencode(dict(segment=r["key"])),
         )
-        for r in values["groups"]
+        for r in values["groups"][:8]
         if r["count"]
     ]
     contributors = [
@@ -245,6 +254,44 @@ def render(q, report, metric, group, old, text, mode):
         for r in values["results"]
     ]
     notes = [label(q, measure.note or report.note)]
+    if q.prior.get("focused"):
+        notes.append(
+            t(
+                "使用报表总计的条件，未沿用仅影响明细的下钻。",
+                "This uses the headline filters. Detail-only selections do not narrow the total.",
+            )
+        )
+    if old == values["scope"] and q.prior.get("digest") and q.prior["digest"] != values["digest"]:
+        answer.insert(
+            0,
+            t(
+                "来源已变化，已按最新记录重算。",
+                "Source data changed. Recalculated from current records.",
+            ),
+        )
+    if args.money:
+        sheet = args.money.sheet
+        if sheet:
+            answer.append(
+                t("换算至 ", "Converted to ")
+                + args.money.target
+                + " · "
+                + sheet.number
+                + " · "
+                + sheet.series
+                + " "
+                + sheet.edition
+                + " · "
+                + str(args.money.on)
+            )
+        else:
+            answer.append(t("仅核对原币 ", "Native currency only ") + args.money.target)
+    if compare:
+        commentary, guidance, grouping = variance.explain(
+            q, args, values, current, previous, route, titles, show, sample
+        )
+        answer.append(commentary)
+        notes.extend(guidance)
     if values["group_count"] > 8 or values["current"]["count"] > 6:
         notes.append(
             t(
@@ -253,16 +300,20 @@ def render(q, report, metric, group, old, text, mode):
             )
         )
     options = [t("查看来源", "Show sources")] if not SPECIFIC.search(text) else []
+    if not compare:
+        options.append(t("哪些变化最大？", "Biggest changes?"))
+    if args.money and args.money.sheet:
+        options.append(t("切回原币", "Use native currency"))
     for key in ("customer", "carrier", "mode", "party", "owner", "lane", "kind"):
         if key != args.group and key in report.dimensions:
             options.append(t("按" + pair(DIMENSIONS[key])[0], "By " + pair(DIMENSIONS[key])[1]))
-            if len(options) == 3:
+            if len(options) >= 4:
                 break
     options.append(t("换成上月", "Last month instead"))
     return q.result(
         "\n".join(answer),
         title,
-        scope=dict(query=values["scope"]),
+        scope=dict(query=values["scope"], digest=values["digest"]),
         mode=mode,
         to=url,
         notes=notes,
@@ -273,6 +324,7 @@ def render(q, report, metric, group, old, text, mode):
             total=values["current"]["count"],
             group=chosen,
             expanded=bool(SPECIFIC.search(text)),
+            comparison=compare,
             measure=name,
             scope=values["scope"],
             value=current["value"],

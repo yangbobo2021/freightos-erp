@@ -32,6 +32,10 @@ EDIT = re.compile(
     r"改(?:查|为|成|看|按)|换(?:为|成|看|按)|去掉|取消|只看|仅看|呢[？?]?$|还是|重新核对|上个?月|本月|这周|这个月|明年|今日|今天|昨天|上周|本周|近\d+天|明细|来源|重算|刷新|筛选|列出|展开|更多|\b(?:by|instead|only|change|same|what about|refresh|show|break down|today|yesterday|last|this|sources?|details?)\b",
     re.I,
 )
+NATIVE = re.compile(
+    r"原币|取消换算|(?:use |restore )?(?:native|original|source) currenc(?:y|ies)|no conversion",
+    re.I,
+)
 CLEAR = re.compile(r"清除筛选|取消筛选|全部方式和方向|reset filters|all filters", re.I)
 SET_GROUPS = {
     k: re.compile(intents.GROUP_PREFIX + "(?:" + v + ")", re.I) for k, v in intents.GROUPS.items()
@@ -146,6 +150,8 @@ def criteria(q, text, report, metric, group, old):
     old = old or {}
     keep = old.get("report") == report.key
     output = dict(report=report.key, metric=metric)
+    if old.get("q") and not CLEAR.search(markers):
+        output["q"] = old["q"]
     if keep and old.get("by"):
         output["by"] = old["by"]
     when = single(intents.matching(intents.BY, markers), q)
@@ -163,6 +169,8 @@ def criteria(q, text, report, metric, group, old):
     if dates:
         output.update(dates)
     elif old.get("from_on") and old.get("through"):
+        if old.get("grain"):
+            output["grain"] = old["grain"]
         output.update(from_on=old["from_on"], through=old["through"])
     else:
         output.update(from_on=str(q.day.replace(day=1)), through=str(q.day))
@@ -229,4 +237,8 @@ def criteria(q, text, report, metric, group, old):
         )
     if report.financial and (currency or old.get("currency")):
         output["currency"] = currency or old["currency"]
+    if report.financial and old.get("valuation_on") and not NATIVE.search(markers):
+        output["valuation_on"] = old["valuation_on"]
+        if old.get("sheet"):
+            output["sheet"] = old["sheet"]
     return output

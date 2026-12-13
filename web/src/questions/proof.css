@@ -135,3 +135,11 @@
     flex-shrink: 0;
   }
 }
+.answer-basis li > a.basis-prior {
+  display: inline-flex;
+  gap: 4px;
+  color: var(--teal);
+  padding: 0 12px 10px;
+  font-size: 12px;
+  font-weight: 500;
+}

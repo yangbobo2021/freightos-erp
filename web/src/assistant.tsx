@@ -113,7 +113,21 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
   const [query, set] = useState(context.question || "")
   const [results, record] = useState<Entry[]>([])
   const [remote, enable] = useState(false)
-  const [scope, setScope] = useState<Proof>()
+  const [scope, setScope] = useState<
+    (Pick<Proof, "title" | "options" | "context"> & { intro?: string }) | undefined
+  >(
+    context.report
+      ? {
+          ...context.report,
+          options: [
+            t("哪些变化最大？", "Biggest changes?"),
+            t("查看来源", "Show sources"),
+            t("重新核对", "Refresh"),
+            t("换成上月", "Last month instead"),
+          ],
+        }
+      : undefined,
+  )
   const latest = useRef<HTMLDivElement>(null)
   const bottom = useRef<HTMLDivElement>(null)
   const [busy, toggle] = useState(false)
@@ -232,22 +246,35 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
                 <Sparkles size={29} />
               </div>
               <h2>
-                {job
-                  ? t("一起核对这票业务", "Review this shipment")
-                  : t("先看哪些业务？", "Where should we start?")}
+                {scope?.intro
+                  ? scope.title
+                  : job
+                    ? t("一起核对这票业务", "Review this shipment")
+                    : t("先看哪些业务？", "Where should we start?")}
               </h2>
               <p>
-                {job
-                  ? t(
-                      "查看计划、单证差异和待办，或根据已记录的节点起草客户邮件。",
-                      "Check milestones, discrepancies and tasks, or draft a customer update.",
-                    )
-                  : !commercial.includes(ws.role)
-                    ? t("查看异常或输入单票编号查询进度。", "Review exceptions or enter a shipment ID.")
-                    : t(
-                        "查看运营指标、比较运价，或输入单票和账单编号追查明细。",
-                        "Check performance, compare freight rates, or look up a shipment or bill.",
-                      )}
+                {scope?.intro ? (
+                  <>
+                    {scope.intro}
+                    <br />
+                    {t(
+                      "沿用报表总计的筛选和计价条件。只影响明细的下钻不会带入。",
+                      "Uses the report filters and valuation. Detail-only selections do not narrow the total.",
+                    )}
+                  </>
+                ) : job ? (
+                  t(
+                    "查看计划、单证差异和待办，或根据已记录的节点起草客户邮件。",
+                    "Check milestones, discrepancies and tasks, or draft a customer update.",
+                  )
+                ) : !commercial.includes(ws.role) ? (
+                  t("查看异常或输入单票编号查询进度。", "Review exceptions or enter a shipment ID.")
+                ) : (
+                  t(
+                    "查看运营指标、比较运价，或输入单票和账单编号追查明细。",
+                    "Check performance, compare freight rates, or look up a shipment or bill.",
+                  )
+                )}
               </p>
             </div>
           )}

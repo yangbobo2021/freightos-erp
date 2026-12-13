@@ -112,7 +112,12 @@ export interface FormRequest {
   stay?: boolean
   onSave?: (row: AnyRow) => void
 }
-export type MenuRequest = { question?: string; shipment?: number; number?: string }
+export type MenuRequest = {
+  question?: string
+  shipment?: number
+  number?: string
+  report?: { context: string; title: string; intro: string }
+}
 export type Notice = { text: string; error?: boolean }
 
 export const Locale = createContext<{ t: T; lang: Lang; toggle: () => void }>({

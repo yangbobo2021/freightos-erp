@@ -6,6 +6,24 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 SALT = "portfold.question.v1"
 
 
+def principal(req):
+    return [req.workspace.pk, req.member.pk, req.user.pk, req.member.role]
+
+
+def token(req, scope):
+    return signing.dumps(dict(actor=principal(req), scope=scope), salt=SALT, compress=True)
+
+
+def report_token(req, result):
+    detail = result["selection"]
+    focused = bool(detail.get("segment") or detail.get("slice") or detail["include"] != "all")
+    # Only the headline report is shared. Detail selection is scoped to the records table.
+    return token(
+        req,
+        dict(query=result["scope"], digest="" if focused else result["digest"], focused=focused),
+    )
+
+
 class Question:
     def __init__(self, req, text, en):
         self.req = req
@@ -13,11 +31,11 @@ class Question:
         self.en = en
         self.text = text
         self.day = timezone.localdate()
-        self.actor = [self.ws.pk, req.member.pk, req.user.pk, req.member.role]
+        self.actor = principal(req)
         self.prior = {}
         value = req.data.get("context")
         if value:
-            if not isinstance(value, str) or len(value) > 6000:
+            if not isinstance(value, str) or len(value) > 32000:
                 raise ValidationError(self.t("请重新指定查询范围。", "Start a new query."))
             try:
                 payload = signing.loads(value, salt=SALT, max_age=3600)
@@ -51,7 +69,7 @@ class Question:
         plan=None,
         **details,
     ):
-        token = signing.dumps(dict(actor=self.actor, scope=scope), salt=SALT) if scope else ""
+        handle = token(self.req, scope) if scope else ""
         return dict(
             answer=answer,
             sources=[],
@@ -60,7 +78,7 @@ class Question:
             mode=mode,
             proof=dict(
                 title=title,
-                context=token,
+                context=handle,
                 to=to,
                 notes=list(notes),
                 rows=list(rows),
