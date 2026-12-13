@@ -77,8 +77,9 @@ class YardFacilities(YardCase):
         self.assertEqual([x["key"] for x in self.call("get", "work")], ["yard"])
         for x in (other, hidden):
             self.call("get", x["link"].lstrip("/"), status=404)
-        for path in ("overview", "team", "customers", "work/road-places", "work/stock-counts"):
+        for path in ("overview", "team", "customers", "work/road-places"):
             self.call("get", path, status=403)
+        self.call("get", "work/stock-counts", status=404)
         self.act(self.y, "suspend", self.proof, 403)
         self.party()
         self.act(other, "revoke", dict(grant=grant.pk, **self.proof), 400)
