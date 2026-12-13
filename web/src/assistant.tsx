@@ -3,7 +3,7 @@ import { staff } from "./labels"
 import { commercial } from "./labels"
 import { useState, useEffect, useRef } from "react"
 import { Link } from "react-router-dom"
-import { ArrowUp, ArrowUpRight, Ship, Sparkles, ShieldCheck } from "lucide-react"
+import { ArrowUp, ArrowUpRight, Ship, Sparkles, ShieldCheck, X } from "lucide-react"
 import { useApp, useLang, type MenuRequest } from "./api"
 import { money, sales } from "./labels"
 import { Flag, Modal, Spinner } from "./ui"
@@ -12,8 +12,10 @@ import { rateDraft } from "./editor"
 import { Followups } from "./followups"
 import type { Followup, Decision, Ref, RateOffer } from "./types"
 import "./assistant.css"
+import { EvidencePanel, type Proof } from "./questions/proof"
 
 interface Answer {
+  proof?: Proof
   offers: RateOffer[]
   mode: string
   followups: Followup[]
@@ -111,6 +113,8 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
   const [query, set] = useState(context.question || "")
   const [results, record] = useState<Entry[]>([])
   const [remote, enable] = useState(false)
+  const [scope, setScope] = useState<Proof>()
+  const latest = useRef<HTMLDivElement>(null)
   const bottom = useRef<HTMLDivElement>(null)
   const [busy, toggle] = useState(false)
   const [job, setJob] = useState(context.shipment ? context : undefined)
@@ -121,9 +125,14 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
     ? [
         t("这票还有哪些待办和风险？", "Review this job and its risks"),
         t("草拟客户进度邮件", "Draft a status email"),
+        ...(commercial.includes(ws.role) ? [t("查看全部收付", "Show all payments")] : []),
       ]
     : [
         t("今天优先处理什么？", "What needs attention today?"),
+        t("本月票量按运输方式", "Shipment volume this month by mode"),
+        ...(!commercial.includes(ws.role)
+          ? [t("近30天到达准点率按承运人", "Arrival punctuality by carrier for the last 30 days")]
+          : []),
         ...(commercial.includes(ws.role)
           ? [
               t("本月的预计毛利是多少？", "Margin this month by currency"),
@@ -132,7 +141,8 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
           : []),
       ]
   useEffect(() => {
-    bottom.current?.scrollIntoView({ block: "end" })
+    if (!busy && latest.current) latest.current.scrollIntoView({ block: "start" })
+    else bottom.current?.scrollIntoView({ block: "end" })
   }, [results, busy])
   useEffect(() => () => controller.current?.abort(), [])
   async function request(text: string) {
@@ -145,12 +155,22 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
     try {
       const data = await api<Answer>("assist", {
         signal: ctrl.signal,
-        data: { question, lang, shipment: job?.shipment, mode: remote && enabled ? "openai" : "local" },
+        data: {
+          question,
+          lang,
+          context: scope?.context || undefined,
+          shipment: job?.shipment,
+          mode: remote && enabled ? "openai" : "local",
+        },
       })
       if (!ctrl.signal.aborted) {
         record((items) => [...items, { query: question, data }])
-        const match = data.sources.find((s) => s.kind === "shipments")
-        if (match) setJob({ shipment: match.id, number: match.number })
+        setScope(data.proof)
+        const match = data.sources.find((s) => s.kind === "shipments" && !("path" in s))
+        if (data.proof) {
+          const shipment = data.proof.plan?.shipment
+          setJob(shipment ? { shipment, number: data.proof.title } : undefined)
+        } else if (match) setJob({ shipment: match.id, number: match.number })
       }
     } catch (e) {
       if (!ctrl.signal.aborted)
@@ -181,7 +201,22 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
             {remote && enabled ? ws.model : t("本地规则", "Local rules")}
             {enabled && <span> · {remote ? t("切回本地", "Local") : t("切到 AI", "Use AI")}</span>}
           </button>
-          {job ? (
+          {scope ? (
+            <button
+              className="selected basis-reset"
+              type="button"
+              aria-label={t("清除上下文", "Clear context")}
+              title={t("清除上下文", "Clear context")}
+              disabled={busy}
+              onClick={() => {
+                setScope(undefined)
+                setJob(undefined)
+              }}
+            >
+              <span>{scope.title}</span>
+              <X size={14} />
+            </button>
+          ) : job ? (
             <button className="selected" disabled={busy} onClick={() => setJob(undefined)}>
               <Ship size={14} />
               {job.number} ×
@@ -210,14 +245,14 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
                   : !commercial.includes(ws.role)
                     ? t("查看异常或输入单票编号查询进度。", "Review exceptions or enter a shipment ID.")
                     : t(
-                        "查看异常和毛利、比较航线运价，或输入单票编号查询进度。",
-                        "Review exceptions and margins, compare freight rates or enter a shipment ID.",
+                        "查看运营指标、比较运价，或输入单票和账单编号追查明细。",
+                        "Check performance, compare freight rates, or look up a shipment or bill.",
                       )}
               </p>
             </div>
           )}
           {results.map((entry, i) => (
-            <div className="exchange" key={i}>
+            <div className="exchange" key={i} ref={i === results.length - 1 ? latest : null}>
               <p className="prompt">{entry.query}</p>
               {entry.error && (
                 <>
@@ -237,6 +272,15 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
                     <Copy value={entry.data.answer} />
                   </div>
                   <p className="prose">{entry.data.answer}</p>
+                  {entry.data.proof && (
+                    <EvidencePanel
+                      proof={entry.data.proof}
+                      busy={busy}
+                      active={entry.data.proof === scope}
+                      ask={request}
+                      close={close}
+                    />
+                  )}
                   {entry.data.offers.map((rate) => (
                     <RateOption key={rate.id} row={rate} close={close} />
                   ))}
@@ -261,8 +305,8 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
           <div ref={bottom} />
         </div>
         <div className="chat-footer">
-          <div className="sources">
-            {prompts.map((text) => (
+          <div className="sources suggested-steps">
+            {(scope?.options.length ? scope.options : prompts).map((text) => (
               <button className="source" key={text} disabled={busy} onClick={() => request(text)}>
                 {text}
               </button>
@@ -276,6 +320,7 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
             }}
           >
             <textarea
+              aria-label={t("业务问题", "Business question")}
               value={query}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -286,9 +331,11 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
               maxLength={1500}
               onChange={(e) => set(e.target.value)}
               placeholder={
-                job
-                  ? t("询问这票业务…", "Ask about this shipment…")
-                  : t("输入业务编号或问题…", "Shipment number or question…")
+                scope?.context
+                  ? t("追问业务或更正条件…", "Follow up or change filters…")
+                  : job
+                    ? t("询问这票业务…", "Ask about this shipment…")
+                    : t("输入业务编号或问题…", "Shipment number or question…")
               }
             />
             <button
@@ -304,8 +351,8 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
             <ShieldCheck size={14} />
             {remote && enabled
               ? t(
-                  "本次问题与业务上下文将发送给 OpenAI。请核实回答。",
-                  "Your question and context go to OpenAI. Check answers.",
+                  "将向 OpenAI 发送问题和相关资料。报表识别仅发送问题，账单核对在本地进行。",
+                  "OpenAI receives your question and context. Reports send the question only. Bill checks stay local.",
                 )
               : t(
                   "仅查询本空间记录。不会修改数据或发送邮件。",

@@ -1,0 +1,137 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.answer-basis {
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.basis-caption,
+.basis-links,
+.answer-basis li > button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.basis-caption {
+  color: var(--teal);
+  margin-bottom: 8px;
+}
+.answer-basis ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: #f6faf9;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.answer-basis li + li {
+  border-top: 1px solid var(--line);
+}
+.answer-basis li > a,
+.answer-basis li > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) 14px;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 10px 12px;
+  color: #253c44;
+}
+.answer-basis li > a:hover {
+  background: #e8f4f0;
+}
+.answer-basis li strong {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--dark);
+  max-width: 150px;
+}
+.answer-basis li small {
+  grid-column: 1/-1;
+  color: var(--muted);
+  display: block;
+  line-height: 1.5;
+  font-size: 11px;
+}
+.answer-basis li a svg {
+  grid-column: 3;
+  grid-row: 1;
+  color: var(--teal);
+}
+.answer-basis li > button {
+  font-size: 12px;
+  padding: 0 12px 10px;
+  line-height: 1.65;
+  color: var(--teal);
+  text-align: left;
+}
+.answer-basis details {
+  margin: 10px 0;
+  padding: 0;
+}
+.answer-basis summary {
+  cursor: pointer;
+  color: var(--teal);
+  font-weight: 600;
+  padding: 6px 0;
+}
+.answer-basis p {
+  margin-top: 8px;
+  line-height: 1.65;
+}
+.answer-basis .basis-at {
+  color: #5d737b;
+  font-size: 11px;
+}
+.basis-links:not(:empty) {
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.copilot .context-line .basis-reset {
+  max-width: 57%;
+  min-width: 0;
+}
+.copilot .basis-reset span {
+  color: var(--dark);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-footer .suggested-steps {
+  max-height: min(18dvh, 128px);
+  overflow-y: auto;
+  padding: 2px;
+}
+.chatlog .exchange {
+  scroll-margin-top: 12px;
+}
+@media (max-width: 520px) {
+  .chat-footer .suggested-steps {
+    max-height: max(62px, 13dvh);
+  }
+  .copilot .context-line {
+    padding: 9px 12px;
+  }
+  .answer-basis li strong {
+    max-width: 115px;
+  }
+}
+@media (max-height: 600px) {
+  .copilot .chat-footer {
+    padding: 6px 12px;
+  }
+  .copilot .chat-footer form {
+    margin: 4px 0;
+  }
+  .copilot .chat-footer textarea {
+    min-height: 50px;
+    height: 50px;
+  }
+  .chat-footer .suggested-steps {
+    flex-wrap: nowrap;
+    max-height: 48px;
+    overflow: auto;
+  }
+  .chat-footer .suggested-steps button {
+    flex-shrink: 0;
+  }
+}

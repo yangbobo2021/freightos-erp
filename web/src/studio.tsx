@@ -40,7 +40,7 @@ function usePropose() {
     [error, setError] = useState("")
   const guard = useRef(false)
   const navigate = useNavigate()
-  async function propose(instruction: Prompt, remote = false) {
+  async function propose(instruction: Prompt, remote = false, after?: () => void) {
     if (guard.current) return
     guard.current = true
     setBusy(true)
@@ -55,6 +55,7 @@ function usePropose() {
       }
       const plan = await api<BriefRow>("briefs", { data: payload, key: crypto.randomUUID() })
       refresh()
+      after?.()
       navigate("/studio/" + plan.id)
     } catch (error) {
       setError((error as Error).message)
@@ -66,14 +67,26 @@ function usePropose() {
   return { propose, busy, error }
 }
 
-export function Prepare({ input }: { input: Prompt }) {
+export function Prepare({
+  input,
+  after,
+  disabled = false,
+}: {
+  input: Prompt
+  after?: () => void
+  disabled?: boolean
+}) {
   const { workspace } = useApp(),
     { t } = useLang()
   const { propose, busy, error } = usePropose()
   if (!(input.bill ? finance : input.shipment ? staff : desk).includes(workspace.role)) return null
   return (
     <>
-      <button className="btn ai" disabled={busy} onClick={() => propose(input)}>
+      <button
+        className="btn ai"
+        disabled={busy || disabled}
+        onClick={() => propose(input, false, after)}
+      >
         {busy ? <Spinner /> : <Sparkles size={15} />}
         {input.bill
           ? t("研判账单", "Review balances")

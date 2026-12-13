@@ -809,9 +809,11 @@ G007,ops/tests/test_carriercost.py::CarrierCosts.test_matched_estimate_bill_vari
 G007,ops/tests/test_clientbills.py::CustomerBills.test_named_recipient_two_jobs_remains_private_and_can_be_hidden
 G007,ops/tests/test_clienthome.py::Balances.test_original_currency_payment_and_same_customer_contact_isolation
 G007,ops/tests/test_concurrency.py::ConcurrentOperations.test_two_drafts_compete_for_an_estimate
+G007,ops/tests/test_questions.py::AccountQuestions.test_bill_and_invoice_shares_keep_separate_directions_currencies_and_reversal_proof
 G007,ops/tests/test_remitnotice.py::PaymentNotices.test_payer_evidence_across_two_bills_post_once_and_report_reversals
 G007,web/tests/billing.spec.ts::group shipments and review a bilingual bill before posting
 G007,"web/tests/carriage.spec.ts::Compare provider offers before dispatch, get independent pricing approval and reuse an estimate"
+G007,"web/tests/questions.spec.ts::Ask for a job share, read the full bill and start a separate plan on a phone"
 G008,ops/tests/test_agenda.py::FinancialAgenda.test_review_eligibility_live_receipts_and_multi_line_bill
 G008,ops/tests/test_clientbills.py::CustomerBills.test_dispute_from_customer_blocks_payments_has_due_owner_and_public_answer
 G008,ops/tests/test_clientbills.py::CustomerBills.test_live_cash_credits_reversals_and_concurrent_edits_keep_original
@@ -864,6 +866,7 @@ G012,ops/tests/test_airservice.py::AirService.test_different_houses_on_one_maste
 G012,ops/tests/test_metrics.py::TrafficReports.test_local_date_comparison_and_drill_apply_the_same_filters_and_no_money
 G012,ops/tests/test_metrics.py::TrafficReports.test_one_shared_box_distinct_globally_and_within_either_customer
 G012,ops/tests/test_metrics.py::TrafficReports.test_separate_units_weights_countries_missing_and_cancelled_jobs
+G012,ops/tests/test_questions.py::Reporting.test_source_counts_and_filter_corrections_never_reuse_the_previous_total
 G012,ops/tests/test_seaprogress.py::OceanProgressTests.test_port_waiting_and_elapsed_units_deduplicate_one_box_with_two_jobs
 G012,web/tests/metrics.spec.ts::filter trade flow and trace a data point to its two contributing freight records
 G013,ops/tests/test_activity.py::AirActivity.test_accepted_rejected_and_pending_request_times
@@ -888,6 +891,8 @@ G014,ops/tests/test_profit.py::Earnings.test_closing_aging_matches_period_statem
 G014,ops/tests/test_profit.py::Earnings.test_incomplete_rate_is_rejected_before_totals_for_current_and_previous
 G014,ops/tests/test_profit.py::Earnings.test_line_valuation_and_frozen_exchange_inputs
 G014,ops/tests/test_profit.py::Earnings.test_snapshot_grain_closing_drill_and_missing_dates
+G014,ops/tests/test_questions.py::Reporting.test_new_records_and_single_source_currency_are_recomputed
+G014,ops/tests/test_questions.py::Reporting.test_source_counts_and_filter_corrections_never_reuse_the_previous_total
 G014,ops/tests/test_saved.py::Preferences.test_rolling_dates_across_leap_year_and_fixed_drill
 G014,ops/tests/test_saved.py::Workbooks.test_all_rows_and_groups_include_other_pages_with_preserved_text_and_units
 G014,ops/tests/test_saved.py::Workbooks.test_require_screen_digest_filter_scope_and_live_role
@@ -899,6 +904,7 @@ G014,web/tests/metrics.spec.ts::filter trade flow and trace a data point to its 
 G014,web/tests/metrics.spec.ts::switch the operational date basis and retain an empty report without inventing on-time records
 G014,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
 G014,web/tests/profit.spec.ts::verify two currencies against a reviewed rate table from one job to charge detail
+G014,web/tests/questions.spec.ts::Question to report keeps corrected filters and the exact live source rows
 G014,web/tests/saved.spec.ts::block export of an obsolete result and refresh before downloading
 G014,web/tests/saved.spec.ts::share an operations preset and re-open its filters as another role without private views
 G015,ops/tests/test_carriercost.py::CarrierCosts.test_matched_estimate_bill_variance_and_supplier_reversal_keep_both_amounts
@@ -908,6 +914,7 @@ G015,ops/tests/test_profit.py::Earnings.test_one_currency_and_explicit_rate_scop
 G015,ops/tests/test_profit.py::Earnings.test_paid_and_unpaid_gross_by_direction_include_due_today_and_pass_through
 G015,ops/tests/test_profit.py::Earnings.test_provision_is_a_subset_then_clears_to_actual_net_and_gross_variance
 G015,ops/tests/test_profit.py::Earnings.test_tax_credit_history_and_reissue_are_not_counted_twice
+G015,ops/tests/test_questions.py::AccountQuestions.test_bill_and_invoice_shares_keep_separate_directions_currencies_and_reversal_proof
 G015,ops/tests/test_saved.py::Workbooks.test_slice_aging_exports_only_its_closing_balance_and_preserves_rates
 G015,"web/tests/carriage.spec.ts::Compare provider offers before dispatch, get independent pricing approval and reuse an estimate"
 G015,web/tests/profit.spec.ts::verify two currencies against a reviewed rate table from one job to charge detail
@@ -956,6 +963,7 @@ G018,"web/tests/cashflow.spec.ts::reconcile a daily cash bar with underlying inv
 G018,web/tests/collections.spec.ts::follow a promise from a reminder draft through partial receipts and a reversal
 G018,web/tests/creditnotes.spec.ts::match one supplier note to two AP bills and approve the full set independently
 G018,"web/tests/payables.spec.ts::read CSV charges, explain an AP variance and review the bill with its source"
+G018,"web/tests/questions.spec.ts::Ask for a job share, read the full bill and start a separate plan on a phone"
 G019,ops/tests/test_effectiveness.py::RecommendationReport.test_decision_denominators_and_different_outcomes_by_strategy
 G019,ops/tests/test_effectiveness.py::RecommendationReport.test_direct_conversion_and_late_arrival_are_distinct_from_subjective_feedback
 G019,ops/tests/test_effectiveness.py::RecommendationReport.test_private_report_preserves_role_filter_and_workbook_evidence
@@ -1118,8 +1126,16 @@ N010,"web/tests/learning.spec.ts::Use customer evidence, opt out on revision and
 N011,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 N012,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 N012,ops/tests/test_insights.py::InsightsTests.test_explicit_job_overrides_context_and_limits_email_facts
+N012,ops/tests/test_questions.py::AccountQuestions.test_bill_and_invoice_shares_keep_separate_directions_currencies_and_reversal_proof
+N012,ops/tests/test_questions.py::AccountQuestions.test_context_cannot_be_replayed_after_role_or_company_change
+N012,ops/tests/test_questions.py::AccountQuestions.test_duplicate_invoice_reference_asks_for_disambiguation_without_issuing_orders
+N012,ops/tests/test_questions.py::Reporting.test_new_records_and_single_source_currency_are_recomputed
 N012,web/tests/00-export.spec.ts::turn a plain language request into an accountable follow-up and preserve feedback
+N012,"web/tests/questions.spec.ts::Ask for a job share, read the full bill and start a separate plan on a phone"
+N012,web/tests/questions.spec.ts::English reader can inspect a scoped result and clear it for the next question
+N012,web/tests/questions.spec.ts::Question to report keeps corrected filters and the exact live source rows
 N013,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
+N013,ops/tests/test_questions.py::Reporting.test_model_can_name_only_authorized_metrics_without_business_record_context
 N014,ops/tests/test_concurrency.py::ConcurrentOperations.test_two_different_tasks_compete_for_last_team_seat
 N014,ops/tests/test_teamwork.py::TeamTests.test_capacity_does_not_double_book_and_explicit_override_recalculates
 N014,ops/tests/test_teamwork.py::TeamTests.test_history_threshold_with_actual_elapsed_and_cancelled_and_late
@@ -1131,6 +1147,7 @@ N014,ops/tests/test_teamwork.py::TeamTests.test_team_ownership_cross_workspace_r
 N014,"web/tests/teamwork.spec.ts::assign a live task, record personal acceptance and revisit the decision"
 N015,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
 N015,ops/tests/test_insights.py::InsightsTests.test_external_model_requires_opt_in_and_preserves_business_data
+N015,ops/tests/test_questions.py::Reporting.test_model_can_name_only_authorized_metrics_without_business_record_context
 N016,ops/tests/test_decisions.py::DecisionsTests.test_missing_data_and_conflicts
 N016,ops/tests/test_learning.py::CustomerLearning.test_ambiguous_price_needs_verified_reason_and_latest_reply_outranks_the_first_request
 N016,ops/tests/test_recall.py::RecallTests.test_source_scope_or_explicit_values_block_guesses
@@ -1146,6 +1163,7 @@ N017,web/tests/00-export.spec.ts::turn a plain language request into an accounta
 N017,"web/tests/results.spec.ts::Compare the accepted air plan against live payments, then revisit the original assessment after a reversal"
 N018,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N018,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
+N018,ops/tests/test_questions.py::AccountQuestions.test_duplicate_invoice_reference_asks_for_disambiguation_without_issuing_orders
 R001,ops/tests/test_railcards.py::RailCardsTests.test_gauge_and_rights_must_match_actual_custody_date
 R001,ops/tests/test_railcards.py::RailCardsTests.test_stations_cover_network_scope_rail_services_and_independent_approval
 R002,ops/tests/test_railcards.py::RailCardsTests.test_vehicle_identity_check_digit_registry_and_layouts

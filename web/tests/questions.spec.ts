@@ -1,0 +1,164 @@
+// SPDX-FileCopyrightText: 2026 yangbobo2021
+import { expect, type Page } from "@playwright/test"
+import { day } from "../src/labels"
+import {
+  test,
+  button,
+  dialog,
+  link,
+  unique,
+  fit,
+  colleague,
+  peerAccess,
+  currentRecord,
+  type Add,
+} from "./support"
+
+async function typeQuery(p: Page, query: string, en = false) {
+  const box = dialog(p).getByLabel(en ? "Business question" : "业务问题")
+  await box.fill(query)
+  await box.press("Enter")
+}
+
+async function office(add: Add) {
+  const party = "Alpine Sea " + unique()
+  const customer = await add("customers", { name: party })
+  const job = await add("shipments", {
+    origin: "CNPVG",
+    destination: "ATVIE",
+    mode: "air",
+    equipment: "LOOSE",
+    quantity: 1,
+    customer: customer.id,
+  })
+  const sea = await add("shipments", {
+    origin: "CNSHA",
+    destination: "BEANR",
+    mode: "ocean",
+    equipment: "20GP",
+    quantity: 1,
+    customer: customer.id,
+  })
+  return { party, job, sea }
+}
+
+test("Question to report keeps corrected filters and the exact live source rows", async ({
+  page: p,
+  add,
+}) => {
+  const { job, party, sea } = await office(add)
+  await p.goto("/shipments")
+  await button(p, "打开助手").click()
+  const chat = dialog(p)
+  const messages = chat.locator(".answer-basis")
+  await typeQuery(p, "本月客户“" + party + "”的票量按运输方式")
+  await expect(messages).toHaveCount(1)
+  await expect(messages.last()).toContainText("空运")
+  await expect(messages.last()).toContainText("海运")
+  await button(chat, "按客户").click()
+  await expect(messages).toHaveCount(2)
+  await expect(messages.last()).toContainText(party)
+  await typeQuery(p, "只看空运")
+  await expect(messages).toHaveCount(3)
+  await expect(chat.locator(".answer .prose").last()).toContainText("空运")
+  await typeQuery(p, "排除空运")
+  await expect(chat).toContainText("排除或阈值")
+  await expect(messages).toHaveCount(3)
+  await button(chat, "查看来源").click()
+  await expect(messages).toHaveCount(4)
+  await expect(messages.last().locator("details a")).toBeVisible()
+  await expect(messages.last()).toContainText(job.number)
+  await expect(messages.last()).not.toContainText(sea.number)
+  const key = await messages.last().locator("code").innerText()
+  await link(messages.last(), "打开报表").click()
+  await expect(chat).toHaveCount(0)
+  await expect(p).toHaveURL(/analytics\?.*f_mode=air/)
+  await expect(p.locator("main")).toContainText(key)
+  await expect(p.locator(".mt-records tbody tr")).toHaveCount(1)
+  await expect(link(p, job.number)).toBeVisible()
+})
+
+test("Ask for a job share, read the full bill and start a separate plan on a phone", async ({
+  page: p,
+  add,
+  browser,
+}) => {
+  const peer = await colleague(browser, add, "accountant")
+  try {
+    const { job, party, sea } = await office(add)
+    const lines = []
+    for (const shipment of [job, sea]) {
+      const c = await add("charges", {
+        shipment: shipment.id,
+        party,
+        item: "Handling",
+        amount: "76.25",
+        currency: "USD",
+        direction: "AR",
+      })
+      lines.push({ charge: c.id, version: c.version, amount: "76.25" })
+    }
+    const b = await add("bills", {
+      issue_on: day(-5),
+      due_on: day(-1),
+      reference: "INV-" + unique(),
+      lines,
+      submit: true,
+    })
+    await (
+      await peerAccess(peer)
+    )("bills/" + b.id + "/approve", {}, b.version)
+    await p.setViewportSize({ width: 375, height: 812 })
+    await p.goto("/shipments/" + job.id)
+    await button(p, "分析此票").click()
+    const chat = dialog(p)
+    const messages = chat.locator(".answer-basis")
+    await button(chat, "查看全部收付").click()
+    await expect(chat).toContainText("逾期 76.25")
+    await expect(chat).not.toContainText("152.50")
+    await button(chat, "追问 " + b.number).click()
+    await expect(chat).toContainText("未结 USD 152.50")
+    await button(chat, "关联哪几票？").click()
+    await expect(messages).toHaveCount(3)
+    await expect(messages.last()).toContainText(sea.number)
+    expect(
+      await chat.evaluate((node) =>
+        Array.from(node.querySelectorAll(".context-line, .chatlog, .chat-footer")).every(
+          (n) => n.scrollWidth <= n.clientWidth + 1,
+        ),
+      ),
+    ).toBeTruthy()
+    await fit(p)
+    await button(messages.last(), "研判账单").click()
+    await expect(p).toHaveURL(/studio\/\d+$/)
+    await expect(chat).toHaveCount(0)
+    await expect(p.locator(".ledger-sums").filter({ hasText: "实开" })).toContainText("152.50")
+    expect((await currentRecord(p, "/bills/" + b.id)).state).toBe("issued")
+  } finally {
+    await peer.close()
+  }
+})
+
+test("English reader can inspect a scoped result and clear it for the next question", async ({
+  page: p,
+  add,
+}) => {
+  const { job, party } = await office(add)
+  await p.goto("/shipments")
+  await button(p, "个人菜单").click()
+  await button(p, "English").click()
+  await button(p, "Assistant").click()
+  const chat = dialog(p)
+  await typeQuery(p, 'Shipment volume by mode for customer "' + party + '"', true)
+  await expect(chat).toContainText("Air")
+  await button(chat, "Show sources").click()
+  await expect(chat.locator("details[open]")).toContainText(job.number)
+  await button(chat, "Clear context").click()
+  await expect(button(chat, "Show sources")).toHaveCount(0)
+  await expect(button(chat, "Clear context")).toHaveCount(0)
+  await button(chat, "Shipment volume this month by mode").click()
+  await expect(chat.locator(".answer-basis")).toHaveCount(3)
+  const path = await link(chat.locator(".answer-basis").last(), "Open report").getAttribute("href")
+  expect(path).not.toContain("f_customer=")
+  await fit(p)
+})

@@ -1,0 +1,131 @@
+// SPDX-FileCopyrightText: 2026 yangbobo2021
+import { ArrowUpRight, CornerDownRight, Files, ListTree } from "lucide-react"
+import { Link } from "react-router-dom"
+import { useLang } from "../api"
+import type { Prompt } from "../decisions"
+import { Prepare } from "../studio"
+import "./proof.css"
+
+type Evidence = {
+  label: string
+  value: string
+  note: string
+  to?: string
+  ask?: string
+}
+
+export interface Proof {
+  title: string
+  office: string
+  zone: string
+  as_of: string
+  to: string
+  context: string
+  notes: string[]
+  rows: Evidence[]
+  options: string[]
+  records?: Evidence[]
+  report?: {
+    metric: string
+    total: number
+    group: string
+    expanded: boolean
+    measure: string
+    value: string | null
+    sample: number
+    scope: Record<string, string>
+    digest: string
+  }
+  plan: Prompt | null
+}
+
+export function EvidencePanel({
+  proof,
+  active,
+  busy,
+  ask,
+  close,
+}: {
+  proof: Proof
+  active: boolean
+  busy: boolean
+  ask: (text: string) => void
+  close: () => void
+}) {
+  const { t } = useLang()
+  const report = proof.report
+  const lines = (list: Evidence[]) => (
+    <ul>
+      {list.map((r, i) => {
+        const fields = (
+          <>
+            <b>{r.label}</b>
+            <strong>{r.value}</strong>
+            {!!r.note && <small>{r.note}</small>}
+          </>
+        )
+        return (
+          <li key={i}>
+            {r.to ? (
+              <Link onClick={close} to={r.to}>
+                {fields}
+                <ArrowUpRight size={14} />
+              </Link>
+            ) : (
+              <div>{fields}</div>
+            )}
+            {active && !!r.ask && (
+              <button
+                type="button"
+                className="plain"
+                onClick={() => ask(r.ask!)}
+                disabled={busy}
+                aria-label={t("追问 ", "Ask about ") + r.ask}
+              >
+                <CornerDownRight size={14} /> {r.ask}
+              </button>
+            )}
+          </li>
+        )
+      })}
+    </ul>
+  )
+  return (
+    <section className="answer-basis" aria-label={t("回答依据", "Answer evidence")}>
+      <div className="basis-caption">
+        <ListTree size={15} />
+        <b>{proof.title}</b>
+      </div>
+      {proof.rows.length > 0 && lines(proof.rows)}
+      {report && !!proof.records?.length && (
+        <details open={report.expanded}>
+          <summary>
+            {t("业务来源", "Source records")} · {proof.records.length} / {report.total}
+          </summary>
+          {lines(proof.records)}
+        </details>
+      )}
+      {proof.notes.map((s, i) => (
+        <p key={i}>{s}</p>
+      ))}
+      <p className="basis-at">
+        {proof.office} · {proof.as_of.slice(0, 16).replace("T", " ")} · {proof.zone}
+        {report && (
+          <>
+            {" "}
+            · <code title={report.digest}>{report.digest.slice(0, 12)}</code>
+          </>
+        )}
+      </p>
+      <div className="basis-links">
+        {proof.to && (
+          <Link className="btn" onClick={close} to={proof.to}>
+            <Files size={14} />
+            {report ? t("打开报表", "Open report") : t("打开原记录", "Open record")}
+          </Link>
+        )}
+        {active && proof.plan && <Prepare input={proof.plan} after={close} disabled={busy} />}
+      </div>
+    </section>
+  )
+}
