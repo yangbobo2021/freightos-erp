@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { useState, useEffect, useMemo, useCallback } from "react"
-import { Navigate, NavLink, Route, Routes, useNavigate } from "react-router-dom"
+import { Navigate, Route, Routes, useNavigate } from "react-router-dom"
 import { ArrowLeft, Check, Clock3, Globe2, LogOut, RefreshCw, ShieldCheck } from "lucide-react"
 import { Brand, Load, Flag, Modal, FormFooter, useSubmit } from "../ui"
 import { createClient, useLang, type Client } from "../api"
@@ -21,6 +21,8 @@ import { ClientReceipts, ClientReceipt } from "./receipts"
 import { ClientStatements, ClientStatement } from "./statements"
 import { ClientBills, InvoiceDetail } from "./invoices"
 import { Notices, NoticeDetail } from "./mailbox"
+import Home from "./home"
+import { Navigation } from "./navigation"
 import { type Permission } from "./scope"
 
 const modules: {
@@ -204,7 +206,11 @@ function Active({
   )
   const refresh = useCallback(() => setRevision((v) => v + 1), [])
   const menu = modules.filter((v) => grant.permissions.includes(v.permission))
-  const home = "/client/" + (menu[0]?.to || "access")
+  const multi =
+    grant.scope === "account" &&
+    grant.permissions.filter((p) => ["quotes", "booking", "billing", "track", "service"].includes(p))
+      .length > 1
+  const home = multi ? "/client/home" : "/client/" + (menu[0]?.to || "access")
   const context: Environment = { grant, api, revision, refresh, notice }
   useEffect(() => {
     if (!message) return
@@ -275,18 +281,10 @@ function Active({
           </div>
         ) : (
           <div className="portal-container">
-            <nav className="portal-nav" aria-label={t("客户功能", "Client tools")}>
-              {menu.map((v) => (
-                <NavLink key={v.to} to={"/client/" + v.to}>
-                  {t(...v.label)}
-                </NavLink>
-              ))}
-              <NavLink end to="/client/access">
-                {t("我的授权", "Access")}
-              </NavLink>
-            </nav>
+            <Navigation menu={menu} />
             <main>
               <Routes>
+                <Route path="/client/home" element={<Home />} />
                 {menu.map(({ to, main: Page }) => (
                   <Route key={to} path={"/client/" + to} element={<Page />} />
                 ))}

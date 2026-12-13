@@ -6,6 +6,7 @@ from . import packpages
 from .access import ClientEndpoint, profile
 from .advice import Notices as ReceiptNotices
 from .grants import ClientManagement
+from .home import Home
 from .inquiries import Inquiries, Original, Preview
 from .invoices import Invoices
 from .mailbox import Download, Mailbox
@@ -31,6 +32,7 @@ urlpatterns = [
     path("client/bookings/preview/", BookingCheck.as_view()),
     path("client/bookings/<int:pk>/", Bookings.as_view()),
     path("client/jobs/", Tracking.as_view()),
+    path("client/home/", Home.as_view()),
     path("client/bills/", Invoices.as_view()),
     path("client/bills/<int:pk>/", Invoices.as_view()),
     path("client/receipts/", ReceiptNotices.as_view()),

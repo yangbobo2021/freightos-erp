@@ -1,0 +1,116 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.pn-menu {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  border-bottom: 1px solid #d6e1e4;
+}
+.pn-menu .portal-nav {
+  border: 0;
+  flex: 1;
+  gap: 0;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.pn-menu .portal-nav a {
+  justify-content: center;
+  flex: 0 0 var(--nav-slot, auto);
+  padding-inline: 0;
+  border: 0;
+  padding-block: 0;
+  scroll-snap-align: start;
+}
+.pn-menu .portal-nav a span {
+  border-bottom: 3px solid transparent;
+  padding-block: 17px 14px;
+  margin-inline: 8px;
+}
+.pn-menu .portal-nav a.active span {
+  border-color: var(--teal);
+}
+
+.pn-open {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 14px 8px 0;
+  border: 0;
+  border-right: 1px solid #d5e2e3;
+  background: none;
+  color: var(--dark);
+  font-weight: 600;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.pn-open:hover {
+  color: var(--ink);
+}
+.pn-directory {
+  display: grid;
+  gap: 18px;
+}
+.pn-directory h3 {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 550;
+  margin: 0 0 8px;
+}
+.pn-directory section > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.pn-directory a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  line-height: 1.25;
+  padding: 11px 12px;
+  background: #f4f7f8;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  min-height: 43px;
+  font-weight: 550;
+}
+.pn-directory a.active,
+.pn-directory a:hover {
+  background: var(--tint);
+  color: var(--dark);
+  border-color: #a8d7cd;
+}
+.pn-directory a svg {
+  flex-shrink: 0;
+}
+@media (max-width: 760px) {
+  .pn-menu {
+    gap: 12px;
+  }
+  .pn-menu .portal-nav {
+    gap: 0;
+    scrollbar-width: none;
+  }
+  .pn-menu .portal-nav a span {
+    padding-block: 14px 10px;
+  }
+  .pn-menu .portal-nav::-webkit-scrollbar {
+    display: none;
+  }
+  .pn-open {
+    padding: 10px 11px 10px 1px;
+  }
+  .pn-directory {
+    gap: 14px;
+  }
+  .pn-directory a {
+    font-size: 13px;
+    padding: 10px;
+  }
+}
+@media print {
+  .pn-menu,
+  .portal-training,
+  .portal-toast {
+    display: none !important;
+  }
+}

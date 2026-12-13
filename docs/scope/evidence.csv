@@ -432,11 +432,14 @@ F073,ops/tests/test_inventory.py::InventoryTests.test_large_conversion_review_an
 F073,ops/tests/test_inventory.py::InventoryTests.test_serial_batch_expiry_temperature_quotas_and_plate_checks
 F073,ops/tests/test_inventory.py::InventoryTests.test_trace_owner_site_bin_rules_and_visibility
 F073,web/tests/inventory.spec.ts::post opening lots with an independent supervisor and follow the owner ledger
+F075,ops/tests/test_clienthome.py::ClientSummary.test_selected_only_tasks_dates_and_file_handling
 F075,ops/tests/test_tracking.py::CarrierTracking.test_last_mile_exception_does_not_turn_arrival_into_delivery
 F075,ops/tests/test_tracking.py::FlightTracking.test_split_air_shows_partial_confirmations_and_last_eta_with_deferred_review
 F075,ops/tests/test_tracking.py::OceanTracking.test_shared_box_identifies_only_customer_share_and_public_events
 F075,ops/tests/test_tracking.py::TrackingTests.test_selected_scope_search_and_reassignment
+F075,web/tests/clienthome.spec.ts::one client desk follows live shipments and drops signed invoices from the queue across languages
 F075,"web/tests/tracking.spec.ts::client tracks their own freight across languages, filters and mobile"
+F076,ops/tests/test_clienthome.py::ClientSummary.test_selected_only_tasks_dates_and_file_handling
 F076,ops/tests/test_delivery.py::DeliveryTests.test_bad_file_prevents_acceptance_but_returns_work_to_office
 F076,ops/tests/test_delivery.py::DeliveryTests.test_documents_permission_revocation_for_a_selected_shipment
 F076,ops/tests/test_delivery.py::DeliveryTests.test_house_doc_hash_and_item_receipt_are_independent_of_notice
@@ -798,6 +801,7 @@ G007,ops/tests/test_billing.py::FreightBills.test_supplier_review_back_to_prepar
 G007,ops/tests/test_care.py::Requests.test_dispute_rework_and_one_set_of_estimates_in_grouped_settlement
 G007,ops/tests/test_carriercost.py::CarrierCosts.test_matched_estimate_bill_variance_and_supplier_reversal_keep_both_amounts
 G007,ops/tests/test_clientbills.py::CustomerBills.test_named_recipient_two_jobs_remains_private_and_can_be_hidden
+G007,ops/tests/test_clienthome.py::Balances.test_original_currency_payment_and_same_customer_contact_isolation
 G007,ops/tests/test_concurrency.py::ConcurrentOperations.test_two_drafts_compete_for_an_estimate
 G007,ops/tests/test_remitnotice.py::PaymentNotices.test_payer_evidence_across_two_bills_post_once_and_report_reversals
 G007,web/tests/billing.spec.ts::group shipments and review a bilingual bill before posting
@@ -815,6 +819,7 @@ G008,ops/tests/test_settlement.py::Settlement.test_reverse_and_rebill_preserves_
 G008,web/tests/agenda.spec.ts::route a review to a second finance user and remove it when posted
 G008,"web/tests/billing.spec.ts::resolve a dispute, credit one line and reverse a payment across bills"
 G008,"web/tests/clientbills.spec.ts::recipient confirms a bill, disputes an item and reads only the public resolution"
+G008,web/tests/clienthome.spec.ts::one client desk follows live shipments and drops signed invoices from the queue across languages
 G008,web/tests/creditnotes.spec.ts::match one supplier note to two AP bills and approve the full set independently
 G009,ops/tests/test_clientstatements.py::ClientPeriods.test_client_sheet_ties_frozen_balance_and_links_only_named_bills
 G009,ops/tests/test_clientstatements.py::ClientPeriods.test_opening_advance_must_belong_to_same_company

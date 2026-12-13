@@ -176,3 +176,4 @@ meta.md       规约的规约
 | [clientbills.md](packages/clientbills.md) | 客户账单与异议 |
 | [clientstatements.md](packages/clientstatements.md) | 期间对账与客户回执 |
 | [remitnotice.md](packages/remitnotice.md) | 客户付款通知与回款核验 |
+| [clienthome.md](packages/clienthome.md) | 客户首页与快捷办理 |
