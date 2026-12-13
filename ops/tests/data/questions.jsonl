@@ -1,0 +1,84 @@
+{"id":"freight-1","text":"本月有多少票空运进口？","target":"volume.jobs","scope":{"f_mode":"air","f_direction":"import","period":"mtd"}}
+{"id":"freight-2","text":"上个月出口海运一共做了几票，按客户列","target":"volume.jobs","scope":{"f_mode":"ocean","f_direction":"export","period":"last","group":"customer"}}
+{"id":"freight-3","text":"How many air exports did we handle last month?","target":"volume.jobs","scope":{"f_mode":"air","f_direction":"export","period":"last"}}
+{"id":"freight-4","text":"How many sea shipments from CNSHA to NLRTM this month?","target":"volume.jobs","scope":{"f_mode":"ocean","f_lane":"CNSHA-NLRTM","period":"mtd"}}
+{"id":"freight-5","text":"过去30天 PVG→LAX 空运的毛重，按航司","target":"volume.kg","scope":{"f_mode":"air","f_lane":"CNPVG-USLAX","period":"d30","group":"carrier"}}
+{"id":"freight-6","text":"本季公路境内普货的总件数","target":"volume.pieces","scope":{"f_mode":"road","f_direction":"domestic","f_category":"general","period":"qtd"}}
+{"id":"freight-7","text":"上个季度铁路过境货的总体积按线路","target":"volume.cbm","scope":{"f_mode":"rail","f_direction":"transit","group":"lane","period":"quarter"}}
+{"id":"freight-8","text":"内河第三国业务量按起运国","target":"volume.jobs","scope":{"f_mode":"river","f_direction":"cross_trade","group":"from_country"}}
+{"id":"freight-9","text":"近7天的进口快件签收票数","target":"volume.delivered","scope":{"f_mode":"parcel","f_direction":"import","period":"d7"}}
+{"id":"freight-10","text":"最近 30 天多式联运的票量，按目的国","target":"volume.jobs","scope":{"f_mode":"multimodal","group":"to_country","period":"d30"}}
+{"id":"freight-11","text":"这周空运有几票没填毛重？","target":"volume.missing_kg","scope":{"f_mode":"air","period":"week"}}
+{"id":"freight-12","text":"帮我看下 40HQ 的计划箱量","target":"volume.planned","scope":{"f_equipment":"40HQ"}}
+{"id":"freight-13","text":"Which customers had the most shipments last quarter?","target":"volume.jobs","scope":{"group":"customer","period":"quarter","sort":"high"}}
+{"id":"freight-14","text":"空运邮件货票量按起运地","target":"volume.jobs","scope":{"group":"origin","f_mode":"air","f_category":"mail"}}
+{"id":"operations-1","text":"本月报价转化率按客户","target":"quotes.conversion","scope":{"group":"customer","period":"mtd"}}
+{"id":"operations-2","text":"客户拒绝的报价有多少？","target":"quotes.client_declined"}
+{"id":"operations-3","text":"本周有多少已同意待转单的报价","target":"quotes.handover","scope":{"period":"week"}}
+{"id":"operations-4","text":"How long did quote review take on average last month?","target":"quotes.hours","scope":{"period":"last"}}
+{"id":"operations-5","text":"空运订舱确认率按航司","target":"air.confirmed","scope":{"group":"carrier"}}
+{"id":"operations-6","text":"Which airlines have the highest flight arrival punctuality?","target":"flights.arr_ontime","scope":{"group":"carrier","sort":"high"}}
+{"id":"operations-7","text":"上周有几个航班实际起飞？","target":"flights.airborne","scope":{"period":"prevweek"}}
+{"id":"operations-8","text":"上月海运订舱首次接受率","target":"ocean.acceptance","scope":{"f_mode":"ocean","period":"last"}}
+{"id":"operations-9","text":"有多少海运订舱在等回执","target":"ocean.awaiting","scope":{"f_mode":"ocean"}}
+{"id":"operations-10","text":"这月有多少箱已卸待提？","target":"porttime.collecting","scope":{"period":"mtd"}}
+{"id":"operations-11","text":"近30天到达准点率按承运人","target":"service.eta_hit","scope":{"group":"carrier","period":"d30"}}
+{"id":"operations-12","text":"按最新计划算的离港准点率","target":"service.current_etd_hit"}
+{"id":"operations-13","text":"本周有多少待办已经过期，按负责人","target":"tasks.overdue","scope":{"period":"week","group":"owner"}}
+{"id":"operations-14","text":"上周团队处理任务平均花多久？","target":"tasks.elapsed","scope":{"period":"prevweek"}}
+{"id":"finance-1","text":"这个月按客户看美元毛利率","target":"profit.margin_pct","scope":{"group":"customer","currency":"USD","period":"mtd"}}
+{"id":"finance-2","text":"上个月哪家客户业务毛利最高？按人民币","target":"profit.profit","scope":{"group":"customer","currency":"CNY","sort":"high","period":"last"}}
+{"id":"finance-3","text":"Net revenue by carrier last month in USD","target":"profit.revenue","scope":{"group":"carrier","currency":"USD","period":"last"}}
+{"id":"finance-4","text":"本月的报价毛利有多少美元","target":"profit.quoted_profit","scope":{"period":"mtd","currency":"USD"}}
+{"id":"finance-5","text":"本月亏损票数按业务方向","target":"profit.negative","scope":{"period":"mtd","group":"direction"}}
+{"id":"finance-6","text":"本月已开票的应收按费用项目，用美元","target":"costs.billed_AR","scope":{"period":"mtd","group":"item","currency":"USD"}}
+{"id":"finance-7","text":"上月应付税额按供应商，欧元","target":"costs.ap_tax","scope":{"group":"party","currency":"EUR","period":"last"}}
+{"id":"finance-8","text":"这月应收已经核销了多少，人民币","target":"costs.settled_AR","scope":{"period":"mtd","currency":"CNY"}}
+{"id":"finance-9","text":"还有多少应付没核销？按美元","target":"payable_age.balance","scope":{"currency":"USD"}}
+{"id":"finance-10","text":"截至昨天客户还欠我们多少美元？","target":"aging.balance","scope":{"period":"yesterday","currency":"USD"}}
+{"id":"finance-11","text":"谁欠款逾期最多，按美元看","target":"aging.overdue","scope":{"group":"party","currency":"USD","sort":"high"}}
+{"id":"finance-12","text":"Overdue receivables by customer in USD","target":"aging.overdue","scope":{"group":"customer","currency":"USD"}}
+{"id":"finance-13","text":"Which suppliers do we still owe in EUR?","target":"payable_age.balance","scope":{"group":"party","currency":"EUR"}}
+{"id":"finance-14","text":"USD overdue payables by aging bucket","target":"payable_age.overdue","scope":{"group":"band","currency":"USD"}}
+{"id":"selection-1","text":"客户 \"Aster Forwarding\" 的海运票量","target":"volume.jobs","scope":{"f_mode":"ocean","f_customer":"@customer"}}
+{"id":"selection-2","text":"客户「Aster Forwarding」的空运件数","target":"volume.pieces","scope":{"f_mode":"air","f_customer":"@customer"}}
+{"id":"selection-3","text":"按客户看目的国为美国的票量","target":"volume.jobs","scope":{"group":"customer","f_to_country":"US"}}
+{"id":"selection-4","text":"Shipments with destination country DE by mode","target":"volume.jobs","scope":{"group":"mode","f_to_country":"DE"}}
+{"id":"selection-5","text":"起运地 CNSHA 的出口票量","target":"volume.jobs","scope":{"f_origin":"CNSHA","f_direction":"export"}}
+{"id":"selection-6","text":"空运目的机场 LAX 的进口票量","target":"volume.jobs","scope":{"f_mode":"air","f_destination":"USLAX","f_direction":"import"}}
+{"id":"selection-7","text":"本月客户 Aster Forwarding 的票量","target":"volume.jobs","scope":{"f_customer":"@customer","period":"mtd"}}
+{"id":"selection-8","text":"How many shipments for customer \"Aster Forwarding\" last week?","target":"volume.jobs","scope":{"f_customer":"@customer","period":"prevweek"}}
+{"id":"selection-9","text":"本月有多少票用 FOB？","target":"volume.jobs","scope":{"f_incoterm":"FOB","period":"mtd"}}
+{"id":"selection-10","text":"只看我负责的出口票数","target":"volume.jobs","scope":{"f_owner":"@owner","f_direction":"export"}}
+{"id":"selection-11","text":"按业务状态看海运直单票数","target":"volume.direct","scope":{"f_mode":"ocean","group":"stage"}}
+{"id":"selection-12","text":"2026年2月1日到2026年2月16日的票量","target":"volume.jobs","scope":{"from_on":"2026-02-01","through":"2026-02-16"}}
+{"id":"selection-13","text":"Q2 2025 flight count by airline","target":"flights.flights","scope":{"from_on":"2025-04-01","through":"2025-06-30","group":"carrier"}}
+{"id":"selection-14","text":"How many shipments in March 2025?","target":"volume.jobs","scope":{"from_on":"2025-03-01","through":"2025-03-31"}}
+{"id":"guard-1","text":"按客户看海运和空运票量","target":"clarify"}
+{"id":"guard-2","text":"上月票量，不要算空运","target":"clarify"}
+{"id":"guard-3","text":"本月非空运票数","target":"clarify"}
+{"id":"guard-4","text":"不是进口的票量","target":"clarify"}
+{"id":"guard-5","text":"Shipment volume excluding imports","target":"clarify"}
+{"id":"guard-6","text":"Show the number of shipments not delivered","target":"clarify"}
+{"id":"guard-7","text":"体积大于30方的票量","target":"clarify"}
+{"id":"guard-8","text":"月营收超过10万的客户","target":"clarify"}
+{"id":"guard-9","text":"今年的毛利和票量","target":"clarify"}
+{"id":"guard-10","text":"美元和英镑的逾期应付合计","target":"clarify"}
+{"id":"guard-11","text":"2025-12-31 或 2026-02-01 的票量","target":"clarify"}
+{"id":"guard-12","text":"上月与去年同期的毛利同比","target":"clarify"}
+{"id":"guard-13","text":"比上周多了多少票？","target":"clarify"}
+{"id":"guard-14","text":"本月给所有逾期账单自动核销","target":"clarify"}
+{"id":"uncertain-1","text":"客户东桥的本月票量","target":"clarify"}
+{"id":"uncertain-2","text":"承运人 银河号运了多少票","target":"clarify"}
+{"id":"uncertain-3","text":"客户“查无此人”的票量","target":"clarify"}
+{"id":"uncertain-4","text":"Shipment volume for customer missing firm","target":"clarify"}
+{"id":"uncertain-5","text":"PVG 到这里的票量","target":"clarify"}
+{"id":"uncertain-6","text":"这周到鹿特丹的票量","target":"clarify"}
+{"id":"uncertain-7","text":"发往某个国家的出口票数","target":"clarify"}
+{"id":"uncertain-8","text":"Show shipments from Mars","target":"clarify"}
+{"id":"uncertain-9","text":"上月未开票的客户数（只看上海团队）","target":"clarify"}
+{"id":"uncertain-10","text":"未来 17 天的毛利预测","target":"clarify"}
+{"id":"uncertain-11","text":"明天新加坡的天气怎么样？","target":"clarify"}
+{"id":"uncertain-12","text":"Can you help me with a restaurant recommendation?","target":"clarify"}
+{"id":"uncertain-13","text":"查询供应商信用评分","target":"clarify"}
+{"id":"uncertain-14","text":"我想看工资报表","target":"clarify"}
