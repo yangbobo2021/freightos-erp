@@ -23,7 +23,7 @@ from ..boards.forms import choice, code, flag, instant, number, pair, proof, tex
 from ..boards.freight import amount_text as fmt
 from ..boards.freight import ensure
 from ..models import Stage
-from . import weighing
+from . import collection, weighing
 from .loads import (
     EVENTS,
     STATUS,
@@ -107,7 +107,8 @@ def unit_open(u):
     return u.state == "open" and u.booking.state == "confirmed"
 
 
-def activity(board, u, target, d):
+def activity(board, u, target, d, *, transfer=False):
+    detail = {}
     rows = list(active(u))
     jobs = {x.part.shipment for x in rows}
     at = d["at"]
@@ -147,16 +148,7 @@ def activity(board, u, target, d):
                 "卸船前须核对单票实际启运日期。",
             )
     if target == "out":
-        from .bill_control import require_papers
-
-        require_papers(u.booking, kind="unit", at=at)
-        for j in jobs:
-            ensure(
-                j.milestones.filter(
-                    stage=Stage.ARRIVED, occurred_on__lte=timezone.localdate(at)
-                ).exists(),
-                "请先核对到达事件。",
-            )
+        detail = collection.check_exit(u, sorted(jobs, key=lambda j: j.pk), d, transfer=transfer)
     if target == "returned":
         ensure(
             not SeaClaim.objects.filter(item__unit=u, state="open").exists(),
@@ -168,7 +160,9 @@ def activity(board, u, target, d):
             record_event(
                 board.req, u.container, "release", u.code, reason=d["evidence"], unit=u.number
             )
-    event(board, u, target, at, d["evidence"], d["station"])
+    event(board, u, target, at, d["evidence"], d["station"], **detail)
+    if transfer:
+        collection.follow_up(board, u)
     revise(u, state=target)
     if target == "landed":
         request_action(
@@ -356,6 +350,8 @@ class Units(weighing.Weighing):
         )
         return page(
             info,
+            collection.readiness(u),
+            collection.receipt_section(u),
             manifest,
             out if u.state == "open" else None,
             mass_table(u) if u.booking.service != "loose" and not u.advised_equipment else None,
@@ -513,9 +509,40 @@ class Units(weighing.Weighing):
     def land(self, u, d):
         activity(self, u, "landed", d)
 
-    @command("out", "登记提离|Gate out", STAMP, when=lambda u: u.state == "landed", style="primary")
+    @command(
+        "out",
+        "登记提离|Gate out",
+        STAMP,
+        when=lambda u: u.state == "landed",
+        style="primary",
+        help="整箱逐票核对放货。拼箱和散货提离后仍须逐票核对分单交付。|Check orders per FCL shipment. A consolidated exit still needs individual handover checks.",
+    )
     def out(self, u, d):
         activity(self, u, "out", d)
+
+    @command(
+        "transfer",
+        "登记监管转场|Controlled transfer",
+        [*STAMP, *collection.TRANSFER],
+        roles=LEADS,
+        when=collection.may_transfer,
+        help="限有外部授权的受监管移交。保留相应单票的清关、放货和签收步骤。|Only for an externally authorized movement under supervision. Clearance and delivery remain separate.",
+    )
+    def transfer(self, u, d):
+        activity(self, u, "out", d, transfer=True)
+
+    def transfer_receipt(self, u):
+        return collection.receipt_fields(u)
+
+    @command(
+        "custody",
+        "核对转场接收|Confirm custody receipt",
+        "transfer_receipt",
+        when=collection.pending,
+        style="primary",
+    )
+    def custody(self, u, d):
+        collection.receive(self, u, d)
 
     def tally_fields(self, u):
         return tally_fields(u)
@@ -524,7 +551,7 @@ class Units(weighing.Weighing):
         "receive",
         "拆箱点收|Unpack and tally",
         "tally_fields",
-        when=lambda u: u.state == "out",
+        when=lambda u: u.state == "out" and not collection.pending(u),
         style="primary",
     )
     def tally(self, u, d):

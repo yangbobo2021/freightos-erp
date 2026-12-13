@@ -146,12 +146,18 @@ def requirements(task):
         if task.source == "vgm-review":
             mass = obj.masses.filter(status="review").first()
             return need("review-mass", mass.by_id) if mass else Eligibility()
+        if task.source == "unpack":
+            from ..sea.collection import pending
+
+            if obj.state == "landed":
+                return need("out")
+            return need("custody" if pending(obj) else "receive")
         return need(
             {
                 "vgm-documents": "mass",
                 "vgm-recipients": "mass-receipts",
                 "return": "return",
-                "unpack": "receive",
+                "transfer-receipt": "custody",
             }.get(task.source, "")
         )
     if slug == "air-incidents":

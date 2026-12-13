@@ -58,6 +58,12 @@ def reviewed(board, b):
 
 def recallable(b):
     if b.part_id:
+        if b.booking.service == "fcl":
+            taken = b.part.loads.filter(voided="", unit__events__stage="out").values_list(
+                "unit__events__detail", flat=True
+            )
+            if any(not entry.get("controlled") for entry in taken):
+                return False
         return b.part.shipment.stage not in (Stage.DELIVERED, Stage.CLOSED)
     return not live_units(b.booking).filter(state__in=("out", "stripped", "returned")).exists()
 
@@ -84,13 +90,13 @@ def require_papers(r, job=None, *, kind="sent", at=None, day=None):
         verify(b)
         if kind != "sent":
             ensure(b.state == "released", f"{title(b)} · 请先核对放货指令。")
-            if kind == "unit":
+            if kind in ("unit", "collection"):
                 ensure(
                     b.released_at <= at <= b.valid_until
                     and not b.entries.filter(
                         event="extend", revision=b.revision, at__gt=at
                     ).exists(),
-                    f"{title(b)} · 提离时主单放货指令未生效或已过期。",
+                    f"{title(b)} · 提离时放货指令未生效或已过期。",
                 )
             elif b.part_id and day:
                 ensure(

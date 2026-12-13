@@ -120,6 +120,10 @@ def verify_physical(job, r, target, day):
             else ("stripped", "returned"),
             Stage.CLOSED: ("returned",),
         }[target]
+        if target in (Stage.DELIVERED, Stage.CLOSED):
+            from .collection import verify_delivery
+
+            verify_delivery(u, day)
         if target == Stage.CLOSED:
             ensure(
                 not u.assessments.exclude(state__in=("posted", "void")).exists(),

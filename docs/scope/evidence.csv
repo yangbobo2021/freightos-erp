@@ -143,6 +143,8 @@ F002,ops/tests/test_oceanadvice.py::OceanAdviceTests.test_agent_lcl_split_and_sh
 F002,ops/tests/test_oceanadvice.py::OceanAdviceTests.test_each_unit_reconciles_real_origin_evidence_and_protects_order_of_events
 F002,ops/tests/test_oceanadvice.py::OceanAdviceTests.test_original_xlsx_direct_and_fcl_recovers_assigned_boxes
 F002,ops/tests/test_sea_bills.py::BillTests.test_import_waybill_release_recall_on_expired_order
+F002,ops/tests/test_seacollection.py::DestinationReleaseTests.test_authorized_transfer_requires_separate_arrival_and_customer_release
+F002,ops/tests/test_seacollection.py::DestinationReleaseTests.test_fcl_requires_destination_and_both_orders_live_at_collection
 F002,ops/tests/test_seaprogress.py::OceanProgressTests.test_actual_arrival_does_not_discharge_individual_boxes_or_clear_jobs
 F002,"web/tests/00-export.spec.ts::rate an air import by chargeable weight, reconcile cold cargo and clear after arrival"
 F002,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and verify origin loading"
@@ -270,6 +272,7 @@ F042,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_chan
 F042,ops/tests/test_insights.py::InsightsTests.test_external_model_requires_opt_in_and_preserves_business_data
 F043,ops/tests/test_sea_units.py::ContainerTests.test_cross_house_outturn_shortage_and_damage_workflow
 F043,ops/tests/test_sea_units.py::ContainerTests.test_verified_mass_revisions_variance_and_both_recipients
+F043,ops/tests/test_seacollection.py::DestinationReleaseTests.test_authorized_transfer_requires_separate_arrival_and_customer_release
 F043,"web/tests/ocean.spec.ts::process an FCL loading list, verified mass, carrier and terminal receipts"
 F043,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and verify origin loading"
 F044,ops/tests/test_agenda.py::AirAgenda.test_first_live_leg_cutoff_and_change_path
@@ -686,6 +689,9 @@ G001,ops/tests/test_product.py::ProfileTests.test_fresh_workspace_rejects_direct
 G001,ops/tests/test_product.py::ProfileTests.test_hidden_tasks_are_retained_but_omitted_from_work_search_and_ai
 G001,ops/tests/test_product.py::ProfileTests.test_profiles_are_independent_and_closing_blocks_old_replay_and_invites
 G001,web/tests/product.spec.ts::work with forwarding alone and do not offer operator roles or workspaces
+G005,ops/tests/test_seacollection.py::DestinationReleaseTests.test_active_credit_hold_checked_at_exit_without_exposing_the_limit
+G005,ops/tests/test_seacollection.py::DestinationReleaseTests.test_authorized_transfer_requires_separate_arrival_and_customer_release
+G005,ops/tests/test_seacollection.py::DestinationReleaseTests.test_fcl_requires_destination_and_both_orders_live_at_collection
 G005,ops/tests/test_seaprogress.py::OceanProgressTests.test_actual_arrival_does_not_discharge_individual_boxes_or_clear_jobs
 G005,ops/tests/test_seaprogress.py::OceanProgressTests.test_no_implied_bill_or_partial_writes_when_a_house_missing
 G007,ops/tests/test_billing.py::FreightBills.test_group_two_jobs_and_reconcile_customer_gross_and_balance

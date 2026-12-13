@@ -36,6 +36,7 @@ STATUS = {
 EVENTS = {
     **STATUS,
     "origin": "上游交货|Origin handover",
+    "custody": "转场接收|Custody receipt",
     "pack": "装入|Packed",
     "unpack": "撤销装入|Unpacked in origin",
     "reopen": "启封|Reopened",
