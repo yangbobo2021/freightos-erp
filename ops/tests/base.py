@@ -12,6 +12,11 @@ from ops.models import Membership
 class BusinessCase(TestCase):
     extensions = ()
 
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        if cls.extensions:
+            cls.tags = {*getattr(cls, "tags", ()), "operator"}
+
     @classmethod
     def setUpTestData(cls):
         cls.owner = User.objects.create_user("kira", password="Globe-Test-case77")

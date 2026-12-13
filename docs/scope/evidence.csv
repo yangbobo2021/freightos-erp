@@ -757,6 +757,9 @@ G001,ops/tests/test_product.py::ProfileTests.test_core_booking_uses_no_operator_
 G001,ops/tests/test_product.py::ProfileTests.test_fresh_workspace_rejects_direct_extension_access_before_lookup_or_write
 G001,ops/tests/test_product.py::ProfileTests.test_hidden_tasks_are_retained_but_omitted_from_work_search_and_ai
 G001,ops/tests/test_product.py::ProfileTests.test_profiles_are_independent_and_closing_blocks_old_replay_and_invites
+G001,ops/tests/test_suites.py::CoreGuard.test_base_runner_blocks_explicit_grants_and_retained_state
+G001,ops/tests/test_suites.py::Profiles.test_extension_only_activity_cannot_certify_a_forwarding_requirement
+G001,ops/tests/test_suites.py::Profiles.test_mixed_fixture_splits_the_suite_without_duplicate_or_unmatched_cases
 G001,web/tests/product.spec.ts::work with forwarding alone and do not offer operator roles or workspaces
 G002,ops/tests/test_carriage.py::AirHandover.test_external_handler_must_wait_for_collection_at_the_airport
 G002,ops/tests/test_carriage.py::CarrierOrders.test_parcel_direct_booking_through_appointment_and_proof

@@ -65,6 +65,13 @@ def main():
                     instance.refresh_from_db()
 
             post_save.connect(grant, sender=Workspace, weak=False)
+        else:
+            from django.db.models.signals import pre_save
+
+            from ops.models import Workspace
+            from portfold.verification import reject_grant
+
+            pre_save.connect(reject_grant, sender=Workspace, weak=False)
         logging.disable(logging.INFO)
         call_command("runserver", "127.0.0.1:18467", use_reloader=False, verbosity=0)
 

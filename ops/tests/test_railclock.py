@@ -3,7 +3,7 @@ from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, tag
 
 from ops.models import Role
 from ops.rail import railclock as clock
@@ -11,6 +11,7 @@ from ops.rail import railclock as clock
 from .railrate import RailRates
 
 
+@tag("operator")
 class Measurement(SimpleTestCase):
     def test_spring_gap_fall_fold_and_wall_time_cut(self):
         zone = ZoneInfo("Europe/Berlin")

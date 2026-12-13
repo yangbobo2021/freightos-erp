@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 from unittest import skipUnless
 from unittest.mock import patch
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, tag
 from rest_framework.exceptions import ValidationError
 
 from ops.models import Role
@@ -20,6 +20,7 @@ HOW = "Use manage.py rail_schemas --install for the official ERA TD105 verificat
 EVN = "338447961008"
 
 
+@tag("operator")
 class Catalogue(SimpleTestCase):
     def test_unavailable_and_nonmatching_files_fail_closed(self):
         with (

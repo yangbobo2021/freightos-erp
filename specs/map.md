@@ -191,3 +191,4 @@ meta.md       规约的规约
 | [impact.md](packages/impact.md) | 变化影响与后续决策 |
 | [billplans.md](packages/billplans.md) | 账单研判与收付行动 |
 | [questions.md](packages/questions.md) | 带业务依据的连续问答 |
+| [suites.md](packages/suites.md) | 独立验证货代产品 |

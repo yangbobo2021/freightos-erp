@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from django.contrib.auth.models import User
 from django.db import connection, connections
-from django.test import TransactionTestCase
+from django.test import TransactionTestCase, tag
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -274,6 +274,7 @@ class ConcurrentOperations(TransactionTestCase):
         self.assertEqual(Shipment.objects.count(), 1)
         self.assertEqual(Charge.objects.count(), 2)
 
+    @tag("operator")
     def test_last_guarantee_capacity_between_transit_movements(self):
         self.space.extensions = ["customs"]
         self.space.save(update_fields=["extensions"])
@@ -309,6 +310,7 @@ class ConcurrentOperations(TransactionTestCase):
         self.assertEqual(TransitMovement.objects.filter(state="approved").count(), 1)
         self.assertEqual(str(GuaranteeEntry.objects.get().available), "299.900")
 
+    @tag("operator")
     def test_bonded_shipments_compete_for_site_exposure(self):
         self.space.extensions = ["customs", "supply"]
         self.space.save(update_fields=["extensions"])
@@ -356,6 +358,7 @@ class ConcurrentOperations(TransactionTestCase):
         self.assertEqual(sorted(s for s, _ in result), [201, 400], result)
         self.assertEqual(str(BondLot.objects.get().duty), "100.010")
 
+    @tag("operator")
     def test_last_stock_between_outbound_orders(self):
         self.space.extensions = ["stock", "supply"]
         self.space.save(update_fields=["extensions"])

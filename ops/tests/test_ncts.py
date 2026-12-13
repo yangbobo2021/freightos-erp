@@ -3,7 +3,7 @@ from datetime import timedelta
 from unittest import skipUnless
 from unittest.mock import patch
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, tag
 from rest_framework.exceptions import ValidationError
 
 from ops.models import Shipment
@@ -14,6 +14,7 @@ from ops.transit.process import guard
 from .ncts import DEST, SOURCE, NctsCase, xml
 
 
+@tag("operator")
 class SchemaTests(SimpleTestCase):
     def test_unexpected_archive(self):
         with self.assertRaises(ValidationError):

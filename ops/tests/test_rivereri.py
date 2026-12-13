@@ -6,7 +6,7 @@ from unittest import skipUnless
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, tag
 from django.utils import timezone
 from lxml import etree as ET
 from rest_framework.exceptions import ValidationError
@@ -22,6 +22,7 @@ VERIFIED = all((xsd.folder() / (key + ".xsd")).exists() for key in xsd.DIGESTS)
 HOW = "Install the CESNI files with manage.py eri_schemas --install"
 
 
+@tag("operator")
 class Catalogue(SimpleTestCase):
     def test_refuse_wrong_schema_and_untrusted_document(self):
         with TemporaryDirectory() as tmp, self.settings(ERI_CATALOGUE=tmp):

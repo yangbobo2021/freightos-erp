@@ -5,12 +5,15 @@ from random import Random
 from types import SimpleNamespace
 from unittest import TestCase
 
+from django.test import tag
+
 from ops.fulfilment.carton_fit import STRATEGIES, Item, fit
 from ops.fulfilment.models import Carton, PackPlan
 
 from .cartons import CartonCase
 
 
+@tag("operator")
 class GridTests(TestCase):
     def test_seeded_geometry_volume_and_no_overlap(self):
         rng = Random(78641)

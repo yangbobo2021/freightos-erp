@@ -84,6 +84,7 @@ if PRODUCTION and "postgresql" not in DATABASES["default"]["ENGINE"]:
     raise ImproperlyConfigured("Use PostgreSQL in production")
 
 ROOT_URLCONF = "portfold.urls"
+TEST_RUNNER = "portfold.verification.ProductRunner"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 TIME_ZONE = "Asia/Shanghai"
 USE_TZ = True

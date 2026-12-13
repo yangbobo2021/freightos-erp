@@ -21,6 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        product: [base, operator]
         surface: [sqlite, postgres, browser]
     timeout-minutes: 60
     steps:
@@ -41,22 +42,22 @@ jobs:
           uv sync --frozen
           npm --prefix web ci --no-fund --no-audit
       - name: Verify and install pinned HMRC schemas
-        if: matrix.surface == 'sqlite'
+        if: matrix.product == 'operator' && matrix.surface == 'sqlite'
         run: |
           .venv/bin/python manage.py cds_schemas --version-cds 1.0 --install
           .venv/bin/python manage.py cds_schemas --version-cds 2.0 --install
           .venv/bin/python manage.py ncts_schemas --install
       - name: Verify and install CESNI ES-RIS 2025/1
-        if: matrix.surface != 'postgres'
+        if: matrix.product == 'operator' && matrix.surface != 'postgres'
         run: .venv/bin/python manage.py eri_schemas --install
       - name: Check the optional CIT consignment note edition
-        if: github.event_name == 'workflow_dispatch' && inputs.ecn
+        if: matrix.product == 'operator' && github.event_name == 'workflow_dispatch' && inputs.ecn
         run: .venv/bin/python manage.py ecn_schemas --install
       - name: Verify and install the ERA railway schema catalogue
-        if: matrix.surface != 'postgres'
+        if: matrix.product == 'operator' && matrix.surface != 'postgres'
         run: .venv/bin/python manage.py rail_schemas --install
       - name: Fetch GS1 schema for the pinned EPCIS contract test
-        if: matrix.surface == 'sqlite'
+        if: matrix.product == 'operator' && matrix.surface == 'sqlite'
         run: |
           mkdir -p .local/research
           curl --fail --location --retry 3 --max-time 60 https://ref.gs1.org/standards/epcis/2.0.1/epcis-json-schema.json -o .local/research/epcis.json
@@ -69,4 +70,4 @@ jobs:
         if: matrix.surface == 'postgres'
         run: sudo apt-get install -y postgresql postgresql-client
       - name: Test workflows, launches and recovery
-        run: ./scripts/verify.sh --${{ matrix.surface }}-only
+        run: ./scripts/verify.sh --${{ matrix.surface }}-only ${{ matrix.product }}

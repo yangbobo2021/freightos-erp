@@ -6,6 +6,7 @@ from uuid import uuid4
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import connection
+from django.test import tag
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
@@ -60,6 +61,7 @@ class ProfileTests(BoardCase):
         self.assertTrue(all(not w["extensions"] for w in self.call("get", "session")["workspaces"]))
         self.assertIn("warehouse", self.call("get", "session")["workspaces"][0]["roles"])
 
+    @tag("operator")
     def test_command_rejects_unknown_duplicate_implicit_or_stale_and_audits_only_changes(self):
         for names in [("typo",), ("yard",), ("supply", "supply"), ("stock",)]:
             with self.assertRaises(CommandError):
@@ -78,6 +80,7 @@ class ProfileTests(BoardCase):
         self.assertNotIn("entries", self.slugs())
         self.assertTrue(product.BASE <= self.slugs())
 
+    @tag("operator")
     def test_profiles_are_independent_and_closing_blocks_old_replay_and_invites(self):
         self.adjust("road", "yard")
         self.assertIn("yard-visits", self.slugs())
@@ -102,6 +105,7 @@ class ProfileTests(BoardCase):
         self.adjust("road")
         self.assertIn("WEST", json.dumps(self.view(fleet)))
 
+    @tag("operator")
     def test_hidden_tasks_are_retained_but_omitted_from_work_search_and_ai(self):
         self.adjust("road")
         f = self.add("fleets", fleet_data())
@@ -129,6 +133,7 @@ class ProfileTests(BoardCase):
         self.adjust("road")
         self.assertEqual(self.call("get", "tasks")["count"], 1)
 
+    @tag("operator")
     def test_all_operator_modules_remain_explicitly_reachable(self):
         self.adjust(*product.OPTIONS)
         for role in Role:

@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 from unittest import skipUnless
 from unittest.mock import patch
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, tag
 from rest_framework.exceptions import ValidationError
 
 from ops.models import Role
@@ -18,6 +18,7 @@ HOW = "Use manage.py ecn_schemas --install for the ECN 1.4 catalogue."
 EVN = "338447961008"
 
 
+@tag("operator")
 class Catalogue(SimpleTestCase):
     def test_missing_substituted_source_or_schema(self):
         with (
