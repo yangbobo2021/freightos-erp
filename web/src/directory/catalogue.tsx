@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Link, useParams, useSearchParams } from "react-router-dom"
 import { MapPin, PackageOpen, PenLine, Plus, Search } from "lucide-react"
 import { useApp, useLang, useQuery, useDebounced, queryString } from "../api"
@@ -351,6 +351,9 @@ export default function Catalogue() {
     else p.set(key, value)
     setSearch(p, { replace: true })
   }
+  useEffect(() => {
+    if (input === term && input !== (search.get("q") || "")) update("q", input)
+  }, [input, term])
   const suffix = customer ? "?customer=" + customer : ""
   return (
     <>
@@ -378,11 +381,19 @@ export default function Catalogue() {
       />
       <div className="stack">
         <div className="actions">
-          <Link className={"btn " + (sites ? "primary" : "")} to={"/directory/sites" + suffix}>
+          <Link
+            aria-current={sites ? "page" : undefined}
+            className={"btn " + (sites ? "primary" : "")}
+            to={"/directory/sites" + suffix}
+          >
             <MapPin size={15} />
             {t("单位网点", "Sites")}
           </Link>
-          <Link className={"btn " + (!sites ? "primary" : "")} to={"/directory/products" + suffix}>
+          <Link
+            aria-current={!sites ? "page" : undefined}
+            className={"btn " + (!sites ? "primary" : "")}
+            to={"/directory/products" + suffix}
+          >
             <PackageOpen size={15} />
             {t("常用货品", "Commodities")}
           </Link>
@@ -402,7 +413,6 @@ export default function Catalogue() {
                 value={term}
                 onChange={(e) => {
                   change(e.target.value)
-                  update("q", e.target.value)
                 }}
                 placeholder={
                   sites

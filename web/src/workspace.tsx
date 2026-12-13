@@ -522,7 +522,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                 />
                 <Route path="/decisions" element={<Decisions />} />
                 {billing && <Route path="/pipeline/:id?" element={<Pipeline key={pathname} />} />}
-                <Route path="/directory/:kind" element={<Catalogue />} />
+                <Route path="/directory/:kind" element={<Catalogue key={pathname} />} />
                 {leads.includes(workspace.role) && <Route path="/teamwork" element={<Teamwork />} />}
                 <Route path="/map" element={<NetworkPage />} />
                 {reporting && (
