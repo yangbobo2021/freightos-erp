@@ -21,6 +21,7 @@ from .freight import Cargo, Legs
 from .imports import Imports, SheetPreview
 from .insights import Analytics, Decisions, History, Overview, Ports, Search
 from .ledger import Aging, Remittances
+from .metrics.saved import SavedViews
 from .metrics.views import Operations
 from .offices import Geography, Locations, Offices
 from .payables.views import PacketReader, Packets
@@ -81,6 +82,7 @@ urlpatterns = (
         path("ports/", Ports.as_view()),
         path("search/", Search.as_view()),
         path("performance/", Operations.as_view()),
+        path("performance/views/", SavedViews.as_view()),
         path("analytics/", Analytics.as_view()),
         path("assist/", Assistant.as_view()),
     ]

@@ -10,6 +10,7 @@ import { Metrics, Trend, Groups } from "./charts"
 import { Valuation } from "./valuation"
 import { Toolbar } from "./controls"
 import { Records } from "./records"
+import { SavedActions } from "./saved"
 import "./metrics.css"
 
 export default function Performance() {
@@ -113,6 +114,13 @@ export default function Performance() {
         }
         actions={
           <>
+            {reports && (
+              <SavedActions
+                data={result.loading ? undefined : result.data}
+                reports={reports}
+                apply={(v) => update(v)}
+              />
+            )}
             {can && (
               <Link className="btn" to="/analytics/summary">
                 {t("区间简报", "Period summary")}

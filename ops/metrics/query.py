@@ -93,6 +93,7 @@ class Query:
     include: str
     today: date
     money: "Valuation | None" = None
+    reader: tuple = ()
 
     @property
     def duration(self):

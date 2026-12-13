@@ -17,6 +17,7 @@ from .ocean import FORWARD, OCEAN
 from .profit import COSTS, PROFIT
 from .query import parse
 from .valuation import bind
+from .workbook import download
 
 READERS = (*STAFF, Role.AUDITOR, Role.VIEWER)
 REPORTS = (
@@ -45,7 +46,9 @@ def validated(request, params):
     key = params.get("report", "volume")
     if key not in reports:
         raise ValidationError("报表不可用。")
-    return bind(request, parse(reports[key], params), params)
+    q = parse(reports[key], params)
+    q.reader = (request.member.pk, request.member.role)
+    return bind(request, q, params)
 
 
 class Operations(Scoped, APIView):
@@ -56,7 +59,7 @@ class Operations(Scoped, APIView):
             return Response(dict(reports=[r.metadata() for r in visible(request).values()]))
         q = validated(request, args)
         if args.get("export"):
-            raise ValidationError("当前操作仅支持在线核对。")
+            return download(request.workspace, q, args)
         data = evaluate(request.workspace, q, args)
         if args.get("digest") and data["digest"] != args["digest"]:
             raise Conflict("数据或筛选条件已变化，请重新核对。")

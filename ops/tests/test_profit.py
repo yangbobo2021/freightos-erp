@@ -12,7 +12,7 @@ def values(r, t="current"):
     return {k: x["value"] for k, x in r[t]["measures"].items()}
 
 
-class Earnings(FollowCase):
+class EarningsCase(FollowCase):
     def report(self, report="profit", status=200, **kw):
         return self.call("get", "performance", dict(report=report, **kw), status)
 
@@ -64,6 +64,8 @@ class Earnings(FollowCase):
         self.act(d, "decide", decision="approve", reason="Checked")
         self.use(self.owner, self.workspace)
 
+
+class Earnings(EarningsCase):
     def test_one_currency_and_explicit_rate_scope_per_role(self):
         self.charge(amount="123")
         self.charge(1, amount="343", currency="JPY")

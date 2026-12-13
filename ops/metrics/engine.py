@@ -128,11 +128,12 @@ def options(facets, filters):
     return result
 
 
-def evaluate(ws, query, params, *, all_rows=False):
+def evaluate(ws, query, params, *, all_rows=False, records=None):
     spec = query.report
     page_no, limit = page(params)
     gpage, glimit = page(params, "group_", 15)
-    records = []
+    if records is None:
+        records = []
     all_totals = Totals(spec.measures)
     prev = Totals(spec.measures)
     selected = Totals(spec.measures)
@@ -142,7 +143,16 @@ def evaluate(ws, query, params, *, all_rows=False):
     needle = query.q.casefold()
     scope = query.scope()
     selection = query.selection()
-    identity = [VERSION, ws.pk, ws.name, ws.time_zone, str(query.today), scope, selection]
+    identity = [
+        VERSION,
+        query.reader,
+        ws.pk,
+        ws.name,
+        ws.time_zone,
+        str(query.today),
+        scope,
+        selection,
+    ]
     if query.money:
         identity.append(query.money.basis())
     missing = set()

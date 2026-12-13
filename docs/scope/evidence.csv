@@ -155,6 +155,11 @@ F015,ops/tests/test_sea_units.py::ContainerTests.test_unreviewed_special_cargo_c
 F019,ops/tests/test_documents.py::DocumentTests.test_email_to_quote_to_job
 F019,ops/tests/test_entries.py::DeclarationTests.test_invoice_match_extracts_rows_freezes_approval_and_export
 F019,"web/tests/entries.spec.ts::prepare, reconcile, return and approve a versioned customs invoice"
+F020,ops/tests/test_saved.py::Preferences.test_private_scope_role_changes_rename_archive_and_stale_version
+F020,ops/tests/test_saved.py::Preferences.test_published_operations_view_never_contains_rates_or_other_role_filters
+F020,ops/tests/test_saved.py::Preferences.test_role_shortcuts_resolve_under_the_current_membership
+F020,ops/tests/test_saved.py::Preferences.test_rolling_dates_across_leap_year_and_fixed_drill
+F020,web/tests/saved.spec.ts::share an operations preset and re-open its filters as another role without private views
 F025,ops/tests/test_hubs.py::TransferTests.test_consolidate_split_and_hold_one_bill
 F025,ops/tests/test_hubs.py::TransferTests.test_suggest_recheck_cancel_and_protect
 F025,"web/tests/hubs.spec.ts::review onward transfers, release booked space and follow the job link"
@@ -623,16 +628,23 @@ G014,ops/tests/test_profit.py::Earnings.test_closing_aging_matches_period_statem
 G014,ops/tests/test_profit.py::Earnings.test_incomplete_rate_is_rejected_before_totals_for_current_and_previous
 G014,ops/tests/test_profit.py::Earnings.test_line_valuation_and_frozen_exchange_inputs
 G014,ops/tests/test_profit.py::Earnings.test_snapshot_grain_closing_drill_and_missing_dates
+G014,ops/tests/test_saved.py::Preferences.test_rolling_dates_across_leap_year_and_fixed_drill
+G014,ops/tests/test_saved.py::Workbooks.test_all_rows_and_groups_include_other_pages_with_preserved_text_and_units
+G014,ops/tests/test_saved.py::Workbooks.test_require_screen_digest_filter_scope_and_live_role
+G014,ops/tests/test_saved.py::Workbooks.test_slice_aging_exports_only_its_closing_balance_and_preserves_rates
 G014,"web/tests/cashflow.spec.ts::reconcile a daily cash bar with underlying invoices, overdue obligations and export"
 G014,web/tests/metrics.spec.ts::filter trade flow and trace a data point to its two contributing freight records
 G014,web/tests/metrics.spec.ts::switch the operational date basis and retain an empty report without inventing on-time records
 G014,web/tests/profit.spec.ts::verify two currencies against a reviewed rate table from one job to charge detail
+G014,web/tests/saved.spec.ts::block export of an obsolete result and refresh before downloading
+G014,web/tests/saved.spec.ts::share an operations preset and re-open its filters as another role without private views
 G015,ops/tests/test_profit.py::Earnings.test_incomplete_rate_is_rejected_before_totals_for_current_and_previous
 G015,ops/tests/test_profit.py::Earnings.test_line_valuation_and_frozen_exchange_inputs
 G015,ops/tests/test_profit.py::Earnings.test_one_currency_and_explicit_rate_scope_per_role
 G015,ops/tests/test_profit.py::Earnings.test_paid_and_unpaid_gross_by_direction_include_due_today_and_pass_through
 G015,ops/tests/test_profit.py::Earnings.test_provision_is_a_subset_then_clears_to_actual_net_and_gross_variance
 G015,ops/tests/test_profit.py::Earnings.test_tax_credit_history_and_reissue_are_not_counted_twice
+G015,ops/tests/test_saved.py::Workbooks.test_slice_aging_exports_only_its_closing_balance_and_preserves_rates
 G015,web/tests/profit.spec.ts::verify two currencies against a reviewed rate table from one job to charge detail
 G018,ops/tests/test_cashflow.py::Outlook.test_partial_promise_allocated_by_oldest_and_no_past_day_in_forecast
 G018,ops/tests/test_collection.py::Collections.test_drafts_and_queue_exclude_unbilled_paid_ap_disputed_and_current
