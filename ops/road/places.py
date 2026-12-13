@@ -149,6 +149,9 @@ def impacted(board, p):
     from .plans import impacted as route_change
 
     route_change(board, p)
+    from ..yard import bookings
+
+    bookings.impacted(board, p)
 
 
 @register

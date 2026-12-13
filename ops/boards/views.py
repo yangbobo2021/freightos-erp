@@ -72,6 +72,7 @@ from ..warehouse import sites as storage_sites  # noqa: F401
 from ..warehouse import stock as stock_events  # noqa: F401
 from ..warehouse import transfers as stock_transfers  # noqa: F401
 from ..yard import boards as yard_resources  # noqa: F401
+from ..yard import visit_board as yard_gate  # noqa: F401
 from .base import BOARDS, resolve
 from .forms import pair
 from .related import Related

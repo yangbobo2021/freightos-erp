@@ -223,6 +223,9 @@ def release(board, run, reason, *, declined=False):
         revise(x, state="void")
     target = "declined" if declined else "void"
     revise(run, state=target, reason=reason)
+    from ..yard.bookings import on_release
+
+    on_release(board, run)
     resolve_action(board.req, route(RUNS, run.pk), "road-run", target)
     sync(board, run.plan)
 

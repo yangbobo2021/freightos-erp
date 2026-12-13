@@ -203,8 +203,13 @@ F037,ops/tests/test_sea_units.py::ContainerTests.test_cross_house_outturn_shorta
 F037,ops/tests/test_sea_units.py::ContainerTests.test_fcl_actual_units_match_all_promised_boxes
 F037,ops/tests/test_sea_units.py::ContainerTests.test_fcl_identifier_tare_unique_assignment_and_cancellation_gates
 F037,"web/tests/ocean.spec.ts::process an FCL loading list, verified mass, carrier and terminal receipts"
+F038,ops/tests/test_yardbooking.py::Appointments.test_pair_weighing_uses_one_scale_but_exclusive_intervals
 F038,ops/tests/test_yards.py::YardFacilities.test_downtime_is_half_open_audited_and_withdrawn_by_lead
 F038,ops/tests/test_yards.py::YardFacilities.test_site_links_location_schedule_services_and_limits
+F039,ops/tests/test_yardbooking.py::Appointments.test_driver_plate_trailer_and_container_exclusive_across_yards
+F039,ops/tests/test_yardbooking.py::Appointments.test_pair_weighing_uses_one_scale_but_exclusive_intervals
+F039,ops/tests/test_yardbooking.py::Appointments.test_stale_choice_rolls_back_and_downtime_rechecks_current_slots
+F039,web/tests/yardbooking.spec.ts::reserve scales with the dock and replace the complete appointment
 F040,ops/tests/test_ocean.py::BookingTests.test_actual_application_amendment_confirmation_and_schedule_reconciliation
 F040,ops/tests/test_transport.py::OperationsTests.test_booking_to_closure
 F040,web/tests/ocean.spec.ts::combine two shipments for co-loading and record a carrier reply before booking
@@ -539,6 +544,7 @@ L002,ops/tests/test_cartage.py::CartageTests.test_cross_zone_booking_and_retime_
 L002,ops/tests/test_routing.py::RoutingTests.test_bounded_search_handles_twenty_four_jobs_and_replays
 L002,ops/tests/test_routing.py::RoutingTests.test_bounds_clearances_mileage_duty_and_direction_checks
 L002,ops/tests/test_routing.py::RoutingTests.test_pooling_cost_payload_stop_order_and_withdrawal
+L002,ops/tests/test_yardbooking.py::LinkedDispatch.test_linked_appointment_must_fit_assigned_driver_and_stop
 L002,web/tests/routing.spec.ts::compare duty routes inspect live stop data reserve and release a run
 L003,ops/tests/test_routing.py::RoutingTests.test_bounds_clearances_mileage_duty_and_direction_checks
 L003,ops/tests/test_routing.py::RoutingTests.test_conflicts_exclusivity_priority_and_capacity_keep_open_work
@@ -996,4 +1002,12 @@ Y001,ops/tests/test_yards.py::YardFacilities.test_stack_register_prevents_invali
 Y002,ops/tests/test_yards.py::YardFacilities.test_clerk_sees_only_explicit_sites_and_loses_access_immediately
 Y002,ops/tests/test_yards.py::YardFacilities.test_role_change_expires_grants_and_another_workspace_cannot_assign
 Y002,web/tests/yards.spec.ts::limit gate access to the assigned yard and withdraw it on the same shift
+Y003,ops/tests/test_yardbooking.py::Appointments.test_driver_plate_trailer_and_container_exclusive_across_yards
+Y003,ops/tests/test_yardbooking.py::LinkedDispatch.test_linked_appointment_must_fit_assigned_driver_and_stop
+Y004,ops/tests/test_yardbooking.py::Appointments.test_pair_weighing_uses_one_scale_but_exclusive_intervals
+Y004,ops/tests/test_yardbooking.py::Appointments.test_service_estimate_ignores_future_and_small_samples
+Y004,web/tests/yardbooking.spec.ts::reserve scales with the dock and replace the complete appointment
+Y005,ops/tests/test_yardbooking.py::Appointments.test_stale_choice_rolls_back_and_downtime_rechecks_current_slots
+Y005,ops/tests/test_yardbooking.py::Appointments.test_suspension_reopen_and_no_show_deadline
+Y005,web/tests/yardbooking.spec.ts::reserve scales with the dock and replace the complete appointment
 Y009,ops/tests/test_yards.py::YardFacilities.test_stack_register_prevents_invalid_support_alias_or_power

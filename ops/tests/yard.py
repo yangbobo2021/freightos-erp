@@ -81,3 +81,50 @@ class YardCase(BoardCase):
 
     def reopen(self, p, code=200):
         return self.act(p, "reopen", dict(block=self.extra(p)["open_blocks"][0], **PROOF), code)
+
+    def lanes(self, yard=None):
+        self.entry = self.facility("G1", "gate", yard, direction="in")
+        self.exit = self.facility("G2", "gate", yard, direction="out")
+        self.dock = self.facility("D1", "dock", yard)
+        self.scale = self.facility("W1", "scale", yard)
+
+    def request_data(self, tag="T1", m=-300, span=210, **kw):
+        return dict(
+            dict(
+                yard=self.y["id"],
+                customer=self.customer["id"],
+                carrier=self.carrier["id"],
+                reference="REF" + tag,
+                plate="PL " + tag,
+                driver="D-" + tag,
+                vehicle="rigid",
+                service="unload",
+                gross=12000,
+                height="3.5",
+                cargo=2500,
+                duration=30,
+                earliest=self.at(m),
+                latest=self.at(m + span),
+            ),
+            **kw,
+        )
+
+    def options(self, *args, **kw):
+        return self.add("yard-visits", self.request_data(*args, **kw), 200, "slots")["preview"][
+            "options"
+        ]
+
+    def pick_slot(self, *args, **kw):
+        choices = self.options(*args, **kw)
+        self.assertTrue(choices)
+        return dict(choices[0]["values"], **self.proof)
+
+    def book(self, *args, **kw):
+        return self.add("yard-visits", self.pick_slot(*args, **kw))
+
+    def alternative(self, r, m=-160, span=120):
+        options = self.act(r, "reschedule", dict(earliest=self.at(m), latest=self.at(m + span)))[
+            "preview"
+        ]["options"]
+        self.assertTrue(options)
+        return dict(options[0]["values"], **self.proof)

@@ -9,6 +9,7 @@ from ..boards.freight import amount_text as num
 from ..models import Membership, Role
 from ..road import common as truck
 from ..road import places
+from . import bookings
 from . import common as c
 from . import resources as a
 from .models import Yard, YardBlock, YardGrant, YardPoint
@@ -113,10 +114,12 @@ class Control(c.FieldBoard):
     @command("suspend", "暂停新作业|Suspend new work", [proof()], when=enabled, style="danger")
     def suspend(self, r, d):
         revise(r, state="blocked", reason=d["evidence"])
+        bookings.impacted(self, r)
 
     @command("resume", "恢复作业|Resume", [proof()], when=lambda r: not enabled(r))
     def resume(self, r, d):
         revise(r, state="active", reason=d["evidence"])
+        bookings.impacted(self, r)
 
 
 @register
@@ -431,9 +434,11 @@ class Points(Control):
     @command("close", "安排临时停用|Schedule downtime", [*truck.interval(), proof()], roles=c.STORE)
     def close(self, r, d):
         a.close(self, r, d)
+        bookings.impacted(self, r)
 
     @command(
         "reopen", "撤回停用时段|Revoke downtime", [ref("block", "原时段|Period", CLOSURES), proof()]
     )
     def reopen(self, r, d):
         a.reopen(self, r, d)
+        bookings.impacted(self, r)
