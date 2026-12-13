@@ -110,6 +110,14 @@ function Build({ seed, pick, back }: { seed?: Bill; pick?: Picked; back: () => v
       />
       <form className="stack" onSubmit={save.run}>
         {seed?.reason && <Flag danger>{seed.reason}</Flag>}
+        {pick?.group.multiple_profiles && (
+          <Flag danger>
+            {t(
+              "所选费用有不同的往来资料或地址，请核对编号、账期和开票地址。",
+              "Different account details or sites. Verify identifiers, terms and billing address.",
+            )}
+          </Flag>
+        )}
         {pick && pick.group.count > 100 && (
           <Flag>
             {t(

@@ -10,6 +10,9 @@ import { bases, modes, directions, categories, fieldLabel, nameOf, unitOptions }
 import type { Airport } from "./types"
 import { ExtraEditor, BandEditor, bands } from "./prices"
 import type { Surcharge } from "./types"
+import { company, incoming, toReferences, type Reuse, type Entry } from "./directory/data"
+import { Profile } from "./directory/party"
+import { Picker } from "./directory/picker"
 import "./editor.css"
 
 const equipment = unitOptions((zh) => zh).map(([value]) => value)
@@ -125,7 +128,9 @@ function fieldList(
   switch (kind) {
     case "customers":
       return [
-        { key: "name", required: true, full: true },
+        { key: "name", required: true },
+        { key: "local_name" },
+        { ...customerLink, key: "parent", required: false },
         { key: "contact" },
         { key: "phone" },
         { key: "email", type: "email" },
@@ -353,19 +358,22 @@ function FinderField({ field, value, update, draft }: Props) {
       <div className="lookup-label">
         {label}
         {field.required && <em>*</em>}
-        {type === "customers" && !field.locked && workspace.role !== "viewer" && (
-          <button
-            type="button"
-            className="plain link"
-            onClick={() => {
-              setShow(false)
-              setQuick(true)
-            }}
-          >
-            <Plus size={13} />
-            {t("新客户", "New customer")}
-          </button>
-        )}
+        {type === "customers" &&
+          field.key !== "parent" &&
+          !field.locked &&
+          workspace.role !== "viewer" && (
+            <button
+              type="button"
+              className="plain link"
+              onClick={() => {
+                setShow(false)
+                setQuick(true)
+              }}
+            >
+              <Plus size={13} />
+              {t("新客户", "New customer")}
+            </button>
+          )}
       </div>
       <div className="lookup-value">
         <button
@@ -733,6 +741,7 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
     () =>
       ({
         ...defaults(kind),
+        ...(kind === "customers" ? incoming(edit as Customer | undefined) : {}),
         ...initial,
         ...edit,
         ...(edit && "contract_snapshot" in edit && edit.contract_snapshot?.quota
@@ -745,6 +754,32 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
         ...(edit && "breaks" in edit ? { band_data: JSON.stringify(edit.breaks) } : {}),
       }) as Draft,
   )
+  const [references, select] = useState<Reuse>({})
+  const [lookupIssue, showIssue] = useState("")
+  function applyReference(slot: string, item?: Entry) {
+    showIssue("")
+    if (
+      item &&
+      slot === "goods" &&
+      String(item.category) !== String(draft.category) &&
+      (readOnly(request, "category") || (kind === "quotes" && draft.rate))
+    ) {
+      showIssue(t("所选货品与已锁定的货类不符。", "This item does not match the locked cargo category."))
+      return
+    }
+    select((existing) => {
+      const next = { ...existing }
+      if (item) next[slot] = item
+      else delete next[slot]
+      return next
+    })
+    if (item)
+      set((s) => ({
+        ...s,
+        [slot]: slot === "customer" ? item.id : slot === "goods" ? item.goods : item.name,
+        ...(slot === "goods" ? { category: item.category } : {}),
+      }))
+  }
   const [extras, setExtras] = useState<Surcharge[]>(
     edit && "surcharges" in edit ? edit.surcharges : JSON.parse(String(initial?.contractFees || "[]")),
   )
@@ -815,6 +850,8 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
       data.append("file", file)
       payload = data
     }
+    if (kind === "customers") payload = { ...payload, ...company(draft) }
+    if (Object.keys(references).length) payload = { ...payload, references: toReferences(references) }
     const row = await api<AnyRow>(kind + (edit ? "/" + edit.id : ""), {
       data: payload,
       key,
@@ -827,7 +864,14 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
     request.onSave?.(row)
     if (!request.stay && !edit) navigate("/" + kind + "/" + row.id)
   })
-  const update = (key: string, value: Value) =>
+  const update = (key: string, value: Value) => {
+    if (references[key] || key === "category" || key === "customer")
+      select((current) => {
+        const out = { ...current }
+        delete out[key]
+        if (key === "category" || (key === "customer" && out.goods?.customer_id)) delete out.goods
+        return out
+      })
     set((prev) => {
       const next = { ...prev, [key]: value }
       if (["mode", "direction", "origin", "destination"].includes(key)) next.consol = null
@@ -852,6 +896,7 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
       }
       return next
     })
+  }
   const title = edit
     ? t("编辑", "Edit ") + t(...nouns[kind])
     : fileInput
@@ -864,7 +909,7 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
       title={title}
       close={close}
       locked={submit.busy}
-      size={kind === "shipments" || kind === "quotes" ? "large" : ""}
+      size={["shipments", "quotes", "customers"].includes(kind) ? "large" : ""}
     >
       <form
         onSubmit={(e) => {
@@ -970,9 +1015,38 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
                     update={(value) => update(f.key, value)}
                     draft={draft}
                   />
+                  {!locked &&
+                    ["rates", "quotes", "shipments", "consols", "charges"].includes(kind) &&
+                    ["carrier", "party", "shipper", "consignee", "goods", "customer"].includes(f.key) &&
+                    (f.key !== "customer" || !!draft.customer) && (
+                      <Picker
+                        slot={f.key}
+                        customer={Number(draft.customer) || null}
+                        picked={references[f.key]}
+                        choose={(v) => applyReference(f.key, v)}
+                      />
+                    )}
                 </div>
               )
             })}
+            {lookupIssue && <Flag danger>{lookupIssue}</Flag>}
+            {kind === "customers" && (
+              <Profile
+                draft={draft}
+                update={update}
+                pick={async (id) => {
+                  try {
+                    const match = await api<Customer>("customers/" + id)
+                    if (!match.active) throw new Error(t("资料已停用。", "Record is inactive."))
+                    close()
+                    request.onSave?.(match)
+                    if (!request.stay) navigate("/customers/" + id)
+                  } catch (e) {
+                    showIssue((e as Error).message)
+                  }
+                }}
+              />
+            )}
           </div>
           {fileInput && fileMode && (
             <label className="upload">
@@ -997,6 +1071,14 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
               draft={draft}
               set={(next) => {
                 set(next)
+                select((old) =>
+                  Object.fromEntries(
+                    Object.entries(old).filter(
+                      ([key, r]) =>
+                        key !== "carrier" && (key !== "goods" || r.category === next.category),
+                    ),
+                  ),
+                )
                 setExtras((x) => [...JSON.parse(String(next.contractFees || "[]")), ...x])
               }}
             />

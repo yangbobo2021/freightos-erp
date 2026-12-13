@@ -327,7 +327,7 @@ test("apply partial receipts, reverse with evidence, settle, close, filter and e
   await jobFromHome(p)
   await stage(p, "结案", "已结案")
   await expect(button(p, "编辑")).toHaveCount(0)
-  await p.locator("summary").click()
+  await p.locator(".log-box summary").click()
   await expect(p.locator(".log-box")).toContainText("advance")
   await p.reload()
   await expect(p.locator("h1 .badge")).toHaveText("已结案")

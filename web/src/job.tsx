@@ -20,6 +20,7 @@ import { useApp, useLang, useQuery } from "./api"
 import { CreditStatus } from "./credit/status"
 import type { Check as CreditCheck } from "./credit/data"
 import { day, ops, leads, stages, writers, port, timestamp, type T } from "./labels"
+import { Sources } from "./directory/picker"
 import { Heading, Lane, DetailList, ObjectDetails, Status, Flag } from "./ui"
 import {
   Card,
@@ -415,6 +416,7 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
                           : [t("业务编号", "Shipment"), job.number],
                       ]}
                     />
+                    <Sources data={job.directory} />
                     <ObjectDetails
                       data={job}
                       keys={[

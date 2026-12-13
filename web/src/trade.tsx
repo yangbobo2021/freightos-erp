@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { Sources } from "./directory/picker"
 import { Link, useNavigate } from "react-router-dom"
 import { Check, ArrowRight, FileText, Mail, Undo2 } from "lucide-react"
 import { useApp, useLang } from "./api"
@@ -182,6 +183,7 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
               >
                 <div className="stack">
                   <QuoteFigures totals={row.totals} />
+                  <Sources data={row.directory} />
                   {row.contract_snapshot?.quota && (
                     <Flag>
                       <Link className="link" to={"/work/quotas/" + row.contract_snapshot.quota}>
@@ -475,6 +477,7 @@ export function ChargeView({ row, run }: PanelProps<Charge>) {
           }
         />
         <div className="stack">
+          <Sources data={row.directory} />
           <Card title={row.party}>
             <div className="stack">
               <div className="figures">

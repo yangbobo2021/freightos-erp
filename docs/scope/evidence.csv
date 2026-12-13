@@ -507,11 +507,13 @@ F150,ops/tests/test_metrics.py::TrafficReports.test_one_shared_box_distinct_glob
 F150,ops/tests/test_metrics.py::TrafficReports.test_separate_units_weights_countries_missing_and_cancelled_jobs
 F150,web/tests/metrics.spec.ts::filter trade flow and trace a data point to its two contributing freight records
 F151,ops/tests/test_directory.py::DirectoryTests.test_consol_and_leg_with_carrier_snapshot_and_manual_detachment
+F151,ops/tests/test_directory.py::DirectoryTests.test_customer_change_cannot_carry_a_private_cargo_line_to_another_account
 F151,ops/tests/test_directory.py::DirectoryTests.test_group_hierarchy_aliases_international_phone_and_scope
 F151,ops/tests/test_directory.py::DirectoryTests.test_intake_identifies_exact_alias_or_site_and_keeps_ambiguous_work_unlinked
 F151,ops/tests/test_directory.py::DirectoryTests.test_lookup_retains_contact_snapshot_and_rejects_foreign_and_stale_choices
 F151,ops/tests/test_directory.py::DirectoryTests.test_product_scope_dimensions_and_per_job_review
 F151,ops/tests/test_directory.py::DirectoryTests.test_quote_rate_job_charge_and_bill_share_original_party_and_goods
+F151,web/tests/directory.spec.ts::reuse a customer site and saved cargo on a shipment from the directory
 F153,ops/tests/test_allotments.py::ContractTests.test_shared_balance_guarantees_partial_release_and_consumption
 F153,web/tests/ocean.spec.ts::combine two shipments for co-loading and record a carrier reply before booking
 F153,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment
@@ -519,7 +521,9 @@ F155,ops/tests/test_directory.py::DirectoryTests.test_group_hierarchy_aliases_in
 F156,ops/tests/test_directory.py::DirectoryTests.test_distinct_registration_and_outstanding_account_are_not_merged
 F156,ops/tests/test_directory.py::DirectoryTests.test_identity_evidence_distinct_is_not_permanent_after_correction
 F156,ops/tests/test_directory.py::DirectoryTests.test_reversible_duplicate_preserves_history_and_prevents_chains
+F156,web/tests/directory.spec.ts::compare aliases and reverse a duplicate decision without losing either account
 F157,ops/tests/test_directory.py::DirectoryTests.test_group_hierarchy_aliases_international_phone_and_scope
+F157,web/tests/directory.spec.ts::compare aliases and reverse a duplicate decision without losing either account
 F161,ops/tests/test_supply.py::SupplyTests.test_qualify_products_order_changes_and_two_responses
 F161,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment
 F162,ops/tests/test_replenishment.py::ReplenishmentTests.test_counter_offer_recompute_independent_signoff_and_atomic_orders

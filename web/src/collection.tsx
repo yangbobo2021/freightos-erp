@@ -465,7 +465,10 @@ export const subtitles: Record<Kind, [string, string]> = {
     "导入邮件或粘贴委托，复核货物信息后生成报价。",
     "Import email or paste an enquiry, review and quote.",
   ],
-  customers: ["集中维护客户、联系人和约定账期。", "Manage contacts and payment terms."],
+  customers: [
+    "管理往来单位、网点、常用货品与约定账期。",
+    "Manage organisations, locations, saved cargo and payment terms.",
+  ],
   rates: [
     "按原币每柜计价，优先显示同币种较低买价。",
     "Rates per container, sorted by currency and cost.",
@@ -636,6 +639,11 @@ export function Collection({ kind }: { kind: Kind }) {
             {["tasks", "rules"].includes(kind) && leads.includes(workspace.role) && (
               <Link className="btn" to="/teamwork">
                 {t("团队分派", "Team assignments")}
+              </Link>
+            )}
+            {kind === "customers" && (
+              <Link className="btn" to="/directory/sites">
+                {t("网点与货品", "Sites and commodities")}
               </Link>
             )}
             {(kind === "customers" || kind === "rates") && writers[kind].includes(workspace.role) && (

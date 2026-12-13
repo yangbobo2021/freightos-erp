@@ -4,6 +4,7 @@ import { day, money, type T } from "../labels"
 
 export type Group = { direction: "AR" | "AP"; party: string; currency: string }
 export type Candidate = Group & {
+  multiple_profiles: boolean
   oldest: string
   amount: string
   count: number

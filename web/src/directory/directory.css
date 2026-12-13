@@ -1,0 +1,214 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+
+.registry-block,
+.registry-compare,
+.directory-sources {
+  border: 1px solid var(--line);
+  background: var(--canvas);
+  border-radius: 10px;
+  padding: 12px 15px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.registry-compare,
+.directory-sources {
+  margin-top: 12px;
+}
+.registry-block h3,
+.registry-compare h3,
+.registry-compare summary,
+.directory-sources summary {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  margin: 0;
+}
+.registry-compare summary,
+.directory-sources summary {
+  cursor: pointer;
+  color: var(--dark);
+}
+.registry-compare svg {
+  vertical-align: middle;
+  margin-right: 6px;
+}
+.registry-compare > div,
+.registry-item,
+.directory-sources > div,
+.directory-options button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.registry-compare > div:first-of-type,
+.directory-sources > div:first-of-type {
+  margin-top: 9px;
+}
+.directory-sources > div {
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+.directory-sources > div > span {
+  color: var(--muted);
+  font-size: 12px;
+  min-width: 7em;
+}
+.registry-compare > div .btn,
+.registry-item > .icon,
+.directory-options button svg,
+.directory-pick button.icon {
+  flex: none;
+}
+.registry-compare small,
+.directory-options small,
+.registry-item small,
+.directory-sources small,
+.registry-pair small,
+.catalogue-form small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.registry-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-top: 9px;
+}
+.registry-roles .check {
+  display: flex;
+  flex-direction: row;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+}
+.registry-dims,
+.registry-pair,
+.registry-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.registry-dims {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.registry-pair > div {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.registry-pair h3 {
+  margin: 6px 0;
+}
+.registry-facts {
+  margin: 0;
+  gap: 8px 18px;
+}
+.registry-facts div {
+  min-width: 0;
+}
+.registry-facts dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.registry-facts dd {
+  margin: 3px 0 0;
+}
+.registry-item {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(240px, 2fr) auto;
+}
+.registry-item:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+.registry-item:last-child {
+  padding-bottom: 0;
+}
+.registry-catalogue .registry-item {
+  padding: 16px 22px;
+}
+.directory-options button {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  width: 100%;
+  padding: 13px 10px;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+}
+.directory-options button:hover,
+.directory-options button:focus-visible {
+  background: var(--tint);
+}
+.directory-pick,
+.directory-pick > div,
+.directory-pick .plain {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.directory-pick .plain {
+  font-size: 12px;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.directory-pick .plain svg {
+  flex: none;
+}
+.directory-pick .icon {
+  width: 24px;
+  height: 24px;
+}
+.directory-dialog input {
+  position: sticky;
+  top: 0;
+  background: #fff;
+  z-index: 1;
+}
+.directory-dialog {
+  min-height: 220px;
+}
+@media (max-width: 720px) {
+  .registry-facts,
+  .registry-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .registry-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .registry-item > div:nth-child(2) {
+    grid-column: 1;
+  }
+  .registry-item > .icon {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .registry-catalogue .registry-item {
+    padding: 14px;
+  }
+  .registry-dims {
+    gap: 6px;
+  }
+  .registry-compare > div,
+  .directory-sources > div {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .registry-roles {
+    gap: 4px 12px;
+  }
+}

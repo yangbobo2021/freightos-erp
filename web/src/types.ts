@@ -144,6 +144,7 @@ export type Analytics = {
 }
 
 export interface Row {
+  directory?: import("./directory/data").Slots
   id: number
   number: string
   version: number
@@ -151,6 +152,17 @@ export interface Row {
   updated_at: string
 }
 export interface Customer extends Row {
+  local_name: string
+  registration: string
+  country: string
+  phone_country: string
+  locale: string
+  aliases: string[]
+  relations: string[]
+  segments: string[]
+  international: string
+  parent: number | null
+  duplicate_of: number | null
   name: string
   contact: string
   email: string

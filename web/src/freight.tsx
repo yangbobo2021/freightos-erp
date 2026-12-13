@@ -7,6 +7,8 @@ import { categories, icons, modes, nameOf } from "./movement"
 import { Card } from "./panels"
 import { Modal, FormFooter, useSubmit, Empty, Flag } from "./ui"
 import type { Job, CargoLine, Leg, Draft } from "./types"
+import { Picker, Sources } from "./directory/picker"
+import type { Entry as DirectoryEntry } from "./directory/data"
 import "./freight.css"
 
 type Entry = CargoLine | Leg
@@ -30,7 +32,32 @@ function CargoEditor({
   const { flow, row } = action
   const cargo = tab === "cargo",
     event = flow === "depart" || flow === "arrive"
-  const initial = (row || {}) as unknown as Draft
+  const [initial, assign] = useState((row || {}) as unknown as Draft)
+  const [source, identify] = useState<DirectoryEntry>()
+  function loadEntry(item?: DirectoryEntry) {
+    identify(item)
+    if (!item) return
+    if (!cargo) {
+      assign((s) => ({ ...s, carrier: item.name }))
+      return
+    }
+    setCategory(item.category || "general")
+    setDims(!!item.length_cm)
+    assign((s) => ({
+      ...s,
+      goods: item.goods,
+      sku: item.sku,
+      hs_code: item.hs_code,
+      country: item.country || "",
+      package_type: item.package_type || "CTN",
+      temp_min: item.temp_min,
+      temp_max: item.temp_max,
+      length_cm: item.length_cm,
+      width_cm: item.width_cm,
+      height_cm: item.height_cm,
+      clearance_ref: "",
+    }))
+  }
   const legCount = job.legs.filter((l) => !l.void_reason)
   const prev = legCount.at(-1)
   const [category, setCategory] = useState(String(initial.category || job.category))
@@ -66,7 +93,7 @@ function CargoEditor({
     }
     await api(path, {
       method: flow === "edit" || flow === "sync" ? "PATCH" : "POST",
-      data,
+      data: source ? { ...data, references: { [cargo ? "goods" : "carrier"]: source.ref } } : data,
       key,
       version: flow === "sync" ? job.version : row?.version,
     })
@@ -97,7 +124,25 @@ function CargoEditor({
           required={required}
           step={step}
           min={min}
-          defaultValue={String(val)}
+          value={String(val)}
+          onChange={(e) => {
+            assign({ ...initial, [name]: e.target.value })
+            if (
+              [
+                "goods",
+                "sku",
+                "hs_code",
+                "length_cm",
+                "width_cm",
+                "height_cm",
+                "temp_min",
+                "temp_max",
+                "package_type",
+                "carrier",
+              ].includes(name)
+            )
+              identify(undefined)
+          }}
         />
       </label>
     )
@@ -109,6 +154,14 @@ function CargoEditor({
           <div className="freight-context">
             {job.number} · {job.origin} → {job.destination} · {job.customer_name}
           </div>
+          {(flow === "add" || flow === "edit") && (
+            <Picker
+              slot={cargo ? "goods" : "carrier"}
+              customer={job.customer}
+              choose={loadEntry}
+              picked={source}
+            />
+          )}
           {event ? (
             <>
               <p className="hint">
@@ -143,7 +196,14 @@ function CargoEditor({
                 {input("goods", t("品名", "Commodity"), true, "text", job.goods)}
                 <label>
                   {t("货物类型", "Cargo type")}
-                  <select name="category" value={category} onChange={(e) => setCategory(e.target.value)}>
+                  <select
+                    name="category"
+                    value={category}
+                    onChange={(e) => {
+                      setCategory(e.target.value)
+                      identify(undefined)
+                    }}
+                  >
                     {Object.keys(categories).map((k) => (
                       <option key={k} value={k}>
                         {nameOf(t, categories, k)}
@@ -156,7 +216,15 @@ function CargoEditor({
                 <label>
                   {t("原产地", "Country of origin")}
                   <em>*</em>
-                  <select required name="country" defaultValue={String(initial.country || "")}>
+                  <select
+                    required
+                    name="country"
+                    value={String(initial.country || "")}
+                    onChange={(e) => {
+                      assign({ ...initial, country: e.target.value })
+                      identify(undefined)
+                    }}
+                  >
                     <option value="">{t("请选择", "Select")}</option>
                     {Object.entries(geography?.countries || {}).map(([key, v]) => (
                       <option value={key} key={key}>
@@ -169,7 +237,14 @@ function CargoEditor({
                 {input("packages", t("件数", "Pieces"), true, "number", 1, 1)}
                 {input("weight", t("总毛重 (kg)", "Gross kg"), true, "number", undefined, 0.001, 0.001)}
                 <label className="check">
-                  <input type="checkbox" checked={dims} onChange={(e) => setDims(e.target.checked)} />
+                  <input
+                    type="checkbox"
+                    checked={dims}
+                    onChange={(e) => {
+                      setDims(e.target.checked)
+                      identify(undefined)
+                    }}
+                  />
                   {t("按单件尺寸计算体积", "Calculate from piece dimensions")}
                 </label>
                 {!dims
@@ -428,6 +503,7 @@ export function FreightPanel({ tab, job }: { tab: Tab; job: Job }) {
                               {nameOf(t, categories, r.category)} ·{" "}
                               {[r.sku, r.lot, r.serial].filter(Boolean).join(" / ") || "—"}
                             </small>
+                            <Sources data={r.directory} />
                           </td>
                           <td>
                             {geography?.countries[r.country]?.[lang] || r.country}
@@ -490,6 +566,7 @@ export function FreightPanel({ tab, job }: { tab: Tab; job: Job }) {
                       <small>
                         {nameOf(t, modes, row.mode)} · {row.carrier} · {row.service} {row.reference}
                       </small>
+                      <Sources data={row.directory} />
                     </div>
                     <div>
                       <span>

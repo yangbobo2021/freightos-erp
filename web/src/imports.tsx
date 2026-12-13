@@ -9,6 +9,7 @@ type SheetKind = "customers" | "rates"
 interface Preview {
   count: number
   invalid: number
+  unverified_phones: number[]
   ticket: string
   sample: { row: number; values: Record<string, string | boolean> }[]
   errors: { row: number; message: string }[]
@@ -42,6 +43,16 @@ function Sample({ kind, preview }: { kind: SheetKind; preview: Preview }) {
             "已校验 " + preview.count + " 行。请确认后再一次性导入。",
             preview.count + " rows validated. Confirm to import the entire batch.",
           )}
+        </Flag>
+      )}
+      {!!preview.unverified_phones?.length && (
+        <Flag>
+          {t(
+            "以下行缺少可确认的电话地区或完整号码，保留原文待核对。",
+            "Phone numbers without a confirmed region or complete number are kept as entered. Review rows ",
+          )}
+          {preview.unverified_phones.slice(0, 30).join(", ")}
+          {preview.unverified_phones.length > 30 ? " …" : ""}
         </Flag>
       )}
       {preview.errors.length > 0 && (

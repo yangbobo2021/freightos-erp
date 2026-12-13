@@ -270,6 +270,19 @@ class DirectoryTests(BusinessCase):
         )
         self.assertTrue(common["active"])
 
+    def test_customer_change_cannot_carry_a_private_cargo_line_to_another_account(self):
+        item = self.create("products", dict(self.product, customer=self.cid))
+        job = self.create("shipments", self.job_data)
+        self.create(
+            "cargo",
+            dict(shipment=job["id"], references=dict(goods=ref(item)), packages=2, weight="2.5"),
+        )
+        path = f"shipments/{job['id']}"
+        version = self.call("get", path)["version"]
+        problem = self.call("patch", path, dict(customer=self.other["id"]), 400, version)
+        self.assertIn("专属货品", str(problem))
+        self.assertEqual(self.call("get", path)["customer"], self.cid)
+
     def test_quote_rate_job_charge_and_bill_share_original_party_and_goods(self):
         site = self.create("sites", self.site_data)
         item = self.create("products", dict(self.product, customer=self.cid))

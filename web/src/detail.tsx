@@ -31,6 +31,8 @@ import type {
   Task,
   EventRow,
 } from "./types"
+import { Sources } from "./directory/picker"
+import { Relations } from "./directory/relations"
 import "./detail.css"
 
 function CustomerView({ row }: PanelProps<Customer>) {
@@ -50,7 +52,7 @@ function CustomerView({ row }: PanelProps<Customer>) {
         subtitle={row.number}
         actions={
           <>
-            <EditButton kind="customers" row={row} />
+            {!row.duplicate_of && <EditButton kind="customers" row={row} />}
             {commercial.includes(workspace.role) && (
               <Link className="btn" to={"/credit?customer=" + row.id}>
                 {t("客户授信", "Credit")}
@@ -71,6 +73,7 @@ function CustomerView({ row }: PanelProps<Customer>) {
             keys={["contact", "email", "phone", "terms_days", "address", "notes"]}
           />
         </Card>
+        <Relations row={row} />
         <RelatedWork scope="customers" id={row.id} />
         <RelatedCard kind="shipments" filters={filter} allow={row.active} />
         {commercial.includes(workspace.role) && (
@@ -118,6 +121,7 @@ function RateView({ row }: PanelProps<Rate>) {
         }
       />
       <div className="stack">
+        <Sources data={row.directory} />
         {row.contract && (
           <Card title={t("客户协议", "Agreement")}>
             <DetailList
@@ -230,6 +234,7 @@ function ConsolView({ row }: PanelProps<Consol>) {
         }
       />
       <div className="stack">
+        <Sources data={row.directory} />
         <Card title={t("班次资料", "Service information")}>
           <ObjectDetails
             data={row}

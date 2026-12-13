@@ -177,6 +177,14 @@ class DirectorySerializer(RecordSerializer):
         if model in (Shipment, Quote):
             client = self.value(attrs, "customer")
             if not previous or client.pk != previous.customer_id:
+                if previous and model == Shipment:
+                    cargo = previous.cargo_lines.filter(void_reason="").values_list(
+                        "directory", flat=True
+                    )
+                    if any(row.get("goods", {}).get("customer_id") for row in cargo):
+                        raise ValidationError(
+                            {"customer": "已有货物明细选用原客户的专属货品，请先核对。"}
+                        )
                 snapshots.setdefault("customer", party(client))
             elif (
                 model == Shipment
