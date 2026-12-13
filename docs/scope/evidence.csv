@@ -1043,6 +1043,7 @@ N007,ops/tests/test_referrals.py::Referrals.test_recheck_stale_rate_blocks_deleg
 N007,ops/tests/test_road_batch.py::BatchTests.test_preview_recheck_write_and_whole_batch_cancellation
 N007,ops/tests/test_teamwork.py::TeamTests.test_review_excludes_author_even_for_manager
 N007,web/tests/agenda.spec.ts::route a review to a second finance user and remove it when posted
+N007,"web/tests/referrals.spec.ts::Hand an unpriced air enquiry from operations to pricing, return and retry, then confirm a private draft"
 N008,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 N008,ops/tests/test_correspondence.py::Correspondence.test_amendment_invalidates_previous_offers_and_transfers_current_files
 N008,ops/tests/test_correspondence.py::Correspondence.test_source_reply_stales_plans_and_requires_review_without_value_conflict
@@ -1065,6 +1066,7 @@ N009,ops/tests/test_referrals.py::Referrals.test_operations_handoff_preserves_fa
 N009,ops/tests/test_schedule.py::ScheduleTests.test_preview_effect_confirm_replay_and_replacement
 N009,"web/tests/00-export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
 N009,web/tests/00-export.spec.ts::turn a plain language request into an accountable follow-up and preserve feedback
+N009,"web/tests/referrals.spec.ts::Hand an unpriced air enquiry from operations to pricing, return and retry, then confirm a private draft"
 N010,ops/tests/test_decisions.py::DecisionsTests.test_preferences_learn_only_from_explicit_useful_feedback
 N010,ops/tests/test_decisions.py::DecisionsTests.test_stale_proposal_replan_and_human_override
 N010,ops/tests/test_learning.py::CustomerLearning.test_exclude_manual_overrides_adverse_reviews_cancelled_jobs_and_duplicate_sources

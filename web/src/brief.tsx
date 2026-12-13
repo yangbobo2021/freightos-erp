@@ -27,6 +27,7 @@ import { CustomerField, ReviewFields } from "./editor"
 import { fields, money, sales, staff, states, timestamp, type T } from "./labels"
 import { nameOf, describe, fieldLabel, modeLabel, bases } from "./movement"
 import { OutcomeCard } from "./outcomes"
+import { Handover } from "./outcomes/referrals"
 import { BriefBadge } from "./studio"
 import {
   blocks,
@@ -818,7 +819,7 @@ function Decision({ row }: { row: Brief }) {
   const [selected, choose] = useState(row.action || data.actions.find((r) => r.recommended)?.key || "")
   const choice = data.actions.find((r) => r.key === selected)
   const can = staff.includes(workspace.role),
-    edit = row.state === "review" && can
+    edit = row.state === "review" && can && row.assignment.can_act
   const hasOutput = !!row.quote || !!row.task
   return (
     <>
@@ -837,10 +838,12 @@ function Decision({ row }: { row: Brief }) {
                 <X size={15} />
                 {t("不采纳", "Decline")}
               </button>
-              <button className="btn" onClick={() => show("replan")}>
-                <RotateCw size={15} />
-                {t("修订并重算", "Revise plan")}
-              </button>
+              {row.assignment.can_revise && (
+                <button className="btn" onClick={() => show("replan")}>
+                  <RotateCw size={15} />
+                  {t("修订并重算", "Revise plan")}
+                </button>
+              )}
             </>
           )
         }
@@ -873,6 +876,7 @@ function Decision({ row }: { row: Brief }) {
                 .join(" · ")}
             </p>
           </section>
+          <Handover row={row} />
           {hasOutput && (
             <Card
               title={

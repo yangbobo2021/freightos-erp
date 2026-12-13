@@ -147,6 +147,7 @@ export interface BriefRow extends Row {
   settled_at: string | null
 }
 export interface Brief extends BriefRow {
+  assignment: import("./outcomes/referrals").Assignment
   assessed: boolean
   reuse_preference: boolean
   brief: Proposal
