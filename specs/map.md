@@ -204,3 +204,4 @@ meta.md       规约的规约
 | [reading.md](packages/reading.md) | 委托识别与逐项复核 |
 | [provenance.md](packages/provenance.md) | 模型取值与人工裁决 |
 | [recovery.md](packages/recovery.md) | 实例备份与恢复 |
+| [retention.md](packages/retention.md) | 备份计划与保留 |
