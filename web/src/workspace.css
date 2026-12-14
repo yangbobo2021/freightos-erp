@@ -15,6 +15,19 @@
   background: white;
   padding: 0 12px;
 }
+.rail-head {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  align-items: center;
+}
+.rail-head .brand-link {
+  flex: 1;
+  min-width: 0;
+}
+.rail-head button {
+  flex: none;
+}
 .brand-link {
   display: flex;
   padding: 0 12px;
@@ -394,11 +407,13 @@ kbd {
     display: flex;
   }
   .rail {
+    visibility: hidden;
     transform: translateX(-100%);
     width: 238px;
     transition: transform 0.18s;
   }
   .mobile-open .rail {
+    visibility: visible;
     transform: none;
   }
   .surface {

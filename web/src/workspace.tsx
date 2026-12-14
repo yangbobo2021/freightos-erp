@@ -39,6 +39,7 @@ import {
   Plane,
   PanelLeft,
   ReceiptText,
+  Files,
   Search,
   Settings2,
   Ship,
@@ -62,6 +63,7 @@ import {
 import type { Session, Workspace, Overview, Ports, Member, Kind } from "./types"
 import { labels, roles, type T } from "./labels"
 import { Brand, Load } from "./ui"
+import { sectionOf, useRail } from "./rail"
 import { Finder } from "./finder"
 import { Dashboard, Analytics, NetworkPage } from "./overview"
 import { Collection } from "./collection"
@@ -132,6 +134,16 @@ function navigation(
         ...(planning ? [["/studio", Sparkles, t("智能作业台", "AI workbench")] as Navigation] : []),
         entry("inbox", Inbox, info?.mail),
         ["/decisions", CircleAlert, t("待处理", "Action center"), info?.urgent],
+        ...(billing ? [["/bills", Files, t("业务账单", "Bills")] as Navigation] : []),
+        ...(reporting
+          ? [
+              [
+                billing ? "/analytics" : "/performance",
+                ChartNoAxesCombined,
+                billing ? t("经营分析", "Analytics") : t("运营分析", "Operations analytics"),
+              ] as Navigation,
+            ]
+          : []),
       ],
     ],
     [
@@ -150,9 +162,6 @@ function navigation(
         entry("containers", Container),
         entry("documents", FileCheck2),
         ["/map", Map, t("航线地图", "Route map")],
-        ...(!billing && reporting
-          ? [["/performance", ChartNoAxesCombined, t("运营分析", "Operations analytics")] as Navigation]
-          : []),
       ],
     ],
     [
@@ -164,8 +173,7 @@ function navigation(
               ["/pipeline", Target, t("销售机会", "Opportunities")],
               entry("rates", BookOpenCheck),
               entry("quotes", FileSpreadsheet),
-              entry("charges", ReceiptText),
-              ["/analytics", ChartNoAxesCombined, t("经营分析", "Analytics")],
+              ["/charges", ReceiptText, t("费用结算", "Charges")],
             ] as Navigation[])
           : []),
       ],
@@ -235,20 +243,8 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
       (kind !== "audit" || auditors.includes(workspace.role)) &&
       (billing || !["rates", "quotes", "charges"].includes(kind)),
   )
-  const section =
-    /^\/(opening-balances|aging|receipts|remittances|bills|payables|accruals|funds|statements|periods|credit|collections|cashflow)/.test(
-      pathname,
-    )
-      ? "charges"
-      : /^\/(?:flight-recovery|air-charges)\//.test(pathname)
-        ? "work/air-files"
-        : pathname.startsWith("/booking-review/")
-          ? "analytics"
-          : pathname.startsWith("/opening-shipments")
-            ? "shipments"
-            : pathname === "/capacity"
-              ? "work"
-              : pathname.split("/")[1]
+  const section = sectionOf(pathname, billing)
+  const rail = useRail(pathname + lang + fold, mobile, setMobile)
   const current = groups.flatMap((g) => g[1]).find(([path]) => path === "/" + section)
   const title = personnel
     ? t("团队名录", "Team directory")
@@ -282,6 +278,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
         !document.querySelector("dialog[open]")
       ) {
         e.preventDefault()
+        setMobile(false)
         setSearch(true)
       }
       if (e.key === "Escape") {
@@ -389,53 +386,62 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
         <div className={"shell " + (fold ? "fold " : "") + (mobile ? "mobile-open" : "")}>
           {mobile && (
             <button
-              aria-label={t("关闭菜单", "Close menu")}
+              aria-hidden="true"
+              tabIndex={-1}
               className="scrim mobile-only"
               onClick={() => setMobile(false)}
             />
           )}
-          <aside className="rail">
-            <Link className="brand-link" to="/" aria-label="Portfold">
-              <Brand />
-            </Link>
+          <aside
+            id="workspace-rail"
+            className="rail"
+            ref={rail.panel}
+            onKeyDown={rail.contain}
+            aria-label={t("工作区导航", "Workspace navigation")}
+            role={mobile ? "dialog" : undefined}
+            aria-modal={mobile || undefined}
+          >
+            <div className="rail-head">
+              <Link className="brand-link" to="/" aria-label="Portfold" onClick={() => setMobile(false)}>
+                <Brand />
+              </Link>
+              <button
+                className="icon mobile-only"
+                onClick={() => setMobile(false)}
+                aria-label={t("关闭菜单", "Close menu")}
+              >
+                <X />
+              </button>
+            </div>
             <nav>
               {groups.map(([label, items]) => (
                 <div className="nav-set" key={label}>
                   {label && <div className="group-label">{label}</div>}
                   {items.map(([path, Icon, text, count]) => (
-                    <NavLink
+                    <Link
                       title={text}
                       key={path}
                       to={path}
-                      end={path === "/" || path === "/work"}
-                      className={({ isActive }) =>
-                        isActive ||
-                        (path === "/analytics" && pathname.startsWith("/booking-review/")) ||
-                        (path === "/work" && pathname === "/capacity") ||
-                        (path === "/work/air-files" &&
-                          (/^\/work\/(air-[^/]+|waybills|flights)(?:\/|$)/.test(pathname) ||
-                            /^\/(?:flight-recovery|air-charges)\//.test(pathname)))
-                          ? "active"
-                          : undefined
-                      }
+                      className={path === "/" + section ? "active" : undefined}
+                      aria-current={path === "/" + section ? "page" : undefined}
                       onClick={() => setMobile(false)}
                     >
                       <Icon size={18} />
                       <span>{text}</span>
                       {!!count && <b className={path === "/decisions" ? "hot" : ""}>{count}</b>}
-                    </NavLink>
+                    </Link>
                   ))}
                 </div>
               ))}
             </nav>
             <div className="rail-bottom">
-              <NavLink to="/settings" title={t("空间设置", "Settings")}>
+              <NavLink to="/settings" title={t("空间设置", "Settings")} onClick={() => setMobile(false)}>
                 <Settings2 size={18} />
                 <span>{t("空间设置", "Settings")}</span>
               </NavLink>
             </div>
           </aside>
-          <div className="surface">
+          <div className="surface" inert={mobile}>
             <header className="topbar">
               <button
                 aria-label={t("折叠导航", "Toggle sidebar")}
@@ -448,6 +454,9 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                 <PanelLeft />
               </button>
               <button
+                ref={rail.trigger}
+                aria-controls="workspace-rail"
+                aria-expanded={mobile}
                 aria-label={t("打开菜单", "Menu")}
                 className="icon mobile-only"
                 onClick={() => setMobile(true)}
@@ -498,7 +507,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                 </button>
                 {pathname !== "/" &&
                   !pathname.startsWith("/studio") &&
-                  !["charges", "analytics", "performance", "decisions"].includes(section) && (
+                  !["charges", "bills", "analytics", "performance", "decisions"].includes(section) && (
                     <button
                       className="icon assistant-trigger"
                       title={t("打开助手", "Assistant")}

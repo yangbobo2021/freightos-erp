@@ -1721,6 +1721,7 @@ K007,"web/tests/00-export.spec.ts::route an incoming message through a rate, rev
 K007,web/tests/billing.spec.ts::group shipments and review a bilingual bill before posting
 K007,"web/tests/billing.spec.ts::resolve a dispute, credit one line and reverse a payment across bills"
 K007,"web/tests/language.spec.ts::Follow office language, override it on one device and keep client access independent"
+K007,"web/tests/navigation.spec.ts::Keep bills, analytics and the workbench in reach without exposing money to operations"
 K007,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
 K007,web/tests/people.spec.ts::Review the active team on a phone without opening freight or permission tools
 K007,web/tests/recall.spec.ts::preserve manual edits when a reviewer stops reusing a recipient while another desk is working
