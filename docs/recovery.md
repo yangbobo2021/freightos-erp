@@ -21,6 +21,7 @@ ARCHIVE="$BACKUPS/portfold-$(date -u +%Y%m%dT%H%M%SZ)"
 
 - SQLite 使用 [在线备份接口](https://www.sqlite.org/backup.html) 制作副本，在该副本上检查数据库完整性、外键与业务内容。仅支持文件型实例。
 - PostgreSQL 使用 [导出的事务快照](https://www.postgresql.org/docs/current/functions-admin.html#FUNCTIONS-SNAPSHOT-SYNCHRONIZATION) 和 [pg_dump 的快照参数](https://www.postgresql.org/docs/current/app-pgdump.html) 让归档与内容核对读取同一时点的数据。在默认 `public` 架构上运行，维护账号需要读表和导出权限。执行期间不应变更架构。账单等业务可继续办理，快照时点以后的新记录需要后续备份或其他恢复措施。
+- 新生成的 `inventory.format=2` 还校验用户组、权限、内容类型和关联表。PostgreSQL 会在核对事务内[临时使用 UTC](https://www.postgresql.org/docs/current/sql-set.html)，不改变业务时区或数据库默认配置。含旧摘要 `inventory.format=1` 的第二版清单继续按原范围和连接时区比对。跨地区恢复这类旧 PostgreSQL 归档时，应在恢复进程中将 [PGTZ](https://www.postgresql.org/docs/current/libpq-envars.html) 设置为备份时使用的会话时区。无法确认来源设置时，保留原件，在源环境验证或重做新快照。不要改写清单来消除差异。
 - 命令失败时不能把该次文件当作有效副本。应保留上一份验证过的副本，排查存储、数据库连接和原件摘要。原件摘要不一致时先保护现存数据库和凭据，交由负责团队核对，不自动修改原件。
 
 ## 恢复至独立目标

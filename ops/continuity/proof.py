@@ -53,12 +53,17 @@ def tables(db, pg):
     return {row[0] for row in db.execute(query)}
 
 
-def retained(names):
+def retained(names, *, legacy=False):
     # All current and historical Portfold tables plus user identities and applied migrations.
     return sorted(
         name
         for name in names
-        if (re.fullmatch(r"ops_[a-z0-9_]+", name) or name in ("auth_user", "django_migrations"))
+        if (
+            re.fullmatch(r"ops_[a-z0-9_]+", name)
+            or name in ("auth_user", "django_migrations")
+            or not legacy
+            and (name == "django_content_type" or re.fullmatch(r"auth_[a-z0-9_]+", name))
+        )
         and name not in DISCARD
     )
 
@@ -79,7 +84,11 @@ def read_rows(db, pg, table):
         cursor.close()
 
 
-def inventory(db, pg, *, restored=False):
+def inventory(db, pg, *, restored=False, legacy=False):
+    if pg and not legacy:
+        # The application loader expects all raw PG timestamps to be returned in UTC.
+        # Direct libpq connections can inherit a different session time zone.
+        db.execute("SET LOCAL TIME ZONE 'UTC'")
     names = tables(db, pg)
     if not names.issuperset(CHECK_TABLES):
         raise CommandError("Missing required Portfold tables")
@@ -87,8 +96,15 @@ def inventory(db, pg, *, restored=False):
         for table in DISCARD:
             if table in names and db.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone():
                 raise CommandError("Restored instance still has sessions or invitations")
-    result = {"format": 1, "rows": 0, "files": 0, "bytes": 0, "checked": 0, "tables": {}}
-    for table in retained(names):
+    result = {
+        "format": 1 if legacy else 2,
+        "rows": 0,
+        "files": 0,
+        "bytes": 0,
+        "checked": 0,
+        "tables": {},
+    }
+    for table in retained(names, legacy=legacy):
         with read_rows(db, pg, table) as (columns, stream):
             checksum = hashlib.sha256(encode(columns) + b"\n")
             originals = ORIGINALS.get(table)
@@ -119,7 +135,11 @@ def inventory(db, pg, *, restored=False):
 
 
 def validate(proof):
-    if not isinstance(proof, dict) or proof.get("format") != 1:
+    if (
+        not isinstance(proof, dict)
+        or type(proof.get("format")) is not int
+        or proof["format"] not in (1, 2)
+    ):
         raise CommandError("Missing business content inventory")
     without_hash = {key: v for key, v in proof.items() if key != "sha256"}
     if hashlib.sha256(encode(without_hash)).hexdigest() != proof.get("sha256"):
@@ -132,7 +152,7 @@ def validate(proof):
         raise CommandError("Invalid business inventory counts")
     for table, value in proof["tables"].items():
         if (
-            not retained([table])
+            not retained([table], legacy=proof["format"] == 1)
             or not isinstance(value, dict)
             or type(value.get("rows")) is not int
             or value["rows"] < 0

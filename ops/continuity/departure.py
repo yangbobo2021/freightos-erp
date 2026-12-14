@@ -147,9 +147,11 @@ def snapshot(repository, name, sha256):
         if connection.vendor == "postgresql":
             with psycopg.connect(**connection.get_connection_params()) as db:
                 db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-                current = proof.inventory(db, True)
+                current = proof.inventory(db, True, legacy=content["format"] == 1)
         else:
-            current = archive.sqlite_proof(Path(connection.settings_dict["NAME"]).absolute())
+            current = archive.sqlite_proof(
+                Path(connection.settings_dict["NAME"]).absolute(), legacy=content["format"] == 1
+            )
         proof.compare(current, content)
         return dict(
             repository=plan.policy["id"],

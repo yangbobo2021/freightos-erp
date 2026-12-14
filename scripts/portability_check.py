@@ -91,6 +91,7 @@ def prepare(folder):
     folder.mkdir(mode=0o700)
     with disposable() as env:
         env["PORTFOLD_SECRET_KEY"] = secrets.token_urlsafe(64)
+        env["PGTZ"] = "Asia/Shanghai"
         identity = own_cluster(env)
         run(env, "createdb", DB)
         command(env, "migrate", "--noinput")
@@ -127,6 +128,7 @@ def restore(folder, expected):
     origin = validate(folder, expected)
     with disposable() as env:
         env["PORTFOLD_SECRET_KEY"] = secrets.token_urlsafe(64)
+        env["PGTZ"] = "America/Los_Angeles"
         if own_cluster(env) == origin:
             raise ValueError("Recovery test requires a new cluster")
         restored = command(env, "snapshot", "restore", folder / ARTIFACT, "--to", DB, active=False)

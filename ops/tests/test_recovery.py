@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 import hashlib
 import json
+import os
 import sqlite3
 import tempfile
 from contextlib import closing, contextmanager
@@ -12,7 +13,8 @@ from uuid import uuid4
 
 import psycopg
 from django.conf import settings
-from django.contrib.auth.models import User
+from django.contrib.auth.models import Group, Permission, User
+from django.contrib.contenttypes.models import ContentType
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.core.management.base import CommandError
@@ -23,7 +25,7 @@ from rest_framework.test import APIClient
 
 from ops.accounts import initialize
 from ops.continuity import archive
-from ops.continuity.proof import encode
+from ops.continuity.proof import encode, inventory
 
 
 class ArchiveCase(TransactionTestCase):
@@ -32,6 +34,14 @@ class ArchiveCase(TransactionTestCase):
     def setUp(self):
         self.owner = User.objects.create_user("archive_owner")
         self.workspace = initialize("Forwarder", self.owner)
+        role = Group.objects.create(name="Verification")
+        permission = Permission.objects.create(
+            content_type=ContentType.objects.get_for_model(User),
+            codename="exercise_account",
+            name="Exercise a restored account",
+        )
+        role.permissions.add(permission)
+        self.owner.groups.add(role)
         message = EmailMessage()
         message["Subject"] = "Pre-alert to Hamburg"
         message["From"] = "orders@example.org"
@@ -148,6 +158,50 @@ class Backup(ArchiveCase):
                 db.execute("SELECT subject FROM ops_enquiry").fetchone()[0], "New subject"
             )
             self.assertGreater(db.execute("SELECT count(*) FROM django_session").fetchone()[0], 0)
+
+    def test_cross_region_restore_keeps_user_permissions_and_timestamps(self):
+        with patch.dict(os.environ, PGTZ="Asia/Shanghai"):
+            path = archive.backup(self.filepath)
+            content = archive.verify(path)["inventory"]
+            self.assertEqual(content["format"], 2)
+            for name in (
+                "auth_group",
+                "auth_group_permissions",
+                "auth_user_groups",
+                "auth_permission",
+                "django_content_type",
+            ):
+                self.assertGreater(content["tables"][name]["rows"], 0)
+        with patch.dict(os.environ, PGTZ="America/Los_Angeles"):
+            target = self.destination()
+            result = self.command("restore", path, "--to", target)
+            self.restored(target)
+            self.assertIn(content["sha256"], result)
+            self.assert_originals(target)
+            with self.open_db(target) as db:
+                rows = db.execute("""
+                    SELECT u.username, g.name, p.codename FROM auth_user u
+                    JOIN auth_user_groups ug ON ug.user_id=u.id
+                    JOIN auth_group g ON g.id=ug.group_id
+                    JOIN auth_group_permissions gp ON gp.group_id=g.id
+                    JOIN auth_permission p ON p.id=gp.permission_id
+                """).fetchall()
+                self.assertEqual(rows, [("archive_owner", "Verification", "exercise_account")])
+
+    def test_pre_timezone_inventory_uses_original_evidence(self):
+        with patch.dict(os.environ, PGTZ="Asia/Shanghai"):
+            path = archive.backup(self.filepath)
+            meta = archive.verify(path)
+            with self.open_db() as db:
+                prior = inventory(db, self.pg, legacy=True)
+            self.assertNotIn("auth_group", prior["tables"])
+            meta["inventory"] = prior
+            archive.manifest(path).write_text(json.dumps(meta))
+            target = self.destination()
+            result = self.command("restore", path, "--to", target)
+            self.restored(target)
+            self.assertIn(prior["sha256"], result)
+            self.assert_originals(target)
 
     def test_legacy_backup_remains_recoverable_with_explicit_verification_limits(self):
         path = archive.backup(self.filepath)

@@ -130,7 +130,7 @@ def pg_restore(path, target, proof):
                     continue
                 db.execute(sql.SQL("DELETE FROM {}").format(sql.Identifier(table)))
             if proof:
-                compare(inventory(db, True, restored=True), proof)
+                compare(inventory(db, True, restored=True, legacy=proof["format"] == 1), proof)
     except CommandError as err:
         raise CommandError(f"{err} Do not use the newly created database {target}.") from err
     except Exception as err:
@@ -190,14 +190,14 @@ def verify(path):
         raise CommandError("Snapshot manifest or checksum mismatch")
     check(path, meta["engine"])
     if meta["version"] == 2 and meta["engine"] == "sqlite3":
-        compare(sqlite_proof(path), meta["inventory"])
+        compare(sqlite_proof(path, legacy=meta["inventory"]["format"] == 1), meta["inventory"])
     return meta
 
 
-def sqlite_proof(path, *, restored=False):
+def sqlite_proof(path, *, restored=False, legacy=False):
     with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
         db.execute("BEGIN")
-        return inventory(db, False, restored=restored)
+        return inventory(db, False, restored=restored, legacy=legacy)
 
 
 def pg_backup(output):
@@ -270,7 +270,9 @@ def restore(path, target):
         with reserve(destination):
             sqlite_copy(path, destination, restoring=True)
             if proof:
-                compare(sqlite_proof(destination, restored=True), proof)
+                compare(
+                    sqlite_proof(destination, restored=True, legacy=proof["format"] == 1), proof
+                )
     else:
         pg_restore(path, target, proof)
     return meta
