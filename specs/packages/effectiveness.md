@@ -27,6 +27,10 @@
 
 当浏览、共享、保存或导出成效报表时，系统应限制为本机构主管和审计人员，并保证明细与所选口径及导出一致。
 
+### effectiveness-8
+
+当经办反馈引起智能方案版本更新时，系统应等待方案与成效依据当前版本一致才允许打开复盘表，避免填写中途因旧版本替换而丢失。
+
 ## 验证
 
 ### effectiveness-4
@@ -36,3 +40,7 @@
 ### effectiveness-7
 
 系统测试应从作业台进入并反查原始记录 [[effectiveness-5](#effectiveness-5)]，集成测试应验证跨机构、角色与导出权限 [[effectiveness-6](#effectiveness-6)]。
+
+### effectiveness-9
+
+系统测试应控制方案与成效到达次序，验证复盘时机和保存结果 [[effectiveness-8](#effectiveness-8)]。

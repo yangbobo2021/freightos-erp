@@ -158,7 +158,7 @@ export function Prebill({
         <Handover row={row} />
         {row.state === "done" && (
           <>
-            <OutcomeCard id={row.id} />
+            <OutcomeCard id={row.id} version={row.version} />
             {can && !row.outcome && (
               <div className="actions">
                 <button className="btn" onClick={() => review("useful")}>

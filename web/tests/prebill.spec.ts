@@ -65,7 +65,28 @@ test("Review selected unbilled air freight, hand over to finance, defer one line
     await expect(p.locator(".advice-run")).toContainText("原始行已入账 1 / 1")
     await expect(p.locator(".advice-run")).toContainText("USD 860.11")
     await button(p, "建议有效").click()
-    await save(p)
+    // Hold the next plan read so the updated results reach the older page first.
+    const endpoint = "**/api/briefs/" + new URL(path).pathname.split("/").at(-1) + "/"
+    let unblock!: () => void
+    const blocked = new Promise<void>((done) => {
+      unblock = done
+    })
+    await p.route(
+      endpoint,
+      async (route) => {
+        await blocked
+        await route.continue()
+      },
+      { times: 1 },
+    )
+    try {
+      await save(p)
+      await expect(p.locator(".effect-body")).toContainText("方案版本已变化")
+      await expect(button(p, "记录复盘")).toBeDisabled()
+    } finally {
+      unblock()
+    }
+    await expect(button(p, "记录复盘")).toBeEnabled()
     await expect(p.locator(".effect-body")).toContainText("有效")
     await open(p, "记录复盘", { comment: "国际运费已核准，暂留提货费。" })
     await field(dialog(p), "verdict").selectOption("partial")

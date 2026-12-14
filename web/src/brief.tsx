@@ -1135,7 +1135,7 @@ function Decision({ row }: { row: Brief }) {
                 </div>
               </Card>
             )}
-            {hasOutput && <OutcomeCard id={row.id} />}
+            {hasOutput && <OutcomeCard id={row.id} version={row.version} />}
             {row.kind === "quote" ? (
               <Offers row={row} selected={selected} choose={choose} edit={edit} />
             ) : (

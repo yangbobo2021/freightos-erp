@@ -90,11 +90,15 @@ function Assess({ url, data, close }: { url: string; data: Observation; close: (
     </Modal>
   )
 }
-export function OutcomeCard({ id }: { id: number }) {
+export function OutcomeCard({ id, version }: { id: number; version: number }) {
+  const { refresh } = useApp()
   const url = "briefs/" + id
   const { data, ...state } = useQuery<Observation>(url + "/results")
   const { t } = useLang()
   const [view, show] = useState<Observation>()
+  // Feedback changes the parent version. Results may arrive before the
+  // replacement decision, which would otherwise tear down a new form.
+  const different = !!data && data.version !== version
   return (
     <Card
       title={
@@ -108,12 +112,16 @@ export function OutcomeCard({ id }: { id: number }) {
           <button
             className="icon"
             aria-label={t("更新成效依据", "Refresh evidence")}
-            onClick={state.retry}
+            onClick={different ? refresh : state.retry}
           >
             <RotateCw size={16} />
           </button>
           {data?.can_review && (
-            <button className="btn tiny" onClick={() => show(data)}>
+            <button
+              className="btn tiny"
+              disabled={different || state.loading}
+              onClick={() => show(data)}
+            >
               {data.reviews[0] && !data.reviews[0].changed
                 ? t("更正复盘", "Correct assessment")
                 : t("记录复盘", "Assess outcome")}
@@ -124,6 +132,11 @@ export function OutcomeCard({ id }: { id: number }) {
     >
       {data ? (
         <div className="effect-body">
+          {different && (
+            <small role="status">
+              {t("方案版本已变化，请更新成效依据。", "The plan changed. Refresh the evidence.")}
+            </small>
+          )}
           {data.reviews[0]?.changed && (
             <p className="effect-match watch">
               {t("最近复盘后，业务依据已有变化。", "Evidence changed since the last assessment.")}
