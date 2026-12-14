@@ -19,7 +19,10 @@ from .intake import validate_payload
 
 
 def readable(req, row):
-    return row["kind"] != "notice" or req.member.role in BOARDS[SLUG].read
+    board = {"notice": SLUG, "service": "service-cases", "submission": "client-papers"}.get(
+        row["kind"]
+    )
+    return not board or req.member.role in BOARDS[board].read
 
 
 def compare(old, live, req):
@@ -199,11 +202,13 @@ def dependencies(req, job, rows, live):
 
     job_path = f"/shipments/{job.pk}"
     schedules = {"carrier", "target", "master", "booking", "air", "flight", "leg"}
+    add("service", {"service", "submission"}, {"service", "submission"}, job_path)
     add("timing", schedules, {"target", "flight", "booking", "leg", "master"}, job_path)
     add(
         "documents",
         {
             "document",
+            "submission",
             "broker",
             "bill",
             "unit",
@@ -214,7 +219,7 @@ def dependencies(req, job, rows, live):
             "flight",
             "master",
         },
-        {"broker", "bill", "document"},
+        {"broker", "bill", "document", "submission"},
         job_path + "?tab=documents",
     )
     add(

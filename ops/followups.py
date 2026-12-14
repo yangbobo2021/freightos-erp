@@ -10,6 +10,7 @@ from rest_framework.exceptions import ValidationError
 
 from .access import Conflict
 from .air.timetable import facts
+from .care.attention import covered_documents
 from .carriage import outturn
 from .checks import discrepancies
 from .models import Stage
@@ -224,6 +225,8 @@ def followups(job):
             "containers",
             ", ".join(b.code for b in active),
         )
+    if docs and not issues and (covered := covered_documents(job)):
+        docs = [d for d in docs if d.pk not in covered]
     if docs and not issues:
         add(
             "verify",

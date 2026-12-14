@@ -211,3 +211,37 @@ def customer_work(ws, *, job, case=None, selected=None, files, now):
             )
         )
     return sorted(rows, key=Obligation.priority)
+
+
+def covered_documents(job):
+    """The live file-check duty includes reviewing its own accepted original only."""
+    prefix = f"/work/{flow.SLUG}/"
+    ids = []
+    for t in job.tasks.all():
+        if (
+            not t.completed_at
+            and t.source == flow.SOURCE
+            and t.managed
+            and t.work_link.startswith(prefix)
+        ):
+            key = t.work_link.removeprefix(prefix)
+            if key.isdecimal():
+                ids.append(int(key))
+    covered = set()
+    for batch in chunks(ids):
+        active = PaperIssue.objects.filter(
+            workspace_id=job.workspace_id,
+            request__workspace_id=job.workspace_id,
+            request__shipment=job,
+            request__case_id__in=batch,
+            request__case__workspace_id=job.workspace_id,
+            request__case__shipment=job,
+            request__case__state="filing",
+            request__state="accepted",
+            revision=F("request__revision"),
+            decision="accept",
+            document__shipment=job,
+            document__checksum=F("checksum"),
+        )
+        covered.update(active.values_list("document_id", flat=True))
+    return covered

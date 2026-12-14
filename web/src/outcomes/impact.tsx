@@ -70,6 +70,8 @@ const kinds: Vocabulary = {
   carrier: ["承运交接", "Carrier handover"],
   broker: ["放行依据", "Release evidence"],
   notice: ["业务通知", "Notice"],
+  service: ["服务工单", "Service request"],
+  submission: ["客户交件", "Customer file"],
   source: ["原委托", "Enquiry"],
   field: ["委托资料", "Enquiry data"],
   history_scope: ["相似委托", "Comparable history"],
@@ -80,6 +82,7 @@ const kinds: Vocabulary = {
   date: ["业务日期", "Business date"],
 }
 const guidance: Vocabulary = {
+  service: ["核对客户请求和已有分工", "Check customer requests and current assignments"],
   timing: ["复核承运安排与客户交期", "Compare the schedule with the requested arrival"],
   documents: ["核对单证与放行依据是否仍有效", "Confirm documents and release evidence are current"],
   handover: ["核实下一次交接条件", "Check conditions for the next handover"],
@@ -184,7 +187,7 @@ function Delta({ d, mode }: { d: Difference; mode: string }) {
 
 export function ChangeCheck({ row, check }: { row: Brief; check: ReturnType<typeof useImpact> }) {
   const { t } = useLang()
-  const { refresh } = useApp()
+  const { refresh, ask } = useApp()
   const [confirm, show] = useState(false)
   const data = check.data
   if (!data) return check.error ? <Load {...check} /> : null
@@ -275,6 +278,22 @@ export function ChangeCheck({ row, check }: { row: Brief; check: ReturnType<type
                   </Link>
                 ))}
                 {e.total > e.records.length && <small>+{e.total - e.records.length}</small>}
+                {e.purpose === "service" && data.shipment && (
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() =>
+                      ask({
+                        shipment: data.shipment!,
+                        number: data.target?.number,
+                        question: t("客户工单和补件等谁跟进？", "Who is handling customer requests?"),
+                        runLocally: true,
+                      })
+                    }
+                  >
+                    {t("查看下一步", "Check next steps")}
+                  </button>
+                )}
                 {e.purpose === "notify" && data.shipment && <PrepareNotice id={data.shipment} />}
               </div>
             ))}

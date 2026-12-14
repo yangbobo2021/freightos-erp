@@ -6,10 +6,13 @@ from django.utils import timezone
 from ..assistant import LABELS
 from ..boards.base import route
 from ..boards.forms import pair
+from ..care import flow
+from ..care.attention import customer_work
 from ..carriage.service import ISSUES
 from ..dispatches.common import STATES, TOPICS
 from ..milestones import actual_days
 from ..models import Stage
+from ..portal import submissions
 
 
 def show(*pieces):
@@ -237,6 +240,71 @@ def observe(job, info):
             version=[c["gate"], c["pending"], c["valid"]],
             alert=c["state"] in ("hold", "change") or c["state"] == "released" and not c["valid"],
         )
+    # The signature also covers customer handovers. No price, file bytes or messages are copied.
+    for work in customer_work(job.workspace, job=job, files=True, now=timezone.now()):
+        c, r, d, t = work.case, work.paper, work.document, work.task
+        owner = t.owner if t and t.owner_id else None
+        name = (
+            owner.user.username
+            if owner
+            and owner.workspace_id == job.workspace_id
+            and owner.active
+            and owner.user.is_active
+            else ""
+        )
+        follow = [
+            show(name or unknown, work.due, moment(work.target), late if work.late else "")
+            for unknown, late in (("待分派", "已逾期"), ("Unassigned", "Overdue"))
+        ]
+        if c:
+            put(
+                "service",
+                c.pk,
+                c.number,
+                flow.path(c),
+                [show(state, note) for state, note in zip(pair(flow.STATES[c.state]), follow)],
+                version=[c.version, t.version if t else None],
+                alert=work.late or not name or c.state in ("disputed", "filing", "receipt"),
+            )
+        if r:
+            outcome = ""
+            if d:
+                outcome = (
+                    "已归档，需另补|Archived, replacement needed"
+                    if d.archived_reason
+                    else "已复核|Reviewed"
+                    if d.reviewed_by_id
+                    else "待复核|Pending review"
+                )
+            put(
+                "submission",
+                r.pk,
+                r.number,
+                route(submissions.SLUG, r.pk),
+                [
+                    show(
+                        kind,
+                        "V" + str(r.revision) if r.revision else "",
+                        state,
+                        r.due,
+                        d.number if d else "",
+                        review,
+                        note if not c or c.state in ("file", "receipt") else "",
+                    )
+                    for kind, state, review, note in zip(
+                        pair(submissions.KINDS[r.kind]),
+                        pair(submissions.STATES[r.state]),
+                        pair(outcome),
+                        follow,
+                    )
+                ],
+                version=work.basis(),
+                alert=work.late
+                or r.state in ("change", "received")
+                or bool(
+                    d and c and c.state == "filing" and (d.archived_reason or not d.reviewed_by_id)
+                ),
+            )
     # This section is private to the change checker. Only authorized readers see notice deltas.
     for n in job.dispatch_notices.order_by("pk"):
         put(

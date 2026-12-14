@@ -195,3 +195,63 @@ test("a service request follows one original through mobile upload and staff doc
     await g.close()
   }
 })
+
+test("a new original expires a saved plan and the assistant returns to the existing duty", async ({
+  page: p,
+  browser,
+  add,
+}) => {
+  const { customer, job, identity } = await house(add)
+  const guest = await portal(browser, add, customer.id, ["track", "documents"], [job.id])
+  try {
+    await p.goto("/work/client-papers")
+    await open(p, "请求客户补件", { due: day(2), message: "PRIVATE request text" })
+    await lookup(p, "shipment", job.number)
+    await lookup(p, "access", "Sea State " + identity)
+    await field(dialog(p), "kind").selectOption("packing")
+    await save(p, "保存")
+    await expect(p.locator("h1 .badge")).toHaveText("等客户交件")
+    const original = p.url()
+    const before = await add("briefs", { shipment: job.id })
+    const path = "/studio/" + before.id
+    await p.goto(path)
+    const pane = p.locator(".change-check")
+    await expect(pane).toContainText("依据已核验")
+    await link(guest, job.number).click()
+    await link(guest, "本票补件").click()
+    await guest.locator(".cm-entry").click()
+    await open(guest, "提交文件")
+    await field(dialog(guest), "file").setInputFiles({
+      name: "actual.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("Packages: 120\nWeight: 220"),
+    })
+    await save(guest, "提交文件")
+    await expect(guest.locator(".cm-result")).toHaveText("货代核收中")
+    await p.setViewportSize({ width: 390, height: 820 })
+    await button(pane, "重新核验").click()
+    await expect(pane).toContainText("原方案已失效")
+    const delta = pane.locator(".change-fact").filter({ hasText: "客户交件" })
+    await expect(delta.locator("s")).toContainText("等客户交件")
+    await expect(delta).toContainText("待核收")
+    await expect(delta).toContainText("V1")
+    await expect(pane).not.toContainText("PRIVATE request text")
+    await expect(pane.locator(".change-duty")).toHaveCount(1)
+    await fit(p)
+    await open(p, "按最新依据重算", { reason: "客户更正文件已到，核对实际资料" })
+    await save(p, "按最新依据重算")
+    await expect(p).not.toHaveURL(path)
+    await expect(pane).toContainText("依据已核验")
+    await expect(pane.locator(".change-duty")).toHaveCount(1)
+    await button(pane, "查看下一步").click()
+    await expect(dialog(p)).toContainText("待我方 1 项")
+    await expect(dialog(p)).not.toContainText("PRIVATE")
+    await link(dialog(p), "核对本次交件").click()
+    await expect(p).toHaveURL(original)
+    await expect(p.locator("h1 .badge")).toHaveText("待核收")
+    await expect(p.locator("main")).toContainText("actual.txt")
+    await fit(p)
+  } finally {
+    await guest.close()
+  }
+})

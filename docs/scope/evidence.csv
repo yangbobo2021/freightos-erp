@@ -405,6 +405,7 @@ F041,ops/tests/test_readiness.py::Inspect.test_assign_current_issue_once_and_do_
 F041,ops/tests/test_sea_units.py::ContainerTests.test_cross_house_outturn_shortage_and_damage_workflow
 F041,"web/tests/readiness.spec.ts::Ask about an air import, assign a live blocker and carry the checked date to recording"
 F041,web/tests/supply.spec.ts::compare a supply counteroffer and re-open negotiations from the suggested week
+F042,ops/tests/test_casepapers.py::CustomerOriginals.test_live_plan_limits_file_differences_per_role_and_uses_the_original_task
 F042,ops/tests/test_correspondence.py::Correspondence.test_local_scan_attribution_ownership_and_closed_source
 F042,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
 F042,ops/tests/test_insights.py::InsightsTests.test_external_model_requires_opt_in_and_preserves_business_data
@@ -594,6 +595,7 @@ F076,ops/tests/test_submissions.py::SubmissionTests.test_return_upload_new_revis
 F076,ops/tests/test_submissions.py::SubmissionTests.test_self_submission_rejects_wrong_scope_and_requires_valid_document_rights
 F076,ops/tests/test_submissions.py::SubmissionTests.test_stale_or_damaged_original_rejected_before_staging
 F076,web/tests/delivery.spec.ts::publish reviewed client files and confirm receipt separately from the notice
+F076,web/tests/submissions.spec.ts::a new original expires a saved plan and the assistant returns to the existing duty
 F076,web/tests/submissions.spec.ts::ask for papers and return the first version before recording a new original
 F081,ops/tests/test_clientbooking.py::DirectOrders.test_review_correction_opens_shipment_without_booking_or_exposing_notes
 F081,ops/tests/test_clientbooking.py::DirectOrders.test_seven_modes_apply_distinct_equipment_and_country_pairs
@@ -726,6 +728,7 @@ F112,ops/tests/test_casepapers.py::CustomerOriginals.test_customer_replacement_u
 F112,ops/tests/test_casepapers.py::CustomerOriginals.test_expired_owner_releases_task_and_other_contact_cannot_read_either_entry
 F112,ops/tests/test_casepapers.py::CustomerOriginals.test_first_public_reply_and_repeated_returns_belong_to_one_service_case
 F112,ops/tests/test_casepapers.py::CustomerOriginals.test_old_file_reference_distinguishes_archive_from_current_follow_up
+F112,ops/tests/test_casepapers.py::CustomerOriginals.test_plan_rechecks_service_responsibility_and_latest_original_before_confirming
 F112,ops/tests/test_casepapers.py::CustomerOriginals.test_service_question_follows_the_live_duty_to_a_replacement_and_back
 F112,ops/tests/test_casepapers.py::CustomerOriginals.test_service_questions_respect_paper_rights_and_reject_mixed_scopes
 F112,ops/tests/test_clientservices.py::ClientServices.test_messages_questions_and_client_boundaries
@@ -1413,6 +1416,7 @@ G017,ops/tests/test_carrierchanges.py::Handling.test_air_and_ocean_follow_their_
 G017,ops/tests/test_carrierchanges.py::Handling.test_scanned_mail_requires_recheck_and_retains_positions_and_unread_traces
 G017,ops/tests/test_carrierchanges.py::ProtectedBills.test_changed_bill_invalidates_mail_preview_and_approval_prevents_vessel_switch
 G017,ops/tests/test_carrierchanges.py::Sailings.test_approved_sailing_changes_link_each_affected_job_and_keep_private_mail_internal
+G017,ops/tests/test_casepapers.py::CustomerOriginals.test_plan_rechecks_service_responsibility_and_latest_original_before_confirming
 G017,ops/tests/test_dispatches.py::NoticeTests.test_change_task_and_delivery_receipt_are_distinct
 G017,ops/tests/test_dispatches.py::NoticeTests.test_replaced_pack_obsolete_text_and_corrupt_attachment_cannot_be_used
 G017,ops/tests/test_impact.py::AirImpact.test_approved_house_and_new_flight_evidence_only_show_allocated_pieces
@@ -1428,6 +1432,7 @@ G017,"web/tests/carrierchanges.spec.ts::Air notice from the dashboard traces evi
 G017,"web/tests/carrierchanges.spec.ts::Ocean email follows the original sailing, flags changed dates and keeps messages private"
 G017,"web/tests/impact.spec.ts::Inspect a revised sailing, trace the customer notice and retain the original estimates"
 G017,web/tests/ocean.spec.ts::plan co-loading from an ocean job and check additions before creating the master
+G017,web/tests/submissions.spec.ts::a new original expires a saved plan and the assistant returns to the existing duty
 G018,ops/tests/test_agenda.py::FinancialAgenda.test_pending_cost_and_payment_review_remove_duplicate_intent
 G018,ops/tests/test_agenda.py::FinancialAgenda.test_unbroken_promise_suppresses_contact_and_invoice_has_no_duplicate
 G018,ops/tests/test_billimpact.py::Comparison.test_bilingual_margin_questions_recompute_after_posting_adjustments_and_costs
@@ -1793,6 +1798,8 @@ N008,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_r
 N008,ops/tests/test_billplans.py::BillDecisions.test_supplier_reservations_dispute_advance_and_roles_block_repeated_payment
 N008,ops/tests/test_carrierchanges.py::Flights.test_active_authority_occurrence_and_changed_review_signature
 N008,ops/tests/test_carrierchanges.py::ProtectedBills.test_changed_bill_invalidates_mail_preview_and_approval_prevents_vessel_switch
+N008,ops/tests/test_casepapers.py::CustomerOriginals.test_live_plan_limits_file_differences_per_role_and_uses_the_original_task
+N008,ops/tests/test_casepapers.py::CustomerOriginals.test_plan_rechecks_service_responsibility_and_latest_original_before_confirming
 N008,ops/tests/test_correspondence.py::Correspondence.test_amendment_invalidates_previous_offers_and_transfers_current_files
 N008,ops/tests/test_correspondence.py::Correspondence.test_source_reply_stales_plans_and_requires_review_without_value_conflict
 N008,ops/tests/test_correspondence.py::Correspondence.test_updated_sources_continue_from_the_signed_task_without_replaying_manual_overrides
@@ -1821,6 +1828,7 @@ N008,"web/tests/impact.spec.ts::Review a new air rate, recalculate and continue 
 N008,web/tests/reading.spec.ts::Resolve pasted mass and delivery evidence before preparing an air quote
 N008,web/tests/recall.spec.ts::preserve manual edits when a reviewer stops reusing a recipient while another desk is working
 N008,web/tests/recall.spec.ts::show scoped evidence on a bilingual planning page and restore one field at phone width
+N008,web/tests/submissions.spec.ts::a new original expires a saved plan and the assistant returns to the existing duty
 N009,ops/tests/test_agenda.py::Evidence.test_source_mismatch_becomes_one_owned_followup
 N009,ops/tests/test_billplans.py::BillDecisions.test_link_bill_and_payment_request_to_exact_financial_decision
 N009,ops/tests/test_carrierchanges.py::Flights.test_changed_inbound_connection_rechecks_all_houses_then_replans_and_traces_follow_up

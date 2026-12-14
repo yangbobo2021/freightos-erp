@@ -463,3 +463,101 @@ class CustomerOriginals(ClientTools, CaseDesk):
         self.assertNotIn("service", billing["proof"])
         self.assertIn("没有直接分摊的有效费用", billing["answer"])
         self.assertIn(job["number"], billing["answer"])
+
+    def recheck(self, plan):
+        return self.call("get", f"briefs/{plan['id']}/changes")
+
+    def test_plan_rechecks_service_responsibility_and_latest_original_before_confirming(self):
+        from .test_impact import Impact
+
+        plan = self.create("briefs", dict(shipment=self.job["id"]))
+        ticket = ServiceCase.objects.get()
+        self.assertEqual(self.recheck(plan)["status"], "current")
+        self.ask()
+        pending = PaperRequest.objects.get()
+        change = self.recheck(plan)
+        self.assertEqual(change["status"], "expired")
+        self.assertTrue(
+            any(r["kind"] == "service" and r["ref"] == ticket.number for r in change["rows"])
+        )
+        self.assertIn("service", {v["purpose"] for v in change["impacts"]})
+        self.assertEqual([t["to"] for t in change["duties"]], [self.paper["link"]])
+        self.assertNotIn("Box totals", str(change))
+        self.assertTrue(change["token"])
+        self.upload(11)
+        Impact.follow(self, plan, change, 409)
+        receipt = self.recheck(plan)
+        row = next(r for r in receipt["rows"] if r["kind"] == "submission")
+        self.assertIn("装箱单", row["after"][0])
+        self.assertIn("V1", row["after"][0])
+        self.assertTrue(row["alert"])
+        self.assertEqual(row["ref"], pending.number)
+        self.assertIn("documents", {v["purpose"] for v in receipt["impacts"]})
+        self.assertEqual(row["to"], self.paper["link"])
+        refreshed = Impact.follow(self, plan, receipt)
+        self.assertNotIn("_watch", refreshed["brief"])
+        self.assertEqual(self.recheck(refreshed)["status"], "current")
+        duty = self.open_count(self.paper)
+        # The selected owner changes outside the shipment record.
+        duty.owner = self.worker
+        duty.version += 1
+        duty.save()
+        reassigned = self.recheck(refreshed)
+        self.assertEqual(reassigned["status"], "expired")
+        self.assertIn(self.worker.user.username, str(reassigned["rows"]))
+        self.act(self.paper, "receive", dict(decision="return", message="Internal test return"))
+        self.upload(12)
+        submitted = self.recheck(refreshed)
+        current = next(r for r in submitted["rows"] if r["kind"] == "submission")
+        self.assertIn("V2", current["after"][0])
+        self.assertIn("V1", current["before"][0])
+        self.assertNotIn("Internal test return", str(submitted))
+        self.assertTrue(refreshed["brief"]["actions"])
+        self.call(
+            "post",
+            f"briefs/{refreshed['id']}/execute",
+            dict(choice=refreshed["brief"]["actions"][0]["key"]),
+            409,
+            refreshed["version"],
+        )
+        fresh = Impact.follow(self, refreshed, submitted)
+        d = self.accepted()
+        self.open_count(self.ticket)
+        final = self.recheck(fresh)
+        self.assertEqual([v["to"] for v in final["duties"]], [self.ticket["link"]])
+        handoff = next(r for r in final["rows"] if r["kind"] == "submission")
+        self.assertIn(d.number, str(handoff))
+        self.assertIn("Pending review", str(handoff))
+        self.assertNotIn("Packages", str(handoff))
+        self.assertNotIn("test.txt", str(handoff))
+        review = Impact.follow(self, fresh, final)
+        self.assertFalse(any(v["code"] == "verify" for v in review["brief"]["actions"]))
+        another = self.create(
+            "documents", dict(shipment=self.job["id"], kind="other", text="Independent review")
+        )
+        job = self.call("get", f"shipments/{self.job['id']}")
+        verify = next(v for v in job["followups"] if v["code"] == "verify")
+        self.assertIn(another["number"], verify["notes"])
+        self.assertNotIn(d.number, verify["notes"])
+        self.open_count(self.ticket)
+
+    def test_live_plan_limits_file_differences_per_role_and_uses_the_original_task(self):
+        self.ask()
+        sales = self.member("pricing")
+        self.use(sales, self.workspace)
+        plan = self.create("briefs", dict(shipment=self.job["id"]))
+        self.use(self.owner, self.workspace)
+        self.upload(45)
+        held = self.recheck(plan)
+        self.assertIn(self.paper["link"], str(held))
+        self.assertEqual(len(held["duties"]), 1)
+        self.use(sales, self.workspace)
+        private = self.recheck(plan)
+        self.assertNotIn(self.paper["link"], str(private))
+        self.assertNotIn("装箱单", str(private))
+        self.assertNotIn("Box totals", str(private))
+        self.assertNotIn(PaperRequest.objects.get().number, str(private))
+        self.assertFalse(any(i["kind"] == "submission" for i in private["rows"]))
+        self.assertIn(self.ticket["link"], str(private))
+        self.assertEqual(private["duties"], [])
+        self.open_count(self.paper)
