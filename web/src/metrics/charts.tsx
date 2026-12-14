@@ -33,8 +33,8 @@ const highlights: Record<string, string[]> = {
   advice: ["adoption", "conversion", "on_time", "settled"],
   air: ["confirmed", "orders", "waiting", "response"],
   flights: ["kg", "flights", "jobs", "arr_ontime"],
-  ocean: ["acceptance", "initial", "response", "automation"],
-  forward: ["bookings", "confirmed", "open", "history"],
+  ocean: ["acceptance", "converted", "first_response", "automation"],
+  forward: ["bookings", "confirmed", "watch", "history"],
 }
 type Props = { data: Result; change: Change }
 export function Metrics({ data: r, change }: Props) {

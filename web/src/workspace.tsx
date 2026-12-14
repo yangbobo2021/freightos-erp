@@ -102,6 +102,7 @@ const Handover = lazy(() => import("./handover"))
 const Work = lazy(() => import("./work"))
 const BriefView = lazy(() => import("./brief"))
 const CarrierNotices = lazy(() => import("./carrier"))
+const BookingReview = lazy(() => import("./metrics/booking"))
 const AirCharges = lazy(() => import("./aircharges"))
 const AirRecovery = lazy(() => import("./airrecovery"))
 type Navigation = [string, LucideIcon, string, number?]
@@ -239,9 +240,11 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
       ? "charges"
       : /^\/(?:flight-recovery|air-charges)\//.test(pathname)
         ? "work/air-files"
-        : pathname.startsWith("/opening-shipments")
-          ? "shipments"
-          : pathname.split("/")[1]
+        : pathname.startsWith("/booking-review/")
+          ? "analytics"
+          : pathname.startsWith("/opening-shipments")
+            ? "shipments"
+            : pathname.split("/")[1]
   const current = groups.flatMap((g) => g[1]).find(([path]) => path === "/" + section)
   const title = personnel
     ? t("团队名录", "Team directory")
@@ -405,6 +408,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                       end={path === "/" || path === "/work"}
                       className={({ isActive }) =>
                         isActive ||
+                        (path === "/analytics" && pathname.startsWith("/booking-review/")) ||
                         (path === "/work/air-files" &&
                           (/^\/work\/(air-[^/]+|waybills|flights)(?:\/|$)/.test(pathname) ||
                             /^\/(?:flight-recovery|air-charges)\//.test(pathname)))
@@ -749,6 +753,14 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                         }
                       />
                     )}
+                    <Route
+                      path="/booking-review/:id"
+                      element={
+                        <Suspense fallback={<Load />}>
+                          <BookingReview key={pathname} />
+                        </Suspense>
+                      }
+                    />
                     <Route
                       path="/analytics"
                       element={

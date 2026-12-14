@@ -347,6 +347,15 @@ function RecordView({ slug, id }: { slug: string; id: string }) {
           }
           actions={
             <>
+              {slug === "ocean-bookings" &&
+                ["confirmed", "requested", "change", "cancelling"].includes(
+                  String(page.extra.state),
+                ) && (
+                  <Link className="btn" to={"/booking-review/" + id}>
+                    <Ship size={15} />
+                    {t("历史与跟进", "Compare and follow up")}
+                  </Link>
+                )}
               {slug === "air-files" && commercial.includes(workspace.role) && (
                 <Link className="btn" to={"/air-charges/" + id}>
                   <Wallet size={15} />

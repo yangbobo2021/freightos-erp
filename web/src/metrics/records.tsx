@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { useState } from "react"
-import { Link } from "react-router-dom"
+import { Link, useLocation } from "react-router-dom"
 import { ChevronRight, ListFilter, X } from "lucide-react"
 import { useApp, useLang } from "../api"
 import { finance } from "../labels"
@@ -24,6 +24,18 @@ function more(measures: Measure[], primary: string) {
   return measures.filter((m) => m.key !== primary && m.mode !== "count").slice(0, 2)
 }
 
+function Compare({ row }: { row: Item }) {
+  const { t } = useLang()
+  const location = useLocation()
+  const href = row.details.find((d) => d[2]?.startsWith("/booking-review/"))?.[2]
+  if (!href) return null
+  return (
+    <Link className="link" to={href} state={{ from: location.pathname + location.search }}>
+      {t("历史与跟进", "Compare and follow up")}
+    </Link>
+  )
+}
+
 function Proof({ r, row, close }: { r: Result; row: Item; close: () => void }) {
   const { t } = useLang(),
     { workspace } = useApp(),
@@ -35,6 +47,7 @@ function Proof({ r, row, close }: { r: Result; row: Item; close: () => void }) {
           <Link className="btn primary" to={row.href}>
             {t("打开原始单据", "Open record")}
           </Link>
+          {r.report.key === "forward" && <Compare row={row} />}
           {r.report.key === "billflow" &&
             row.dimensions.billing_phase?.key === "unassigned" &&
             finance.includes(workspace.role) &&
@@ -49,7 +62,7 @@ function Proof({ r, row, close }: { r: Result; row: Item; close: () => void }) {
         </div>
         <dl>
           {row.details
-            .filter(([, v]) => v)
+            .filter(([, v, href]) => v && !href?.startsWith("/booking-review/"))
             .map(([name, v, href], i) => (
               <div key={i}>
                 <dt>{text(t, name)}</dt>
@@ -178,6 +191,7 @@ export function Records({ data: r, change, page }: { data: Result; change: Chang
                           {entry.number}
                         </Link>
                         <small>{entry.reference}</small>
+                        {r.report.key === "forward" && <Compare row={entry} />}
                       </td>
                       <td>
                         <button className="link" onClick={() => change({ segment: d.key })}>
