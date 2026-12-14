@@ -150,6 +150,73 @@ class CostCase(SourceCase):
 
 
 class SharedCharges(CostCase):
+    def reconcile(self, offer, basis, code, parts, posted=None):
+        # Expected rows are keyed by the original job and AP item, never the
+        # ordering of suggestions or the order in which picks were submitted.
+        expected = {}
+        for index, (job, fee, amounts) in enumerate(
+            zip(self.jobs, self.targets, parts, strict=True)
+        ):
+            key = (job["id"], job["number"], f"HA-{index}", fee["charge"])
+            expected[key] = amounts
+        gross, tax, net = (sum(Decimal(x) for x in col) for col in zip(*parts, strict=True))
+        source = dict(ref=self.main, item="Handling", amount=str(gross), tax=str(tax))
+        self.assertEqual(gross - tax, net)
+
+        def read(rows):
+            self.assertEqual(len(rows), 2)
+            self.assertEqual(
+                {k: sum(Decimal(row[k]) for row in rows) for k in ("amount", "tax", "net")},
+                dict(amount=gross, tax=tax, net=net),
+            )
+            return {
+                (row["shipment"], row["job"], row["house"], row["charge"]): (
+                    row["amount"],
+                    row["tax"],
+                    row["net"],
+                )
+                for row in rows
+            }
+
+        def check(group):
+            self.assertEqual((group["line"], group["basis"], group["currency"]), (1, basis, code))
+            self.assertEqual(group["source"], source)
+            self.assertEqual(Decimal(group["net"]), net)
+            self.assertEqual(read(group["parts"]), expected)
+
+        check(offer)
+        if posted is None:
+            return
+        linked = SupplierLink.objects.get(bill_id=posted["id"], source_id=self.packet["id"])
+        self.assertEqual(linked.checked["lines"], [source])
+        (assignment,) = linked.assignments
+        check(assignment["allocation"])
+        for invoice in (posted, self.call("get", f"bills/{posted['id']}")):
+            self.assertEqual(
+                (invoice["currency"], invoice["amount"], invoice["tax"]),
+                (code, str(gross), str(tax)),
+            )
+            rows = []
+            for line in invoice["lines"]:
+                job = line["shipment"]
+                self.assertEqual(job["master"], self.main)
+                rows.append(dict(line, shipment=job["id"], job=job["number"], house=job["house"]))
+            self.assertEqual(read(rows), expected)
+        actual = BillLine.objects.filter(bill_id=posted["id"], reserved=True).select_related(
+            "charge"
+        )
+        self.assertEqual(len(actual), 2)
+        for row in actual:
+            key = (
+                row.charge.shipment_id,
+                row.shipment["number"],
+                row.shipment["house"],
+                row.charge_id,
+            )
+            self.assertEqual(
+                (row.amount, row.tax, row.amount - row.tax), tuple(map(Decimal, expected[key]))
+            )
+
     def test_ocean_master_to_costs_and_margin_requires_an_independent_reviewer(self):
         self.group()
         for i in range(2):
@@ -163,8 +230,8 @@ class SharedCharges(CostCase):
             [j["suggested"] for j in scope["jobs"]], [t["charge"] for t in self.targets]
         )
         calc = self.ask(basis="weight")
-        self.assertEqual([p["amount"] for p in calc["parts"]], ["30.00", "90.01"])
-        self.assertEqual([p["tax"] for p in calc["parts"]], ["2.58", "7.73"])
+        pairs = [("30.00", "2.58", "27.42"), ("90.01", "7.73", "82.28")]
+        self.reconcile(calc, "weight", "USD", pairs)
         self.assertEqual(calc["variance"], "0.01")
         self.assertEqual(self.profit()["profit"], "120.00")
         bill = self.send(self.decision(basis="weight"))
@@ -174,6 +241,7 @@ class SharedCharges(CostCase):
         self.assertEqual(BillLine.objects.filter(reserved=True).count(), 2)
         self.act(bill, "approve", 403)
         posted = self.approve(bill)
+        self.reconcile(calc, "weight", "USD", pairs, posted)
         self.assertEqual(posted["amount"], "120.01")
         link = SupplierLink.objects.get()
         self.assertEqual(len(link.checked["lines"]), 1)
@@ -192,19 +260,27 @@ class SharedCharges(CostCase):
         params = dict(basis="chargeable", divisor=6000, increment="0.5")
         proposal = self.ask(**params)
         self.assertEqual([Decimal(p["factor"]) for p in proposal["parts"]], [Decimal("300.5"), 450])
-        self.assertEqual([p["amount"] for p in proposal["parts"]], ["300.500", "450.001"])
+        pairs = [("300.500", "0.201", "300.299"), ("450.001", "0.300", "449.701")]
+        self.reconcile(proposal, "chargeable", "KWD", pairs)
         posted = self.approve(self.send(self.decision(**params)))
+        self.reconcile(proposal, "chargeable", "KWD", pairs, posted)
         self.assertEqual((posted["currency"], posted["tax"]), ("KWD", "0.501"))
 
     def test_ocean_weight_measurement_zero_digit_currency_and_stable_ties(self):
         self.group()
         self.prepare(code="JPY", price="101", tax="100")
         self.ask(400, basis="chargeable", increment="1", divisor=6000)
-        parts = self.ask(basis="wm", increment=".1")["parts"]
-        self.assertEqual([Decimal(p["factor"]) for p in parts], [Decimal("1.9"), Decimal("1.2")])
-        self.assertEqual([p["amount"] for p in self.ask(basis="pieces")["parts"]], ["40", "61"])
-        self.assertEqual([p["amount"] for p in self.ask(basis="equal")["parts"]], ["51", "50"])
-        self.assertEqual([p["amount"] for p in self.ask(basis="volume")["parts"]], ["61", "40"])
+        wm = self.ask(basis="wm", increment=".1")
+        self.assertEqual(
+            [Decimal(p["factor"]) for p in wm["parts"]], [Decimal("1.9"), Decimal("1.2")]
+        )
+        self.reconcile(wm, "wm", "JPY", [("62", "61", "1"), ("39", "39", "0")])
+        for basis, pairs in [
+            ("pieces", [("40", "40", "0"), ("61", "60", "1")]),
+            ("equal", [("51", "50", "1"), ("50", "50", "0")]),
+            ("volume", [("61", "60", "1"), ("40", "40", "0")]),
+        ]:
+            self.reconcile(self.ask(basis=basis), basis, "JPY", pairs)
         # Updating a cargo value after the preview cannot succeed even if the amounts are unchanged.
         choice = self.decision(basis="equal")
         Shipment.objects.filter(pk=self.jobs[0]["id"]).update(weight="10")
@@ -218,6 +294,15 @@ class SharedCharges(CostCase):
         x = dict(charge=a["charge"], amount="47", tax="4")
         y = dict(charge=b["charge"], amount="73.01", tax="6.31")
         valid = dict(basis="manual", picks=[x, y])
+        self.reconcile(
+            self.ask(basis="estimate"),
+            "estimate",
+            "USD",
+            [("100.01", "8.59", "91.42"), ("20.00", "1.72", "18.28")],
+        )
+        pairs = [("47.00", "4.00", "43.00"), ("73.01", "6.31", "66.70")]
+        preview = self.ask(**valid)
+        self.reconcile(preview, "manual", "USD", pairs)
         self.ask(400, basis="equal", picks=[x, y])
         for wrong in (
             dict(y, amount="73"),
@@ -248,7 +333,9 @@ class SharedCharges(CostCase):
             409,
         )
         self.assertFalse(BillLine.objects.exists())
-        self.assertEqual(self.approve(self.send(choice))["tax"], "10.31")
+        posted = self.approve(self.send(choice))
+        self.assertEqual(posted["tax"], "10.31")
+        self.reconcile(preview, "manual", "USD", pairs, posted)
 
     def test_changed_weights_and_added_jobs_must_be_returned_before_reviewing_again(self):
         self.group()
