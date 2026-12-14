@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { useEffect, useRef, useState, type ReactNode, type FormEvent } from "react"
+import { useLayoutEffect, useRef, useState, type ReactNode, type FormEvent } from "react"
 import { describe, fieldLabel } from "./movement"
 import { createPortal } from "react-dom"
 import { Link } from "react-router-dom"
@@ -151,7 +151,7 @@ export function Modal({
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const { t } = useLang()
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = ref.current!
     node.showModal()
     return () => node.close()

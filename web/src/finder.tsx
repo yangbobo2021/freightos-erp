@@ -1,9 +1,12 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { ArrowRight, ChevronLeft, ChevronRight, Search } from "lucide-react"
 import { queryString, useApp, useDebounced, useLang, useQuery } from "./api"
 import { commercial } from "./labels"
+import type { Module } from "./work/types"
+import type { Report } from "./metrics/data"
+import { findDestinations, type Destination } from "./destinations"
 import { Empty, Load, Modal } from "./ui"
 import "./finder.css"
 
@@ -17,7 +20,8 @@ type Hit = {
   more: boolean
 }
 
-export function Finder({ close }: { close: () => void }) {
+const pageSize = 40
+export function Finder({ close, routes }: { close: () => void; routes: Destination[] }) {
   const { t } = useLang()
   const { workspace } = useApp()
   const [input, set] = useState("")
@@ -26,18 +30,35 @@ export function Finder({ close }: { close: () => void }) {
   const [page, setPage] = useState(1)
   const [active, choose] = useState(0)
   const navigate = useNavigate()
-  const term = useDebounced(input.trim())
+  const jump = section === "go"
+  const term = useDebounced(jump ? "" : input.trim())
   const ready = term && term === input.trim()
   const result = useQuery<Hit[]>(
-    ready ? "search?" + queryString({ q: term, section, kind: family?.kind, page }) : null,
+    !jump && ready ? "search?" + queryString({ q: term, section, kind: family?.kind, page }) : null,
   )
-  const hits = (!result.loading && result.data) || []
+  const boards = useQuery<Module[]>(jump ? "work" : null)
+  const reports = useQuery<{ reports: Report[] }>(jump ? "performance?meta=1" : null)
+  const available = jump && !boards.loading && !reports.loading && boards.data && reports.data
+  const places = useMemo(
+    () =>
+      available && boards.data && reports.data
+        ? findDestinations(routes, workspace.role, boards.data, reports.data.reports, t, input)
+        : [],
+    [available, boards.data, reports.data, routes, workspace.role, t, input],
+  )
+  const hits = jump
+    ? places.slice((page - 1) * pageSize, page * pageSize)
+    : (!result.loading && result.data) || []
   const more = new Map(hits.filter((v) => v.more).map((v) => [v.kind, v]))
   const control = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
+  // Wait until the native dialog is modal before moving focus out of the page.
+  useLayoutEffect(() => {
+    control.current?.focus({ preventScroll: true })
+  }, [])
   useEffect(() => {
     list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" })
-  }, [active, result.data])
+  }, [active, result.data, page, places])
   function move(row?: Hit, p = 1) {
     focus(row)
     setPage(p)
@@ -46,6 +67,7 @@ export function Finder({ close }: { close: () => void }) {
   }
   const tabs = [
     ["", t("全部", "All")],
+    ["go", t("找功能", "Go to")],
     ["freight", t("运输", "Freight")],
     ["records", t("业务资料", "Records")],
     ...(commercial.includes(workspace.role) ? [["money", t("商务与财务", "Commercial")]] : []),
@@ -56,21 +78,28 @@ export function Finder({ close }: { close: () => void }) {
         <Search size={20} />
         <input
           ref={control}
-          autoFocus
           role="combobox"
           aria-expanded={!!hits.length}
           aria-autocomplete="list"
           aria-controls="finder-hits"
           aria-activedescendant={hits[active] ? "finder-hit-" + active : undefined}
-          aria-label={t("查找业务", "Find records")}
-          placeholder={t(
-            "业务编号、主分单、航班、箱号或公司…",
-            "Reference, airwaybill, B/L, flight, container or company…",
-          )}
+          aria-label={jump ? t("查找功能", "Find a workflow") : t("查找业务", "Find records")}
+          placeholder={
+            jump
+              ? t("输入作业、报表或指标名称…", "Enter a workflow, report or measure…")
+              : t(
+                  "输入编号、客户、航班，或输入 > 找功能",
+                  "Reference, client, flight, or > to find a workflow",
+                )
+          }
           maxLength={100}
           value={input}
           onChange={(e) => {
-            set(e.target.value)
+            const value = e.target.value
+            if (!jump && /^[>＞]/.test(value)) {
+              setSection("go")
+              set(value.slice(1).trimStart())
+            } else set(value)
             move()
           }}
           onKeyDown={(e) => {
@@ -100,6 +129,28 @@ export function Finder({ close }: { close: () => void }) {
           </button>
         ))}
       </div>
+      {jump && places.length > pageSize && (
+        <div className="find-pages">
+          <span>{t("匹配 " + places.length + " 项", places.length + " results")}</span>
+          <span>
+            {page} / {Math.ceil(places.length / pageSize)}
+          </span>
+          <button
+            aria-label={t("上一页", "Previous page")}
+            disabled={page < 2}
+            onClick={() => move(undefined, page - 1)}
+          >
+            <ChevronLeft size={16} />
+          </button>
+          <button
+            aria-label={t("下一页", "Next page")}
+            disabled={page * pageSize >= places.length}
+            onClick={() => move(undefined, page + 1)}
+          >
+            <ChevronRight size={16} />
+          </button>
+        </div>
+      )}
       {family && (
         <div className="find-pages">
           <button onClick={() => move()}>
@@ -155,7 +206,28 @@ export function Finder({ close }: { close: () => void }) {
           )
         })}
       </div>
-      {!hits.length &&
+      {jump &&
+        !hits.length &&
+        (boards.error || reports.error ? (
+          <Load
+            error={
+              boards.error
+                ? t("无法获取业务目录。", "Could not load workflows.")
+                : t("无法获取报表目录。", "Could not load reports.")
+            }
+            retry={() => {
+              if (boards.error) boards.retry()
+              if (reports.error) reports.retry()
+              control.current?.focus()
+            }}
+          />
+        ) : !available ? (
+          <Load />
+        ) : (
+          <Empty>{t("没有匹配的功能", "No matching workflows")}</Empty>
+        ))}
+      {!jump &&
+        !hits.length &&
         (result.error || result.loading || (input.trim() && !ready) ? (
           <Load {...result} />
         ) : (
@@ -163,8 +235,8 @@ export function Finder({ close }: { close: () => void }) {
             {term
               ? t("没有匹配结果", "No matches")
               : t(
-                  "输入单号查找关联业务，支持带空格的主单号。",
-                  "Search a reference across related records. Spaces in AWB numbers are fine.",
+                  "支持带空格的主单号。找作业或指标时，选「找功能」。",
+                  "Spaces in AWBs are fine. Use Go to for workflows and measures.",
                 )}
           </Empty>
         ))}

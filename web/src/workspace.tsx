@@ -109,7 +109,7 @@ const BookingReview = lazy(() => import("./metrics/booking"))
 const AirCharges = lazy(() => import("./aircharges"))
 const Capacity = lazy(() => import("./capacity"))
 const AirRecovery = lazy(() => import("./airrecovery"))
-type Navigation = [string, LucideIcon, string, number?]
+type Navigation = [string, LucideIcon, [string, string], number?]
 function navigation(
   t: T,
   info: Overview | undefined,
@@ -123,24 +123,24 @@ function navigation(
   const entry = (kind: Kind, icon: LucideIcon, count?: number): Navigation => [
     "/" + kind,
     icon,
-    t(...labels[kind]),
+    labels[kind],
     count,
   ]
   return [
     [
       "",
       [
-        ["/", LayoutDashboard, t("运营总览", "Overview")],
-        ...(planning ? [["/studio", Sparkles, t("智能作业台", "AI workbench")] as Navigation] : []),
+        ["/", LayoutDashboard, ["运营总览", "Overview"]],
+        ...(planning ? [["/studio", Sparkles, ["智能作业台", "AI workbench"]] as Navigation] : []),
         entry("inbox", Inbox, info?.mail),
-        ["/decisions", CircleAlert, t("待处理", "Action center"), info?.urgent],
-        ...(billing ? [["/bills", Files, t("业务账单", "Bills")] as Navigation] : []),
+        ["/decisions", CircleAlert, ["待处理", "Action center"], info?.urgent],
+        ...(billing ? [["/bills", Files, ["业务账单", "Bills"]] as Navigation] : []),
         ...(reporting
           ? [
               [
                 billing ? "/analytics" : "/performance",
                 ChartNoAxesCombined,
-                billing ? t("经营分析", "Analytics") : t("运营分析", "Operations analytics"),
+                billing ? ["经营分析", "Analytics"] : ["运营分析", "Operations analytics"],
               ] as Navigation,
             ]
           : []),
@@ -149,19 +149,19 @@ function navigation(
     [
       t("业务管理", "Operations"),
       [
-        ["/work", LayoutGrid, t("业务目录", "Workspaces")],
-        ["/work/air-files", Plane, t("空运中心", "Air freight")],
+        ["/work", LayoutGrid, ["业务目录", "Workspaces"]],
+        ["/work/air-files", Plane, ["空运中心", "Air freight"]],
         entry("shipments", Ship),
         entry("consols", Boxes),
         ...(notices
-          ? [["/carrier-notices", CalendarClock, t("承运改期", "Carrier changes")] as Navigation]
+          ? [["/carrier-notices", CalendarClock, ["承运改期", "Carrier changes"]] as Navigation]
           : []),
         ...(handover
-          ? [["/handover", ArrowLeftRight, t("机构交接", "Office transfers")] as Navigation]
+          ? [["/handover", ArrowLeftRight, ["机构交接", "Office transfers"]] as Navigation]
           : []),
         entry("containers", Container),
         entry("documents", FileCheck2),
-        ["/map", Map, t("航线地图", "Route map")],
+        ["/map", Map, ["航线地图", "Route map"]],
       ],
     ],
     [
@@ -170,10 +170,10 @@ function navigation(
         entry("customers", Users),
         ...(billing
           ? ([
-              ["/pipeline", Target, t("销售机会", "Opportunities")],
+              ["/pipeline", Target, ["销售机会", "Opportunities"]],
               entry("rates", BookOpenCheck),
               entry("quotes", FileSpreadsheet),
-              ["/charges", ReceiptText, t("费用结算", "Charges")],
+              ["/charges", ReceiptText, ["费用结算", "Charges"]],
             ] as Navigation[])
           : []),
       ],
@@ -256,7 +256,9 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
           ? t("搬运作业", "Material handling")
           : limited
             ? t("盘点作业", "Counting")
-            : current?.[2] || t("空间设置", "Settings")
+            : current
+              ? t(...current[2])
+              : t("空间设置", "Settings")
   useEffect(() => {
     setMobile(false)
     setMenu(null)
@@ -419,7 +421,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                   {label && <div className="group-label">{label}</div>}
                   {items.map(([path, Icon, text, count]) => (
                     <Link
-                      title={text}
+                      title={t(...text)}
                       key={path}
                       to={path}
                       className={path === "/" + section ? "active" : undefined}
@@ -427,7 +429,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                       onClick={() => setMobile(false)}
                     >
                       <Icon size={18} />
-                      <span>{text}</span>
+                      <span>{t(...text)}</span>
                       {!!count && <b className={path === "/decisions" ? "hot" : ""}>{count}</b>}
                     </Link>
                   ))}
@@ -502,7 +504,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                   aria-label={t("全局搜索", "Search")}
                 >
                   <Search size={16} />
-                  <span>{t("搜索业务、客户、单号", "Search records")}</span>
+                  <span>{t("搜索单号、客户、功能", "Search or go to")}</span>
                   <kbd>⌘ K</kbd>
                 </button>
                 {pathname !== "/" &&
@@ -900,7 +902,12 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
               </Routes>
             </main>
           </div>
-          {search && <Finder close={() => setSearch(false)} />}
+          {search && (
+            <Finder
+              close={() => setSearch(false)}
+              routes={groups.flatMap(([, items]) => items.map(([path, , name]) => ({ path, name })))}
+            />
+          )}
           {editor && (
             <Editor
               key={editor.kind + "-" + (editor.edit?.id || "new")}

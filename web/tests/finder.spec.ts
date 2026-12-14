@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { expect } from "@playwright/test"
-import { test, unique, button, dialog, fit } from "./support"
+import { test, unique, button, dialog, fit, colleague } from "./support"
 import { day } from "../src/labels"
 
 test("look up a spaced air master, refine results and open the selected source by keyboard", async ({
@@ -74,4 +74,158 @@ test("look up a spaced air master, refine results and open the selected source b
     .toBeLessThanOrEqual(1)
   await box.press("Escape")
   await expect(dialog(p)).toHaveCount(0)
+})
+
+test("Jump to air booking work and the selected unbilled revenue measure in either language", async ({
+  page: p,
+  add,
+}) => {
+  expect(add).toBeDefined()
+  const recordQueries: string[] = []
+  p.on("request", (r) => {
+    if (new URL(r.url()).pathname === "/api/search/") recordQueries.push(r.url())
+  })
+  await p.goto("/")
+  await button(p, "全局搜索").click()
+  const box = dialog(p).getByRole("combobox")
+  await box.fill("> 空运订舱")
+  const hit = (path: string) => dialog(p).locator(`[role=option][href="${path}"]`)
+  await expect(hit("/work/air-bookings")).toContainText("订舱与交接")
+  await expect(hit("/analytics?report=air")).toContainText("报表")
+  await hit("/work/air-bookings").click()
+  await expect(p).toHaveURL(/\/work\/air-bookings$/)
+  await expect(p.locator(".work-board h1")).toContainText("订舱与交接")
+  await p.keyboard.press("Control+k")
+  await button(dialog(p), "找功能").click()
+  await box.fill("Unbilled revenue")
+  const route = "/analytics?report=profit&metric=estimated_revenue"
+  await expect(hit(route)).toContainText("待开净收入")
+  await expect(hit(route)).toContainText("业务毛利")
+  await expect(hit(route)).toHaveAttribute("aria-selected", "true")
+  await box.press("Enter")
+  await expect(p).toHaveURL(route)
+  await expect(p.getByLabel("分析指标")).toHaveValue("estimated_revenue")
+  await p.locator(".lang").click()
+  await button(p, "Search").click()
+  await box.fill("＞待开净收入")
+  await expect(hit(route)).toContainText("Unbilled revenue")
+  await box.fill("业务账单")
+  await expect(hit("/bills")).toContainText("Bills")
+  await box.press("Enter")
+  await expect(p.locator("h1")).toHaveText("Freight bills")
+  expect(recordQueries).toEqual([])
+})
+
+test("Keep the workflow index scoped to the current role and enabled businesses on mobile", async ({
+  page: p,
+  browser,
+  add,
+}) => {
+  const peer = await colleague(browser, add, "ops")
+  try {
+    await peer.setViewportSize({ width: 375, height: 700 })
+    await peer.goto("/")
+    await button(peer, "全局搜索").click()
+    const d = dialog(peer),
+      box = d.getByRole("combobox")
+    await button(d, "找功能").click()
+    const items = d.getByRole("option")
+    await expect(items.first()).toBeVisible()
+    await expect(button(d, "上一页")).toBeDisabled()
+    await button(d, "下一页").click()
+    await expect(button(d, "上一页")).toBeEnabled()
+    await fit(peer)
+    for (const query of [
+      "循环盘点",
+      "待开净收入",
+      "Unbilled revenue",
+      "应收账单",
+      "智能承运分配",
+      "供应商对账",
+    ]) {
+      await box.fill(query)
+      await expect(d).toContainText("没有匹配的功能")
+      await expect(items).toHaveCount(0)
+      await box.press("Enter")
+      await expect(d).toBeVisible()
+    }
+    await box.fill("Air bookings")
+    await expect(d.locator('[href="/performance?report=air"]')).toContainText("空运订舱")
+    await expect(d.locator('[href^="/analytics"]')).toHaveCount(0)
+    await d.locator('[href="/performance?report=air"]').click()
+    await expect(peer).toHaveURL("/performance?report=air")
+    await expect(peer.locator(".trend")).toBeVisible()
+    await fit(peer)
+  } finally {
+    await peer.close()
+  }
+  await p.goto("/")
+  await button(p, "全局搜索").click()
+  await dialog(p).getByRole("combobox").fill(">Cycle counts")
+  await expect(dialog(p)).toContainText("没有匹配的功能")
+})
+
+test("Clear the previous search when the work directory fails and retry on the same query", async ({
+  page: p,
+  add,
+}) => {
+  const name = "Still pending " + unique()
+  await add("customers", { name })
+  await p.goto("/")
+  await button(p, "全局搜索").click()
+  const d = dialog(p),
+    box = d.getByRole("combobox")
+  await box.fill(name)
+  await expect(d.getByRole("option").first()).toContainText(name)
+  await p.route("**/api/work/", (route) => route.abort("failed"), { times: 1 })
+  await button(d, "找功能").click()
+  await box.press("Enter")
+  await expect(d.getByRole("option")).toHaveCount(0)
+  await expect(d).toContainText("无法获取业务目录")
+  await box.fill("FCL")
+  await button(d, "重试").click()
+  await expect(d.locator('[href="/work/ocean-bookings"]')).toContainText("海运订舱")
+  await button(d, "业务资料").click()
+  await box.press("Enter")
+  await expect(p).toHaveURL("/")
+  await box.fill(name)
+  await expect(d.getByRole("option").first()).toContainText(name)
+  await box.press("Enter")
+  await expect(p).toHaveURL(/\/customers\/\d+$/)
+})
+
+test("Accept shortcut typing immediately and preserve the underlying scrolled list after Escape", async ({
+  page: p,
+  add,
+}) => {
+  const stem = "Cutover " + unique()
+  for (let i = 0; i < 10; i++) await add("customers", { name: stem + " " + i })
+  await p.setViewportSize({ width: 1190, height: 502 })
+  await p.goto("/customers")
+  const field = p.getByLabel("搜索客户管理")
+  await field.fill(stem)
+  await expect(p.locator(".records tbody tr")).toHaveCount(10)
+  const y = await p.evaluate(() => {
+    window.scrollTo(0, 96)
+    return window.scrollY
+  })
+  expect(y).toBeGreaterThan(0)
+  await expect(field).toBeFocused()
+  await p.keyboard.press("Control+k")
+  const box = dialog(p).getByRole("combobox")
+  await expect(box).toBeFocused()
+  await p.keyboard.insertText(">ULD")
+  await expect(dialog(p).getByRole("option").first()).toContainText("集装器")
+  await expect.poll(() => p.evaluate(() => window.scrollY)).toBe(y)
+  await p.keyboard.press("Escape")
+  await expect(field).toBeFocused()
+  await expect(field).toHaveValue(stem)
+  await expect.poll(() => p.evaluate(() => window.scrollY)).toBe(y)
+  await p.evaluate(() => window.scrollTo(0, 0))
+  const trigger = button(p, "全局搜索")
+  await trigger.click()
+  await expect(box).toBeFocused()
+  await p.keyboard.press("Escape")
+  await expect(trigger).toBeFocused()
+  expect(await p.evaluate(() => window.scrollY)).toBe(0)
 })

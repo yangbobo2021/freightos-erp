@@ -1,20 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { useLayoutEffect, useRef, type KeyboardEvent } from "react"
-
-const ledger = new Set([
-  "opening-balances",
-  "aging",
-  "receipts",
-  "remittances",
-  "payables",
-  "accruals",
-  "funds",
-  "statements",
-  "periods",
-  "credit",
-  "collections",
-  "cashflow",
-])
+import { ledgerSections as ledger } from "./ledgerLinks"
 
 export function sectionOf(pathname: string, billing: boolean) {
   const name = pathname.split("/")[1]
