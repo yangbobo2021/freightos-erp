@@ -12,8 +12,8 @@ F010,货代,操作,network,承运商直连操作与应答,external
 F011,货代,操作,business,指定客户享有独立协议价与配额,forwarding
 F012,货代,操作,business,基于成本、时效和剩余配额推荐路径,intelligence
 F013,货代,操作,business,依据作业日历倒排交货时限,forwarding
-F014,货代,操作,regional,航空特殊监管货物复核与凭据,forwarding
-F015,货代,操作,regional,海运特殊监管货物复核与凭据,forwarding
+F014,货代,操作,regional,按授权的航空危险品资料版本核对货项和托运凭据,forwarding
+F015,货代,操作,regional,按机构维护的 IMDG 资料版本核对海运危险货物,forwarding
 F016,货代,操作,network,境内承运人系统交换作业指令,external
 F017,货代,操作,network,港区联网收发交接状态,external
 F018,货代,操作,network,船舶、拥堵、分批情况与预计到达偏差上图,external
@@ -34,7 +34,7 @@ F032,合规,关务,regional,贸易限制检查与审批留痕,forwarding
 F033,合规,关务,network,按授权清单复核受限参与方,external
 F034,合规,关务,regional,航空托运人资质与审核有效期管理,forwarding
 F035,场站,仓储,business,装箱与拆箱数量可追溯,forwarding
-F036,场站,仓储,regional,需专业监管的货品归类与证明核验,forwarding
+F036,场站,仓储,regional,专业仓库按货品归类管理隔离、储存容量和监管告警,extension
 F037,场站,仓储,business,输出装载清单并核对实际装载,forwarding
 F038,场站,仓储,business,管理门岗、堆位、月台与占用时段,extension
 F039,场站,仓储,business,预约车辆进出并阻止时隙冲突,extension
@@ -48,7 +48,7 @@ F046,电子单证,操作,network,电子主提单签发、流转与回执,externa
 F047,电子单证,操作,network,电子分提单签发、流转与回执,external
 F048,电子单证,操作,regional,产地证明准备与发证记录,forwarding
 F049,电子单证,操作,business,按出口场景整理全套交单资料,forwarding
-F050,电子单证,操作,regional,特殊监管货物随附证明管理,forwarding
+F050,电子单证,操作,regional,按单票和分段核对海空公铁内河危险货物声明与多式联运文件，跟踪地方交单,forwarding
 F051,关务,关务,regional,多国申报直连与官方回执,external
 F052,关务,关务,business,逐项准备正式申报与更正,extension
 F053,关务,关务,network,向当地报关代理交换申报资料,external
@@ -420,3 +420,4 @@ G022,货代核心,操作,business,按旧系统实际节点和依据接续在办�
 G023,货代核心,财务,business,从签收单票查找漏录的应收应付或独立复核例外并在结案前重查有效依据,billing
 G024,货代核心,财务,business,保留供应商主单原件行并向多份分单分摊含税成本，独立复核逐票金额与毛利,billing
 G025,货代核心,主管,business,按同一法人下各分支实际授权和业务当地日比较经营表现并回查明细,analytics
+G026,货代核心,操作,regional,按货项核对特殊货物证明及其适用资料，追溯换版、交接和退补,forwarding

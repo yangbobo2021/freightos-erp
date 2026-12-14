@@ -37,6 +37,24 @@ class ScopeTests(SimpleTestCase):
                 self.rows, self.goals, [{"id": "A001", "test": __file__ + "::Missing.test_case"}]
             )
 
+    def test_forwarder_evidence_is_distinct_from_hazardous_warehouse_operations(self):
+        core = {v["id"] for v in selected(self.goals, "base")}
+        self.assertTrue({"G026", "F014", "F015", "F050"} <= core)
+        self.assertNotIn("F036", core)
+        for key, target in (("F036", "forwarding"), ("F015", "extension"), ("G026", "external")):
+            with self.assertRaisesRegex(ValueError, "scope"):
+                check_inventory(
+                    self.rows,
+                    [dict(row, track=target) if row["id"] == key else row for row in self.goals],
+                    self.evidence,
+                )
+
+        def proofs(key):
+            return {r["test"] for r in self.evidence if r["id"] == key}
+
+        self.assertTrue(proofs("G026"))
+        self.assertFalse(proofs("G026") & proofs("F036"))
+
     def test_release_checks_require_current_evidence(self):
         old = [
             {

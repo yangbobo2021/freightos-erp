@@ -317,10 +317,6 @@ F035,ops/tests/test_seaprogress.py::OceanProgressTests.test_each_house_displays_
 F035,ops/tests/test_seaprogress.py::OceanProgressTests.test_export_confirmation_uses_carrier_reply_and_last_complete_seal
 F035,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
 F035,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
-F036,ops/tests/test_controls.py::TradeTests.test_hs_scope_unknown_expiry_and_release
-F036,ops/tests/test_packets.py::DossierTests.test_special_air_import_checks_expiration_and_stale_sources
-F036,ops/tests/test_sea_units.py::ContainerTests.test_unreviewed_special_cargo_cannot_enter_physical_load
-F036,ops/tests/test_tariff.py::TariffTests.test_jurisdiction_suffix_direction_and_special_permits
 F037,ops/tests/test_handling.py::GroundTests.test_pack_units_across_houses_enforce_volume_seals_and_return
 F037,ops/tests/test_sea_units.py::ContainerTests.test_cross_container_split_and_stale_allocation_with_cargo_rows
 F037,ops/tests/test_sea_units.py::ContainerTests.test_cross_house_outturn_shortage_and_damage_workflow
@@ -1412,6 +1408,10 @@ G025,ops/tests/test_branches.py::SeaBranches.test_automation_weighted_by_known_r
 G025,web/tests/branches.spec.ts::Compare manual sea booking shares against the weighted total across two selected branches
 G025,"web/tests/branches.spec.ts::Compare selected offices, follow local questions and explicitly switch into the exact shipment report"
 G025,web/tests/branches.spec.ts::Refresh stale branches before export and review original currency comparisons in English
+G026,ops/tests/test_controls.py::TradeTests.test_hs_scope_unknown_expiry_and_release
+G026,ops/tests/test_packets.py::DossierTests.test_special_air_import_checks_expiration_and_stale_sources
+G026,ops/tests/test_sea_units.py::ContainerTests.test_unreviewed_special_cargo_cannot_enter_physical_load
+G026,ops/tests/test_tariff.py::TariffTests.test_jurisdiction_suffix_direction_and_special_permits
 K001,ops/tests/test_combinations.py::Combinations.test_all_forwarding_roles_check_finance_analytics_ai_and_cross_office_access
 K001,ops/tests/test_combinations.py::Combinations.test_each_role_must_have_explicit_authority_for_each_operational_stage
 K001,ops/tests/test_counts.py::CountTests.test_restricted_station_blind_rounds_and_release

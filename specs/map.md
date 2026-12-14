@@ -228,3 +228,4 @@ meta.md       规约的规约
 | [forwardbook.md](packages/forwardbook.md) | 待履行海运订舱与历史依据 |
 | [portbill.md](packages/portbill.md) | 美国港区用箱账单核对 |
 | [airproof.md](packages/airproof.md) | 航空资质材料交接 |
+| [consignments.md](packages/consignments.md) | 特殊货物资料与交单 |

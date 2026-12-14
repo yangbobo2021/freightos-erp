@@ -141,13 +141,14 @@ REQUIRED_CORE = {
     **{
         f"G{n:03d}": key
         for key, nums in [
-            ("forwarding", (*range(1, 7), 20, 22)),
+            ("forwarding", (*range(1, 7), 20, 22, 26)),
             ("billing", (*range(7, 12), 21, 23, 24)),
             ("analytics", (*range(12, 16), 25)),
             ("intelligence", range(16, 20)),
         ]
         for n in nums
     },
+    **{key: "forwarding" for key in ("F014", "F015", "F050")},
     **{f"A{n:03d}": "forwarding" for n in range(1, 15)},
     **{f"N{n:03d}": "intelligence" for n in range(1, 19) if n != 13},
 }
@@ -162,7 +163,7 @@ def selected(targets, scope):
 
 
 REQUIRED = {
-    "G": 25,
+    "G": 26,
     "Y": 16,
     "B": 13,
     "R": 20,
@@ -233,8 +234,10 @@ def check_inventory(rows, targets, evidence, root=ROOT):
             or not all(row.get(x, "").strip() for x in ("role", "domain", "goal"))
         ):
             raise ValueError("Incomplete/duplicate outcome " + k)
-        if row.get("track") not in TRACKS or (
-            k in REQUIRED_CORE and row["track"] != REQUIRED_CORE[k]
+        if (
+            (k == "F036" and row.get("track") != "extension")
+            or row.get("track") not in TRACKS
+            or (k in REQUIRED_CORE and row["track"] != REQUIRED_CORE[k])
         ):
             raise ValueError("Missing or inconsistent delivery scope " + k)
         goals[k] = row
