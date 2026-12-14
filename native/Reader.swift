@@ -11,6 +11,7 @@ struct Line: Encodable {
     let text: String
     let confidence: Float
     let page: Int
+    let clipped: Bool
 }
 
 struct Result: Encodable {
@@ -32,7 +33,8 @@ func recognize(_ image: CGImage, at page: Int) throws -> [Line] {
     try VNImageRequestHandler(cgImage: image).perform([request])
     return (request.results ?? []).compactMap { item in
         guard let best = item.topCandidates(1).first else { return nil }
-        return Line(text: String(best.string.prefix(500)), confidence: best.confidence, page: page)
+        return Line(text: String(best.string.prefix(500)), confidence: best.confidence,
+                    page: page, clipped: best.string.count > 500)
     }
 }
 

@@ -80,12 +80,24 @@ def parse(packet):
     return result
 
 
+def keep_scan(packet, result):
+    if not packet.scanned:
+        return
+    if "scan" in packet.extracted:
+        result["scan"] = packet.extracted["scan"]
+    if "truncated" in packet.extracted.get("warnings", []):
+        extract.warn(result, "truncated")
+
+
 def read(packet, workspace, method):
     if method == "model":
-        return packet.scanned, from_model(packet, workspace)
+        result = from_model(packet, workspace)
+        keep_scan(packet, result)
+        return packet.scanned, result
     if method == "vision":
-        data = vision.recognize(packet)
+        data = vision.recognize(packet, keys=())
         result = extract.text(data["text"], packet.kind == "credit")
+        result["scan"] = vision.summary(data, positions=True)
         if data["truncated"]:
             extract.warn(result, "truncated")
         return data["text"], result

@@ -1,6 +1,5 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 from django.conf import settings
-from django.db import transaction
 from django.db.models import Exists, OuterRef
 from rest_framework import serializers
 from rest_framework.decorators import action
@@ -23,7 +22,8 @@ from ..access import (
 from ..documents import download
 from ..files import MAX_TEXT, limited, read_file
 from ..localization import message as localized
-from ..models import Membership, Role, Workspace
+from ..models import Role
+from ..reading.commit import finish
 from ..records import ReadRecords, text_input
 from . import credits, extract, reader, service
 from .models import SupplierCorrection, SupplierLink, SupplierPacket
@@ -200,8 +200,7 @@ class Packets(ReadRecords):
         p.kind = "credit" if before == "invoice" else "invoice"
         if p.scanned:
             result = extract.text(p.scanned, p.kind == "credit")
-            if "truncated" in p.extracted.get("warnings", []):
-                extract.warn(result, "truncated")
+            reader.keep_scan(p, result)
         else:
             result = reader.parse(p)
         if p.kind == "invoice" and result.get("credit"):
@@ -246,12 +245,7 @@ class PacketReader(Scoped, APIView):
         if mode == "model" and request.data.get("share") is not True:
             raise PermissionDenied("请确认本次提供给模型的原件范围。")
         text, extraction = reader.read(p, request.workspace, mode)
-        with transaction.atomic():
-            ws = Workspace.objects.select_for_update().get(pk=request.workspace.pk)
-            if not Membership.objects.filter(
-                pk=request.member.pk, active=True, role__in=FINANCE
-            ).exists() or (mode == "model" and not ws.ai_enabled):
-                raise PermissionDenied()
+        with finish(request, external=mode == "model"):
             p = scoped(request, SupplierPacket, pk)
             check_version(request, p)
             service.unlocked(p)
@@ -269,6 +263,7 @@ class PacketReader(Scoped, APIView):
                 method=mode,
                 model=settings.OPENAI_MODEL if mode == "model" else "",
                 checksum=p.checksum,
+                scan={k: v for k, v in extraction.get("scan", {}).items() if k != "positions"},
                 version=p.version,
             )
             return Response(describe(packets().defer(None).get(pk=p.pk)))

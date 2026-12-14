@@ -1850,5 +1850,7 @@
   "负责人、在办进度或记录版本已变化，请刷新清单。": "The assignee, progress or record version changed. Refresh the list.",
   "接手人不具备这批工作的办理条件，请重新选择。": "This colleague cannot handle all selected work. Select another recipient.",
   "请确认接手人并填写交接依据。": "Confirm the new assignee and provide a reason.",
-  "交接清单、岗位或接手人的工作量已有变化，请重新预览。": "Responsibilities, roles or workloads have changed. Preview again."
+  "交接清单、岗位或接手人的工作量已有变化，请重新预览。": "Responsibilities, roles or workloads have changed. Preview again.",
+  "本机正在读取其他扫描件，请稍后重试。": "The local reader is processing another scan. Try again shortly.",
+  "该实例已暂停服务，请联系管理员。": "Service is paused. Contact your administrator."
 }

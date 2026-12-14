@@ -1,6 +1,7 @@
 id,test
 A001,ops/tests/test_loadsheet.py::Sheets.test_air_intake_requires_checked_sheet_for_ai_pricing_and_document
 A001,ops/tests/test_movement.py::MovementTests.test_air_intake_codes_and_operational_handoffs
+A001,ops/tests/test_scan.py::ScanWorker.test_bilingual_lines_preserve_pages_and_suppress_disagreements
 A001,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 A002,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_and_conversion
 A002,"web/tests/00-export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
@@ -566,6 +567,7 @@ F107,ops/tests/test_creditnotes.py::Credits.test_source_can_be_reclassified_befo
 F107,ops/tests/test_creditnotes.py::Credits.test_two_originals_commit_once_and_cannot_split_or_reuse_reference
 F107,ops/tests/test_payables.py::SupplierBills.test_missing_ambiguous_out_of_scope_and_learned_accounts
 F107,ops/tests/test_payables.py::SupplierBills.test_parse_match_cost_variance_and_record_after_independent_review
+F107,ops/tests/test_payables.py::SupplierBills.test_scan_keeps_page_map_into_matching_and_independent_review
 F107,ops/tests/test_payables.py::SupplierBills.test_scan_original_kept_and_requires_review
 F107,web/tests/creditnotes.spec.ts::match one supplier note to two AP bills and approve the full set independently
 F107,"web/tests/payables.spec.ts::read CSV charges, explain an AP variance and review the bill with its source"
@@ -1293,6 +1295,10 @@ N001,ops/tests/test_reading.py::AnnotatedLetters.test_both_local_evidence_paths_
 N001,ops/tests/test_reading.py::IntakeEvidence.test_air_subject_resolves_body_codes_and_source_locations
 N001,ops/tests/test_reading.py::TextTables.test_checked_textual_total_uses_the_same_rounding_as_a_sheet
 N001,ops/tests/test_road_intake.py::IntakeTests.test_email_workbook_disagreement_and_stale_preview_block_posting
+N001,ops/tests/test_scan.py::ScanProof.test_replaced_inquiry_image_invalidates_the_proposal_during_read
+N001,ops/tests/test_scan.py::ScanProof.test_review_records_actual_source_choices_and_edits_without_changing_image
+N001,ops/tests/test_scan.py::ScanWorker.test_bilingual_lines_preserve_pages_and_suppress_disagreements
+N001,ops/tests/test_scan.py::ScanWorker.test_linux_pdf_reads_only_five_pages_in_order
 N001,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
 N001,web/tests/goal.spec.ts::Keep the pasted enquiry intact from the dashboard to the plan and explain any reference override
 N001,web/tests/loadsheet.spec.ts::review row totals through air pricing and import only the checked cargo

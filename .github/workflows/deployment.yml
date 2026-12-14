@@ -10,6 +10,9 @@ on:
       - "Dockerfile"
       - ".dockerignore"
       - "ops/management/commands/bootstrap.py"
+      - "ops/vision.py"
+      - "ops/reading/scan_worker.py"
+      - "web/tests/scans.spec.ts"
       - "portfold/settings.py"
       - "web/https.config.ts"
       - "web/package-lock.json"
@@ -26,6 +29,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
+      PORTFOLD_REQUIRE_OCR: '1'
       PLAYWRIGHT_BROWSERS_PATH: /tmp/portfold-rehearsal-browsers
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5

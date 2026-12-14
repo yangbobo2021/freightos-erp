@@ -19,6 +19,10 @@ RUN uv sync --frozen --no-dev --no-install-project --no-managed-python --no-cach
 FROM python AS service
 RUN apt-get update && apt-get install -y --no-install-recommends \
         postgresql-client-17 libgomp1 libstdc++6 ca-certificates tzdata \
+        poppler-utils tesseract-ocr tesseract-ocr-eng tesseract-ocr-chi-sim \
+    && test -x /usr/bin/pdftoppm \
+    && tesseract --list-langs | grep -qx 'chi_sim' \
+    && test -r /usr/share/tesseract-ocr/5/tessdata/configs/tsv \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 portfold \
     && useradd --uid 10001 --gid 10001 --no-create-home --home-dir /srv/portfold --shell /usr/sbin/nologin portfold \

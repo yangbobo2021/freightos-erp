@@ -23,6 +23,7 @@ from .insights import overview
 from .metrics.profit import native_profit
 from .models import Attachment, Document, Enquiry, Shipment
 from .reading import provider
+from .reading.commit import register
 from .records import text_input
 from .transport import ShipmentDetail, shipment_evidence
 
@@ -369,7 +370,7 @@ class Assistant(Scoped, APIView):
             return Response({"fields": fields, "mode": "openai" if remote else "local"})
         if request.data.get("mode") == "vision":
             require(request, (*DESK, "warehouse", "dispatch", "customs"))
-            attribution = {}
+            file = None
             if purpose == "inbox":
                 require(request, DESK)
                 source = scoped(request, Enquiry, request.data.get("id"))
@@ -380,22 +381,29 @@ class Assistant(Scoped, APIView):
                     or source.state in ("won", "archived")
                 ):
                     raise ValidationError("请使用在办委托的有效附件。")
-                result = vision.recognize(file)
-                result["fields"] = extract(result["text"], MAIL_KEYS)
-                attribution = dict(attachment=file.pk, checksum=file.checksum)
+                result = vision.recognize(file, MAIL_KEYS)
+                if "fields" not in result:
+                    result["fields"] = extract(result["text"], MAIL_KEYS)
             elif purpose == "document":
                 source = scoped(request, Document, request.data.get("id"))
                 result = vision.recognize(source)
             else:
                 raise ValidationError("本机识别需要单证或委托附件。")
-            event = record_event(
+            event = register(
                 request,
                 source,
                 "vision_extract",
                 fields=result["fields"],
-                version=source.version,
                 scanned=result["scanned"],
-                **attribution,
+                scan=vision.summary(result),
+                readings={
+                    key: [
+                        {k: r[k] for k in ("value", "page", "offset", "uncertain", "line")}
+                        for r in rows
+                    ]
+                    for key, rows in result.get("choices", {}).items()
+                },
+                attachment=file,
             )
             return Response({**result, "mode": "vision", "proposal": event.pk})
         if purpose in ("document", "inbox"):
@@ -417,7 +425,7 @@ class Assistant(Scoped, APIView):
             if not image and not text:
                 raise ValidationError("没有可读取的文本，请上传图片或使用文本型 PDF。")
             values, checks = provider.request_review(text, keys, content_key="text", image=image)
-            event = record_event(
+            event = register(
                 request,
                 source,
                 "model_extract",
@@ -425,7 +433,6 @@ class Assistant(Scoped, APIView):
                 fields=values,
                 checks=checks,
                 schema=provider.REVISION,
-                version=source.version,
             )
             return Response(
                 {"fields": values, "checks": checks, "mode": "openai", "proposal": event.pk}

@@ -191,6 +191,31 @@ class SupplierBills(BillCase):
         ocr.assert_called_once()
         self.assertFalse(FreightBill.objects.exists())
 
+    @patch("ops.vision.engine", return_value="tesseract")
+    @patch("ops.vision.invoke")
+    def test_scan_keeps_page_map_into_matching_and_independent_review(self, read, _engine):
+        data = b"\x89PNG\r\n\x1a\nSupplier"
+        p = self.upload("invoice.png", data)
+        read.return_value = dict(
+            pages=1,
+            scanned=1,
+            lines=[
+                dict(text=s, page=1, confidence=0.55 if i == 5 else 0.98)
+                for i, s in enumerate(self.source().splitlines())
+            ],
+        )
+        scanned = self.act_source(p, "read", method="vision")
+        scan = scanned["extracted"]["scan"]
+        self.assertEqual(scan["engine"], "tesseract")
+        self.assertEqual(scan["uncertain"], [6])
+        self.assertEqual(scan["positions"][5]["offset"], 6)
+        self.assertEqual(scanned["reference"], "F9001")
+        self.assertEqual(self.match(scanned)["document"]["total"], "165.78")
+        self.assertEqual(bytes(SupplierPacket.objects.get().data), data)
+        self.assertFalse(FreightBill.objects.exists())
+        credit = self.act_source(scanned, "classify", reason="Supplier confirmed original type")
+        self.assertEqual(credit["extracted"]["scan"], scan)
+
     @override_settings(OPENAI_API_KEY="test-provider")
     @patch("ops.assistant.httpx.post")
     def test_model_per_request_permission_and_schema(self, http):

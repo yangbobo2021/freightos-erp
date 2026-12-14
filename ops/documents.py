@@ -44,6 +44,16 @@ def proposal_evidence(request, record, fields):
     ):
         raise ValidationError("请对当前版本重新识别，或还原后人工复核。")
     proposed = event.changes["fields"]
+    scan_decisions = {}
+    for key, options in event.changes.get("readings", {}).items():
+        final = normalize(key, fields.get(key, ""))
+        choice = next((row for row in options if final == normalize(key, row["value"])), None)
+        scan_decisions[key] = dict(
+            state="accepted" if choice else "corrected" if final != "" else "omitted",
+            page=choice["page"] if choice else None,
+            line=choice["line"] if choice else None,
+            offset=choice["offset"] if choice else None,
+        )
     model_decisions = {}
     for key, result in event.changes.get("checks", {}).items():
         final = normalize(key, fields.get(key, ""))
@@ -57,6 +67,7 @@ def proposal_evidence(request, record, fields):
             state = "corrected"
         model_decisions[key] = state
     return {
+        **({"scan_decisions": scan_decisions} if scan_decisions else {}),
         **({"model_decisions": model_decisions} if model_decisions else {}),
         "proposal": event.pk,
         "matched": [k for k, v in proposed.items() if fields.get(k) == v],
