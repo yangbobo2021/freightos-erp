@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Offline proof handling for the basic forwarding profile."""
 
+import csv
 import json
 import tempfile
 from io import StringIO
@@ -92,6 +93,25 @@ class EvidenceTests(SimpleTestCase):
         self.assertEqual(len(issues), 3)
         self.assertEqual(data["postgres"][self.backend], "missing")
 
+        # An earlier pass must not mask a later omission, skip or failure.
+        for engine, refs in self.cases.items():
+            self.write(engine, [[name, "passed"] for name in refs])
+        for engine, refs in self.cases.items():
+            (first,) = refs
+            extra = first + "_followup"
+            refs.add(extra)
+            for state in ("missing", "skipped", "failed", "passed"):
+                rows = [[first, "passed"]]
+                if state != "missing":
+                    rows.append([extra, state])
+                self.write(engine, rows)
+                data, issues = self.read()
+                self.assertEqual(data[engine], {first: "passed", extra: state})
+                self.assertEqual(len(issues), int(state != "passed"))
+                self.assertEqual(
+                    any(err.startswith(engine + ":") for err in issues), state != "passed"
+                )
+
     def test_old_or_repeated_results_cannot_complete_a_different_run(self):
         row = [self.backend, "passed"]
         for mod in (
@@ -109,6 +129,23 @@ class EvidenceTests(SimpleTestCase):
         for events in ([row, row], [[self.browser, "passed"]], [[self.backend, "unknown"]]):
             self.write("sqlite", events)
             self.assertTrue(self.read()[1])
+        extra = self.backend + "_followup"
+        self.cases["sqlite"].add(extra)
+        next_row = [extra, "passed"]
+        self.write("sqlite", [row, next_row])
+        observed, issues = self.read()
+        self.assertFalse(issues)
+        self.assertEqual(observed["sqlite"], {self.backend: "passed", extra: "passed"})
+        for events in (
+            [row, next_row, row],
+            [row, next_row, [self.browser, "passed"]],
+            [row, [extra, "unknown"]],
+        ):
+            self.write("sqlite", events)
+            rejected, issues = self.read()
+            self.assertEqual(len(issues), 1)
+            self.assertTrue(issues[0].startswith("sqlite:"))
+            self.assertEqual(rejected["sqlite"], {self.backend: "missing", extra: "missing"})
         for run in ("", "..", "trial/other", "$tag"):
             with self.assertRaises(ValueError):
                 location(run)
@@ -122,10 +159,48 @@ class EvidenceTests(SimpleTestCase):
         write_report(self.here, self.run, self.rev, self.goals, self.refs, data, issues)
         self.assertFalse(issues)
         report = (self.here / "summary.md").read_text()
-        self.assertIn("G014 | Drill down | 1/1 | 1/1 | —", report)
+        self.assertCountEqual(
+            [r for r in report.splitlines() if r.startswith("| G")],
+            [
+                "| G007 | Billing | 1/1 | 1/1 | 1/1 |",
+                "| G014 | Drill down | 1/1 | 1/1 | — |",
+            ],
+        )
         self.assertIn(self.rev, report)
-        csv = (self.here / "scenarios.csv").read_text()
-        self.assertNotIn("operator", csv)
-        self.assertIn("G007 G014", csv)
+        with (self.here / "scenarios.csv").open(newline="", encoding="utf-8") as source:
+            header, *rows = csv.reader(source)
+        self.assertEqual(header, ["revision", "run", "surface", "status", "goals", "test"])
+        self.assertCountEqual(
+            rows,
+            [
+                [self.rev, self.run, "sqlite", "passed", "G007 G014", self.backend],
+                [self.rev, self.run, "postgres", "passed", "G007 G014", self.backend],
+                [self.rev, self.run, "browser", "passed", "G007", self.browser],
+            ],
+        )
+        self.write("postgres", [[self.backend, "failed"]])
+        self.write("browser", [[self.browser, "skipped"]])
+        data, issues = self.read()
+        self.assertEqual(len(issues), 2)
+        write_report(self.here, self.run, self.rev, self.goals, self.refs, data, issues)
+        partial = (self.here / "summary.md").read_text()
+        self.assertCountEqual(
+            [r for r in partial.splitlines() if r.startswith("| G")],
+            [
+                "| G007 | Billing | 1/1 | 0/1 | 0/1 |",
+                "| G014 | Drill down | 1/1 | 0/1 | — |",
+            ],
+        )
+        with (self.here / "scenarios.csv").open(newline="", encoding="utf-8") as source:
+            header, *rows = csv.reader(source)
+        self.assertCountEqual(
+            rows,
+            [
+                [self.rev, self.run, "sqlite", "passed", "G007 G014", self.backend],
+                [self.rev, self.run, "postgres", "failed", "G007 G014", self.backend],
+                [self.rev, self.run, "browser", "skipped", "G007", self.browser],
+            ],
+        )
+        issues = []
         write_report(self.here, self.run, self.rev, self.goals, self.refs[:1], data, issues)
         self.assertTrue(issues)

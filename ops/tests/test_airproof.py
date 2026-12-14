@@ -210,6 +210,7 @@ class Exchange(GroundCase):
 
     def test_different_house_wrong_graph_and_unreviewed_paper_are_not_accepted(self):
         self.start(n=2)
+        self.review(self.allocations[1]["house"], credential=self.credential["id"])
         self.basis(self.original(job=1), 400)
         self.basis(self.original("Not checked", checked=False), 400)
         self.basis(self.original("Invoice", kind="invoice"), 400)
@@ -224,7 +225,13 @@ class Exchange(GroundCase):
             data.replace('"@graph":', '"@graph":[],"@graph":'),
         ):
             self.assertNotEqual(data, broken)
-            self.basis(self.original(broken), 400)
+            with (
+                patch("socket.getaddrinfo", side_effect=OSError("Offline")) as resolve,
+                patch("socket.socket.connect", side_effect=OSError("Offline")) as connect,
+            ):
+                self.basis(self.original(broken), 400)
+            resolve.assert_not_called()
+            connect.assert_not_called()
         self.assertFalse(AirDisclosure.objects.exists())
 
     def test_replaced_transmission_keeps_a_late_response_without_authorizing_new_edition(self):
@@ -241,9 +248,21 @@ class Exchange(GroundCase):
         self.basis(new_doc, 400, gate="record")
         fresh = self.act(self.file, "prepare-proof", dict(self.basis(new_doc), **self.values("02")))
         self.assertEqual(self.extra(fresh)["edition"], 2)
+        sent = self.extra(row)["history"]
+        self.assertEqual(
+            [(h["reference"], h["evidence"]) for h in sent if h["event"] == "sent"],
+            [("P-10", "Transmission confirmation")],
+        )
         self.reply(row)
-        self.assertFalse(self.extra(row)["active"])
-        self.assertEqual(self.extra(row)["history"][-1]["event"], "late")
+        archived = self.extra(row)
+        self.assertFalse(archived["active"])
+        self.assertEqual(archived["edition"], 1)
+        self.assertEqual(archived["history"][:-1], sent)
+        late = archived["history"][-1]
+        self.assertEqual(
+            (late["event"], late["reference"], late["result"], late["evidence"]),
+            ("late", "ANS-P-10", "accepted", "Channel record"),
+        )
         self.assertEqual(self.extra(fresh)["state"], "review")
         self.approve(fresh)
         self.send(fresh, status=400)
@@ -367,19 +386,18 @@ class Exchange(GroundCase):
                 self.assertEqual(self.duty(row).source, "proof-invalid")
                 self.assertEqual(self.extra(row)["history"][-2]["event"], "accepted")
 
-    def check_handoff_graph(self, direct):
+    def check_handoff_graph(self, direct, job, code):
         """Build a sender's graph without the application writer, then read the approved download as RDF."""
         from datetime import timezone as offset
 
         from rdflib import RDF, XSD, Graph, Literal, Namespace, URIRef
 
-        self.start(direct=direct, n=1 if direct else 2)
         master = self.master_row["mbl"]
         prefix, serial = master.split("-")
         cargo = Namespace("https://onerecord.iata.org/ns/cargo#")
-        remote = Namespace("https://freight.example.org/record/")
-        status = URIRef("https://onerecord.iata.org/ns/code-lists/SecurityStatus#NSC")
-        when = datetime.fromisoformat(self.t(-42))
+        remote = Namespace(f"https://freight.example.org/record/{serial}/{job}/")
+        status = URIRef("https://onerecord.iata.org/ns/code-lists/SecurityStatus#" + code)
+        when = datetime.fromisoformat(self.t(-42 + job + self.serial))
         local = when.astimezone(offset(timedelta(hours=5, minutes=30))).isoformat()
         # Check the issuer, shipment, waybill and declaration in both directions.
         wanted = {
@@ -409,7 +427,7 @@ class Exchange(GroundCase):
                 (remote.master, RDF.type, cargo.Waybill),
                 (remote.master, cargo.houseWaybills, remote.bill),
                 (remote.bill, cargo.masterWaybill, remote.master),
-                (remote.bill, cargo.waybillNumber, Literal(self.jobs[0]["hbl"])),
+                (remote.bill, cargo.waybillNumber, Literal(self.jobs[job]["hbl"])),
                 (remote.bill, cargo.waybillType, cargo.HOUSE),
             }
         parts = {}
@@ -434,26 +452,43 @@ class Exchange(GroundCase):
                 ]
             }
         )
-        doc = self.original(data)
+        doc = self.original(data, job=job)
         values = self.basis(doc)
         self.assertEqual(
             values["issued_on"], when.astimezone(UTC).isoformat().replace("+00:00", "Z")
         )
         self.assertEqual(values["issuer_id"], str(remote.issuer))
-        self.assertEqual(values["status"], "NSC")
+        self.assertEqual(values["status"], code)
         row = self.act(self.file, "prepare-proof", values)
         self.download(row, status=404)
         self.approve(row)
         raw = self.download(row)
-        self.assertNotEqual(raw, data.encode())
         self.assertEqual(sha256(raw).hexdigest(), self.extra(row)["checksum"])
         graph = Graph().parse(data=raw, format="json-ld")
         self.assertSetEqual(set(graph), wanted)
         self.assertEqual(self.extra(row)["state"], "ready")
         self.assertEqual(requirements(self.duty(row)).operation, "send")
+        return row, wanted
+
+    def recheck_first_download(self, row, wanted):
+        from rdflib import Graph
+
+        raw = self.download(row)
+        self.assertEqual(sha256(raw).hexdigest(), self.extra(row)["checksum"])
+        self.assertSetEqual(set(Graph().parse(data=raw, format="json-ld")), wanted)
+        self.assertEqual(requirements(self.duty(row)).operation, "send")
 
     def test_independent_direct_graph_preserves_all_approved_terms(self):
-        self.check_handoff_graph(True)
+        self.start(direct=True)
+        first = self.check_handoff_graph(True, 0, "NSC")
+        self.setup_file(direct=True)
+        self.review(credential=self.credential["id"])
+        self.check_handoff_graph(True, 0, "SPX")
+        self.recheck_first_download(*first)
 
     def test_independent_house_graph_includes_exact_parent_and_one_permitted_shipment(self):
-        self.check_handoff_graph(False)
+        self.start(n=2)
+        self.review(self.allocations[1]["house"], credential=self.credential["id"])
+        first = self.check_handoff_graph(False, 0, "NSC")
+        self.check_handoff_graph(False, 1, "SCO")
+        self.recheck_first_download(*first)
