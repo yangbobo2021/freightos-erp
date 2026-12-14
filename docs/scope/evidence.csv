@@ -54,6 +54,7 @@ A007,ops/tests/test_airmatch.py::Assemble.test_group_quote_and_standalone_jobs_r
 A007,ops/tests/test_airproof.py::Exchange.test_independent_house_graph_includes_exact_parent_and_one_permitted_shipment
 A007,ops/tests/test_airproof.py::Exchange.test_linked_original_independent_approval_and_recipient_history_for_one_house
 A007,ops/tests/test_airproof.py::Exchange.test_upload_original_bytes_for_a_single_house_then_compare_an_independent_download
+A007,ops/tests/test_portal_flights.py::SplitAccess.test_two_customers_share_one_flight_and_have_independent_remaining_batches
 A007,ops/tests/test_station.py::StationTests.test_handler_receipt_differences_require_review_and_block_mixed_packing
 A007,ops/tests/test_takeover.py::Continuation.test_two_import_houses_share_one_real_master_and_continue_to_arrival
 A007,"web/tests/airmatch.spec.ts::plan from a shipment, retain the basis and commit a two-house space request once"
@@ -298,6 +299,7 @@ F005,ops/tests/test_ocean.py::BookingTests.test_actual_application_amendment_con
 F005,ops/tests/test_ocean.py::BookingTests.test_co_load_proposals_exclude_cutoff_and_full_capacity_and_recheck_versions
 F005,ops/tests/test_ocean.py::BookingTests.test_import_full_container_for_forwarder_cancel_after_booking
 F005,ops/tests/test_ocean.py::BookingTests.test_non_containerized_specific_account_and_explicit_timing_exception
+F005,ops/tests/test_partner_reply.py::PartnerReply.test_rejected_instructions_and_corrected_delivery_keep_distinct_receipts
 F005,ops/tests/test_seaassembly.py::SeaAssemblyTests.test_proposals_keep_selected_lcl_and_separate_direct_or_infeasible_jobs
 F005,web/tests/ocean.spec.ts::combine two shipments for co-loading and record a carrier reply before booking
 F006,ops/tests/test_dwell.py::DwellTests.test_eligibility_overlap_projection_and_live_events
@@ -649,6 +651,7 @@ F073,ops/tests/test_inventory.py::InventoryTests.test_serial_batch_expiry_temper
 F073,ops/tests/test_inventory.py::InventoryTests.test_trace_owner_site_bin_rules_and_visibility
 F073,web/tests/inventory.spec.ts::post opening lots with an independent supervisor and follow the owner ledger
 F075,ops/tests/test_clienthome.py::ClientSummary.test_selected_only_tasks_dates_and_file_handling
+F075,ops/tests/test_portal_flights.py::SplitAccess.test_two_customers_share_one_flight_and_have_independent_remaining_batches
 F075,ops/tests/test_shortdelivery.py::TransferDelivery.test_reduced_order_requires_amendment_and_actual_signed_quantity
 F075,ops/tests/test_tracking.py::CarrierTracking.test_last_mile_exception_does_not_turn_arrival_into_delivery
 F075,ops/tests/test_tracking.py::FlightTracking.test_split_air_shows_partial_confirmations_and_last_eta_with_deferred_review
