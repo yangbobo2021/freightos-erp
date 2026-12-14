@@ -1192,6 +1192,7 @@ G016,ops/tests/test_loadsheet.py::Sheets.test_air_intake_requires_checked_sheet_
 G016,ops/tests/test_ocean_cycle.py::OceanBusiness.test_lcl_volume_correction_late_arrival_extra_cost_and_recovered_balance
 G016,ops/tests/test_offers.py::CustomerQuotes.test_question_reply_rate_comparison_repricing_and_actual_arrival_trace
 G016,ops/tests/test_origins.py::Origins.test_requested_requote_and_follow_up_stay_distinct_from_accepted_origin
+G016,ops/tests/test_recall.py::RecallTests.test_plan_rechecks_disabled_clue_and_preserves_independent_user_facts
 G016,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
 G016,"web/tests/impact.spec.ts::Review a new air rate, recalculate and continue from a confirmed quote to a verified job plan"
 G016,web/tests/loadsheet.spec.ts::review row totals through air pricing and import only the checked cargo
@@ -1419,6 +1420,8 @@ K007,"web/tests/billing.spec.ts::resolve a dispute, credit one line and reverse 
 K007,"web/tests/language.spec.ts::Follow office language, override it on one device and keep client access independent"
 K007,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
 K007,web/tests/people.spec.ts::Review the active team on a phone without opening freight or permission tools
+K007,web/tests/recall.spec.ts::preserve manual edits when a reviewer stops reusing a recipient while another desk is working
+K007,web/tests/recall.spec.ts::show scoped evidence on a bilingual planning page and restore one field at phone width
 K007,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 L001,ops/tests/test_fleet.py::FleetTests.test_owned_and_contract_carriers_validate_distinct_resources
 L001,ops/tests/test_fleet.py::FleetTests.test_two_defects_remain_blocked_until_each_has_independent_release
@@ -1481,7 +1484,18 @@ N002,web/tests/loadsheet.spec.ts::withhold a packing table with conflicting valu
 N002,web/tests/reading.spec.ts::Compare pasted lines with the stated total on a phone before using it
 N002,web/tests/reading.spec.ts::Resolve pasted mass and delivery evidence before preparing an air quote
 N002,web/tests/reading.spec.ts::Review two lines in the same incoming original including unlabelled units
+N003,ops/tests/test_recall.py::RecallTests.test_copied_value_with_spacing_or_case_edits_never_reinforces_itself
+N003,ops/tests/test_recall.py::RecallTests.test_future_reuse_has_independent_permissions_versions_and_audit
+N003,ops/tests/test_recall.py::RecallTests.test_impact_preserves_goods_separators_in_both_languages
 N003,ops/tests/test_recall.py::RecallTests.test_learn_only_from_independent_matches_and_audit_edits
+N003,ops/tests/test_recall.py::RecallTests.test_older_conflict_beyond_five_visible_examples_prevents_false_consensus
+N003,ops/tests/test_recall.py::RecallTests.test_plan_rechecks_disabled_clue_and_preserves_independent_user_facts
+N003,ops/tests/test_recall.py::RecallTests.test_plan_uses_compatible_sources_even_when_recent_five_have_other_lanes
+N003,ops/tests/test_recall.py::RecallTests.test_review_shows_evidence_change_even_when_the_stable_fact_is_unchanged
+N003,ops/tests/test_recall.py::RecallTests.test_route_edit_invalidates_unrelated_inherited_party
+N003,web/tests/00-export.spec.ts::fill only missing information from two independently reviewed similar orders
+N003,web/tests/recall.spec.ts::preserve manual edits when a reviewer stops reusing a recipient while another desk is working
+N003,web/tests/recall.spec.ts::show scoped evidence on a bilingual planning page and restore one field at phone width
 N004,ops/tests/test_correspondence.py::Correspondence.test_missing_volume_customer_question_reply_and_deadline_rerank
 N004,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N004,ops/tests/test_decisions.py::DecisionsTests.test_missing_data_and_conflicts
@@ -1542,7 +1556,12 @@ N008,ops/tests/test_impact.py::FollowCommercial.test_price_delta_review_lock_rep
 N008,ops/tests/test_learning.py::CustomerLearning.test_corrected_review_reopens_punctual_support_without_teaching_from_a_failed_quote
 N008,ops/tests/test_ocean_cycle.py::OceanBusiness.test_lcl_volume_correction_late_arrival_extra_cost_and_recovered_balance
 N008,ops/tests/test_offers.py::CustomerQuotes.test_deadline_basis_and_suspended_price
+N008,ops/tests/test_recall.py::RecallTests.test_future_reuse_has_independent_permissions_versions_and_audit
+N008,ops/tests/test_recall.py::RecallTests.test_impact_preserves_goods_separators_in_both_languages
+N008,ops/tests/test_recall.py::RecallTests.test_plan_rechecks_disabled_clue_and_preserves_independent_user_facts
 N008,ops/tests/test_recall.py::RecallTests.test_recheck_evidence_before_accepting_a_suggestion
+N008,ops/tests/test_recall.py::RecallTests.test_review_shows_evidence_change_even_when_the_stable_fact_is_unchanged
+N008,ops/tests/test_recall.py::RecallTests.test_route_edit_invalidates_unrelated_inherited_party
 N008,ops/tests/test_referrals.py::Referrals.test_new_operational_evidence_requires_return_before_pricing
 N008,ops/tests/test_referrals.py::Referrals.test_recheck_stale_rate_blocks_delegate_then_named_reviewer_applies_current_plan_once
 N008,ops/tests/test_road_batch.py::BatchTests.test_xlsx_preserves_times_rejects_formulas_and_checks_current_site
@@ -1553,6 +1572,8 @@ N008,ops/tests/test_teamwork.py::TeamTests.test_team_ownership_cross_workspace_r
 N008,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
 N008,"web/tests/impact.spec.ts::Review a new air rate, recalculate and continue from a confirmed quote to a verified job plan"
 N008,web/tests/reading.spec.ts::Resolve pasted mass and delivery evidence before preparing an air quote
+N008,web/tests/recall.spec.ts::preserve manual edits when a reviewer stops reusing a recipient while another desk is working
+N008,web/tests/recall.spec.ts::show scoped evidence on a bilingual planning page and restore one field at phone width
 N009,ops/tests/test_agenda.py::Evidence.test_source_mismatch_becomes_one_owned_followup
 N009,ops/tests/test_billplans.py::BillDecisions.test_link_bill_and_payment_request_to_exact_financial_decision
 N009,ops/tests/test_carrierchanges.py::Flights.test_changed_inbound_connection_rechecks_all_houses_then_replans_and_traces_follow_up
@@ -1586,6 +1607,8 @@ N010,ops/tests/test_learning.py::CustomerLearning.test_separate_adverse_feedback
 N010,ops/tests/test_learning.py::CustomerLearning.test_stop_reuse_rechecks_before_execution_and_preserves_the_original
 N010,ops/tests/test_learning.py::CustomerLearning.test_two_distinct_confirmed_arrivals_inform_next_offer_and_late_reassessment_overrides_feedback
 N010,ops/tests/test_ocean_cycle.py::OceanBusiness.test_lcl_volume_correction_late_arrival_extra_cost_and_recovered_balance
+N010,ops/tests/test_recall.py::RecallTests.test_copied_value_with_spacing_or_case_edits_never_reinforces_itself
+N010,ops/tests/test_recall.py::RecallTests.test_future_reuse_has_independent_permissions_versions_and_audit
 N010,ops/tests/test_recall.py::RecallTests.test_learn_only_from_independent_matches_and_audit_edits
 N010,ops/tests/test_road_batch.py::BatchTests.test_row_errors_overrides_and_confirmed_customer_template
 N010,ops/tests/test_road_intake.py::IntakeTests.test_reviewed_alias_customer_direction_and_withdrawal
@@ -1706,6 +1729,7 @@ N016,ops/tests/test_questions.py::Clarification.test_unknown_requests_do_not_sen
 N016,ops/tests/test_reading.py::PricingEvidence.test_model_cannot_resolve_disputes_or_undo_a_reviewed_omission
 N016,ops/tests/test_reading.py::PricingEvidence.test_paste_holds_disputed_mass_until_manual_repricing
 N016,ops/tests/test_reading.py::TextTables.test_checked_textual_total_uses_the_same_rounding_as_a_sheet
+N016,ops/tests/test_recall.py::RecallTests.test_older_conflict_beyond_five_visible_examples_prevents_false_consensus
 N016,ops/tests/test_recall.py::RecallTests.test_source_scope_or_explicit_values_block_guesses
 N016,ops/tests/test_road_intake.py::IntakeTests.test_address_similarity_time_and_unsupported_units
 N016,ops/tests/test_road_intake.py::IntakeTests.test_reviewed_alias_customer_direction_and_withdrawal

@@ -12,8 +12,11 @@ import { compare, type Scan, type Mark } from "./scan/data"
 import { OriginalImage, Thread, AskClient, ReplyButton, AttachmentEvidence } from "./inbound"
 import { Link, useNavigate } from "react-router-dom"
 import { Archive, Check, FileText, Paperclip, Sparkles, ArrowRight, RotateCcw } from "lucide-react"
-import { useApp, useLang, useQuery } from "./api"
-import { documents, writers, sales, fields, timestamp } from "./labels"
+import { ApiError, useApp, useLang, useQuery } from "./api"
+import { documents, writers, sales, timestamp } from "./labels"
+import { label, Evidence, Coverage } from "./recall/scope"
+import { ReuseControl } from "./recall/controls"
+import { describe } from "./movement"
 import { DownloadButton, Flag, Heading, Spinner, Status, useSubmit, DetailList } from "./ui"
 import { RelatedCard, Card, See, Difference, type PanelProps } from "./panels"
 import { CustomerField, ReviewFields } from "./editor"
@@ -25,15 +28,20 @@ function HistoryHints({
   values,
   apply,
   chosen,
+  undo,
+  scope,
 }: {
   memory: Recall
   values: Values
   apply: (keys: string[]) => void
   chosen: string[]
+  undo: (keys: string[]) => void
+  scope?: Mail["history_scope"]
 }) {
   const { t } = useLang()
   const rows = Object.entries(memory.suggestions)
   const available = rows.filter(([k]) => !values[k]?.trim()).map(([k]) => k)
+  const inherited = chosen.filter((k) => values[k] === memory.suggestions[k]?.value)
   return (
     <section className="recall-panel">
       <h3>
@@ -43,36 +51,24 @@ function HistoryHints({
       <p>
         {memory.customer.name} ·{" "}
         {t(
-          "仅参考同一发件人近一年内已复核的委托。请先核实本票要求。",
-          "Based on reviewed mail from this sender over the last year. Confirm these details first.",
+          "本票要求请与客户核实。只填入空白字段。",
+          "Verify the current instructions. Only blank fields can be filled.",
         )}
       </p>
+      {scope && <Coverage scope={scope} />}
       {rows.map(([key, row]) => (
         <div className="recall-row" key={key}>
           <div>
-            <small>{t(...fields[key])}</small>
-            <strong>{row.value}</strong>
-            <div>
-              {row.examples.map((item) => (
-                <Link
-                  className="link"
-                  to={"/inbox/" + item.id}
-                  key={item.id}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title={t("文本相似度 ", "Text similarity ") + item.similarity + "%"}
-                >
-                  {item.number} ↗
-                </Link>
-              ))}
-            </div>
+            <small>{label(t, key, values.mode)}</small>
+            <strong>{describe(t, key, row.value)}</strong>
+            <Evidence row={row} />
           </div>
-          {values[key]?.trim() ? (
-            <small>
-              {chosen.includes(key) && values[key] === row.value
-                ? t("待复核", "To review")
-                : t("已填写", "Entered")}
-            </small>
+          {inherited.includes(key) ? (
+            <button type="button" className="btn tiny" onClick={() => undo([key])}>
+              {t("撤销填入", "Undo")}
+            </button>
+          ) : values[key]?.trim() ? (
+            <small>{chosen.includes(key) ? t("已调整", "Adjusted") : t("已填写", "Entered")}</small>
           ) : (
             <button type="button" className="btn tiny" onClick={() => apply([key])}>
               {t("填入", "Apply")}
@@ -85,10 +81,13 @@ function HistoryHints({
           {t("关联客户并补全空白", "Link customer & fill blanks")} · {available.length}
         </button>
       )}
-      {chosen.length > 0 && (
-        <small>
-          {t("已填入草稿，确认复核后才会保存。", "Draft only. Save your review to confirm.")}
-        </small>
+      {!!inherited.length && (
+        <div className="recall-undo">
+          <small>{t("仅草稿，手动调整会保留。", "Draft only. Manual edits are kept.")}</small>
+          <button className="link" type="button" onClick={() => undo(inherited)}>
+            {t("清除沿用值", "Remove inherited values")}
+          </button>
+        </div>
       )}
     </section>
   )
@@ -110,16 +109,39 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
   const needNote = sheets.some((f) => needsNote(f.loadsheet!, values))
   const [revision, revise] = useState(row.version)
   const [customer, choose] = useState<number | null>(isMail ? row.customer : null)
-  const [recall, setRecall] = useState<{ signature: string; keys: string[] }>()
+  const [recall, setRecall] = useState<{
+    signature: string
+    keys: string[]
+    values: Values
+    customer: number
+  }>()
+  const staleRecall = !!(isMail && recall && recall.signature !== row.recall?.signature)
   function applyHistory(keys: string[]) {
-    if (!isMail || !row.recall) return
+    if (!isMail || !row.recall || staleRecall) return
     const memory = row.recall
     const filled = keys.filter((k) => memory.suggestions[k] && !values[k]?.trim())
     if (!filled.length) return
     const additions = Object.fromEntries(filled.map((k) => [k, memory.suggestions[k].value]))
     set({ ...values, ...additions })
     choose(memory.customer.id)
-    setRecall({ signature: memory.signature, keys: [...new Set([...(recall?.keys || []), ...filled])] })
+    setRecall({
+      signature: memory.signature,
+      keys: [...new Set([...(recall?.keys || []), ...filled])],
+      values: { ...recall?.values, ...additions },
+      customer: memory.customer.id,
+    })
+  }
+  function undo(keys: string[]) {
+    if (!recall) return
+    const next = { ...values },
+      saved = { ...recall.values }
+    for (const key of keys) {
+      if (next[key] === saved[key]) delete next[key]
+      delete saved[key]
+    }
+    set(next)
+    const remaining = recall.keys.filter((k) => !keys.includes(k))
+    setRecall(remaining.length ? { ...recall, keys: remaining, values: saved } : undefined)
   }
   const [extracting, toggle] = useState(false)
   const [checks, setChecks] = useState<Record<string, ProviderCheck>>()
@@ -202,6 +224,8 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
     fail("")
   }
   const submit = useSubmit(async (form, key) => {
+    if (recall && (staleRecall || recall.customer !== customer))
+      throw Error(t("请先清除失效的沿用值。", "Remove outdated suggestions first."))
     if (readings.pending.size)
       throw Error(
         t(
@@ -215,7 +239,12 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
     if (sheets.some((f) => !checkedSheets.includes(f.loadsheet!.digest)))
       throw Error(t("请先勾选每份装箱表的核对确认。", "Check each packing sheet above first."))
     const payload = isMail
-      ? { fields: values, customer, confirmed: checked, recall }
+      ? {
+          fields: values,
+          customer,
+          confirmed: checked,
+          recall: recall ? { keys: recall.keys, signature: recall.signature } : undefined,
+        }
       : { fields: values, note: form.get("note") }
     const result = await api<Mail | Doc>(path + "/review", {
       version: revision,
@@ -228,6 +257,9 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
         checked_sheets: checkedSheets,
         sheet_note: form.get("note") || "",
       },
+    }).catch((error) => {
+      if (recall && error instanceof ApiError && error.status === 409) refresh()
+      throw error
     })
     revise(result.version)
     checkSheets([])
@@ -500,11 +532,11 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
                 <div className="sources-list">
                   {Object.entries(row.candidates).map(([key, items]) => (
                     <div key={key}>
-                      <small>{t(...fields[key])}</small>
+                      <small>{label(t, key, values.mode)}</small>
                       <div>
                         {items.map((v, i) => (
                           <p key={i}>
-                            {v.value} <span>{sourceLabel(t, v)}</span>
+                            {describe(t, key, v.value)} <span>{sourceLabel(t, v)}</span>
                             <SourceLine item={v} />
                           </p>
                         ))}
@@ -519,6 +551,13 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
                 {t("复核人", "Reviewed by")} ·{" "}
                 {members.find((m) => m.id === row.reviewed_by)?.name || "—"}
               </Flag>
+            )}
+            {isMail && row.history_setting && (
+              <ReuseControl
+                mail={row}
+                setting={row.history_setting}
+                locked={dirty || changed || submit.busy || extracting}
+              />
             )}
             {!isMail && archived && (
               <Flag>
@@ -648,22 +687,36 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
                   </div>
                 )}
                 {isMail &&
-                  row.recall &&
                   !changed &&
+                  !staleRecall &&
+                  row.recall &&
                   (!customer || row.recall.customer.id === customer) && (
                     <HistoryHints
                       memory={row.recall}
+                      scope={row.history_scope}
                       values={values}
                       apply={applyHistory}
+                      undo={undo}
                       chosen={recall?.keys ?? []}
                     />
                   )}
-                {isMail && recall && row.recall?.customer.id !== customer && (
+                {isMail && !row.recall && !changed && row.history_scope && (
+                  <Coverage scope={row.history_scope} />
+                )}
+                {isMail && recall && (staleRecall || recall.customer !== customer) && (
                   <Flag danger>
-                    {t(
-                      "客户已变更。请还原后重新填写，避免沿用其他客户资料。",
-                      "Customer changed. Reset before using another customer’s details.",
-                    )}
+                    {staleRecall
+                      ? t(
+                          "历史依据已更新。请清除沿用值，按新依据重新核对。",
+                          "The history changed. Remove inherited values and review again.",
+                        )
+                      : t(
+                          "客户已变更。请先清除原客户的沿用值。",
+                          "The customer changed. Remove values from the previous customer first.",
+                        )}
+                    <button type="button" className="link" onClick={() => undo(recall.keys)}>
+                      {t("清除沿用值", "Remove inherited values")}
+                    </button>
                   </Flag>
                 )}
                 {isMail && row.conflicts.length > 0 && (
@@ -674,8 +727,10 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
                       return (
                         <div key={key}>
                           <h3>
-                            {t(...fields[key])}{" "}
-                            {selected && <span className="accent">✓ {values[key]}</span>}
+                            {label(t, key, values.mode)}{" "}
+                            {selected && (
+                              <span className="accent">✓ {describe(t, key, values[key])}</span>
+                            )}
                           </h3>
                           <div className="actions">
                             {row.candidates[key].map((v, i) => (
@@ -690,7 +745,7 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
                                   confirm({ ...confirmed, [key]: v.value })
                                 }}
                               >
-                                {sourceLabel(t, v)} · {v.value}
+                                {sourceLabel(t, v)} · {describe(t, key, v.value)}
                                 {v.line && (
                                   <small>
                                     {t("第 ", "Line ")}
@@ -707,7 +762,7 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
                                   className="btn tiny"
                                   onClick={() => confirm({ ...confirmed, [key]: values[key] })}
                                 >
-                                  {t("采用输入值", "Keep input")} · {values[key]}
+                                  {t("采用输入值", "Keep input")} · {describe(t, key, values[key])}
                                 </button>
                               )}
                           </div>
@@ -754,7 +809,8 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
                       changed ||
                       submit.busy ||
                       extracting ||
-                      !!(isMail && recall && row.recall?.customer.id !== customer)
+                      staleRecall ||
+                      !!(isMail && recall && recall.customer !== customer)
                     }
                     type="submit"
                   >
@@ -769,8 +825,8 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
             ) : (
               <DetailList
                 items={Object.entries(row.fields).map(([key, v]) => [
-                  fields[key] ? t(...fields[key]) : key,
-                  v,
+                  label(t, key, row.fields.mode),
+                  describe(t, key, v),
                 ])}
               />
             )}

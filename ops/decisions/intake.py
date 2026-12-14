@@ -18,7 +18,8 @@ from ..models import Audit, Customer, Enquiry, Shipment
 from ..questions.accounts import BILL, EXTERNAL
 from ..reading.grid import mail_notes, notices
 from ..reading.provider import REVISION, decisions
-from ..recall import recommend
+from ..recall import context as recall_customer
+from ..recall import examine
 from .scoring import POLICIES, identify
 
 NUMBER = re.compile(r"(?<![A-Z0-9])([SE]\d{7,20})(?![A-Z0-9])", re.I)
@@ -201,14 +202,16 @@ def extract_intake(request, inputs, subject, actor):
         provider = reading.changes["model"]
         proposals = reading.changes["fields"]
         checks = reading.changes["checks"]
-    memory = recommend(subject) if subject and inputs.get("use_history", True) else None
-    if memory and firm and memory["customer"]["id"] == firm.pk:
+    memory = scope_info = None
+    if subject and firm and inputs.get("use_history", True):
+        customer = recall_customer(subject)
+        if customer and customer["id"] == firm.pk:
+            memory, scope_info = examine(subject, inputs["fields"], customer=customer)
+    if memory:
         for key, detail in memory["suggestions"].items():
             if not facts.get(key) and key not in choices and key not in checks:
                 origins[key] = "memory"
                 facts[key] = detail["value"]
-    else:
-        memory = None
     raw = {**facts, **inputs["fields"]}
     if raw.get("mode") == "air":
         for key in ("origin", "destination"):
@@ -273,6 +276,7 @@ def extract_intake(request, inputs, subject, actor):
         "hints": proposals,
         **({"model_checks": dispositions} if dispositions else {}),
         "memory": memory,
+        **({"history_scope": scope_info} if scope_info else {}),
         "customer": {
             "id": firm.pk,
             "number": firm.number,

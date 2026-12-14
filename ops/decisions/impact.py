@@ -57,7 +57,12 @@ def quote_evidence(data):
 
     def add(kind, key, reference, value, to="", revision=None):
         rows[kind + "-" + key] = dict(
-            kind=kind, ref=reference, to=to, value=pair(value), revision=revision, alert=False
+            kind=kind,
+            ref=reference,
+            to=to,
+            value=value if isinstance(value, list) else [value, value],
+            revision=revision,
+            alert=False,
         )
 
     if item:
@@ -71,6 +76,31 @@ def quote_evidence(data):
         )
     for field, value in data["facts"].items():
         add("field", field, field, str(value), path)
+    memory = data.get("memory") or {}
+    scope = data.get("history_scope")
+    if scope:
+        matches = scope["comparable"]
+        add(
+            "history_scope",
+            "1",
+            "",
+            [f"{matches} 份可比", f"{matches} comparable"],
+            path,
+            digest([scope, memory.get("signature")]),
+        )
+    for field, source in memory.get("suggestions", {}).items():
+        if data.get("sources", {}).get(field) != "memory":
+            continue
+        number = source.get("support", len(source["examples"]))
+        examples = show(*(x["number"] + " v" + str(x["version"]) for x in source["examples"][:3]))
+        add(
+            "history_field",
+            field,
+            field,
+            [show(f"{number} 份一致", examples), show(f"{number} matches", examples)],
+            path,
+            digest(source),
+        )
     if data.get("deadline"):
         add("deadline", "1", item.get("number", ""), data["deadline"], path)
     if data.get("customer"):

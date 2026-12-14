@@ -69,6 +69,8 @@ const kinds: Vocabulary = {
   notice: ["业务通知", "Notice"],
   source: ["原委托", "Enquiry"],
   field: ["委托资料", "Enquiry data"],
+  history_scope: ["相似委托", "Comparable history"],
+  history_field: ["历史依据", "Field history"],
   client: ["客户", "Customer"],
   objective: ["选择依据", "Objective"],
   price: ["运价 · 成本 / 售价", "Rate · Buy / sell"],
@@ -143,7 +145,7 @@ function Delta({ d, mode }: { d: Difference; mode: string }) {
   const { t } = useLang()
   const title = nameOf(t, kinds, d.kind)
   const ref =
-    d.kind === "field"
+    d.kind === "field" || d.kind === "history_field"
       ? fieldLabel(t, mode, d.ref) || (fields[d.ref] ? t(...fields[d.ref]) : d.ref)
       : d.ref
   const heading = (

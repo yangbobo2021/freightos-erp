@@ -635,12 +635,45 @@ export interface Attachment extends Row {
   mime: string
   checksum: string
 }
+export interface HistoryScope {
+  days: number
+  limit: number
+  sampled: number
+  limited: boolean
+  similar: number
+  comparable: number
+  ambiguous: boolean
+  conflicts: string[]
+  insufficient: string[]
+  copied: Record<string, number>
+  disabled: Record<string, number>
+}
+export type HistorySetting = {
+  editable: boolean
+  revision: number
+  keys: string[]
+  copied: string[]
+  disabled: string[]
+  actor: string
+  updated_at: string | null
+  reason: string
+}
 export interface Recall {
   customer: { id: number; name: string }
   signature: string
   suggestions: Record<
     string,
-    { value: string; examples: { number: string; id: number; version: number; similarity: number }[] }
+    {
+      value: string
+      support?: number
+      examples: {
+        number: string
+        id: number
+        version: number
+        similarity: number
+        reviewed_at?: string
+      }[]
+    }
   >
 }
 export type TableNote = {
@@ -723,6 +756,8 @@ export interface Mail extends Row {
   outdated: { id: number; number: string; state: string; enquiry_edition: number }[]
   opportunity?: { id: number; number: string; phase: string; version: number } | null
   recall: Recall | null
+  history_scope?: HistoryScope | null
+  history_setting?: HistorySetting | null
   subject: string
   sender: string
   body: string

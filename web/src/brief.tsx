@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { ReadingChoices, ReadingDetails, ModelEvidence, TableNotes } from "./reading"
 import { WeightApplied } from "./prices"
+import { Coverage, Evidence } from "./recall/scope"
 import { useState } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import {
@@ -174,6 +175,7 @@ function ProposalEvidence({ row }: { row: Brief }) {
           </div>
         )}
         <TableNotes rows={data.table_notes} />
+        {data.history_scope && <Coverage scope={data.history_scope} />}
         <dl className="evidence-fields">
           {Object.entries(facts).map(([key, value]) =>
             value != null && value !== "" ? (
@@ -190,13 +192,10 @@ function ProposalEvidence({ row }: { row: Brief }) {
                           · {entry.source}
                         </Link>
                       ))}
-                    {data.memory?.suggestions[key]?.examples.map((r) => (
-                      <Link className="link" key={r.id} to={"/inbox/" + r.id}>
-                        {" "}
-                        · {r.number}
-                      </Link>
-                    ))}
                   </small>
+                  {data.sources?.[key] === "memory" && data.memory?.suggestions[key] && (
+                    <Evidence row={data.memory.suggestions[key]} />
+                  )}
                   <ReadingDetails options={data.source_values?.[key]} />
                 </dd>
               </div>
@@ -209,7 +208,8 @@ function ProposalEvidence({ row }: { row: Brief }) {
             <b>{t("核对后的变更", "Changes")}</b>
             {Object.entries(data.changes).map(([key, [before, after]]) => (
               <span key={key}>
-                {label(key, t, facts.mode)} · {before || "—"} → {after || "—"}
+                {label(key, t, facts.mode)} · {before ? fieldValue(key, before, t) : "—"} →{" "}
+                {after ? fieldValue(key, after, t) : "—"}
               </span>
             ))}
           </div>

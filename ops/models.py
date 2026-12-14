@@ -228,6 +228,15 @@ class Enquiry(Numbered):
         ]
 
 
+class EnquiryReuse(Record):
+    """An independent setting. Changing future suggestions must not revise a signed quote."""
+
+    enquiry = models.OneToOneField(Enquiry, on_delete=models.PROTECT, related_name="reuse")
+    disabled = models.JSONField(default=list)
+    reason = models.CharField(max_length=300)
+    changed_by = models.ForeignKey(Membership, on_delete=models.PROTECT)
+
+
 class Lane(Numbered):
     mode = models.CharField(max_length=12, choices=Mode, default=Mode.OCEAN)
     direction = models.CharField(max_length=12, choices=Direction, default=Direction.EXPORT)

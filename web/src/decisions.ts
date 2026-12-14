@@ -1,5 +1,15 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import type { Row, Lang, RatedWeight, QuotaBasis, SourceValue, ProviderCheck, TableNote } from "./types"
+import type {
+  Row,
+  Lang,
+  RatedWeight,
+  QuotaBasis,
+  SourceValue,
+  ProviderCheck,
+  TableNote,
+  Recall,
+  HistoryScope,
+} from "./types"
 import type { Vocabulary } from "./movement"
 export type Strategy = "balanced" | "speed" | "cost" | "reliability"
 export type Performance = {
@@ -123,7 +133,8 @@ export type Proposal = {
   alternatives_missing?: string[]
   hints?: Record<string, string>
   reading?: string
-  memory?: { suggestions: Record<string, { value: string; examples: { number: string; id: number }[] }> }
+  memory?: Recall | null
+  history_scope?: HistoryScope | null
   engine: string
   day: string
   block: string

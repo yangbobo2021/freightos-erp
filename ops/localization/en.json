@@ -1973,5 +1973,10 @@
   "请设置表 {0} 的第 {1} 列用途，或明确选择忽略。": "Map or explicitly skip column {1} on sheet {0}.",
   "表 {0} 第 {1} 列与其他列用途重复。": "Sheet {0} column {1} maps to an existing field.",
   "价表、列对应、试算或适用条件已变化，请重新预览。": "The file, column mapping, trial or applicable rates changed. Preview again.",
-  "运价原件与登记摘要不符，请联系管理员核查。": "The original file differs from the stored checksum. Ask an administrator to investigate."
+  "运价原件与登记摘要不符，请联系管理员核查。": "The original file differs from the stored checksum. Ask an administrator to investigate.",
+  "仅原复核人或主管可更改已复核委托的历史引用。": "Only the original reviewer or a manager may change which facts can be reused.",
+  "历史引用设置已更新，请刷新后重新选择。": "History settings changed. Refresh before editing.",
+  "请选择本委托可设置的历史字段。": "Select only available fields for this enquiry.",
+  "请至少更改一个历史引用字段。": "Change at least one field for future use.",
+  "适用条件已变化，请清除不再匹配的历史建议并核实本票资料。": "The routing or cargo changed. Remove incompatible historical suggestions and verify the current enquiry."
 }

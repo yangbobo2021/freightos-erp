@@ -10,7 +10,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 
-from . import correspondence, product
+from . import correspondence, product, reuse
 from . import operator_hooks as optional
 from .access import DESK, next_number, record_event, revise, scoped
 from .checks import FIELDS, normalize
@@ -25,7 +25,7 @@ from .loadsheet.review import confirmation, rescan
 from .models import Attachment, Customer, Document, Enquiry, EnquiryReply, Shipment, Task
 from .reading.confirmation import latest, proposal_evidence
 from .reading.grid import mail_notes, notices
-from .recall import recommend, validate_recall
+from .recall import examine, validate_recall
 from .records import ReadRecords, RecordSerializer, ensure_open, text_input
 from .sales.service import protect_mail
 from .sales.tracking import tracing
@@ -135,8 +135,26 @@ class MailDetail(MailSerializer):
 
     recall = serializers.SerializerMethodField()
 
+    history_scope = serializers.SerializerMethodField()
+    history_setting = serializers.SerializerMethodField()
+
+    def history(self, obj):
+        req = self.context["request"]
+        if req.member.role not in DESK:
+            return None, None
+        if getattr(self, "_checked", None) is not obj:
+            self._checked = obj
+            self._result = examine(obj)
+        return self._result
+
     def get_recall(self, obj):
-        return recommend(obj)
+        return self.history(obj)[0]
+
+    def get_history_scope(self, obj):
+        return self.history(obj)[1]
+
+    def get_history_setting(self, obj):
+        return reuse.setting(self.context["request"], obj)
 
     conflicts = serializers.SerializerMethodField()
     customer_matches = serializers.SerializerMethodField()
@@ -171,6 +189,10 @@ class Inbound(ReadRecords):
         return (
             MailDetail if self.action in ("retrieve", "review", "reply", "ask") else MailSerializer
         )
+
+    @action(detail=True, methods=["post"], url_path="history-fields")
+    def history_fields(self, request, pk=None):
+        return Response(reuse.configure(request, self.get_object()))
 
     @action(detail=True)
     def original(self, request, pk=None):

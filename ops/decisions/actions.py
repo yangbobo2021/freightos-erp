@@ -77,16 +77,29 @@ def make_quote(request, plan, choice):
     customer = scoped(request, Customer, plan.customer_id)
     mail = persist_source(request, plan)
     memory = plan.brief.get("memory")
+    cited = [
+        k
+        for k, v in plan.brief["sources"].items()
+        if v == "memory"
+        or (
+            v == "user"
+            and memory
+            and k in memory["suggestions"]
+            and k in plan.brief["changes"]
+            and plan.brief["changes"][k][0] == memory["suggestions"][k]["value"]
+        )
+    ]
     recalled, evidence = validate_recall(
         {
-            "keys": [k for k, v in plan.brief["sources"].items() if v == "memory"],
+            "keys": cited,
             "signature": memory["signature"],
         }
-        if memory and "memory" in plan.brief["sources"].values()
+        if memory and cited
         else None,
         mail,
         customer,
         facts,
+        overrides=plan.inputs.get("fields", {}),
     )
     record_event(
         request,
