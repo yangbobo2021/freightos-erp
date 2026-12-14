@@ -262,7 +262,7 @@ CASES = Report(
         Measure(
             "handovers",
             "任务改派次数|Team reassignments",
-            "仅计团队内原负责人更换，不含首次分派或业务阶段切换。|Team allocations that change an existing owner, excluding initial assignments and stage changes.",
+            note="仅计团队内原负责人更换，不含首次分派或业务阶段切换。|Team allocations that change an existing owner, excluding initial assignments and stage changes.",
         ),
         distinct("jobs", "关联单票|Linked jobs"),
     ),

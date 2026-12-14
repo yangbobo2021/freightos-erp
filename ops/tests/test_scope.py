@@ -1,8 +1,14 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Check the inventory, absent scenarios and the distinction between evidence and sign-off."""
 
+from dataclasses import replace
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
 from django.test import SimpleTestCase
 
+from ops.metrics.views import REPORTS
+from scripts.measure_catalog import TARGET, check, render, sizes, validate
 from scripts.reference_scope import (
     BASE,
     check_inventory,
@@ -97,3 +103,44 @@ class ScopeTests(SimpleTestCase):
         self.assertTrue(any(c.startswith("Y001") for c in all_checks))
         self.assertFalse(any(c.startswith("Y001") for c in base_checks))
         self.assertTrue(any(c.startswith("G014") for c in base_checks))
+
+
+class MeasureCatalog(SimpleTestCase):
+    def test_reader_document_cannot_drift_from_live_report_choices(self):
+        catalog = render()
+        self.assertEqual(catalog, TARGET.read_text(encoding="utf-8"))
+        count, measures, rotations = sizes(REPORTS)
+        self.assertIn(f"共 {count} 张报表、{measures} 个指标", catalog)
+        self.assertIn(f"{rotations} 次选取", catalog)
+        self.assertIn(f"{2 * measures} 个中英文全称", catalog)
+        for report in REPORTS:
+            self.assertEqual(catalog.count("\n## " + report.key + "\n"), 1)
+        with TemporaryDirectory() as temp:
+            copy = Path(temp) / "catalog.md"
+            copy.write_text(catalog + "old")
+            with self.assertRaisesRegex(ValueError, "write-catalog"):
+                check(target=copy)
+            self.assertEqual(copy.read_text(), catalog + "old")
+            check(target=copy, write=True)
+            self.assertEqual(copy.read_text(), catalog)
+
+    def test_invalid_defaults_ambiguous_titles_and_sentences_as_units_fail_the_check(self):
+        first, second = REPORTS[:2]
+        a, b = first.measures[:2]
+        for bad in (
+            replace(first, key=second.key),
+            replace(first, title="Volume"),
+            replace(first, title="重复|" + second.title.split("|")[1]),
+            replace(first, metric="unknown"),
+            replace(first, group="unknown"),
+            replace(first, roles=("nobody",)),
+            replace(first, measures=(a, a)),
+            replace(first, measures=(a, replace(b, title=a.title))),
+            replace(
+                first, measures=(replace(a, unit="Only count completed jobs.|仅限完成的业务。"),)
+            ),
+            replace(first, measures=(replace(a, mode="rate", unit=""),)),
+            replace(first, measures=(replace(a, mode="ratio", unit="%", base=""),)),
+        ):
+            with self.subTest(report=bad.key), self.assertRaises(ValueError):
+                validate([bad, second])

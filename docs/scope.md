@@ -25,6 +25,7 @@
 
 ## 可复查的范围
 
+- [基本运营分析范围](measure-catalog.md)由系统的报表定义与实际岗位权限生成，列出每张报表的口径和中英文指标名。手册列举可查询的指标。准确性和岗位授权须单独核验。
 - [业务结果](scope/outcomes.csv) 的 `track` 指范围，`type` 指业务、网络、监管或独立验收的性质。货代履约、账单与结算、运营分析、智能作业一起组成基本能力。旧的扩展测试和代码仍保留。
 - `python scripts/reference_scope.py --scope base --gaps` 列出基本能力中还没有测试引用的结果。开发前需核实实际工作目标。已有引用仍需审阅测试内容及执行结果。`--scope billing`、`--scope analytics` 和 `--scope intelligence` 可分别核查。
 - `python scripts/reference_scope.py --scope base --release --confirmations /path/to/review.csv` 核对基本交付的独立验收证据。省略 `--scope` 时核对完整对标范围。两种运行都检查来源、范围及场景索引完整性。缺失的独立复核记录会阻止通过。

@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from ops.metrics.views import REPORTS
 from ops.models import Role
+from scripts.measure_catalog import roles
 
 from . import test_questions as questions
 from .air import GroundCase
@@ -38,6 +39,22 @@ class CatalogCase(questions.Ask, FollowCase):
 
 
 class MetricChoice(CatalogCase):
+    def test_office_dictionary_matches_every_reader_and_excludes_field_roles(self):
+        for role in Role:
+            with self.subTest(role=role):
+                self.use(self.member(role, "catalog_" + role), self.workspace)
+                available = [report for report in REPORTS if role in roles(report)]
+                if not available:
+                    self.call("get", "performance", dict(meta=1), status=403)
+                    continue
+                reply = self.call("get", "performance", dict(meta=1))
+                self.assertEqual(reply["reports"], [r.metadata() for r in available])
+                if role == Role.SERVICE:
+                    self.assertIn(REPORT["cases"], available)
+                    self.assertNotIn(REPORT["profit"], available)
+                if role == Role.FINANCE:
+                    self.assertIn(REPORT["profit"], available)
+
     @patch("ops.assistant.model_response")
     def test_choose_by_role_and_check_explicit_scope_before_running(self, provider):
         first = self.ask("本月票量")

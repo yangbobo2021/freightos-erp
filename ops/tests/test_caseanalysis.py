@@ -107,6 +107,14 @@ class CaseAnalysis(Ask, Comparing, CaseDesk):
         self.assertIn("/tasks/" + str(t.pk), str(data))
         self.assertEqual(m["office_wait"], "1")
         self.assertEqual(m["unassigned"], "0")
+        for language, name, description in (
+            ("zh", "客户服务工单 · 任务改派次数", "仅计团队内原负责人更换"),
+            ("en", "Customer service cases · Team reassignments", "Team allocations"),
+        ):
+            response = self.ask(name, lang=language)
+            self.assertEqual(response["proof"]["report"]["value"], "1")
+            self.assertNotIn(description, response["answer"])
+            self.assertIn(description, str(response["proof"]))
         result = self.ask("本月逾期工单按负责人")
         self.assertEqual(result["proof"]["report"]["value"], "1")
         self.assertIn(t.number, result["proof"]["records"][0]["note"])

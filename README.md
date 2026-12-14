@@ -51,6 +51,7 @@ macOS 也可以双击仓库中的 `启动港序.command`。默认打开 [127.0.0
 | 公路、铁路、内河、多式联运和快递委托 | [外包提送](docs/carriage.md) · [中转](docs/hubs.md) · [报关行协作](docs/dossiers.md#与受托报关行协作) |
 | 和客户、分支及代理共享经核对的资料 | [客户门户](docs/portal.md) · [补件与服务工单](docs/customer-service.md) · [通知](docs/dispatches.md) · [跨机构交接](docs/handover.md) |
 | 账单复核、预提、收付、更正和对账 | [账单](docs/billing.md) · [业务账与锁账](docs/journal.md) · [币种及精度](docs/money.md) |
+| 核对当期口径、适用岗位、单位和中英文问法 | [运营指标查询手册](docs/measure-catalog.md) · [业务问答](docs/questions.md) |
 | 从运营变化追至原始单票，复核 AI 建议和实际结果 | [运营与经营分析](docs/metrics.md) · [智能作业台](docs/intelligence.md) |
 
 新机构默认关闭独立经营扩展。自营车队、合同仓、场站、班轮经营、专职报关等按[业务边界](docs/scope.md)隔离。外部模型按机构授权并由用户主动调用。本地查询、匹配、比选、异常跟进和业务复核可独立运行。登记外部回执需要实际依据，准备单据不会代替对外发送、收付款或监管申报。

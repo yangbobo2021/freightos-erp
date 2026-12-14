@@ -90,6 +90,11 @@ def main():
         metavar="RUN",
         help="Reconcile actual test events for a clean checkout and run ID.",
     )
+    parser.add_argument(
+        "--write-catalog",
+        action="store_true",
+        help="Regenerate docs/measure-catalog.md and check report definitions only.",
+    )
     args = parser.parse_args()
     os.chdir(ROOT)
     sys.path.insert(0, str(ROOT))
@@ -102,7 +107,14 @@ def main():
     import django
 
     django.setup()
+    from scripts.measure_catalog import check as catalog_check
     from scripts.reference_scope import BASE, read_csv, selected
+
+    if args.write_catalog and (args.complete or args.observed):
+        parser.error("Regenerate the catalog separately from execution checks.")
+    catalog_check(write=args.write_catalog)
+    if args.write_catalog:
+        return
 
     a, b, c = [list(backend(profile)) for profile in ("all", "base", "operator")]
     partition("Django", a, b, c)
