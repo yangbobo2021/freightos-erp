@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import type { RowShare } from "./shares"
 import type { Row } from "../types"
 import type { T } from "../labels"
 
@@ -54,7 +55,7 @@ export type Source = FileInfo & {
     bill: number
     state: string
     checked: Fields
-    items: Assigned[]
+    items: (Assigned | RowShare)[]
     method: string
     evidence: string
     actor: string
@@ -115,7 +116,13 @@ export type Candidate = Fee & {
   variance: string | null
   history: number
 }
-export type Ranking = { bill?: number; reason: string; proposed: number | null; options: Candidate[] }
+export type Ranking = {
+  share?: { consol: string; master: string; jobs: number }
+  bill?: number
+  reason: string
+  proposed: number | null
+  options: Candidate[]
+}
 export type Proposal = {
   originals?: { id: number; number: string; reference: string; issue_on: string; charges: CreditFee[] }[]
   document: Fields
@@ -150,6 +157,7 @@ export function factors(t: T): Record<string, string> {
     job: t("单票号", "Shipment"),
     house: t("分单号", "House"),
     master: t("主单号", "Master"),
+    consol: t("集运编号", "Consolidation"),
     order: t("委托编号", "Reference"),
     booking: t("订舱号", "Booking"),
     party: t("供应商", "Supplier"),
@@ -167,6 +175,7 @@ export function why(t: T): Record<string, string> {
     collision: t("多行指向同项", "Competing matches"),
     variance: t("价格有差异", "Cost variance"),
     matched: t("建议匹配", "Suggested"),
+    master: t("主单涉及多票", "Master spans shipments"),
   }
 }
 export function mode(t: T, kind: string) {

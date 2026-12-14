@@ -6,6 +6,9 @@ import { queryString, useApp, useDebounced, useLang, useQuery } from "../api"
 import { day, money } from "../labels"
 import { Empty, Flag, Load, Modal, Pager, Spinner, useSubmit } from "../ui"
 import type { Charge, Page } from "../types"
+import ShareForm from "./shareform"
+import { Evidence } from "./sharereview"
+import type { Allocation } from "./shares"
 import { CreditMatch } from "./credits"
 import { decimal, thousandths } from "../billing/data"
 import {
@@ -136,6 +139,14 @@ function Match({
     plan.rows.map((r) => r.options.find((v) => v.id === r.proposed)),
   )
   const [looking, find] = useState<number>()
+  const [active, start] = useState<number>()
+  const [allocations, assign] = useState<Record<number, Allocation>>({})
+  const clear = (i: number) => {
+    const next = { ...allocations }
+    delete next[i]
+    assign(next)
+    explain({ ...reasons, [i]: "" })
+  }
   const [reasons, explain] = useState<Record<number, string>>({})
   const doc = plan.document,
     code = doc.currency
@@ -143,12 +154,24 @@ function Match({
     select(choices.map((v, j) => (i === j ? c : v)))
     explain({ ...reasons, [i]: "" })
   }
-  const count = choices.filter(Boolean).length
-  const chosen = Array.from(new Map(choices.filter((x): x is Fee => !!x).map((r) => [r.id, r])).values())
+  const charges = choices.map((c, i) =>
+    allocations[i]
+      ? allocations[i].result.parts.map((p) => ({ id: p.charge, estimate: p.estimate }))
+      : c
+        ? [{ id: c.id, estimate: c.estimate }]
+        : [],
+  )
+  const count = charges.filter((group) => group.length).length
+  const other = (idx: number) => charges.flatMap((items, i) => (i !== idx ? items.map((v) => v.id) : []))
+  const chosen = Array.from(new Map(charges.flat().map((r) => [r.id, r])).values())
   const accrued = chosen.reduce((sum, c) => sum + thousandths(c.estimate), 0n)
   const save = useSubmit(async (form, key) => {
     if (count !== doc.lines.length)
       throw Error(t("请为每行选择预估费用", "Select an accrual for each line"))
+    if (chosen.length > 100)
+      throw Error(
+        t("一张应付账单最多关联 100 笔不同费用", "An AP bill may cover up to 100 distinct charges"),
+      )
     const result = await api<{ link: string }>("payables/" + x.id + "/submit", {
       key,
       version: x.version,
@@ -156,11 +179,12 @@ function Match({
         snapshot: plan.snapshot,
         document: doc,
         evidence: form.get("evidence"),
-        choices: choices.map((c, i) => ({
-          charge: c!.id,
-          version: c!.version,
-          reason: reasons[i] || "",
-        })),
+        choices: choices.map((c, i) => {
+          const a = allocations[i]
+          return a
+            ? { reason: a.reason, allocation: { ...a.selection, proof: a.result.proof, checked: true } }
+            : { charge: c!.id, version: c!.version, reason: reasons[i] || "" }
+        }),
       },
     })
     refresh()
@@ -214,8 +238,29 @@ function Match({
       <form onSubmit={save.run}>
         {plan.rows.map((r, i) => {
           const line = doc.lines[i],
+            a = allocations[i],
             c = choices[i],
-            combined = c && choices.filter((x) => x?.id === c.id).length > 1
+            combined = c && other(i).includes(c.id)
+          if (a)
+            return (
+              <section className="ap-pair" key={i} {...trackSource(focus, x.extracted.lines[i]?.source)}>
+                <div className="ap-title">
+                  <b>
+                    {i + 1}. {line.item} · {line.ref}
+                  </b>
+                  <span className="ap-chip matched">{t("已核对分摊", "Allocation checked")}</span>
+                </div>
+                <Evidence result={a.result} other={other(i)} reason={a.reason} compact />
+                <div className="actions">
+                  <button className="btn tiny" type="button" onClick={() => start(i)}>
+                    {t("重算分摊", "Recalculate")}
+                  </button>
+                  <button className="btn tiny" type="button" onClick={() => clear(i)}>
+                    {t("撤回分摊", "Remove allocation")}
+                  </button>
+                </div>
+              </section>
+            )
           const diff = c ? thousandths(line.amount) - thousandths(c.estimate) : 0n
           const reason = !!c && (combined || diff !== 0n || c.id !== r.proposed)
           const info = r.options.find((y) => y.id === c?.id)
@@ -228,6 +273,15 @@ function Match({
                 </b>
                 <span className={"ap-chip " + r.reason}>{why(t)[r.reason]}</span>
               </div>
+              {r.share && (
+                <p className="sc-warning">
+                  {r.share.consol} · {r.share.jobs}{" "}
+                  {t(
+                    "票。请先核对分摊范围，再决定是否全部归到一票。",
+                    "jobs. Review the scope before assigning the entire line to one job.",
+                  )}
+                </p>
+              )}
               <div className="ap-compare">
                 <div>
                   <small>
@@ -294,6 +348,15 @@ function Match({
                   {t("补录预估", "New accrual")}
                 </button>
               </div>
+              <div className="sc-open">
+                <button
+                  type="button"
+                  className={"btn tiny" + (r.share ? " primary" : "")}
+                  onClick={() => start(i)}
+                >
+                  {t("分摊至多票", "Allocate across jobs")}
+                </button>
+              </div>
               {combined && (
                 <p className="ap-note">
                   {t(
@@ -354,6 +417,23 @@ function Match({
           </div>
         </div>
       </form>
+      {active !== undefined && (
+        <ShareForm
+          key={active}
+          packet={x}
+          doc={doc}
+          index={active}
+          initial={plan.rows[active].share?.consol || ""}
+          previous={allocations[active]}
+          other={other(active)}
+          close={() => start(undefined)}
+          apply={(a) => {
+            assign({ ...allocations, [active]: a })
+            select(choices.map((c, i) => (i === active ? undefined : c)))
+            start(undefined)
+          }}
+        />
+      )}
       {looking !== undefined && (
         <Lookup
           document={doc}

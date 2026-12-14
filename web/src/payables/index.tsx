@@ -11,6 +11,7 @@ import { states } from "../billing/data"
 import { Lines, Overview as ScanOverview } from "../scan"
 import { mode, names, warnings, type FileInfo, type Source } from "./data"
 import { Reconcile } from "./reconcile"
+import { SharedRow } from "./sharereview"
 import { NoteHistory } from "./credits"
 import "./ap.css"
 
@@ -334,26 +335,41 @@ function Receipts({ x }: { x: Source }) {
               ? " · " + t("更正了", "Edited") + " " + r.amended.map((k) => names(t)[k]).join(" / ")
               : ""}
           </p>
-          {r.items.map((a, i) => (
-            <div className="ap-review" key={i}>
-              <div>
-                <b>
-                  {r.checked.lines[i].item} · {money(r.checked.lines[i].amount, r.checked.currency)}
-                </b>
-                <small>{r.checked.lines[i].ref}</small>
+          {r.items.map((a, i) =>
+            "allocation" in a ? (
+              <SharedRow
+                key={i}
+                result={a.allocation}
+                reason={a.reason}
+                other={r.items.flatMap((v, n) =>
+                  n === i
+                    ? []
+                    : "allocation" in v
+                      ? v.allocation.parts.map((p) => p.charge)
+                      : [v.charge],
+                )}
+              />
+            ) : (
+              <div className="ap-review" key={i}>
+                <div>
+                  <b>
+                    {r.checked.lines[i].item} · {money(r.checked.lines[i].amount, r.checked.currency)}
+                  </b>
+                  <small>{r.checked.lines[i].ref}</small>
+                </div>
+                <div>
+                  <Link className="link" to={"/charges/" + a.charge}>
+                    {a.number} · {a.item}
+                  </Link>
+                  <small>
+                    {a.accepted ? t("采纳", "Accepted") : t("人工选择", "Manual")} ·{" "}
+                    {t("预估", "Accrued")} {money(a.estimate, r.checked.currency)}
+                  </small>
+                </div>
+                {a.reason && <p>{a.reason}</p>}
               </div>
-              <div>
-                <Link className="link" to={"/charges/" + a.charge}>
-                  {a.number} · {a.item}
-                </Link>
-                <small>
-                  {a.accepted ? t("采纳", "Accepted") : t("人工选择", "Manual")} · {t("预估", "Accrued")}{" "}
-                  {money(a.estimate, r.checked.currency)}
-                </small>
-              </div>
-              {a.reason && <p>{a.reason}</p>}
-            </div>
-          ))}
+            ),
+          )}
         </section>
       ))}
     </>

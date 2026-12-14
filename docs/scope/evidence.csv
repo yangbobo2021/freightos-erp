@@ -582,6 +582,7 @@ F104,ops/tests/test_sharedcost.py::SharedCharges.test_changed_weights_and_added_
 F104,ops/tests/test_sharedcost.py::SharedCharges.test_ocean_master_to_costs_and_margin_requires_an_independent_reviewer
 F104,"web/tests/billplans.spec.ts::Review a payable from the daily queue, request approval and revisit the booked payment"
 F104,web/tests/funds.spec.ts::request a supplier payment from a reviewed bill with mandatory approval
+F104,web/tests/payables.spec.ts::One airline charge follows three imports through weight allocation and independent review
 F104,"web/tests/payables.spec.ts::read CSV charges, explain an AP variance and review the bill with its source"
 F106,ops/tests/test_dwell.py::DwellTests.test_us_import_invoice_review_and_filing_window
 F107,ops/tests/test_creditnotes.py::Credits.test_failure_on_second_original_rolls_back_first_and_rejection_allows_recheck
@@ -1290,6 +1291,7 @@ G024,ops/tests/test_sharedcost.py::SharedCharges.test_manual_tax_and_repeated_es
 G024,ops/tests/test_sharedcost.py::SharedCharges.test_ocean_master_to_costs_and_margin_requires_an_independent_reviewer
 G024,ops/tests/test_sharedcost.py::SharedCharges.test_ocean_weight_measurement_zero_digit_currency_and_stable_ties
 G024,ops/tests/test_sharedcost.py::SharedCharges.test_wrong_currency_vendor_closed_or_reserved_charges_and_duplicate_targets
+G024,web/tests/payables.spec.ts::One airline charge follows three imports through weight allocation and independent review
 K001,ops/tests/test_combinations.py::Combinations.test_all_forwarding_roles_check_finance_analytics_ai_and_cross_office_access
 K001,ops/tests/test_combinations.py::Combinations.test_each_role_must_have_explicit_authority_for_each_operational_stage
 K001,ops/tests/test_counts.py::CountTests.test_restricted_station_blind_rounds_and_release

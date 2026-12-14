@@ -83,3 +83,117 @@ test("read CSV charges, explain an AP variance and review the bill with its sour
     await reviewer.close()
   }
 })
+
+test("One airline charge follows three imports through weight allocation and independent review", async ({
+  page: p,
+  add,
+  browser,
+}) => {
+  const key = unique()
+  const lane = { origin: "DEFRA", destination: "CNPVG", direction: "import", mode: "air" }
+  const vendor = "Blue Air " + key
+  const master = await add("consols", {
+    ...lane,
+    carrier: vendor,
+    vessel: "A350",
+    voyage: "LW827",
+    mbl: "938-12345675",
+    etd: day(-3),
+    eta: day(-2),
+  })
+  const jobs: string[] = []
+  for (const [i, name] of ["Camera", "Glass", "Gears"].entries()) {
+    const party = name + " " + key
+    const buyer = await add("customers", { name: party })
+    const j = await add("shipments", {
+      ...lane,
+      customer: buyer.id,
+      consol: master.id,
+      goods: "Components",
+      packages: [3, 4, 2][i],
+      volume: ["0.7", "1.51", "0.814"][i],
+      weight: ["83.5", "320", "128"][i],
+      quantity: 1,
+      equipment: "LOOSE",
+      hbl: "BK" + key + i,
+    })
+    jobs.push(j.number)
+    await add("charges", {
+      shipment: j.id,
+      party: vendor,
+      item: "Air freight",
+      direction: "AP",
+      currency: "USD",
+      amount: ["390", "810", "438"][i],
+    })
+    await add("charges", {
+      shipment: j.id,
+      party,
+      item: "Air freight",
+      direction: "AR",
+      currency: "USD",
+      amount: ["540", "975", "566"][i],
+    })
+  }
+  const packet = await add("payables", {
+    text: [
+      "供应商：" + vendor,
+      "Invoice No: BA-8827-" + key,
+      "开票日期：" + day(-1),
+      "Due date: " + day(15),
+      "Currency: USD",
+      "938-12345675 | 空运费 | 1729.25 | 102.55",
+      "Grand total: USD 1729.25",
+    ].join("\n"),
+  })
+  await p.goto("/payables/" + packet.id)
+  await button(p, "匹配应付预估").click()
+  await expect(p.locator(".ap-chip")).toHaveText("主单涉及多票")
+  await expect(p.locator(".ap-winner")).toHaveCount(0)
+  await expect(button(p, "生成应付账单并送审")).toBeDisabled()
+  await button(p, "分摊至多票").click()
+  await expect(field(dialog(p), "consol")).toHaveValue(master.number)
+  await button(p, "核对分单与预估").click()
+  await expect(dialog(p).locator(".sc-job.active")).toHaveCount(3)
+  await field(dialog(p), "basis").selectOption("chargeable")
+  await fill(dialog(p), { divisor: "6000", increment: "0.5" })
+  await button(p, "核算分摊 · 3").click()
+  await expect(dialog(p).locator(".sc-part").nth(0)).toContainText("117.000")
+  await expect(dialog(p).locator(".sc-part").nth(1)).toContainText("965.73")
+  await expect(dialog(p).locator(".sc-part").nth(2)).toContainText("386.09")
+  await expect(dialog(p).locator(".sc-totals")).toContainText("1,626.70")
+  await p.setViewportSize({ width: 375, height: 810 })
+  await fit(p)
+  await expect
+    .poll(() => dialog(p).evaluate((el) => el.scrollWidth - el.clientWidth))
+    .toBeLessThanOrEqual(1)
+  await field(dialog(p), "allocationReason").fill("BA-36A · 0.5 kg")
+  await field(dialog(p), "allocationChecked").check()
+  await button(p, "采用分摊").click()
+  await expect(p.locator(".sc-part")).toHaveCount(3)
+  await expect(p.locator(".ap-match-summary").last()).toContainText("91.25")
+  await fit(p)
+  await field(p, "evidence").fill("Original + house list")
+  await button(p, "生成应付账单并送审").click()
+  await expect(p.locator(".bill-tag")).toHaveText("待复核")
+  const reviewer = await colleague(browser, add, "accountant")
+  try {
+    await reviewer.goto(p.url())
+    await link(reviewer, "核对供应商原件").click()
+    await expect(reviewer.locator(".sc-record")).toHaveCount(1)
+    await expect(reviewer.locator(".sc-part").nth(2)).toContainText(jobs[2])
+    await expect(reviewer.locator(".sc-reason")).toContainText("BA-36A")
+    await reviewer.locator(".ap-grid .card-header h2 a").first().click()
+    await open(reviewer, "复核并入账")
+    await save(reviewer, "复核并入账")
+    await expect(reviewer.locator(".bill-tag")).toHaveText("已开立")
+    await expect(reviewer.locator(".bill-facts")).toContainText("USD 1,729.25")
+    await button(reviewer, "EN").click()
+    await link(reviewer, "Review source").click()
+    await expect(reviewer.locator(".sc-record")).toContainText("Air chargeable kg")
+    await expect(reviewer.locator(".sc-record .sc-part")).toHaveCount(3)
+    await fit(reviewer)
+  } finally {
+    await reviewer.close()
+  }
+})
