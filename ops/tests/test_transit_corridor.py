@@ -30,6 +30,19 @@ class HubsAndCarriers(PairedOffices, HubCase, CarrierCostCase):
         self.move(pickup, "send", -2, person="Origin desk")
         self.move(pickup, "accept", -1, tracking="P-1")
         self.pickup(pickup, 0)
+
+        def still_reserved():
+            self.assertFalse(Leg.objects.filter(departed_at__isnull=False).exists())
+            for plan in plans:
+                self.assertEqual(
+                    [(leg["run"], leg["state"]) for leg in self.extra(plan)["legs"]],
+                    [(self.first["id"], "reserved"), (self.second["id"], "reserved")],
+                )
+
+        self.advance(jobs[1], "booked")
+        self.advance(jobs[1], "loaded", 400)
+        self.assertEqual(self.call("get", f"shipments/{self.j}")["stage"], "booked")
+        still_reserved()
         self.pod(pickup, 0.5, pieces=2)
         deliveries = {}
         for j in jobs:
@@ -38,12 +51,15 @@ class HubsAndCarriers(PairedOffices, HubCase, CarrierCostCase):
             deliveries[self.j] = final
             self.verify(final)
             self.post(final)
-            self.depart(j)
+            if j is jobs[1]:
+                for step in ("loaded", "cleared", "departed"):
+                    self.advance(j, step)
+            else:
+                self.depart(j)
             self.assertFalse(self.choices())
         # The second house blocks the whole manifest, including the first one.
         self.send(self.first, 0.25, 400)
-        self.assertFalse(Leg.objects.filter(departed_at__isnull=False).exists())
-        self.assertEqual(self.extra(plans[0])["legs"][0]["state"], "reserved")
+        still_reserved()
         for r, start, end in [(self.first, 1, 2), (self.second, 3, 5)]:
             self.send(r, start)
             for j in jobs:

@@ -85,7 +85,14 @@ class ScopeTests(SimpleTestCase):
             self.assertCountEqual(
                 [v["id"] for v in items], [k for k, v in rules.items() if v["track"] == tag]
             )
-        basic = {v["id"] for v in selected(self.goals, "base")}
+        all_basic = [v["id"] for v in selected(self.goals, "base")]
+        expected_basic = [
+            k
+            for k, v in rules.items()
+            if v["track"] in ("forwarding", "billing", "analytics", "intelligence")
+        ]
+        self.assertCountEqual(all_basic, expected_basic)
+        basic = set(all_basic)
         self.assertEqual(len(basic), 148)
         for tag, keys in [
             ("forwarding", "A001 A014 F001 F002 F005 F014 F015 F050 G001 G020 G026 K004"),

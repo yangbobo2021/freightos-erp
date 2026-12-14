@@ -138,7 +138,8 @@ class OceanCorridor(PairedOffices, ArrivalCase, BoxCase):
                 for job in jobs:
                     self.event(job, "cleared", -26)
                 self.desk(ws, "ops")
-            self.act(bills[0], "release", {}, 403)
+            for bill in bills:
+                self.act(bill, "release", {}, 403)
             self.desk(ws, "manager")
             for bill in bills:
                 self.act(
@@ -154,7 +155,9 @@ class OceanCorridor(PairedOffices, ArrivalCase, BoxCase):
                 )
             self.desk(ws, "ops")
             self.move(unit, "out", -20)
-            self.event(jobs[0], "delivered", -19, 400)
+            for job in jobs:
+                self.event(job, "delivered", -19, 400)
+                self.assertNotEqual(self.call("get", f"shipments/{job}")["stage"], "delivered")
             self.act(
                 unit,
                 "receive",
@@ -170,8 +173,9 @@ class OceanCorridor(PairedOffices, ArrivalCase, BoxCase):
             for job in jobs:
                 self.event(job, "delivered", -10)
             self.desk(ws, "manager")
-            first = self.call("get", f"shipments/{jobs[0]}/closeout")
-            self.assertIn("sea", [i["key"] for i in first["issues"]])
+            for job in jobs:
+                closeout = self.call("get", f"shipments/{job}/closeout")
+                self.assertIn("sea", [i["key"] for i in closeout["issues"]])
             self.move(unit, "return", -8)
             report = self.call("get", "performance", dict(report="porttime", by="arrival"))
             self.assertEqual(report["current"]["count"], 1)

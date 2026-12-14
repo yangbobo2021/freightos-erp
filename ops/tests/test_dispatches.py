@@ -253,7 +253,33 @@ class NoticeTests(DispatchCase):
     def test_change_task_and_delivery_receipt_are_distinct(self):
         self.assertFalse(self.workspace.extensions or self.workspace.retained_extensions)
         touched, operators = watch_operations(self)
-        j = self.booked()
+        jobs = [self.booked()]
+        partner = self.create(
+            "customers", dict(name="Harbor Parts", email="parts@example.org", country="DE")
+        )
+        other = self.job(
+            customer=partner["id"],
+            consol=self.service["id"],
+            booking="OTHER BOOKING",
+            reference="PARTS-PO",
+        )
+        self.advance(other, "booked")
+        jobs.append(other)
+        self.assertNotEqual(jobs[0]["hbl"], other["hbl"])
+        parties = [self.client_org, partner]
+
+        def message(i, n, eta, old):
+            mail = self.copy(n)
+            self.assertEqual(str(mail["To"]), parties[i]["email"])
+            body = mail.get_content()
+            self.assertIn(jobs[i]["hbl"], body)
+            self.assertIn(self.date(eta), body)
+            self.assertNotIn(self.date(old), body)
+            self.assertNotIn("Private", body)
+            self.assertNotIn(jobs[1 - i]["hbl"], body)
+            self.assertNotIn(parties[1 - i]["email"], str(mail))
+            self.assertNotIn(parties[1 - i]["name"], body)
+            self.assertNotIn(jobs[1 - i]["reference"], body)
 
         def change(eta, version):
             payload = dict(
@@ -261,36 +287,52 @@ class NoticeTests(DispatchCase):
                 notice=f"MBL: {self.service['mbl']}\nRevised ETA: {self.date(eta)}\nPrivate reason",
             )
             plan = self.call("post", "schedule/preview", payload, version=version)
-            return self.create(
+            updates = self.create(
                 "schedule", dict(payload, signature=plan["signature"]), version=version
-            )["tasks"][0]["id"]
+            )["tasks"]
+            self.assertCountEqual([t["shipment"] for t in updates], [j["number"] for j in jobs])
+            keys = {t["shipment"]: t["id"] for t in updates}
+            for job in jobs:
+                task = Task.objects.get(pk=keys[job["number"]])
+                self.assertEqual(task.shipment_id, job["id"])
+                self.assertIsNone(task.completed_at)
+            return [keys[j["number"]] for j in jobs]
 
-        change(15, 1)
-        n = self.draft(self.plan(j))
-        self.assertEqual(self.extra(n)["topic"], "change")
-        self.review(n)
-        first = self.copy(n)
-        self.assertEqual(str(first["To"]), self.client_org["email"])
-        self.assertIn(self.date(15), first.get_content())
-        task = change(17, 2)
-        self.assertEqual(self.extra(n)["state"], "change")
-        values = self.act(n, "replan")["preview"]["options"][0]["values"]
-        self.act(
-            n, "amend", dict(values, due=self.date(1), authority="Revised schedule", reply=True)
-        )
-        self.review(n)
-        mail = self.copy(n)
-        self.assertEqual(str(mail["To"]), self.client_org["email"])
-        body = mail.get_content()
-        self.assertIn(j["hbl"], body)
-        self.assertIn(self.date(17), body)
-        self.assertNotIn(self.date(15), body)
-        self.assertNotIn("Private", body)
-        self.sent(n, finish=True)
-        self.assertIsNotNone(Task.objects.get(pk=task).completed_at)
-        self.assertEqual(self.extra(n)["state"], "sent")
-        self.confirm(n)
-        self.assertEqual(self.extra(n)["state"], "confirmed")
+        initial = change(15, 1)
+        notices = []
+        for i, j in enumerate(jobs):
+            n = self.draft(self.plan(j))
+            self.assertEqual(self.extra(n)["topic"], "change")
+            self.review(n)
+            message(i, n, 15, 17)
+            notices.append(n)
+        current = change(17, 2)
+        self.assertEqual(len(set(initial + current)), 4)
+        for t in initial:
+            superseded = Task.objects.get(pk=t)
+            self.assertIsNotNone(superseded.completed_at)
+            self.assertIn("Superseded", superseded.resolution)
+        for i, n in enumerate(notices):
+            self.assertEqual(self.extra(n)["state"], "change")
+            values = self.act(n, "replan")["preview"]["options"][0]["values"]
+            self.act(
+                n, "amend", dict(values, due=self.date(1), authority="Revised schedule", reply=True)
+            )
+            self.review(n)
+            message(i, n, 17, 15)
+        for i, n in enumerate(notices):
+            self.assertEqual(self.extra(n)["state"], "ready")
+            self.assertIsNone(Task.objects.get(pk=current[i]).completed_at)
+            self.sent(n, finish=True)
+            task = Task.objects.get(pk=current[i])
+            self.assertIsNotNone(task.completed_at)
+            self.assertIn(n["number"], task.resolution)
+            self.assertEqual(self.extra(n)["state"], "sent")
+            if i == 0:
+                self.assertIsNone(Task.objects.get(pk=current[1]).completed_at)
+                self.assertEqual(self.extra(notices[1])["state"], "ready")
+            self.confirm(n)
+            self.assertEqual(self.extra(n)["state"], "confirmed")
         self.assertTrue({"ops_shipment", "ops_dispatchnotice"} <= touched)
         self.assertFalse(touched & operators, touched & operators)
 

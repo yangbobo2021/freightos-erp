@@ -131,6 +131,7 @@ class AirCorridor(PairedOffices, ArrivalCase, GroundCase):
         local = [links.get(source_id=j["id"]).arrival_id for j in self.jobs]
         self.assertEqual(len(set(local)), 2)
         for source in outbound:
+            self.call("get", f"shipments/{source}", status=404)
             self.call("get", f"shipments/{source}/air-trace", status=404)
         for job, x in zip(local, expected, strict=True):
             trace = self.call("get", f"shipments/{job}/air-trace")
