@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { expect } from "@playwright/test"
-import { test, button, field, dialog, fit, save, currentRecord, unique } from "./support"
+import { test, button, field, dialog, fit, save, currentRecord, unique, colleague } from "./support"
 import { utc } from "./river"
 import { day } from "../src/labels"
 
@@ -60,6 +60,7 @@ test("Air notice from the dashboard traces evidence, short connections and booki
     })
   const first = await flight("NT736", "PVG", "DOH", 12, 20)
   const second = await flight("NT737", "DOH", "FRA", 23, 31)
+  const alternative = await flight("NT738", "DOH", "FRA", 28, 36)
   const view = await currentRecord(p, file.link)
   const booking = await add(
     file.link.slice(1) + "/request",
@@ -122,6 +123,35 @@ test("Air notice from the dashboard traces evidence, short connections and booki
   await p.locator(".chg-follow a").click()
   await expect(p).toHaveURL(new RegExp(booking.link + "$"))
   expect((await currentRecord(p, booking.link)).content.extra.review).toBe(true)
+  await p.locator("a[href='/flight-recovery/" + first.id + "']").click()
+  await expect(p.locator(".ar-pick")).toContainText(booking.number)
+  await p.locator(".ar-pick summary").first().click()
+  await expect(p.locator(".ar-schedule")).toHaveCount(2)
+  await fit(p)
+  await button(p, "计算联合方案 · 1").click()
+  await expect(p.locator(".ar-leg").nth(0)).toContainText("沿用舱位")
+  await expect(p.locator(".ar-leg").nth(1)).toContainText("NT738")
+  await expect(p.locator(".ar-capacity")).toHaveCount(2)
+  await fit(p)
+  await expect(button(p, "确认办理 · 0")).toBeDisabled()
+  await field(p, "select-" + booking.id).check()
+  await field(p, "evidence-" + booking.id).fill("Carrier reply NT738")
+  await field(p, "checked").check()
+  await button(p, "确认办理 · 1").click()
+  await expect(p.locator(".ar-approval")).toContainText("Carrier reply NT738")
+  const revised = (await currentRecord(p, booking.link)).content.extra
+  expect(revised.review).toBe(false)
+  expect(revised.segments[0].flight).toBe(first.id)
+  expect(revised.segments[1].flight).toBe(alternative.id)
+  await fit(p)
+  await p.getByRole("link", { name: "查看剩余待办" }).click()
+  await expect(p.locator(".ar-history")).toHaveCount(1)
+  await expect(p.locator(".ar-pick")).toHaveCount(0)
+  await p.locator(".ar-history").click()
+  await expect(p.locator(".ar-approval")).toContainText("已改配")
+  await p.goto(url)
+  await expect(p.locator(".chg-follow")).toContainText("已结束")
+  expect((await currentRecord(p, url)).actions[0].result.tasks[0].completed_at).toBeTruthy()
 })
 
 test("Ocean email follows the original sailing, flags changed dates and keeps messages private", async ({
@@ -226,4 +256,123 @@ test("Unmatched notices stay in the action center until the team files or correc
   await save(p, "确认办理")
   await expect(p.locator(".chg-case h1")).toContainText("待核对")
   await expect(p.locator(".chg-log")).toContainText("邮件误分")
+})
+
+test("Dispatch must recalculate shared space after a capacity change and can confirm just one booking", async ({
+  page: p,
+  add,
+  browser,
+}) => {
+  const id = unique(),
+    carrier = "Dawn " + id
+  const customer = await add("customers", { name: "Porcelain " + id })
+  const lane = { origin: "CNPVG", destination: "DEFRA", mode: "air", direction: "export" }
+  const master = await add("consols", {
+    ...lane,
+    carrier,
+    vessel: "A350",
+    voyage: "DW209",
+    mbl: "924-12345675",
+    etd: day(1),
+    eta: day(2),
+  })
+  const freight = { weight: "80.1", volume: "0.6" }
+  for (const prefix of ["DA", "DB"])
+    await add("shipments", {
+      ...lane,
+      ...freight,
+      customer: customer.id,
+      goods: "Hardware",
+      packages: 4,
+      shipper: "Lake",
+      consignee: "River",
+      quantity: 1,
+      equipment: "LOOSE",
+      hbl: prefix + id,
+      consol: master.id,
+    })
+  const group = { pieces: 8, weight: "160.2", volume: "1.2" }
+  const file = await add("work/air-files/0/new", {
+    ...group,
+    consol: master.id,
+    prealert: "Two bookings",
+    origin_agent: "PVG",
+    destination_agent: "FRA",
+  })
+  const service = (code: string, h: number) =>
+    add("work/flights/0/new", {
+      ...group,
+      origin: "PVG",
+      destination: "FRA",
+      carrier,
+      code,
+      aircraft: "A350",
+      reference: "Signed allotment",
+      cutoff: utc(h - 2),
+      depart: utc(h),
+      arrive: utc(h + 11),
+    })
+  const first = await service("DW209", 13)
+  const spare = await service("DW221", 18)
+  const bookings: Awaited<ReturnType<typeof add>>[] = []
+  for (let i = 0; i < 2; i++) {
+    const current = await currentRecord(p, file.link)
+    const house = current.content.extra.houses[i]
+    bookings.push(
+      await add(
+        file.link.slice(1) + "/request",
+        {
+          allocations: [{ house: String(house.id), pieces: 4, ...freight }],
+          flights: [{ flight: first.id }],
+          request_ref: "REQ-" + id + "-" + i,
+        },
+        current.version,
+      ),
+    )
+  }
+  const version = (await currentRecord(p, first.link)).version
+  const action = first.link.slice(1)
+  const cancel = (await add(
+    action + "/impact",
+    { operation: "cancel", evidence: "Cancellation mail" },
+    version,
+  )) as unknown as { preview: { options: { values: object }[] } }
+  await add(action + "/apply", cancel.preview.options[0].values, version)
+  const office = await colleague(browser, add, "dispatch")
+  try {
+    await office.goto(first.link)
+    await button(office, "EN").click()
+    await office.locator("a[href='/flight-recovery/" + first.id + "']").click()
+    await button(office, "Compare shared space · 2").click()
+    await expect(office.locator(".ar-leg")).toHaveCount(2)
+    const choose = async () => {
+      await field(office, "select-" + bookings[0].id).check()
+      await field(office, "evidence-" + bookings[0].id).fill("Airline request noted · DW221")
+      await field(office, "checked").check()
+      await button(office, "Apply changes · 1").click()
+    }
+    await add(
+      spare.link.slice(1) + "/capacity",
+      { ...group, pieces: 9, evidence: "Updated capacity" },
+      (await currentRecord(p, spare.link)).version,
+    )
+    await choose()
+    await expect(office.locator(".ar-criteria [role=alert]")).toBeVisible()
+    for (const b of bookings) expect((await currentRecord(p, b.link)).content.extra.review).toBe(true)
+    await button(office, "Refresh to start over").click()
+    await button(office, "Compare shared space · 2").click()
+    await choose()
+    await expect(office.locator(".ar-approval").nth(1)).toContainText("Outside this confirmation")
+    await expect(office.locator(".ar-criteria")).toContainText("Processed · 1 / 2")
+    await fit(office)
+    const revised = (await currentRecord(p, bookings[0].link)).content.extra
+    expect(revised.segments[0].flight).toBe(spare.id)
+    expect(revised.state).toBe("requested")
+    expect((await currentRecord(p, bookings[1].link)).content.extra.review).toBe(true)
+    await office.getByRole("link", { name: "Remaining reviews" }).click()
+    await expect(office.locator(".ar-pick")).toHaveCount(1)
+    await expect(office.locator(".ar-pick")).toContainText(bookings[1].number)
+  } finally {
+    await office.close()
+  }
 })

@@ -292,6 +292,14 @@ export function Actions({ item }: { item: Detail }) {
             <small>
               {timestamp(a.at)} · {a.actor} · v{a.result.version}
             </small>
+            {item.mode === "air" && a.result.tasks.some((n) => !n.completed_at && !n.missing) && (
+              <div className="actions" style={{ marginTop: 10 }}>
+                <Link to={"/flight-recovery/" + a.proposal.target.id} className="btn tiny">
+                  {t("核对联合改配", "Coordinate rebooking")}
+                  <ArrowRight size={13} />
+                </Link>
+              </div>
+            )}
             {a.result.tasks.map((n) => (
               <div className="chg-follow" key={n.id}>
                 {n.completed_at ? <CheckCircle2 size={15} /> : <CircleDashed size={15} />}

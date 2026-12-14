@@ -17,6 +17,8 @@ A004,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_book
 A004,ops/tests/test_airmatch.py::Assemble.test_group_quote_and_standalone_jobs_rank_routes_and_link_charges_once
 A004,ops/tests/test_concurrency.py::ConcurrentOperations.test_last_flight_space_between_two_airfiles
 A004,ops/tests/test_concurrency.py::ConcurrentOperations.test_two_planners_assemble_against_the_same_available_space
+A004,ops/tests/test_flightrecovery.py::Assignment.test_solver_matches_small_exhaustive_optima_for_all_preferences
+A004,ops/tests/test_flightrecovery.py::Coordination.test_stale_cutoff_ready_and_delivery_guards_and_new_carrier_require_express_acceptance
 A004,web/tests/stationtime.spec.ts::Use the airport clock at both ends and disambiguate a repeated hour
 A004,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 A005,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_booking_lifecycle
@@ -48,9 +50,11 @@ A010,ops/tests/test_airprogress.py::ProgressTests.test_split_house_waits_for_fin
 A010,ops/tests/test_airservice.py::AirService.test_different_houses_on_one_master_and_timezone_boundary
 A010,ops/tests/test_airservice.py::AirService.test_split_connection_compares_last_batch_to_customer_date_and_replans
 A010,ops/tests/test_carrierchanges.py::Flights.test_remaining_transfer_uses_actual_arrival_and_protects_flown_segments
+A010,ops/tests/test_flightrecovery.py::Coordination.test_actual_misconnection_keeps_completed_legs_and_moves_only_remaining_space
 A010,ops/tests/test_handling.py::GroundTests.test_actual_misconnection_rebooks_only_unflown_leg
 A010,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_damage_and_release
 A010,ops/tests/test_station.py::StationTests.test_withdraw_and_reaccept_before_uplift_and_recheck_each_leg
+A010,"web/tests/carrierchanges.spec.ts::Air notice from the dashboard traces evidence, short connections and booking work"
 A011,ops/tests/test_airadvice.py::AdviceTests.test_csv_reuse_quoted_job_plus_new_house_without_inventory_or_uplift
 A011,ops/tests/test_airadvice.py::AdviceTests.test_xlsx_direct_chinese_manifest_original_scope_and_integrity
 A011,ops/tests/test_airprogress.py::ProgressTests.test_inbound_several_jobs_one_review_stops_before_clearance_and_triggers_once
@@ -70,8 +74,16 @@ A014,ops/tests/test_airprogress.py::ProgressTests.test_partner_changes_or_manual
 A014,ops/tests/test_airservice.py::AirService.test_split_connection_compares_last_batch_to_customer_date_and_replans
 A014,ops/tests/test_carrierchanges.py::Flights.test_changed_inbound_connection_rechecks_all_houses_then_replans_and_traces_follow_up
 A014,ops/tests/test_carrierchanges.py::Flights.test_remaining_transfer_uses_actual_arrival_and_protects_flown_segments
+A014,ops/tests/test_concurrency.py::ConcurrentOperations.test_two_disruptions_cannot_take_the_same_air_capacity
+A014,ops/tests/test_flightrecovery.py::Assignment.test_solver_matches_small_exhaustive_optima_for_all_preferences
+A014,ops/tests/test_flightrecovery.py::Coordination.test_actual_misconnection_keeps_completed_legs_and_moves_only_remaining_space
+A014,ops/tests/test_flightrecovery.py::Coordination.test_capacity_conflict_explained_and_selected_subset_leaves_the_other_open
+A014,ops/tests/test_flightrecovery.py::Coordination.test_competing_bookings_use_earlier_space_for_deadline_with_separate_receipts
+A014,ops/tests/test_flightrecovery.py::Coordination.test_keeps_unaffected_valid_itinerary_and_rechecks_shared_plans_atomically
+A014,ops/tests/test_flightrecovery.py::Coordination.test_stale_cutoff_ready_and_delivery_guards_and_new_carrier_require_express_acceptance
 A014,ops/tests/test_handling.py::GroundTests.test_actual_misconnection_rebooks_only_unflown_leg
 A014,"web/tests/carrierchanges.spec.ts::Air notice from the dashboard traces evidence, short connections and booking work"
+A014,web/tests/carrierchanges.spec.ts::Dispatch must recalculate shared space after a capacity change and can confirm just one booking
 A014,web/tests/stationtime.spec.ts::Use the airport clock at both ends and disambiguate a repeated hour
 B001,ops/tests/test_riverfleet.py::RiverFleet.test_site_network_scope_approval_and_unique_ris
 B002,ops/tests/test_riverfleet.py::RiverFleet.test_identifier_scope_contract_deadline_and_format
@@ -321,6 +333,7 @@ F043,"web/tests/ocean.spec.ts::process an FCL export through packing, verified m
 F043,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
 F044,ops/tests/test_agenda.py::AirAgenda.test_first_live_leg_cutoff_and_change_path
 F044,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
+F044,ops/tests/test_flightrecovery.py::Coordination.test_keeps_unaffected_valid_itinerary_and_rechecks_shared_plans_atomically
 F044,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_damage_and_release
 F044,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through the assigned task and reconcile the master"
 F045,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books

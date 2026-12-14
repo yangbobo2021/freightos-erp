@@ -100,6 +100,7 @@ const Handover = lazy(() => import("./handover"))
 const Work = lazy(() => import("./work"))
 const BriefView = lazy(() => import("./brief"))
 const CarrierNotices = lazy(() => import("./carrier"))
+const AirRecovery = lazy(() => import("./airrecovery"))
 type Navigation = [string, LucideIcon, string, number?]
 function navigation(
   t: T,
@@ -233,9 +234,11 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
       pathname,
     )
       ? "charges"
-      : pathname.startsWith("/opening-shipments")
-        ? "shipments"
-        : pathname.split("/")[1]
+      : pathname.startsWith("/flight-recovery/")
+        ? "work/air-files"
+        : pathname.startsWith("/opening-shipments")
+          ? "shipments"
+          : pathname.split("/")[1]
   const current = groups.flatMap((g) => g[1]).find(([path]) => path === "/" + section)
   const title = personnel
     ? t("团队名录", "Team directory")
@@ -400,7 +403,8 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                       className={({ isActive }) =>
                         isActive ||
                         (path === "/work/air-files" &&
-                          /^\/work\/(air-[^/]+|waybills|flights)(?:\/|$)/.test(pathname))
+                          (/^\/work\/(air-[^/]+|waybills|flights)(?:\/|$)/.test(pathname) ||
+                            pathname.startsWith("/flight-recovery/")))
                           ? "active"
                           : undefined
                       }
@@ -582,6 +586,16 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                     element={
                       <Suspense fallback={<Load />}>
                         <CarrierNotices key={pathname} />
+                      </Suspense>
+                    }
+                  />
+                )}
+                {noticeAccess(workspace.role) && (
+                  <Route
+                    path="/flight-recovery/:id/:record?"
+                    element={
+                      <Suspense fallback={<Load />}>
+                        <AirRecovery key={pathname} />
                       </Suspense>
                     }
                   />
