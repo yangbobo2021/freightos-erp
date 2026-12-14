@@ -102,6 +102,16 @@ class BaseAnalysis(BusinessCase):
         self.assertEqual(initial["current"]["measures"]["kg"], dict(n=2, value="52.135"))
         self.assertEqual(initial["current"]["measures"]["missing_kg"]["value"], "1")
         self.assertEqual(initial["current"]["measures"]["pieces"], dict(n=3, value="20"))
+        self.assertCountEqual(
+            [
+                (g["key"], g["count"], g["current"], g["previous_count"], g["previous"])
+                for g in initial["groups"]
+            ],
+            [
+                ("air", 2, dict(n=1, value="12.125"), 1, dict(n=1, value="32.004")),
+                ("ocean", 1, dict(n=1, value="40.010"), 0, dict(n=0, value=None)),
+            ],
+        )
         self.assertEqual(initial["previous"]["count"], 1)
         self.assertEqual(initial["previous"]["measures"]["pieces"], dict(n=1, value="7"))
         self.assertEqual(initial["previous"]["measures"]["kg"], dict(n=1, value="32.004"))
@@ -130,7 +140,17 @@ class BaseAnalysis(BusinessCase):
             )
 
         counts(initial, "1")
-        b = self.call("patch", f"shipments/{b['id']}", {"weight": "7.875"}, version=b["version"])
+
+        def amend(weight, version):
+            patched = self.call(
+                "patch", f"shipments/{b['id']}", {"weight": weight}, version=version
+            )
+            for key in ("id", "number", "reference", "packages"):
+                self.assertEqual(patched[key], b[key])
+            self.assertEqual(patched["weight"], weight)
+            return patched["version"]
+
+        version = amend("7.875", b["version"])
         report = self.volume(**dates)
         counts(report, "0")
         self.assertEqual(report["current"]["measures"]["pieces"], dict(n=3, value="20"))
@@ -152,7 +172,7 @@ class BaseAnalysis(BusinessCase):
                 (selected["count"], selected["measures"]["kg"]["value"]), (len(rows), total)
             )
             self.assertEqual(self.details(detail), sorted(rows))
-        self.call("patch", f"shipments/{b['id']}", {"weight": "9.375"}, version=b["version"])
+        amend("9.375", version)
         after = self.volume(**dates)
         counts(after, "0")
         self.assertEqual(after["current"]["count"], 3)
@@ -174,12 +194,20 @@ class BaseAnalysis(BusinessCase):
         args = dict(report="profit", metric="profit", currency="USD", group="mode")
         report = self.call("get", "performance", args)
         self.assertEqual(report["scope"]["currency"], "USD")
-        self.assertEqual(report["current"]["count"], 2)
-        totals = report["current"]["measures"]
-        self.assertEqual(
-            [totals[k]["value"] for k in ("revenue", "cost", "profit")],
-            ["401.25", "191.35", "209.90"],
-        )
+
+        def amounts_shown(values, expected):
+            for prefix in ("", "estimated_", "billed_"):
+                self.assertEqual(
+                    [values[prefix + k] for k in ("revenue", "cost", "profit")],
+                    ["0.00"] * 3 if prefix == "billed_" else expected,
+                )
+
+        for block in ("current", "selected"):
+            self.assertEqual(report[block]["count"], 2)
+            totals = report[block]["measures"]
+            amounts_shown(
+                {k: m["value"] for k, m in totals.items()}, ["401.25", "191.35", "209.90"]
+            )
         self.assertEqual(self.group_values(report), [("air", 1, "77.25"), ("ocean", 1, "132.65")])
         self.assertEqual(
             self.details(report, "profit"),
@@ -192,9 +220,7 @@ class BaseAnalysis(BusinessCase):
             (self.c, "271.85", "139.20", "132.65", ar_sea, ap_sea),
         ):
             (row,) = [r for r in report["results"] if r["number"] == job["number"]]
-            self.assertEqual(
-                [row["values"][k] for k in ("revenue", "cost", "profit")], [revenue, cost, net]
-            )
+            amounts_shown(row["values"], [revenue, cost, net])
             self.assertCountEqual(
                 [
                     (link, value)
@@ -206,9 +232,7 @@ class BaseAnalysis(BusinessCase):
                     (f"/charges/{ap['id']}", f"{ap['number']} · Transport · AP · USD {cost}"),
                 ],
             )
-        self.assert_no_money(
-            report["results"], ["4629", "3687.56"], [yen, self.foreign_fee], private=False
-        )
+        self.assert_no_money(report, ["4629", "3687.56"], [yen, self.foreign_fee], private=False)
         self.use(self.operator, self.workspace)
         menu = self.call("get", "performance", dict(meta=1))
         self.assertNotIn("profit", [entry["key"] for entry in menu["reports"]])

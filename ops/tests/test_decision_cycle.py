@@ -117,6 +117,10 @@ class ForwardingLoop(Ask, EvaluationSetup, BusinessCase):
         self.assertEqual(set(self.fees[job["id"]]), {"AR", "AP"})
         self.check_outcome(action, job, observed, "estimated", "estimated")
         review = self.assess(action, observed)
+        (entry,) = review["reviews"]
+        self.assertEqual(entry["evidence"], facts)
+        self.assertFalse(entry["changed"])
+        self.assertTrue(entry["at"])
         return job, action, review
 
     def settle(self, jobs, side):
@@ -335,13 +339,28 @@ class ForwardingLoop(Ask, EvaluationSetup, BusinessCase):
             (correction["verdict"], correction["reason"], correction["comment"]),
             ("missed", "payment", "Receipts returned"),
         )
+        manager = self.people["manager"].get_username()
+        self.assertEqual(correction["reviewer"], manager)
+        self.assertFalse(correction["changed"])
+        self.assertNotEqual(correction["id"], later["reviews"][0]["id"])
         self.assertEqual(correction["evidence"]["job"]["id"], second["id"])
         self.assertTrue(review["reviews"][1]["changed"])
         retrieved = self.view(b)
         self.assertEqual(retrieved["reviews"], review["reviews"])
-        self.assertEqual(retrieved["reviews"][1]["id"], later["reviews"][0]["id"])
-        self.assertEqual(retrieved["reviews"][1]["evidence"], later["reviews"][0]["evidence"])
         self.assertEqual(retrieved["reviews"][0]["evidence"], current["evidence"])
+        (original_a,) = self.view(a)["reviews"]
+        for original, snapshot in ((original_a, early), (retrieved["reviews"][1], later)):
+            self.assertEqual(
+                (
+                    original["verdict"],
+                    original["reason"],
+                    original["comment"],
+                    original["reviewer"],
+                ),
+                ("aligned", "timing", "Confirmed via arrival records", manager),
+            )
+            self.assertEqual(original, {**snapshot["reviews"][0], "changed": True})
+            self.assertEqual(original["evidence"], snapshot["evidence"])
         self.switch("pricing")
         self.call(
             "post",
