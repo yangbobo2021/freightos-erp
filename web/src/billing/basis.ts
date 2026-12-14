@@ -86,7 +86,36 @@ export type Check = {
   basis: number | null
 }
 export type Summary = { policy: Policy; missing: Side[]; required: Side[]; sides: Record<Side, Check> }
+type Source = { name: string; to: string }
+export type EvidenceLinks = {
+  quote: Source | null
+  differences: Array<{
+    direction: Side
+    item: string
+    currency: string
+    quoted: string
+    recorded: string | null
+    examples: Source[]
+  }>
+  orders: Array<Source & { state: "review" | "approved" }>
+  history: {
+    days: number
+    limit: number
+    closed: number
+    samples: Record<Side, number>
+    total: number
+    patterns: Array<{
+      direction: Side
+      item: string
+      matches: number
+      sample: number
+      bills: number
+      examples: Source[]
+    }>
+  }
+}
 export type File = Summary & {
+  clues: EvidenceLinks
   shipment: number
   version: number
   number: string

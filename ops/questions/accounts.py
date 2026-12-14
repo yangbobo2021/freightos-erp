@@ -374,6 +374,14 @@ def job_account(q, job, requested=""):
         notes.append(t(f"列出前 10 项，共 {len(rows)} 项。", f"First 10 of {len(rows)} charges."))
     sources = rows[:10]
     prior_amounts(q, job, requested, paragraphs, notes, sources)
+    from ..billing.feecheck import SIGNED
+    from ..models import Role
+
+    checks = (
+        [t("核对计费缺项", "Check billing gaps")]
+        if q.req.member.role in (*FINANCE, Role.AUDITOR) and job.stage in SIGNED
+        else []
+    )
     return q.result(
         "\n".join(paragraphs),
         job.number,
@@ -385,6 +393,7 @@ def job_account(q, job, requested=""):
             t("只看应收", "Receivables only"),
             t("只看应付", "Payables only"),
             t("查看全部收付", "Show all payments"),
+            *checks,
         ],
         plan=dict(shipment=job.pk) if q.req.member.role in STAFF else None,
     )

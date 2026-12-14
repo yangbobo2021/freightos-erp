@@ -10,7 +10,7 @@ from ..access import COMMERCIAL, positive_id, require
 from ..assistant import LABELS
 from ..boards.base import INTERNAL
 from ..models import Shipment, Stage
-from . import accounts, checkpoints, closing, outcomes
+from . import accounts, checkpoints, closing, fees, outcomes
 from .references import Reference, connected
 
 SIZE = 8
@@ -140,7 +140,9 @@ def lookup(q, codes, ref, *, notice=False):
     current = q.prior.get("transport")
     key = req.data.get("shipment")
     check = bool(not notice and checkpoints.INTENT.search(text))
-    result = outcomes.wanted(text) if not notice else ""
+    result = (
+        ("feecheck" if fees.INTENT.search(text) else outcomes.wanted(text)) if not notice else ""
+    )
     if ref and codes:
         raise ValidationError(
             q.t("请先指定一个单票或运输编号。", "Specify one shipment or freight reference.")
@@ -222,6 +224,8 @@ def lookup(q, codes, ref, *, notice=False):
 
     if closing.INTENT.search(text) and not notice:
         return closing.answer(q, {job.number})
+    if result == "feecheck" and not notice:
+        return fees.answer(q, job)
     if result and not notice:
         return outcomes.answer(q, job, ref, result)
     question = re.sub(r"\bbill of lading\b", "", text, flags=re.I)

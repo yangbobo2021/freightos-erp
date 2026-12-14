@@ -27,7 +27,8 @@ from ..access import (
 )
 from ..models import Role, Shipment
 from ..records import Pagination, text_input
-from . import feecheck
+from ..report_read import consistent_read
+from . import clues, feecheck
 from .models import FeeBasis
 
 
@@ -77,6 +78,7 @@ def records(ws, job):
 
 
 class Anchors(Scoped, APIView):
+    @consistent_read
     def get(self, request, pk):
         ws = request.workspace
         job = job_for(request, pk)
@@ -101,6 +103,7 @@ class Anchors(Scoped, APIView):
 class Checks(Scoped, APIView):
     write_roles = FINANCE
 
+    @consistent_read
     def get(self, request, pk):
         ws = request.workspace
         job = job_for(request, pk)
@@ -116,6 +119,7 @@ class Checks(Scoped, APIView):
             number=job.number,
             version=job.version,
             stage=job.stage,
+            clues=clues.inspect(ws, job, sides),
             active=[declaration(v, request.user) for v in people.values()],
             history=paging.get_paginated_response(
                 [declaration(v, request.user) for v in page]

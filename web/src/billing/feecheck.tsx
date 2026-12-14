@@ -17,6 +17,7 @@ import {
   type Side,
   type Summary,
 } from "./basis"
+import { Clues } from "./clues"
 import { Evidence, Explain } from "./explain"
 import "./feecheck.css"
 
@@ -100,6 +101,7 @@ export function FeeCheck({ id, run }: { id: number; run: Dispatch }) {
       body: (
         <>
           <Evidence x={x} />
+          {data && action === "approve" && <Clues file={data} only={x.direction} />}
           <Flag>
             {t(
               "只记录本票计费依据，原账、毛利和资金流水不变。",
@@ -210,6 +212,7 @@ export function FeeCheck({ id, run }: { id: number; run: Dispatch }) {
           )
         })}
       </div>
+      <Clues file={data} />
       <small className="fee-foot">
         {t(
           "只核对本票是否留有服务费用或已核准依据，代收代付除外。请另核实金额和核销情况。",

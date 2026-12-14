@@ -89,3 +89,41 @@
   flex-wrap: wrap;
   gap: 4px 10px;
 }
+
+.fee-clues {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+  padding-top: 12px;
+  display: grid;
+  gap: 9px;
+  font-size: 13px;
+}
+.fee-clues .actions {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.fee-clues .actions > svg {
+  color: var(--dark);
+}
+.fee-clues .actions button {
+  margin-left: auto;
+}
+.fee-clues article {
+  border-left: 2px solid #adbfc6;
+  padding-left: 10px;
+  display: grid;
+  gap: 3px;
+}
+.fee-clues small,
+.fee-clues details {
+  color: #506573;
+  font-size: 12px;
+}
+.fee-clues summary {
+  cursor: pointer;
+}
+.fee-clues details[open] summary {
+  margin-bottom: 6px;
+}
