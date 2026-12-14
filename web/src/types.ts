@@ -786,6 +786,12 @@ export interface Mail extends Row {
   customer_matches: { id: number; name: string; number: string }[]
 }
 export interface Doc extends Attachment {
+  handoff?: {
+    number: string
+    to: string
+    revision: number
+    case: { number: string; to: string; resume: boolean } | null
+  } | null
   scan_review?: import("./scan/data").RecordOfScan | null
   table_notes?: TableNote[]
   shipment: number

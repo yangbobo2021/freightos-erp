@@ -83,6 +83,7 @@ class ClientWrite(m.Model):
 
 
 class PaperRequest(Numbered):
+    case = m.ForeignKey("ServiceCase", on_delete=P, related_name="papers", null=True)
     access = m.ForeignKey(ClientAccess, on_delete=P, related_name="papers")
     shipment = m.ForeignKey(Shipment, on_delete=P, related_name="client_papers")
     owner = m.ForeignKey(Membership, on_delete=P, null=True, related_name="+")
@@ -102,6 +103,11 @@ class PaperRequest(Numbered):
                 fields=("shipment", "access", "kind"),
                 condition=m.Q(state__in=("requested", "received", "change")),
                 name="single_pending_customer_file",
+            ),
+            m.UniqueConstraint(
+                fields=("case",),
+                condition=m.Q(case__isnull=False, state__in=("requested", "received", "change")),
+                name="single_pending_case_file",
             ),
         ]
         indexes = [m.Index(fields=["workspace", "state", "due"])]

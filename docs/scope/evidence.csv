@@ -715,10 +715,15 @@ F111,ops/tests/test_postings.py::Activity.test_query_distinguishes_cash_from_app
 F111,"web/tests/funds.spec.ts::prepay from a job, match a later invoice, return a residual and reconcile cash"
 F111,"web/tests/principal.spec.ts::reconcile funds, agency fees and partial principal payments through two desks"
 F112,ops/tests/test_care.py::Requests.test_request_can_be_completed_after_missing_details_and_verified_handover
+F112,ops/tests/test_casepapers.py::CustomerOriginals.test_archive_preserves_prior_decision_and_contact_can_replace_the_file
+F112,ops/tests/test_casepapers.py::CustomerOriginals.test_case_and_file_access_remain_separate_after_a_scope_change
+F112,ops/tests/test_casepapers.py::CustomerOriginals.test_customer_replacement_uses_one_task_and_only_current_reviewed_original
+F112,ops/tests/test_casepapers.py::CustomerOriginals.test_expired_owner_releases_task_and_other_contact_cannot_read_either_entry
 F112,ops/tests/test_clientservices.py::ClientServices.test_messages_questions_and_client_boundaries
 F112,ops/tests/test_decisions.py::DecisionsTests.test_missing_data_and_conflicts
 F112,ops/tests/test_submissions.py::SubmissionTests.test_return_upload_new_revision_preserves_receipt_and_staged_document
 F112,"web/tests/clientservices.spec.ts::customer accepts additional work, disputes completion and confirms a corrected outcome before billing"
+F112,web/tests/submissions.spec.ts::a service request follows one original through mobile upload and staff document review
 F112,web/tests/submissions.spec.ts::ask for papers and return the first version before recording a new original
 F113,ops/tests/test_agenda.py::AirAgenda.test_first_live_leg_cutoff_and_change_path
 F113,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan

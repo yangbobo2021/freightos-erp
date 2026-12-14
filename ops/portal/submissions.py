@@ -14,13 +14,13 @@ from rest_framework.throttling import ScopedRateThrottle
 
 from ..access import Conflict, check_version, next_number, positive_id, record_event, revise
 from ..boards.base import route
-from ..boards.duties import request_action, resolve_action
+from ..boards.duties import live, request_action, resolve_action
 from ..boards.freight import ensure
 from ..extraction import extract
 from ..files import limited, read_file
 from ..models import Document, Stage
 from ..records import ensure_open
-from .access import ClientEndpoint
+from .access import ClientEndpoint, permitted
 from .models import PaperRequest
 from .pages import page, read
 from .tracking import published
@@ -58,9 +58,25 @@ def protect(job, attrs):
 
 
 def follow(req, r):
+    from .desk import RIGHTS
+
     link = route(SLUG, r.pk)
+    prior = live(req, link, DUTY).select_related("owner__user").first()
+    owner = prior.owner if prior else r.owner
+    if owner and (
+        owner.workspace_id != r.workspace_id
+        or owner.role not in RIGHTS
+        or not owner.active
+        or not owner.user.is_active
+    ):
+        owner = None
     resolve_action(req, link, DUTY, "已更新 · " + r.number)
+    if r.case_id:
+        from ..care.papers import transition
+
+        transition(req, r, owner)
     if r.state in PENDING:
+        due = min(r.due, r.case.due_on) if r.case_id else r.due
         verb = "核收客户文件" if r.state == "received" else "跟进客户补件"
         request_action(
             req,
@@ -69,9 +85,9 @@ def follow(req, r):
             verb + " · " + r.number,
             KINDS[r.kind].split("|")[0] + " · " + r.shipment.number,
             shipment=r.shipment,
-            owner=r.owner if r.owner_id and r.owner.active else None,
-            due=r.due,
-            urgent=r.due <= timezone.localdate(),
+            owner=owner,
+            due=due,
+            urgent=due <= timezone.localdate(),
         )
 
 
@@ -181,9 +197,15 @@ def summary(r):
     )
 
 
-def detail(r):
+def detail(req, r):
+    case = None
+    if r.case_id and permitted(req, "service"):
+        from .services import rows
+
+        case = rows(req).filter(pk=r.case_id, shipment=r.shipment).values("id", "number").first()
     return dict(
         **summary(r),
+        case=case,
         message=r.message,
         closure=r.closure,
         closed_at=r.closed_at,
@@ -230,7 +252,7 @@ class Papers(ClientEndpoint):
                     as_attachment=True,
                     content_type="application/octet-stream",
                 )
-            return Response(detail(r))
+            return Response(detail(request, r))
         params = request.query_params
         if target := params.get("job"):
             rows = rows.filter(shipment_id=positive_id(target))

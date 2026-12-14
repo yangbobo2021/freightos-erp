@@ -372,6 +372,13 @@ class DocumentSerializer(RecordSerializer):
 
 
 class Original(DocumentSerializer):
+    handoff = serializers.SerializerMethodField()
+
+    def get_handoff(self, obj):
+        from .care.papers import provenance
+
+        return provenance(self.context["request"], obj)
+
     scan_review = serializers.SerializerMethodField()
 
     def get_scan_review(self, obj):

@@ -65,3 +65,81 @@ test("ask for papers and return the first version before recording a new origina
     await guest.close()
   }
 })
+
+test("a service request follows one original through mobile upload and staff document review", async ({
+  page: p,
+  browser,
+  add,
+}) => {
+  const { customer, job, identity } = await house(add)
+  const g = await portal(browser, add, customer.id, ["track", "service", "documents"], [job.id])
+  try {
+    await g.setViewportSize({ width: 360, height: 760 })
+    await link(g, job.number).click()
+    await link(g, "本票服务").click()
+    await open(g, "申请服务", {
+      reference: "FILES-" + identity,
+      subject: "核对装箱单",
+      request: "请核对实际装箱件数",
+      due_on: day(3),
+    })
+    await field(dialog(g), "kind").selectOption("issue")
+    await save(g, "提交申请")
+    await expect(g.locator(".cm-result")).toHaveText("待受理")
+    const service = g.url()
+    const path = "/work/service-cases/" + new URL(service).pathname.split("/").pop()
+    await p.goto(path)
+    await open(p, "指定原件补交", { message: "请补交有实际件数的装箱单", due: day(1) })
+    await field(dialog(p), "kind").selectOption("packing")
+    await save(p)
+    await expect(p).toHaveURL(/\/work\/client-papers\/\d+$/)
+    const paperwork = p.url()
+    await expect(p.locator("h1 .badge")).toHaveText("等客户交件")
+    await g.reload()
+    await expect(g.locator(".cs-case .cm-entry")).toContainText("装箱单")
+    await fit(g)
+    await g.locator(".cs-case .cm-entry").click()
+    await expect(g.locator("main")).toContainText("请补交有实际件数的装箱单")
+    await open(g, "提交文件")
+    await field(dialog(g), "file").setInputFiles({
+      name: "final-boxes.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("Packages: 120\nWeight: 220"),
+    })
+    await save(g, "提交文件")
+    await expect(g.locator(".cm-result")).toHaveText("货代核收中")
+    await g.getByRole("link", { name: /查看服务申请/ }).click()
+    await expect(g).toHaveURL(service)
+    await expect(g.locator(".cs-case .cm-entry")).toContainText("货代核收中")
+    await p.reload()
+    await open(p, "核收客户文件", { message: "已收到文件" })
+    await field(dialog(p), "decision").selectOption("accept")
+    await save(p)
+    await p
+      .locator('.work-board a[href="' + path + '"]')
+      .first()
+      .click()
+    await expect(p.locator("h1 .badge")).toHaveText("待确认单证")
+    await expect(button(p, "安排办理")).toHaveCount(0)
+    await p.locator('.work-board a[href^="/documents/"]').first().click()
+    await expect(
+      p.locator('.review-layout a[href="' + new URL(paperwork).pathname + '"]'),
+    ).toContainText("V1")
+    await expect(field(p, "packages")).toHaveValue("120")
+    await fill(p, { note: "INTERNAL confidential count" })
+    await button(p, "确认复核").click()
+    await expect(p).toHaveURL(new RegExp(path + "$"))
+    await expect(p.locator(".work-board")).toContainText("已复核")
+    await open(p, "核对补件结果", { evidence: "INTERNAL matches 120" })
+    await field(dialog(p), "edition").selectOption({ index: 1 })
+    await save(p)
+    await expect(p.locator("h1 .badge")).toHaveText("待受理")
+    await expect(p.locator(".work-board")).toContainText("INTERNAL matches 120")
+    await g.reload()
+    await expect(g.locator(".cs-case .cm-entry")).toContainText("已核收")
+    await expect(g.locator("main")).not.toContainText("INTERNAL")
+    await fit(g)
+  } finally {
+    await g.close()
+  }
+})

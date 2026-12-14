@@ -10,6 +10,7 @@ from ..boards.base import (
     external,
     group,
     label,
+    link,
     note,
     page,
     register,
@@ -58,7 +59,7 @@ class CustomerFiles(Board):
     read = (*RIGHTS, Role.AUDITOR)
     write = RIGHTS
     model = PaperRequest
-    select = ("access__customer", "shipment", "owner__user")
+    select = ("access__customer", "shipment", "owner__user", "case")
     states = STATES
     columns = (
         "交接号|Ref.",
@@ -78,6 +79,7 @@ class CustomerFiles(Board):
     }
     search = (
         "number",
+        "case__number",
         "shipment__number",
         "shipment__hbl",
         "shipment__reference",
@@ -134,6 +136,10 @@ class CustomerFiles(Board):
                 "补件要求|Request",
                 [
                     ("单票|Shipment", external(r.shipment, "shipments")),
+                    (
+                        "服务工单|Service request",
+                        link(r.case, "service-cases") if r.case_id else "—",
+                    ),
                     ("客户|Customer", r.access.customer.name),
                     ("指定联系人|Contact", r.access.contact + " · " + r.access.username),
                     ("文件类型|Kind", label(KINDS[r.kind])),
@@ -224,6 +230,9 @@ class CustomerFiles(Board):
         help="提交后，指定联系人可在门户看到此请求。|The named recipient can see this request immediately.",
     )
     def new(self, _, d):
+        return self.request_file(d)
+
+    def request_file(self, d, case=None):
         j = d["shipment"]
         access = d["access"]
         ensure(
@@ -240,7 +249,7 @@ class CustomerFiles(Board):
         )
         ensure(d["due"] >= timezone.localdate(), "请核对补件期限。")
         distinct(j, access, d["kind"])
-        r = self.add(PaperRequest, "CP", owner=self.req.member, **d)
+        r = self.add(PaperRequest, "CP", owner=self.req.member, case=case, **d)
         follow(self.req, r)
         return r
 

@@ -5,7 +5,7 @@ from ..boards.base import external, group, label, note, page, stamp, state, tabl
 from ..boards.duties import live
 from ..boards.forms import pair
 from ..money import formatted
-from . import flow, offers
+from . import flow, offers, papers
 from .models import ENDED
 
 PLAN_STATES = {
@@ -172,7 +172,7 @@ def finance(c, sections, extra, prints):
 
 
 def display(board, c):
-    task = live(board.req, flow.path(c), flow.SOURCE).select_related("owner__user").first()
+    task = live(board.req, *papers.duty(c)).select_related("owner__user").first()
     sections = [
         group(
             "受理记录|Customer request",
@@ -209,6 +209,8 @@ def display(board, c):
                 "warning",
             )
         )
+    if section := papers.section(board, c):
+        sections.append(section)
     prints = []
     if board.req.commercial:
         finance(c, sections, extra, prints)
@@ -228,7 +230,9 @@ def display(board, c):
                 ],
             )
         )
-    history = c.history.select_related("actor__user", "portal", "attachment")
+    history = c.history.select_related("actor__user", "portal", "attachment").defer(
+        "attachment__data", "attachment__text"
+    )
     if not board.req.commercial:
         history = history.filter(commercial=False)
     sections.append(

@@ -34,6 +34,9 @@ CHANNEL = {
 STATES = {
     "new": "待受理|New",
     "waiting": "待客户补件|Awaiting information",
+    "file": "待客户交件|Awaiting document",
+    "receipt": "待核收原件|Check submission",
+    "filing": "待确认单证|Check reviewed document",
     "pricing": "待核价|Pricing",
     "review": "待独立复核|In review",
     "ready": "待交付报价|Ready to send",
@@ -52,6 +55,13 @@ EVENTS = {
     "bind": "关联单票|Linked shipment",
     "ask": "要求补件|Information requested",
     "reply": "客户补件|Information received",
+    "paper_request": "指定补件|File requested",
+    "paper_submit": "提交原件|File submitted",
+    "paper_return": "退回补正|Correction requested",
+    "paper_accept": "转入单证复核|Sent to document review",
+    "paper_void": "终止交接|File request closed",
+    "file_check": "核对已复核单证|File checked",
+    "file_archived": "原件归档待另补|Archived, new evidence needed",
     "note": "接洽记录|Contact",
     "pricing": "请求核价|Pricing requested",
     "price": "提交报价|Priced",
@@ -112,7 +122,7 @@ def move(
     resolve_action(board.req, path(c), SOURCE, EVENTS[action].split("|")[0] + " · " + c.number)
     revise(c, state=state, resolved_at=timezone.now() if state in ENDED else None, **(attrs or {}))
     event(board, c, action, proof, previous=previous, commercial=commercial, doc=doc, **facts)
-    if state not in ENDED:
+    if state not in (*ENDED, "file", "receipt"):
         task(board, c, owner)
 
 

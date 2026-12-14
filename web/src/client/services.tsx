@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { useState } from "react"
 import { Link, useParams, useNavigate } from "react-router-dom"
-import { Plus, ChevronRight, MessagesSquare, ClipboardList } from "lucide-react"
+import { Plus, ChevronRight, MessagesSquare, ClipboardList, FileText } from "lucide-react"
 import { useLang } from "../api"
 import { money, day, timestamp } from "../labels"
 import { nameOf, type Vocabulary } from "../movement"
@@ -9,6 +9,7 @@ import { useSubmit, Modal, FormFooter, Empty, Load, Flag } from "../ui"
 import { usePortal, useClientData } from "./runtime"
 import { PageTitle, SearchField, Views, Filter, Reset, Pages, useFilters, type Listing } from "./listing"
 import { Action } from "./actions"
+import { paperStates, paperKinds } from "./papers"
 import "./services.css"
 
 const path = "/client/services"
@@ -22,6 +23,9 @@ const kinds: Vocabulary = {
 const states: Vocabulary = {
   new: ["待受理", "Submitted"],
   waiting: ["待我补充", "Information needed"],
+  file: ["待交原件", "Document needed"],
+  receipt: ["核收中", "Checking receipt"],
+  filing: ["单证复核中", "Reviewing document"],
   pricing: ["核价中", "Pricing"],
   sent: ["待我确认报价", "Review offer"],
   accepted: ["待安排", "Accepted"],
@@ -103,6 +107,7 @@ type Offer = {
   }
 }
 type Detail = Row & {
+  papers: (RecordInfo & { kind: string; due: string; revision: number; state: string })[]
   request: string
   open: boolean
   messages: Message[]
@@ -472,6 +477,35 @@ export function ServiceDetail() {
         {r.state === "confirming" && (
           <div className="cb-response">
             {t("已验收，等待货代复核。", "Receipt submitted for final review.")}
+          </div>
+        )}
+        {r.papers.map((v) => (
+          <Link
+            className="cm-entry"
+            to={"/client/papers/" + v.id + (r.shipment ? "?job=" + r.shipment.id : "")}
+            key={v.id}
+          >
+            <FileText size={17} />
+            <div>
+              <strong>
+                {nameOf(t, paperKinds, v.kind)} · {v.number}
+              </strong>
+              <small>
+                {t("交件期限", "Document due")} · {v.due}
+                {v.revision ? " · V" + v.revision : ""}
+              </small>
+            </div>
+            <div>
+              <span className="cm-result" data-wait={["requested", "change"].includes(v.state)}>
+                {nameOf(t, paperStates, v.state)}
+              </span>
+            </div>
+            <ChevronRight size={17} />
+          </Link>
+        ))}
+        {r.state === "file" && !r.papers.length && (
+          <div className="cb-response">
+            {t("请联系货代核实单证权限。", "Contact your forwarder to check document access.")}
           </div>
         )}
         <Responses item={r} />

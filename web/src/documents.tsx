@@ -275,7 +275,12 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
     notice(t("已保存复核结果", "Review saved"))
     refresh()
     if (!isMail) {
-      if (!sheets.length) navigate("/shipments/" + row.shipment + "?tab=documents")
+      if (!sheets.length)
+        navigate(
+          row.handoff?.case?.resume
+            ? row.handoff.case.to
+            : "/shipments/" + row.shipment + "?tab=documents",
+        )
       else document.querySelector(".ls-sheet")?.scrollIntoView({ block: "start" })
     }
   })
@@ -469,6 +474,18 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
         ))}
         <div className="duo review-layout">
           <div className="stack">
+            {!isMail && row.handoff && (
+              <div className="actions">
+                <Link className="link" to={row.handoff.to}>
+                  {t("客户补件", "Client submission")} · {row.handoff.number} V{row.handoff.revision} ↗
+                </Link>
+                {row.handoff.case && (
+                  <Link className="link" to={row.handoff.case.to}>
+                    {t("服务工单", "Service request")} · {row.handoff.case.number} ↗
+                  </Link>
+                )}
+              </div>
+            )}
             {isMail && <Journey row={row} />}
             {isMail && <Thread row={row} />}
             <TableNotes rows={row.table_notes} />

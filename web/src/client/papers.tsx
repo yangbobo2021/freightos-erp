@@ -16,7 +16,7 @@ const views: Vocabulary = {
   office: ["货代核收中", "With forwarder"],
   done: ["已结束", "Finished"],
 }
-const states: Vocabulary = {
+export const paperStates: Vocabulary = {
   requested: ["待交件", "Requested"],
   change: ["待补正", "Correction needed"],
   received: ["货代核收中", "With forwarder"],
@@ -24,7 +24,11 @@ const states: Vocabulary = {
   void: ["已终止", "Discontinued"],
 }
 const verdict: Vocabulary = { return: ["退回补正", "Please correct"], accept: ["已核收", "On file"] }
-const kinds: Vocabulary = { ...documents, hbl: ["分单", "House bill"], mbl: ["直单", "Direct bill"] }
+export const paperKinds: Vocabulary = {
+  ...documents,
+  hbl: ["分单", "House bill"],
+  mbl: ["直单", "Direct bill"],
+}
 type Paper = {
   id: number
   version: number
@@ -38,6 +42,7 @@ type Paper = {
   revision: number
 }
 type Detail = Paper & {
+  case: { id: number; number: string } | null
   message: string
   closure: string
   closed_at: string | null
@@ -87,18 +92,18 @@ function UploadBox({ close, job, record }: Target & { close: () => void }) {
         <div className="modal-body stack">
           {record ? (
             <b>
-              {nameOf(t, kinds, record.kind)} · {record.number}
+              {nameOf(t, paperKinds, record.kind)} · {record.number}
             </b>
           ) : (
             <label>
               {t("文件类型", "Document type")}
               <select name="kind" required defaultValue="">
                 <option value="">{t("请选择", "Select")}</option>
-                {Object.keys(kinds)
+                {Object.keys(paperKinds)
                   .filter((k) => job.direct || k !== "mbl")
                   .map((k) => (
                     <option key={k} value={k}>
-                      {nameOf(t, kinds, k)}
+                      {nameOf(t, paperKinds, k)}
                     </option>
                   ))}
               </select>
@@ -176,7 +181,7 @@ export function Papers() {
                 <FileText size={17} />
                 <div>
                   <b>
-                    {nameOf(t, kinds, r.kind)} · {r.job}
+                    {nameOf(t, paperKinds, r.kind)} · {r.job}
                   </b>
                   <small>
                     {r.number} · {r.reference} {outstanding(r) && " · " + t("期限", "Due") + " " + r.due}
@@ -184,7 +189,7 @@ export function Papers() {
                 </div>
                 <div>
                   <span className="cm-result" data-wait={outstanding(r)}>
-                    {nameOf(t, states, r.state)}
+                    {nameOf(t, paperStates, r.state)}
                   </span>
                 </div>
                 <ChevronRight size={16} />
@@ -221,16 +226,23 @@ export function PaperDetail() {
         <div className="portal-line">
           <div>
             <h2>
-              {nameOf(t, kinds, r.kind)} · {r.job}
+              {nameOf(t, paperKinds, r.kind)} · {r.job}
             </h2>
             <p>
               {r.reference} {outstanding(r) && t("交件期限", "Due") + " · " + r.due}
             </p>
           </div>
           <span className="cm-result" data-wait={outstanding(r)}>
-            {nameOf(t, states, r.state)}
+            {nameOf(t, paperStates, r.state)}
           </span>
         </div>
+        {r.case && (
+          <div className="portal-line">
+            <Link className="link" to={"/client/services/" + r.case.id + "?job=" + r.shipment}>
+              {t("查看服务申请", "View service request")} · {r.case.number} ↗
+            </Link>
+          </div>
+        )}
         {r.message && <div className="cm-text">{r.message}</div>}
         {r.closure && (
           <div className="portal-line">

@@ -2112,5 +2112,6 @@
   "请核对分润账单抬头与当前往来单位。": "Check the settlement name against the current party.",
   "本次没有需要单独出账的往来。": "There are no new amounts to bill.",
   "同一批次存在相同往来方和方向，请核对货主与代理。": "Check the client and agents. The same party and direction occur twice.",
-  "结算抬头或账单依据已变化，请退回重新制单。": "The settlement name or bill details have changed. Return this allocation for revision."
+  "结算抬头或账单依据已变化，请退回重新制单。": "The settlement name or bill details have changed. Return this allocation for revision.",
+  "请先复核本次核收的单证，再确认补件。": "Review the document from this submission before confirming the file."
 }

@@ -140,7 +140,14 @@ def offer_data(c, v):
     )
 
 
-def detail(c):
+def detail(req, c):
+    papers = []
+    if c.shipment_id and permitted(req, "documents"):
+        papers = list(
+            c.papers.filter(workspace=req.workspace, access=req.portal, shipment=c.shipment)
+            .order_by("-pk")
+            .values("id", "number", "state", "due", "kind", "revision")
+        )
     proposals = c.plans.exclude(portal_digest="").filter(sent_at__isnull=False)
     messages = [
         dict(
@@ -156,6 +163,7 @@ def detail(c):
     ]
     return dict(
         **summary(c),
+        papers=papers,
         request=c.request,
         messages=messages,
         offers=[offer_data(c, v) for v in proposals],
@@ -231,7 +239,7 @@ class Services(ClientEndpoint):
     def get(self, request, pk=None):
         q = rows(request)
         if pk is not None:
-            return Response(detail(get_object_or_404(q, pk=positive_id(pk))))
+            return Response(detail(request, get_object_or_404(q, pk=positive_id(pk))))
         data = request.query_params
         if j := data.get("job"):
             require(request, "track")

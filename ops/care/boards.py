@@ -8,7 +8,7 @@ from ..boards.base import Board, command, external, label, link, page, register,
 from ..boards.forms import Lookup, area, choice, count, day, flag, instant, lines, proof, ref, text
 from ..boards.freight import JOBS, PARTIES, currency, ensure, money
 from ..models import Document, Membership, Role
-from . import flow, offers, panels
+from . import flow, offers, panels, papers
 from .models import ENDED, ServiceCase
 
 PEOPLE = Lookup(
@@ -102,7 +102,7 @@ class ServiceCases(Board):
             active=Count("pk", filter=~Q(state__in=ENDED)),
             late=Count("pk", filter=~Q(state__in=ENDED) & Q(due_on__lt=timezone.localdate())),
             open_issues=Count("pk", filter=Q(state="disputed")),
-            waiting=Count("pk", filter=Q(state__in=["sent", "waiting", "delivered"])),
+            waiting=Count("pk", filter=Q(state__in=["sent", "waiting", "delivered", "file"])),
         )
         return page(
             metrics=[
@@ -170,6 +170,43 @@ class ServiceCases(Board):
 
         permitted_contact(self.req, c)
         flow.event(self, c, "message", c.number, message=d["message"])
+
+    @command(
+        "request-file",
+        "指定原件补交|Request original file",
+        [
+            choice("kind", "所需文件|Required document", papers.KINDS),
+            day("due", "交件期限|Submission due"),
+            area("message", "对客补件要求|Instructions visible to customer", 600, True),
+        ],
+        roles=papers.STAFF,
+        when=lambda c: c.portal_id and c.shipment_id and c.state == "new",
+        help="向工单原联系人请求一份文件，须已授权本票单证。|Ask the original contact for one file. Document access is required.",
+    )
+    def request_file(self, c, d):
+        from ..portal.desk import CustomerFiles
+        from ..portal.services import permitted_contact
+
+        permitted_contact(self.req, c)
+        r = CustomerFiles(self.req).request_file(
+            dict(d, shipment=c.shipment, access=c.portal), case=c
+        )
+        return papers.SLUG, r
+
+    def check_fields(self, c):
+        return papers.inputs(c)
+
+    @command(
+        "file-check",
+        "核对补件结果|Confirm document review",
+        "check_fields",
+        roles=papers.STAFF,
+        when=lambda c: c.state == "filing",
+        style="primary",
+        help="复核单证后恢复办理。已归档原件只登记退回，需另补原件。|Resume after review. Archived files need replacement.",
+    )
+    def file_check(self, c, d):
+        papers.finish(self, c, d)
 
     def ask_fields(self, c):
         prompt = (
@@ -386,7 +423,7 @@ class ServiceCases(Board):
             ),
         ],
         roles=LEADS,
-        when=lambda c: c.state not in ENDED,
+        when=lambda c: c.state not in (*ENDED, "file", "receipt"),
         style="danger",
     )
     def void(self, c, d):

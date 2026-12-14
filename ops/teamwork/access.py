@@ -247,6 +247,8 @@ def next_step(task, board, obj):
             plan = _related(obj, "plans", revision=obj.revision)
             return need("review", plan.author_id) if plan else Eligibility()
         if obj.portal_id:
+            if obj.state == "filing":
+                return need("file-check")
             if obj.state == "ready":
                 return need("publish")
             if obj.state == "confirming":
