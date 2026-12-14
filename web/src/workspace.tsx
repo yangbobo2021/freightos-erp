@@ -22,6 +22,7 @@ import {
   ChevronDown,
   ChevronsUpDown,
   CircleAlert,
+  CalendarClock,
   ClipboardList,
   Container,
   FileCheck2,
@@ -69,6 +70,7 @@ import "./detail.css"
 import "./workspace.css"
 
 import Studio from "./studio"
+import { noticeAccess } from "./carrier/detect"
 import { Decisions } from "./agenda"
 const Details = lazy(() => import("./detail").then((m) => ({ default: m.Details })))
 const Opening = lazy(() => import("./opening"))
@@ -97,6 +99,7 @@ const BillRuns = lazy(() => import("./billruns"))
 const Handover = lazy(() => import("./handover"))
 const Work = lazy(() => import("./work"))
 const BriefView = lazy(() => import("./brief"))
+const CarrierNotices = lazy(() => import("./carrier"))
 type Navigation = [string, LucideIcon, string, number?]
 function navigation(
   t: T,
@@ -106,6 +109,7 @@ function navigation(
   planning: boolean,
   reporting: boolean,
   handover: boolean,
+  notices: boolean,
 ): [string, Navigation[]][] {
   const entry = (kind: Kind, icon: LucideIcon, count?: number): Navigation => [
     "/" + kind,
@@ -130,6 +134,9 @@ function navigation(
         ["/work/air-files", Plane, t("空运中心", "Air freight")],
         entry("shipments", Ship),
         entry("consols", Boxes),
+        ...(notices
+          ? [["/carrier-notices", CalendarClock, t("承运改期", "Carrier changes")] as Navigation]
+          : []),
         ...(handover
           ? [["/handover", ArrowLeftRight, t("机构交接", "Office transfers")] as Navigation]
           : []),
@@ -214,6 +221,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
     staff.includes(workspace.role),
     reporting,
     handover,
+    noticeAccess(workspace.role),
   )
   const accessible = (Object.keys(labels) as Kind[]).filter(
     (kind) =>
@@ -568,6 +576,16 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                     </Suspense>
                   }
                 />
+                {noticeAccess(workspace.role) && (
+                  <Route
+                    path="/carrier-notices/:id?"
+                    element={
+                      <Suspense fallback={<Load />}>
+                        <CarrierNotices key={pathname} />
+                      </Suspense>
+                    }
+                  />
+                )}
                 <Route
                   path="/studio/:id"
                   element={

@@ -108,7 +108,7 @@ class Notices(ReadRecords):
                 "facts": data,
                 "options": candidates,
                 "history": history(item),
-                "actions": review.actions(item),
+                "actions": review.actions(request, item),
             }
         )
 

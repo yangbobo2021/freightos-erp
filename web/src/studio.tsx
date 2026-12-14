@@ -32,6 +32,8 @@ import {
 } from "./decisions"
 import { nameOf } from "./movement"
 import { suggest, type GoalMode } from "./questions/goal"
+import { isChange, noticeAccess } from "./carrier/detect"
+import NewNotice from "./carrier/new"
 import "./studio.css"
 
 function usePropose() {
@@ -112,7 +114,8 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
     [strategy, setStrategy] = useState<Strategy | "">(""),
     [history, setHistory] = useState(true),
     [remote, setRemote] = useState(false),
-    [action, setAction] = useState<GoalMode>("auto")
+    [action, setAction] = useState<GoalMode | "carrier">("auto"),
+    [intake, setIntake] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
   const { propose, busy, error, failedSource } = usePropose()
   const navigate = useNavigate()
@@ -136,13 +139,19 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
         )
       : t("输入单票编号跟进，或查询运输进度…", "Enter a shipment number to follow up or track freight…")
   const value = text.trim()
-  const automatic = suggest(value, "auto", deskWork)
-  const route = action === "auto" ? automatic : suggest(value, action, deskWork)
+  const predicted = suggest(value, "auto", deskWork)
+  const automatic =
+    !["job", "inbox", "finance"].includes(predicted) && isChange(value.normalize("NFKC"), workspace.role)
+      ? "carrier"
+      : predicted
+  const route =
+    action === "auto" ? automatic : action === "carrier" ? "carrier" : suggest(value, action, deskWork)
+  const carrier = route === "carrier" && noticeAccess(workspace.role)
   const question = route === "answer" || route === "finance" || route === "freight"
   const quote = route === "quote" || route === "inbox"
   const provider = !!value && !compact && quote && remote
   const size = Array.from(value).length
-  const limit = question ? 1500 : 12000
+  const limit = carrier ? 60000 : question ? 1500 : 12000
   const exceeds = size > limit
   const label = {
     answer: t("查询业务", "Business query"),
@@ -151,17 +160,24 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
     quote: t("委托方案", "Enquiry plan"),
     job: t("单票跟进", "Job follow-up"),
     inbox: t("来件方案", "Inbox plan"),
+    carrier: t("承运改期", "Carrier change"),
   }[automatic]
-  const send = question
-    ? t("查询", "Ask")
-    : compact
-      ? t("生成方案", "Plan")
-      : t("生成方案", "Prepare plan")
+  const send = carrier
+    ? t("核对通知", "Review notice")
+    : question
+      ? t("查询", "Ask")
+      : compact
+        ? t("生成方案", "Plan")
+        : t("生成方案", "Prepare plan")
   function submit(event: FormEvent) {
     event.preventDefault()
     if (busy || exceeds) return
     if (!value) {
       if (compact) navigate("/studio")
+      return
+    }
+    if (carrier) {
+      setIntake(true)
       return
     }
     if (question) {
@@ -219,12 +235,15 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
       disabled={busy}
       onChange={(e) => {
         setRemote(false)
-        setAction(e.target.value as GoalMode)
+        setAction(e.target.value as GoalMode | "carrier")
       }}
     >
       <option value="auto">
         {t("自动", "Auto")} · {label}
       </option>
+      {noticeAccess(workspace.role) && (
+        <option value="carrier">{t("核对承运改期", "Review a carrier change")}</option>
+      )}
       <option value="query">{t("仅查询业务", "Query only")}</option>
       {automatic !== "finance" && (
         <option value="work">
@@ -257,140 +276,159 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
     </button>
   )
   return (
-    <form className={"plan-box" + (compact ? " compact" : "")} onSubmit={submit}>
-      {compact ? (
-        <div className="plan-mini">
-          <button type="button" className="plan-mark" onClick={() => navigate("/studio")}>
-            <Sparkles size={17} /> {t("智能作业", "Plan work")}
-          </button>
-          {field}
-          {picker}
-          {submitButton}
-        </div>
-      ) : (
-        <>
-          <div className="plan-title">
-            <div className="plan-mark">
-              <Sparkles size={19} />
-              {t("需要处理什么？", "What needs attention?")}
-            </div>
-            <span>{provider ? workspace.model : t("本地处理", "Local processing")}</span>
-          </div>
-          {field}
-          <div className="plan-controls">
+    <>
+      {intake && noticeAccess(workspace.role) && (
+        <NewNotice initial={text} close={() => setIntake(false)} />
+      )}
+      <form className={"plan-box" + (compact ? " compact" : "")} onSubmit={submit}>
+        {compact ? (
+          <div className="plan-mini">
+            <button type="button" className="plan-mark" onClick={() => navigate("/studio")}>
+              <Sparkles size={17} /> {t("智能作业", "Plan work")}
+            </button>
+            {field}
             {picker}
-            {deskWork && (
-              <>
-                <button type="button" className="plain link" onClick={() => open({ kind: "inbox" })}>
-                  <Inbox size={15} />
-                  {t("导入来件", "Import email")}
-                </button>
-                {quote && (
-                  <>
-                    <select
-                      title={t("方案偏好", "Preference")}
-                      value={strategy}
-                      onChange={(e) => setStrategy(e.target.value as Strategy | "")}
-                    >
-                      <option value="">{t("识别业务目标", "Infer objective")}</option>
-                      {Object.keys(strategies).map((s) => (
-                        <option key={s} value={s}>
-                          {nameOf(t, strategies, s)}
-                        </option>
-                      ))}
-                    </select>
-                    <label className="check">
-                      <input
-                        type="checkbox"
-                        checked={history}
-                        onChange={(e) => setHistory(e.target.checked)}
-                      />
-                      {t("参考客户历史", "Use customer history")}
-                    </label>
-                    {workspace.ai && workspace.provider && (
+            {submitButton}
+          </div>
+        ) : (
+          <>
+            <div className="plan-title">
+              <div className="plan-mark">
+                <Sparkles size={19} />
+                {t("需要处理什么？", "What needs attention?")}
+              </div>
+              <span>{provider ? workspace.model : t("本地处理", "Local processing")}</span>
+            </div>
+            {field}
+            <div className="plan-controls">
+              {picker}
+              {noticeAccess(workspace.role) && !value && (
+                <Link className="plain link" to="/carrier-notices">
+                  <Route size={15} />
+                  {t("承运改期", "Carrier changes")}
+                </Link>
+              )}
+              {deskWork && (
+                <>
+                  <button type="button" className="plain link" onClick={() => open({ kind: "inbox" })}>
+                    <Inbox size={15} />
+                    {t("导入来件", "Import email")}
+                  </button>
+                  {quote && (
+                    <>
+                      <select
+                        title={t("方案偏好", "Preference")}
+                        value={strategy}
+                        onChange={(e) => setStrategy(e.target.value as Strategy | "")}
+                      >
+                        <option value="">{t("识别业务目标", "Infer objective")}</option>
+                        {Object.keys(strategies).map((s) => (
+                          <option key={s} value={s}>
+                            {nameOf(t, strategies, s)}
+                          </option>
+                        ))}
+                      </select>
                       <label className="check">
                         <input
                           type="checkbox"
-                          checked={remote}
-                          disabled={!value}
-                          onChange={(e) => setRemote(e.target.checked)}
+                          checked={history}
+                          onChange={(e) => setHistory(e.target.checked)}
                         />
-                        {t("允许本次模型解析", "Use AI provider once")}
+                        {t("参考客户历史", "Use customer history")}
                       </label>
-                    )}
-                  </>
-                )}
-              </>
-            )}
-            {submitButton}
-          </div>
-        </>
-      )}
-      {exceeds ? (
-        <Flag danger>
-          {t(
-            `已输入 ${size} 字。本次最多 ${limit} 字，未截断或提交。`,
-            `${size} characters entered. Maximum ${limit}. Nothing was truncated or submitted.`,
-          )}
-        </Flag>
-      ) : (
-        !!value && (
-          <div className="goal-hint" role="status">
-            {question
-              ? t(
-                  "仅查询当前机构记录，不建立方案。",
-                  "Read-only check in this office. No plan will be created.",
-                )
-              : action === "mail"
-                ? t(
-                    "原文中的编号仅作为委托内容。先核对方案，再确认行动。",
-                    "Reference numbers stay in the pasted enquiry. Review the plan before confirming any action.",
-                  )
-                : route === "inbox"
-                  ? t("按来件编号读取收件箱中的原始内容。", "Uses the original message in your inbox.")
-                  : t(
-                      "先生成待核对方案，确认行动后才写入业务。",
-                      "Prepare a plan for review. No action until you confirm.",
-                    )}
-          </div>
-        )
-      )}
-      {provider && (
-        <Flag>
-          {t(
-            "仅发送本次输入或指定来件的主题和正文至已配置的模型服务。请先确认可共享这些资料。",
-            "Only this text or the selected mail subject and body goes to the configured provider. Check permission before proceeding.",
-          )}
-        </Flag>
-      )}
-      {!!error && (
-        <Flag danger>
-          {error}
-          {failedSource && failedSource === text && quote && !provider && (
-            <div className="actions">
-              <button
-                className="btn tiny"
-                disabled={busy || exceeds}
-                type="button"
-                onClick={() =>
-                  propose(
-                    {
-                      text,
-                      strategy,
-                      use_history: history,
-                      ...(action === "mail" ? { as_enquiry: true } : {}),
-                    },
-                    false,
-                  )
-                }
-              >
-                {t("改用本地解析", "Continue locally")}
-              </button>
+                      {workspace.ai && workspace.provider && (
+                        <label className="check">
+                          <input
+                            type="checkbox"
+                            checked={remote}
+                            disabled={!value}
+                            onChange={(e) => setRemote(e.target.checked)}
+                          />
+                          {t("允许本次模型解析", "Use AI provider once")}
+                        </label>
+                      )}
+                    </>
+                  )}
+                </>
+              )}
+              {submitButton}
             </div>
-          )}
-        </Flag>
-      )}
-    </form>
+          </>
+        )}
+        {exceeds ? (
+          <Flag danger>
+            {t(
+              `已输入 ${size} 字。本次最多 ${limit} 字，未截断或提交。`,
+              `${size} characters entered. Maximum ${limit}. Nothing was truncated or submitted.`,
+            )}
+          </Flag>
+        ) : (
+          !!value && (
+            <div className="goal-hint" role="status">
+              {carrier
+                ? t(
+                    "在本机构核对改期原文、班次和受影响的单票，不向外发送。",
+                    "Check the original, service and affected shipments locally. Nothing will be sent externally.",
+                  )
+                : question
+                  ? t(
+                      "仅查询当前机构记录，不建立方案。",
+                      "Read-only check in this office. No plan will be created.",
+                    )
+                  : action === "mail"
+                    ? t(
+                        "原文中的编号仅作为委托内容。先核对方案，再确认行动。",
+                        "Reference numbers stay in the pasted enquiry. Review the plan before confirming any action.",
+                      )
+                    : route === "inbox"
+                      ? t(
+                          "按来件编号读取收件箱中的原始内容。",
+                          "Uses the original message in your inbox.",
+                        )
+                      : t(
+                          "先生成待核对方案，确认行动后才写入业务。",
+                          "Prepare a plan for review. No action until you confirm.",
+                        )}
+            </div>
+          )
+        )}
+        {provider && (
+          <Flag>
+            {t(
+              "仅发送本次输入或指定来件的主题和正文至已配置的模型服务。请先确认可共享这些资料。",
+              "Only this text or the selected mail subject and body goes to the configured provider. Check permission before proceeding.",
+            )}
+          </Flag>
+        )}
+        {!!error && (
+          <Flag danger>
+            {error}
+            {failedSource && failedSource === text && quote && !provider && (
+              <div className="actions">
+                <button
+                  className="btn tiny"
+                  disabled={busy || exceeds}
+                  type="button"
+                  onClick={() =>
+                    propose(
+                      {
+                        text,
+                        strategy,
+                        use_history: history,
+                        ...(action === "mail" ? { as_enquiry: true } : {}),
+                      },
+                      false,
+                    )
+                  }
+                >
+                  {t("改用本地解析", "Continue locally")}
+                </button>
+              </div>
+            )}
+          </Flag>
+        )}
+      </form>
+    </>
   )
 }
 

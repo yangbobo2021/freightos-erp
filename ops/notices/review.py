@@ -3,6 +3,7 @@
 
 import hashlib
 import json
+from copy import deepcopy
 from hmac import compare_digest
 
 from django.core.signing import Signer
@@ -12,6 +13,7 @@ from rest_framework.renderers import JSONRenderer
 
 from ..access import Conflict, record_event, revise
 from ..airports import airports
+from ..dispatches.common import STAFF as CAN_NOTIFY
 from ..models import Task
 from ..sea import sailing
 from . import impact, intake, matching, reading, timing
@@ -217,9 +219,20 @@ def prepare(req, item):
     return source, inputs, plan, seal
 
 
+def visible_plan(req, plan):
+    # The digest must still cover notice changes even for a dispatcher who
+    # cannot read the separate customer and agent correspondence.
+    if req.member.role in CAN_NOTIFY:
+        return plan
+    shown = deepcopy(plan)
+    for job in shown["effect"]["jobs"]:
+        job["notices"] = []
+    return shown
+
+
 def preview(req, item):
     _, _, plan, seal = prepare(req, item)
-    return dict(proposal=plan, signature=signature(seal))
+    return dict(proposal=visible_plan(req, plan), signature=signature(seal))
 
 
 def apply(req, item):
@@ -263,7 +276,7 @@ def apply(req, item):
     )
 
 
-def actions(item):
+def actions(req, item):
     rows = list(item.actions.select_related("actor__user").order_by("-pk"))
     ids = {t["id"] for r in rows for t in r.result["tasks"]}
     tasks = Task.objects.filter(workspace_id=item.workspace_id).in_bulk(ids)
@@ -282,7 +295,7 @@ def actions(item):
             id=r.pk,
             at=r.created_at,
             actor=r.actor.user.username,
-            proposal=r.proposal,
+            proposal=visible_plan(req, r.proposal),
             result={**r.result, "tasks": [status(t) for t in r.result["tasks"]]},
         )
         for r in rows

@@ -505,6 +505,36 @@ class Flights(ChangeCase, GroundCase):
         self.apply(msg, data, plan)
         self.assertEqual(self.extra(order)["segments"][0], past)
 
+    def test_correspondence_hidden_from_dispatch_still_invalidates_its_unapplied_review(self):
+        from ops.dispatches.models import DispatchNotice
+
+        p, _, _ = self.connect()
+        msg = self.receive(f"Flight PN301 PVG-DOH\nArrival {self.stamp(13)}")
+        data = self.instruction(msg, p)
+        item = DispatchNotice.objects.create(
+            workspace=self.workspace,
+            number="N-DELIVERY-A",
+            shipment_id=self.jobs[0]["id"],
+            recipient_id=self.customer["id"],
+            audience="customer",
+            topic="alert",
+            state="sent",
+            due=self.day(1),
+            owner=Membership.objects.get(workspace=self.workspace, user=self.owner),
+        )
+        official = self.edit(msg, "preview", **data)
+        self.assertIn(item.number, str(official))
+        dispatch = self.member("dispatch")
+        self.use(dispatch, self.workspace)
+        plan = self.edit(msg, "preview", **data)
+        self.assertNotIn(item.number, str(plan))
+        DispatchNotice.objects.filter(pk=item.pk).update(version=2, state="confirmed")
+        self.apply(msg, data, plan, 409)
+        self.apply(msg, data, self.edit(msg, "preview", **data))
+        self.assertNotIn(item.number, str(self.detail(msg)["actions"]))
+        self.use(self.owner, self.workspace)
+        self.assertIn(item.number, str(self.detail(msg)["actions"]))
+
 
 class Sailings(ChangeCase):
     def test_approved_sailing_changes_link_each_affected_job_and_keep_private_mail_internal(self):
