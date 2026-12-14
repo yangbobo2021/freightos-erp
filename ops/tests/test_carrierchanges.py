@@ -395,6 +395,77 @@ class Flights(ChangeCase, GroundCase):
         self.assertEqual(current["proposal"], first["proposal"])
         self.assertEqual(self.extra(q)["remaining"]["pieces"], 24)
 
+    def test_local_airport_and_business_days_agree_across_the_change_and_recovery(self):
+        from ops.supply.models import Dispatch
+
+        self.base = (timezone.now() + timedelta(days=2)).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
+        self.setup_file()
+        flight = self.flight("RG015", at=5, eta=14)
+        booking = self.book([flight])
+        self.act(booking, "accept", dict(evidence="Original confirmation"))
+        due = self.base.date()
+        Dispatch.objects.create(
+            workspace=self.workspace,
+            shipment_id=self.jobs[0]["id"],
+            owner_id=self.customer["id"],
+            number="DP-10",
+            deadline=due,
+            evidence="Customer request",
+        )
+
+        def signals():
+            return [
+                i
+                for i in self.call("get", "decisions", dict(group="air"))["results"]
+                if i["kind"] == "air_target"
+            ]
+
+        self.assertFalse(signals())
+        msg = self.receive(f"Flight RG015 PVG-FRA\nRevised ETA {self.stamp(18)}")
+        data = self.instruction(msg, flight)
+        plan = self.edit(msg, "preview", **data)
+        impact = plan["proposal"]["effect"]
+        (line,) = impact["jobs"]
+        self.assertEqual(impact["bookings"][0]["legs"][0]["arrive"][:10], str(due))
+        self.assertEqual(line["office_zone"], "Asia/Shanghai")
+        self.assertEqual(line["last_arrival"], str(due + timedelta(days=1)))
+        self.assertEqual(line["deadline"], str(due))
+        self.apply(msg, data, plan)
+        path = f"flight-recovery/{flight['id']}"
+
+        def propose():
+            version = self.call("get", path)["flight"]["version"]
+            return self.call("post", path + "/preview", dict(ids=[booking["id"]]), 200, version)
+
+        def confirm(review, status):
+            approval = dict(
+                booking=booking["id"],
+                operation="check",
+                accept_late=True,
+                evidence="Customer agreed to next day",
+            )
+            self.call(
+                "post",
+                path,
+                dict(ticket=review["ticket"], checked=True, approvals=[approval]),
+                status,
+                review["proposal"]["flight"]["version"],
+            )
+
+        preview = propose()
+        choice = preview["proposal"]["rows"][0]["choice"]
+        self.assertEqual(choice["late_days"], 1)
+        self.assertEqual(choice["arrival"], line["last_arrival"])
+        self.workspace.time_zone = "Asia/Tokyo"
+        self.workspace.save(update_fields=["time_zone"])
+        confirm(preview, 409)
+        confirm(propose(), 201)
+        self.assertEqual(len(signals()), 1)
+        Dispatch.objects.update(state="void")
+        self.assertFalse(signals())
+
     def test_split_consignments_confirm_only_actual_loads_and_keep_customer_deadline(self):
         from ops.models import Shipment
 

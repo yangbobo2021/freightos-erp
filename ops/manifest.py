@@ -12,6 +12,7 @@ from rest_framework.exceptions import ValidationError
 from .access import next_number, record_event
 from .boards.forms import validate
 from .boards.sheets import message, read
+from .commitments import due
 from .freight import verify_cargo
 from .localization import message as localized
 from .models import Customer, Shipment, Stage
@@ -81,6 +82,7 @@ class Line:
                 j.pk,
                 j.version,
                 j.quote.version if j.quote_id else None,
+                str(due(j) or ""),
                 [[c.pk, c.version] for c in sorted(j.cargo_lines.all(), key=lambda row: row.pk)],
             ]
             if j
@@ -137,7 +139,7 @@ def matches(board, records):
         Shipment.objects.filter(workspace=board.ws)
         .filter(Q(number__in=numbers) | Q(hbl__in=houses))
         .select_related("quote")
-        .prefetch_related("cargo_lines")
+        .prefetch_related("cargo_lines", "order_batches")
     )
     by_number = {}
     by_house = {}

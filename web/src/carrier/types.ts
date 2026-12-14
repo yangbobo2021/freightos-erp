@@ -136,6 +136,9 @@ export type Job = Ref &
     deadline: string | null
     delivery_by?: string | null
     last_arrival?: string | null
+    office_zone?: string
+    cutoff_day?: string | null
+    ready_on?: string | null
     notices: (Ref & { state: string; topic: string; audience: string })[]
   }
 export type Plan = {

@@ -2,7 +2,7 @@
 """Use the existing booking and vessel controls for both previews and application."""
 
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import datetime, timedelta
 
 from django.db.models import Prefetch
 from django.utils import timezone
@@ -13,10 +13,10 @@ from ..air import flights
 from ..air.common import GROUND, Amount
 from ..air.models import AirLoad, Flight, Hop
 from ..air.planner import active_hops, start_of
+from ..commitments import due
 from ..dispatches.models import DispatchNotice
 from ..models import Consol
 from ..records import ensure_open
-from ..sea.planning import due
 from .matching import AIR
 from .timing import station_time
 
@@ -140,12 +140,14 @@ def airborne(req, flight, selection, operation, proof):
     jobs = []
     for order, rebook in affected:
         segments, links = connection(order, flight, proposed, cancel)
-        final = None if rebook else date.fromisoformat(segments[-1]["arrive"][:10])
+        final = (
+            None if rebook else timezone.localdate(datetime.fromisoformat(segments[-1]["arrive"]))
+        )
         first = segments[0]
         cutoff = (
             None
             if cancel or first["departed"]
-            else date.fromisoformat((first["cutoff"] or first["depart"])[:10])
+            else timezone.localdate(datetime.fromisoformat(first["cutoff"] or first["depart"]))
         )
         bookings.append(
             dict(
@@ -197,6 +199,8 @@ def airborne(req, flight, selection, operation, proof):
                     rebook=rebook,
                     delivery_by=by,
                     last_arrival=final,
+                    office_zone=req.workspace.time_zone,
+                    cutoff_day=cutoff,
                     ready_on=j.ready_on,
                     deadline=by if by and final and by < final else None,
                     ready=j.ready_on if cutoff and j.ready_on and j.ready_on > cutoff else None,

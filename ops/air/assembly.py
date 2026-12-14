@@ -2,7 +2,7 @@
 """Combine confirmed instructions into a carrier request without re-keying jobs."""
 
 from copy import copy
-from datetime import date, datetime, time, timedelta
+from datetime import datetime, time, timedelta
 
 from django.db.models import Prefetch
 from django.utils import timezone
@@ -11,6 +11,7 @@ from .. import manifest
 from ..access import Conflict, record_event
 from ..boards.base import external, group, label, note, option, suggestions, table
 from ..boards.forms import Lookup, area, code, count, flag, instant, lines, proof, ref, text
+from ..commitments import due as deadline
 from ..freight import verify_cargo
 from ..localization import message as localized
 from ..models import CargoLine, Shipment, Stage
@@ -27,7 +28,9 @@ def eligible(q, req, obj):
     return (
         q.filter(mode="air", stage=Stage.DRAFT, consol=None)
         .select_related("quote")
-        .prefetch_related(Prefetch("cargo_lines", queryset=CargoLine.objects.order_by("pk")))
+        .prefetch_related(
+            Prefetch("cargo_lines", queryset=CargoLine.objects.order_by("pk")), "order_batches"
+        )
     )
 
 
@@ -81,11 +84,6 @@ OPEN = [
     ),
     proof("主单总数及申请核对依据|Master totals and request evidence"),
 ]
-
-
-def deadline(j):
-    if j.quote_id and (value := j.quote.timing.get("requested")):
-        return date.fromisoformat(value)
 
 
 def quoted_carriers(rows):
@@ -153,6 +151,7 @@ def capture(rows):
             pieces=r["pieces"],
             house=r["house"],
             quote=j.quote.version if j.quote_id else None,
+            due=str(deadline(j) or ""),
             cargo=[[x.pk, x.version] for x in j.cargo_lines.all()],
         )
         for r in rows

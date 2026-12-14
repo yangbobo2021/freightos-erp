@@ -38,6 +38,7 @@ from ..boards.freight import (
     lane,
 )
 from ..boards.freight import amount_text as fmt
+from ..commitments import due
 from ..models import Consol, Role, Stage
 from ..movement import CONTAINERS, WATER
 from ..planning import SNAPSHOT
@@ -53,7 +54,7 @@ from .instructions import ShippingPapers, paper_table
 from .loads import HANDLERS as WAREHOUSE
 from .loads import open_unit
 from .models import RELEASED, Booking
-from .planning import CHOICES, attach, current, due, suggest, summary, total
+from .planning import CHOICES, attach, current, suggest, summary, total
 from .service import (
     BOOKING,
     CHANNELS,

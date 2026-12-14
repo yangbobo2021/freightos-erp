@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Transportation, unreviewed evidence and the open work that owns it."""
 
-from datetime import date, timedelta
+from datetime import timedelta
 from itertools import groupby, islice
 from operator import attrgetter
 
@@ -15,6 +15,7 @@ from ..air.models import AirBooking, GroundReceipt, Hop
 from ..air.timetable import live, plan_day
 from ..boards.related import permitted_batch
 from ..checks import FIELDS, document_differences
+from ..commitments import due as arrival_due
 from ..decisions.referrals import active as valid_recipient
 from ..decisions.visibility import visible
 from ..models import Enquiry, PlanAssignment, Quote, Shipment, Stage, Task
@@ -167,18 +168,18 @@ def air_targets(ctx):
     if ctx.role not in DESK:
         return
     jobs = (
-        Shipment.objects.filter(workspace=ctx.ws, mode="air", quote__isnull=False)
+        Shipment.objects.filter(workspace=ctx.ws, mode="air")
         .exclude(stage__in=(*FINAL, Stage.ARRIVED, Stage.RELEASED, Stage.DELIVERED))
         .exclude(direction="import", stage=Stage.CLEARED)
         .filter(Exists(live()))
         .annotate(effective_eta=plan_day("eta"))
         .select_related("consol", "quote")
+        .prefetch_related("order_batches")
         .only("number", "customer_name", "owner_id", "hbl", "quote__timing", "consol__mbl")
     )
     for j in jobs.iterator(chunk_size=250):
-        if not (requested := j.quote.timing.get("requested")):
+        if not (deadline := arrival_due(j)):
             continue
-        deadline = date.fromisoformat(requested)
         overdue = deadline < ctx.today
         eta = j.effective_eta
         if not overdue and (not eta or eta <= deadline):

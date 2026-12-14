@@ -25,11 +25,11 @@ from .access import (
     revise,
     scoped,
 )
+from .commitments import due
 from .localization import message as localized
 from .models import Audit, Consol, Milestone, Stage, Task
 from .records import text_input
 from .sea import sailing
-from .sea.planning import due
 
 LABELS = {
     "cutoff": r"cut[\s-]?off|截关(?:日[期]?|时间)?",

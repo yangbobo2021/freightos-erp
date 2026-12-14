@@ -25,6 +25,14 @@ import {
 function Outline({ plan: p }: { plan: Plan }) {
   const { t } = useLang()
   const w = p.window
+  const time = (at: string) =>
+    w.zone
+      ? new Intl.DateTimeFormat("sv-SE", {
+          timeZone: w.zone,
+          dateStyle: "short",
+          timeStyle: "short",
+        }).format(new Date(at))
+      : timestamp(at)
   const trimmed = p.rows.filter((r) => r.limited).length
   const late = p.rows.filter((r) => r.choice?.late_days).length
   return (
@@ -48,7 +56,7 @@ function Outline({ plan: p }: { plan: Plan }) {
           {strategy(t)[w.priority]}
         </p>
         <p>
-          {timestamp(w.earliest)} – {timestamp(w.latest)} · {p.scanned}{" "}
+          {time(w.earliest)} – {time(w.latest)} {w.zone} · {p.scanned}{" "}
           {t("班在查找范围内", "flights in scope")}
         </p>
         {!!trimmed && (
@@ -123,7 +131,7 @@ function Explanation({ row: r, flights }: { row: Booking; flights: Map<number, O
           <div className="ar-top">
             <b>{c.operation === "check" ? t("建议保留", "Keep itinerary") : t("建议改配", "Rebook")}</b>
             <span>
-              {t("预计抵达", "Arrival")} · {c.arrival}
+              {t("预计抵达日", "Arrival date")} · {c.arrival}
             </span>
             {c.late_days > 0 && (
               <b className="ar-late">{t("晚 " + c.late_days + " 天", c.late_days + " days late")}</b>
@@ -167,8 +175,8 @@ function Explanation({ row: r, flights }: { row: Booking; flights: Map<number, O
           </p>
           <p>
             {t(
-              "在窗口和转机限制内，能满足交期或未约定交期的原路径优先保留。交期按目的机场当地抵达日核对，未计入清关及派送。",
-              "Keep eligible original routes in the search if on time or undated. Deadlines use local airport arrival, excluding clearance and delivery.",
+              "在窗口和转机限制内，能满足交期或未约定交期的原路径优先保留。交期核对到机场抵达，未计入清关及派送。",
+              "Keep eligible original routes in the search if on time or undated. Deadlines use airport arrival, excluding clearance and delivery.",
             )}
           </p>
         </details>
@@ -367,10 +375,17 @@ export default function Proposal({ review, record, edit, retry }: Props) {
                 )}
               </p>
               <p>
-                {t(
-                  "航班时刻使用各机场当地时间，查找窗口按机构设置显示。",
-                  "Flight times are local to each airport. The search window uses office time.",
-                )}
+                {p.window.zone
+                  ? t(
+                      "航班时刻按机场当地时间显示。备妥、交期及预计抵达日期使用机构时区。",
+                      "Flight times are local to each airport. Ready, due and arrival dates use the office calendar.",
+                    ) +
+                    " " +
+                    p.window.zone
+                  : t(
+                      "按机场当地日期核对备妥和交期。",
+                      "This plan used local airport dates for readiness and deadlines.",
+                    )}
               </p>
               {!record && (
                 <>

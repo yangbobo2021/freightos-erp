@@ -191,9 +191,7 @@ class Coordination(FlightCase):
         f, orders = self.bookings()
         quick = self.alternative("MR201", 11, 22)
         later = self.alternative("MR202", 50, 68)
-        self.deadline(
-            1, timezone.localdate(self.base + timedelta(hours=22), timezone.get_fixed_timezone(120))
-        )
+        self.deadline(1, timezone.localdate(self.base + timedelta(hours=22)))
         self.changed(f)
         p = self.preview(f)
         plan = p["proposal"]
@@ -327,7 +325,7 @@ class Coordination(FlightCase):
         self.assertEqual(blocked["proposal"]["rows"][0]["excluded"]["ready"], 1)
         Shipment.objects.filter(pk=self.jobs[0]["id"]).update(ready_on=None, version=11)
         latest = self.preview(f, same_carrier=False)
-        with patch("ops.air.recovery.timezone") as clock:
+        with patch("ops.air.recovery.timezone", wraps=timezone) as clock:
             clock.now.return_value = self.base + timedelta(hours=52)
             self.confirm(f, latest, 409, approvals=complete)
         self.confirm(f, latest, approvals=complete)

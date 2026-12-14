@@ -10,12 +10,11 @@ from rest_framework import serializers
 
 from ..access import Conflict
 from ..boards.freight import canonical_digest
-from ..notices.timing import airport_zone
 from . import allocation, disruption, planner
 from .allocation import MAX_BOOKINGS, MAX_ROUTES, Route
 from .common import Amount, demand
 
-ALGORITHM = "air-recovery-1"
+ALGORITHM = "air-recovery-2"
 MAX_POOL = 4000
 
 
@@ -39,10 +38,6 @@ class Search(serializers.Serializer):
 
 def freeze(data):
     return json.loads(json.dumps(data, cls=DjangoJSONEncoder))
-
-
-def airports_day(value, place):
-    return value.astimezone(airport_zone(place)).date()
 
 
 def paths(order, info, window, pool, now):
@@ -73,12 +68,12 @@ def paths(order, info, window, pool, now):
     excluded["carrier"] = len(pool) - len(service_pool)
     pairs = []
     for chain in options:
-        if info["ready"] and airports_day(chain[0].cutoff, origin) < info["ready"]:
+        if info["ready"] and timezone.localdate(chain[0].cutoff) < info["ready"]:
             excluded["ready"] += 1
             continue
         ids = tuple(f.pk for f in chain)
         final = chain[-1].arrive
-        end = airports_day(final, info["destination"])
+        end = timezone.localdate(final)
         count = max(len(ids), len(booked)) - len(held.intersection(ids))
         limit = info["deadline"]
         minutes = (final - window["earliest"]) // timedelta(minutes=1)
@@ -118,7 +113,9 @@ def paths(order, info, window, pool, now):
 
 def matrix(flight, selection, anchor, now):
     until = anchor + timedelta(days=selection["days"])
-    window = dict(selection, earliest=anchor, latest=until)
+    window = dict(
+        selection, earliest=anchor, latest=until, zone=timezone.get_current_timezone_name()
+    )
     waiting = disruption.waiting(flight, selection["ids"])
     if sorted(waiting) != selection["ids"]:
         raise Conflict("所选的待复核订舱已变化，请刷新后重新选择。")

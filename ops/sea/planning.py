@@ -12,6 +12,7 @@ from ..boards.base import external, note, option, suggestions, table
 from ..boards.forms import Lookup
 from ..boards.freight import amount_text as fmt
 from ..boards.freight import digest, ensure, rounded
+from ..commitments import due
 from ..contracts.space import verify_consol
 from ..models import Shipment, Stage
 from ..movement import CONTAINERS, LANE_FIELDS
@@ -89,13 +90,6 @@ def current(r):
         .prefetch_related("shipment__order_batches", "shipment__allotments__quota__pool")
         .order_by("pk")
     )
-
-
-def due(j):
-    dates = [d.deadline for d in j.order_batches.all() if d.state != "void" and d.deadline]
-    if j.quote_id and (requested := j.quote.timing.get("requested")):
-        dates.append(date.fromisoformat(requested))
-    return min(dates, default=None)
 
 
 def format_load(x, r):

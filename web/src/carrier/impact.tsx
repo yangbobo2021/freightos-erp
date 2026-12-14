@@ -110,6 +110,20 @@ function Shipment({ job: j }: { job: Job }) {
           {j.house} · {j.pieces} {t("件", "pcs")} · {j.weight} kg · {j.volume} m³
         </small>
       )}
+      {j.office_zone && (j.delivery_by || j.ready_on) && (
+        <small>
+          {t("业务日", "Office dates")} · {j.office_zone}
+          {j.ready_on &&
+            j.cutoff_day &&
+            " · " +
+              t("首段截止 ", "First cut-off ") +
+              j.cutoff_day +
+              " · " +
+              t("备妥 ", "Ready ") +
+              j.ready_on}
+          {j.last_arrival && " · " + t("末段抵达 ", "Final arrival ") + j.last_arrival}
+        </small>
+      )}
       {j.ready && (
         <p className="chg-risk">
           <CircleAlert size={14} />

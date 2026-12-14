@@ -345,6 +345,7 @@ test("Dispatch must recalculate shared space after a capacity change and can con
     await office.locator("a[href='/flight-recovery/" + first.id + "']").click()
     await button(office, "Compare shared space · 2").click()
     await expect(office.locator(".ar-leg")).toHaveCount(2)
+    await expect(office.locator(".ar-summary")).toContainText("Asia/Shanghai")
     const choose = async () => {
       await field(office, "select-" + bookings[0].id).check()
       await field(office, "evidence-" + bookings[0].id).fill("Airline request noted · DW221")

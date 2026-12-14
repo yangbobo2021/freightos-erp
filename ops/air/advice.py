@@ -12,6 +12,7 @@ from ..access import OPERATIONS, Conflict, record_event, require
 from ..boards.base import external, group, label, link, note, option, stamp, suggestions, table
 from ..boards.forms import area, choice, proof, sheetfile, text, validate
 from ..boards.freight import digest
+from ..commitments import due
 from ..models import Consol
 from ..planning import SNAPSHOT, seal, unseal
 from . import assembly, partner
@@ -142,8 +143,8 @@ def preview(board, d):
         if j and (
             j.ready_on
             and timezone.localdate(first.depart) < j.ready_on
-            or assembly.deadline(j)
-            and timezone.localdate(chain[-1].arrive) > assembly.deadline(j)
+            or due(j)
+            and timezone.localdate(chain[-1].arrive) > due(j)
             or j.quote_id
             and j.quote.carrier.casefold() != d["carrier"].casefold()
         ):

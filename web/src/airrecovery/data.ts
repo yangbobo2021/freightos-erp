@@ -80,7 +80,7 @@ export type Plan = {
   manifest: Onward[]
   scanned: number
   status: string
-  window: Criteria & { earliest: string; latest: string }
+  window: Criteria & { earliest: string; latest: string; zone?: string }
 }
 export type Review = { proposal: Plan; ticket: string; valid_seconds: number }
 type Entry = {

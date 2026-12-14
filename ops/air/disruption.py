@@ -5,9 +5,9 @@ from collections import defaultdict
 
 from django.db.models import Prefetch
 
+from ..commitments import due
 from ..models import Stage, Task
 from ..notices.timing import station_time
-from ..sea.planning import due
 from . import planner
 from .common import Amount
 from .models import AirBooking, AirLoad, Hop

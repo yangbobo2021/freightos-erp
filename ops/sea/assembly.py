@@ -23,6 +23,7 @@ from ..boards.forms import (
     validate,
 )
 from ..boards.freight import PARTIES, canonical_digest, ensure, lane
+from ..commitments import due
 from ..freight import verify_cargo
 from ..models import Consol, Shipment, Stage
 from ..movement import CONTAINERS, LANE_FIELDS, WATER, Mode
@@ -196,7 +197,7 @@ def snapshot(board, jobs):
                 j.version,
                 j.customer.version,
                 j.quote.version if j.quote_id else None,
-                planning.due(j),
+                due(j),
                 sorted((c.pk, c.version) for c in j.cargo_lines.all()),
                 sorted(
                     (a.pk, a.version, a.quota.version, a.quota.pool.version)
@@ -260,7 +261,7 @@ def proposal(board, r, core, extra, reasons, how):
                     str(j.weight),
                     str(j.volume),
                     j.ready_on,
-                    planning.due(j),
+                    due(j),
                     j.quote.carrier if j.quote_id else "",
                 ]
                 for i, j in enumerate(jobs)
