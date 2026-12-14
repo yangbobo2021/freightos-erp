@@ -2,6 +2,8 @@
 from django.core.management.base import BaseCommand, CommandError
 from rest_framework.exceptions import APIException
 
+from ops.continuity.gate import require_active
+
 from ...cds import transport
 
 
@@ -17,6 +19,7 @@ class Command(BaseCommand):
         p.add_argument("--send", action="store_true")
 
     def handle(self, *args, **d):
+        require_active()
         try:
             target = (d["workspace"], d["number"], d["actor"])
             m, token = transport.reserve(*target, d["environment"], d["sha256"], d["send"])

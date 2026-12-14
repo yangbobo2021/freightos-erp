@@ -124,7 +124,7 @@ class LocalServer:
         subprocess.run(
             [PYTHON, "manage.py", "migrate", "--noinput", "-v", "0"], env=env, check=True
         )
-        subprocess.run([PYTHON, "manage.py", "check"], env=env, check=True)
+        subprocess.run([PYTHON, "manage.py", "departure", "ready"], env=env, check=True)
         marker = "portfold-" + secrets.token_hex(12)
         self.metadata.write_text(json.dumps({"port": self.port, "marker": marker}))
         subprocess.run(

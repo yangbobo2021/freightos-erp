@@ -207,3 +207,4 @@ meta.md       规约的规约
 | [retention.md](packages/retention.md) | 备份计划与保留 |
 | [sandbox.md](packages/sandbox.md) | 独立验证环境 |
 | [handback.md](packages/handback.md) | 机构数据交还 |
+| [departure.md](packages/departure.md) | 实例暂停与退出 |

@@ -792,3 +792,91 @@ class ConcurrentOperations(TransactionTestCase):
         self.assertEqual(sorted(codes), [200, 409])
         self.assertEqual(Milestone.objects.filter(shipment=j).count(), 1)
         self.assertEqual(Task.objects.filter(shipment=j, title="Co-ordinate uplift").count(), 1)
+
+    def test_departure_waits_for_inflight_settlement_and_rejects_old_status(self):
+        from threading import Event
+
+        from django.core.management.base import CommandError
+        from django.db.models.signals import post_save
+
+        from ops.continuity.departure import change, current
+
+        day = timezone.localdate()
+        client = Customer.objects.create(workspace=self.space, number="C-D", name="North")
+        shipment = Shipment.objects.create(
+            workspace=self.space,
+            number="S-D",
+            customer=client,
+            customer_name=client.name,
+            origin="CNSHA",
+            destination="DEHAM",
+            equipment="20GP",
+            quantity=1,
+        )
+        fee = Charge.objects.create(
+            workspace=self.space,
+            shipment=shipment,
+            number="C-DEP",
+            currency="USD",
+            amount="1000.00",
+            party=client.name,
+            item="Freight",
+            direction="AR",
+        )
+        issued = self.post(
+            self.owner, f"charges/{fee.pk}/invoice", dict(invoice="INV-DEP", due_on=str(day))
+        )
+        self.assertEqual(issued.status_code, 200, issued.data)
+        plan = current()
+        self.assertEqual(plan["workspaces"][0]["open_receivables"], 1)
+        halfway = Event()
+        release = Event()
+        requested = Event()
+
+        def pending(**kw):
+            halfway.set()
+            if not release.wait(15):
+                raise AssertionError("Coordinator failed to release the payment")
+
+        post_save.connect(pending, sender=Payment, weak=False)
+        self.addCleanup(post_save.disconnect, pending, sender=Payment)
+
+        def collect():
+            try:
+                response = self.post(
+                    self.owner,
+                    f"charges/{fee.pk}/pay",
+                    dict(paid_on=str(day), reference="BANK-DEP", amount="1000.00"),
+                    version=2,
+                )
+                self.assertEqual(response.status_code, 200, response.data)
+            finally:
+                connections.close_all()
+
+        def pause():
+            try:
+                requested.set()
+                change("pause", plan["confirm"], "Approved downtime")
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            posting = pool.submit(collect)
+            try:
+                self.assertTrue(halfway.wait(10))
+                retiring = pool.submit(pause)
+                self.assertTrue(requested.wait(10))
+                with self.assertRaises(TimeoutError):
+                    retiring.result(timeout=0.2)
+            finally:
+                release.set()
+            posting.result(timeout=15)
+            with self.assertRaisesMessage(CommandError, "latest"):
+                retiring.result(timeout=15)
+        refreshed = current()
+        self.assertEqual(refreshed["state"], "active")
+        self.assertEqual(refreshed["workspaces"][0]["open_receivables"], 0)
+        change("pause", refreshed["confirm"], "Confirmed after bank receipt")
+        self.assertEqual(self.post(self.owner, "customers", dict(name="Too late")).status_code, 503)
+        self.assertEqual(Payment.objects.get().amount, 1000)
+        self.assertEqual(Customer.objects.count(), 1)

@@ -132,6 +132,12 @@ class GatewayTests(CDSCase):
             with self.assertRaises(RuntimeError):
                 self.invoke()
         self.assertEqual(self.extra(self.m)["state"], "sending")
+        from ops.continuity.departure import change, current
+
+        review = current()
+        self.assertEqual(review["in_transit"], 1)
+        with self.assertRaisesMessage(CommandError, "outstanding exchanges"):
+            change("pause", review["confirm"], "Suspension planned")
         data = dict(outcome="absent", **self.note)
         self.act(self.m, "reconcile", data, 400)
         CDSTransmission.objects.update(started_at=timezone.now() - timedelta(minutes=11))

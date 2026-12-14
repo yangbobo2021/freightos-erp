@@ -2,6 +2,8 @@
 from django.core.management.base import BaseCommand, CommandError
 from rest_framework.exceptions import APIException
 
+from ops.continuity.gate import require_active
+
 from ...cds import pull, transport
 
 
@@ -16,6 +18,7 @@ class Command(BaseCommand):
         p.add_argument("--limit", type=int, default=50)
 
     def handle(self, *args, **d):
+        require_active()
         try:
             count, exceptions = pull.fetch(
                 (d["workspace"], d["number"], d["actor"]), d["environment"], d["limit"]

@@ -9,7 +9,7 @@ from django.contrib.auth.models import User
 from django.test import override_settings
 
 from ops.accounts import initialize
-from ops.models import Brief, Membership, Workspace
+from ops.models import Brief, Membership, Shipment, Workspace
 from ops.tests.test_decision_cycle import ForwardingLoop
 from ops.tests.test_ocean_cycle import OceanBusiness
 
@@ -56,6 +56,19 @@ def generate():
         try:
             case.setUp()
             getattr(case, scenario)()
+            case.use(case.owner, case.workspace)
+            for job in Shipment.objects.filter(workspace=case.workspace, stage="delivered"):
+                uploaded = case.create(
+                    "documents",
+                    dict(shipment=job.pk, kind="pod", text=f"{team} receipt for {job.number}"),
+                )
+                case.call(
+                    "post",
+                    f"documents/{uploaded['id']}/review",
+                    dict(fields={}, note="Compared delivery with consignment"),
+                    200,
+                    uploaded["version"],
+                )
         finally:
             case.doCleanups()
 

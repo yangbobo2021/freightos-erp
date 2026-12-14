@@ -16,7 +16,7 @@ from ops.handover.mailbox import detail, visible
 from ops.models import Role
 
 # Sessions, login counters, temporary invitations and replay caches have no handback use.
-OMIT = {"LoginAttempt", "Invitation", "ClientInvite", "ClientWrite", "Receipt"}
+OMIT = {"LoginAttempt", "Invitation", "ClientInvite", "ClientWrite", "Receipt", "InstanceEvent"}
 # Both offices' identifiers inhabit the same rows. Only publish the operator-facing views.
 SHARED = {"OfficeLink", "OfficeTransfer", "ExchangeEvent", "ExchangeFile", "ExchangeHouse"}
 THROUGH = {

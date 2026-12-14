@@ -6,6 +6,7 @@ from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
 from ops.accounts import account, initialize
+from ops.continuity.gate import require_active
 from ops.models import LoginAttempt, Workspace
 
 
@@ -14,6 +15,7 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **options):
+        require_active()
         LoginAttempt.objects.select_for_update().get_or_create(key="initialization")
         if Workspace.objects.exists():
             raise CommandError("Already initialized")

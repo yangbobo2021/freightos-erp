@@ -17,6 +17,7 @@ from django.utils import timezone
 from ops.models import Audit, Membership, Role, Workspace
 from scripts.read_handback import VERSION, verify
 
+from . import gate
 from .archive import digest
 from .proof import ORIGINALS, encode
 from .records import OMIT, datasets
@@ -90,6 +91,9 @@ def journal(ws, action, **data):
 
 
 def build(file, workspace, name, admin, evidence):
+    gate.lock()
+    if gate.state() == "sealed":
+        raise CommandError("A sealed instance must be resumed before another handback.")
     ws = authority(workspace, name, admin, evidence)
     ticket = str(uuid4())
     event = journal(ws, "handback", ticket=ticket, member=admin, evidence=evidence.strip())

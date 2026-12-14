@@ -13,6 +13,7 @@ from rest_framework.exceptions import ValidationError
 
 from ops.access import LEADS, record_event
 from ops.boards.base import Board
+from ops.continuity.gate import require_active
 from ops.controls.sources import CSL, CSL_CODE, LIMIT, stage
 from ops.models import Membership, Role, Workspace
 
@@ -57,6 +58,7 @@ class Command(BaseCommand):
         parser.add_argument("--actor", required=True)
 
     def handle(self, *args, **d):
+        require_active()
         users = Membership.objects.filter(
             workspace_id=d["workspace"],
             user__username=d["actor"],
@@ -91,6 +93,7 @@ class Command(BaseCommand):
                 raise CommandError("Cannot read CSV file.") from exc
         try:
             with transaction.atomic():
+                require_active()
                 ws = Workspace.objects.select_for_update().get(pk=d["workspace"])
                 member = users.select_related("user").first()
                 if not member:

@@ -18,6 +18,7 @@ from ..access import LEADS, record_event, revise
 from ..boards.base import Board
 from ..boards.freight import ensure
 from ..borders import decisions, handoff
+from ..continuity.gate import require_active
 from ..controls.registers import TEAM
 from ..entries import impact
 from ..models import Membership, Workspace
@@ -95,6 +96,7 @@ def send(m, token):
 
 
 def locked(workspace, number, actor):
+    require_active()
     ws = Workspace.objects.select_for_update().filter(pk=workspace).first()
     ensure(ws, "请核对公司。")
     member = (

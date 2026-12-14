@@ -174,3 +174,22 @@ def customs_release(job, flow=None, at=None, *, before_load=False):
         from .entries.guards import guard
 
         guard(job, flow, at)
+
+
+def pending_transmissions():
+    """A host pause also has to wait for an optional in-flight government exchange."""
+    from .models import Workspace
+
+    active = [
+        w.id
+        for w in Workspace.objects.only("extensions", "retained_extensions")
+        if tracked(w, "customs")
+    ]
+    if not active:
+        return 0
+    from .cds.models import CDSNotice, CDSTransmission
+
+    return (
+        CDSTransmission.objects.filter(workspace_id__in=active, state="sending").count()
+        + CDSNotice.objects.filter(workspace_id__in=active, state="fetching").count()
+    )

@@ -14,6 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import exception_handler as drf_exception_handler
 
 from . import product
+from .continuity.gate import serving, unavailable
 from .localization import error_fields
 from .models import Audit, Membership, Receipt, Role, Workspace
 
@@ -140,6 +141,8 @@ class AtomicWork:
         if not self.mutating:
             return super().dispatch(request, *args, **kwargs)
         with transaction.atomic():
+            if not serving(writer=True):
+                return unavailable(request)
             response = super().dispatch(request, *args, **kwargs)
             if not 200 <= response.status_code < 300:
                 transaction.set_rollback(True)

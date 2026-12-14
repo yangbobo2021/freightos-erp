@@ -15,6 +15,7 @@ from rest_framework.exceptions import ValidationError
 
 from ops.access import record_event
 from ops.boards.base import Board
+from ops.continuity.gate import require_active
 from ops.controls.registers import TEAM
 from ops.models import Membership, Workspace
 from ops.regions import COUNTRY_CODES
@@ -65,6 +66,7 @@ class Command(BaseCommand):
         parser.add_argument("--actor", required=True)
 
     def handle(self, *args, **d):
+        require_active()
         users = Membership.objects.filter(
             user__username=d["actor"],
             active=True,
@@ -129,6 +131,7 @@ class Command(BaseCommand):
                 raise CommandError("Check " + k)
         try:
             with transaction.atomic():
+                require_active()
                 ws = Workspace.objects.select_for_update().get(pk=d["workspace"])
                 user = users.select_related("user").first()
                 if not user:

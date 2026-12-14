@@ -4,6 +4,7 @@
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
+from ops.continuity.gate import require_active
 from ops.models import Audit, Workspace
 from ops.product import OPTIONS, validate
 
@@ -19,6 +20,8 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, **opts):
+        if opts["modules"] is not None:
+            require_active()
         ws = Workspace.objects.select_for_update().filter(pk=opts["workspace"]).first()
         if ws is None:
             raise CommandError("公司不存在。")

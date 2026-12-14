@@ -874,3 +874,21 @@ class Brief(Numbered):
             models.Index(fields=["workspace", "kind", "state", "-id"]),
             models.Index(fields=["workspace", "customer", "-id"]),
         ]
+
+
+class InstanceEvent(models.Model):
+    """Deployment-wide service transitions. Never part of a single office export."""
+
+    state = models.CharField(max_length=12)
+    ticket = models.UUIDField()
+    evidence = models.CharField(max_length=300)
+    basis = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(state__in=("paused", "sealed", "active")),
+                name="instance_known_state",
+            )
+        ]

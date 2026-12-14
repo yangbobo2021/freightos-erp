@@ -211,6 +211,33 @@ def main():
                 out.seek(-1, 2)
                 out.write(bytes([last ^ 1]))
             run("snapshot", "restore", backup, "--to", target + "2", reject="checksum mismatch")
+            exit_target = target + "_after_pause"
+            if pg:
+                assert not admin.execute(
+                    "SELECT 1 FROM pg_database WHERE datname=%s", (exit_target,)
+                ).fetchone()
+                tracked.append(exit_target)
+            run(
+                "shell",
+                "-c",
+                f"from scripts.departure_check import exercise; exercise({tmp!r}, {exit_target!r})",
+                PORTFOLD_ENV="test",
+            )
+            run(
+                "shell",
+                "-c",
+                "from django.test import Client,override_settings\n"
+                "from ops.continuity.departure import current,change\n"
+                "with override_settings(ALLOWED_HOSTS=['testserver']):\n"
+                " c=Client(); assert c.get('/api/session/').status_code==503\n"
+                " change('resume',current()['confirm'],'Approved transition to restored host')\n"
+                "from scripts.recovery_work import check; check()",
+                PORTFOLD_ENV="test",
+                PORTFOLD_DATABASE_URL=("postgresql:///" if pg else "sqlite:///") + exit_target,
+            )
+            print(
+                "PASS paused restore, return receipts for separate air and sea offices, sealed state and approved resumption."
+            )
             print(
                 "PASS",
                 ("PostgreSQL + production" if pg else "SQLite"),
@@ -220,7 +247,9 @@ def main():
         finally:
             if pg:
                 for name in reversed(tracked):
-                    admin.execute(sql.SQL("DROP DATABASE {}").format(sql.Identifier(name)))
+                    admin.execute(
+                        sql.SQL("DROP DATABASE IF EXISTS {}").format(sql.Identifier(name))
+                    )
                 admin.close()
 
 
