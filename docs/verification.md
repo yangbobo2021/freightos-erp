@@ -19,7 +19,7 @@ PORTFOLD_BROWSER=chrome ./scripts/verify.sh --postgres base
 运行 `.venv/bin/python scripts/check_one_record.py`，按固定提交下载两份 [IATA 公开词汇文件](https://github.com/IATA-Cargo/ONE-Record/tree/079490714c16ef7f73e12a6449a9f36e1cf1e06e/2026-07-standard/Data-Model)，核对 SHA-256 后用 RDFLib 读取直单和主分单的合成文件。可用 `--from-dir` 指向含这两个同名文件的本地目录离线复查。该程序不读取本地单票和用户资料。
 
 - 检查已用类型、属性、关联、字面量和代码引用。固定版本的词汇复核在核心 CI 的 SQLite 任务单独运行。该检查不能证明完整本体一致性、伙伴接收或正式签发权限。
-- [业务测试](../ops/tests/test_airproof.py)核对授权、上传原字节、历史版本、凭据到期和实际交接。另有[浏览器交接](../web/tests/airproof.spec.ts)由两个账号复核并读取真实下载的文件。外部伙伴接入时需要留存双方确认的版本、测试用例和实收回执。
+- 两项独立的[业务测试](../ops/tests/test_airproof.py)分别按直单和主分单构造另一节点顺序、另一时区偏移的来件。实测业务复核前后下载权限，用 RDFLib 读取获准下载的实际文件，对照全部预期三元组、校验值与待发送状态。另在业务测试中核对授权、上传原字节、历史版本、凭据到期和实际交接。另有[浏览器交接](../web/tests/airproof.spec.ts)由两个账号复核并读取真实下载的文件。外部伙伴接入时需要留存双方确认的版本、测试用例和实收回执。
 
 ## 新建和旧库升级
 

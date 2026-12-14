@@ -366,3 +366,94 @@ class Exchange(GroundCase):
                 self.assertEqual(self.extra(row)["state"], "invalid")
                 self.assertEqual(self.duty(row).source, "proof-invalid")
                 self.assertEqual(self.extra(row)["history"][-2]["event"], "accepted")
+
+    def check_handoff_graph(self, direct):
+        """Build a sender's graph without the application writer, then read the approved download as RDF."""
+        from datetime import timezone as offset
+
+        from rdflib import RDF, XSD, Graph, Literal, Namespace, URIRef
+
+        self.start(direct=direct, n=1 if direct else 2)
+        master = self.master_row["mbl"]
+        prefix, serial = master.split("-")
+        cargo = Namespace("https://onerecord.iata.org/ns/cargo#")
+        remote = Namespace("https://freight.example.org/record/")
+        status = URIRef("https://onerecord.iata.org/ns/code-lists/SecurityStatus#NSC")
+        when = datetime.fromisoformat(self.t(-42))
+        local = when.astimezone(offset(timedelta(hours=5, minutes=30))).isoformat()
+        # Check the issuer, shipment, waybill and declaration in both directions.
+        wanted = {
+            (remote.declaration, RDF.type, cargo.SecurityDeclaration),
+            (remote.declaration, cargo.issuedForShipment, remote.shipment),
+            (remote.declaration, cargo.regulatedEntityIssuer, remote.issuer),
+            (remote.declaration, cargo.securityStatus, status),
+            (
+                remote.declaration,
+                cargo.issuedOn,
+                Literal(when.astimezone(UTC), datatype=XSD.dateTime),
+            ),
+            (remote.shipment, RDF.type, cargo.Shipment),
+            (remote.shipment, cargo.waybill, remote.bill),
+            (remote.shipment, cargo.securityDeclarations, remote.declaration),
+            (remote.bill, RDF.type, cargo.Waybill),
+            (remote.bill, cargo.shipment, remote.shipment),
+        }
+        main = remote.bill if direct else remote.master
+        wanted |= {
+            (main, cargo.waybillPrefix, Literal(prefix)),
+            (main, cargo.waybillNumber, Literal(serial)),
+            (main, cargo.waybillType, cargo.DIRECT if direct else cargo.MASTER),
+        }
+        if not direct:
+            wanted |= {
+                (remote.master, RDF.type, cargo.Waybill),
+                (remote.master, cargo.houseWaybills, remote.bill),
+                (remote.bill, cargo.masterWaybill, remote.master),
+                (remote.bill, cargo.waybillNumber, Literal(self.jobs[0]["hbl"])),
+                (remote.bill, cargo.waybillType, cargo.HOUSE),
+            }
+        parts = {}
+        for subject, predicate, value in sorted(wanted, key=lambda r: tuple(map(str, r))):
+            node = parts.setdefault(subject, {"@id": str(subject)})
+            if predicate == RDF.type:
+                node["@type"] = str(value)
+            elif predicate == cargo.issuedOn:
+                node[str(predicate)] = {"@type": str(XSD.dateTime), "@value": local}
+            else:
+                node[str(predicate)] = (
+                    {"@id": str(value)} if isinstance(value, URIRef) else str(value)
+                )
+
+        # Receiver must support a different node order and an equivalent time with a zone.
+        data = json.dumps(
+            {
+                "@graph": [
+                    parts[key]
+                    for key in (remote.declaration, remote.shipment, remote.bill, remote.master)
+                    if key in parts
+                ]
+            }
+        )
+        doc = self.original(data)
+        values = self.basis(doc)
+        self.assertEqual(
+            values["issued_on"], when.astimezone(UTC).isoformat().replace("+00:00", "Z")
+        )
+        self.assertEqual(values["issuer_id"], str(remote.issuer))
+        self.assertEqual(values["status"], "NSC")
+        row = self.act(self.file, "prepare-proof", values)
+        self.download(row, status=404)
+        self.approve(row)
+        raw = self.download(row)
+        self.assertNotEqual(raw, data.encode())
+        self.assertEqual(sha256(raw).hexdigest(), self.extra(row)["checksum"])
+        graph = Graph().parse(data=raw, format="json-ld")
+        self.assertSetEqual(set(graph), wanted)
+        self.assertEqual(self.extra(row)["state"], "ready")
+        self.assertEqual(requirements(self.duty(row)).operation, "send")
+
+    def test_independent_direct_graph_preserves_all_approved_terms(self):
+        self.check_handoff_graph(True)
+
+    def test_independent_house_graph_includes_exact_parent_and_one_permitted_shipment(self):
+        self.check_handoff_graph(False)

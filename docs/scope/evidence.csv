@@ -47,6 +47,7 @@ A007,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves
 A007,ops/tests/test_airadvice.py::AdviceTests.test_csv_reuse_quoted_job_plus_new_house_without_inventory_or_uplift
 A007,ops/tests/test_aircharges.py::AirAmounts.test_master_cost_and_each_house_sell_follow_distinct_quotes_and_do_not_add_rated_kg
 A007,ops/tests/test_airmatch.py::Assemble.test_group_quote_and_standalone_jobs_rank_routes_and_link_charges_once
+A007,ops/tests/test_airproof.py::Exchange.test_independent_house_graph_includes_exact_parent_and_one_permitted_shipment
 A007,ops/tests/test_airproof.py::Exchange.test_linked_original_independent_approval_and_recipient_history_for_one_house
 A007,ops/tests/test_airproof.py::Exchange.test_upload_original_bytes_for_a_single_house_then_compare_an_independent_download
 A007,ops/tests/test_station.py::StationTests.test_handler_receipt_differences_require_review_and_block_mixed_packing
@@ -59,6 +60,7 @@ A008,ops/tests/test_aircharges.py::AirAmounts.test_direct_uses_no_house_copy_and
 A008,ops/tests/test_airmatch.py::Assemble.test_same_last_space_two_proposals_and_stock_assignment
 A008,ops/tests/test_airpapers.py::AirCopies.test_direct_master_includes_consignor_and_requires_review_after_retiming
 A008,ops/tests/test_airproof.py::Exchange.test_direct_manual_links_need_distinct_iris_and_current_originals
+A008,ops/tests/test_airproof.py::Exchange.test_independent_direct_graph_preserves_all_approved_terms
 A008,ops/tests/test_airterms.py::ProgressWords.test_missing_air_waybill_identifies_the_correct_roles_with_or_without_a_house
 A008,ops/tests/test_handling.py::GroundTests.test_short_shipped_rebook_and_trace_recovery
 A008,ops/tests/test_movement.py::MovementTests.test_air_intake_codes_and_operational_handoffs
@@ -158,6 +160,8 @@ A014,ops/tests/test_handling.py::GroundTests.test_actual_misconnection_rebooks_o
 A014,"web/tests/carrierchanges.spec.ts::Air notice from the dashboard traces evidence, short connections and booking work"
 A014,web/tests/carrierchanges.spec.ts::Dispatch must recalculate shared space after a capacity change and can confirm just one booking
 A014,web/tests/stationtime.spec.ts::Use the airport clock at both ends and disambiguate a repeated hour
+A016,ops/tests/test_airproof.py::Exchange.test_independent_direct_graph_preserves_all_approved_terms
+A016,ops/tests/test_airproof.py::Exchange.test_independent_house_graph_includes_exact_parent_and_one_permitted_shipment
 B001,ops/tests/test_riverfleet.py::RiverFleet.test_site_network_scope_approval_and_unique_ris
 B002,ops/tests/test_riverfleet.py::RiverFleet.test_identifier_scope_contract_deadline_and_format
 B002,ops/tests/test_riverfleet.py::RiverFleet.test_unavailable_or_inconsistent_vessel_cannot_gain_capacity
