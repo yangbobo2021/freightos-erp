@@ -19,18 +19,29 @@ class Invitations(Comparing, BusinessCase):
     def test_join_and_rejoin_returns_the_redeemed_workspace_not_list_order(self):
         branch = self.branch()
         user = self.member("ops")
-        current = Membership.objects.get(workspace=self.workspace, user=user)
         employee = APIClient()
         employee.force_login(user)
-        for ws, role in ((branch, "finance"), (self.remote, "sales"), (self.workspace, "viewer")):
+        roles = {self.workspace.pk: "ops"}
+        for ws, role in (
+            (branch, "finance"),
+            (self.remote, "sales"),
+            (self.workspace, "viewer"),
+            (branch, "ops"),
+        ):
             self.use(self.owner, ws)
-            if ws == self.workspace:
+            if ws.pk in roles:
+                current = Membership.objects.get(workspace=ws, user=user)
                 self.call(
                     "post",
                     "team",
                     dict(action="member", id=current.pk, role=current.role, active=False),
                     200,
                     current.version,
+                )
+                visible = employee.get("/api/session/").json()
+                self.assertEqual(
+                    {r["id"]: r["role"] for r in visible["workspaces"]},
+                    {k: v for k, v in roles.items() if k != ws.pk},
                 )
             offer = self.create("team", dict(action="invite", role=role))
             payload = dict(action="join", token=offer["token"])
@@ -39,15 +50,26 @@ class Invitations(Comparing, BusinessCase):
             profile = response.json()
             self.assertEqual(profile["joined"], {"kind": "workspace", "id": ws.pk})
             self.assertEqual(profile["user"]["id"], user.pk)
-            self.assertEqual({r["id"]: r["role"] for r in profile["workspaces"]}[ws.pk], role)
+            roles[ws.pk] = role
+            self.assertCountEqual(
+                [(r["id"], r["role"]) for r in profile["workspaces"]], list(roles.items())
+            )
             self.assertEqual(employee.post("/api/session/", payload).status_code, 400)
-            self.assertNotIn("joined", employee.get("/api/session/").json())
-        self.assertEqual(
-            [(r["id"], r["role"]) for r in profile["workspaces"]],
-            [(self.workspace.pk, "viewer"), (branch.pk, "finance"), (self.remote.pk, "sales")],
+            refreshed = employee.get("/api/session/").json()
+            self.assertNotIn("joined", refreshed)
+            self.assertCountEqual(
+                [(r["id"], r["role"]) for r in refreshed["workspaces"]], list(roles.items())
+            )
+        self.assertCountEqual(
+            Membership.objects.filter(user=user).values_list(
+                "workspace_id", "role", "active", "version"
+            ),
+            [
+                (self.workspace.pk, "viewer", True, 3),
+                (branch.pk, "ops", True, 3),
+                (self.remote.pk, "sales", True, 1),
+            ],
         )
-        current.refresh_from_db()
-        self.assertEqual((current.role, current.active, current.version), ("viewer", True, 3))
 
 
 class CustomerInvitations(PortalCase):
@@ -322,12 +344,21 @@ class OfficeScope(Comparing, BusinessCase):
             expected_charges,
         )
         self.assertFalse(Customer.objects.filter(name__startswith="ROLE-").exists())
+        events = Audit.objects.filter(
+            resource="membership", target=position.pk, workspace=self.west, action="permission"
+        ).order_by("pk")
         self.assertEqual(
-            Audit.objects.filter(
-                resource="membership", target=position.pk, workspace=self.west, action="permission"
-            ).count(),
-            len(roles),
+            [(e.user_id, e.changes) for e in events],
+            [
+                (
+                    self.owner.pk,
+                    dict(before=dict(role=previous, active=True), role=role, active=True),
+                )
+                for previous, role in zip(("viewer", *roles[:-1]), roles, strict=True)
+            ],
         )
+        position.refresh_from_db()
+        self.assertEqual((position.role, position.active, position.version), (roles[-1], True, key))
 
     def test_local_days_and_authority_follow_each_switch_revoke_and_retry(self):
         employee = self.member("ops")

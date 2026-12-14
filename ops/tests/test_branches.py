@@ -147,27 +147,40 @@ class BranchReports(Comparing, BusinessCase):
         west = self.branch()
         east = self.branch("EAST", "CN", "Asia/Shanghai")
         subsidiary = self.branch("SUB", kind="company")
-        self.assertEqual(
-            {w["id"] for w in self.meta()["offices"]}, {east.pk, west.pk, self.workspace.pk}
-        )
+
+        def allowed(*offices):
+            self.assertCountEqual(
+                [o["id"] for o in self.meta()["offices"]], [o.pk for o in offices]
+            )
+
+        def matched(*offices):
+            result = self.compare(*offices)
+            self.assertCountEqual([o["id"] for o in result["offices"]], [o.pk for o in offices])
+            self.assertCountEqual(
+                result["scope"]["offices"].split(","), [str(o.pk) for o in offices]
+            )
+
+        allowed(self.workspace, west, east)
         for excluded in (self.remote, subsidiary):
             self.compare(self.workspace, east, excluded, status=403)
-        self.compare(west, east)
+        matched(west, east)
         self.use(self.owner, west)
-        self.assertEqual(len(self.meta()["offices"]), 3)
-        self.compare(self.workspace, east)
+        allowed(east, west, self.workspace)
+        matched(self.workspace, east)
         role = Membership.objects.get(user=self.owner, workspace=east)
         for position in ("sales", "finance", "ops", "viewer"):
             role.role = position
             role.save(update_fields=["role"])
             self.compare(east, west, status=403)
-            self.assertNotIn(east.pk, [r["id"] for r in self.meta()["offices"]])
+            allowed(west, self.workspace)
         role.role = Role.AUDITOR
         role.save()
-        self.compare(east, west)
+        allowed(east, west, self.workspace)
+        matched(east, west)
         role.active = False
         role.save()
         self.compare(east, west, status=403)
+        allowed(west, self.workspace)
         Workspace.objects.filter(pk=west.pk).update(training=True)
         self.meta(403)
         self.use(self.owner, self.workspace)

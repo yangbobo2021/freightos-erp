@@ -236,52 +236,100 @@ class InsightsTests(BusinessCase):
         self.call("post", "assist", {"question": "询问" + second.number + "的进度"}, 404)
 
     def test_operations_and_viewer_do_not_receive_structured_commercial_data(self):
+        import re
+
         from ops.models import Charge, Quote
 
-        job = Shipment.objects.first()
-        quote = Quote.objects.first()
-        charge = Charge.objects.first()
+        jobs = list(Shipment.objects.filter(workspace=self.workspace).order_by("pk")[:2])
+        quotes = list(Quote.objects.filter(workspace=self.workspace).order_by("pk")[:2])
+        self.assertEqual((len(jobs), len(quotes)), (2, 2))
+        charges = list(Charge.objects.filter(shipment__in=jobs).order_by("pk"))
+        self.assertCountEqual(
+            [(c.shipment_id, c.direction) for c in charges],
+            [(j.pk, d) for j in jobs for d in ("AR", "AP")],
+        )
+        amounts = {}
+        for j in jobs:
+            values = {c.direction: c.amount for c in charges if c.shipment_id == j.pk}
+            amounts[j.pk] = (values["AR"], values["AP"], values["AR"] - values["AP"])
+        self.assertNotEqual(amounts[jobs[0].pk], amounts[jobs[1].pk])
+
+        def no_money(obj):
+            if isinstance(obj, dict):
+                for k, value in obj.items():
+                    if k.lower() in (
+                        "ar",
+                        "ap",
+                        "profit",
+                        "margin",
+                        "charges",
+                        "revenue",
+                        "cost",
+                        "buy",
+                        "sell",
+                        "price",
+                        "amount",
+                        "totals",
+                        "rates",
+                    ):
+                        self.assertIn(value, ({}, [], None, ""), k)
+                    no_money(value)
+            elif isinstance(obj, list):
+                for v in obj:
+                    no_money(v)
+
         actor = self.owner
         for role in ("sales", "finance"):
             self.use(self.member(role), self.workspace)
             self.assertTrue(self.call("get", "overview")["totals"])
-            self.assertTrue(self.call("get", "charges")["count"])
-            self.assertTrue(self.call("get", f"shipments/{job.pk}")["totals"])
+            self.assertGreaterEqual(self.call("get", "charges")["count"], 4)
+            for j in jobs:
+                totals = self.call("get", f"shipments/{j.pk}")["totals"]["USD"]
+                self.assertEqual(
+                    tuple(totals[k] for k in ("ar", "ap", "margin")),
+                    tuple(f"{x:.2f}" for x in amounts[j.pk]),
+                )
+            for c in charges:
+                self.assertEqual(self.call("get", f"charges/{c.pk}")["amount"], f"{c.amount:.2f}")
+            for q in quotes:
+                self.assertEqual(self.call("get", f"quotes/{q.pk}")["number"], q.number)
         for role in ("ops", "viewer"):
             self.use(self.member(role), self.workspace)
-            for endpoint in (
-                "rates",
-                "quotes",
-                f"quotes/{quote.pk}",
-                "charges",
-                f"charges/{charge.pk}",
-                "aging",
-                "remittances",
-                "analytics",
-            ):
+            for endpoint in ("rates", "quotes", "charges", "aging", "remittances", "analytics"):
                 self.call("get", endpoint, status=403)
-            self.call("get", "audit", {"resource": "charge", "target": charge.pk}, 403)
+            for charge in charges:
+                self.call("get", f"charges/{charge.pk}", status=403)
+                self.call("get", "audit", {"resource": "charge", "target": charge.pk}, 403)
+                self.assertFalse(self.call("get", "search", {"q": charge.number}))
+            for quote in quotes:
+                self.call("get", f"quotes/{quote.pk}", status=403)
+                self.call("get", "audit", {"resource": "quote", "target": quote.pk}, 403)
+                self.assertFalse(
+                    [
+                        r
+                        for r in self.call("get", "search", {"q": quote.number})
+                        if r["kind"] == "quotes"
+                    ]
+                )
             result = self.call("get", "overview")
             self.assertEqual(result["totals"], {})
             self.assertEqual(result["previous"], {})
-            shipment = self.call("get", f"shipments/{job.pk}")
-            self.assertEqual(shipment["totals"], {})
-            self.assertFalse([f for f in shipment["followups"] if f["tab"] == "charges"])
-            self.assertNotIn(
-                "毛利",
-                self.call("post", "assist", {"shipment": job.pk, "question": "本票状况"})["answer"],
-            )
+            for job in jobs:
+                shipment = self.call("get", f"shipments/{job.pk}")
+                self.assertEqual(shipment["totals"], {})
+                self.assertFalse([f for f in shipment["followups"] if f["tab"] == "charges"])
+                reply = self.call("post", "assist", {"shipment": job.pk, "question": "本票状况"})
+                self.assertEqual(reply["sources"][0]["id"], job.pk)
+                self.assertNotRegex(reply["answer"], "毛利|应付|应收|差额|成本")
+                no_money(reply)
+                for x in amounts[job.pk]:
+                    token = re.escape(f"{x:.2f}".removesuffix(".00"))
+                    self.assertNotRegex(
+                        str(reply).replace(",", ""), rf"(?<![\d.]){token}(?:\.0+)?(?![\d.])"
+                    )
             self.call("post", "assist", {"question": "本月毛利"}, 403)
             self.call("post", "assist", {"question": "上海到汉堡2x40HQ运价"}, 403)
             queue = self.call("get", "decisions")
             self.assertFalse(any(d["kind"] in ("approval", "overdue") for d in queue["results"]))
-            self.assertFalse(self.call("get", "search", {"q": charge.number}))
-            self.assertFalse(
-                [
-                    r
-                    for r in self.call("get", "search", {"q": quote.number})
-                    if r["kind"] == "quotes"
-                ]
-            )
         self.use(actor, self.workspace)
         self.call("get", "analytics", {"start": "9999-12-31", "end": "9999-12-31"}, 400)
