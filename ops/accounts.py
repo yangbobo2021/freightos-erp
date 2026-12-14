@@ -129,6 +129,7 @@ class Session(APIView):
         if not isinstance(request.data, dict):
             raise ValidationError("请提交对象。")
         op = request.data.get("action")
+        joined = None
         if op == "logout":
             logout(request)
         elif op == "login":
@@ -138,11 +139,11 @@ class Session(APIView):
         elif op == "setup":
             self.first_run(request)
         elif op == "join":
-            self.join(request)
+            joined = dict(kind="workspace", id=self.join(request))
         elif op == "client_join":
             from .portal.grants import claim
 
-            claim(request)
+            joined = dict(kind="portal", id=claim(request))
         elif op == "password" and request.user.is_authenticated:
             if not request.user.check_password(str(request.data.get("old", ""))):
                 raise ValidationError("原密码错误。")
@@ -155,7 +156,10 @@ class Session(APIView):
             update_session_auth_hash(request, request.user)
         else:
             raise ValidationError("无效的账户操作。")
-        return Response(session_data(request))
+        data = session_data(request)
+        if joined:
+            data["joined"] = joined
+        return Response(data)
 
     @transaction.atomic
     def sign_in(self, request):
@@ -219,6 +223,7 @@ class Session(APIView):
             login(request, user)
         request.workspace = invite.workspace
         record_event(request, member, "join", user.username, role=member.role)
+        return member.workspace_id
 
 
 class Team(Scoped, APIView):

@@ -41,7 +41,7 @@ function Account({
   complete: (next: Session, ws?: number) => void
   token: string
 }) {
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const [visible, setVisible] = useState(false)
   const [existing, setExisting] = useState(false)
   const forClient = location.pathname.startsWith("/client/") || location.pathname === "/client"
@@ -61,13 +61,16 @@ function Account({
       },
     })
     if (joining && existing && !session.user)
-      next = await createClient("zh", next.csrf)<Session>("session", { data: { action: redeem, token } })
-    if (joining) history.replaceState({}, "", forClient ? "/client/" : "/")
-    if (forClient && joining) {
-      const target = next.portals?.find((x) => x.state === "pending")
-      if (target) localStorage.setItem("pf-portal", String(target.id))
+      next = await createClient(lang, next.csrf)<Session>("session", { data: { action: redeem, token } })
+    if (joining && invitation() !== token) {
+      window.dispatchEvent(new Event("check-session"))
+      return
     }
-    complete(next, setup || joining ? next.workspaces?.at(-1)?.id : undefined)
+    if (joining) history.replaceState({}, "", forClient ? "/client/" : "/")
+    if (forClient && next.joined?.kind === "portal")
+      localStorage.setItem("pf-portal", String(next.joined.id))
+    const destination = next.joined?.kind === "workspace" ? next.joined.id : undefined
+    complete(next, setup ? next.workspaces?.at(-1)?.id : destination)
   })
   return (
     <main className="auth">
@@ -258,16 +261,22 @@ function Account({
 }
 
 const ClientPortal = lazy(() => import("./client"))
+function invitation() {
+  if (location.pathname === "/") return new URLSearchParams(location.hash.slice(1)).get("invite") || ""
+  if (location.pathname === "/client" || location.pathname.startsWith("/client/"))
+    return new URLSearchParams(location.hash.slice(1)).get("client") || ""
+  return ""
+}
 function App() {
   const [session, setSession] = useState<Session>()
   const [failure, setFailure] = useState("")
   const [selected, setSelected] = useState(Number(localStorage.getItem("pf-workspace")))
-  const [token, setToken] = useState(
-    () =>
-      new URLSearchParams(location.hash.slice(1)).get(
-        location.pathname.startsWith("/client/") ? "client" : "invite",
-      ) || "",
-  )
+  const [token, setToken] = useState(invitation)
+  useEffect(() => {
+    const changed = () => setToken(invitation())
+    window.addEventListener("hashchange", changed)
+    return () => window.removeEventListener("hashchange", changed)
+  }, [])
   const workspace = session?.workspaces?.find((w) => w.id === selected) ?? session?.workspaces?.[0]
   const customer =
     location.pathname === "/client" ||
@@ -337,6 +346,7 @@ function App() {
         <Load error={failure} retry={reload} />
       ) : !session.user || token ? (
         <Account
+          key={token}
           session={session}
           api={api}
           token={token}

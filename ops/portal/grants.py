@@ -152,6 +152,7 @@ def claim(req):
     entry.delete()
     revise(a, user=user, claimed_at=timezone.now(), state="pending")
     audit(req, a, "claim", "客户认领 · Claimed by named account")
+    return a.pk
 
 
 def item(a, detail=False):

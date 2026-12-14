@@ -48,6 +48,7 @@ export type Workspace = {
 }
 export type User = { id: number; username: string; name: string }
 export type Session = {
+  joined?: { kind: "workspace" | "portal"; id: number }
   sandbox?: string
   portals?: import("./client/scope").CustomerGrant[]
   user: User | null

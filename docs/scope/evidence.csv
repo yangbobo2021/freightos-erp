@@ -1477,6 +1477,7 @@ G014,ops/tests/test_jobresults.py::Results.test_unmixed_native_profit_matches_re
 G014,ops/tests/test_metrics.py::TrafficReports.test_invalid_scopes_and_paginated_intersections
 G014,ops/tests/test_metrics.py::TrafficReports.test_local_date_comparison_and_drill_apply_the_same_filters_and_no_money
 G014,ops/tests/test_metrics.py::TrafficReports.test_one_shared_box_distinct_globally_and_within_either_customer
+G014,ops/tests/test_multioffice.py::OfficeScope.test_office_switch_reads_only_local_parties_jobs_and_money_with_colliding_numbers
 G014,ops/tests/test_prebill.py::Prebill.test_fx_drill_down_does_not_mix_native_amounts_and_respects_site_and_file_exceptions
 G014,ops/tests/test_procurement.py::ProcurementTests.test_released_plan_with_existing_bill_cannot_be_a_saving
 G014,ops/tests/test_profit.py::Earnings.test_closing_aging_matches_period_statement_after_late_reversal_and_void
@@ -1811,6 +1812,11 @@ K001,ops/tests/test_duties.py::Shift.test_inactive_owner_new_assignee_deadline_a
 K001,ops/tests/test_duties.py::Shift.test_managed_and_queued_items_return_to_original_authority
 K001,ops/tests/test_duties.py::Shift.test_unsupported_owner_rule_failure_and_two_supervisors
 K001,ops/tests/test_firstwork.py::EmptyTeam.test_finance_requires_another_active_eligible_member_and_ordinary_staff_see_no_pricing
+K001,ops/tests/test_multioffice.py::CustomerInvitations.test_multiple_pending_customer_grants_remain_separate_and_return_the_claimed_grant
+K001,ops/tests/test_multioffice.py::Invitations.test_join_and_rejoin_returns_the_redeemed_workspace_not_list_order
+K001,ops/tests/test_multioffice.py::OfficeScope.test_every_forwarding_role_on_the_second_desk_keeps_its_business_and_money_permissions
+K001,ops/tests/test_multioffice.py::OfficeScope.test_local_days_and_authority_follow_each_switch_revoke_and_retry
+K001,ops/tests/test_multioffice.py::OfficeScope.test_office_switch_reads_only_local_parties_jobs_and_money_with_colliding_numbers
 K001,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 K001,ops/tests/test_offices.py::OfficeTests.test_currency_lock_and_role_separation
 K001,ops/tests/test_people.py::Personnel.test_member_can_check_assignments_without_access_to_operational_data
@@ -1819,9 +1825,13 @@ K001,ops/tests/test_product.py::ProfileTests.test_profiles_are_independent_and_c
 K001,web/tests/counts.spec.ts::assign a blind counter and approve only after the physical submission
 K001,web/tests/duties.spec.ts::office handovers preserve original deadlines and refresh stale recommendations
 K001,web/tests/firstwork.spec.ts::Prepare accounting and operations in a new office with role-specific entry points
+K001,web/tests/multioffice.spec.ts::claiming two pending customer invitations opens each subject while retaining separate scopes
+K001,web/tests/multioffice.spec.ts::returning staff open the exact rejoined office even when its membership is older than another
 K001,web/tests/people.spec.ts::Review the active team on a phone without opening freight or permission tools
 K002,ops/tests/test_air.py::AirTests.test_waybill_ranges_issue_void_and_access
 K002,ops/tests/test_concurrency.py::ConcurrentOperations.test_last_flight_space_between_two_airfiles
+K002,ops/tests/test_multioffice.py::Invitations.test_join_and_rejoin_returns_the_redeemed_workspace_not_list_order
+K002,ops/tests/test_multioffice.py::OfficeScope.test_local_days_and_authority_follow_each_switch_revoke_and_retry
 K002,ops/tests/test_opening.py::CarriedForward.test_thousand_originals_one_decision_keeps_invoice_amounts_exact
 K002,ops/tests/test_opening.py::CutoverFiles.test_validate_every_row_then_bind_original_people_dates_and_totals
 K002,ops/tests/test_pricing.py::PricingTests.test_approval_snapshot_duplicate_requests_and_conversion
@@ -1831,6 +1841,7 @@ K002,web/tests/billruns.spec.ts::Keep a stale draft selection visible and show h
 K002,web/tests/opening.spec.ts::Withdraw a cutover while a manager is reviewing and preserve the audit trail
 K004,ops/tests/test_air.py::AirTests.test_local_flight_clocks_resolve_exact_airports_for_registration_and_changes
 K004,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_booking_lifecycle
+K004,ops/tests/test_multioffice.py::OfficeScope.test_local_days_and_authority_follow_each_switch_revoke_and_retry
 K004,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 K004,ops/tests/test_takeover.py::ConnectedTransport.test_all_mode_direction_pairs_keep_actual_evidence_and_continue_a_leg
 K004,web/tests/stationtime.spec.ts::Use the airport clock at both ends and disambiguate a repeated hour
