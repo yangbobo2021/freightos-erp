@@ -46,12 +46,15 @@ A007,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, se
 A008,ops/tests/test_air.py::AirTests.test_master_reconciliation_and_protected_originals
 A008,ops/tests/test_airadvice.py::AdviceTests.test_xlsx_direct_chinese_manifest_original_scope_and_integrity
 A008,ops/tests/test_airmatch.py::Assemble.test_same_last_space_two_proposals_and_stock_assignment
+A008,ops/tests/test_airpapers.py::AirCopies.test_direct_master_includes_consignor_and_requires_review_after_retiming
 A008,ops/tests/test_movement.py::MovementTests.test_air_intake_codes_and_operational_handoffs
 A008,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 A008,ops/tests/test_takeover.py::ConnectedTransport.test_all_mode_direction_pairs_keep_actual_evidence_and_continue_a_leg
+A008,web/tests/airpapers.spec.ts::print consecutive labels and reprint an individual piece from a direct master
 A009,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
 A009,ops/tests/test_handling.py::GroundTests.test_pack_units_across_houses_enforce_volume_seals_and_return
 A009,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through the assigned task and reconcile the master"
+A010,ops/tests/test_airpapers.py::AirCopies.test_show_only_this_waybills_batches_and_count_transfers_once
 A010,ops/tests/test_airprogress.py::ProgressTests.test_split_house_waits_for_final_batch_then_uses_latest_dates
 A010,ops/tests/test_airservice.py::AirService.test_different_houses_on_one_master_and_timezone_boundary
 A010,ops/tests/test_airservice.py::AirService.test_split_connection_compares_last_batch_to_customer_date_and_replans
@@ -72,10 +75,14 @@ A011,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through th
 A012,ops/tests/test_handling.py::GroundTests.test_short_shipped_rebook_and_trace_recovery
 A012,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_damage_and_release
 A012,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through the assigned task and reconcile the master"
+A013,ops/tests/test_airpapers.py::AirCopies.test_direct_master_includes_consignor_and_requires_review_after_retiming
+A013,ops/tests/test_airpapers.py::AirCopies.test_show_only_this_waybills_batches_and_count_transfers_once
+A013,web/tests/airpapers.spec.ts::print consecutive labels and reprint an individual piece from a direct master
 A013,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 A014,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 A014,ops/tests/test_air.py::AirTests.test_local_flight_clocks_resolve_exact_airports_for_registration_and_changes
 A014,ops/tests/test_airadvice.py::AdviceTests.test_independent_allotment_after_prealert_and_agent_rerouting
+A014,ops/tests/test_airpapers.py::AirCopies.test_direct_master_includes_consignor_and_requires_review_after_retiming
 A014,ops/tests/test_airprogress.py::ProgressTests.test_partner_changes_or_manual_progress_invalidate_previous_preview
 A014,ops/tests/test_airservice.py::AirService.test_split_connection_compares_last_batch_to_customer_date_and_replans
 A014,ops/tests/test_carrierchanges.py::Flights.test_changed_inbound_connection_rechecks_all_houses_then_replans_and_traces_follow_up

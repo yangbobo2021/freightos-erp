@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { useState } from "react"
-import { FileText, Printer } from "lucide-react"
+import { ChevronLeft, ChevronRight, FileText, Printer } from "lucide-react"
 import { PaperLocale, usePaperLanguage } from "../paper-language"
 import { Code } from "../barcode"
 import { useApp, useLang } from "../api"
@@ -40,6 +40,10 @@ export function PrintCopies({ docs }: { docs: Copy[] }) {
   const doc = docs[selected] || docs[0]
   const marks = doc.marks
   const paper = usePaperLanguage(docs[0].code)
+  function batch(start: number, end: number) {
+    setFrom(Math.max(1, start))
+    setTo(Math.min(marks?.pieces || 1, end))
+  }
   const invalid =
     !!marks &&
     (!Number.isInteger(from) ||
@@ -93,6 +97,36 @@ export function PrintCopies({ docs }: { docs: Copy[] }) {
               />
             </label>
             <small>/ {marks.pieces}</small>
+            {marks.pieces > 200 && (
+              <div className="label-batches">
+                <button
+                  className="icon"
+                  disabled={invalid || from === 1}
+                  aria-label={t("上一批标签", "Previous labels")}
+                  onClick={() => batch(from - 200, from - 1)}
+                >
+                  <ChevronLeft size={16} />
+                </button>
+                <span aria-live="polite">
+                  {invalid
+                    ? t("每批最多 200 件", "Up to 200 pieces")
+                    : t(`本批 ${to - from + 1} 件`, `${to - from + 1} in batch`)}
+                </span>
+                <button
+                  className="icon"
+                  disabled={invalid || to === marks.pieces}
+                  aria-label={t("下一批标签", "Next labels")}
+                  onClick={() => batch(to + 1, to + 200)}
+                >
+                  <ChevronRight size={16} />
+                </button>
+                {invalid && (
+                  <button className="link" onClick={() => batch(1, 200)}>
+                    {t("重置范围", "Reset range")}
+                  </button>
+                )}
+              </div>
+            )}
           </>
         )}
         <button className="btn primary" disabled={invalid} onClick={() => window.print()}>

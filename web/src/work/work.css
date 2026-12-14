@@ -411,6 +411,19 @@
 .work-print-controls label input {
   width: 100px;
 }
+.label-batches {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.work-labels section > b,
+.work-print > header strong {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
 .work-print-controls .btn {
   margin-left: auto;
 }
