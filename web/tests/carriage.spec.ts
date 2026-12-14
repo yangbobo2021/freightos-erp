@@ -19,7 +19,9 @@ import { day } from "../src/labels"
 test("Carrier waybill, final mile exception and partial receipts close a parcel job without a fleet", async ({
   page: p,
   add,
+  browser,
 }) => {
+  test.slow()
   const id = unique()
   const c = await add("customers", { name: "Sora " + id })
   const j = await add("shipments", {
@@ -53,9 +55,9 @@ test("Carrier waybill, final mile exception and partial receipts close a parcel 
       collect: "Site A",
       deliver: "Site B",
       contact: "Warehouse no. 7",
-      ready_at: at(6),
-      collect_by: at(13),
-      due_at: at(17),
+      ready_at: at(title === "上门取货" ? 4 : 6),
+      collect_by: at(title === "上门取货" ? 5 : 13),
+      due_at: at(title === "上门取货" ? 6 : 17),
     })
     await save(p, "保存")
     await expect(p.locator("h1 .badge")).toHaveText("待交单")
@@ -63,6 +65,10 @@ test("Carrier waybill, final mile exception and partial receipts close a parcel 
     await action("承运确认", 3, { tracking })
     await expect(p.locator("h1 .badge")).toHaveText("已接受")
   }
+  await order("上门取货", "C" + id)
+  await action("登记提货", 4, { person: "Shipper" })
+  await action("登记签收", 5, { person: "Origin depot", pieces: "3", receipt: "H" + id })
+  await expect(p.locator("h1 .badge")).toHaveText("已交接")
   await order("干线直运", "W" + id)
   await action("登记运输单据", 4, { run: "Lot 27" })
   await p.goto(url)
@@ -90,13 +96,77 @@ test("Carrier waybill, final mile exception and partial receipts close a parcel 
   await action("登记签收", 17, { person: "Receiver B", pieces: "2", receipt: "P2" })
   await expect(p.locator("h1 .badge")).toHaveText("已交接")
   await fit(p)
+  await p.setViewportSize({ width: 1340, height: 880 })
+  const accountant = await colleague(browser, add, "accountant")
+  try {
+    for (const [side, party, item, amount] of [
+      ["AR", "Sora " + id, "Door to door", "88.20"],
+      ["AP", "New Leaf " + id, "Three legs", "56.40"],
+    ]) {
+      await p.goto(url + "?tab=charges")
+      await open(p, "新增费用")
+      await field(dialog(p), "direction").selectOption(side)
+      await field(dialog(p), "currency").selectOption("CNY")
+      await fill(dialog(p), { party, item, amount })
+      await save(p, "保存")
+      const line = p.locator("tbody tr").filter({ hasText: item })
+      await line.getByRole("link").first().click()
+      await expect(p).toHaveURL(/\/charges\/\d+$/)
+      await expect(p.locator("main")).toContainText(item)
+      const charge = p.url()
+      await link(p, "合并制单").click()
+      await p.locator(".bill-candidate").filter({ hasText: party }).click()
+      await fill(p, {
+        reference: side + "-" + id,
+        due_on: day(7),
+        evidence: "Approved transport terms and receipt P2",
+      })
+      await p.getByLabel("保存后送交他人复核").check()
+      await button(p, "保存并送审").click()
+      await expect(p.locator(".bill-tag")).toHaveText("待复核")
+      await expect(button(p, "复核并入账")).toHaveCount(0)
+      await accountant.goto(p.url())
+      await open(accountant, "复核并入账")
+      await save(accountant, "复核并入账")
+      await expect(accountant.locator(".bill-tag")).toHaveText("已开立")
+      await expect(accountant.locator(".bill-facts")).toContainText("CNY " + amount)
+      if (side === "AR") {
+        await p.goto(url)
+        await expect(p.locator(".job-checks")).toContainText("未核销")
+      }
+      await p.goto(charge)
+      await open(p, side === "AR" ? "登记收款" : "登记付款", { reference: "POST-" + side + id })
+      await save(p)
+      await expect(p.locator("h1 .badge")).toHaveText("已结清")
+      await accountant.reload()
+      await expect(accountant.locator(".bill-tag")).toHaveText("已结清")
+    }
+    await accountant.goto("/analytics?report=profit&currency=CNY&f_customer=" + c.id)
+    await expect(accountant.locator(".mt-kpis [aria-pressed=true] b")).toHaveText("31.80")
+    await button(accountant, "核对").click()
+    await expect(dialog(accountant)).toContainText(j.number)
+    await expect(dialog(accountant).locator('a[href^="/charges/"]')).toHaveCount(2)
+    await button(dialog(accountant), "关闭").click()
+    await button(accountant, "追问报表").click()
+    const question = dialog(accountant).getByLabel("业务问题")
+    await question.fill("近30天业务毛利按客户")
+    await question.press("Enter")
+    await expect(dialog(accountant).locator(".prose").last()).toContainText("31.80")
+    await expect(dialog(accountant).locator(".answer-basis")).toContainText(j.number)
+  } finally {
+    await accountant.close()
+  }
   await p.goto(url)
-  await open(p, "结案", { occurred_on: day(), evidence: "All three pieces delivered" })
+  await expect(p.locator(".job-checks")).toContainText("可提交结案")
+  await open(p, "结案", {
+    occurred_on: day(),
+    evidence: "All three pieces delivered and both balances reconciled",
+  })
   await save(p)
   await expect(p.locator("h1 .badge")).toHaveText("已结案")
   expect(
     (await currentRecord(p, url)).carrier_orders.map((r: { received: number }) => r.received),
-  ).toEqual([3, 3])
+  ).toEqual([3, 3, 3])
 })
 
 test("Compare provider offers before dispatch, get independent pricing approval and reuse an estimate", async ({

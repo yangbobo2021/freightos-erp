@@ -1115,6 +1115,7 @@ G008,web/tests/billing.spec.ts::Recheck an AR profit change if a supplier cost a
 G008,web/tests/billing.spec.ts::Reconcile the selection across bill searches when a colleague collects on a hidden bill
 G008,"web/tests/billing.spec.ts::resolve a dispute, credit one line and reverse a payment across bills"
 G008,web/tests/billruns.spec.ts::Prepare grouped air receivables and follow an independent posting back to its original run
+G008,"web/tests/carriage.spec.ts::Carrier waybill, final mile exception and partial receipts close a parcel job without a fleet"
 G008,"web/tests/clientbills.spec.ts::recipient confirms a bill, disputes an item and reads only the public resolution"
 G008,web/tests/clienthome.spec.ts::one client desk follows live shipments and drops signed invoices from the queue across languages
 G008,web/tests/creditnotes.spec.ts::match one supplier note to two AP bills and approve the full set independently
@@ -1207,6 +1208,7 @@ G011,ops/tests/test_settlement.py::Settlement.test_reduce_preserves_original_and
 G011,ops/tests/test_sharedcost.py::SharedCharges.test_ocean_master_to_costs_and_margin_requires_an_independent_reviewer
 G011,ops/tests/test_transit_corridor.py::HubsAndCarriers.test_shared_road_air_transfer_dispatch_receipt_carrier_cost_and_closure
 G011,web/tests/billing.spec.ts::Recheck an AR profit change if a supplier cost arrives during review
+G011,"web/tests/carriage.spec.ts::Carrier waybill, final mile exception and partial receipts close a parcel job without a fleet"
 G011,web/tests/jobresults.spec.ts::Reconcile one shipment in each currency and carry the same job and dates to analytics
 G011,web/tests/payables.spec.ts::One airline charge follows three imports through weight allocation and independent review
 G011,web/tests/profit.spec.ts::verify two currencies against a reviewed rate table from one job to charge detail
@@ -1286,6 +1288,7 @@ G014,ops/tests/test_variance.py::QuestionScope.test_headline_text_filter_grain_a
 G014,ops/tests/test_variance.py::QuestionScope.test_rate_changes_preserve_percentage_points_and_undetermined_samples
 G014,"web/tests/allocation.spec.ts::plan whole shipments against shared capacity, pin a route, recompute and release"
 G014,"web/tests/billflow.spec.ts::Check delivered unbilled amounts across the report, assistant, fee and current billing run"
+G014,"web/tests/carriage.spec.ts::Carrier waybill, final mile exception and partial receipts close a parcel job without a fleet"
 G014,"web/tests/carriage.spec.ts::Compare provider offers before dispatch, get independent pricing approval and reuse an estimate"
 G014,"web/tests/cashflow.spec.ts::reconcile a daily cash bar with underlying invoices, overdue obligations and export"
 G014,web/tests/catalog.spec.ts::Find a measure using English words in Chinese and reuse only compatible report filters
