@@ -33,20 +33,24 @@ class DeliveryTests(ArrivalCase, TradeCase):
         self.assertTrue(files[0]["document"])
         self.act_on(y, "files/2/take", 409, result="returned")
 
-    def packet_for(self, j, recipient=None):
+    def packet_for(self, j, recipient=None, *, supplement=False):
         p = self.packet(
             j, recipient=recipient or self.recipient.name, medium="electronic", purpose="trade"
         )
         d = self.document(j, kind="packing", text="Outer carton list")
         second = self.document(j, kind="invoice", text="Approved commercial copy")
+        lines = [
+            dict(name="Private list", kind="packing", document=d["id"]),
+            dict(name="Private price", kind="invoice", document=second["id"]),
+        ]
+        if supplement:
+            extra = self.document(j, kind="invoice", text="Accessory invoice 708")
+            lines.append(dict(name="Staff price", kind="invoice", document=extra["id"]))
         self.act(
             p,
             "list",
             dict(
-                items=[
-                    dict(name="Private list", kind="packing", document=d["id"]),
-                    dict(name="Private price", kind="invoice", document=second["id"]),
-                ],
+                items=lines,
                 evidence="Checked original",
             ),
         )
@@ -69,7 +73,7 @@ class DeliveryTests(ArrivalCase, TradeCase):
             return b"".join(response.streaming_content)
 
     def test_select_only_reviewed_local_agent_files_then_reconcile_each_receipt(self):
-        p, _ = self.packet_for(self.job)
+        p, _ = self.packet_for(self.job, supplement=True)
         choices = self.call(
             "get",
             "transfers/papers",
@@ -87,7 +91,12 @@ class DeliveryTests(ArrivalCase, TradeCase):
         x = self.release(x)
         self.assertNotIn("Private list", str(x))
         self.assertNotIn("Private price", str(x))
-        for slot, expected in [(1, b"Outer carton list"), (2, b"Approved commercial copy")]:
+        self.assertNotIn("Staff price", str(x))
+        for slot, expected in [
+            (1, b"Outer carton list"),
+            (2, b"Approved commercial copy"),
+            (3, b"Accessory invoice 708"),
+        ]:
             self.assertEqual(self.file(x, slot=slot), expected)
             self.assertEqual(
                 x["data"]["documents"][slot - 1]["checksum"], sha256(expected).hexdigest()
@@ -102,15 +111,30 @@ class DeliveryTests(ArrivalCase, TradeCase):
         self.assertIsNone(local.reviewed_by)
         self.assertEqual(take["files"][0]["document"], local.pk)
         self.act_on(take, "files/1/take", 409, result="accepted")
-        mixed = self.act_on(take, "files/2/take", result="returned")
+        extra = self.act_on(take, "files/3/take", result="accepted")
+        self.act_on(extra, "files/3/take", 409, result="accepted")
+        saved = Document.objects.filter(workspace=self.remote).exclude(pk=local.pk).get()
+        self.assertEqual(extra["files"][2]["document"], saved.pk)
+        (job,) = received["local"]
+        for doc, kind, raw in [
+            (local, "packing", b"Outer carton list"),
+            (saved, "invoice", b"Accessory invoice 708"),
+        ]:
+            self.assertEqual((doc.shipment_id, doc.kind, bytes(doc.data)), (job, kind, raw))
+            self.assertEqual(doc.checksum, sha256(raw).hexdigest())
+            self.assertIsNone(doc.reviewed_by_id)
+        mixed = self.act_on(extra, "files/2/take", result="returned")
         self.assertEqual(
             [(a["slot"], a["result"], a["document"]) for a in mixed["files"]],
-            [(1, "accepted", local.pk), (2, "returned", None)],
+            [(1, "accepted", local.pk), (2, "returned", None), (3, "accepted", saved.pk)],
         )
         receipts = [a["receipt"] for a in mixed["files"]]
         self.assertTrue(all(code.startswith("DR") for code in receipts))
-        self.assertNotEqual(*receipts)
-        self.assertEqual(Document.objects.get(workspace=self.remote).pk, local.pk)
+        self.assertEqual(len(set(receipts)), 3)
+        self.assertCountEqual(
+            Document.objects.filter(workspace=self.remote).values_list("pk", flat=True),
+            [local.pk, saved.pk],
+        )
         self.assertEqual(bytes(local.data), b"Outer carton list")
         self.file(x, 409, 2)
         self.assertEqual(Dossier.objects.get(pk=p["id"]).state, "sent")
@@ -119,15 +143,18 @@ class DeliveryTests(ArrivalCase, TradeCase):
         self.assertTrue(all("document" not in a for a in sent["files"]))
         self.assertEqual([a["receipt"] for a in sent["files"]], receipts)
         posted = self.act_on(sent, "files/1/post")
-        self.assertEqual([bool(a["posted"]) for a in posted["files"]], [True, False])
+        self.assertEqual([bool(a["posted"]) for a in posted["files"]], [True, False, False])
         self.assertEqual(Dossier.objects.get(pk=p["id"]).state, "sent")
         self.act_on(posted, "files/1/post", 409)
-        outcome = self.act_on(posted, "files/2/post")
-        self.assertEqual([bool(a["posted"]) for a in outcome["files"]], [True, True])
+        next_post = self.act_on(posted, "files/3/post")
+        self.assertEqual([bool(a["posted"]) for a in next_post["files"]], [True, False, True])
+        self.assertEqual(Dossier.objects.get(pk=p["id"]).state, "sent")
+        outcome = self.act_on(next_post, "files/2/post")
+        self.assertEqual([bool(a["posted"]) for a in outcome["files"]], [True, True, True])
         actual = Dossier.objects.get(pk=p["id"])
         self.assertEqual(actual.state, "change")
         for line, result, ref in zip(
-            actual.items.order_by("pk"), ("accepted", "returned"), receipts, strict=True
+            actual.items.order_by("pk"), ("accepted", "returned", "accepted"), receipts, strict=True
         ):
             self.assertEqual((line.state, line.receipt), (result, ref + " · " + x["number"]))
 

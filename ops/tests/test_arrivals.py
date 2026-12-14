@@ -95,23 +95,49 @@ class ArrivalTests(ArrivalCase):
         self.assertFalse(Shipment.objects.filter(workspace=self.remote).exists())
 
     def test_accepted_correction_compares_instead_of_replacing_existing_facts(self):
+        other = self.source_job("HO-100", weight="88.5", reference="Separate")
+        first = self.publish(self.draft(source=other["id"]))
+        prior = self.receive(first, self.read(first))["local"][0]
+        self.use(self.owner, self.workspace)
         x = self.publish(self.draft())
         accepted = self.receive(x, self.read(x))
+        target = accepted["local"][0]
+        self.assertNotEqual(prior, target)
+
+        def facts():
+            return list(
+                Shipment.objects.filter(workspace=self.remote)
+                .order_by("pk")
+                .values_list("id", "hbl", "weight", "version")
+            )
+
+        self.call("patch", f"shipments/{target}", dict(weight="281.7"), version=1)
+        before = facts()
+        self.assertEqual(
+            [(i, hbl, str(w), v) for i, hbl, w, v in before],
+            [(prior, "HO-100", "88.500", 1), (target, "HO-101", "281.700", 2)],
+        )
         self.use(self.owner, self.workspace)
-        Shipment.objects.filter(pk=self.job["id"]).update(weight=300)
+        source = self.call("get", f"shipments/{self.job['id']}")
+        self.call(
+            "patch", f"shipments/{source['id']}", dict(weight="300"), version=source["version"]
+        )
         new = self.publish(self.draft(previous=x["id"]))
-        j = Shipment.objects.get(pk=accepted["local"][0])
         hints = self.call("get", f"transfers/{new['id']}/matches")["hints"][0]
         self.assertIn("previous", hints["choices"][0]["signals"])
+        self.assertEqual(hints["choices"][0]["id"], target)
         self.read(new, status=400)
-        rows = [self.map_row(shipment=j.pk)]
+        self.read(new, [self.map_row(shipment=prior)], status=400)
+        rows = [self.map_row(shipment=target)]
         p = self.read(new, rows)
-        self.assertEqual(p["rows"][0]["differences"]["weight"], ["278.900", "300.000"])
+        self.assertEqual(p["rows"][0]["differences"]["weight"], ["281.700", "300.000"])
         self.receive(new, p, rows, 400)
-        self.receive(new, p, rows, checked=True)
-        j.refresh_from_db()
-        self.assertEqual(str(j.weight), "278.900")
-        self.assertEqual(j.version, 1)
+        self.assertEqual(facts(), before)
+        corrected = self.receive(new, p, rows, checked=True)
+        self.assertEqual(corrected["local"], [target])
+        self.assertEqual(facts(), before)
+        self.assertEqual(Shipment.objects.get(pk=prior).inbound_transfers.count(), 1)
+        j = Shipment.objects.get(pk=target)
         self.assertEqual(j.inbound_transfers.count(), 2)
 
     def test_special_cargo_requires_local_verification_before_matching(self):

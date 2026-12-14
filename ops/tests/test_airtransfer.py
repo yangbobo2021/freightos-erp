@@ -30,33 +30,63 @@ class AirTransferTests(ArrivalCase, AirCase):
         )
 
     def test_split_confirmed_bookings_create_tracking_only_and_reuse_local_service(self):
-        self.order(
+        # Keep an unrelated air file in the origin office.
+        master = self.master()
+        self.spec["source"] = master["id"]
+        a = self.job(master, "a")
+        b = self.job(master, "b", packages=8, weight="96", volume="0.8")
+        self.file = self.add(
+            "air-files", dict(self.open_data(master), pieces=20, weight=216, volume="2.0")
+        )
+        source = AirFile.objects.get(pk=self.file["id"])
+        amounts = [
+            [(5, 50, Decimal("0.5")), (6, 64, Decimal("0.6"))],
+            [(7, 70, Decimal("0.7")), (2, 32, Decimal("0.2"))],
+        ]
+
+        def order(batch, flights, reference):
+            allocations = [
+                dict(
+                    house=source.houses.get(shipment_id=job["id"]).pk,
+                    pieces=pieces,
+                    weight=str(kg),
+                    volume=str(cbm),
+                )
+                for job, (pieces, kg, cbm) in zip((a, b), amounts[batch], strict=True)
+            ]
+            self.book(
+                flights,
+                reference,
+                allocations=allocations[::-1],
+                recorded=True,
+                confirmation="private carrier reply",
+            )
+
+        order(
+            0,
             [
                 self.flight("PN101", end="NRT", at=5, eta=9),
                 self.flight("PN102", start="NRT", at=12, eta=25),
             ],
             "Partial first",
-            dict(self.half, pieces=5, weight="50", volume="0.5"),
         )
         partial = self.draft()
         self.assertNotIn("air", partial["data"]["master"])
         self.act_on(partial, "discard")
-        self.order(
-            [self.flight("PN103", at=28, eta=48)],
-            "Second",
-            dict(self.half, pieces=7, weight="70", volume="0.7"),
-        )
+        order(1, [self.flight("PN103", at=28, eta=48)], "Second")
         x = self.publish(self.draft())
         air = x["data"]["master"]["air"]
         self.assertEqual(
             [[f["code"] for f in item["flights"]] for item in air["batches"]],
             [["PN101", "PN102"], ["PN103"]],
         )
-        amounts = [(5, 50, Decimal("0.5")), (7, 70, Decimal("0.7"))]
         for batch, expected in zip(air["batches"], amounts, strict=True):
-            (row,) = batch["loads"]
-            self.assertEqual(
-                (row["pieces"], Decimal(row["weight"]), Decimal(row["volume"])), expected
+            self.assertCountEqual(
+                [
+                    (r["job"], r["pieces"], Decimal(r["weight"]), Decimal(r["volume"]))
+                    for r in batch["loads"]
+                ],
+                [(a["number"], *expected[0]), (b["number"], *expected[1])],
             )
         for private in [
             "private carrier",
@@ -67,10 +97,11 @@ class AirTransferTests(ArrivalCase, AirCase):
         ]:
             self.assertNotIn(private, str(x))
         known = self.flight("PN103", at=28, eta=48)
-        p = self.read(x, method="air")
+        rows = [self.map_row(), self.map_row(2)]
+        p = self.read(x, rows, method="air")
         self.assertEqual(p["transport"]["existing"], 1)
-        self.receive(x, p, status=400, method="air")
-        result = self.receive(x, p, method="air", checked=True)
+        self.receive(x, p, rows, status=400, method="air")
+        result = self.receive(x, p, rows, method="air", checked=True)
         local = AirFile.objects.get(workspace=self.remote)
         self.assertEqual(local.pk, result["arrival"]["created"]["id"])
         self.assertTrue(local.waybill.external)
@@ -94,14 +125,28 @@ class AirTransferTests(ArrivalCase, AirCase):
             self.assertEqual((hop.acceptance, hop.lift, hop.receipt, hop.tallies), ("", "", "", []))
             if hop.flight.code == "PN103":
                 self.assertEqual(hop.flight_id, known["id"])
-        self.assertEqual(Shipment.objects.get(workspace=self.remote).stage, "draft")
-        house = local.houses.get()
-        for order, expected in zip(local.bookings.order_by("pk"), amounts, strict=True):
-            load = order.loads.get()
-            self.assertEqual(load.house_id, house.pk)
-            self.assertEqual((load.pieces, load.weight, load.volume), expected)
-            self.assertEqual((order.pieces, order.weight, order.volume), expected)
-        self.assertEqual((house.pieces, house.weight, house.volume), (12, 120, Decimal("1.2")))
+        arrivals = list(Shipment.objects.filter(workspace=self.remote))
+        self.assertCountEqual([j.pk for j in arrivals], result["local"])
+        self.assertCountEqual(
+            [(j.hbl, j.stage) for j in arrivals], [(a["hbl"], "draft"), (b["hbl"], "draft")]
+        )
+        houses = local.houses.select_related("shipment")
+        self.assertCountEqual(
+            [(h.shipment.hbl, h.pieces, h.weight, h.volume) for h in houses],
+            [(a["hbl"], 12, 120, Decimal("1.2")), (b["hbl"], 8, 96, Decimal("0.8"))],
+        )
+        for booking, expected in zip(local.bookings.order_by("pk"), amounts, strict=True):
+            self.assertCountEqual(
+                [
+                    (r.house.shipment.hbl, r.pieces, r.weight, r.volume)
+                    for r in booking.loads.select_related("house__shipment")
+                ],
+                [(a["hbl"], *expected[0]), (b["hbl"], *expected[1])],
+            )
+            self.assertEqual(
+                (booking.pieces, booking.weight, booking.volume),
+                tuple(sum(items) for items in zip(*expected, strict=True)),
+            )
         self.assertFalse(
             AirBooking.objects.filter(
                 workspace=self.remote, confirmation__contains="private"
