@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import type { ReactNode } from "react"
 import { Link } from "react-router-dom"
 import { ArrowRight, Route } from "lucide-react"
 import { useLang } from "../api"
@@ -18,7 +19,15 @@ const progress: Vocabulary = {
   cancelled: ["已取消", "Cancelled"],
 }
 
-export function Commitment({ info, job = false }: { info: ShipmentCommitment; job?: boolean }) {
+export function Commitment({
+  info,
+  job = false,
+  children,
+}: {
+  info: ShipmentCommitment
+  job?: boolean
+  children?: ReactNode
+}) {
   const { t } = useLang()
   if (job && !info.estimated && !info.requested && !info.enquiry) return null
   const alert = ["risk", "late", "unverified"].includes(info.result)
@@ -28,6 +37,7 @@ export function Commitment({ info, job = false }: { info: ShipmentCommitment; jo
         {job ? (
           <>
             <b>{t("到达要求", "Arrival target")}</b>
+            {children}
             {info.enquiry && (
               <Link className="link" to={"/inbox/" + info.enquiry}>
                 {t("查看来源委托", "Enquiry")} ↗

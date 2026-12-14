@@ -13,6 +13,7 @@ from ..air.files import AirFiles
 from ..air.guards import canonical
 from ..air.models import AirBooking, AirFile, Waybill
 from ..boards.freight import ensure
+from ..commitments import due
 from ..models import Consol
 from ..quantities import Amount
 from . import prealert
@@ -199,12 +200,10 @@ def prepare(request, x, rows, direction):
         if not r.job:
             continue
         j = r.job
-        if (j.ready_on and j.ready_on > etd) or (
-            j.quote_id
-            and (
-                j.quote.carrier.casefold() != master["carrier"].casefold()
-                or (j.quote.timing.get("requested") or "9999-12-31") < eta.isoformat()
-            )
+        if (
+            (j.ready_on and j.ready_on > etd)
+            or (j.quote_id and j.quote.carrier.casefold() != master["carrier"].casefold())
+            or ((deadline := due(j)) and deadline < eta)
         ):
             notices.append(j.number)
     attrs = {

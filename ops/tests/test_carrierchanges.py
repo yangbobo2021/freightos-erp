@@ -396,8 +396,6 @@ class Flights(ChangeCase, GroundCase):
         self.assertEqual(self.extra(q)["remaining"]["pieces"], 24)
 
     def test_local_airport_and_business_days_agree_across_the_change_and_recovery(self):
-        from ops.supply.models import Dispatch
-
         self.base = (timezone.now() + timedelta(days=2)).replace(
             hour=0, minute=0, second=0, microsecond=0
         )
@@ -406,14 +404,7 @@ class Flights(ChangeCase, GroundCase):
         booking = self.book([flight])
         self.act(booking, "accept", dict(evidence="Original confirmation"))
         due = self.base.date()
-        Dispatch.objects.create(
-            workspace=self.workspace,
-            shipment_id=self.jobs[0]["id"],
-            owner_id=self.customer["id"],
-            number="DP-10",
-            deadline=due,
-            evidence="Customer request",
-        )
+        self.arrival_term(self.jobs[0], due)
 
         def signals():
             return [
@@ -463,7 +454,7 @@ class Flights(ChangeCase, GroundCase):
         confirm(preview, 409)
         confirm(propose(), 201)
         self.assertEqual(len(signals()), 1)
-        Dispatch.objects.update(state="void")
+        self.arrival_term(self.jobs[0], None)
         self.assertFalse(signals())
 
     def test_split_consignments_confirm_only_actual_loads_and_keep_customer_deadline(self):
@@ -474,16 +465,7 @@ class Flights(ChangeCase, GroundCase):
         b = self.flight("PN445")
         order = self.book([a], ref="A-07", allocations=self.allocations[:1])
         other = self.book([b], ref="B-08", allocations=self.allocations[1:])
-        from ops.supply.models import Dispatch
-
-        Dispatch.objects.create(
-            workspace=self.workspace,
-            number="DSP-176",
-            shipment_id=self.jobs[0]["id"],
-            owner_id=self.customer["id"],
-            evidence="Order 55",
-            deadline=self.day(2),
-        )
+        self.arrival_term(self.jobs[0], self.day(2))
         msg = self.receive(f"Flight PN444 PVG-FRA\nRevised ETA {self.stamp(82)}")
         data = self.instruction(msg, a)
         plan = self.edit(msg, "preview", **data)

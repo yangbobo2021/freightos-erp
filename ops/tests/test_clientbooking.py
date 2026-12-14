@@ -101,7 +101,11 @@ class DirectOrders(OrderTools, PortalCase):
         self.act(board, "change", dict(answer="Confirm gross weight"))
         current = self.current(order)
         self.assertEqual(current["editions"][0]["answer"], "Confirm gross weight")
-        updated = self.data(dict(self.payload, weight="130"), request=order["id"], action="amend")
+        updated = self.data(
+            dict(self.payload, weight="130", deliver_by=self.date(12)),
+            request=order["id"],
+            action="amend",
+        )
         self.preview(updated, 409, version=order["version"])
         v = current["version"]
         item = self.preview(updated, version=v)
@@ -121,6 +125,27 @@ class DirectOrders(OrderTools, PortalCase):
         self.assertEqual(j.stage, "draft")
         self.assertEqual(j.reference, "A-008")
         self.assertEqual(j.weight, 130)
+        self.assertEqual(str(j.accepted_due), self.date(12))
+        state = self.call("get", f"shipments/{j.pk}/arrival-term")
+        self.assertEqual(state["deadline"], self.date(12))
+        self.assertEqual(state["booking"]["revision"], 2)
+        self.assertEqual(state["booking"]["id"], order["id"])
+        self.assertEqual(
+            self.call("get", f"shipments/{j.pk}")["commitment"]["requested"], self.date(12)
+        )
+        self.assertNotIn("INTERNAL", str(state))
+        # Simulate a previously accepted version that predates the stored copy.
+        from importlib import import_module
+        from types import SimpleNamespace
+
+        from django.apps import apps
+        from django.db import connection
+
+        backfill = import_module("ops.migrations.0188_arrival_term").accepted_terms
+        Shipment.objects.filter(pk=j.pk).update(accepted_due=None)
+        backfill(apps, SimpleNamespace(connection=connection))
+        j.refresh_from_db()
+        self.assertEqual(str(j.accepted_due), self.date(12))
         self.assertEqual(j.customer_id, self.owner_org["id"])
         self.assertFalse(Charge.objects.exists())
         self.call("patch", f"shipments/{j.pk}", dict(customer=self.other["id"]), 400, j.version)
@@ -193,6 +218,7 @@ class OfferOrders(OrderTools, ClientQuoteTools, BusinessCase):
             weight="120",
             volume="1.12",
             ready_on=self.on(1),
+            deliver_by=self.on(21),
         )
         self.values = dict(release=self.r["id"], offer_digest=self.r["digest"])
 
@@ -225,6 +251,10 @@ class OfferOrders(OrderTools, ClientQuoteTools, BusinessCase):
         j = Shipment.objects.get()
         self.assertEqual(j.quote_id, self.q["id"])
         self.assertEqual(j.packages, 40)
+        self.assertEqual(str(j.accepted_due), self.on(21))
+        self.assertEqual(
+            self.call("get", f"shipments/{j.pk}/arrival-term")["terms"]["booking"], self.on(21)
+        )
         self.assertEqual(j.reference, "ORDER-01")
         self.assertEqual(Charge.objects.filter(shipment=j).count(), 2)
         self.assertTrue(self.retrieve(self.path(self.q))["converted"])

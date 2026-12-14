@@ -13,6 +13,7 @@ from ..boards.base import external, note, option, suggestions, table
 from ..boards.forms import choice, count, instant, lines, number, proof, text
 from ..boards.freight import amount_text as fmt
 from ..boards.freight import digest, ensure, rounded
+from ..commitments import reserved
 from ..freight import verify_cargo
 from ..models import Container, Role, Stage
 from ..movement import REVIEWED
@@ -341,7 +342,7 @@ def pack(board, u, d):
         j = part.shipment
         ensure(j.stage in (Stage.DRAFT, Stage.BOOKED), "该票已锁定装载。")
         ensure(
-            not j.order_batches.filter(state="reserved").exists(),
+            not reserved(board.ws, j),
             "请先完成订单发运批次的实装复核。",
         )
         from ..carriage.guards import first_handover

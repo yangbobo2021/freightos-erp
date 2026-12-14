@@ -81,6 +81,7 @@ def intake(req, r, version, evidence):
     )
     form = Details(data=version.cargo)
     form.is_valid(raise_exception=True)
+    ensure(form.validated_data.get("deliver_by") == r.deliver_by, "委托资料校验失败，请联系货代。")
     if r.release_id:
         from ..commercial import convert
 
@@ -99,7 +100,9 @@ def intake(req, r, version, evidence):
         context={"request": req},
     )
     form.is_valid(raise_exception=True)
-    job = form.save(workspace=req.workspace, number=next_number(req.workspace, "S"))
+    job = form.save(
+        workspace=req.workspace, number=next_number(req.workspace, "S"), accepted_due=r.deliver_by
+    )
     record_event(req, job, "create", request_number=r.number)
     trigger(req, job, timezone.localdate())
     return job

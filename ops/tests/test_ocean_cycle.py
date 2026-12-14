@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from ops.models import Charge, Enquiry, Membership, Quote
 
+from .boundary import watch_operations
 from .containers import BoxCase
 from .test_questions import Ask
 
@@ -410,6 +411,7 @@ class OceanBusiness(Ask, BoxCase):
         return p, j, closeout
 
     def test_lcl_volume_correction_late_arrival_extra_cost_and_recovered_balance(self):
+        touched, operators = watch_operations(self)
         p, j, closeout = self.deliver_and_settle_lcl()
         self.at(19, "manager")
         ready = self.call("get", closeout)
@@ -428,3 +430,5 @@ class OceanBusiness(Ask, BoxCase):
         self.workspace.refresh_from_db()
         self.assertEqual(self.workspace.extensions, [])
         self.assertEqual(self.workspace.retained_extensions, [])
+        self.assertTrue({"ops_shipment", "ops_milestone"} <= touched)
+        self.assertFalse(touched & operators, touched & operators)

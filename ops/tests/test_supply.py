@@ -6,6 +6,61 @@ from .supply import SupplyCase
 
 
 class SupplyTests(SupplyCase):
+    def test_inactive_orders_keep_the_actual_reserved_batch_and_deadline(self):
+        import io
+
+        from django.core.management import call_command
+
+        from ops.commitments import due, reserved, shipment_dates
+
+        s = self.allocate(self.ready(100))
+        job = self.extra(s)["job"]
+        ws = self.workspace
+        batch = Dispatch.objects.get(shipment_id=job)
+        self.assertEqual(batch.state, "reserved")
+        self.assertEqual(str(batch.deadline), self.date(30))
+
+        def check():
+            details = self.call("get", f"shipments/{job}/arrival-term")
+            self.assertEqual(details["terms"]["dispatch"], self.date(30))
+            self.assertEqual(details["deadline"], self.date(30))
+            self.assertEqual(
+                self.call("get", f"shipments/{job}")["commitment"]["requested"], self.date(30)
+            )
+            plain = Shipment.objects.get(pk=job)
+            planned = Shipment.objects.prefetch_related(shipment_dates(ws)).get(pk=job)
+            self.assertTrue(reserved(ws, plain))
+            self.assertEqual(due(plain), batch.deadline)
+            with self.assertNumQueries(0):
+                self.assertEqual(due(planned), batch.deadline)
+
+        check()
+        call_command(
+            "product_scope",
+            "--workspace",
+            str(ws.pk),
+            "--set",
+            "--revision",
+            str(ws.version),
+            "--evidence",
+            "Close new purchase orders",
+            stdout=io.StringIO(),
+        )
+        ws.refresh_from_db()
+        self.assertNotIn("supply", ws.extensions)
+        self.assertIn("supply", ws.retained_extensions)
+        check()
+        self.call("get", "work/dispatches", status=404)
+        url = f"shipments/{job}/arrival-term/change"
+        tighter = self.call(
+            "post", url, {"date": self.date(20), "evidence": "Earlier slot"}, version=1
+        )
+        self.assertEqual(tighter["deadline"], self.date(20))
+        wider = self.call("post", url, {"date": self.date(35), "evidence": "Later slot"}, version=2)
+        self.assertEqual(wider["deadline"], self.date(30))
+        self.assertEqual(wider["terms"]["instruction"], self.date(35))
+        self.assertEqual(Dispatch.objects.get(pk=batch.pk).deadline, batch.deadline)
+
     def test_qualify_products_order_changes_and_two_responses(self):
         item = self.item("OTH-001", owner=self.vendor["id"])
         self.add(

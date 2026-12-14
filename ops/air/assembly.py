@@ -12,6 +12,7 @@ from ..access import Conflict, record_event
 from ..boards.base import external, group, label, note, option, suggestions, table
 from ..boards.forms import Lookup, area, code, count, flag, instant, lines, proof, ref, text
 from ..commitments import due as deadline
+from ..commitments import shipment_dates
 from ..freight import verify_cargo
 from ..localization import message as localized
 from ..models import CargoLine, Shipment, Stage
@@ -29,7 +30,8 @@ def eligible(q, req, obj):
         q.filter(mode="air", stage=Stage.DRAFT, consol=None)
         .select_related("quote")
         .prefetch_related(
-            Prefetch("cargo_lines", queryset=CargoLine.objects.order_by("pk")), "order_batches"
+            Prefetch("cargo_lines", queryset=CargoLine.objects.order_by("pk")),
+            shipment_dates(req.workspace),
         )
     )
 

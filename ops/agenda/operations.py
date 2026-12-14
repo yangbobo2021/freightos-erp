@@ -16,6 +16,7 @@ from ..air.timetable import live, plan_day
 from ..boards.related import permitted_batch
 from ..checks import FIELDS, document_differences
 from ..commitments import due as arrival_due
+from ..commitments import shipment_dates
 from ..decisions.referrals import active as valid_recipient
 from ..decisions.visibility import visible
 from ..models import Enquiry, PlanAssignment, Quote, Shipment, Stage, Task
@@ -174,8 +175,17 @@ def air_targets(ctx):
         .filter(Exists(live()))
         .annotate(effective_eta=plan_day("eta"))
         .select_related("consol", "quote")
-        .prefetch_related("order_batches")
-        .only("number", "customer_name", "owner_id", "hbl", "quote__timing", "consol__mbl")
+        .prefetch_related(shipment_dates(ctx.ws))
+        .only(
+            "number",
+            "customer_name",
+            "owner_id",
+            "hbl",
+            "requested_on",
+            "accepted_due",
+            "quote__timing",
+            "consol__mbl",
+        )
     )
     for j in jobs.iterator(chunk_size=250):
         if not (deadline := arrival_due(j)):

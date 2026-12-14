@@ -23,7 +23,7 @@ from ..boards.forms import (
     validate,
 )
 from ..boards.freight import PARTIES, canonical_digest, ensure, lane
-from ..commitments import due
+from ..commitments import due, shipment_dates
 from ..freight import verify_cargo
 from ..models import Consol, Shipment, Stage
 from ..movement import CONTAINERS, LANE_FIELDS, WATER, Mode
@@ -57,7 +57,7 @@ def eligible(q, req, r):
         .exclude(sea_parts__active=True)
         .exclude(airhouses__file__state="open")
         .select_related("customer", "quote")
-        .prefetch_related("cargo_lines", "order_batches", "allotments__quota__pool")
+        .prefetch_related("cargo_lines", shipment_dates(req.workspace), "allotments__quota__pool")
     )
 
 

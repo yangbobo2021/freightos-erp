@@ -9,6 +9,7 @@ from ..advance.guards import guard as advance
 from ..boards.duties import resolve_action
 from ..boards.forms import choice, instant, lines, proof, text
 from ..boards.freight import ensure
+from ..commitments import reserved
 from ..controls.service import guard
 from ..freight import verify_cargo
 from ..localization import message as localized
@@ -65,13 +66,13 @@ def actual_fields(r):
     ]
 
 
-def verify_job(j, at, checked):
+def verify_job(ws, j, at, checked):
     ensure(j.stage == Stage.BOOKED, "请先在单票确认订舱。")
     ensure(
         j.milestones.filter(stage=Stage.BOOKED, occurred_on__lte=timezone.localdate(at)).exists(),
         "上游交接发生在订舱确认日之前，请核实。",
     )
-    ensure(not j.order_batches.filter(state="reserved").exists(), "请先复核发运批次。")
+    ensure(not reserved(ws, j), "请先复核发运批次。")
     advance(j, "load", at, checked)
     guard(j, day=timezone.localdate(at))
     from ..dossiers.declaration import checkpoint
@@ -115,7 +116,7 @@ def onboard(board, r, d):
                 from ..carriage.guards import first_handover
 
                 first_handover(j, d["ready"] or d["at"])
-                verify_job(j, d["at"], checked)
+                verify_job(board.ws, j, d["at"], checked)
                 jobs.add(j.pk)
         if d["ready"]:
             event(board, u, "origin", d["ready"], d["ready_ref"], d["station"], source=o.pk)

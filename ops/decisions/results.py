@@ -153,9 +153,8 @@ def quote_facts(plan, q):
 
 
 def job_facts(job, offer):
-    if job.quote_id:
-        delivery = status(job)
-    else:
+    delivery = status(job)
+    if delivery is None:
         dates = actual_days(job)
         delivery = dict(
             id=job.pk,

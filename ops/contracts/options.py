@@ -13,6 +13,7 @@ from rest_framework.exceptions import ValidationError
 from ..air import timetable
 from ..boards.freight import amount_text as fmt
 from ..boards.freight import ensure
+from ..commitments import due, shipment_dates
 from ..decisions.scoring import reliability
 from ..models import Quote, Shipment, Stage
 from ..money import formatted, unit_text
@@ -42,6 +43,7 @@ def pending(workspace):
         .exclude(allotments__state__in=["held", "used"])
         .filter(Q(quote=None) | Q(quote__contract_snapshot={}))
         .select_related("customer", "consol", "quote")
+        .prefetch_related(shipment_dates(workspace))
     )
 
 
@@ -290,7 +292,7 @@ def evaluate(workspace, criteria, jobs):
                     line["deadline"],
                     (row["linehaul"] or {}).get("deadline"),
                     (row["quote"] or {}).get("estimated_on"),
-                    (row["quote"] or {}).get("requested"),
+                    stamp(due(job)),
                 )
                 if d
             ),

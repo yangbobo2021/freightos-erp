@@ -39,6 +39,18 @@ class AirCase(BoardCase):
             ),
         )
 
+    def arrival_term(self, j, day):
+        path = f"shipments/{j['id']}/arrival-term"
+        state = self.call("get", path)
+        details = self.call(
+            "post",
+            path + "/change",
+            {"date": str(day) if day else None, "evidence": "Customer request"},
+            version=state["version"],
+        )
+        self.assertEqual(details["terms"]["instruction"], str(day) if day else None)
+        return details
+
     def job(self, c, name="A", **extra):
         data = dict(
             self.route,

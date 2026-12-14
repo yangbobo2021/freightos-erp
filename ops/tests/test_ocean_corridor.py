@@ -5,9 +5,11 @@ from datetime import timedelta
 
 from django.utils import timezone
 
+from ops.handover.models import ExchangeHouse
 from ops.models import Shipment
 from ops.sea.models import GrossMass, SeaUnit
 
+from .boundary import watch_operations
 from .containers import BoxCase
 from .corridor import PairedOffices
 from .packets import ArrivalCase
@@ -61,8 +63,13 @@ class OceanCorridor(PairedOffices, ArrivalCase, BoxCase):
         self,
     ):
         self.assertFalse(self.workspace.extensions or self.remote.extensions)
+        touched, operators = watch_operations(self)
         self.desk(self.workspace, "ops")
-        origin = [self.job(), self.job()]
+        origin = [
+            self.job(hbl="LCL-PFA", goods="Desk lamps"),
+            self.job(hbl="LCL-PFB", goods="Wall lights"),
+        ]
+        self.assertEqual(len({o["id"] for o in origin}), 2)
         book = self.booking(consignee="Los Angeles agent")
         self.attach(book, *origin)
         self.request(book)
@@ -91,7 +98,22 @@ class OceanCorridor(PairedOffices, ArrivalCase, BoxCase):
         arrival = dict(id=local.booking_id, link=f"/work/ocean-bookings/{local.booking_id}")
         self.desk(self.remote, "ops")
         inbound = self.extra(arrival)["shipments"]
-        self.assertEqual(len(inbound), 2)
+        links = ExchangeHouse.objects.filter(transfer_id=packet["id"])
+        received = [links.get(source_id=j["id"]).arrival_id for j in origin]
+        self.assertEqual(len(set(received)), 2)
+        self.assertCountEqual(inbound, received)
+        self.assertFalse(set(received) & set(outbound))
+        initial = {}
+        for job, (label, goods) in zip(
+            received, [("LCL-PFA", "Desk lamps"), ("LCL-PFB", "Wall lights")], strict=True
+        ):
+            info = self.call("get", f"shipments/{job}")
+            self.assertEqual(
+                (info["id"], info["direction"], info["stage"], info["hbl"], info["goods"]),
+                (job, "import", "draft", label, goods),
+            )
+            initial[job] = info["number"]
+        self.assertEqual(len(set(initial.values())), 2)
         self.assertEqual(local.state, "advised")
         self.assertFalse(GrossMass.objects.filter(workspace=self.remote).exists())
         self.sync(arrival)
@@ -162,4 +184,24 @@ class OceanCorridor(PairedOffices, ArrivalCase, BoxCase):
                 )
             else:
                 self.account(jobs, currency="CNY", sale="869.30", cost="184.26")
+            for j in origin:
+                row = j["id"] if ws == self.workspace else links.get(source_id=j["id"]).arrival_id
+                local_number = j["number"] if ws == self.workspace else initial[row]
+                info = self.call("get", f"shipments/{row}")
+                direction = "export" if ws == self.workspace else "import"
+                self.assertEqual(
+                    (
+                        info["id"],
+                        info["number"],
+                        info["hbl"],
+                        info["direction"],
+                        info["stage"],
+                        info["goods"],
+                    ),
+                    (row, local_number, j["hbl"], direction, "closed", j["goods"]),
+                )
+            ws.refresh_from_db()
+            self.assertEqual((ws.extensions, ws.retained_extensions), ([], []))
         self.assertEqual(Shipment.objects.filter(stage="closed").count(), 4)
+        self.assertTrue({"ops_shipment", "ops_milestone"} <= touched)
+        self.assertFalse(touched & operators, touched & operators)

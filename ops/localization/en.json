@@ -2125,5 +2125,8 @@
   "收付或计费依据已变化，请退回重新核实。": "Balances or billing evidence changed. Return for a new check.",
   "请从短少交付独立复核未交付结案。": "Closure without delivery requires independent review in Short deliveries.",
   "未交付结案不能早于本票最后一笔账务变动。": "Closure without delivery cannot predate this shipment’s latest account entry.",
-  "本票仍关联发运批次或出库指令，请先核实关联业务的处置。": "Check the linked dispatch batch or warehouse release before closing without delivery."
+  "本票仍关联发运批次或出库指令，请先核实关联业务的处置。": "Check the linked dispatch batch or warehouse release before closing without delivery.",
+  "已有到达记录，请保留原到达要求。": "Arrival is on record. Keep the original arrival target.",
+  "补充要求未变化，请核对日期。": "The additional instruction is unchanged. Check its date.",
+  "补充到达要求不能早于货好日。": "The additional arrival target cannot be before cargo readiness."
 }

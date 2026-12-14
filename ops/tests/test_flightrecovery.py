@@ -16,7 +16,6 @@ from ops.air.allocation import Route, allocate, capacity_for
 from ops.air.models import AirRecovery, Hop
 from ops.models import Task
 from ops.quantities import Amount
-from ops.supply.models import Dispatch
 
 from .air import GroundCase
 
@@ -176,14 +175,7 @@ class FlightCase(GroundCase):
         )
 
     def deadline(self, index, day):
-        return Dispatch.objects.create(
-            workspace=self.workspace,
-            number="DP-" + str(index),
-            shipment_id=self.jobs[index]["id"],
-            owner_id=self.customer["id"],
-            deadline=day,
-            evidence="Buyer agreement",
-        )
+        return self.arrival_term(self.jobs[index], day)
 
 
 class Coordination(FlightCase):

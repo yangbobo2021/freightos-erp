@@ -6,6 +6,7 @@ from decimal import Decimal
 from ops.carriage.models import CarrierPrice
 from ops.models import Leg
 
+from .boundary import watch_operations
 from .corridor import PairedOffices
 from .test_brokerage import BrokerActions
 from .test_carriage import SLUG, CarriageCase
@@ -16,7 +17,10 @@ from .trade import TradeCase
 
 class HubsAndCarriers(PairedOffices, HubCase, CarrierCostCase):
     def test_shared_road_air_transfer_dispatch_receipt_carrier_cost_and_closure(self):
+        self.assertFalse(self.workspace.extensions or self.workspace.retained_extensions)
+        touched, operators = watch_operations(self)
         jobs = [self.job(), self.job()]
+        self.assertEqual(len({j["id"] for j in jobs}), 2)
         plans = [self.plan(j) for j in jobs]
         self.j = jobs[-1]["id"]
         pickup = self.add(
@@ -72,6 +76,16 @@ class HubsAndCarriers(PairedOffices, HubCase, CarrierCostCase):
             "current"
         ]
         self.assertEqual((moves["count"], moves["measures"]["jobs"]["value"]), (3, "2"))
+        for job in jobs:
+            saved = self.call("get", f"shipments/{job['id']}")
+            self.assertEqual(
+                (saved["id"], saved["number"], saved["hbl"], saved["stage"]),
+                (job["id"], job["number"], job["hbl"], "closed"),
+            )
+        self.workspace.refresh_from_db()
+        self.assertEqual((self.workspace.extensions, self.workspace.retained_extensions), ([], []))
+        self.assertTrue({"ops_shipment", "ops_milestone"} <= touched)
+        self.assertFalse(touched & operators, touched & operators)
 
 
 class CrossBorderRelease(BrokerActions, CarriageCase, TradeCase):
@@ -87,6 +101,8 @@ class CrossBorderRelease(BrokerActions, CarriageCase, TradeCase):
         return self.extra(c)
 
     def test_direct_carrier_cannot_precede_the_actual_broker_release(self):
+        self.assertFalse(self.workspace.extensions or self.workspace.retained_extensions)
+        touched, operators = watch_operations(self)
         j = self.job("road", "cross_trade", True)
         direct = self.setup_order()
         last = self.setup_order("Final")
@@ -104,6 +120,15 @@ class CrossBorderRelease(BrokerActions, CarriageCase, TradeCase):
         self.pickup(last, 8)
         self.pod(last, 10)
         self.advance("closed")
+        final = self.current()
+        self.assertEqual(
+            (final["id"], final["number"], final["stage"], final["direction"]),
+            (j["id"], j["number"], "closed", "cross_trade"),
+        )
+        self.workspace.refresh_from_db()
+        self.assertEqual((self.workspace.extensions, self.workspace.retained_extensions), ([], []))
+        self.assertTrue({"ops_shipment", "ops_milestone"} <= touched)
+        self.assertFalse(touched & operators, touched & operators)
 
     def test_first_leg_follows_both_collection_and_brokerage_within_the_same_day(self):
         j = self.job("multimodal", "cross_trade", True)

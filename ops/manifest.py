@@ -12,7 +12,7 @@ from rest_framework.exceptions import ValidationError
 from .access import next_number, record_event
 from .boards.forms import validate
 from .boards.sheets import message, read
-from .commitments import due
+from .commitments import due, shipment_dates
 from .freight import verify_cargo
 from .localization import message as localized
 from .models import Customer, Shipment, Stage
@@ -139,7 +139,7 @@ def matches(board, records):
         Shipment.objects.filter(workspace=board.ws)
         .filter(Q(number__in=numbers) | Q(hbl__in=houses))
         .select_related("quote")
-        .prefetch_related("cargo_lines", "order_batches")
+        .prefetch_related("cargo_lines", shipment_dates(board.ws))
     )
     by_number = {}
     by_house = {}

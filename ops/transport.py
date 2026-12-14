@@ -270,6 +270,8 @@ class ShipmentSerializer(DirectorySerializer):
                 or previous.credit_releases.filter(state__in=("review", "active")).exists()
             ):
                 fixed.add("customer")
+            if previous.requested_on or previous.accepted_due:
+                fixed.add("customer")
             if previous.quote_id or previous.stage != Stage.DRAFT:
                 fixed.update(("customer", *LANE_FIELDS, "equipment", "quantity", "category"))
             if previous.stage != Stage.DRAFT:
@@ -671,6 +673,7 @@ class Shipments(EditRecords):
     write_roles = OPERATIONS
     action_roles = {
         "create": DESK,
+        "change_term": DESK,
         "advance": (*OPERATIONS, Role.WAREHOUSE, Role.CUSTOMS, Role.DISPATCH),
     }
     prefix = "S"
@@ -740,6 +743,26 @@ class Shipments(EditRecords):
             if self.request.query_params.get("open") == "1":
                 query = query.exclude(stage__in=FINAL)
         return query
+
+    @action(detail=True, methods=["get"], url_path="arrival-term")
+    @consistent_read
+    def arrival_term(self, request, pk=None):
+        from rest_framework.response import Response
+
+        from .arrival import details
+
+        require(request, (*DESK, Role.AUDITOR))
+        return Response(details(request, self.get_object()))
+
+    @action(detail=True, methods=["post"], url_path="arrival-term/change")
+    def change_term(self, request, pk=None):
+        from rest_framework.response import Response
+
+        from .arrival import amend, details
+
+        job = self.get_object()
+        amend(request, job)
+        return Response(details(request, job))
 
     @action(detail=True, methods=["get"], url_path="air-trace")
     @consistent_read

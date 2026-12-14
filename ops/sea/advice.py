@@ -24,6 +24,7 @@ from ..boards.forms import (
     validate,
 )
 from ..boards.freight import DIRECTIONS, PARTIES, canonical_digest, ensure
+from ..commitments import due
 from ..models import Consol, Container
 from ..planning import SNAPSHOT, seal, unseal
 from ..quantities import WEIGHT_ONLY_FIELDS, Amount
@@ -107,11 +108,8 @@ def inspect(board, d):
             elif (
                 j.ready_on
                 and j.ready_on > d["etd"]
-                or j.quote_id
-                and (
-                    j.quote.carrier.casefold() != d["carrier"].casefold()
-                    or (j.quote.timing.get("requested") or "9999-12-31") < str(d["eta"])
-                )
+                or (j.quote_id and j.quote.carrier.casefold() != d["carrier"].casefold())
+                or ((deadline := due(j)) and deadline < d["eta"])
             ):
                 changes.append(j.number)
     version = canonical_digest(

@@ -97,6 +97,22 @@ class AllocationTests(AllocationCase):
         self.assertEqual(north["reasons"], ["deadline"])
         self.assertEqual(north["projection"]["arrival"], self.date(16))
         self.assertEqual(other["reasons"], ["carrier"])
+        terms = f"shipments/{job['id']}/arrival-term/change"
+        self.call(
+            "post",
+            terms,
+            dict(date=self.date(15), evidence="Written deadline"),
+            version=job["version"],
+        )
+        slower = self.plan(dict(shipment=job["id"], deadline=self.date(19)))
+        self.assertFalse(slower["ticket"])
+        self.assertEqual(slower["proposal"]["rows"][0]["deadline"], self.date(15))
+        self.call(
+            "post",
+            terms,
+            dict(date=None, evidence="Withdrawn by buyer"),
+            version=job["version"] + 1,
+        )
         late = self.shipment(
             consol=group["id"], booking="Too late", hbl="H2", ready_on=self.date(3)
         )

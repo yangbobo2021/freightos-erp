@@ -78,26 +78,15 @@ class Assemble(AirTargetCase):
         self.assertEqual(Shipment.objects.get(pk=a["id"]).stage, "draft")
 
     def test_first_active_arrival_deadline_controls_ranking_and_invalidates_a_prior_match(self):
-        from ops.supply.models import Dispatch
-
         j = self.ready(hbl="P77")
         self.flight("PN863", at=36, eta=82)
         (proposal,) = self.match(dict(shipment=j["id"]))
-        entry = Dispatch.objects.create(
-            workspace=self.workspace,
-            number="DP-PRIOR",
-            shipment_id=j["id"],
-            owner_id=self.customer["id"],
-            state="loaded",
-            deadline=self.day(40),
-            evidence="Receiving appointment",
-        )
+        self.arrival_term(j, self.day(40))
         self.answer(proposal, 409)
         (late,) = self.match(dict(shipment=j["id"]))
         self.assertIn("晚于", late["tag"][0])
         self.answer(late, 400)
-        entry.state = "void"
-        entry.save(update_fields=["state"])
+        self.arrival_term(j, None)
         self.answer(late, 409, deviation="Confirmed exception")
         (restored,) = self.match(dict(shipment=j["id"]))
         self.assertNotIn("晚于", restored["tag"][0])

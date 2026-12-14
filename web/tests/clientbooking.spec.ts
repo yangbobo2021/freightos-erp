@@ -1,7 +1,19 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { expect } from "@playwright/test"
 import { day } from "../src/labels"
-import { button, link, test, open, save, fit, field, fill, unique, currentRecord } from "./support"
+import {
+  button,
+  link,
+  test,
+  open,
+  save,
+  fit,
+  field,
+  fill,
+  unique,
+  dialog,
+  currentRecord,
+} from "./support"
 import { portal } from "./client"
 
 test("book air freight from instructions and revise the gross weight before the job is opened", async ({
@@ -24,7 +36,7 @@ test("book air freight from instructions and revise the gross weight before the 
     await expect(field(guest, "origin")).toHaveValue("CNPVG")
     await expect(field(guest, "mode")).toHaveValue("air")
     await expect(field(guest, "equipment")).toHaveValue("LOOSE")
-    await fill(guest, { reference: "BOOK-" + id, ready_on: day(1), weight: "125" })
+    await fill(guest, { reference: "BOOK-" + id, ready_on: day(1), deliver_by: day(8), weight: "125" })
     await fit(guest)
     await button(guest, "核对委托").click()
     await expect(guest.locator(".cb-summary")).toContainText("125")
@@ -54,6 +66,19 @@ test("book air freight from instructions and revise the gross weight before the 
     await fit(guest)
     const jobLink = p.locator('.work-board a[href^="/shipments/"]').first()
     const path = (await jobLink.getAttribute("href"))!
+    await jobLink.click()
+    await expect(p.locator(".client-commitment")).toContainText(day(8))
+    await open(p, "核对来源", { date: day(9), evidence: "PRIVATE LATER REQUEST" })
+    await expect(dialog(p).locator(".term-basis a")).toHaveAttribute(
+      "href",
+      "/work/client-bookings/" + ref,
+    )
+    await expect(dialog(p).locator(".term-basis a")).toContainText("v2")
+    await expect(dialog(p).locator(".term-preview")).toContainText(day(8))
+    await save(p, "保存要求")
+    await expect(p.locator(".client-commitment")).toContainText(day(8))
+    await button(guest, "刷新").click()
+    await expect(guest.locator("main")).not.toContainText("PRIVATE LATER REQUEST")
     const job = await currentRecord(p, path)
     expect(job.stage).toBe("draft")
     expect(job.weight).toBe("130.000")

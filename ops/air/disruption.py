@@ -5,7 +5,7 @@ from collections import defaultdict
 
 from django.db.models import Prefetch
 
-from ..commitments import due
+from ..commitments import due, shipment_dates
 from ..models import Stage, Task
 from ..notices.timing import station_time
 from . import planner
@@ -64,7 +64,7 @@ def waiting(flight, ids=None):
     loads = (
         AirLoad.objects.filter(workspace_id=ws)
         .select_related("house__shipment__quote")
-        .prefetch_related("house__shipment__order_batches")
+        .prefetch_related(shipment_dates(flight.workspace, "house__shipment__"))
         .order_by("pk")
     )
     query = (

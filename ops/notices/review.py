@@ -62,14 +62,14 @@ def signature(value):
     return Signer(salt="portfold.carrier.confirm").signature(value)
 
 
-def selection(item, search, pk):
+def selection(ws, item, search, pk):
     intake.ensure_source(item)
     facts = reading.inspect(item.sections, item.mode)
     options = matching.options(item, facts, search)
     candidate = next((r for r in options["results"] if r["id"] == pk), None)
     if not candidate or candidate["disabled"]:
         raise Conflict("请核对通知和当前候选，已处理或标识冲突的业务不能使用。")
-    source = impact.target(item.workspace_id, item.mode, pk)
+    source = impact.target(ws, item.mode, pk)
     if not source or source.version != candidate["version"]:
         raise Conflict()
     warnings = set(facts["warnings"])
@@ -162,7 +162,7 @@ def prepare(req, item):
     data.is_valid(raise_exception=True)
     d = data.validated_data
     search = {"hint": d["hint"], "service_on": d["service_on"]}
-    source, info = selection(item, search, d["target"])
+    source, info = selection(req.workspace, item, search, d["target"])
     if source.version != d["revision"]:
         raise Conflict()
     operation = d["operation"]

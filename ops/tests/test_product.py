@@ -5,9 +5,7 @@ from uuid import uuid4
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.db import connection
 from django.test import tag
-from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from ops import product
@@ -16,6 +14,7 @@ from ops.boards.base import BOARDS
 from ops.models import Audit, Membership, Role, Task
 
 from .boards import BoardCase
+from .boundary import watch_operations
 from .road import fleet_data
 
 
@@ -149,102 +148,68 @@ class ProfileTests(BoardCase):
             self.assertEqual(self.slugs(), expected)
 
     def test_core_booking_uses_no_operator_tables(self):
-        import re
-
-        from django.apps import apps
-
-        modules = {
-            "supply",
-            "road",
-            "rail",
-            "railnet",
-            "river",
-            "warehouse",
-            "fulfilment",
-            "liner",
-            "agency",
-            "yard",
-            "entries",
-            "excise",
-            "bonded",
-            "borders",
-            "cds",
-            "transit",
-            "ncts",
-            "duty",
-            "lowvalue",
-        }
-        tables = {
-            m._meta.db_table
-            for m in apps.get_app_config("ops").get_models()
-            if m.__module__.split(".")[1] in modules
-        }
+        self.assertFalse(self.workspace.extensions or self.workspace.retained_extensions)
+        touched, tables = watch_operations(self)
         day = str(timezone.localdate())
         lane = dict(origin="CNSHA", destination="DEHAM")
         customer = self.create("customers", {"name": "Eclipse"})
-        with CaptureQueriesContext(connection) as actions:
-            consol = self.create(
-                "consols",
-                dict(
-                    lane,
-                    carrier="Ocean 1",
-                    vessel="Arc",
-                    voyage="101",
-                    etd=day,
-                    eta=day,
-                    mbl="MB101",
-                ),
-            )
-            job = self.create(
-                "shipments",
-                dict(
-                    lane,
-                    customer=customer["id"],
-                    quantity=1,
-                    equipment="40HQ",
-                    goods="Books",
-                    packages=12,
-                    weight=1200,
-                ),
-            )
-            url = f"shipments/{job['id']}"
-            self.call(
-                "patch",
-                url,
-                dict(consol=consol["id"], booking="B101", hbl="H101"),
-                version=job["version"],
-            )
-            self.create("containers", dict(shipment=job["id"], code="CSQU3054383"))
-            for stage in ("booked", "loaded", "cleared", "departed", "arrived", "delivered"):
-                current = self.call("get", url)
-                self.call(
-                    "post",
-                    url + "/advance",
-                    dict(stage=stage, evidence="Received", occurred_on=day),
-                    version=current["version"],
-                )
-            c = self.create(
-                "charges",
-                dict(
-                    shipment=job["id"],
-                    direction="AR",
-                    currency="USD",
-                    amount="120.75",
-                    party="Eclipse",
-                    item="Transport",
-                ),
-            )
+        consol = self.create(
+            "consols",
+            dict(
+                lane,
+                carrier="Ocean 1",
+                vessel="Arc",
+                voyage="101",
+                etd=day,
+                eta=day,
+                mbl="MB101",
+            ),
+        )
+        job = self.create(
+            "shipments",
+            dict(
+                lane,
+                customer=customer["id"],
+                quantity=1,
+                equipment="40HQ",
+                goods="Books",
+                packages=12,
+                weight=1200,
+            ),
+        )
+        url = f"shipments/{job['id']}"
+        self.call(
+            "patch",
+            url,
+            dict(consol=consol["id"], booking="B101", hbl="H101"),
+            version=job["version"],
+        )
+        self.create("containers", dict(shipment=job["id"], code="CSQU3054383"))
+        for stage in ("booked", "loaded", "cleared", "departed", "arrived", "delivered"):
+            current = self.call("get", url)
             self.call(
                 "post",
-                f"charges/{c['id']}/invoice",
-                dict(invoice="EC-B01", due_on=day),
-                version=c["version"],
+                url + "/advance",
+                dict(stage=stage, evidence="Received", occurred_on=day),
+                version=current["version"],
             )
-            self.call("get", "charges")
-        touched = {
-            name
-            for row in actions.captured_queries
-            for name in re.findall(r'"(ops_[a-z0-9_]+)"', row["sql"])
-        }
+        c = self.create(
+            "charges",
+            dict(
+                shipment=job["id"],
+                direction="AR",
+                currency="USD",
+                amount="120.75",
+                party="Eclipse",
+                item="Transport",
+            ),
+        )
+        self.call(
+            "post",
+            f"charges/{c['id']}/invoice",
+            dict(invoice="EC-B01", due_on=day),
+            version=c["version"],
+        )
+        self.call("get", "charges")
         self.assertIn("ops_shipment", touched)
         self.assertFalse(tables & touched, tables & touched)

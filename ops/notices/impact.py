@@ -13,7 +13,7 @@ from ..air import flights
 from ..air.common import GROUND, Amount
 from ..air.models import AirLoad, Flight, Hop
 from ..air.planner import active_hops, start_of
-from ..commitments import due
+from ..commitments import due, shipment_dates
 from ..dispatches.models import DispatchNotice
 from ..models import Consol
 from ..records import ensure_open
@@ -26,7 +26,7 @@ def target(ws, mode, pk):
         return Consol.objects.filter(workspace=ws, pk=pk).first()
     loads = (
         AirLoad.objects.select_related("house__shipment__owner__user", "house__shipment__quote")
-        .prefetch_related("house__shipment__order_batches")
+        .prefetch_related(shipment_dates(ws, "house__shipment__"))
         .order_by("id")
     )
     segments = Hop.objects.select_related("flight").prefetch_related("flight__hops__booking")

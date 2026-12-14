@@ -25,7 +25,7 @@ from .access import (
     revise,
     scoped,
 )
-from .commitments import due
+from .commitments import due, shipment_dates
 from .localization import message as localized
 from .models import Audit, Consol, Milestone, Stage, Task
 from .records import text_input
@@ -139,7 +139,7 @@ def assess(request, consol, notice, manual):
         consol.shipments.filter(workspace=request.workspace)
         .exclude(stage=Stage.CANCELLED)
         .select_related("owner__user", "quote")
-        .prefetch_related("order_batches")
+        .prefetch_related(shipment_dates(request.workspace))
         .order_by("id")
     )
     if not jobs:

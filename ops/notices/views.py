@@ -119,7 +119,7 @@ class Notices(ReadRecords):
         open_notice(item)
         selection = matching.filters(request.query_params)
         _, result = review.selection(
-            item, selection, positive_id(request.query_params.get("target"))
+            request.workspace, item, selection, positive_id(request.query_params.get("target"))
         )
         return Response(dict(version=item.version, **result))
 

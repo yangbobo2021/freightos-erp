@@ -17,7 +17,7 @@ import { Brokerage, brokerNext } from "./brokerage"
 import { carrierNext } from "./carriage"
 import { FreightPanel } from "./freight"
 import { icons, stageName, waterMode, modeLabel, equipmentList } from "./movement"
-import { commercial, finance, sales, staff, terminalStage } from "./labels"
+import { commercial, finance, sales, staff, terminalStage, desk } from "./labels"
 import { Link, useSearchParams } from "react-router-dom"
 import {
   ArrowRight,
@@ -169,6 +169,28 @@ function Progress({ job }: { job: Job }) {
   )
 }
 
+const Arrival = lazy(() => import("./sales/arrival"))
+function ArrivalLink({ job }: { job: Job }) {
+  const {
+    workspace: { role },
+  } = useApp()
+  const { t } = useLang()
+  const [shown, show] = useState(false)
+  if (!desk.includes(role) && role !== "auditor") return null
+  return (
+    <>
+      <button type="button" className="plain link" onClick={() => show(true)}>
+        {job.commitment?.requested ? t("核对来源", "Review sources") : t("到达要求", "Arrival target")}
+      </button>
+      {shown && (
+        <Suspense fallback={<Load />}>
+          <Arrival key={job.id} id={job.id} close={() => show(false)} />
+        </Suspense>
+      )}
+    </>
+  )
+}
+
 const JobResults = lazy(() => import("./jobresults"))
 const SpacePlanner = lazy(() => import("./work/space"))
 function Sailing({ job, canEdit }: { job: Job; canEdit: boolean }) {
@@ -244,6 +266,7 @@ function Sailing({ job, canEdit }: { job: Job; canEdit: boolean }) {
           {waterMode(job.mode) ? <Anchor size={18} /> : <Icon size={18} />}
         </div>
       </div>
+      {!job.commitment?.requested && <ArrivalLink job={job} />}
       {s ? (
         <>
           <FlightPlan job={job} />
@@ -534,7 +557,11 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
             />
           )}
         </section>
-        {job.commitment && <Commitment info={job.commitment} job />}
+        {job.commitment && (
+          <Commitment info={job.commitment} job>
+            {job.commitment.requested && <ArrivalLink job={job} />}
+          </Commitment>
+        )}
         <div className="job-sections">
           <nav
             className="job-tabs"

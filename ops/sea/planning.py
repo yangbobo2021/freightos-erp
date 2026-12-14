@@ -12,7 +12,7 @@ from ..boards.base import external, note, option, suggestions, table
 from ..boards.forms import Lookup
 from ..boards.freight import amount_text as fmt
 from ..boards.freight import digest, ensure, rounded
-from ..commitments import due
+from ..commitments import due, shipment_dates
 from ..contracts.space import verify_consol
 from ..models import Shipment, Stage
 from ..movement import CONTAINERS, LANE_FIELDS
@@ -87,7 +87,9 @@ def current(r):
     return list(
         r.parts.filter(active=True)
         .select_related("shipment__customer", "shipment__quote")
-        .prefetch_related("shipment__order_batches", "shipment__allotments__quota__pool")
+        .prefetch_related(
+            shipment_dates(r.workspace, "shipment__"), "shipment__allotments__quota__pool"
+        )
         .order_by("pk")
     )
 
@@ -152,7 +154,7 @@ def eligible(q, req, r):
         .exclude(sea_parts__active=True)
         .exclude(airhouses__file__state="open")
         .select_related("customer", "quote")
-        .prefetch_related("order_batches", "allotments__quota__pool")
+        .prefetch_related(shipment_dates(req.workspace), "allotments__quota__pool")
     )
     return q.filter(customer_id=r.customer_id) if r.customer_id else q
 

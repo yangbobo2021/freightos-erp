@@ -239,12 +239,35 @@ LABELS = {
 }
 
 
+def arrival_status(term, en):
+    parts = [("Arrival target " if en else "到达要求 ") + term["requested"]]
+    if term["arrived"]:
+        parts.append(("Arrived " if en else "实到 ") + str(term["arrived"]))
+    elif term["planned"]:
+        parts.append(("Planned " if en else "预计 ") + str(term["planned"]))
+    reasons = {
+        "late": ("实际迟到", "Arrived late"),
+        "met": ("按要求到达", "Arrived on time"),
+        "unverified": (
+            "已过期，缺到达凭据，需核实",
+            "Target passed. Verify the missing arrival record",
+        ),
+        "risk": ("计划晚于要求，请复核安排", "Plan exceeds the target. Check routing"),
+        "on_track": ("计划可满足", "Within target"),
+        "pending": ("等待确认完整班期", "Awaiting a complete schedule"),
+    }
+    if term["result"] in reasons:
+        parts.append(reasons[term["result"]][en])
+    return " · ".join(parts)
+
+
 def job_answer(info, question, en):
     stage = info["stage"]
     number = info["number"]
     status = LABELS[stage][en]
     route = info["origin"] + " → " + info["destination"]
-    sailing = info.get("sailing")
+    timing = notice_facts(info) if "itinerary" in info else info
+    sailing = timing.get("sailing")
     schedule = (
         f"ETD {sailing['etd']} · ETA {sailing['eta']}"
         if sailing
@@ -264,7 +287,12 @@ def job_answer(info, question, en):
         if en:
             return f"Subject: Shipment update · {number}\n\nHello,\n\nShipment {number} ({route}) is currently marked as {status}. {schedule}. These are planned dates. We will update you if the schedule changes.\n\nBest regards"
         return f"主题：{number} 运输进度更新\n\n您好，\n\n您委托的 {route} 货物（{number}）目前状态为「{status}」。{schedule}。以上为当前计划，如有调整，我们会及时通知您。\n\n顺祝商祺"
+    if timing.get("schedule_under_review"):
+        schedule = "Confirm the current schedule" if en else "班期尚未确认，请核实最新安排"
     lines = [f"{number} · {route} · {status}", schedule]
+    term = info.get("commitment")
+    if term and term["requested"] and term["result"] != "cancelled":
+        lines.append(arrival_status(term, en))
     if scope:
         lines.append(outturn.summary(scope, en))
         if scope.get("amend"):

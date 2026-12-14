@@ -8,6 +8,7 @@ from ops.dispatches.models import DispatchEdition
 from ops.models import Document, Role, Task
 from ops.teamwork.access import requirements
 
+from .boundary import watch_operations
 from .test_station import StationCase
 from .trade import TradeCase
 
@@ -250,6 +251,8 @@ class NoticeTests(DispatchCase):
         self.assertEqual(self.extra(n2)["state"], "change")
 
     def test_change_task_and_delivery_receipt_are_distinct(self):
+        self.assertFalse(self.workspace.extensions or self.workspace.retained_extensions)
+        touched, operators = watch_operations(self)
         j = self.booked()
 
         def change(eta, version):
@@ -266,6 +269,9 @@ class NoticeTests(DispatchCase):
         n = self.draft(self.plan(j))
         self.assertEqual(self.extra(n)["topic"], "change")
         self.review(n)
+        first = self.copy(n)
+        self.assertEqual(str(first["To"]), self.client_org["email"])
+        self.assertIn(self.date(15), first.get_content())
         task = change(17, 2)
         self.assertEqual(self.extra(n)["state"], "change")
         values = self.act(n, "replan")["preview"]["options"][0]["values"]
@@ -273,14 +279,20 @@ class NoticeTests(DispatchCase):
             n, "amend", dict(values, due=self.date(1), authority="Revised schedule", reply=True)
         )
         self.review(n)
-        body = self.copy(n).get_content()
+        mail = self.copy(n)
+        self.assertEqual(str(mail["To"]), self.client_org["email"])
+        body = mail.get_content()
+        self.assertIn(j["hbl"], body)
         self.assertIn(self.date(17), body)
+        self.assertNotIn(self.date(15), body)
         self.assertNotIn("Private", body)
         self.sent(n, finish=True)
         self.assertIsNotNone(Task.objects.get(pk=task).completed_at)
         self.assertEqual(self.extra(n)["state"], "sent")
         self.confirm(n)
         self.assertEqual(self.extra(n)["state"], "confirmed")
+        self.assertTrue({"ops_shipment", "ops_dispatchnotice"} <= touched)
+        self.assertFalse(touched & operators, touched & operators)
 
     def test_scoped_intent_address_and_confirmed_language_history(self):
         j = self.booked()

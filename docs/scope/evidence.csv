@@ -1,8 +1,10 @@
 id,test
+A001,ops/tests/test_clientbooking.py::DirectOrders.test_review_correction_opens_shipment_without_booking_or_exposing_notes
 A001,ops/tests/test_loadsheet.py::Sheets.test_air_intake_requires_checked_sheet_for_ai_pricing_and_document
 A001,ops/tests/test_movement.py::MovementTests.test_air_intake_codes_and_operational_handoffs
 A001,ops/tests/test_ratefiles.py::RateFiles.test_recheck_normalized_airport_duplicate_and_changed_overlap
 A001,ops/tests/test_scan.py::ScanWorker.test_bilingual_lines_preserve_pages_and_suppress_disagreements
+A001,web/tests/clientbooking.spec.ts::book air freight from instructions and revise the gross weight before the job is opened
 A001,web/tests/scans.spec.ts::resolve two local scans against one air enquiry and reopen the line evidence
 A001,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 A002,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_and_conversion
@@ -231,6 +233,7 @@ F002,ops/tests/test_seaprogress.py::OceanProgressTests.test_actual_arrival_does_
 F002,ops/tests/test_undelivered.py::AirException.test_first_house_has_no_release_and_next_house_can_still_deliver
 F002,"web/tests/00-export.spec.ts::rate an air import by chargeable weight, reconcile cold cargo and clear after arrival"
 F002,"web/tests/airshortage.spec.ts::Close an unrecovered import without a release or receipt, then reconcile service measures"
+F002,web/tests/arrivalterms.spec.ts::Check the customer's arrival target on mobile and preserve evidence across roles and a stale edit
 F002,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
 F003,ops/tests/test_allocation.py::AllocationTests.test_road_delegate_and_contracted_legs_bind_the_choice
 F003,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
@@ -1049,7 +1052,10 @@ F232,ops/tests/test_rent.py::RentTests.test_stale_calculation_and_late_positive_
 F232,"web/tests/rent.spec.ts::price warehouse days, post standalone AR and match a receipt"
 F233,ops/tests/test_equipment.py::HandlingTests.test_device_sequence_identity_replay_and_human_verification
 F233,ops/tests/test_equipment.py::HandlingTests.test_exception_holds_both_ends_until_independent_retry_or_void
+G001,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
 G001,ops/tests/test_cartage.py::CartageTests.test_deactivation_does_not_void_a_physical_commitment
+G001,ops/tests/test_dispatches.py::NoticeTests.test_change_task_and_delivery_receipt_are_distinct
+G001,ops/tests/test_ocean_corridor.py::OceanCorridor.test_two_lcl_shipments_cross_offices_without_duplicate_equipment_or_imported_clearance
 G001,ops/tests/test_ocean_cycle.py::OceanBusiness.test_lcl_volume_correction_late_arrival_extra_cost_and_recovered_balance
 G001,ops/tests/test_product.py::ProfileTests.test_core_booking_uses_no_operator_tables
 G001,ops/tests/test_product.py::ProfileTests.test_fresh_workspace_rejects_direct_extension_access_before_lookup_or_write
@@ -1063,6 +1069,8 @@ G001,ops/tests/test_scope.py::ScopeTests.test_unapproved_scope_changes_and_incom
 G001,ops/tests/test_suites.py::CoreGuard.test_base_runner_blocks_explicit_grants_and_retained_state
 G001,ops/tests/test_suites.py::Profiles.test_extension_only_activity_cannot_certify_a_forwarding_requirement
 G001,ops/tests/test_suites.py::Profiles.test_mixed_fixture_splits_the_suite_without_duplicate_or_unmatched_cases
+G001,ops/tests/test_transit_corridor.py::CrossBorderRelease.test_direct_carrier_cannot_precede_the_actual_broker_release
+G001,ops/tests/test_transit_corridor.py::HubsAndCarriers.test_shared_road_air_transfer_dispatch_receipt_carrier_cost_and_closure
 G001,web/tests/product.spec.ts::work with forwarding alone and do not offer operator roles or workspaces
 G002,ops/tests/test_airshortage.py::AirShortDelivery.test_partial_recovery_never_becomes_a_fictitious_full_receipt
 G002,ops/tests/test_airshortage.py::AirShortDelivery.test_split_arrivals_add_missing_pieces_only_for_the_affected_house
@@ -1820,6 +1828,7 @@ N004,ops/tests/test_reading.py::PricingEvidence.test_independent_deadline_and_se
 N004,"web/tests/00-export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
 N004,web/tests/goal.spec.ts::Keep the pasted enquiry intact from the dashboard to the plan and explain any reference override
 N004,"web/tests/learning.spec.ts::Use customer evidence, opt out on revision and remove an exceptional case from subsequent ranking"
+N005,ops/tests/test_allocation.py::AllocationTests.test_fixed_consol_honours_sailing_and_latest_arrival_instead_of_earliest_service
 N005,ops/tests/test_correspondence.py::Correspondence.test_missing_volume_customer_question_reply_and_deadline_rerank
 N005,ops/tests/test_decisions.py::DecisionsTests.test_compare_weight_breaks_persist_chosen_and_hold_billing_basis
 N005,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
@@ -1859,6 +1868,8 @@ N007,web/tests/agenda.spec.ts::route a review to a second finance user and remov
 N007,"web/tests/billplans.spec.ts::Review a payable from the daily queue, request approval and revisit the booked payment"
 N007,"web/tests/referrals.spec.ts::Hand an unpriced air enquiry from operations to pricing, return and retry, then confirm a private draft"
 N008,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
+N008,ops/tests/test_airmatch.py::Assemble.test_first_active_arrival_deadline_controls_ranking_and_invalidates_a_prior_match
+N008,ops/tests/test_arrivalterms.py::ArrivalTests.test_ai_reads_current_date_without_internal_proof_and_checks_source_on_confirmation
 N008,ops/tests/test_billplans.py::BillDecisions.test_supplier_reservations_dispute_advance_and_roles_block_repeated_payment
 N008,ops/tests/test_carrierchanges.py::Flights.test_active_authority_occurrence_and_changed_review_signature
 N008,ops/tests/test_carrierchanges.py::ProtectedBills.test_changed_bill_invalidates_mail_preview_and_approval_prevents_vessel_switch

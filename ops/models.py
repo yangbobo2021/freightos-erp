@@ -432,6 +432,8 @@ class Shipment(Lane):
         max_digits=11, decimal_places=3, null=True, blank=True, validators=[MinValueValidator(0)]
     )
     ready_on = models.DateField(null=True, blank=True)
+    accepted_due = models.DateField(null=True, blank=True, editable=False)
+    requested_on = models.DateField(null=True, blank=True, editable=False)
     incoterm = models.CharField(
         max_length=3,
         blank=True,

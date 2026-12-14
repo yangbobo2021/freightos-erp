@@ -1,18 +1,18 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Read-only commercial handover and progress against the requested arrival date."""
 
-from datetime import date
-
 from django.utils import timezone
 
 from ..air.timetable import facts
+from ..commitments import due
 from ..milestones import actual_days
 from ..models import Shipment, Stage
 from ..movement import CONTAINERS, next_step
 
 
 def status(job):
-    if not job.quote_id:
+    deadline = due(job)
+    if not job.quote_id and not deadline:
         return None
     q = job.quote
     dates = actual_days(job)
@@ -29,13 +29,11 @@ def status(job):
         planned = timezone.localdate(last.arrive_at)
         basis = "leg"
     arrived = dates.get(Stage.ARRIVED)
-    target = q.timing.get("requested")
     result = ""
     delta = None
     if job.stage == Stage.CANCELLED:
         result = "cancelled"
-    elif target:
-        deadline = date.fromisoformat(target)
+    elif deadline:
         if arrived:
             delta = (arrived - deadline).days
             result = "late" if delta > 0 else "met"
@@ -53,9 +51,9 @@ def status(job):
         direction=job.direction,
         requires_boxes=job.equipment in CONTAINERS,
         next=next_step(job),
-        enquiry=q.enquiry_id,
-        estimated=q.timing.get("estimated"),
-        requested=target,
+        enquiry=q.enquiry_id if q else None,
+        estimated=q.timing.get("estimated") if q else None,
+        requested=deadline.isoformat() if deadline else None,
         planned=planned,
         basis=basis,
         arrived=arrived,

@@ -322,6 +322,7 @@ def convert(request, quote, evidence, *, order=None):
         quantity=quote.quantity,
         goods=fields.get("goods") or quote.goods,
         ready_on=order.ready_on if order else quote.ready_on,
+        accepted_due=order.deliver_by if order else None,
         owner=request.member,
         reference=order.reference if order else quote.number,
     )
