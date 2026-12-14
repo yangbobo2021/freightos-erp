@@ -511,6 +511,9 @@ export function Reconcile({ packet: x, focus }: { packet: Source; focus: (n?: nu
                 onChange={(e) => set({ ...values, [k]: e.target.value })}
               >
                 <option value="">{t("请选择", "Select")}</option>
+                {!geography?.currencies && values.currency && (
+                  <option value={values.currency}>{values.currency}</option>
+                )}
                 {Object.keys(geography?.currencies || {}).map((c) => (
                   <option value={c} key={c}>
                     {c}

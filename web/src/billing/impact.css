@@ -1,0 +1,281 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.ip-card,
+.ip-vote {
+  --alert: #ad461e;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  container-type: inline-size;
+}
+.ip-head,
+.ip-head h2,
+.ip-move,
+.ip-main,
+.ip-tools,
+.ip-tools button,
+.ip-list > summary,
+.ip-breakdown,
+.ip-then,
+.ip-vote > div:first-of-type {
+  display: flex;
+  align-items: center;
+  gap: 6px 10px;
+  flex-wrap: wrap;
+}
+.ip-head {
+  padding: 17px 20px 0;
+}
+.ip-card h2 {
+  font-size: 15px;
+  line-height: 1.45;
+  margin: 0;
+}
+.ip-tools {
+  margin-left: auto;
+}
+.ip-tools button {
+  font-size: 13px;
+  gap: 5px;
+  color: var(--dark);
+  min-height: 30px;
+  padding: 3px;
+}
+.ip-tools button:hover {
+  background: #edf7f6;
+  border-radius: 5px;
+}
+.ip-card .ip-loss,
+.ip-scope {
+  display: inline-block;
+  font-size: 12px;
+  line-height: 1.4;
+  border-radius: 5px;
+  padding: 3px 7px;
+  font-weight: 550;
+  color: var(--alert);
+  background: #fff2e8;
+}
+.ip-scope.posted {
+  color: var(--dark);
+  background: #e9f6f3;
+}
+.ip-metrics {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr));
+  gap: 13px 18px;
+  margin: 12px 20px 15px;
+}
+.ip-metrics > div > span:first-child,
+.ip-note,
+.ip-breakdown,
+.ip-then {
+  color: #576e7b;
+  font-size: 12px;
+}
+.ip-metrics > div > b,
+.ip-main {
+  font-size: 17px;
+  line-height: 1.42;
+  margin-top: 3px;
+  display: block;
+}
+.ip-main {
+  display: flex;
+  font-size: 19px;
+}
+.ip-move {
+  display: inline-flex;
+  gap: 4px 8px;
+  line-height: 1.4;
+}
+.ip-move > span {
+  color: #516775;
+}
+.ip-move svg {
+  color: #7d909a;
+}
+.ip-delta {
+  display: inline-block;
+}
+.ip-positive {
+  color: var(--dark);
+}
+.ip-negative,
+.ip-note p {
+  color: var(--alert);
+}
+.ip-main > .ip-delta {
+  font-size: 13px;
+  font-weight: 600;
+  background: #eef3f5;
+  padding: 3px 7px;
+  border-radius: 6px;
+}
+.ip-main > .ip-positive {
+  background: #e9f6f3;
+}
+.ip-main > .ip-negative {
+  background: #fff2e8;
+}
+.ip-card summary {
+  cursor: pointer;
+  list-style: none;
+  color: #2b4959;
+}
+.ip-card summary:hover {
+  background: #f3f8f9;
+}
+.ip-card summary::-webkit-details-marker {
+  display: none;
+}
+.ip-card details[open] > summary > svg {
+  transform: rotate(180deg);
+}
+.ip-list {
+  border-top: 1px solid var(--line);
+}
+.ip-list > summary {
+  padding: 12px 20px;
+  gap: 5px 12px;
+}
+.ip-list > summary > b {
+  color: var(--dark);
+}
+.ip-list > summary > span:first-of-type:not(.ip-loss) {
+  margin-left: auto;
+}
+.ip-inside {
+  padding: 0 20px;
+}
+.ip-inside > .ip-breakdown {
+  padding: 3px 0 11px;
+}
+.ip-job {
+  border-top: 1px solid var(--line);
+}
+.ip-job > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(70px, 0.4fr) 16px;
+  gap: 8px 16px;
+  align-items: center;
+  padding: 12px 4px;
+}
+.ip-job > summary > .ip-move {
+  justify-content: flex-end;
+}
+.ip-job > summary > .ip-delta {
+  text-align: right;
+}
+.ip-id > .ip-loss {
+  margin-left: 7px;
+}
+.ip-trail {
+  background: #f6f9fa;
+  padding: 12px 16px;
+  margin: 0 0 12px;
+  border-radius: 8px;
+}
+.ip-entry {
+  display: flex;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding-top: 10px;
+}
+.ip-entry .ip-row {
+  margin-left: 9px;
+}
+.ip-breakdown > span:first-child {
+  margin-right: auto;
+}
+.ip-then {
+  padding: 10px 0;
+  border-top: 1px dashed var(--line);
+}
+.ip-trail > .ip-then {
+  margin-top: 9px;
+  padding-bottom: 0;
+}
+.ip-note {
+  padding: 0 20px 15px;
+  line-height: 1.65;
+}
+.ip-note p {
+  margin: 0 0 4px;
+}
+.ip-vote {
+  background: #f3f8f7;
+  padding: 14px;
+  border-radius: 9px;
+}
+.ip-vote > .ip-note {
+  padding: 8px 0 0;
+}
+.ip-vote > div:first-of-type {
+  font-size: 17px;
+  margin: 4px 0;
+}
+.ip-vote > p {
+  font-size: 13px;
+  margin: 7px 0 0;
+}
+@container (max-width:660px) {
+  .ip-head {
+    padding: 12px 14px 0;
+    gap: 3px 8px;
+  }
+  .ip-metrics {
+    margin: 8px 14px 14px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .ip-metrics > div:first-child {
+    grid-column: 1/-1;
+  }
+  .ip-metrics > div > b {
+    font-size: 15px;
+  }
+  .ip-main {
+    font-size: 17px;
+  }
+  .ip-list > summary {
+    padding: 12px 14px;
+    gap: 6px;
+  }
+  .ip-list > summary > span:first-of-type:not(.ip-loss) {
+    width: 100%;
+    margin: 0;
+    order: 2;
+  }
+  .ip-inside {
+    padding: 0 14px;
+  }
+  .ip-note {
+    padding: 0 14px 12px;
+  }
+  .ip-trail {
+    padding: 11px;
+  }
+  .ip-job > summary {
+    grid-template-columns: minmax(0, 1fr) minmax(48px, auto) 16px;
+    gap: 6px;
+  }
+  .ip-job > summary > .ip-id {
+    grid-column: 1/-2;
+  }
+  .ip-job > summary > svg {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .ip-job > summary > .ip-move {
+    justify-content: flex-start;
+  }
+  .ip-job > summary > .ip-delta {
+    grid-column: 2/-1;
+    max-width: 31cqw;
+  }
+}

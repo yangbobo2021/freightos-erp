@@ -287,5 +287,5 @@ export default function Billing() {
     )
   if (mode === "edit" && can && ["draft", "returned"].includes(bill.state))
     return <Composer seed={bill} key={String(bill.id)} />
-  return <BillDetails bill={bill} key={bill.id + ":" + bill.version} />
+  return <BillDetails bill={bill} updating={detail.loading} key={bill.id + ":" + bill.version} />
 }

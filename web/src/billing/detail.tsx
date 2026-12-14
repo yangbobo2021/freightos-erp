@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { ApprovalImpact, MarginImpact, type Impact } from "./impact"
 import { RelatedPlans } from "../outcomes/related"
 import { useState } from "react"
 import { Handover, Contacts, events } from "./contact"
@@ -30,13 +31,15 @@ function labels(t: T) {
 }
 type Action = keyof ReturnType<typeof labels>
 
-function Vote({ bill: b, action, close }: { bill: Bill; action: Action; close: () => void }) {
+type Decision = { action: Action; comparison?: Impact }
+
+function Vote({ bill: b, action, comparison, close }: Decision & { bill: Bill; close: () => void }) {
   const { t } = useLang(),
     { api, refresh, notice } = useApp()
   const label = labels(t)[action]
   const vote = useSubmit(async (form, key) => {
     await api("bills/" + b.id + "/" + action, {
-      data: Object.fromEntries(form),
+      data: { ...Object.fromEntries(form), comparison: comparison?.proof },
       key,
       version: b.version,
     })
@@ -54,6 +57,7 @@ function Vote({ bill: b, action, close }: { bill: Bill; action: Action; close: (
               {side(b.direction, t)} · {b.number} · {amount(b.amount, b.currency)}
             </p>
           </div>
+          {comparison && <ApprovalImpact data={comparison} />}
           {action === "approve" && (
             <Flag>
               {t(
@@ -253,11 +257,11 @@ function Sections({ bill: b }: { bill: Bill }) {
   )
 }
 
-export function BillDetails({ bill: live }: { bill: Bill }) {
+export function BillDetails({ bill: live, updating }: { bill: Bill; updating: boolean }) {
   const { t } = useLang(),
     { user, workspace } = useApp()
   const [edition, change] = useState(live.edition)
-  const [action, vote] = useState<Action>()
+  const [decision, vote] = useState<Decision>()
   const [params] = useSearchParams()
   const [cash, apply] = useState<"request" | "cash">()
   const [contact, set] = useState<Contact["event"]>()
@@ -275,6 +279,15 @@ export function BillDetails({ bill: live }: { bill: Bill }) {
   const c = live.currency
   const credit = live.credits.find(
     (x) => String(x.id) === params.get("credit") && x.state === "approved",
+  )
+  const comparing =
+    !updating &&
+    !credit &&
+    !earlier &&
+    (editor || workspace.role === "auditor") &&
+    !["void", "cancelled"].includes(live.state)
+  const impact = useQuery<Impact>(
+    comparing ? "bills/" + live.id + "/impact?version=" + live.version : null,
   )
   const paper = usePaperLanguage((credit || live).number, true)
   if (credit)
@@ -301,7 +314,12 @@ export function BillDetails({ bill: live }: { bill: Bill }) {
   const account = "/aging?" + queryString({ party: live.party, currency: c, direction: live.direction })
   function actionButton(kind: Action, primary = false) {
     return (
-      <button type="button" className={primary ? "btn primary" : "btn"} onClick={() => vote(kind)}>
+      <button
+        type="button"
+        className={primary ? "btn primary" : "btn"}
+        disabled={kind === "approve" && (impact.loading || !impact.data)}
+        onClick={() => vote({ action: kind, comparison: kind === "approve" ? impact.data : undefined })}
+      >
         {primary && <CheckCircle2 size={16} />}
         {labels(t)[kind]}
       </button>
@@ -544,9 +562,15 @@ export function BillDetails({ bill: live }: { bill: Bill }) {
                 {b.state === "adjusting" && <Credits bill={b} />}
               </>
             )}
-            {!earlier && (editor || workspace.role === "auditor") && (
+            {!updating && !earlier && (editor || workspace.role === "auditor") && (
               <RelatedPlans kind="bills" row={live} />
             )}
+            {comparing &&
+              (impact.data ? (
+                <MarginImpact data={impact.data} reload={impact.retry} busy={impact.loading} />
+              ) : (
+                <Load {...impact} />
+              ))}
             <Sections bill={b} />
             {!earlier && b.state !== "adjusting" && <Credits bill={b} />}
             {!earlier && <Contacts bill={b} />}
@@ -557,7 +581,7 @@ export function BillDetails({ bill: live }: { bill: Bill }) {
         )}
       </div>
       {b && <Paper bill={b} language={paper.value} />}
-      {action && <Vote bill={live} action={action} close={() => vote(undefined)} />}
+      {decision && <Vote bill={live} {...decision} close={() => vote(undefined)} />}
     </>
   )
 }

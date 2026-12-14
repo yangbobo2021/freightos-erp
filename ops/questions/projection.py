@@ -114,6 +114,14 @@ def answer(q, b):
             "Only this bill's estimates change. Other charges are held at current values. Includes unbilled estimates, less recorded tax, excluding pass-throughs. No margin percentage without revenue.",
         )
     ]
+    if not result["posted"]:
+        notes.insert(
+            0,
+            t(
+                "关联报表仍按预估，复核入账后更新。",
+                "Linked reports still use estimates until the bill is posted.",
+            ),
+        )
     if len(jobs) > 12:
         notes.append(
             t(

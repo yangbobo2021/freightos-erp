@@ -114,7 +114,8 @@ test("group shipments and review a bilingual bill before posting", async ({ page
       "Harbour Road 10",
     ])
       expect(body).toContain(word)
-    for (const word of ["INTERNAL", "329.81", "Missing POD"]) expect(body).not.toContain(word)
+    for (const word of ["INTERNAL", "329.81", "Missing POD", "毛利", "毛利率", "gross profit"])
+      expect(body).not.toContain(word)
     await manager.emulateMedia({ media: "screen" })
     const printLanguage = manager.getByLabel("打印语言")
     await expect(printLanguage).toHaveValue("dual")
@@ -125,7 +126,7 @@ test("group shipments and review a bilingual bill before posting", async ({ page
     const copy = await printedPage(manager)
     for (const v of ["Freight bill", "AR-" + token, "EUR 487.10", "reconciliation", "Terms agreed"])
       expect(copy).toContain(v)
-    expect(copy).not.toMatch(/INTERNAL|Missing POD|329\.81|DRAFT|REVERSED/)
+    expect(copy).not.toMatch(/INTERNAL|Missing POD|329\.81|DRAFT|REVERSED|gross profit|毛利/i)
     await printLanguage.selectOption("zh")
     await expect(cover).toContainText("此单据仅供运费结算与核对")
     await expect(cover).not.toContainText("Freight bill")
@@ -337,6 +338,71 @@ test("Reconcile the selection across bill searches when a colleague collects on 
     await p.setViewportSize({ width: 320, height: 784 })
     await expect(rows).toContainText("EUR 329.81")
     await checkWidths()
+  } finally {
+    await peer.close()
+  }
+})
+
+test("Recheck an AR profit change if a supplier cost arrives during review", async ({
+  page: p,
+  add,
+  browser,
+}) => {
+  const party = "Alpine " + unique()
+  const customer = await add("customers", { name: party })
+  const job = await add("shipments", {
+    origin: "CNSHA",
+    destination: "NLRTM",
+    equipment: "20GP",
+    quantity: 1,
+    customer: customer.id,
+  })
+  const fee = await add("charges", {
+    shipment: job.id,
+    direction: "AR",
+    currency: "EUR",
+    amount: "108",
+    party,
+    item: "Delivery",
+  })
+  const bill = await add("bills", {
+    issue_on: day(),
+    due_on: day(10),
+    lines: [{ charge: fee.id, version: fee.version, amount: "108", tax: "8" }],
+    submit: true,
+  })
+  const peer = await colleague(browser, add, "finance")
+  const issues: string[] = []
+  peer.on("response", (r) => {
+    if (r.request().method() === "GET" && r.status() === 409) issues.push(r.url())
+  })
+  try {
+    await peer.setViewportSize({ width: 375, height: 800 })
+    await peer.goto("/bills/" + bill.id)
+    await open(peer, "复核并入账")
+    await expect(dialog(peer).locator(".ip-vote")).toContainText("100.00")
+    await add("charges", {
+      shipment: job.id,
+      direction: "AP",
+      currency: "EUR",
+      amount: "103",
+      party: "Shuttle",
+      item: "Final mile",
+    })
+    await button(dialog(peer), "复核并入账").click()
+    await expect(dialog(peer).getByRole("alert")).toContainText("毛利测算依据有变化")
+    expect((await currentRecord(p, "/bills/" + bill.id)).state).toBe("review")
+    await button(dialog(peer), "取消").click()
+    await button(peer, "重新核算毛利").click()
+    await expect(peer.locator(".ip-main")).toContainText("-3.00")
+    await expect(peer.locator(".ip-list > summary")).toContainText("1 票转负")
+    await open(peer, "复核并入账")
+    await expect(dialog(peer).locator(".ip-vote")).toContainText("-3.00")
+    await fit(peer)
+    await save(peer, "复核并入账")
+    await expect(peer.locator(".bill-tag")).toHaveText("已开立")
+    await expect(peer.locator(".ip-main")).toContainText("-3.00")
+    expect(issues).toEqual([])
   } finally {
     await peer.close()
   }

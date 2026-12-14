@@ -19,6 +19,8 @@ test("recipient confirms a bill, disputes an item and reads only the public reso
       await g.goto("/client/bills")
       await g.locator(".if-row").filter({ hasText: ref }).click()
       await expect(g.locator(".if-paper")).toContainText("Crane service")
+      await expect(g.locator(".ip-card")).toHaveCount(0)
+      await expect(g.locator("body")).not.toContainText(/毛利|gross profit/i)
       await fit(g)
       await open(g, "签收账单", { note: "Received invoice" })
       await save(g, "提交")

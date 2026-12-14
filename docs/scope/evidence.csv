@@ -925,6 +925,7 @@ G007,ops/tests/test_receivables.py::ReceivableRuns.test_terms_and_identity_are_r
 G007,ops/tests/test_remitnotice.py::PaymentNotices.test_payer_evidence_across_two_bills_post_once_and_report_reversals
 G007,ops/tests/test_settlement.py::Settlement.test_selection_rechecks_even_hidden_bills_by_workspace_and_returns_only_current_totals
 G007,ops/tests/test_transit_corridor.py::HubsAndCarriers.test_shared_road_air_transfer_dispatch_receipt_carrier_cost_and_closure
+G007,web/tests/billing.spec.ts::Recheck an AR profit change if a supplier cost arrives during review
 G007,web/tests/billing.spec.ts::group shipments and review a bilingual bill before posting
 G007,web/tests/billruns.spec.ts::Keep a stale draft selection visible and show how to refresh it in English
 G007,web/tests/billruns.spec.ts::Prepare grouped air receivables and follow an independent posting back to its original run
@@ -953,6 +954,7 @@ G008,ops/tests/test_settlement.py::Settlement.test_delivery_dispute_blocks_indiv
 G008,ops/tests/test_settlement.py::Settlement.test_reduce_preserves_original_and_cannot_consume_applied_cash
 G008,ops/tests/test_settlement.py::Settlement.test_reverse_and_rebill_preserves_immutable_original_charge
 G008,web/tests/agenda.spec.ts::route a review to a second finance user and remove it when posted
+G008,web/tests/billing.spec.ts::Recheck an AR profit change if a supplier cost arrives during review
 G008,web/tests/billing.spec.ts::Reconcile the selection across bill searches when a colleague collects on a hidden bill
 G008,"web/tests/billing.spec.ts::resolve a dispute, credit one line and reverse a payment across bills"
 G008,web/tests/billruns.spec.ts::Prepare grouped air receivables and follow an independent posting back to its original run
@@ -1042,7 +1044,9 @@ G011,ops/tests/test_profit.py::Earnings.test_tax_credit_history_and_reissue_are_
 G011,ops/tests/test_settlement.py::Settlement.test_reduce_preserves_original_and_cannot_consume_applied_cash
 G011,ops/tests/test_sharedcost.py::SharedCharges.test_ocean_master_to_costs_and_margin_requires_an_independent_reviewer
 G011,ops/tests/test_transit_corridor.py::HubsAndCarriers.test_shared_road_air_transfer_dispatch_receipt_carrier_cost_and_closure
+G011,web/tests/billing.spec.ts::Recheck an AR profit change if a supplier cost arrives during review
 G011,web/tests/jobresults.spec.ts::Reconcile one shipment in each currency and carry the same job and dates to analytics
+G011,web/tests/payables.spec.ts::One airline charge follows three imports through weight allocation and independent review
 G011,web/tests/profit.spec.ts::verify two currencies against a reviewed rate table from one job to charge detail
 G012,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
 G012,ops/tests/test_airservice.py::AirService.test_different_houses_on_one_master_and_timezone_boundary
@@ -1120,6 +1124,7 @@ G014,web/tests/jobresults.spec.ts::Reconcile one shipment in each currency and c
 G014,web/tests/metrics.spec.ts::filter trade flow and trace a data point to its two contributing freight records
 G014,web/tests/metrics.spec.ts::switch the operational date basis and retain an empty report without inventing on-time records
 G014,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
+G014,web/tests/payables.spec.ts::One airline charge follows three imports through weight allocation and independent review
 G014,"web/tests/prebill.spec.ts::Review selected unbilled air freight, hand over to finance, defer one line and follow actual posting"
 G014,web/tests/profit.spec.ts::verify two currencies against a reviewed rate table from one job to charge detail
 G014,web/tests/questions.spec.ts::Ask from a filtered report and detect a posting made after the chart was opened
@@ -1226,6 +1231,7 @@ G018,"web/tests/billplans.spec.ts::Review the full AR account, record the actual
 G018,"web/tests/cashflow.spec.ts::reconcile a daily cash bar with underlying invoices, overdue obligations and export"
 G018,web/tests/collections.spec.ts::follow a promise from a reminder draft through partial receipts and a reversal
 G018,web/tests/creditnotes.spec.ts::match one supplier note to two AP bills and approve the full set independently
+G018,web/tests/payables.spec.ts::One airline charge follows three imports through weight allocation and independent review
 G018,"web/tests/payables.spec.ts::read CSV charges, explain an AP variance and review the bill with its source"
 G018,web/tests/prebill.spec.ts::Refresh expired delivery evidence and inspect linked drafts in English without duplicating them
 G018,"web/tests/prebill.spec.ts::Review selected unbilled air freight, hand over to finance, defer one line and follow actual posting"

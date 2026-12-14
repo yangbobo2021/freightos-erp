@@ -146,9 +146,27 @@ test("One airline charge follows three imports through weight allocation and ind
       "Grand total: USD 1729.25",
     ].join("\n"),
   })
+  // A local document can arrive before the office-wide currency directory.
+  let resume!: () => void
+  const held = new Promise<void>((resolve) => {
+    resume = resolve
+  })
+  const slow = "**/api/geography/"
+  let delayed = false
+  await p.route(slow, async (route) => {
+    delayed = true
+    await held
+    await route.continue()
+  })
   await p.goto("/payables/" + packet.id)
-  await button(p, "匹配应付预估").click()
-  await expect(p.locator(".ap-chip")).toHaveText("主单涉及多票")
+  try {
+    await expect(field(p, "currency")).toHaveValue("USD")
+    await expect.poll(() => delayed).toBe(true)
+    await button(p, "匹配应付预估").click()
+    await expect(p.locator(".ap-chip")).toHaveText("主单涉及多票")
+  } finally {
+    resume()
+  }
   await expect(p.locator(".ap-winner")).toHaveCount(0)
   await expect(button(p, "生成应付账单并送审")).toBeDisabled()
   await button(p, "分摊至多票").click()
@@ -176,19 +194,48 @@ test("One airline charge follows three imports through weight allocation and ind
   await field(p, "evidence").fill("Original + house list")
   await button(p, "生成应付账单并送审").click()
   await expect(p.locator(".bill-tag")).toHaveText("待复核")
+  const box = p.locator(".ip-card")
+  await expect(box.locator(".ip-main")).toContainText("443.00")
+  await expect(box.locator(".ip-main")).toContainText("454.30")
+  await expect(box.locator(".ip-main")).toContainText("+11.30")
+  await expect(box.locator(".ip-metrics")).toContainText("91.25")
+  await expect(box.locator(".ip-metrics")).toContainText("-11.30")
+  await box.locator(".ip-list > summary").click()
+  const first = box.locator(".ip-job").first()
+  await expect(first.locator("summary")).toContainText(jobs[1])
+  await first.locator("summary").click()
+  for (const v of ["-98.46", "66.54", "165.00", "908.46", "57.27", "原件行 1"])
+    await expect(first).toContainText(v)
+  await fit(p)
+  await button(p, "解释变化").click()
+  await expect(dialog(p).locator(".answer .prose")).toContainText(jobs[1] + " 降幅最大")
+  await expect(dialog(p).locator(".answer-basis")).toContainText("关联报表仍按预估")
+  await button(dialog(p), "关闭").click()
+  const url = p.url()
+  await first.locator("a").filter({ hasText: "当前报表仍按预估" }).click()
+  await expect(p.locator(".mt-kpis [aria-pressed=true] b")).toHaveText("165.00")
   const reviewer = await colleague(browser, add, "accountant")
   try {
-    await reviewer.goto(p.url())
+    await reviewer.goto(url)
     await link(reviewer, "核对供应商原件").click()
     await expect(reviewer.locator(".sc-record")).toHaveCount(1)
     await expect(reviewer.locator(".sc-part").nth(2)).toContainText(jobs[2])
     await expect(reviewer.locator(".sc-reason")).toContainText("BA-36A")
     await reviewer.locator(".ap-grid .card-header h2 a").first().click()
     await open(reviewer, "复核并入账")
+    await expect(dialog(reviewer).locator(".ip-vote")).toContainText(jobs[1])
+    await expect(dialog(reviewer).locator(".ip-vote")).toContainText("+11.30")
     await save(reviewer, "复核并入账")
     await expect(reviewer.locator(".bill-tag")).toHaveText("已开立")
     await expect(reviewer.locator(".bill-facts")).toContainText("USD 1,729.25")
     await button(reviewer, "EN").click()
+    await expect(reviewer.locator(".ip-scope")).toContainText("Posted")
+    await reviewer.locator(".ip-list > summary").click()
+    await expect(reviewer.locator(".ip-inside > .ip-then")).toContainText("Reviewed at posting")
+    await reviewer.locator(".ip-job > summary").first().click()
+    await reviewer.locator(".ip-job a").filter({ hasText: "Live analysis" }).first().click()
+    await expect(reviewer.locator(".mt-kpis [aria-pressed=true] b")).toHaveText("66.54")
+    await reviewer.goto(url)
     await link(reviewer, "Review source").click()
     await expect(reviewer.locator(".sc-record")).toContainText("Air chargeable kg")
     await expect(reviewer.locator(".sc-record .sc-part")).toHaveCount(3)
