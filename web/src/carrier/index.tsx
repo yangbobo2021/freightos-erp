@@ -36,7 +36,7 @@ function Queue() {
   return (
     <>
       <Heading
-        title={t("承运改期", "Carrier changes")}
+        title={t("承运通知", "Carrier notices")}
         subtitle={
           airOnly
             ? t(
@@ -44,8 +44,8 @@ function Queue() {
                 "Check flight changes against split bookings and connections.",
               )
             : t(
-                "核对航班和船期通知，跟进受影响的分单。",
-                "Review flight and sailing changes, then follow up on affected shipments.",
+                "核对航班改期、船期变更和实船回执，跟进受影响的分单。",
+                "Review flight and sailing changes, actual vessel movements and affected shipments.",
               )
         }
         actions={start}
@@ -144,7 +144,7 @@ function Queue() {
                       <small className={n.late ? "chg-risk" : ""}>
                         {n.state === "open"
                           ? t("截止 ", "Due ") + n.due_on
-                          : t("已调整 ", "Changes ") + n.applied}
+                          : t("已办理 ", "Posted ") + n.applied}
                       </small>
                     </span>
                     <ChevronRight size={16} />
@@ -155,8 +155,8 @@ function Queue() {
               <Empty>
                 {!q && !mode && !owner && state === "open"
                   ? t(
-                      "没有待核对的来件。收到航班或船期调整时，可在此登记原文或邮件。",
-                      "No notices are waiting. Add a message or email when a carrier changes its schedule.",
+                      "没有待核对的来件。收到航班、船期或实船通知时，可在此登记原文或邮件。",
+                      "No notices are waiting. Add a message or email from a carrier.",
                     )
                   : t("未找到符合条件的来件", "No notices match these filters")}
               </Empty>

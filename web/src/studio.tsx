@@ -169,7 +169,7 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
     quote: t("委托方案", "Enquiry plan"),
     job: t("单票跟进", "Job follow-up"),
     inbox: t("来件方案", "Inbox plan"),
-    carrier: t("承运改期", "Carrier change"),
+    carrier: t("承运改期或回执", "Carrier change or receipt"),
   }[automatic]
   const send = carrier
     ? t("核对通知", "Review notice")
@@ -252,7 +252,7 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
         {t("自动", "Auto")} · {label}
       </option>
       {noticeAccess(workspace.role) && (
-        <option value="carrier">{t("核对承运改期", "Review a carrier change")}</option>
+        <option value="carrier">{t("核对承运改期或回执", "Review a carrier change or receipt")}</option>
       )}
       <option value="query">{t("仅查询业务", "Query only")}</option>
       {!["finance", "service"].includes(automatic) && (
@@ -315,7 +315,7 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
               {noticeAccess(workspace.role) && !value && (
                 <Link className="plain link" to="/carrier-notices">
                   <Route size={15} />
-                  {t("承运改期", "Carrier changes")}
+                  {t("承运通知", "Carrier notices")}
                 </Link>
               )}
               {deskWork && (

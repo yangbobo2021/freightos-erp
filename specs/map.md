@@ -237,3 +237,4 @@ meta.md       规约的规约
 | [arrivalterms.md](packages/arrivalterms.md) | 单票到达要求与原始依据 |
 | [servicereview.md](packages/servicereview.md) | 从运营分析确认逐票跟进 |
 | [marginreview.md](packages/marginreview.md) | 从成交报价核对单票毛利变化 |
+| [carrierproof.md](packages/carrierproof.md) | 从承运来件核对实船回执 |

@@ -14,7 +14,7 @@ from ..models import Audit
 from ..reading.commit import finish
 from ..records import ReadRecords, text_input
 from ..report_read import consistent_read
-from . import intake, matching, reading, review, scan
+from . import intake, matching, movements, reading, review, scan, vessel
 from .models import CarrierNotice
 
 
@@ -78,7 +78,7 @@ class Notices(ReadRecords):
         queryset = (
             intake.visible(self.request)
             .select_related("owner__user", "creator__user")
-            .annotate(changes=Count("actions"))
+            .annotate(changes=Count("actions", distinct=True) + Count("calls", distinct=True))
         )
         if self.action == "list":
             queryset = queryset.defer("data", "sections")
@@ -109,6 +109,8 @@ class Notices(ReadRecords):
                 "options": candidates,
                 "history": history(item),
                 "actions": review.actions(request, item),
+                "vessel": vessel.suggestion(item, data),
+                "calls": movements.history(request, item),
             }
         )
 
@@ -134,6 +136,18 @@ class Notices(ReadRecords):
         item = self.get_object()
         open_notice(item)
         return Response(review.apply(request, item), status=201)
+
+    @action(detail=True, methods=["post"], url_path="check-call")
+    def check_call(self, request, pk=None):
+        item = self.get_object()
+        open_notice(item)
+        return Response(movements.check(request, item))
+
+    @action(detail=True, methods=["post"], url_path="confirm-call")
+    def confirm_call(self, request, pk=None):
+        item = self.get_object()
+        open_notice(item)
+        return Response(movements.confirm(request, item), status=201)
 
     @action(detail=True)
     def original(self, request, pk=None):

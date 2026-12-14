@@ -68,7 +68,7 @@ def protect(job, attrs):
         )
 
 
-def guard_step(job, target, day):
+def guard_step(job, target, day, *, pending_call=None):
     r = for_job(job)
     if not r:
         if job.consol_id and target != Stage.CANCELLED:
@@ -81,10 +81,10 @@ def guard_step(job, target, day):
         ensure(not changed(r), "船期或件重体积已改变，请先在海运订舱核对变更回执。")
 
     if target in (Stage.LOADED, Stage.DEPARTED, Stage.ARRIVED, Stage.DELIVERED, Stage.CLOSED):
-        verify_physical(job, r, target, day)
+        verify_physical(job, r, target, day, pending_call=pending_call)
 
 
-def verify_physical(job, r, target, day):
+def verify_physical(job, r, target, day, *, pending_call=None):
     from django.utils import timezone
 
     from ..liner.space import guard_job
@@ -100,6 +100,17 @@ def verify_physical(job, r, target, day):
         if target in (Stage.DEPARTED, Stage.ARRIVED)
         else None
     )
+    if pending_call is not None:
+        # A dry run for this one vessel event, never an exception for a manual job update.
+        ensure(
+            not call
+            and target in (Stage.DEPARTED, Stage.ARRIVED)
+            and pending_call.stage == target
+            and pending_call.booking_id == r.pk
+            and pending_call.workspace_id == r.workspace_id,
+            "单票日期与实船动态不一致。",
+        )
+        call = pending_call
     if call:
         ensure(day == timezone.localdate(call.at), "单票日期与实船动态不一致。")
     if target == Stage.DEPARTED and r.state == "confirmed":

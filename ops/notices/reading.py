@@ -56,6 +56,7 @@ LABELS = {
 LABEL = re.compile(
     r"(?<![A-Z])(?:" + "|".join(f"(?P<{k}>{v})" for k, v in LABELS.items()) + r")(?![A-Z])", re.I
 )
+ACTUAL = re.compile(r"(?:\bactual(?:\s+time\s+of|\s+vessel)?|实际)\s*$", re.I)
 PAST = re.compile(
     r"(?:\b(?:old|original|previous|formerly|from|was)\b|原定|此前|变更前|原|从|由)[\s:=(]*$", re.I
 )
@@ -150,8 +151,13 @@ def references(mode, line):
                     yield match
 
 
+def tentative(line):
+    # May in a dated receipt is a month, not a conditional verb.
+    return UNCERTAIN.search(STAMP.sub("", line) if "may" in line.lower() else line)
+
+
 def changes(mode, line):
-    uncertain = bool(UNCERTAIN.search(line))
+    uncertain = bool(tentative(line))
     if mode == "ocean":
         for key, (_, _, pattern) in FIELDS.items():
             if m := re.match(r"^\s*" + pattern + r"\s*[:=]\s*(.+)$", line, re.I):
@@ -164,6 +170,8 @@ def changes(mode, line):
                 )
     labels = list(LABEL.finditer(line))
     for i, label in enumerate(labels):
+        if ACTUAL.search(line[: label.start()]):
+            continue
         key = label.lastgroup
         if mode == "ocean":
             key = {"depart": "etd", "arrive": "eta"}.get(key, key)
@@ -196,8 +204,8 @@ def changes(mode, line):
             yield dict(key=key, old=old, **candidate)
 
 
-def inspect(sections, mode):
-    refs, fields, warnings, alerts = [], [], set(), []
+def current_lines(sections, warnings):
+    """Keep evidence positions and quotation rules consistent across carrier operations."""
     for i, part in enumerate(sections):
         if part["kind"] == "unread":
             warnings.add("unread")
@@ -219,18 +227,23 @@ def inspect(sections, mode):
             if len(line) > 640:
                 warnings.add("long")
                 continue
-            where = dict(section=i, line=n, quote=text[:800])
-            for fact in references(mode, line):
-                refs.append(dict(**fact, **where))
-            for fact in changes(mode, line):
-                fields.append(dict(**fact, **where))
-            if CANCEL.search(line):
-                warnings.add("cancel")
-                alerts.append(where)
-            if UNCERTAIN.search(line):
-                warnings.add("uncertain")
-            if len(refs) + len(fields) + len(alerts) > MAX_HITS:
-                return dict(refs=[], fields=[], alerts=[], warnings=["many"])
+            yield line, dict(section=i, line=n, quote=text[:800])
+
+
+def inspect(sections, mode):
+    refs, fields, warnings, alerts = [], [], set(), []
+    for line, where in current_lines(sections, warnings):
+        for fact in references(mode, line):
+            refs.append(dict(**fact, **where))
+        for fact in changes(mode, line):
+            fields.append(dict(**fact, **where))
+        if CANCEL.search(line):
+            warnings.add("cancel")
+            alerts.append(where)
+        if tentative(line):
+            warnings.add("uncertain")
+        if len(refs) + len(fields) + len(alerts) > MAX_HITS:
+            return dict(refs=[], fields=[], alerts=[], warnings=["many"])
     for n, f in enumerate(fields):
         f["index"] = n
     return dict(refs=refs, fields=fields, alerts=alerts, warnings=sorted(warnings))

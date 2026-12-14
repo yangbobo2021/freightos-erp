@@ -11,12 +11,13 @@ import { field, modes, progress } from "./text"
 import Source, { Evidence } from "./source"
 import Review from "./review"
 import { Actions } from "./impact"
+import { CallHistory, CallReview } from "./calls"
 
 type Update = "assign" | "dismiss" | "finish" | "reopen" | "reroute"
 const names = (t: T): Record<Update, string> => ({
   assign: t("更改分工与期限", "Change owner or deadline"),
-  dismiss: t("无需改期，归档", "File without changes"),
-  finish: t("所有班次已核对", "Finish review"),
+  dismiss: t("无需办理，归档", "File without changes"),
+  finish: t("所有事项已核对", "Finish review"),
   reopen: t("重新核对", "Reopen notice"),
   reroute: t("更正运输方式", "Correct transport mode"),
 })
@@ -97,8 +98,8 @@ function Manage({ item, close, reset }: { item: Detail; close: () => void; reset
           {action === "reopen" && (
             <Flag>
               {t(
-                "重新打开来件不会撤销已执行的改期，也不会重复更新已办理的班次。",
-                "Reopening keeps earlier changes. Each service may be updated once from this notice.",
+                "重新打开来件会保留已执行的改期和已登记的实船回执。",
+                "Reopening preserves previous changes and vessel events.",
               )}
             </Flag>
           )}
@@ -123,6 +124,7 @@ function Log({ item }: { item: Detail }) {
   const verbs: Record<string, string> = {
     ...names(t),
     apply: t("已执行改期", "Posted change"),
+    "confirm-call": t("已登记实船回执", "Vessel event posted"),
     receive: t("登记原件", "Received"),
     duty_owner: t("岗位交接", "Duty transfer"),
     scan: t("本机识别", "Scanned locally"),
@@ -285,7 +287,7 @@ export default function Case({ id }: { id: number }) {
   if (!data)
     return (
       <>
-        <Heading title={t("承运改期", "Carrier changes")} back={"/" + root} />
+        <Heading title={t("承运通知", "Carrier notices")} back={"/" + root} />
         <Load error={error} retry={retry} />
       </>
     )
@@ -324,6 +326,9 @@ export default function Case({ id }: { id: number }) {
       <div className="chg-layout">
         <Source item={data} />
         <div className="chg-stack">
+          {open && !selected && data.vessel && (
+            <CallReview key={data.id + "-" + data.version} item={data} info={data.vessel} done={back} />
+          )}
           {open &&
             (selected ? (
               <Review
@@ -334,11 +339,17 @@ export default function Case({ id }: { id: number }) {
                 cancel={() => select(undefined)}
                 done={back}
               />
+            ) : data.vessel ? (
+              <details className="chg-log chg-alternate" open={!!(query.hint || query.service_on)}>
+                <summary>{t("另行核对船期变更", "Review a schedule change separately")}</summary>
+                <Candidates item={data} query={query} search={setQuery} pick={select} />
+              </details>
             ) : (
               <Candidates item={data} query={query} search={setQuery} pick={select} />
             ))}
-          {!open && !data.actions.length && (
-            <Card title={t("无需改期", "Filed without changes")}>
+          {!!data.calls.length && <CallHistory item={data} />}
+          {!open && !data.actions.length && !data.calls.length && (
+            <Card title={t("无需办理", "Filed without changes")}>
               <p>{data.reason}</p>
             </Card>
           )}

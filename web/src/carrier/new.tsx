@@ -31,7 +31,7 @@ export default function NewNotice({ initial = "", close }: { initial?: string; c
       notice(
         t("来件已登记，已打开原记录", "This notice is already on file. Opened the existing record."),
       )
-    else notice(t("已登记原件，班期尚未更改", "Original saved. No schedule change has been made."))
+    else notice(t("已登记原件，等待核对", "Original saved for review."))
     close()
     refresh()
     navigate("/" + path(result.id))
@@ -67,6 +67,14 @@ export default function NewNotice({ initial = "", close }: { initial?: string; c
               )}
             </small>
           </label>
+          {mode === "ocean" && (
+            <small className="full">
+              {t(
+                "核对实船回执时请保留主提单号或订舱号。实际开航（ATD）和实际到港（ATA）应各自独占一行，写明时区。",
+                "For actual vessel events, keep the master B/L or booking reference. Include ATD and ATA on separate lines with their UTC offsets.",
+              )}
+            </small>
+          )}
           {(!eml || body.length > 0) && (
             <label className="full">
               {t("通知原文", "Original message")}

@@ -321,14 +321,21 @@ def preview(board, r, d, stage=""):
 
 
 def apply(board, r, data):
-    from ..transport import record_stage
-
     stage, inputs, expected = unseal(board, r, PURPOSE, data["snapshot"])
     fields = movement_fields(r, stage) if stage else choices(board, r)
     d = validate(fields, board.req, r, inputs)
     moves, left, signature = derive(board, r, stage, d)
     if expected != signature:
         raise Conflict("本批单票、实装或提单记录已变化，请重新核对。")
+    post(board, r, stage, d, moves, left, data["evidence"])
+
+
+def post(board, r, stage, d, moves, left, review):
+    """Only after revalidating a reviewed plan under the office write lock."""
+    from ..transport import record_stage
+
+    event = None
+    tasks = []
     if stage:
         event = board.add(
             VoyageEvent,
@@ -347,11 +354,11 @@ def apply(board, r, data):
             at=event.at,
             source=event.source,
             reference=event.evidence,
-            evidence=data["evidence"],
+            evidence=review,
         )
         if stage == Stage.ARRIVED and r.state not in PROOF_ONLY:
             for unit in live_units(r).filter(state="aboard"):
-                request_action(
+                task = request_action(
                     board.req,
                     f"/work/sea-units/{unit.pk}",
                     "discharge",
@@ -359,6 +366,7 @@ def apply(board, r, data):
                     r.number,
                     urgent=False,
                 )
+                tasks.append(task.pk)
     for m in moves:
         try:
             milestone = record_stage(
@@ -375,8 +383,9 @@ def apply(board, r, data):
             booking=r.pk,
             at=m.at,
             links=m.refs,
-            evidence=data["evidence"],
+            evidence=review,
         )
+    return event, tasks
 
 
 def history(r):

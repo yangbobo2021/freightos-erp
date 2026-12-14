@@ -61,3 +61,14 @@ class CarrierDecision(Record):
             m.UniqueConstraint(fields=["notice", "flight"], name="one_change_per_flight"),
             m.UniqueConstraint(fields=["notice", "consol"], name="one_change_per_consol"),
         ]
+
+
+class CarrierCall(Record):
+    """A verified source line for one actual vessel event. Kept off the public timeline."""
+
+    notice = m.ForeignKey(CarrierNotice, on_delete=P, related_name="calls")
+    event = m.OneToOneField("ops.VoyageEvent", on_delete=P, related_name="reported_call")
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    plan = m.JSONField()
+    tasks = m.JSONField(default=list)
+    digest = m.CharField(max_length=64)

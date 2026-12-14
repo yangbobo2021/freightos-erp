@@ -2133,5 +2133,7 @@
   "跟进页码已超出当前范围，请重新核对。": "This follow-up page is outside the current selection. Check the report again.",
   "请逐票核实负责人和跟进事项，同一张单票只能选择一次。": "Review the assignee and action for each shipment. Select a shipment only once.",
   "跟进依据或负责人已变化，请重新核对报表和建议。": "The evidence or assignee changed. Review the report and suggestions again.",
-  "毛利复核请选择一张单票及对应原币。": "Choose a job and one original currency for the margin review."
+  "毛利复核请选择一张单票及对应原币。": "Choose a job and one original currency for the margin review.",
+  "请先核对来件的运输方式。": "Check the transport mode of this notice first.",
+  "请从原文选择实船回执。": "Select a verified vessel event from the original notice."
 }

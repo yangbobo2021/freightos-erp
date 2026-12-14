@@ -182,6 +182,60 @@ export type Action = {
     })[]
   }
 }
+export type CallLine = Line & {
+  index: number
+  stage: "departed" | "arrived"
+  port: string
+  instant: string
+  local: string
+  problem: string
+}
+export type Sailing = {
+  id: number
+  version: number
+  number: string
+  path: string
+  carrier: string
+  reference: string
+  mbl: string
+  vessel: string
+  voyage: string
+  origin: string
+  destination: string
+  etd: string
+  eta: string
+}
+export type VesselEvidence = { problem: string; rows: CallLine[]; booking: Sailing | null; zone: string }
+export type CallPlan = {
+  notice: string
+  booking: Sailing
+  line: CallLine
+  units: { code: string; path: string }[]
+  jobs: {
+    id: number
+    stage: string
+    path: string
+    number: string
+    house: string
+    customer: string
+    change: boolean
+  }[]
+  source: string
+  port: string
+  zone: string
+  evidence: string
+  more: boolean
+}
+export type PostedCall = {
+  id: number
+  at: string
+  event: number
+  actor: string
+  plan: CallPlan
+  actual: string
+  analysis: string
+  tasks: { id: number; number: string; path: string; done: string | null; due: string }[]
+}
 export type Detail = Notice & {
   checksum: string
   reason: string
@@ -203,6 +257,8 @@ export type Detail = Notice & {
     detail: { reason?: string; mode?: string; owner?: string; due_on?: string; target?: string }
   }[]
   actions: Action[]
+  calls: PostedCall[]
+  vessel: VesselEvidence | null
 }
 export const root = "carrier-notices"
 export const path = (id: number) => root + "/" + id

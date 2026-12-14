@@ -438,7 +438,9 @@ class ShipmentDetail(ShipmentSerializer):
         return sum(not doc.archived_reason for doc in obj.documents.all())
 
 
-def stage_checks(job, target, day=None, *, prospective=False, without_delivery=False):
+def stage_checks(
+    job, target, day=None, *, prospective=False, without_delivery=False, pending_call=None
+):
     """Use the very same predicates for an inspection and an attempted transition."""
     from .advance import guards as advance
 
@@ -447,7 +449,7 @@ def stage_checks(job, target, day=None, *, prospective=False, without_delivery=F
     else:
         yield "air", lambda: protect_milestone(job, target, day)
     yield "operator", lambda: optional.guard_step(job, target, day)
-    yield "sea", lambda: sea.guard_step(job, target, day)
+    yield "sea", lambda: sea.guard_step(job, target, day, pending_call=pending_call)
     yield "dossiers", lambda: trade_papers.guard(job, target, day)
     yield "hubs", lambda: hubs.guard_step(job, target, day)
     yield "controls", lambda: controls.guard_step(job, target, day)
@@ -506,9 +508,9 @@ def settlement_checks(job, *, variance=None):
     yield "documents", documents
 
 
-def milestone_checks(job, target, day=None, *, prospective=False):
+def milestone_checks(job, target, day=None, *, prospective=False, pending_call=None):
     """Yield the independent predicates in the order used by an actual transition."""
-    yield from stage_checks(job, target, day, prospective=prospective)
+    yield from stage_checks(job, target, day, prospective=prospective, pending_call=pending_call)
     if target == Stage.CANCELLED:
 
         def cancel():
@@ -575,11 +577,13 @@ def milestone_checks(job, target, day=None, *, prospective=False):
         yield from settlement_checks(job)
 
 
-def validate_step(job, target, day=None, *, prospective=False):
+def validate_step(job, target, day=None, *, prospective=False, pending_call=None):
     ensure_open(job)
     if target == Stage.UNDELIVERED:
         raise ValidationError("请从短少交付独立复核未交付结案。")
-    for _, check in milestone_checks(job, target, day, prospective=prospective):
+    for _, check in milestone_checks(
+        job, target, day, prospective=prospective, pending_call=pending_call
+    ):
         check()
 
 

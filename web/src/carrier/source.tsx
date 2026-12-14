@@ -70,6 +70,8 @@ function Part({ part, index, item }: { part: Section; index: number; item: Detai
   }
   const { facts } = item
   ;[...facts.refs, ...facts.fields, ...facts.alerts].forEach(register)
+  item.vessel?.rows.forEach(register)
+  item.calls.forEach((event) => register(event.plan.line))
   item.actions.forEach((action) =>
     action.proposal.decisions.forEach((d) => {
       if (d.source) register(d.source)

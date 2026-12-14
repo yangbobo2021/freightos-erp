@@ -154,7 +154,7 @@ function navigation(
         entry("shipments", Ship),
         entry("consols", Boxes),
         ...(notices
-          ? [["/carrier-notices", CalendarClock, ["承运改期", "Carrier changes"]] as Navigation]
+          ? [["/carrier-notices", CalendarClock, ["承运通知", "Carrier notices"]] as Navigation]
           : []),
         ...(handover
           ? [["/handover", ArrowLeftRight, ["机构交接", "Office transfers"]] as Navigation]

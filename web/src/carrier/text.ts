@@ -7,7 +7,7 @@ export const modes = (t: T): Record<Mode, string> => ({
 })
 export const progress = (t: T): Record<Stage, string> => ({
   open: t("待核对", "Open"),
-  posted: t("已调整", "Posted"),
+  posted: t("已办理", "Posted"),
   dismissed: t("已归档", "Filed"),
 })
 export function field(t: T, key: string): string {

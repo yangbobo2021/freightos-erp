@@ -932,6 +932,8 @@ F145,ops/tests/test_activity.py::SeaActivity.test_written_reconciliation_does_no
 F145,ops/tests/test_branches.py::BranchReports.test_same_instant_uses_different_local_days_and_preserves_source_links
 F145,ops/tests/test_branches.py::SeaBranches.test_automation_weighted_by_known_requests_and_actual_replies
 F145,web/tests/branches.spec.ts::Compare manual sea booking shares against the weighted total across two selected branches
+F146,ops/tests/test_carrierproof.py::VesselInbox.test_late_port_confirmation_keeps_received_houses_and_creates_no_discharge_task
+F146,ops/tests/test_carrierproof.py::VesselInbox.test_one_mail_and_two_calls_keep_each_house_and_the_actual_followup
 F146,ops/tests/test_metrics.py::TrafficReports.test_service_initial_and_revised_schedule_missing_receipt_and_open_dwell
 F146,ops/tests/test_sailings.py::SailingCommitments.test_rejected_original_later_accepted_revisions_and_actual_cancellation
 F146,ops/tests/test_sailings.py::SailingCommitments.test_water_modes_do_not_mix_end_to_end_multimodal_dates_with_ship_calls
@@ -941,6 +943,7 @@ F146,ops/tests/test_sailings.py::VesselEvidence.test_two_houses_share_one_commit
 F146,ops/tests/test_vesselproof.py::LateCalls.test_closed_export_adds_two_late_events_in_reverse_without_reopening_houses
 F146,ops/tests/test_vesselproof.py::LateCalls.test_received_import_requires_the_time_to_match_every_house_and_box
 F146,web/tests/metrics.spec.ts::switch the operational date basis and retain an empty report without inventing on-time records
+F146,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
 F146,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
 F147,ops/tests/test_ports.py::PortTests.test_actual_sequence_service_negotiation_and_interruption
 F147,ops/tests/test_ports.py::PortTests.test_forecast_separates_estimate_operator_override_and_actual
@@ -1438,6 +1441,7 @@ G014,ops/tests/test_billimpact.py::Comparison.test_bilingual_margin_questions_re
 G014,ops/tests/test_billimpact.py::Comparison.test_only_finance_or_auditor_can_view_live_effects_without_changing_history
 G014,ops/tests/test_carriage.py::HandoverKpis.test_followup_estimates_do_not_reset_original_pickup_or_delivery_promises
 G014,ops/tests/test_carriercost.py::CarrierCosts.test_matched_estimate_bill_variance_and_supplier_reversal_keep_both_amounts
+G014,ops/tests/test_carrierproof.py::VesselInbox.test_one_mail_and_two_calls_keep_each_house_and_the_actual_followup
 G014,ops/tests/test_caseanalysis.py::CaseAnalysis.test_deadline_change_does_not_rewrite_the_promised_date_or_hide_rework
 G014,ops/tests/test_caseanalysis.py::CaseAnalysis.test_new_team_deadline_and_reallocation_count_do_not_duplicate_a_case
 G014,ops/tests/test_caseanalysis.py::CaseAnalysis.test_service_workbook_preserves_drilldown_and_avoids_private_notes
@@ -1486,6 +1490,7 @@ G014,"web/tests/feecheck.spec.ts::Count one delivered file across charges, ask a
 G014,web/tests/jobresults.spec.ts::Reconcile one shipment in each currency and carry the same job and dates to analytics
 G014,web/tests/metrics.spec.ts::filter trade flow and trace a data point to its two contributing freight records
 G014,web/tests/metrics.spec.ts::switch the operational date basis and retain an empty report without inventing on-time records
+G014,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
 G014,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
 G014,web/tests/payables.spec.ts::One airline charge follows three imports through weight allocation and independent review
 G014,"web/tests/prebill.spec.ts::Review selected unbilled air freight, hand over to finance, defer one line and follow actual posting"
@@ -1551,6 +1556,12 @@ G017,ops/tests/test_carrierchanges.py::Handling.test_air_and_ocean_follow_their_
 G017,ops/tests/test_carrierchanges.py::Handling.test_scanned_mail_requires_recheck_and_retains_positions_and_unread_traces
 G017,ops/tests/test_carrierchanges.py::ProtectedBills.test_changed_bill_invalidates_mail_preview_and_approval_prevents_vessel_switch
 G017,ops/tests/test_carrierchanges.py::Sailings.test_approved_sailing_changes_link_each_affected_job_and_keep_private_mail_internal
+G017,ops/tests/test_carrierproof.py::VesselInbox.test_late_port_confirmation_keeps_received_houses_and_creates_no_discharge_task
+G017,ops/tests/test_carrierproof.py::VesselInbox.test_missing_house_paper_blocks_before_approval_then_discharge_stays_separate
+G017,ops/tests/test_carrierproof.py::VesselInbox.test_one_mail_and_two_calls_keep_each_house_and_the_actual_followup
+G017,ops/tests/test_carrierproof.py::VesselInbox.test_original_checksum_and_each_source_section_bound_to_approval
+G017,ops/tests/test_carrierproof.py::VesselInbox.test_recheck_signed_review_even_if_only_one_house_or_one_bill_changes
+G017,ops/tests/test_carrierproof.py::VesselInbox.test_unmatched_port_mixed_references_unresolved_and_out_of_scope
 G017,ops/tests/test_casepapers.py::CustomerOriginals.test_plan_rechecks_service_responsibility_and_latest_original_before_confirming
 G017,ops/tests/test_dispatches.py::NoticeTests.test_change_task_and_delivery_receipt_are_distinct
 G017,ops/tests/test_dispatches.py::NoticeTests.test_replaced_pack_obsolete_text_and_corrupt_attachment_cannot_be_used
@@ -1570,6 +1581,7 @@ G017,"web/tests/carrierchanges.spec.ts::Air notice from the dashboard traces evi
 G017,"web/tests/carrierchanges.spec.ts::Ocean email follows the original sailing, flags changed dates and keeps messages private"
 G017,"web/tests/impact.spec.ts::Inspect a revised sailing, trace the customer notice and retain the original estimates"
 G017,web/tests/ocean.spec.ts::plan co-loading from an ocean job and check additions before creating the master
+G017,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
 G017,web/tests/submissions.spec.ts::a new original expires a saved plan and the assistant returns to the existing duty
 G018,ops/tests/test_agenda.py::FinancialAgenda.test_pending_cost_and_payment_review_remove_duplicate_intent
 G018,ops/tests/test_agenda.py::FinancialAgenda.test_unbroken_promise_suppresses_contact_and_invoice_has_no_duplicate
@@ -1872,6 +1884,7 @@ N001,web/tests/loadsheet.spec.ts::review row totals through air pricing and impo
 N001,web/tests/reading.spec.ts::Review two lines in the same incoming original including unlabelled units
 N001,web/tests/scans.spec.ts::resolve two local scans against one air enquiry and reopen the line evidence
 N002,ops/tests/test_carrierchanges.py::Flights.test_deliberate_manual_choice_required_for_mixed_clock_evidence
+N002,ops/tests/test_carrierproof.py::VesselFields.test_incomplete_offsets_disagreements_and_unconfirmed_reports
 N002,ops/tests/test_correspondence.py::Correspondence.test_packet_integrity_atomicity_dedup_and_standalone
 N002,ops/tests/test_documents.py::DocumentTests.test_source_conflict_and_review_snapshot_survive_inbox_edits
 N002,ops/tests/test_loadsheet.py::Sheets.test_correction_retains_evidence_and_rechecks_only_current_files
@@ -1917,6 +1930,8 @@ N005,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile th
 N006,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 N006,ops/tests/test_airreceipts.py::ReceiptTests.test_one_house_uplift_cannot_be_resolved_by_completing_a_task_or_an_unrelated_house
 N006,ops/tests/test_carrierchanges.py::Flights.test_changed_inbound_connection_rechecks_all_houses_then_replans_and_traces_follow_up
+N006,ops/tests/test_carrierproof.py::VesselInbox.test_missing_house_paper_blocks_before_approval_then_discharge_stays_separate
+N006,ops/tests/test_carrierproof.py::VesselInbox.test_one_mail_and_two_calls_keep_each_house_and_the_actual_followup
 N006,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N006,ops/tests/test_insights.py::InsightsTests.test_actionable_suggestions_have_live_evidence_and_no_implicit_writes
 N006,ops/tests/test_servicereview.py::ServiceTests.test_two_past_arrivals_and_one_already_received_only_assign_the_selected_house_once
@@ -1927,6 +1942,7 @@ N006,"web/tests/carrierchanges.spec.ts::Air notice from the dashboard traces evi
 N006,"web/tests/carrierchanges.spec.ts::Ocean email follows the original sailing, flags changed dates and keeps messages private"
 N006,web/tests/loadsheet.spec.ts::review row totals through air pricing and import only the checked cargo
 N006,web/tests/marginreview.spec.ts::Trace a change from the quote to its bill and recheck the approved job against current profit
+N006,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
 N006,web/tests/provenance.spec.ts::Choose an annotated field and keep local measurements without a second provider submission
 N006,web/tests/servicereview.spec.ts::Assign only the selected air job and revisit the original drill from its decision
 N007,ops/tests/test_agenda.py::Evidence.test_draft_from_inbox_is_visible_only_under_permitted_scope
@@ -1935,6 +1951,8 @@ N007,ops/tests/test_airreceipts.py::ReceiptTests.test_two_due_batches_share_a_ho
 N007,ops/tests/test_billplans.py::BillDecisions.test_named_financial_handoff_and_last_moment_balance_check
 N007,ops/tests/test_carrierchanges.py::Flights.test_active_authority_occurrence_and_changed_review_signature
 N007,ops/tests/test_carrierchanges.py::Flights.test_changed_inbound_connection_rechecks_all_houses_then_replans_and_traces_follow_up
+N007,ops/tests/test_carrierproof.py::VesselInbox.test_one_mail_and_two_calls_keep_each_house_and_the_actual_followup
+N007,ops/tests/test_carrierproof.py::VesselInbox.test_recheck_signed_review_even_if_only_one_house_or_one_bill_changes
 N007,ops/tests/test_decision_cycle.py::ForwardingLoop.test_two_air_exports_reconcile_the_exact_proposals_and_change_the_next_choice
 N007,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N007,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
@@ -1965,6 +1983,7 @@ N008,ops/tests/test_arrivalterms.py::ArrivalTests.test_ai_reads_current_date_wit
 N008,ops/tests/test_billplans.py::BillDecisions.test_supplier_reservations_dispute_advance_and_roles_block_repeated_payment
 N008,ops/tests/test_carrierchanges.py::Flights.test_active_authority_occurrence_and_changed_review_signature
 N008,ops/tests/test_carrierchanges.py::ProtectedBills.test_changed_bill_invalidates_mail_preview_and_approval_prevents_vessel_switch
+N008,ops/tests/test_carrierproof.py::VesselInbox.test_recheck_signed_review_even_if_only_one_house_or_one_bill_changes
 N008,ops/tests/test_casepapers.py::CustomerOriginals.test_live_plan_limits_file_differences_per_role_and_uses_the_original_task
 N008,ops/tests/test_casepapers.py::CustomerOriginals.test_plan_rechecks_service_responsibility_and_latest_original_before_confirming
 N008,ops/tests/test_correspondence.py::Correspondence.test_amendment_invalidates_previous_offers_and_transfers_current_files
@@ -2007,6 +2026,8 @@ N009,ops/tests/test_airreceipts.py::ReceiptTests.test_one_house_uplift_cannot_be
 N009,ops/tests/test_billplans.py::BillDecisions.test_link_bill_and_payment_request_to_exact_financial_decision
 N009,ops/tests/test_carrierchanges.py::Flights.test_changed_inbound_connection_rechecks_all_houses_then_replans_and_traces_follow_up
 N009,ops/tests/test_carrierchanges.py::Sailings.test_approved_sailing_changes_link_each_affected_job_and_keep_private_mail_internal
+N009,ops/tests/test_carrierproof.py::VesselInbox.test_late_port_confirmation_keeps_received_houses_and_creates_no_discharge_task
+N009,ops/tests/test_carrierproof.py::VesselInbox.test_one_mail_and_two_calls_keep_each_house_and_the_actual_followup
 N009,ops/tests/test_correspondence.py::Correspondence.test_amendment_invalidates_previous_offers_and_transfers_current_files
 N009,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 N009,ops/tests/test_decisions.py::DecisionsTests.test_stale_proposal_replan_and_human_override
@@ -2022,6 +2043,7 @@ N009,web/tests/00-export.spec.ts::turn a plain language request into an accounta
 N009,"web/tests/billplans.spec.ts::Review a payable from the daily queue, request approval and revisit the booked payment"
 N009,"web/tests/billplans.spec.ts::Review the full AR account, record the actual promise, then track partial receipts from a phone"
 N009,"web/tests/impact.spec.ts::Inspect a revised sailing, trace the customer notice and retain the original estimates"
+N009,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
 N009,"web/tests/referrals.spec.ts::Hand an unpriced air enquiry from operations to pricing, return and retry, then confirm a private draft"
 N009,"web/tests/results.spec.ts::Compare the accepted air plan against live payments, then revisit the original assessment after a reversal"
 N010,ops/tests/test_decision_cycle.py::ForwardingLoop.test_two_air_exports_reconcile_the_exact_proposals_and_change_the_next_choice
@@ -2167,6 +2189,8 @@ N015,ops/tests/test_questions.py::Reporting.test_model_can_name_only_authorized_
 N015,web/tests/provenance.spec.ts::Keep provider advice separate from inbox fields and retry locally after interruption
 N016,ops/tests/test_carrierchanges.py::Flights.test_deliberate_manual_choice_required_for_mixed_clock_evidence
 N016,ops/tests/test_carrierchanges.py::Handling.test_scanned_mail_requires_recheck_and_retains_positions_and_unread_traces
+N016,ops/tests/test_carrierproof.py::VesselInbox.test_missing_house_paper_blocks_before_approval_then_discharge_stays_separate
+N016,ops/tests/test_carrierproof.py::VesselInbox.test_unmatched_port_mixed_references_unresolved_and_out_of_scope
 N016,ops/tests/test_decisions.py::DecisionsTests.test_missing_data_and_conflicts
 N016,ops/tests/test_learning.py::CustomerLearning.test_ambiguous_price_needs_verified_reason_and_latest_reply_outranks_the_first_request
 N016,ops/tests/test_periods.py::ReportDates.test_a_route_connector_cannot_join_unrelated_dates_and_invalid_ranges_do_not_default
@@ -2211,6 +2235,7 @@ N017,web/tests/00-export.spec.ts::turn a plain language request into an accounta
 N017,"web/tests/airshortage.spec.ts::Only a real uplift receipt resolves the review, and the next arrival check stays separate"
 N017,"web/tests/prebill.spec.ts::Review selected unbilled air freight, hand over to finance, defer one line and follow actual posting"
 N017,"web/tests/results.spec.ts::Compare the accepted air plan against live payments, then revisit the original assessment after a reversal"
+N018,ops/tests/test_carrierproof.py::VesselInbox.test_original_checksum_and_each_source_section_bound_to_approval
 N018,ops/tests/test_constraints.py::BusinessFilters.test_exact_customer_alternative_names_cannot_inject_route_currency_or_job_switch
 N018,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N018,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes

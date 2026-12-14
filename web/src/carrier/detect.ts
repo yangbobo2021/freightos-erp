@@ -30,6 +30,13 @@ export function isChange(value: string, role: Role) {
     return false
   const mode = carrierMode(value)
   if (!mode || (mode === "ocean" && role === "dispatch")) return false
+  if (
+    mode === "ocean" &&
+    /^\s*(?:(?:ship|vessel)\s+)?(?:AT[AD]\b|actual (?:time of |vessel )?(?:departure|sailing|arrival)\b|实际(?:开航|离港|开船|启航|到港|抵港)).{0,65}20\d\d/im.test(
+      value,
+    )
+  )
+    return true
   return /停航|航班取消|取消航班|甩柜|换船|改期|改配|延误|延至|推迟|顺延|调整后|变更后|新(?:船名|到达|航次|起飞|截关|截货)|\b(?:reschedul(?:ed?|ing)|delay(?:ed)?|revised|postponed|rerouted|cancel(?:l?ed|lation)?|CXL|suspended|rolled|(?:new|updated)\s+(?:ET[AD]|ST[AD]|vessel|voyage|arrival|departure|cut[ -]?off))\b/i.test(
     value,
   )

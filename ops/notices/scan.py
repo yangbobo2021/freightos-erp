@@ -18,7 +18,12 @@ def extract(item, index):
         index
     )
     part = item.sections[index]
-    if item.actions.exists() or part["kind"] != "unread" or not part["checksum"]:
+    if (
+        item.actions.exists()
+        or item.calls.exists()
+        or part["kind"] != "unread"
+        or not part["checksum"]
+    ):
         raise Conflict("只能在首次变更前读取尚未识别的附件。")
     original = bytes(item.data)
     if item.filename.lower().endswith(".eml"):
