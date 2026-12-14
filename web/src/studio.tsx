@@ -141,13 +141,15 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
   const value = text.trim()
   const predicted = suggest(value, "auto", deskWork)
   const automatic =
-    !["job", "inbox", "finance"].includes(predicted) && isChange(value.normalize("NFKC"), workspace.role)
+    !["job", "inbox", "finance", "service"].includes(predicted) &&
+    isChange(value.normalize("NFKC"), workspace.role)
       ? "carrier"
       : predicted
   const route =
     action === "auto" ? automatic : action === "carrier" ? "carrier" : suggest(value, action, deskWork)
   const carrier = route === "carrier" && noticeAccess(workspace.role)
-  const question = route === "answer" || route === "finance" || route === "freight"
+  const question =
+    route === "answer" || route === "service" || route === "finance" || route === "freight"
   const quote = route === "quote" || route === "inbox"
   const provider = !!value && !compact && quote && remote
   const size = Array.from(value).length
@@ -157,6 +159,7 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
     answer: t("查询业务", "Business query"),
     freight: t("查询运输", "Freight query"),
     finance: t("核对账单", "Check bill"),
+    service: t("核对工单与补件", "Check service and files"),
     quote: t("委托方案", "Enquiry plan"),
     job: t("单票跟进", "Job follow-up"),
     inbox: t("来件方案", "Inbox plan"),
@@ -211,7 +214,8 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
         setRemote(false)
         if (
           !e.target.value ||
-          (action === "work" && suggest(e.target.value, "auto", deskWork) === "finance")
+          (action === "work" &&
+            ["finance", "service"].includes(suggest(e.target.value, "auto", deskWork)))
         )
           setAction("auto")
       }}
@@ -245,7 +249,7 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
         <option value="carrier">{t("核对承运改期", "Review a carrier change")}</option>
       )}
       <option value="query">{t("仅查询业务", "Query only")}</option>
-      {automatic !== "finance" && (
+      {!["finance", "service"].includes(automatic) && (
         <option value="work">
           {deskWork
             ? t("按业务编号或委托规划", "Plan from a reference or enquiry")

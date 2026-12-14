@@ -358,7 +358,7 @@ function RecordView({ slug, id }: { slug: string; id: string }) {
   const url = "work/" + slug + "/" + id
   const record = useQuery<Detail>(url)
   const { t } = useLang()
-  const { workspace } = useApp()
+  const { workspace, ask } = useApp()
   const [active, show] = useState<Choice>()
   const [docs, print] = useState(false)
   const data = record.data
@@ -381,6 +381,20 @@ function RecordView({ slug, id }: { slug: string; id: string }) {
           }
           actions={
             <>
+              {!docs && ["client-papers", "service-cases"].includes(slug) && (
+                <button
+                  type="button"
+                  className="btn ai"
+                  onClick={() =>
+                    ask({
+                      question: t(data.heading + " 等谁跟进？", "Who is handling " + data.heading + "?"),
+                      runLocally: true,
+                    })
+                  }
+                >
+                  <Sparkles size={15} /> {t("查看下一步", "Check next steps")}
+                </button>
+              )}
               {slug === "ocean-bookings" &&
                 ["confirmed", "requested", "change", "cancelling"].includes(
                   String(page.extra.state),

@@ -75,9 +75,10 @@ STANDARD = re.compile(
     rf"(?<![a-z0-9/._-])(?:(?P<mawb>{AIR_NUMBER})|(?P<container>{BOX})|(?P<consol>M\d{{7,20}}))(?![a-z0-9/_-])",
     re.I | re.ASCII,
 )
-INTERNAL = re.compile(r"(?:S|BI|VB)\d{7,20}", re.I)
+SERVICE_CODE = re.compile(r"(?<![A-Z0-9])(?:SR|CP)\d{7,20}(?![A-Z0-9])", re.I)
+INTERNAL = re.compile(r"(?:S|BI|VB|SR|CP)\d{7,20}", re.I)
 EQUIPMENT = re.compile(r"(?:[0-9]+[x×])?(?:20|40|45)(?:hq|gp|rf|hc|ot|fr|rh|ft)", re.I)
-ACTION_REFS = re.compile(r"(?:BI|VB|S|M)\d{7,20}", re.I)
+ACTION_REFS = re.compile(r"(?:BI|VB|S|M|SR|CP)\d{7,20}", re.I)
 NEEDS_VALUE = re.compile(
     r"(?:主单号|分单号|提单号|箱号|柜号|客户参考号|订舱号|跟踪号|运单号|[mh]awb|[mh]bl|tracking number|^查件|^查货)\s*[#：:]?\s*(?:$|[?？])",
     re.I,
@@ -166,7 +167,7 @@ def split(q):
                 text,
                 re.I | re.ASCII,
             )
-            and not re.search(r"(?:S|BI|VB)\d{7,20}", text, re.I)
+            and not re.search(r"(?:S|BI|VB|SR|CP)\d{7,20}", text, re.I)
         ):
             raise ValidationError(
                 q.t(

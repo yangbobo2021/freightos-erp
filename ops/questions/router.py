@@ -12,7 +12,7 @@ from ..assistant import NOTICE, WRITE_REPLY
 from ..models import Shipment
 from ..records import text_input
 from ..report_read import consistent_read
-from . import accounts, checkpoints, closing, filters, intents, projection, register
+from . import accounts, checkpoints, closing, filters, intents, projection, register, service
 from .context import Question
 from .lookup import lookup
 from .references import KINDS, Reference, normalized, split
@@ -43,6 +43,10 @@ def resolve(q, codes):
         codes = set(re.findall(r"(?<![A-Z0-9])S\d{7,20}(?![A-Z0-9])", text.upper()))
     refs = set(accounts.BILL.findall(text.upper()))
     external = accounts.EXTERNAL.findall(text)
+    if service.requested(q, codes):
+        if ref or refs or external or GLOBAL.search(text) or register.wants(q):
+            raise service.invalid(q)
+        return service.answer(q, codes)
     if ref and (refs or external or GLOBAL.search(text) or register.wants(q)):
         raise ValidationError(q.t("请先核对一个运输编号。", "Check one freight reference first."))
     if codes and (refs or external):
@@ -132,7 +136,7 @@ def ask(req, text, codes, en, remote):
         )
     ):
         return branches.answer(q, text)
-    if not codes:
+    if not codes and not service.requested(q, codes):
         from .catalog import named
 
         if result := named(q, text):

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { ArrowUpRight, CornerDownRight, Files, ListTree } from "lucide-react"
 import { Link } from "react-router-dom"
-import { useLang } from "../api"
+import { useApp, useLang } from "../api"
 import type { Prompt } from "../decisions"
 import { Prepare } from "../studio"
 import "./proof.css"
@@ -20,6 +20,7 @@ export interface Proof {
   shipment?: number
   tracking?: boolean
   comparison?: boolean
+  attention?: { label: string; to: string } | null
   changed?: boolean
   office: string
   zone: string
@@ -61,6 +62,11 @@ export function EvidencePanel({
   close: () => void
 }) {
   const { t } = useLang()
+  const { refresh } = useApp()
+  const go = () => {
+    if (proof.attention) refresh()
+    close()
+  }
   const report = proof.report
   const lines = (list: Evidence[]) => (
     <ul>
@@ -75,7 +81,7 @@ export function EvidencePanel({
         return (
           <li key={i}>
             {r.to ? (
-              <Link onClick={close} to={r.to}>
+              <Link onClick={go} to={r.to}>
                 {fields}
                 <ArrowUpRight size={14} />
               </Link>
@@ -83,7 +89,7 @@ export function EvidencePanel({
               <div>{fields}</div>
             )}
             {r.prior && (
-              <Link to={r.prior} className="basis-prior" onClick={close}>
+              <Link to={r.prior} className="basis-prior" onClick={go}>
                 {t("核对上期明细", "Previous records")} <ArrowUpRight size={13} />
               </Link>
             )}
@@ -146,8 +152,14 @@ export function EvidencePanel({
         )}
       </p>
       <div className="basis-links">
-        {proof.to && (
-          <Link className="btn" onClick={close} to={proof.to}>
+        {active && proof.attention && (
+          <Link className="btn ai" onClick={go} to={proof.attention.to}>
+            {proof.attention.label}
+            <ArrowUpRight size={14} />
+          </Link>
+        )}
+        {proof.to && (!active || proof.attention?.to !== proof.to) && (
+          <Link className="btn" onClick={go} to={proof.to}>
             <Files size={14} />
             {proof.to.startsWith("/analytics/branches")
               ? t("打开分支对照", "Open comparison")
@@ -157,7 +169,7 @@ export function EvidencePanel({
           </Link>
         )}
         {report?.matching && (
-          <Link className="btn" onClick={close} to={report.matching}>
+          <Link className="btn" onClick={go} to={report.matching}>
             {report.scope.report === "cases"
               ? t("查看命中工单", "View matching cases")
               : t("查看命中订舱", "View matches")}

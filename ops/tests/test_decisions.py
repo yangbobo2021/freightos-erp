@@ -70,6 +70,9 @@ class DecisionsTests(BusinessCase):
             "BI12345678 的收款",
             "What do we owe on VB12345678?",
             "ＢＩ１２３４５６７８",
+            "ＣＰ１２３４５６７８",
+            "SR2600056 谁在跟进",
+            "cp2600111 and S2600245",
         ):
             self.call("post", "briefs", dict(text=text), 400)
             self.call("post", "studio/read", dict(text=text, use_model=True), 400)

@@ -9,6 +9,7 @@ from django.utils import timezone
 from ..access import STAFF
 from ..boards.base import route
 from ..care import flow
+from ..care.attention import WAITING, clock
 from ..care.models import ENDED, CaseEvent, ServiceCase
 from ..models import Role, Task
 from ..portal.models import PaperRequest
@@ -30,7 +31,6 @@ from .definitions import (
 from .desk import hours
 from .query import chunks
 
-WAITING = {"file", "waiting", "sent", "delivered"}
 PUBLIC = {
     "ask",
     "message",
@@ -103,12 +103,8 @@ def summarize(c, tasks, events, q, now):
     current = next((t for t in reversed(tasks) if t.completed_at is None), None) if active else None
     owner = current.owner if current else c.delivered_by if done else None
     team = current.team if current else None
-    deadline = c.due_on
-    target = None
-    if current:
-        deadline = min(deadline, current.due_on)
-        target = current.target_at
-    late = active and (deadline < q.today or bool(target and target < now))
+    _, target, past = clock(c.due_on, current, q.today, now)
+    late = active and past
     first = (
         next((e.created_at for e in events if e.actor_id and e.kind in PUBLIC), None)
         if c.portal_id

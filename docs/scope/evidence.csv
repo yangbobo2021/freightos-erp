@@ -584,6 +584,7 @@ F075,ops/tests/test_tracking.py::TrackingTests.test_selected_scope_search_and_re
 F075,web/tests/clienthome.spec.ts::one client desk follows live shipments and drops signed invoices from the queue across languages
 F075,"web/tests/shortdelivery.spec.ts::Transit and cross-trade share a truck, split to air and rail and deliver only the authorized outturn"
 F075,"web/tests/tracking.spec.ts::client tracks their own freight across languages, filters and mobile"
+F076,ops/tests/test_casepapers.py::CustomerOriginals.test_service_question_keeps_an_unlinked_file_once_and_rechecks_team_deadline
 F076,ops/tests/test_clienthome.py::ClientSummary.test_selected_only_tasks_dates_and_file_handling
 F076,ops/tests/test_delivery.py::DeliveryTests.test_bad_file_prevents_acceptance_but_returns_work_to_office
 F076,ops/tests/test_delivery.py::DeliveryTests.test_documents_permission_revocation_for_a_selected_shipment
@@ -724,6 +725,9 @@ F112,ops/tests/test_casepapers.py::CustomerOriginals.test_case_and_file_access_r
 F112,ops/tests/test_casepapers.py::CustomerOriginals.test_customer_replacement_uses_one_task_and_only_current_reviewed_original
 F112,ops/tests/test_casepapers.py::CustomerOriginals.test_expired_owner_releases_task_and_other_contact_cannot_read_either_entry
 F112,ops/tests/test_casepapers.py::CustomerOriginals.test_first_public_reply_and_repeated_returns_belong_to_one_service_case
+F112,ops/tests/test_casepapers.py::CustomerOriginals.test_old_file_reference_distinguishes_archive_from_current_follow_up
+F112,ops/tests/test_casepapers.py::CustomerOriginals.test_service_question_follows_the_live_duty_to_a_replacement_and_back
+F112,ops/tests/test_casepapers.py::CustomerOriginals.test_service_questions_respect_paper_rights_and_reject_mixed_scopes
 F112,ops/tests/test_clientservices.py::ClientServices.test_messages_questions_and_client_boundaries
 F112,ops/tests/test_decisions.py::DecisionsTests.test_missing_data_and_conflicts
 F112,ops/tests/test_submissions.py::SubmissionTests.test_return_upload_new_revision_preserves_receipt_and_staged_document
@@ -1591,6 +1595,8 @@ G026,ops/tests/test_tariff.py::TariffTests.test_jurisdiction_suffix_direction_an
 G026,web/tests/cargodata.spec.ts::Recheck an air import against a replacement edition after independent issuance and keep the original
 G026,"web/tests/cargodata.spec.ts::check an authorized ocean declaration from an original, print it after review and recall the edition"
 G026,web/tests/packets.spec.ts::File a corrected certificate and scope the document proposal to each article and origin
+K001,ops/tests/test_casepapers.py::CustomerOriginals.test_service_questions_respect_paper_rights_and_reject_mixed_scopes
+K001,ops/tests/test_casepapers.py::CustomerOriginals.test_service_refresh_rechecks_the_operator_and_the_current_account_assignment
 K001,ops/tests/test_combinations.py::Combinations.test_all_forwarding_roles_check_finance_analytics_ai_and_cross_office_access
 K001,ops/tests/test_combinations.py::Combinations.test_each_role_must_have_explicit_authority_for_each_operational_stage
 K001,ops/tests/test_counts.py::CountTests.test_restricted_station_blind_rounds_and_release
@@ -1864,6 +1870,12 @@ N012,ops/tests/test_billflow.py::DeliveryBilling.test_bilingual_inquiry_matches_
 N012,ops/tests/test_branches.py::BranchReports.test_follow_up_changes_measure_without_adding_conditions_or_currency
 N012,ops/tests/test_branches.py::BranchReports.test_follow_up_respects_selection_local_windows_and_current_authority
 N012,ops/tests/test_branches.py::SeaBranches.test_automation_weighted_by_known_requests_and_actual_replies
+N012,ops/tests/test_casepapers.py::CustomerOriginals.test_old_file_reference_distinguishes_archive_from_current_follow_up
+N012,ops/tests/test_casepapers.py::CustomerOriginals.test_only_a_specific_shipment_or_file_can_select_service_from_the_report
+N012,ops/tests/test_casepapers.py::CustomerOriginals.test_service_question_follows_the_live_duty_to_a_replacement_and_back
+N012,ops/tests/test_casepapers.py::CustomerOriginals.test_service_question_keeps_an_unlinked_file_once_and_rechecks_team_deadline
+N012,ops/tests/test_casepapers.py::CustomerOriginals.test_service_questions_respect_paper_rights_and_reject_mixed_scopes
+N012,ops/tests/test_casepapers.py::CustomerOriginals.test_service_refresh_rechecks_the_operator_and_the_current_account_assignment
 N012,ops/tests/test_catalog.py::MetricChoice.test_choose_by_role_and_check_explicit_scope_before_running
 N012,ops/tests/test_catalog.py::MetricChoice.test_currency_clarification_survives_metric_and_date_changes
 N012,ops/tests/test_catalog.py::MetricChoice.test_keep_filters_while_changing_metric_or_date_and_repeat_with_new_data
@@ -1923,6 +1935,7 @@ N012,web/tests/catalog.spec.ts::Switch from an individual shipment to office met
 N012,web/tests/closeout.spec.ts::Recheck a delivered shipment after a finance colleague posts a last charge
 N012,"web/tests/goal.spec.ts::Read a house, ask for a report and handle long input without creating a plan"
 N012,web/tests/goal.spec.ts::Resolve duplicate captions and ask by visible groups from the homepage without preparing an enquiry
+N012,web/tests/goal.spec.ts::service references stay in local queries on the dashboard and lead back to the right case
 N012,web/tests/jobresults.spec.ts::Reconcile one shipment in each currency and carry the same job and dates to analytics
 N012,"web/tests/questions.spec.ts::Ask for a job share, read the full bill and start a separate plan on a phone"
 N012,web/tests/questions.spec.ts::Ask from a filtered report and detect a posting made after the chart was opened
@@ -1933,6 +1946,8 @@ N012,web/tests/questions.spec.ts::Question to report keeps corrected filters and
 N012,web/tests/questions.spec.ts::Reconcile this week's air receipt against an earlier invoice and the reversed allocation
 N012,"web/tests/questions.spec.ts::Track freight by client reference, choose the right house, check release and open the source"
 N012,"web/tests/readiness.spec.ts::Ask about an air import, assign a live blocker and carry the checked date to recording"
+N012,web/tests/submissions.spec.ts::a service request follows one original through mobile upload and staff document review
+N012,web/tests/submissions.spec.ts::ask for papers and return the first version before recording a new original
 N013,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
 N013,ops/tests/test_questions.py::Reporting.test_model_can_name_only_authorized_metrics_without_business_record_context
 N014,ops/tests/test_carrierchanges.py::Handling.test_air_and_ocean_follow_their_own_duty_roles_and_unowned_actions
@@ -2014,6 +2029,7 @@ N018,ops/tests/test_questions.py::Clarification.test_mixed_asks_must_not_silentl
 N018,ops/tests/test_reading.py::PricingEvidence.test_model_cannot_resolve_disputes_or_undo_a_reviewed_omission
 N018,ops/tests/test_turns.py::Conversation.test_boundary
 N018,web/tests/goal.spec.ts::Keep the pasted enquiry intact from the dashboard to the plan and explain any reference override
+N018,web/tests/goal.spec.ts::service references stay in local queries on the dashboard and lead back to the right case
 R001,ops/tests/test_railcards.py::RailCardsTests.test_gauge_and_rights_must_match_actual_custody_date
 R001,ops/tests/test_railcards.py::RailCardsTests.test_stations_cover_network_scope_rail_services_and_independent_approval
 R002,ops/tests/test_railcards.py::RailCardsTests.test_vehicle_identity_check_digit_registry_and_layouts

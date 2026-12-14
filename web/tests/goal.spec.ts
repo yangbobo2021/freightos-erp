@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { day } from "../src/labels"
 import { expect } from "@playwright/test"
 import { test, button, field, dialog, currentRecord, unique, fit, colleague } from "./support"
 
@@ -112,6 +113,67 @@ test("Resolve duplicate captions and ask by visible groups from the homepage wit
     await box.press("Enter")
     await expect(chat.locator(".answer-basis code")).toHaveCount(2)
     await expect(chat.locator(".answer-basis").last()).toContainText("批次起飞准点率 · 机型")
+    expect((await currentRecord(p, "/briefs")).count).toBe(before)
+  } finally {
+    await p.close()
+  }
+})
+
+test("service references stay in local queries on the dashboard and lead back to the right case", async ({
+  add,
+  browser,
+}) => {
+  const p = await colleague(browser, add, "manager")
+  try {
+    const customer = await add("customers", { name: "Freight inquiry " + unique() })
+    const job = await add("shipments", {
+      customer: customer.id,
+      mode: "air",
+      direction: "import",
+      origin: "CNPVG",
+      destination: "DEFRA",
+      quantity: 1,
+      equipment: "LOOSE",
+    })
+    const record = await add("work/service-cases/0/new", {
+      shipment: job.id,
+      kind: "information",
+      channel: "phone",
+      reference: "INT-" + unique(),
+      contact: "Private person",
+      subject: "Missing details",
+      request: "PRIVATE PACKING NOTES",
+      due_on: day(1),
+    })
+    const number = (await currentRecord(p, record.link)).heading
+    expect(number).toMatch(/^SR\d+$/)
+    const before = (await currentRecord(p, "/briefs")).count
+    await p.goto("/")
+    await p.setViewportSize({ width: 390, height: 825 })
+    const input = field(p, "instruction"),
+      select = p.getByLabel("处理方式", { exact: true })
+    await input.fill(number)
+    await expect(select.locator("option:checked")).toContainText("核对工单与补件")
+    await expect(select.locator('option[value="work"]')).toHaveCount(0)
+    await button(p.locator(".plan-box"), "查询").click()
+    const chat = dialog(p)
+    await expect(chat.locator(".answer-basis")).toContainText("待受理")
+    await expect(chat).not.toContainText("PRIVATE PACKING NOTES")
+    await button(chat, "这票所有工单和补件").click()
+    await expect(chat.locator(".prose").last()).toContainText("有 1 项待跟进")
+    await button(chat, "追问 " + number).click()
+    await expect(chat.locator(".answer-basis").last()).toContainText("工单跟进日")
+    await fit(p)
+    await p.keyboard.press("Escape")
+    await button(p, "个人菜单").click()
+    await button(p, "English").click()
+    await input.fill(job.number + " Who is handling customer requests?")
+    await input.press("Enter")
+    await expect(chat.locator(".answer-basis")).toContainText(number)
+    await expect(chat.locator(".answer-basis")).toContainText("Unassigned")
+    await chat.getByRole("link", { name: "Check intake", exact: true }).click()
+    await expect(p).toHaveURL(new RegExp(record.link + "$"))
+    await expect(p.locator("h1")).toContainText(number)
     expect((await currentRecord(p, "/briefs")).count).toBe(before)
   } finally {
     await p.close()

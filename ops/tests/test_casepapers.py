@@ -242,3 +242,224 @@ class CustomerOriginals(ClientTools, CaseDesk):
         answer = self.assistant_query("门户首复时长按负责人")
         self.assertEqual(answer["report"]["value"], "2.50")
         self.assertEqual(self.assistant_query("未首复工单")["report"]["value"], "0")
+
+    def consult(self, question, previous=None, status=200, **kw):
+        if previous:
+            kw["context"] = previous["proof"]["context"]
+        return self.call("post", "assist", dict(question=question, **kw), status)
+
+    def test_service_question_follows_the_live_duty_to_a_replacement_and_back(self):
+        self.ask()
+        c = ServiceCase.objects.get()
+        paper = PaperRequest.objects.get()
+        task = self.open_count(self.paper)
+        task.owner = self.worker
+        task.save()
+        answer = self.consult(self.job["number"] + " 客户工单还在等谁？")
+        self.assertEqual(
+            answer["proof"]["service"], {"active": 1, "customer": 1, "office": 0, "late": 0}
+        )
+        self.assertEqual(answer["proof"]["shipment"], self.job["id"])
+        self.assertIn(c.number, answer["answer"])
+        self.assertIn("装箱单", answer["answer"])
+        self.assertIn(self.operator.username, str(answer["proof"]["rows"]))
+        self.assertNotIn("Box totals by SKU", str(answer))
+        self.assertIn("待客户", str(answer))
+        focused = self.consult(c.number, answer)
+        self.assertEqual(focused["proof"]["to"], self.ticket["link"])
+        self.assertIn(self.paper["link"], str(focused["proof"]["rows"]))
+        self.assertIn("/tasks/" + str(task.pk), str(focused))
+        self.assertIn(self.when, str(focused))
+        self.assertIn(str(paper.due), str(focused))
+        self.upload(9)
+        current = self.consult("现在呢？", focused)
+        self.assertTrue(current["proof"]["changed"])
+        self.assertEqual(current["proof"]["service"]["office"], 1)
+        self.assertIn("待核收", current["answer"])
+        self.assertNotIn("Packages", str(current))
+        self.assertNotIn("test.txt", str(current))
+        self.assertNotIn("/tasks/" + str(task.pk) + "'", str(current["proof"]["rows"]))
+        self.assertFalse(self.consult("refresh", current, lang="en")["proof"]["changed"])
+        self.act(self.paper, "receive", dict(decision="return", message="A sensitive message"))
+        rework = self.consult(paper.number.lower(), lang="en")
+        self.assertIn("Correction", str(rework))
+        self.assertIn("Packing list", str(rework))
+        self.assertNotIn("A sensitive message", str(rework))
+        self.assertEqual(rework["proof"]["to"], self.paper["link"])
+        self.upload(11)
+        d = self.accepted()
+        filed = self.consult("有变化吗", rework)
+        self.assertIn("V2", str(filed))
+        self.assertIn("/documents/" + str(d.pk), str(filed))
+        self.assertIn("待复核", str(filed))
+        self.assertEqual(filed["proof"]["attention"]["to"], f"/documents/{d.pk}")
+        self.call(
+            "post",
+            f"documents/{d.pk}/review",
+            dict(fields=d.fields, note="Private review"),
+            version=d.version,
+        )
+        d.refresh_from_db()
+        verified = self.consult("Who is handling this?", filed, lang="en")
+        self.assertTrue(verified["proof"]["changed"])
+        self.assertIn("Reviewed", str(verified))
+        self.assertEqual(verified["proof"]["attention"]["to"], self.ticket["link"])
+        self.assertNotIn("Private review", str(verified))
+        self.act(self.ticket, "file-check", dict(self.proof, edition=f"{d.number} V{d.version}"))
+        next_step = self.consult("再查一次", verified)
+        self.assertIn("待受理", str(next_step))
+        self.assertEqual(next_step["proof"]["service"]["office"], 1)
+        self.assertNotIn("待核收", str(next_step))
+        transit = self.consult("运输进度", next_step)
+        self.assertTrue(transit["proof"]["tracking"])
+        self.assertEqual(transit["proof"]["shipment"], self.job["id"])
+        self.assertIn("/tasks/" + str(self.open_count(self.ticket).pk), str(next_step))
+
+    def test_service_questions_respect_paper_rights_and_reject_mixed_scopes(self):
+        self.ask()
+        c = ServiceCase.objects.get()
+        p = PaperRequest.objects.get()
+        branch = self.consult(c.number)
+        self.consult(c.number + " " + p.number, status=400)
+        self.consult(c.number + " VB2600039", status=400)
+        self.consult(c.number + " " + self.make()["number"], status=400)
+        self.consult("SR990123456789", status=404)
+        self.consult("CP990123456789", status=404)
+        self.consult("本月所有工单 " + c.number, status=400)
+        self.use(self.owner, self.remote)
+        self.consult("再查一次", branch, 403)
+        self.consult(c.number, status=404)
+        self.consult(p.number, status=404)
+        self.use(self.member("sales"), self.workspace)
+        self.consult("再查一次", branch, 403)
+        self.consult(p.number, status=403)
+        limited = self.consult(c.number)
+        self.assertIn(c.number, str(limited))
+        for fact in (p.number, self.paper["link"], "装箱单", "Box totals"):
+            self.assertNotIn(fact, str(limited))
+        self.use(self.member("viewer"), self.workspace)
+        self.consult(c.number, status=403)
+        self.consult("客户工单", shipment=self.job["id"], status=403)
+        self.use(self.member("auditor"), self.workspace)
+        result = self.consult("请替我核收 " + p.number)
+        self.assertIn("未办理", result["answer"])
+        self.assertEqual(ServiceCase.objects.get().state, "file")
+        self.assertEqual(PaperRequest.objects.get().state, "requested")
+
+    def test_service_question_keeps_an_unlinked_file_once_and_rechecks_team_deadline(self):
+        from django.utils import timezone
+
+        self.ask()
+        self.post(
+            "papers",
+            dict(
+                shipment=self.job["id"],
+                kind="invoice",
+                file=SimpleUploadedFile("Original.txt", b"Secret invoice text"),
+            ),
+            201,
+            version=self.job["version"],
+            format="multipart",
+        )
+        pending = PaperRequest.objects.get(case=None)
+        link = f"/work/client-papers/{pending.pk}"
+        Task.objects.filter(work_link=link, completed_at=None).update(
+            target_at=timezone.now() - timedelta(minutes=5)
+        )
+        result = self.consult(
+            "Who is waiting on customer documents?", shipment=self.job["id"], lang="en"
+        )
+        data = result["proof"]
+        self.assertEqual(data["service"], dict(active=2, customer=1, office=1, late=1))
+        self.assertIn(pending.number, data["rows"][0]["label"])
+        self.assertIn("Overdue", str(data["rows"][0]))
+        self.assertNotIn("Secret invoice text", str(result))
+        selected = self.consult(pending.number, result)
+        self.assertEqual(selected["proof"]["to"], link)
+        self.assertIn("商业发票", str(selected))
+        self.assertEqual(selected["proof"]["service"]["active"], 1)
+        self.act(dict(link=link), "receive", dict(decision="accept", message="Filed"))
+        after = self.consult("刷新", selected)
+        self.assertEqual(after["proof"]["service"]["active"], 0)
+        self.assertTrue(after["proof"]["changed"])
+        self.assertIn("已核收", str(after))
+        remaining = self.consult("这票所有工单和补件", after)
+        self.assertEqual(remaining["proof"]["service"]["active"], 1)
+        self.assertNotIn(pending.number, str(remaining))
+
+    def test_old_file_reference_distinguishes_archive_from_current_follow_up(self):
+        self.ask()
+        old = PaperRequest.objects.get()
+        self.upload(7)
+        doc = self.accepted()
+        initial = self.consult(old.number)
+        self.call(
+            "post",
+            f"documents/{doc.pk}/archive",
+            dict(reason="Internal filing"),
+            version=doc.version,
+        )
+        doc.refresh_from_db()
+        still = self.consult("刷新", initial)
+        self.assertIn("已归档", str(still))
+        self.assertNotIn("Internal filing", str(still))
+        self.assertEqual(still["proof"]["attention"]["to"], self.ticket["link"])
+        self.act(
+            self.ticket, "file-check", dict(self.proof, edition=f"{doc.number} V{doc.version}")
+        )
+        self.ask()
+        fresh = PaperRequest.objects.latest("pk")
+        inspected = self.consult("再查一次", still)
+        self.assertTrue(inspected["proof"]["changed"])
+        self.assertEqual(inspected["proof"]["attention"]["to"], f"/work/client-papers/{fresh.pk}")
+        self.assertEqual(inspected["proof"]["to"], f"/work/client-papers/{old.pk}")
+        self.assertIn("后续补件", str(inspected))
+        self.assertIn(fresh.number, str(inspected))
+        job = self.consult("这票所有工单和补件", inspected)
+        self.assertEqual(job["proof"]["service"]["active"], 1)
+        self.assertNotIn(old.number, str(job))
+        self.assertNotIn(doc.number, str(job))
+
+    def test_service_refresh_rechecks_the_operator_and_the_current_account_assignment(self):
+        self.ask()
+        selected = PaperRequest.objects.get()
+        task = self.open_count(self.paper)
+        task.owner = self.worker
+        task.save()
+        before = self.consult(selected.number)
+        self.assertIn(self.worker.user.username, str(before))
+        self.worker.active = False
+        self.worker.save()
+        after = self.consult("刷新", before)
+        self.assertTrue(after["proof"]["changed"])
+        self.assertIn("待分派", str(after))
+        self.assertNotIn(self.worker.user.username, str(after))
+        self.worker.active = True
+        self.worker.save()
+        self.use(self.operator, self.workspace)
+        own = self.consult(selected.number)
+        self.worker.role = "sales"
+        self.worker.save()
+        self.consult("再查一次", own, 403)
+        self.consult(selected.number, status=403)
+
+    def test_only_a_specific_shipment_or_file_can_select_service_from_the_report(self):
+        self.ask()
+        job = self.job
+        report = self.consult("当前未结工单按客户")
+        self.assertEqual(report["proof"]["report"]["scope"]["report"], "cases")
+        reference = ServiceCase.objects.get().number
+        scoped = self.consult(reference, report)
+        self.assertEqual(scoped["proof"]["shipment"], job["id"])
+        self.assertNotIn("report", scoped["proof"])
+        check = self.consult("这票所有工单和补件", scoped)
+        self.assertIn(reference, str(check["proof"]["rows"]))
+        unexpected = self.consult("All open cases on this shipment", check, lang="en")
+        self.assertFalse(unexpected["proof"]["changed"])
+        self.assertEqual(unexpected["proof"]["service"]["active"], 1)
+        self.consult(job["number"] + " 工单按负责人", status=400)
+        self.consult("this month " + reference, status=400)
+        billing = self.consult("这票所有收付", check)
+        self.assertNotIn("service", billing["proof"])
+        self.assertIn("没有直接分摊的有效费用", billing["answer"])
+        self.assertIn(job["number"], billing["answer"])

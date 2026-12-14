@@ -19,6 +19,9 @@ test("ask for papers and return the first version before recording a new origina
     await field(dialog(p), "kind").selectOption("packing")
     await save(p, "保存")
     await expect(p.locator("h1 .badge")).toHaveText("等客户交件")
+    await button(p, "查看下一步").click()
+    await expect(dialog(p).locator(".answer-basis")).toContainText("等客户交件")
+    await expect(dialog(p)).not.toContainText("Confirm your packing list")
     await guest.setViewportSize({ width: 360, height: 760 })
     await link(guest, job.number).click()
     await link(guest, "本票补件").click()
@@ -36,7 +39,16 @@ test("ask for papers and return the first version before recording a new origina
       await save(guest, "提交文件")
       await expect(guest.locator(".cm-result")).toHaveText("货代核收中")
       await fit(guest)
-      await p.reload()
+      if (n === 119) {
+        await button(dialog(p), "再查一次").click()
+        const next = dialog(p).locator(".answer-basis").last()
+        await expect(next).toContainText("跟进依据已变化")
+        await expect(next).toContainText("V1")
+        await expect(next).not.toContainText("packing-119.txt")
+        await link(next, "核对本次交件").click()
+      } else {
+        await p.reload()
+      }
       await expect(p.locator("h1 .badge")).toHaveText("待核收")
       await expect(p.locator(".work-board")).toContainText("packing-" + n + ".txt")
     }
@@ -128,10 +140,15 @@ test("a service request follows one original through mobile upload and staff doc
     )
     await answer.locator('a[href="' + path + '"]').click()
     await expect(p.locator("h1 .badge")).toHaveText("待核收原件")
-    await p
-      .locator('.work-board a[href="' + new URL(paperwork).pathname + '"]')
-      .first()
-      .click()
+    await p.setViewportSize({ width: 375, height: 780 })
+    await button(p, "查看下一步").click()
+    const receipt = dialog(p).locator(".answer-basis").last()
+    await expect(receipt).toContainText("装箱单")
+    await expect(receipt).toContainText("待核收")
+    await expect(receipt.locator('a[href^="/tasks/"]')).toHaveCount(1)
+    await fit(p)
+    await link(receipt, "核对本次交件").click()
+    await p.setViewportSize({ width: 1250, height: 860 })
     await expect(p).toHaveURL(paperwork)
     await open(p, "核收客户文件", { message: "已收到文件" })
     await field(dialog(p), "decision").selectOption("accept")
@@ -142,7 +159,9 @@ test("a service request follows one original through mobile upload and staff doc
       .click()
     await expect(p.locator("h1 .badge")).toHaveText("待确认单证")
     await expect(button(p, "安排办理")).toHaveCount(0)
-    await p.locator('.work-board a[href^="/documents/"]').first().click()
+    await button(p, "查看下一步").click()
+    await expect(dialog(p)).toContainText("待复核")
+    await link(dialog(p), "复核关联单证").click()
     await expect(
       p.locator('.review-layout a[href="' + new URL(paperwork).pathname + '"]'),
     ).toContainText("V1")

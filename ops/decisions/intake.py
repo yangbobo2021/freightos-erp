@@ -16,6 +16,7 @@ from ..documents import conflicts
 from ..extraction import MAIL_KEYS, extract, normalize_fields, observations
 from ..models import Audit, Customer, Enquiry, Shipment
 from ..questions.accounts import BILL, EXTERNAL
+from ..questions.references import SERVICE_CODE
 from ..reading.grid import mail_notes, notices
 from ..reading.provider import REVISION, decisions
 from ..recall import context as recall_customer
@@ -103,6 +104,8 @@ def resolve_subject(request, inputs):
     # Subject detection never turns an invoice request into an enquiry. An explicit
     # instruction to review pasted mail treats all references in that body as data.
     text = normalized_text("NFKC", inputs["text"])
+    if not inputs.get("as_enquiry") and SERVICE_CODE.search(text):
+        raise ValidationError("请用业务查询核对工单或交接号，或明确选择按委托原文处理。")
     if not inputs.get("as_enquiry") and (BILL.search(text) or EXTERNAL.search(text)):
         raise ValidationError("请用业务查询核对账单，或明确选择按委托原文处理。")
     codes = set() if inputs.get("as_enquiry") else set(NUMBER.findall(text.upper()))

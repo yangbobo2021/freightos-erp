@@ -168,6 +168,9 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
         t("核实放行和交接", "Check release and handover"),
         t("下一节点还缺什么？", "Check next milestone"),
         t("这票还有哪些待办和风险？", "Review this job and its risks"),
+        ...(staff.includes(ws.role) || ws.role === "auditor"
+          ? [t("客户工单和补件等谁跟进？", "Who is handling customer requests?")]
+          : []),
         ...(leads.includes(ws.role) ? [t("这票能结案吗？", "Can I close this shipment?")] : []),
         t("草拟客户进度邮件", "Draft a status email"),
         ...(commercial.includes(ws.role) ? [t("查看全部收付", "Show all payments")] : []),

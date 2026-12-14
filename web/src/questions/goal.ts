@@ -1,9 +1,12 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 type GoalMode = "auto" | "query" | "work" | "mail"
-type Route = "answer" | "finance" | "freight" | "quote" | "job" | "inbox"
+type Route = "answer" | "finance" | "freight" | "service" | "quote" | "job" | "inbox"
 
 const billRef =
   /(?:^|[^a-z\d])(?:BI|VB)\d{7,20}(?![a-z\d])|(?:账单|发票|invoice|bill)\s*(?:号|编号|number|ref(?:erence)?)?\s*[#：:]?\s*["“「]/i
+const serviceRef = /(?:^|[^a-z\d])(?:SR|CP)\d{7,20}(?![a-z\d])/i
+const service =
+  /工单|客户补件|交件进度|\b(?:service (?:cases?|requests?)|customer (?:documents?|files?|requests?))\b/i
 const jobRef = /(?:^|[^a-z\d])S\d{7,20}(?![a-z\d])/i
 const mailRef = /(?:^|[^a-z\d])E\d{7,20}(?![a-z\d])/i
 const follow =
@@ -23,7 +26,9 @@ export function suggest(text: string, mode: GoalMode, desk: boolean): Route {
   const value = text.trim().normalize("NFKC")
   if (mode === "mail") return "quote"
   if (mode === "query") return "answer"
+  if (serviceRef.test(value)) return "service"
   if (billRef.test(value)) return "finance"
+  if (jobRef.test(value) && service.test(value)) return "service"
   if (mode === "work")
     return jobRef.test(value) || !desk ? "job" : mailRef.test(value) ? "inbox" : "quote"
   if (jobRef.test(value)) return follow.test(value) ? "job" : "freight"
@@ -36,6 +41,7 @@ export function suggest(text: string, mode: GoalMode, desk: boolean): Route {
     (!enquiry.test(value) || analysis.test(value) || /订舱号|客户参考号/.test(value))
   )
     return "freight"
+  if (service.test(value) && !enquiry.test(value)) return "answer"
   if (!desk || (analysis.test(value) && !enquiry.test(value))) return "answer"
   return "quote"
 }
