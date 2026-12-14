@@ -55,7 +55,8 @@ PORTFOLD_BROWSER=chrome ./scripts/verify.sh --postgres base
 
 ## 核查两套场景
 
-- 报表定义更新后，运行 `.venv/bin/python scripts/check_suites.py --write-catalog` 重新生成[运营指标查询手册](measure-catalog.md)，审阅改动并提交。日常核查只比对文件，名称重复、缺少语言、汇总或单位异常、默认口径失效和文件过期会导致失败。核对岗位实际访问范围请运行[带岗位的查询测试](../ops/tests/test_catalog.py)。
+- 每项专业作业先查[职责与独立经营边界](responsibilities.md)。`ops.tests.test_responsibilities` 在两个默认机构核查目录，对照岗位逐一访问基本作业，核实独立范围与依赖，模拟漏记、错分、职责为空、岗位无法操作、目标无效以及文件过期。
+- 报表、专业作业或[职责清单](scope/boards.csv)更新后，运行 `.venv/bin/python scripts/check_suites.py --write-catalog` 重新生成[运营指标查询手册](measure-catalog.md)和[专业作业与职责](responsibilities.md)，审阅改动并提交。日常核查只比对文件，名称重复、缺少语言、汇总或单位异常、默认口径失效和文件过期会导致失败。核对岗位实际访问范围请运行[带岗位的查询测试](../ops/tests/test_catalog.py)。
 - `.venv/bin/python scripts/check_suites.py` 使用 Django 和 Playwright 的实际发现结果，确认两种配置没有重复和遗漏。核对[基本目标](capabilities.md)引用的每个测试是否存在。新增核心目标如果只有扩展场景会报错。完全没有测试的目标会单列，增加 `--complete` 要求这些目标也有引用。核心完整检查和 CI 已启用这一条件。发现测试不代表测试已通过或独立验收完成。
 - 后台日常检查在 `manage.py test` 后加 `--product base` 或 `--product operator`。业务测试基类按 `extensions` 分组。其他专用场景在测试类或方法上用 `@tag("operator")` 明确标注。浏览器检查以 `web/operator-suites.json` 列出需启用扩展的测试文件。
 - 默认的浏览器验收机构和 `--product base` 的后端环境不允许通过机构保存操作开通或保留经营扩展。涉及开通、停用和旧数据处理的检查在扩展组中单独执行。生产实例仍按[授权范围](scope.md)管理。
@@ -144,6 +145,8 @@ PORTFOLD_ENV=test PORTFOLD_DATABASE_URL=sqlite:///:memory: PORTFOLD_TEST_DISK=1 
 ## 两地交接
 
 `ops.tests.test_air_corridor` 使用没有开通经营扩展的两家机构。浦东发往洛杉矶，两张分运单共 24 件、240 kg。出口操作核对主分单并订舱，地勤使用两个集装器配载和封签，调度核实起飞和到货。收货端使用交接预报建立跟踪档案，核对独立地勤回执、清关和放货依据。两端的起飞日使用各自机构的业务时区。分别检查业务量、人民币或美元应收应付、财务与会计分工、按单票追问账款、核销、毛利与结案。测试采用合成业务和回执，验证同一部署内的协作。
+
+`ops.tests.test_ocean_cycle` 在未开启扩展的机构办理上海至汉堡拼箱。委托体积更正为 5 立方米，实际到达比要求晚 3 天。应收 800 美元、应付 545 美元，收款 600 美元后结案应受阻，承诺补收的 200 美元到账并确认付款后方可结案。核实毛利从预期 300 美元降至 255 美元并回查原委托、报价、业务单和建议复盘。
 
 `ops.tests.test_ocean_corridor` 核对上海至洛杉矶的两票海运拼箱。出运方复核装箱、封志、重量与接收凭据。进口方收到各票装箱清单后单独核实装船，逐份复核主分单并登记进口放行。两地分别记录实际到港和卸货，核验同一箱的四小时卸货等待只计一次。点收前不能签收，还箱前不能结案。两边按当地业务记录独立复核账单、收付、分析和结案。
 

@@ -1,0 +1,42 @@
+board,role,goals,decision
+calendars,manager,F013,按机构营业日和班次倒排客户交货与交单时限
+allotments,pricing,F009,查证承运人承诺舱位及可退回额度
+quotas,pricing,F011 F117,按客户协议确定适用价、承诺量和有效版本
+draws,pricing,F009,记录具体单票消耗的额度及改配后的退还
+capacity-plans,pricing,F012 F007,按在手委托、交期与残余配额比较承运方案
+air-files,ops,A007 A008 A011,把直单或各分单与航空主单相连并核实进口拆单和放货依据
+flights,ops,A004 A014,按起降地时间及获配舱位核对航段接续和可用运力
+air-bookings,ops,A005 A010,按每批货保存订舱答复、转机节点和地服交接凭据
+waybills,ops,A006,将获授权的主单号与实际出单、领用和作废记录核对
+air-credentials,customs,F034,核实托运人提交的资质是否适用于本次航空交接
+air-declarations,customs,F135 G026,将已核查的随货声明与有权接收的机构及回执关联
+air-units,warehouse,A009,按航班和分单件数核对集装器、封签和交还记录
+air-incidents,ops,A012,对少到和补运逐票核对差异数量、承运依据和后续责任人
+ocean-bookings,ops,F005 F136,按委托核对整箱或拼箱订舱请求、承运答复和变更
+ocean-bills,ops,F001 F002,核对提单补料、改稿、签发回执和正本交接或放货依据
+sea-units,warehouse,F035 F134,核对实际装箱、总重凭据和目的站点收量
+sea-claims,ops,F035 G003,把拆箱短少、补回及索赔依据对应到原件数
+time-tariffs,pricing,F006,按委托适用的箱型、节点与约定核实免费期和费率
+container-fees,finance,F006 G011,按实际箱事件核算费用并跟踪分摊和异议
+carrier-orders,dispatch,G003 F003,向外部承运人办理取派、接驳和分批签收交接
+delivery-variances,ops,G003 G005,确认原委托与实收的差异及客户批准的交付范围
+hub-stations,ops,F025,核对代理、交接地点及接续时限
+hub-runs,ops,F027,按已订班次组织多票共载并逐票核对到站与分拨
+hub-plans,ops,F026 F027,按订单时限和可用班次选择接驳路径并跟进改配
+hub-terms,pricing,F028 F030,核实代理代垫、服务费率与分润约定的适用范围
+hub-clearing,finance,F029 F031,按实际服务核对代理应得金额及调整前后的差额
+exchange-rates,finance,G010 G011,核对结算和经营分析使用的汇率来源、用途及生效区间
+broker-cases,customs,G004,向受托报关行交接资料并核验补正、申报及放行回执
+advance-policies,customs,F055 F061,按起讫地和业务流向确定谁负责预报主分单及截止日
+advance-reports,customs,F055 F061,保留逐份舱单的交接、更正和接收记录
+screening-lists,customs,F032,核对机构有权使用的交易方核查名单及其版本来源
+trade-controls,customs,F032 G005,明确本票启运和放行前须由哪些岗位复核资料
+screenings,customs,F032 G005,按当事方与单票留存人工核验结论和依据
+cargo-editions,customs,G026,核对本票特殊货物资料使用的授权版本、适用地和有效期
+certificates,customs,F048 G026,按货项核对产地与随附证明的版本和签发依据
+dossiers,ops,F049 F050,按运输分段核对交单缺件、补正及签收凭据
+service-cases,service,F112 F114,跟踪客户异议与追加服务并核对完成情况和费用归属
+dispatch-notices,service,G006,核对客户或代理的收件范围、交付记录及对方答复
+client-bookings,ops,F081,复核客户订舱委托并建票，另查承运人的实际答复
+client-papers,service,F076,把客户补交的原件关联到正确单票，交给经办人复核
+packing-plans,ops,F084 F037,按客户装箱单核实件重和装载分组，再核实实际装载

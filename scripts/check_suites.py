@@ -93,7 +93,7 @@ def main():
     parser.add_argument(
         "--write-catalog",
         action="store_true",
-        help="Regenerate docs/measure-catalog.md and check report definitions only.",
+        help="Regenerate the report dictionary and forwarding directory, then stop.",
     )
     args = parser.parse_args()
     os.chdir(ROOT)
@@ -109,9 +109,11 @@ def main():
     django.setup()
     from scripts.measure_catalog import check as catalog_check
     from scripts.reference_scope import BASE, read_csv, selected
+    from scripts.responsibilities import check as board_check
 
     if args.write_catalog and (args.complete or args.observed):
         parser.error("Regenerate the catalog separately from execution checks.")
+    board_check(write=args.write_catalog)
     catalog_check(write=args.write_catalog)
     if args.write_catalog:
         return
