@@ -23,7 +23,10 @@ class EvidenceTests(SimpleTestCase):
         self.here = Path(self.folder.name)
         self.backend = "ops/tests/test_fees.py::Fees.test_bill"
         self.browser = "web/tests/fees.spec.ts::Check payable"
-        self.goals = [dict(id="G007", goal="Billing"), dict(id="G014", goal="Drill down")]
+        self.goals = [
+            dict(id="G007", goal="Billing", track="billing"),
+            dict(id="G014", goal="Drill down", track="analytics"),
+        ]
         self.refs = [
             dict(id="G007", test=self.backend),
             dict(id="G007", test=self.browser),
@@ -250,3 +253,92 @@ class EvidenceTests(SimpleTestCase):
         issues = []
         write_report(self.here, self.run, self.rev, self.goals, self.refs[:1], data, issues)
         self.assertTrue(issues)
+
+    def test_each_track_exposes_its_own_gaps_and_pins_how_to_reproduce_both_runs(self):
+        self.goals += [
+            dict(id="F002", goal="Arrival", track="forwarding"),
+            dict(id="I010", goal="Plan", track="intelligence"),
+            dict(id="G012", goal="Collect", track="billing"),
+            dict(id="I011", goal="Recheck", track="intelligence"),
+            dict(id="I012", goal="Review", track="intelligence"),
+        ]
+        extra = self.backend + "_second"
+        ui = self.browser + " approval"
+        self.refs += [
+            dict(id="F002", test=ui),
+            dict(id="I010", test=self.backend),
+            dict(id="G012", test=extra),
+            dict(id="I011", test=ui),
+            dict(id="I012", test=ui),
+            dict(id="I012", test=extra),
+        ]
+        self.cases["sqlite"].add(extra)
+        self.cases["postgres"].add(extra)
+        self.cases["browser"].add(ui)
+
+        for index, (rev, run) in enumerate((("2" * 40, "trial-A"), ("3" * 40, "trial-B"))):
+            self.rev, self.run = rev, run
+            self.write("sqlite", [[self.backend, "passed"], [extra, "passed"]])
+            self.write(
+                "postgres", [[self.backend, "passed"], [extra, "failed" if index else "passed"]]
+            )
+            self.write(
+                "browser", [[self.browser, "passed"], [ui, "skipped" if index else "passed"]]
+            )
+            data, issues = self.read()
+            self.assertEqual(len(issues), index * 2)
+            write_report(self.here, run, rev, self.goals, self.refs, data, issues)
+            summary = (self.here / "summary.md").read_text()
+            self.assertIn(f"提交 `{rev}` · 运行 `{run}`", summary)
+            observed, _, after = summary.partition("## 待接通与独立核实")
+            pending, _, replay = after.partition("## 复现步骤")
+            self.assertIn("## 实测结果", observed)
+            self.assertEqual(
+                [
+                    line
+                    for line in observed.splitlines()
+                    if line.startswith(
+                        ("| 货代履约 ", "| 账单与结算 ", "| 运营分析 ", "| 智能作业 ")
+                    )
+                ],
+                [
+                    f"| 货代履约 | 1 | {1 - index} | {index} | 0 |",
+                    f"| 账单与结算 | 2 | {2 - index} | {index} | 1 |",
+                    "| 运营分析 | 1 | 1 | 0 | 1 |",
+                    f"| 智能作业 | 3 | {3 - index * 2} | {index * 2} | 1 |",
+                ],
+            )
+            self.assertIn(f"| PostgreSQL | {2 - index} | {index} | 0 | 0 |", observed)
+            self.assertIn(f"| Playwright | {2 - index} | 0 | {index} | 0 |", observed)
+            self.assertIn("scenarios.csv", observed)
+            self.assertIn("外部模型", pending)
+            self.assertIn("模拟", pending)
+            self.assertIn("承运人", pending)
+            self.assertIn("独立验收", pending)
+            self.assertIn("恢复", pending)
+            base = "https://github.com/yangbobo2021/freightos-erp/blob/" + rev + "/"
+            for section, paths in (
+                (
+                    pending,
+                    [
+                        "docs/benchmark.md",
+                        "docs/recovery.md",
+                        "docs/deployment.md",
+                        "docs/intelligence.md",
+                    ],
+                ),
+                (replay, ["docs/verification.md", ".github/workflows/ci.yml"]),
+            ):
+                for path in paths:
+                    self.assertIn(f"]({base}{path})", section)
+                    self.assertTrue((Path(__file__).resolve().parents[2] / path).is_file())
+            self.assertIn(f"git checkout --detach {rev}", replay)
+            self.assertIn("uv sync --frozen", replay)
+            self.assertIn("npm --prefix web ci", replay)
+            self.assertIn("PORTFOLD_CHECK_RUN=", replay)
+            self.assertIn("./scripts/verify.sh --postgres base", replay)
+            self.assertIn(
+                'scripts/check_suites.py --complete --observed "$PORTFOLD_CHECK_RUN"', replay
+            )
+            self.assertNotIn(run, replay)
+            self.assertNotIn("PORTFOLD_OPENAI_API_KEY", summary)

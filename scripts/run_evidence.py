@@ -147,19 +147,76 @@ def matrix(goals, evidence, results):
         yield goal, by_surface
 
 
+def supported(counts):
+    return any(n for _, n in counts) and all(v == n for v, n in counts)
+
+
+def by_track(table):
+    from scripts.reference_scope import CORE, TRACKS
+
+    groups = defaultdict(list)
+    for goal, counts in table:
+        if goal["track"] not in CORE:
+            raise ValueError("Expected only forwarding goals")
+        groups[goal["track"]].append(counts)
+    yield "| 基本能力 | 目标数 | 现有引用均成功 | 未全部成功 | 缺浏览器引用 |"
+    yield "|---|---:|---:|---:|---:|"
+    browser = SURFACES.index("browser")
+    for track in CORE:
+        rows = groups[track]
+        passed = sum(supported(counts) for counts in rows)
+        absent = sum(not counts[browser][1] for counts in rows)
+        yield f"| {TRACKS[track]} | {len(rows)} | {passed} | {len(rows) - passed} | {absent} |"
+
+
+def next_steps(rev):
+    repo = "https://github.com/yangbobo2021/freightos-erp"
+    source = f"{repo}/blob/{rev}"
+    return [
+        "",
+        "## 待接通与独立核实",
+        "",
+        f"- [智能作业]({source}/docs/intelligence.md)中的外部模型调用使用模拟响应。启用真实模型前须确认处理范围、授权与实测质量。",
+        f"- 承运人、海关、银行等真实连接和各地资格须由对应机构核实。查看[对标范围与独立验收条件]({source}/docs/benchmark.md)。",
+        f"- 生产环境须另行验证[部署与切换]({source}/docs/deployment.md)，并在隔离环境使用受控备份进行[恢复演练]({source}/docs/recovery.md)。",
+        "",
+        "## 复现步骤",
+        "",
+        f"以下命令适用于已发布的提交。准备 Git、Python 3.12、uv、Node.js 22.12 以上版本、PostgreSQL 服务端与客户端及 Chrome。参阅[验证指南]({source}/docs/verification.md)和[持续集成设置]({source}/.github/workflows/ci.yml)。",
+        "",
+        "```sh",
+        "(",
+        "set -eu",
+        "workdir=$(mktemp -d)",
+        f'git clone {repo}.git "$workdir/portfold"',
+        'cd "$workdir/portfold"',
+        f"git checkout --detach {rev}",
+        "uv sync --frozen",
+        "npm --prefix web ci --no-fund --no-audit",
+        "export PORTFOLD_CHECK_RUN=recheck-$(.venv/bin/python -m uuid)",
+        "PORTFOLD_BROWSER=chrome ./scripts/verify.sh --postgres base",
+        '.venv/bin/python scripts/check_suites.py --complete --observed "$PORTFOLD_CHECK_RUN"',
+        'echo "$workdir/portfold/.local/checks/$PORTFOLD_CHECK_RUN/"',
+        ")",
+        "```",
+        "",
+        "最后一行给出新报告目录。请对照 `summary.md` 和 `scenarios.csv`。若校验提前退出，请先查看失败任务的日志。",
+    ]
+
+
 def write_report(folder, name, rev, goals, evidence, results, issues):
     table = list(matrix(goals, evidence, results))
     if not table or any(not any(total for _, total in counts) for _, counts in table):
         issues.append("Unrepresented forwarding goal")
-    complete = sum(
-        any(n for _, n in counts) and all(v == n for v, n in counts) for _, counts in table
-    )
+    complete = sum(supported(counts) for _, counts in table)
     overview = [
         "# 货代基本能力执行记录",
         "",
         f"提交 `{rev}` · 运行 `{name}`",
         "",
-        "仅统计默认货代范围内实际执行的场景。各环境的数字为成功数 / 对应场景数。空栏表示该项尚无该环境的基本场景引用。扩展场景不计入。",
+        "## 实测结果",
+        "",
+        "只统计基本版场景。见同批 `scenarios.csv` 的逐条例证，无目标引用的通用测试也计入环境总数。",
         "",
         "| 环境 | 成功 | 失败 | 跳过 | 缺失 |",
         "|---|---:|---:|---:|---:|",
@@ -177,6 +234,12 @@ def write_report(folder, name, rev, goals, evidence, results, issues):
     overview.extend("- " + issue for issue in issues)
     overview += [
         "",
+        *by_track(table),
+        "",
+        "每项目标只在一个类别下计数。缺浏览器引用可与其他列重叠。下表的数字为成功数 / 对应场景数，横线表示该项目在该环境没有基本版引用。",
+        "",
+        "### 逐项核对",
+        "",
         "| 目标 | 工作结果 | SQLite | PostgreSQL | 浏览器 |",
         "|---|---|---:|---:|---:|",
     ]
@@ -191,6 +254,7 @@ def write_report(folder, name, rev, goals, evidence, results, issues):
             + " | ".join(columns)
             + " |"
         )
+    overview.extend(next_steps(rev))
     folder.mkdir(exist_ok=True, parents=True)
     (folder / "summary.md").write_text("\n".join(overview) + "\n", encoding="utf-8")
     links = defaultdict(set)
