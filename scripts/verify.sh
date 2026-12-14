@@ -22,6 +22,15 @@ case "$mode" in
     local|--postgres|--sqlite-only|--postgres-only|--browser-only) ;;
     *) echo 'Usage: scripts/verify.sh [--postgres|--sqlite-only|--postgres-only|--browser-only] [base|operator|all]' >&2; exit 2 ;;
 esac
+unset PORTFOLD_CHECK_REVISION
+if [ -n "${PORTFOLD_CHECK_RUN:-}" ]; then
+    if [ "$profile" != base ]; then
+        echo 'Per-test receipts are only available for the base profile.' >&2
+        exit 2
+    fi
+    PORTFOLD_CHECK_REVISION=$(.venv/bin/python scripts/run_evidence.py)
+    export PORTFOLD_CHECK_REVISION
+fi
 if [ "$mode" != --postgres-only ] && [ "$mode" != --browser-only ]
 then
     .venv/bin/ruff check ops portfold manage.py scripts
@@ -49,4 +58,10 @@ if [ "$mode" != --postgres-only ] && [ "$mode" != --sqlite-only ]
 then
     if [ "$profile" != operator ]; then npm --prefix web run e2e; fi
     if [ "$profile" != base ]; then npm --prefix web run e2e:operator; fi
+fi
+if [ -n "${PORTFOLD_CHECK_RUN:-}" ]; then
+    test "$PORTFOLD_CHECK_REVISION" = "$(.venv/bin/python scripts/run_evidence.py)"
+    if [ "$mode" = --postgres ]; then
+        .venv/bin/python scripts/check_suites.py --complete --observed "$PORTFOLD_CHECK_RUN"
+    fi
 fi

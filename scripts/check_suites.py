@@ -47,16 +47,13 @@ def backend(profile):
     from django.test.utils import iter_test_cases
 
     from portfold.verification import ProductRunner
+    from scripts.run_evidence import reference
 
     suite = ProductRunner(product=profile, verbosity=0, enable_faulthandler=False).build_suite(
         ["."]
     )
     for item in iter_test_cases(suite):
-        selector = item.id()
-        if not selector.startswith("ops.tests."):
-            raise ValueError("Unrecognized or failed Django scenario: " + selector)
-        file, cls, fn = selector.rsplit(".", 2)
-        yield file.replace(".", "/") + ".py::" + cls + "." + fn
+        yield reference(item)
 
 
 def selections(suites):
@@ -88,6 +85,11 @@ def main():
         action="store_true",
         help="Also fail for every basic outcome that has no references yet.",
     )
+    parser.add_argument(
+        "--observed",
+        metavar="RUN",
+        help="Reconcile actual test events for a clean checkout and run ID.",
+    )
     args = parser.parse_args()
     os.chdir(ROOT)
     sys.path.insert(0, str(ROOT))
@@ -112,7 +114,8 @@ def main():
     if {s.split("::")[0] for s in y} != {f"web/tests/{name}.spec.ts" for name in names}:
         raise ValueError("Playwright operator manifest contains missing or unexpected files.")
     goals = selected(read_csv(BASE / "outcomes.csv"), "base")
-    outside, unrepresented = trace(goals, read_csv(BASE / "evidence.csv"), set(b + x), set(c + y))
+    evidence = read_csv(BASE / "evidence.csv")
+    outside, unrepresented = trace(goals, evidence, set(b + x), set(c + y))
     print(
         f"Forwarding goals with at least one matching test: {len(goals) - len(outside) - len(unrepresented)}/{len(goals)}"
     )
@@ -122,6 +125,11 @@ def main():
         raise SystemExit("Only covered by optional extensions: " + ", ".join(outside))
     if args.complete and unrepresented:
         raise SystemExit("Some forwarding goals lack any test references.")
+
+    if args.observed:
+        from scripts.run_evidence import verify
+
+        verify(args.observed, goals, evidence, set(b), set(x))
 
 
 if __name__ == "__main__":

@@ -23,7 +23,10 @@ export default defineConfig({
   retries: 0,
   timeout: 60000,
   expect: { timeout: 6000 },
-  reporter: "list",
+  reporter:
+    process.env.PORTFOLD_CHECK_REVISION && profile === "base" && !process.argv.includes("--list")
+      ? [["list"], ["./verification.ts"]]
+      : "list",
   use: {
     baseURL,
     viewport: { width: 1440, height: 960 },

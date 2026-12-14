@@ -57,6 +57,22 @@ PORTFOLD_BROWSER=chrome ./scripts/verify.sh --postgres base
 - 后台日常检查在 `manage.py test` 后加 `--product base` 或 `--product operator`。业务测试基类按 `extensions` 分组。其他专用场景在测试类或方法上用 `@tag("operator")` 明确标注。浏览器检查以 `web/operator-suites.json` 列出需启用扩展的测试文件。
 - 默认的浏览器验收机构和 `--product base` 的后端环境不允许通过机构保存操作开通或保留经营扩展。涉及开通、停用和旧数据处理的检查在扩展组中单独执行。生产实例仍按[授权范围](scope.md)管理。
 
+### 逐项核对实际运行结果
+
+在没有源码改动的完整 Git 检出目录中运行，每轮使用不同的编号。
+
+```sh
+PORTFOLD_BROWSER=chrome PORTFOLD_CHECK_RUN=local-001 ./scripts/verify.sh --postgres base
+.venv/bin/python scripts/check_suites.py --complete --observed local-001
+```
+
+首次命令同时运行三种环境并生成报告。第二条可在同一提交重新核对既有结果。也可按同一编号、同一提交分别运行 `--sqlite-only base`、`--postgres-only base`、`--browser-only base`，收齐后再执行第二条。
+
+- `.local/checks/local-001/summary.md` 逐目标列出成功用例数与该环境的基本场景引用数。空栏表示该环境缺少引用。一个目标可能只覆盖部分流程。
+- `scenarios.csv` 保留各环境发现的全部基本用例和执行结果。没有绑定单项业务结果的通用测试也必须运行成功。缺失、跳过、失败、重复、跨产品或不同版本的结果均不能通过。未执行到的类和未启动的场景记为缺失。
+- [公开工作流](../.github/workflows/ci.yml)在独立任务重新收集场景，核对相同提交及运行编号的结果，将目标表写入摘要。可从该次运行下载 `forwarding-evidence` 核对逐条记录。记录不收录测试日志、业务数据与浏览器截图。使用公开的场景名称时仍须避免客户信息。
+- 这些记录说明测试在给定提交上的运行情况。结果文件可以由本地操作人改写，不具备签章效力。正式验收和外部服务资格按[对标核查](benchmark.md)另行复核。
+
 ## 日常开发
 
 只为快速验证当前模型和页面，可以在测试环境直接按模型建表。先构建前端，随后运行相关业务包。以下命令不检查数据库迁移和恢复，发布时必须运行上面的完整流程。

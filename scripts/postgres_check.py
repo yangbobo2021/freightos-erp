@@ -81,7 +81,17 @@ def main():
         def run(*args):
             subprocess.run(args, env=env, check=True, stdin=subprocess.DEVNULL)
 
-        run(sys.executable, "manage.py", "test", "--product", args.product)
+        observed = {
+            k: os.environ[k]
+            for k in ("PORTFOLD_CHECK_RUN", "PORTFOLD_CHECK_REVISION")
+            if k in os.environ
+        }
+        subprocess.run(
+            [sys.executable, "manage.py", "test", "--product", args.product],
+            env=env | observed,
+            check=True,
+            stdin=subprocess.DEVNULL,
+        )
         if args.product != "operator":
             run(sys.executable, "scripts/recovery_check.py", "--postgres")
             run(sys.executable, "scripts/upgrade_check.py", "--postgres")

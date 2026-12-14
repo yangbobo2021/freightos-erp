@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Independent suites for the default deployment and optional operating businesses."""
 
+import os
 from contextlib import contextmanager
 
 from django.conf import settings
@@ -58,8 +59,23 @@ class ProductRunner(DiscoverRunner):
             raise CommandError("No scenarios matched the selected product profile.")
         return suite
 
+    def observing(self):
+        return self.product == "base" and bool(os.environ.get("PORTFOLD_CHECK_REVISION"))
+
+    def get_resultclass(self):
+        if self.observing():
+            from scripts.run_evidence import Events
+
+            return Events
+        return super().get_resultclass()
+
     def run_suite(self, suite, **kwargs):
         if self.product == "base":
             with forwarding_only():
-                return super().run_suite(suite, **kwargs)
+                result = super().run_suite(suite, **kwargs)
+                if self.observing():
+                    from django.db import connection
+
+                    result.save(connection.vendor)
+                return result
         return super().run_suite(suite, **kwargs)
