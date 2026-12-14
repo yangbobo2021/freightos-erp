@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { useState, useRef, useLayoutEffect, type FormEvent } from "react"
+import { lazy, Suspense, useState, useRef, useLayoutEffect, type FormEvent } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import {
   ArrowRight,
@@ -35,7 +35,10 @@ import { nameOf } from "./movement"
 import { suggest, type GoalMode } from "./questions/goal"
 import { isChange, noticeAccess } from "./carrier/detect"
 import NewNotice from "./carrier/new"
+import { isPayerLetter } from "./receipts/detect"
 import "./studio.css"
+
+const NewPayment = lazy(() => import("./receipts/mail"))
 
 function usePropose() {
   const { api, refresh } = useApp(),
@@ -120,8 +123,9 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
     [strategy, setStrategy] = useState<Strategy | "">(""),
     [history, setHistory] = useState(true),
     [remote, setRemote] = useState(false),
-    [action, setAction] = useState<GoalMode | "carrier">("auto"),
-    [intake, setIntake] = useState(false)
+    [action, setAction] = useState<GoalMode | "carrier" | "remit">("auto"),
+    [intake, setIntake] = useState(false),
+    [payment, setPayment] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
   const { propose, busy, error, failedSource } = usePropose()
   const navigate = useNavigate()
@@ -146,20 +150,30 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
       : t("输入单票编号跟进，或查询运输进度…", "Enter a shipment number to follow up or track freight…")
   const value = text.trim()
   const predicted = suggest(value, "auto", deskWork)
-  const automatic =
-    !["job", "inbox", "finance", "service"].includes(predicted) &&
-    isChange(value.normalize("NFKC"), workspace.role)
+  const payerText = isPayerLetter(value)
+  const canPay = finance.includes(workspace.role)
+  const automatic = payerText
+    ? canPay
+      ? "remit"
+      : "finance"
+    : !["job", "inbox", "finance", "service"].includes(predicted) &&
+        isChange(value.normalize("NFKC"), workspace.role)
       ? "carrier"
       : predicted
   const route =
-    action === "auto" ? automatic : action === "carrier" ? "carrier" : suggest(value, action, deskWork)
+    action === "auto"
+      ? automatic
+      : action === "carrier" || action === "remit"
+        ? action
+        : suggest(value, action, deskWork)
   const carrier = route === "carrier" && noticeAccess(workspace.role)
+  const remit = canPay && route === "remit"
   const question =
     route === "answer" || route === "service" || route === "finance" || route === "freight"
   const quote = route === "quote" || route === "inbox"
-  const provider = !!value && !compact && quote && remote
+  const provider = !!value && !compact && quote && remote && !payerText
   const size = Array.from(value).length
-  const limit = carrier ? 60000 : question ? 1500 : 12000
+  const limit = carrier || remit ? 60000 : question ? 1500 : 12000
   const exceeds = size > limit
   const label = {
     answer: t("查询业务", "Business query"),
@@ -170,19 +184,26 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
     job: t("单票跟进", "Job follow-up"),
     inbox: t("来件方案", "Inbox plan"),
     carrier: t("承运改期或回执", "Carrier change or receipt"),
+    remit: t("核对付款来件", "Review payment advice"),
   }[automatic]
-  const send = carrier
-    ? t("核对通知", "Review notice")
-    : question
-      ? t("查询", "Ask")
-      : compact
-        ? t("生成方案", "Plan")
-        : t("生成方案", "Prepare plan")
+  const send = remit
+    ? t("核对报付", "Review payment")
+    : carrier
+      ? t("核对通知", "Review notice")
+      : question
+        ? t("查询", "Ask")
+        : compact
+          ? t("生成方案", "Plan")
+          : t("生成方案", "Prepare plan")
   function submit(event: FormEvent) {
     event.preventDefault()
     if (busy || exceeds) return
     if (!value) {
       if (compact) navigate("/studio")
+      return
+    }
+    if (remit) {
+      setPayment(true)
       return
     }
     if (carrier) {
@@ -245,7 +266,7 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
       disabled={busy}
       onChange={(e) => {
         setRemote(false)
-        setAction(e.target.value as GoalMode | "carrier")
+        setAction(e.target.value as GoalMode | "carrier" | "remit")
       }}
     >
       <option value="auto">
@@ -254,8 +275,9 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
       {noticeAccess(workspace.role) && (
         <option value="carrier">{t("核对承运改期或回执", "Review a carrier change or receipt")}</option>
       )}
+      {canPay && <option value="remit">{t("核对付款来件", "Review payment advice")}</option>}
       <option value="query">{t("仅查询业务", "Query only")}</option>
-      {!["finance", "service"].includes(automatic) && (
+      {!["finance", "service", "remit"].includes(automatic) && (
         <option value="work">
           {deskWork
             ? t("按业务编号或委托规划", "Plan from a reference or enquiry")
@@ -287,6 +309,11 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
   )
   return (
     <>
+      {payment && canPay && (
+        <Suspense fallback={<Spinner />}>
+          <NewPayment initial={text} close={() => setPayment(false)} />
+        </Suspense>
+      )}
       {intake && noticeAccess(workspace.role) && (
         <NewNotice initial={text} close={() => setIntake(false)} />
       )}
@@ -346,7 +373,7 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
                         />
                         {t("参考客户历史", "Use customer history")}
                       </label>
-                      {workspace.ai && workspace.provider && (
+                      {workspace.ai && workspace.provider && !payerText && (
                         <label className="check">
                           <input
                             type="checkbox"
@@ -375,30 +402,35 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
         ) : (
           !!value && (
             <div className="goal-hint" role="status">
-              {carrier
+              {remit
                 ? t(
-                    "在本机构核对改期原文、班次和受影响的单票，不向外发送。",
-                    "Check the original, service and affected shipments locally. Nothing will be sent externally.",
+                    "在本机构按账单分配核对客户报付。核实银行依据后才登记到账。",
+                    "Review payment allocations locally. Only bank verification can post a receipt.",
                   )
-                : question
+                : carrier
                   ? t(
-                      "仅查询当前机构记录，不建立方案。",
-                      "Read-only check in this office. No plan will be created.",
+                      "在本机构核对改期原文、班次和受影响的单票，不向外发送。",
+                      "Check the original, service and affected shipments locally. Nothing will be sent externally.",
                     )
-                  : action === "mail"
+                  : question
                     ? t(
-                        "原文中的编号仅作为委托内容。先核对方案，再确认行动。",
-                        "Reference numbers stay in the pasted enquiry. Review the plan before confirming any action.",
+                        "仅查询当前机构记录，不建立方案。",
+                        "Read-only check in this office. No plan will be created.",
                       )
-                    : route === "inbox"
+                    : action === "mail"
                       ? t(
-                          "按来件编号读取收件箱中的原始内容。",
-                          "Uses the original message in your inbox.",
+                          "原文中的编号仅作为委托内容。先核对方案，再确认行动。",
+                          "Reference numbers stay in the pasted enquiry. Review the plan before confirming any action.",
                         )
-                      : t(
-                          "先生成待核对方案，确认行动后才写入业务。",
-                          "Prepare a plan for review. No action until you confirm.",
-                        )}
+                      : route === "inbox"
+                        ? t(
+                            "按来件编号读取收件箱中的原始内容。",
+                            "Uses the original message in your inbox.",
+                          )
+                        : t(
+                            "先生成待核对方案，确认行动后才写入业务。",
+                            "Prepare a plan for review. No action until you confirm.",
+                          )}
             </div>
           )
         )}

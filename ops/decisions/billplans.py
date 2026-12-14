@@ -5,7 +5,7 @@ from datetime import date
 from decimal import Decimal
 from urllib.parse import urlencode
 
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
@@ -48,20 +48,21 @@ def client_reports(b):
         dict(
             id=r.advice_id,
             number=r.advice.number,
-            bill=r.delivery.bill.number,
+            bill=r.bill.number,
             reference=r.advice.reference,
             amount=formatted(r.amount, b.currency),
             paid_on=str(r.advice.paid_on),
             version=r.advice.version,
         )
         for r in AdviceBill.objects.filter(
+            Q(delivery__bill__party=b.party, delivery__bill__currency=b.currency)
+            | Q(captured_bill__party=b.party, captured_bill__currency=b.currency),
             workspace=b.workspace,
+            advice__workspace=b.workspace,
             advice__state="pending",
-            delivery__bill__party=b.party,
-            delivery__bill__currency=b.currency,
         )
-        .select_related("delivery__bill", "advice")
-        .defer("advice__data", "advice__text", "advice__assessment")
+        .select_related("delivery__bill", "captured_bill", "advice")
+        .defer("advice__data", "advice__text", "advice__assessment", "advice__capture")
         .order_by("pk")
     ]
 

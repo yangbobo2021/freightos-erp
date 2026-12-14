@@ -42,6 +42,14 @@ class Transfer(s.Serializer):
     note = s.CharField(max_length=600, allow_blank=True, required=False, default="")
 
 
+def active_for(ws, customer):
+    return ReceiptAdvice.objects.filter(
+        Q(portal__customer=customer) | Q(captured_for=customer),
+        workspace=ws,
+        state__in=("pending", "posted", "linked"),
+    )
+
+
 def accept(req):
     details = Transfer(data=req.data)
     details.is_valid(raise_exception=True)
@@ -81,11 +89,7 @@ def accept(req):
             )
         )
     key = identity("AR/" + str(req.customer.pk) + "/" + code, req.customer.name, d["reference"])
-    active = ReceiptAdvice.objects.filter(
-        workspace=req.workspace,
-        portal__customer=req.customer,
-        state__in=("pending", "posted", "linked"),
-    )
+    active = active_for(req.workspace, req.customer)
     ensure(not active.filter(identity=key).exists(), "该付款参考已经提交，请联系财务核对。")
     if req.FILES:
         ensure(len(req.FILES) == 1 and len(req.FILES.getlist("file")) == 1, "每次可附一份凭据。")
@@ -124,13 +128,15 @@ def accept(req):
 def rows(ws):
     return (
         ReceiptAdvice.objects.filter(workspace=ws)
-        .select_related("portal__customer", "remittance", "reviewer__user")
-        .defer("text", "data")
+        .select_related(
+            "portal__customer", "captured_for", "entered_by__user", "remittance", "reviewer__user"
+        )
+        .defer("text", "data", "capture")
         .prefetch_related(
             "remittance__allocations",
             Prefetch(
                 "items",
-                queryset=AdviceBill.objects.select_related("delivery__bill").defer(
+                queryset=AdviceBill.objects.select_related("delivery__bill", "captured_bill").defer(
                     "delivery__original"
                 ),
             ),
@@ -170,8 +176,9 @@ def as_seen(a, detail=False, staff=False):
     )
     if staff:
         data.update(
-            company=a.portal.customer.name,
-            contact=a.portal.contact,
+            company=a.customer.name,
+            contact=a.portal.contact if a.portal_id else a.entered_by.user.username,
+            channel="portal" if a.portal_id else "inbox",
             reviewer=a.reviewer.user.username if a.reviewer_id else "",
             receipt=a.remittance_id,
             receipt_number=a.remittance.number if a.remittance_id else "",
@@ -191,16 +198,16 @@ def as_seen(a, detail=False, staff=False):
     for line in a.items.all():
         r = line.delivery
         obj = dict(
-            delivery=None if r.hidden_at else r.pk,
+            delivery=r.pk if r and not r.hidden_at else None,
             amount=money(line.amount),
-            reference=r.bill.reference if staff or not r.hidden_at else "",
+            reference=line.bill.reference if staff or (r and not r.hidden_at) else "",
         )
         if staff:
             obj.update(
-                bill=r.bill_id,
+                bill=line.bill.pk,
                 observed=money(line.observed),
-                version=r.bill.version,
-                delivery_number=r.number,
+                version=line.bill.version,
+                delivery_number=r.number if r else "",
             )
         data["items"].append(obj)
     return data

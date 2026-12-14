@@ -328,7 +328,15 @@ class StatementReply(Record):
 
 
 class ReceiptAdvice(Numbered):
-    portal = m.ForeignKey(ClientAccess, on_delete=P, related_name="advice")
+    portal = m.ForeignKey(ClientAccess, on_delete=P, related_name="advice", null=True)
+    captured_for = m.ForeignKey(Customer, on_delete=P, related_name="+", null=True)
+    entered_by = m.ForeignKey(Membership, on_delete=P, related_name="+", null=True)
+    capture = m.JSONField(default=dict, blank=True)
+
+    @property
+    def customer(self):
+        return self.captured_for if self.captured_for_id else self.portal.customer
+
     currency = m.CharField(max_length=3)
     amount = m.DecimalField(max_digits=19, decimal_places=3)
     paid_on = m.DateField()
@@ -356,6 +364,18 @@ class ReceiptAdvice(Numbered):
         constraints = [
             *Numbered.Meta.constraints,
             m.CheckConstraint(condition=m.Q(amount__gt=0), name="positive_advice"),
+            m.CheckConstraint(
+                condition=(
+                    m.Q(portal__isnull=False, captured_for__isnull=True, entered_by__isnull=True)
+                    | m.Q(
+                        portal__isnull=True,
+                        captured_for__isnull=False,
+                        entered_by__isnull=False,
+                        size__gt=0,
+                    )
+                ),
+                name="one_advice_source",
+            ),
             m.UniqueConstraint(
                 fields=["workspace", "identity"],
                 condition=m.Q(state__in=("pending", "posted", "linked")),
@@ -370,7 +390,13 @@ class ReceiptAdvice(Numbered):
 
 class AdviceBill(Record):
     advice = m.ForeignKey(ReceiptAdvice, on_delete=P, related_name="items")
-    delivery = m.ForeignKey(BillDelivery, on_delete=P, related_name="advice")
+    delivery = m.ForeignKey(BillDelivery, on_delete=P, related_name="advice", null=True)
+    captured_bill = m.ForeignKey("ops.FreightBill", on_delete=P, related_name="+", null=True)
+
+    @property
+    def bill(self):
+        return self.captured_bill if self.captured_bill_id else self.delivery.bill
+
     amount = m.DecimalField(max_digits=19, decimal_places=3)
     observed = m.DecimalField(max_digits=19, decimal_places=3)
 
@@ -378,5 +404,15 @@ class AdviceBill(Record):
         ordering = ["pk"]
         constraints = [
             m.UniqueConstraint(fields=["advice", "delivery"], name="advice_single_invoice"),
+            m.UniqueConstraint(
+                fields=["advice", "captured_bill"], name="advice_distinct_internal_bill"
+            ),
+            m.CheckConstraint(
+                condition=(
+                    m.Q(delivery__isnull=False, captured_bill__isnull=True)
+                    | m.Q(delivery__isnull=True, captured_bill__isnull=False)
+                ),
+                name="one_advice_bill_source",
+            ),
             m.CheckConstraint(condition=m.Q(amount__gt=0), name="positive_advice_allocation"),
         ]

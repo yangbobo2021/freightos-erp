@@ -2135,5 +2135,19 @@
   "跟进依据或负责人已变化，请重新核对报表和建议。": "The evidence or assignee changed. Review the report and suggestions again.",
   "毛利复核请选择一张单票及对应原币。": "Choose a job and one original currency for the margin review.",
   "请先核对来件的运输方式。": "Check the transport mode of this notice first.",
-  "请从原文选择实船回执。": "Select a verified vessel event from the original notice."
+  "请从原文选择实船回执。": "Select a verified vessel event from the original notice.",
+  "请合并同一张账单的付款分配。": "Combine the allocations for the same bill.",
+  "请核对本次付款分配。": "Review the proposed payment allocations.",
+  "相近流水过多，请先从收付流水核对。": "Too many similar payments. Check the receipt register first.",
+  "指定金额超过未核余额，且没有可关联的既有流水。": "The amount exceeds the open balance and no matching receipt is available to link.",
+  "该付款参考已对应其他收款，请核对原流水。": "This reference points to another payment. Check the original entry.",
+  "未匹配到当前机构的客户编号。": "No customer with this number was found in this office.",
+  "请核对已开立、无异议的客户应收账单编号。": "Check the reference of the issued, undisputed receivable.",
+  "账单编号有多种匹配，请填写客户编号或改用内部编号。": "Multiple bills match. Enter a customer code or use the internal bill number.",
+  "请只选择同一客户名下的有效应收账单。": "Select valid receivables for one customer.",
+  "付款来件、账单或分配已变化，请重新核对。": "The incoming advice, bills or allocations have changed. Review them again.",
+  "请限制付款来件在六万字内。": "Payment advice text is limited to 60,000 characters.",
+  "请粘贴付款原文或上传一份原件。": "Paste the original payment advice or upload one file.",
+  "付款来件标记过多，请拆分后核实。": "Too many readings. Split the payment advice for review.",
+  "单笔付款最多核对一百张账单。": "Review up to 100 bills for a single payment."
 }

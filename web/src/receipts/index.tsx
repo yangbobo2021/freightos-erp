@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { useState } from "react"
 import { Link, useParams } from "react-router-dom"
-import { ChevronRight, Search } from "lucide-react"
+import { ChevronRight, Search, FilePlus2 } from "lucide-react"
 import { useLang, useApp, useQuery, queryString } from "../api"
 import { timestamp, finance, money } from "../labels"
 import { useLedgerQuery } from "../billing/filter"
@@ -12,10 +12,14 @@ import { nameOf } from "../movement"
 import type { Page } from "../types"
 import { type Inbox, type Review, statuses, blocks } from "./data"
 import { Decision, type Vote } from "./decision"
+import NewPayment from "./mail"
+import { CaptureRecord } from "./traces"
 import "./style.css"
 
 function Queue() {
-  const { t } = useLang()
+  const { t } = useLang(),
+    { workspace } = useApp()
+  const [add, show] = useState(false)
   const { q, query, page, filter, params } = useLedgerQuery()
   const view = params.get("view") || "pending"
   const result = useQuery<Page<Inbox>>(
@@ -39,11 +43,20 @@ function Queue() {
     <>
       <Heading
         title={t("到账核实", "Receipt matching")}
+        actions={
+          finance.includes(workspace.role) && (
+            <button className="btn primary" type="button" onClick={() => show(true)}>
+              <FilePlus2 size={16} />
+              {t("读取付款来件", "Read payment advice")}
+            </button>
+          )
+        }
         subtitle={t(
           "对照客户付款通知、银行记录与未结账单，核实每笔回款。",
           "Reconcile payer notices with bank records and open freight bills.",
         )}
       />
+      {add && <NewPayment close={() => show(false)} />}
       <LedgerNav />
       <section className="card">
         <div className="bill-tabs">
@@ -79,7 +92,8 @@ function Queue() {
                 <div>
                   <b>{x.company}</b>
                   <small>
-                    {x.number} · {x.contact}
+                    {x.number} · {x.channel === "inbox" ? t("来件", "Inbox") : t("门户", "Portal")} ·{" "}
+                    {x.contact}
                   </small>
                 </div>
                 <div>
@@ -126,7 +140,15 @@ function Details({ item: a }: { item: Review }) {
       <Heading
         title={a.number + " · " + title}
         back="/receipts"
-        subtitle={a.company + " · " + a.contact + " · " + timestamp(a.at)}
+        subtitle={
+          a.company +
+          " · " +
+          (a.channel === "inbox" ? t("来件登记", "Entered by") : t("客户门户", "Client portal")) +
+          " · " +
+          a.contact +
+          " · " +
+          timestamp(a.at)
+        }
         actions={
           <>
             {can && (
@@ -188,7 +210,9 @@ function Details({ item: a }: { item: Review }) {
                 [
                   a.state === "withdrawn"
                     ? t("撤回原因", "Reason")
-                    : t("客户回复内容", "Reply to customer"),
+                    : a.channel === "inbox"
+                      ? t("内部说明", "Internal note")
+                      : t("客户回复内容", "Reply to customer"),
                   a.reply || "—",
                 ],
               ]}
@@ -197,7 +221,11 @@ function Details({ item: a }: { item: Review }) {
         )}
         <section className="card">
           <header className="card-header">
-            <h2>{t("客户交件", "Customer evidence")}</h2>
+            <h2>
+              {a.channel === "inbox"
+                ? t("付款来件", "Payment advice")
+                : t("客户交件", "Customer evidence")}
+            </h2>
             {a.filename && (
               <DownloadButton
                 name={a.filename}
@@ -208,6 +236,7 @@ function Details({ item: a }: { item: Review }) {
           </header>
           <div className="card-body stack">
             {a.note && <p>{a.note}</p>}
+            {a.capture && <CaptureRecord plan={a.capture.plan} />}
             {a.filename && (
               <div>
                 <b>{a.filename}</b>

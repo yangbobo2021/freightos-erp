@@ -34,6 +34,7 @@ export type Detail = Summary & {
   items: { delivery: number | null; amount: string; reference: string }[]
 }
 export type Inbox = Summary & {
+  channel: "portal" | "inbox"
   company: string
   contact: string
   reviewer: string
@@ -90,6 +91,7 @@ export type Review = Omit<Detail, "items"> &
     evidence: string
     text: string
     plan: Plan
+    capture: { plan: MailPlan; digest: string } | null
   }
 
 export const blocks: Vocabulary = {
@@ -101,3 +103,53 @@ export const blocks: Vocabulary = {
   limit: ["超过 100 项，请分批处理", "Over 100 lines. Process in batches."],
   reference: ["已有同参考号流水", "Payer reference is already recorded"],
 }
+export type MailSplit = { reference: string; amount: string }
+export type PayInfo = {
+  customer: string
+  sender: string
+  reference: string
+  paid_on: string
+  amount: string
+  currency: string
+  items: MailSplit[]
+}
+export type ReviewMail = PayInfo & { note: string; evidence: string }
+export type MailMark = {
+  section: number
+  line: number
+  quote: string
+  key: keyof PayInfo
+  value: string
+  ref: string
+}
+export type MailReading = {
+  filename: string
+  checksum: string
+  suggested: PayInfo
+  marks: MailMark[]
+  warnings: string[]
+  sections: { name: string; text: string }[]
+}
+export type MailPlan = {
+  customer: { id: number; name: string; number: string }
+  adopted: PayInfo & { note: string }
+  evidence: string
+  warnings: string[]
+  changes: (keyof PayInfo)[]
+  marks: MailMark[]
+  sections: string[]
+  matches: Found[]
+  over: boolean
+  items: {
+    bill: number
+    number: string
+    reference: string
+    issue_on: string
+    due_on: string
+    amount: string
+    current: string
+    balance: string
+    jobs: { id: number; number: string }[]
+  }[]
+}
+export type ReviewedMail = { plan: MailPlan; signature: string }

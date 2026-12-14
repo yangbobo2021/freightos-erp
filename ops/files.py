@@ -118,7 +118,7 @@ class PlainText(HTMLParser):
         self.parts.append(data)
 
 
-def parse_email(data):
+def parse_email(data, *, subject_fallback=True):
     try:
         mail = BytesParser(policy=policy.default).parsebytes(data)
         part = mail.get_body(preferencelist=("plain", "html"))
@@ -144,7 +144,8 @@ def parse_email(data):
             attachments.append(file)
         if len(text) > MAX_TEXT:
             raise ValidationError("邮件正文超过 6 万字。")
-        return {"sender": sender, "subject": subject, "body": text.strip() or subject}, attachments
+        body = text.strip() or (subject if subject_fallback else "")
+        return {"sender": sender, "subject": subject, "body": body}, attachments
     except ValidationError:
         raise
     except Exception as error:

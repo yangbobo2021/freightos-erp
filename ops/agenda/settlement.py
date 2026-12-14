@@ -263,8 +263,8 @@ def incoming_receipts(ctx):
 
     for a in (
         ReceiptAdvice.objects.filter(workspace=ctx.ws, state="pending")
-        .defer("data", "text", "assessment")
-        .select_related("portal__customer")
+        .defer("data", "text", "assessment", "capture")
+        .select_related("portal__customer", "captured_for")
         .iterator()
     ):
         amount_text = amount(a.currency, a.amount)
@@ -280,7 +280,7 @@ def incoming_receipts(ctx):
             ],
             "先核对银行凭据与已有流水，再关联或登记收款。|Check bank evidence and existing entries before linking or posting.",
             priority=1,
-            customer=a.portal.customer.name,
+            customer=a.customer.name,
             refs=[a.reference, a.currency],
         )
 

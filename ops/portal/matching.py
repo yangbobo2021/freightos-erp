@@ -45,9 +45,7 @@ def file_hints(a):
         reference=present(a.reference),
         amount=a.amount in amounts,
         currency=present(a.currency),
-        bills=[
-            x.delivery.bill.reference for x in a.items.all() if present(x.delivery.bill.reference)
-        ],
+        bills=[x.bill.reference for x in a.items.all() if present(x.bill.reference)],
     )
 
 
@@ -57,7 +55,7 @@ def receipts(a, by_charge, expected):
     near = (a.paid_on - timedelta(days=7), a.paid_on + timedelta(days=7))
     qs = (
         Remittance.objects.filter(
-            workspace=a.workspace, direction="AR", party=a.portal.customer.name, currency=a.currency
+            workspace=a.workspace, direction="AR", party=a.customer.name, currency=a.currency
         )
         .filter(
             Q(reference__iexact=a.reference)
@@ -112,7 +110,7 @@ def receipts(a, by_charge, expected):
 def review(a):
     if a.size:
         checked(a)
-    expected = {x.delivery.bill_id: x.amount for x in a.items.all()}
+    expected = {x.bill.pk: x.amount for x in a.items.all()}
     bills = bill_query().filter(workspace=a.workspace).in_bulk(expected)
     blocks = set()
     per_bill = []
@@ -124,12 +122,12 @@ def review(a):
 
     for line in a.items.all():
         release = line.delivery
-        b = bills[release.bill_id]
+        b = bills[line.bill.pk]
         if (
-            release.hidden_at
-            or release.portal_id != a.portal_id
+            (release and (release.hidden_at or release.portal_id != a.portal_id))
+            or bool(release) != bool(a.portal_id)
             or b.currency != a.currency
-            or customer(b) != a.portal.customer
+            or customer(b) != a.customer
         ):
             blocks.add("scope")
         if b.state != "issued":

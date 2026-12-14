@@ -132,9 +132,13 @@ export function Decision({
             <textarea name="evidence" required maxLength={300} rows={2} />
           </label>
           <label>
-            {reject
-              ? t("退回原因（客户可见）", "Reason for the customer")
-              : t("回复客户（可选）", "Reply to customer (optional)")}
+            {a.channel === "inbox"
+              ? reject
+                ? t("退回原因（内部）", "Internal return reason")
+                : t("内部补充（可选）", "Internal note (optional)")
+              : reject
+                ? t("退回原因（客户可见）", "Reason for the customer")
+                : t("回复客户（可选）", "Reply to customer (optional)")}
             <textarea name="reply" maxLength={600} rows={3} required={reject} />
           </label>
         </div>

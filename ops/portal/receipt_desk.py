@@ -4,12 +4,13 @@
 from django.db.models import Q
 from rest_framework import serializers as s
 from rest_framework.decorators import action
+from rest_framework.response import Response
 
-from ..access import FINANCE, require
+from ..access import FINANCE, positive_id, require
 from ..models import Role
 from ..records import ReadRecords
 from ..report_read import consistent_read
-from . import advice, matching
+from . import advice, matching, remit_mail
 from .models import ReceiptAdvice
 
 
@@ -20,6 +21,7 @@ class ReceiptOutput(s.BaseSerializer):
         if detailed:
             data.update(
                 evidence=a.evidence,
+                capture=a.capture if a.captured_for_id else None,
                 text=a.text,
                 plan=matching.review(a) if a.state == "pending" else a.assessment,
             )
@@ -37,11 +39,13 @@ class Receipts(ReadRecords):
         "portal__customer__name",
         "sender",
         "items__delivery__bill__reference",
+        "items__captured_bill__reference",
+        "items__captured_bill__number",
+        "items__delivery__bill__number",
+        "captured_for__name",
     )
     filters = {
         "currency": "currency",
-        "bill": "items__delivery__bill_id",
-        "customer": "portal__customer_id",
     }
 
     def get_queryset(self):
@@ -51,6 +55,15 @@ class Receipts(ReadRecords):
     def filter_queryset(self, qs):
         result = super().filter_queryset(qs)
         if not self.detail:
+            params = self.request.query_params
+            if params.get("bill"):
+                pk = positive_id(params["bill"])
+                result = result.filter(
+                    Q(items__delivery__bill_id=pk) | Q(items__captured_bill_id=pk)
+                )
+            if params.get("customer"):
+                pk = positive_id(params["customer"])
+                result = result.filter(Q(portal__customer_id=pk) | Q(captured_for_id=pk))
             selected = {
                 "pending": Q(state="pending"),
                 "closed": Q(state__in=("withdrawn", "returned")),
@@ -63,6 +76,19 @@ class Receipts(ReadRecords):
                     selected[s.ChoiceField(choices=tuple(selected)).run_validation(mode)]
                 )
         return result.distinct()
+
+    @action(detail=False, methods=["post"], readonly_post=True)
+    def extract(self, request):
+        return Response(remit_mail.extract(request))
+
+    @action(detail=False, methods=["post"], readonly_post=True)
+    @consistent_read
+    def assess(self, request):
+        return Response(remit_mail.preview(request))
+
+    @action(detail=False, methods=["post"], url_path="register")
+    def register_mail(self, request):
+        return Response(remit_mail.register(request), status=201)
 
     @consistent_read
     def retrieve(self, request, *args, **kwargs):

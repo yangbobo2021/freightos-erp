@@ -238,3 +238,4 @@ meta.md       规约的规约
 | [servicereview.md](packages/servicereview.md) | 从运营分析确认逐票跟进 |
 | [marginreview.md](packages/marginreview.md) | 从成交报价核对单票毛利变化 |
 | [carrierproof.md](packages/carrierproof.md) | 从承运来件核对实船回执 |
+| [remitmail.md](packages/remitmail.md) | 从付款来件核对应收账单 |
