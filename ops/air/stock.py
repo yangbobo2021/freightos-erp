@@ -7,6 +7,7 @@ from ..access import LEADS, record_event, revise
 from ..boards.base import Board, command, external, group, link, note, page, register, stamp, state
 from ..boards.forms import Lookup, airport, code, count, day, proof, ref, text
 from ..models import Consol, Customer, Stage
+from . import disclosure
 from .common import CONTROL, demand, lane
 from .guards import waybill_code
 from .models import AirCredential, Waybill
@@ -223,12 +224,13 @@ class Credentials(Board):
                     ("撤销依据|Withdrawal", r.withdrawn),
                 ],
             ),
+            disclosure.links(self.req, r.disclosures),
             notes=[
                 note(
                     "当前日期不在资质有效期间内。|Today is outside the validity period.", "warning"
                 )
             ]
-            if not r.valid_from <= timezone.localdate() <= r.valid_until
+            if not r.valid_from <= disclosure.station_day(r.origin) <= r.valid_until
             else [],
         )
 
@@ -264,7 +266,7 @@ class Credentials(Board):
         style="primary",
     )
     def verify(self, r, d):
-        demand(r.valid_until >= timezone.localdate(), "资质已失效。")
+        demand(r.valid_until >= disclosure.station_day(r.origin), "资质已失效。")
         revise(r, state="verified", reviewer=self.req.member, evidence=d["evidence"])
 
     @command(
@@ -280,3 +282,4 @@ class Credentials(Board):
         from ..controls.service import reopen_affected
 
         reopen_affected(self.req, r)
+        disclosure.invalidate(self.req, r.disclosures, "credential_withdrawn")

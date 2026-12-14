@@ -14,6 +14,13 @@ PORTFOLD_BROWSER=chrome ./scripts/verify.sh --postgres base
 - 完整浏览器检查先在临时库逐个执行迁移，每 25 次报告建库进度。共享运行器最多等待 20 分钟启动服务，每条浏览器测试的独立时限仍为 60 秒。若未进入场景，请先核查迁移进度与服务可用性。
 - 浏览器首个文件 `00-export.spec.ts` 在干净实例验证初始账户、培训组织和空白业务。其余测试可单独运行，会在独立的浏览器测试实例中创建所需数据。
 
+## 航空电子文件
+
+运行 `.venv/bin/python scripts/check_one_record.py`，按固定提交下载两份 [IATA 公开词汇文件](https://github.com/IATA-Cargo/ONE-Record/tree/079490714c16ef7f73e12a6449a9f36e1cf1e06e/2026-07-standard/Data-Model)，核对 SHA-256 后用 RDFLib 读取直单和主分单的合成文件。可用 `--from-dir` 指向含这两个同名文件的本地目录离线复查。该程序不读取本地单票和用户资料。
+
+- 检查已用类型、属性、关联、字面量和代码引用。固定版本的词汇复核在核心 CI 的 SQLite 任务单独运行。该检查不能证明完整本体一致性、伙伴接收或正式签发权限。
+- [业务测试](../ops/tests/test_airproof.py)核对授权、上传原字节、历史版本、凭据到期和实际交接。另有[浏览器交接](../web/tests/airproof.spec.ts)由两个账号复核并读取真实下载的文件。外部伙伴接入时需要留存双方确认的版本、测试用例和实收回执。
+
 ## 新建和旧库升级
 
 全新实例采用 [Django 替代迁移](https://docs.djangoproject.com/en/5.2/topics/migrations/#squashing-migrations) 机制，在内存中按顺序合成历史定义，再由 [SchemaEditor](https://docs.djangoproject.com/en/5.2/ref/schema-editor/#django.db.backends.base.schema.BaseDatabaseSchemaEditor.create_model) 建表。仅当 0001 至 0157 均未应用时，才用替代迁移一次建立这部分结构。已应用部分版本的实例继续逐个执行原迁移，包括金额精度、账务流水等五项历史数据转换。已全部应用的实例登记替代记录，无需重建表。

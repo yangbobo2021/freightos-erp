@@ -304,6 +304,14 @@ def next_step(task, board, obj):
                 "discharge": "land",
             }.get(task.source, "")
         )
+    if slug == "air-declarations":
+        if obj.state == "review":
+            return need("review", obj.prepared_id)
+        return need(
+            {"ready": "send", "sent": "reply", "invalid": "cancel", "returned": "cancel"}.get(
+                obj.state, ""
+            )
+        )
     if slug == "air-incidents":
         return need({"offload": "match", "short": "recover"}.get(obj.kind, "resolve"))
     if slug == "air-bookings":

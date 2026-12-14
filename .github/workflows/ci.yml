@@ -41,6 +41,9 @@ jobs:
           python -m pip install uv==0.11.8
           uv sync --frozen
           npm --prefix web ci --no-fund --no-audit
+      - name: Check direct and consolidated ONE Record links against IATA
+        if: matrix.product == 'base' && matrix.surface == 'sqlite'
+        run: .venv/bin/python scripts/check_one_record.py
       - name: Verify and install pinned HMRC schemas
         if: matrix.product == 'operator' && matrix.surface == 'sqlite'
         run: |

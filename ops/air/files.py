@@ -27,7 +27,7 @@ from ..models import Stage
 from ..movement import Direction, reached
 from ..planning import SNAPSHOT
 from ..product import tracked
-from . import advice, assembly, progress
+from . import advice, assembly, disclosure, progress
 from .common import (
     ACTIVE,
     BOOKING,
@@ -41,7 +41,7 @@ from .common import (
     lane,
 )
 from .guards import canonical
-from .models import AirCredential, AirFile, House, Waybill
+from .models import AirCredential, AirDisclosure, AirFile, House, Waybill
 from .papers import papers
 from .planner import ROUTE, SCHEDULE, SEARCH, allocation_form, build, plan, remaining
 from .stock import MASTERS
@@ -251,6 +251,7 @@ class AirFiles(Board):
                 ],
             ),
             advice.audit(advice.original(r)),
+            disclosure.links(self.req, AirDisclosure.objects.filter(house__file=r)),
             table(
                 "分单凭据|House evidence",
                 [
@@ -266,7 +267,7 @@ class AirFiles(Board):
                         h.label,
                         link(h.credential, "air-credentials") if h.credential_id else "",
                         h.review,
-                        h.shared_receipt,
+                        h.shared_receipt if self.req.member.role in disclosure.VIEW else None,
                         h.release_to,
                         h.receipt,
                     ]
@@ -430,6 +431,30 @@ class AirFiles(Board):
     def intake(self, obj, d):
         return advice.ingest(self, d)
 
+    @command(
+        "proof",
+        "核对声明交接|Review declaration exchange",
+        disclosure.INPUTS,
+        roles=CONTROL,
+        when=lambda f: file_status(f) and f.houses.filter(credential__isnull=False).exists(),
+        style="ai",
+        preview=True,
+        help="先在单票上传并复核实际签发的声明原件，类型选其他证明。传递仅记录现有渠道凭据。|Upload and review the original as Other on the job first. Record handovers made through existing channels.",
+    )
+    def proof_preview(self, r, d):
+        return disclosure.preview(r, d)
+
+    @command(
+        "prepare-proof",
+        "提交声明复核|Submit declaration for review",
+        disclosure.COMMIT,
+        roles=CONTROL,
+        when=file_status,
+        help="对象标识请按原件或伙伴约定填写完整 HTTPS 或 urn:uuid 标识。修改传递条件请重新核对。|Use complete HTTPS or urn:uuid identifiers from the documents or agreed with the partner. Reopen the preview to change terms.",
+    )
+    def submit_proof(self, r, d):
+        return disclosure.prepare(self, r, d)
+
     def review_fields(self, r):
         return [
             house_choices(r),
@@ -464,11 +489,12 @@ class AirFiles(Board):
                 ack=h.shared_receipt,
             )
         h.credential = d["credential"]
-        verify_party(h, timezone.localdate())
+        verify_party(h, disclosure.local_day(h.shipment))
         demand(not d["shared_receipt"] or h.credential_id, "请先选择传递的资质。")
         revise(
             h, reviewed_at=timezone.now(), review=d["evidence"], shared_receipt=d["shared_receipt"]
         )
+        disclosure.invalidate(self.req, h.disclosures, "reviewed")
         record_event(
             self.req,
             h,
@@ -641,4 +667,7 @@ class AirFiles(Board):
         for case in AirIncident.objects.filter(house__file=r, state="open"):
             revise(case, state="abandoned", resolution=d["evidence"])
             complete(self.req, case.task, d["evidence"])
+        disclosure.invalidate(
+            self.req, AirDisclosure.objects.filter(house__file=r), "file_cancelled", closed=True
+        )
         revise(r, state="cancelled", evidence=d["evidence"])

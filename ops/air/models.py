@@ -293,3 +293,53 @@ class AirChargeCheck(Numbered):
             *Numbered.Meta.constraints,
             m.UniqueConstraint(fields=["file", "scope", "edition"], name="air_charge_edition"),
         ]
+
+
+class AirDisclosure(Numbered):
+    """One approved distribution to one recipient. Earlier versions remain immutable."""
+
+    house = m.ForeignKey(House, on_delete=P, related_name="disclosures")
+    credential = m.ForeignKey(AirCredential, on_delete=P, related_name="disclosures")
+    original = m.ForeignKey("Document", on_delete=P, related_name="disclosures")
+    prior = m.OneToOneField("self", on_delete=P, null=True, related_name="replacement")
+    edition = m.PositiveIntegerField()
+    recipient = m.CharField(max_length=160)
+    identity = m.CharField(max_length=64)
+    channel = m.CharField(max_length=120)
+    deadline = m.DateField()
+    gate = m.CharField(max_length=16)
+    authority = m.CharField(max_length=300)
+    basis = m.JSONField()
+    details = m.JSONField()
+    graph = m.JSONField()
+    checksum = m.CharField(max_length=64)
+    state = m.CharField(max_length=16, default="review")
+    active = m.BooleanField(default=True)
+    prepared = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    reviewer = m.ForeignKey(Membership, on_delete=P, null=True, related_name="+")
+    reviewed_at = m.DateTimeField(null=True)
+    review = m.CharField(max_length=300, blank=True)
+    sent = m.DateTimeField(null=True)
+    transmission = m.CharField(max_length=160, blank=True)
+    acknowledged = m.DateTimeField(null=True)
+    log = m.JSONField(default=list)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["workspace", "house", "identity"],
+                condition=m.Q(active=True),
+                name="one_active_air_disclosure",
+            ),
+            m.UniqueConstraint(
+                fields=["workspace", "house", "identity", "edition"],
+                name="one_air_recipient_edition",
+            ),
+            m.UniqueConstraint(
+                fields=["workspace", "identity", "transmission"],
+                condition=~m.Q(transmission=""),
+                name="air_disclosure_receipt",
+            ),
+        ]
+        indexes = [m.Index(fields=["workspace", "state", "deadline"])]

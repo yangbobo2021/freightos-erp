@@ -117,7 +117,10 @@ def verify_load(hop, at, point="load", *, receipt=None):
             from ..operator_hooks import transit_gate
 
             transit_gate(h.shipment, "depart", at)
-        verify_party(h, timezone.localdate(at))
+        from . import disclosure
+
+        verify_party(h, disclosure.local_day(h.shipment, at))
+        disclosure.guard(h, point, at)
         verify_cargo(h.shipment)
         if not external:
             demand(

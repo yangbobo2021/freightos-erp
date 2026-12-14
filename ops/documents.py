@@ -13,6 +13,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from . import correspondence, product, reuse
 from . import operator_hooks as optional
 from .access import DESK, next_number, record_event, revise, scoped
+from .air import disclosure as air_exchange
 from .checks import FIELDS, normalize
 from .directory.match import by_mail
 from .dossiers.service import on_document
@@ -423,7 +424,9 @@ class Documents(ReadRecords):
             choices=Document._meta.get_field("kind").choices
         ).run_validation(request.data.get("kind"))
         upload = request.FILES.get("file")
-        if upload:
+        if upload and upload.name.lower().endswith(".jsonld"):
+            file = air_exchange.original_file(job, kind, upload.name, limited(upload))
+        elif upload:
             file = read_file(upload.name, limited(upload))
         else:
             content = text_input(request, "text", 60000)
@@ -438,7 +441,9 @@ class Documents(ReadRecords):
             shipment=job,
             kind=kind,
             number=next_number(request.workspace, "D"),
-            fields=suggestions(grid) if grid else extract(file["text"]),
+            fields={}
+            if file["mime"] == "application/ld+json"
+            else (suggestions(grid) if grid else extract(file["text"])),
         )
         record_event(
             request,
@@ -495,6 +500,7 @@ class Documents(ReadRecords):
         revise(doc, fields=fields, reviewed_by=request.member, method=method)
         on_document(request, doc)
         optional.on_document(request, doc)
+        air_exchange.invalidate(request, doc.disclosures, "document_changed")
         record_event(request, doc, "review", before=before, after=fields, note=note, **evidence)
         record_event(request, doc.shipment, "review_document", document=doc.number, note=note)
         return self.saved(doc)
@@ -511,6 +517,7 @@ class Documents(ReadRecords):
         revise(doc, archived_reason=text_input(request, "reason"))
         on_document(request, doc)
         optional.on_document(request, doc)
+        air_exchange.invalidate(request, doc.disclosures, "document_changed")
         record_event(request, doc, "archive", reason=doc.archived_reason)
         record_event(
             request,

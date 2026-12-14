@@ -18,7 +18,7 @@ BASE = frozenset(
     hub-terms hub-clearing hub-stations hub-runs hub-plans
     exchange-rates advance-policies advance-reports
     screening-lists trade-controls screenings certificates dossiers
-    waybills air-credentials air-files flights air-incidents air-units air-bookings
+    waybills air-credentials air-files air-declarations flights air-incidents air-units air-bookings
 """.split()
 )
 OPTIONS = {

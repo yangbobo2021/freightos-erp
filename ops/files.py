@@ -74,9 +74,10 @@ def pdf(data):
     return "\n".join(pages)[:MAX_TEXT]
 
 
-def read_file(filename, data):
+def read_file(filename, data, *, declaration=False):
     extension = Path(filename).suffix.lower()
-    if extension not in TYPES:
+    mime = "application/ld+json" if declaration and extension == ".jsonld" else TYPES.get(extension)
+    if not mime:
         raise ValidationError("支持 PDF、XLSX、CSV、TXT、PNG 与 JPEG 文件。")
     try:
         if extension == ".pdf":
@@ -102,7 +103,7 @@ def read_file(filename, data):
     return dict(
         filename=re.sub(r"[\x00-\x1f]", "", Path(filename).name)[:200],
         data=data,
-        mime=TYPES[extension],
+        mime=mime,
         checksum=hashlib.sha256(data).hexdigest(),
         text=text.replace("\0", "").strip()[:MAX_TEXT],
     )

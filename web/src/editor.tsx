@@ -1174,11 +1174,23 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
                 ? t("支持 PDF、XLSX、TXT、CSV、PNG、JPEG", "PDF, XLSX, TXT, CSV, PNG, JPEG")
                 : t("邮件与具名附件", "Email and named attachments")}{" "}
               · 8 MB
+              {kind === "documents" && draft.kind === "other" && (
+                <small>
+                  {t(
+                    "航空声明可上传单票 JSON-LD，最多六万字符。",
+                    "Single-job air declarations also accept JSON-LD up to 60,000 characters.",
+                  )}
+                </small>
+              )}
               <input
                 required
                 type="file"
                 name="file"
-                accept={kind === "inbox" ? ".eml" : ".pdf,.xlsx,.txt,.csv,.png,.jpg,.jpeg"}
+                accept={
+                  kind === "inbox"
+                    ? ".eml"
+                    : ".pdf,.xlsx,.txt,.csv,.png,.jpg,.jpeg" + (draft.kind === "other" ? ",.jsonld" : "")
+                }
               />
             </label>
           )}
