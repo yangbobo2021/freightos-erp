@@ -1191,3 +1191,56 @@ class ConcurrentOperations(TransactionTestCase):
         self.assertEqual(ReceivableRun.objects.count(), 1)
         self.assertEqual(Brief.objects.get().run_id is not None, results[0][0] == 200)
         self.assertEqual(Charge.objects.get().state, "estimated")
+
+    def test_one_confirmation_wins_when_two_people_diagnose_the_same_missing_weight(self):
+        from ops.models import Brief, Task
+
+        customer = self.post(self.owner, "customers", {"name": "Importer"}).json()
+        j = self.post(
+            self.owner,
+            "shipments",
+            dict(
+                customer=customer["id"],
+                origin="CNSHA",
+                destination="DEHAM",
+                quantity=1,
+                equipment="LCL",
+                goods="Panels",
+            ),
+        )
+        self.assertEqual(j.status_code, 201, j.data)
+        commands = []
+        for user in (self.owner, self.peer):
+            api = APIClient()
+            api.force_authenticate(user)
+            report = api.get(
+                "/api/performance/",
+                dict(report="volume", metric="missing_kg", include="positive"),
+                HTTP_X_WORKSPACE=str(self.space.pk),
+            ).json()
+            base = dict(
+                scope={**report["scope"], **report["selection"]}, digest=report["digest"], lang="en"
+            )
+            preview = self.post(user, "performance/followups", base)
+            self.assertEqual(preview.status_code, 200, preview.data)
+            item = preview.data["rows"][0]
+            self.assertEqual(item["action"]["code"], "cargo")
+            commands.append(
+                (
+                    user,
+                    dict(
+                        base,
+                        ticket=preview.data["ticket"],
+                        checked=True,
+                        reason="Missing weight on manifest",
+                        items=[dict(shipment=item["shipment"], choice=item["action"]["key"])],
+                    ),
+                    None,
+                )
+            )
+        self.assertNotEqual(commands[0][1]["ticket"], commands[1][1]["ticket"])
+        results = self.race("performance/followups/confirm", commands)
+        self.assertEqual(sorted(s for s, _ in results), [201, 409], results)
+        self.assertEqual(Brief.objects.get().task, Task.objects.get())
+        self.assertEqual(Task.objects.get().shipment_id, j.data["id"])
+        self.assertEqual(Audit.objects.filter(action="report_followup").count(), 1)

@@ -21,6 +21,7 @@ from .boards.related import Backlog
 from .boards.views import urlpatterns as board_urls
 from .commercial import Quotes, Rates
 from .contracts import allocation, cost_views
+from .decisions.service_review import views as service_review
 from .decisions.views import Briefs, ReadInstruction, Studio
 from .directory.catalogue import Products, Sites
 from .directory.parties import Compare, Customers
@@ -152,6 +153,8 @@ urlpatterns = (
         path("ports/", Ports.as_view()),
         path("search/", Search.as_view()),
         path("performance/", Operations.as_view()),
+        path("performance/followups/", service_review.Review.as_view()),
+        path("performance/followups/confirm/", service_review.Confirm.as_view()),
         path("performance/views/", SavedViews.as_view()),
         path("performance/branches/", Branches.as_view()),
         path("analytics/", Analytics.as_view()),

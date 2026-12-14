@@ -243,7 +243,13 @@ def job_plan(request, inputs, item, priced):
             if candidate["tab"] == "charges" and not priced:
                 continue
             actions.append({**candidate, "type": "followup", "recommended": False})
-    available = next((row for row in actions if not row["task"]), None)
+    focus = inputs.get("followup_origin", {}).get("codes", [])
+    if focus:
+        available = next((row for code in focus for row in actions if row["code"] == code), None)
+        if available and available["task"]:
+            available = None
+    else:
+        available = next((row for row in actions if not row["task"]), None)
     if available:
         available["recommended"] = True
     risk = None
@@ -253,7 +259,9 @@ def job_plan(request, inputs, item, priced):
         ]
     if not priced:
         info["totals"] = {}
-    if job.owner and not job.owner.active:
+    if job.owner and (
+        not job.owner.active or not job.owner.user.is_active or job.owner.role not in STAFF
+    ):
         owner = None
     else:
         owner = job.owner_id

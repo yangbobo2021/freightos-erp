@@ -139,9 +139,11 @@ def followups(job):
             f"{len(active)} / {job.quantity} × {job.equipment}",
             due=cutoff,
         )
-    if stage in (Stage.DRAFT, Stage.BOOKED) and not (job.packages and job.weight and job.goods):
+    if stage in (Stage.DRAFT, Stage.BOOKED) and not (
+        job.packages and job.weight and job.goods and job.volume
+    ):
         missing = ", ".join(
-            field for field in ("goods", "packages", "weight") if not getattr(job, field)
+            field for field in ("goods", "packages", "weight", "volume") if not getattr(job, field)
         )
         add(
             "cargo",
@@ -160,6 +162,20 @@ def followups(job):
             "Check house and master bills",
             "overview",
             f"HBL {job.hbl or '—'} · MBL {(voyage.mbl if voyage else '') or '—'}",
+            due=etd,
+        )
+    if (
+        (stage in (Stage.BOOKED, Stage.LOADED) or upcoming == Stage.DEPARTED)
+        and etd
+        and etd < today
+        and not any(m.stage == Stage.DEPARTED for m in job.milestones.all())
+    ):
+        add(
+            "departure",
+            "向承运人核对离港凭据",
+            "Verify departure with the carrier",
+            "overview",
+            f"{service} · ETD {etd}",
             due=etd,
         )
     if stage == Stage.DEPARTED and eta and eta <= today + timedelta(days=2):

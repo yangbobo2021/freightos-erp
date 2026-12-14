@@ -4,7 +4,7 @@
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from ..access import SALES, Conflict, next_number, record_event, require, revise, scoped
+from ..access import SALES, STAFF, Conflict, next_number, record_event, require, revise, scoped
 from ..commercial import QuoteSerializer
 from ..correspondence import collect_fields
 from ..models import Brief, Customer, Enquiry, Membership, Rate, Task
@@ -196,7 +196,11 @@ def make_task(request, plan, choice):
     else:
         owner = (
             Membership.objects.filter(
-                pk=choice.get("owner"), workspace=request.workspace, active=True
+                pk=choice.get("owner"),
+                workspace=request.workspace,
+                active=True,
+                user__is_active=True,
+                role__in=STAFF,
             ).first()
             or request.member
         )
