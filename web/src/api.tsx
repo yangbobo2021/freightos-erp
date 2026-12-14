@@ -42,7 +42,8 @@ export type Options = {
   signal?: AbortSignal
   download?: boolean
 }
-export type Client = <T = unknown>(path: string, options?: Options) => Promise<T>
+type Request = <T = unknown>(path: string, options?: Options) => Promise<T>
+export type Client = Request & { read?: Request }
 export function createClient(
   lang: Lang,
   csrf: string,
@@ -153,7 +154,9 @@ export function useApp() {
 }
 
 export function useResource<T>(client: Client, path: string | null, revision = 0) {
+  const read = client.read || client
   const [state, setState] = useState<{
+    read?: Request
     path: string | null
     revision?: number
     data?: T
@@ -165,18 +168,25 @@ export function useResource<T>(client: Client, path: string | null, revision = 0
   useEffect(() => {
     if (!path) return
     const ctrl = new AbortController()
-    setState((s) => ({ path, revision, data: s.path === path ? s.data : undefined, loading: true }))
-    client<T>(path, { signal: ctrl.signal })
+    setState((s) => ({
+      read,
+      path,
+      revision,
+      data: s.read === read && s.path === path ? s.data : undefined,
+      loading: true,
+    }))
+    read<T>(path, { signal: ctrl.signal })
       .then((data) => {
-        if (!ctrl.signal.aborted) setState({ path, revision, data, loading: false })
+        if (!ctrl.signal.aborted) setState({ read, path, revision, data, loading: false })
       })
       .catch((e) => {
-        if (!ctrl.signal.aborted) setState({ path, revision, error: e.message, loading: false })
+        if (!ctrl.signal.aborted) setState({ read, path, revision, error: e.message, loading: false })
       })
     return () => ctrl.abort()
-  }, [client, path, tick, revision])
+  }, [read, path, tick, revision])
   if (!path) return { loading: false, retry, data: undefined, error: undefined }
-  if (state.path !== path) return { loading: true, retry, data: undefined, error: undefined }
+  if (state.read !== read || state.path !== path)
+    return { loading: true, retry, data: undefined, error: undefined }
   return { ...state, loading: state.loading || state.revision !== revision, retry }
 }
 export function useQuery<T>(path: string | null) {

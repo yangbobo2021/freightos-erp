@@ -290,10 +290,8 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
       }
     }
     const foreground = () => {
-      if (!document.hidden) {
-        reloadSession()
-        refresh()
-      }
+      // The root already rechecks the session on resume.
+      if (!document.hidden) refresh()
     }
     window.addEventListener("keydown", key)
     document.addEventListener("visibilitychange", foreground)
@@ -301,7 +299,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
       window.removeEventListener("keydown", key)
       document.removeEventListener("visibilitychange", foreground)
     }
-  }, [reloadSession, refresh])
+  }, [refresh])
   const failure = members.error || info.error || ports.error
   const onLogout = () => logout().catch((e) => notice(e.message, true))
   return (

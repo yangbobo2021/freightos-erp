@@ -131,11 +131,44 @@ test("Refresh stale branches before export and review original currency comparis
       currency,
     })
   }
+  // The office data and the account refresh can arrive in either order.
+  let ready!: () => void, resume!: () => void
+  const criteria = new Promise<void>((resolve) => {
+    ready = resolve
+  })
+  const account = new Promise<void>((resolve) => {
+    resume = resolve
+  })
+  await p.route("**/api/session/", async (route) => {
+    const response = await route.fetch()
+    const json = await response.json()
+    json.user.name = "Zoe"
+    await account
+    await route.fulfill({ response, json })
+  })
+  await p.route("**/api/performance/branches/?meta=1", async (route) => {
+    await criteria
+    await route.continue()
+  })
+  const waiting = p.waitForRequest(
+    (r) =>
+      r.url().endsWith("/api/performance/branches/?meta=1") && r.headers()["accept-language"] === "en",
+  )
   await button(p, "个人菜单").click()
   await button(p, "English").click()
-  await button(p, "Edit scope").click()
   const modal = dialog(p)
-  await field(modal, "report").selectOption("profit")
+  try {
+    await waiting
+    await expect(button(p, "Edit scope")).toHaveCount(0)
+    ready()
+    await button(p, "Edit scope").click()
+    await field(modal, "report").selectOption("profit")
+  } finally {
+    ready()
+    resume()
+  }
+  await expect(p.locator(".profile .avatar")).toHaveText("Z")
+  await expect(field(modal, "report")).toHaveValue("profit")
   await field(modal, "metric").selectOption("profit")
   await field(modal, "currency").selectOption("USD")
   await button(modal, "Compare offices").click()

@@ -276,9 +276,12 @@ function App() {
   const locale = useLanguage(token ? undefined : session?.user?.id, workspace, customer)
   const { lang } = locale
   const revision = useRef(0)
+  // A session response carries a fresh CSRF mask. Only writes need the mask.
+  // Remounting WorkspaceApp still clears all reads on membership/version changes.
+  const read = useMemo(() => createClient(lang, "", workspace?.id), [lang, workspace?.id])
   const api = useMemo(
-    () => createClient(lang, session?.csrf || "", workspace?.id),
-    [lang, session?.csrf, workspace?.id],
+    () => Object.assign(createClient(lang, session?.csrf || "", workspace?.id), { read }),
+    [lang, session?.csrf, workspace?.id, read],
   )
   const choose = useCallback((id: number) => {
     setSelected(id)
