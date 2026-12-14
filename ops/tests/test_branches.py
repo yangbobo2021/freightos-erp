@@ -480,6 +480,51 @@ class SeaBranches(Comparing, SeaCase):
 
 
 class AirBranches(Comparing, AirCase):
+    def test_documented_air_response_uses_lots_not_office_averages(self):
+        branch = self.branch("EAST", "CN", "Asia/Shanghai")
+        for office, intervals in ((branch, [8]), (self.workspace, [1, 3, None])):
+            self.use(self.owner, office)
+            self.customer = self.create("customers", dict(name="Atlas Books"))
+            for i, interval in enumerate(intervals):
+                self.setup_file()
+                times = (
+                    dict(applied_at=self.t(-48), answered_at=self.t(-48 + interval))
+                    if interval
+                    else {}
+                )
+                self.book(
+                    [self.flight(f"ZX1{i}")],
+                    f"Reference {i}",
+                    recorded=True,
+                    confirmation="Earlier booking",
+                    **times,
+                )
+        data = self.compare(
+            self.workspace,
+            branch,
+            report="air",
+            metric="actual_response",
+            from_on=str(timezone.localdate() - timedelta(days=5)),
+            through=str(timezone.localdate() + timedelta(days=1)),
+        )
+        m = data["current"]["measures"]
+        self.assertEqual(m["actual_response"], dict(value="4.00", n=3, sum="12", denominator="3"))
+        self.assertEqual(m["time_coverage"]["value"], "75.00")
+        self.assertEqual(m["untimed"]["value"], "1")
+        self.assertIsNone(m["response"]["value"])
+        self.reconcile(data)
+        result = self.question("各分支空运订舱平均实际响应时长", data)
+        for n in ("4.00", "2.00", "8.00"):
+            self.assertIn(n, result["answer"] + str(result["proof"]["rows"]))
+        coverage = self.question("各分支空运订舱响应时刻齐备率", result)
+        self.assertIn("75.00", coverage["answer"])
+        self.assertEqual(len(coverage["proof"]["rows"]), 2)
+        en = self.question("Air booking response time by office", data, lang="en")
+        self.assertEqual(len(en["proof"]["rows"]), 2)
+        delta = self.question("各分支空运订舱平均实际响应时长变化最大", data)
+        self.assertEqual(delta["proof"]["rows"], [])
+        self.assertIn("缺少样本", str(delta["proof"]["notes"]))
+
     def test_confirmed_air_bookings_keep_previously_confirmed_lots_out_of_response_time(self):
         branch = self.branch("EAST", "CN", "Asia/Shanghai")
         for office in (branch, self.workspace):

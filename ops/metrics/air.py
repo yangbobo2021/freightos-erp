@@ -7,6 +7,7 @@ from django.db.models import Exists, OuterRef, Prefetch
 from django.utils import timezone
 
 from ..air.common import BOOKING, SEGMENT
+from ..air.evidence import logged_response
 from ..air.models import AirAdvice, AirBooking, AirLoad, Hop
 from .definitions import (
     LANE,
@@ -53,18 +54,32 @@ def source(partner):
 
 
 def bookings(ws, q):
+    column = {"created": "created_at", "applied": "applied_at", "answered": "answered_at"}[q.by]
     orders = (
-        AirBooking.objects.filter(workspace=ws, **q.window("created_at", True))
+        AirBooking.objects.filter(workspace=ws, **q.window(column, True))
         .annotate(partner=Exists(AirAdvice.objects.filter(booking_id=OuterRef("pk"))))
         .select_related("file__consol", "owner__user")
-        .prefetch_related(Prefetch("loads", loads()))
-        .order_by("-created_at", "-pk")
+        .prefetch_related(
+            Prefetch("loads", loads()),
+            Prefetch(
+                "hops",
+                Hop.objects.filter(active=True)
+                .only("booking_id", "arrive", "sequence")
+                .order_by("sequence"),
+                to_attr="current_hops",
+            ),
+        )
+        .order_by("-" + column, "-pk")
     )
     for b in orders.iterator(chunk_size=200):
         master = b.file.consol
-        reply = next((item for item in b.history if item["event"] in ("accept", "decline")), None)
-        response = datetime.fromisoformat(reply["at"]) if reply else None
+        response = logged_response(b)
         accepted = bool(b.confirmation)
+        timed = hours(b.applied_at, b.answered_at)
+        decided = accepted or b.state == "rejected"
+        events = {e["event"] for e in b.history}
+        original = datetime.fromisoformat(b.first_plan[-1]["arrive"]) if b.first_plan else None
+        actual = b.current_hops[-1].arrive if b.current_hops else None
         attached = list(b.loads.all())
         dims = dict(
             **lane(master),
@@ -80,30 +95,62 @@ def bookings(ws, q):
             jobs=house_ids(attached),
             accepted=accepted,
             rejected=b.state == "rejected",
-            received=accepted and reply is None,
+            received=accepted and response is None,
             confirmed=accepted if accepted or b.state == "rejected" else None,
             waiting=b.state == "requested",
             cancelled=b.state == "cancelled",
             review=b.review,
             response=hours(b.created_at, response),
+            actual_response=timed,
+            time_coverage=timed is not None if decided else None,
+            untimed=decided and timed is None,
+            rebooked="replace" in events,
+            flagged="change" in events,
+            original_ontime=punctual(actual, original) if original else None,
+            original_delay=minutes(actual, original) if original else None,
             pieces=b.pieces,
             kg=b.weight,
             cbm=b.volume,
         )
-        notes = [
-            extra("主单|MAWB", master.mbl or b.file.number, f"/work/air-files/{b.file_id}"),
+        registered = (
             extra("申请登记|Recorded", local(b.created_at)),
             extra("回执登记|Reply logged", local(response)),
+        )
+        documented = (
+            extra("实际申请|Actual request", local(b.applied_at)),
+            extra("实际首次答复|Actual first response", local(b.answered_at)),
+        )
+        comparison = (
+            extra(
+                "首次确认末程航班|First confirmed final flight",
+                b.first_plan[-1]["code"] if b.first_plan else None,
+            ),
+            extra("首次确认预计到达|First confirmed ETA", local(original)),
+            extra("末程实际到达|Actual final arrival", local(actual)),
+        )
+        notes = [
+            extra("主单|MAWB", master.mbl or b.file.number, f"/work/air-files/{b.file_id}"),
+            *registered,
+            *documented,
+            *comparison,
             *houses(attached),
         ]
         yield Fact(
-            timezone.localdate(b.created_at),
+            timezone.localdate(getattr(b, column)),
             b.number,
             f"/work/air-bookings/{b.pk}",
             dims,
             vals,
             notes,
             master.mbl,
+            source={
+                "response": registered,
+                "actual_response": documented,
+                "time_coverage": documented,
+                "untimed": documented,
+                "original_ontime": comparison,
+                "original_delay": comparison,
+            },
         )
 
 
@@ -158,6 +205,7 @@ def activity(ws, q):
             jobs=house_ids(attached),
             bookings=(b.pk,),
             airborne=(f.pk,) if h.depart else (),
+            carried=house_ids(attached) if h.depart else (),
             departed=h.depart is not None,
             pieces=b.pieces if h.depart else 0,
             kg=b.weight if h.depart else 0,
@@ -197,8 +245,12 @@ def activity(ws, q):
 AIR = Report(
     "air",
     "空运订舱|Air bookings",
-    "按订舱登记日、主单承运人及全程起讫地统计。补录已确认舱位纳入确认量，不推算回复时长。|By booking registration date, master carrier and through lane. Previously confirmed orders count as accepted without an inferred reply time.",
-    {"created": "订舱登记日|Recorded"},
+    "按主单承运人及全程起讫地统计，每批只计一次。实际响应采用凭据时刻，系统登记用时另列。|By master carrier and through lane. Each lot counts once. Actual response time uses documented timestamps. Logging intervals are separate.",
+    {
+        "created": "订舱登记日|Recorded",
+        "applied": "实际申请日|Requested",
+        "answered": "实际首次答复日|First response",
+    },
     ("carrier", *LANE, "booked_by", "owner", "direction", "state", "office"),
     (
         count("orders", "订舱批次|Bookings"),
@@ -216,10 +268,47 @@ AIR = Report(
             "已确认在已确认和已拒绝批次中的比例。包含确认后取消。|Confirmed among confirmed and declined orders, including post-confirmation cancellations.",
         ),
         mean(
+            "actual_response",
+            "平均实际响应时长|Actual response time",
+            "h",
+            "按凭据上的申请至首次确认或拒舱时刻计算，补录时也须有两个时刻。|From actual request to first acceptance or rejection. Both documented times are required, including prior confirmations.",
+        ),
+        rate(
+            "time_coverage",
+            "响应时刻齐备率|Response time coverage",
+            "曾确认和已拒绝的批次中，实际申请和首次答复时刻齐备的占比。|Confirmed or declined bookings with both actual timestamps.",
+        ),
+        Measure(
+            "untimed",
+            "响应时刻不全|Missing response times",
+            note="仅计曾确认或拒舱且缺少至少一个实际时刻的批次。|Only accepted or declined bookings missing at least one actual time.",
+        ),
+        mean(
             "response",
             "平均回复登记用时|Reply logging interval",
             "h",
             "从申请登记到首次确认或拒绝登记。|From registration to first acceptance or decline.",
+        ),
+        Measure(
+            "flagged",
+            "曾触发复核|Flagged for review",
+            note="因班期或衔接变动触发过复核的订舱批次，复核完成仍计入。|Booking lots with schedule or connection alerts, including resolved reviews.",
+        ),
+        Measure(
+            "rebooked",
+            "曾改配批次|Rebooked lots",
+            note="记录过航段替换的订舱批次，多次替换只计一次。|One per booking with at least one itinerary replacement.",
+        ),
+        rate(
+            "original_ontime",
+            "原订到达准点率|On time vs first confirmation",
+            "对比首次确认时的末程预计到达与有效末程实际到达，改配仍沿用首次确认。缺少任一时刻的批次不计。|Actual final arrival against the first confirmed itinerary, including after rebooking. Both timestamps are required.",
+        ),
+        mean(
+            "original_delay",
+            "原订平均到达延误|Delay vs first confirmation",
+            "分钟|min",
+            "按有原订末程到达计划和实际到达的批次计算，提前或准时为零。|All lots with original and actual arrival times. Early and on-time arrivals count as zero.",
         ),
         Measure("pieces", "登记件数|Recorded pieces"),
         Measure("kg", "登记毛重|Recorded weight", "kg", places=3),
@@ -245,6 +334,11 @@ FLIGHTS = Report(
         count("legs", "批次航段|Lot segments"),
         distinct("flights", "航班数|Flights"),
         distinct("airborne", "已起飞航班|Flights departed"),
+        distinct(
+            "carried",
+            "实际承运票数|Jobs flown",
+            "在所选范围内按已起飞航段的单票去重。一票拆批或中转仍只计一票。|Distinct shipments on departed segments within this scope. Split lots and transfers are counted once.",
+        ),
         distinct("files", "主单作业|Master files"),
         distinct("jobs", "关联单票|Jobs"),
         distinct("bookings", "订舱批次|Bookings"),

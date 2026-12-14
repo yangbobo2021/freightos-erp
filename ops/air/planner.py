@@ -14,6 +14,7 @@ from ..access import Conflict, record_event, revise
 from ..boards.base import link, note, option, suggestions, table
 from ..boards.forms import Lookup, choice, count, flag, instant, lines, ref, text
 from ..localization import message as localized
+from . import evidence
 from .common import ACTIVE, FIELDS, Amount, clock, demand, lane, local_time
 from .models import AirBooking, AirLoad, Flight, Hop
 
@@ -384,7 +385,7 @@ def chosen(d, skip=None):
     return flights
 
 
-def log_event(req, order, action, value, **fields):
+def log_event(req, order, action, value, *, previous=None, **fields):
     history = [
         *order.history,
         {
@@ -392,6 +393,7 @@ def log_event(req, order, action, value, **fields):
             "actor": req.user.username,
             "event": action,
             "receipt": value,
+            **({"previous": previous} if previous is not None else {}),
         },
     ]
     revise(order, history=history, **fields)
@@ -435,6 +437,8 @@ def build(board, file, d, *, partner=False):
         owner=board.req.member,
         state="confirmed" if recorded else "requested",
         confirmation=d["confirmation"],
+        first_plan=evidence.schedule(flights) if recorded else [],
+        **evidence.times(d.get("applied_at"), d.get("answered_at"), responded=recorded),
         **total.data(),
     )
     for house, part in pairs:
@@ -448,6 +452,8 @@ def build(board, file, d, *, partner=False):
         "booking_request",
         basis=d["request_ref"],
         confirmed=recorded,
+        applied_at=order.applied_at,
+        answered_at=order.answered_at,
         partner=partner,
         origin=c.origin,
         destination=c.destination,

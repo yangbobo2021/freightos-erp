@@ -11,7 +11,7 @@ EVENTS = {
     "revision": ("变更待核", "Review changes"),
     "slow": ("久候首次回执", "Slow first reply"),
 }
-FOCUS = {
+FORWARD_FOCUS = {
     "watch",
     "near",
     "slow",
@@ -25,6 +25,15 @@ FOCUS = {
     "cancelling",
     "with_history",
 }
+
+
+AIR_FOCUS = {"waiting", "rejected", "untimed", "rebooked", "review", "flagged"}
+
+
+def focused_bookings(report, metric):
+    return (report == "forward" and metric in FORWARD_FOCUS) or (
+        report == "air" and metric in AIR_FOCUS
+    )
 
 
 def ocean_details(row, q):
@@ -51,6 +60,7 @@ class Sample:
         self.limit = limit
         self.observed = []
         self.zeros = []
+        self.keys = set()
 
     def collect(self, row):
         if len(self.observed) >= self.limit:
@@ -58,7 +68,19 @@ class Sample:
         raw = self.measure.value(row.values)
         if raw is None:
             return
-        if self.report == "forward" and self.measure.key in FOCUS and not raw:
+        if self.report in ("air", "flights", "ocean") and self.measure.mode == "distinct":
+            if self.keys.issuperset(raw):
+                return
+            self.keys.update(raw)
+        # Non-flown sectors and connections do not contribute to flown
+        # or first-leg quantities. A zero review count still has supporting sectors.
+        if (
+            self.report == "flights"
+            and self.measure.key in ("pieces", "kg", "cbm", "first_kg", "first_pieces", "departed")
+            and not raw
+        ):
+            return
+        if focused_bookings(self.report, self.measure.key) and not raw:
             return
         if (
             self.report == "service"
@@ -100,6 +122,24 @@ class Sample:
                         target = href
                         details.append(number)
                         break
+            if self.report == "ocean":
+                details.extend(
+                    (
+                        row.dims["carrier"][1],
+                        row.dims["lane"][1],
+                        pair(row.dims["kind"][1])[int(q.en)],
+                        pair(row.dims["reply"][1])[int(q.en)],
+                    )
+                )
+                for title, amount, _link in row.source["clocks"]:
+                    details.append(pair(title)[int(q.en)] + " " + (amount or "—"))
+            if self.report in ("air", "flights"):
+                details.extend((row.dims["carrier"][1], row.dims["lane"][1]))
+                if self.report == "air":
+                    for title, amount, _link in row.source.get(self.measure.key, ()):
+                        details.append(pair(title)[int(q.en)] + " " + (amount or "—"))
+                else:
+                    details.append(pair(row.dims["leg"][1])[int(q.en)])
             if self.report == "contractcost":
                 details.extend((row.dims["party"][1], pair(row.dims["state"][1])[int(q.en)]))
             if self.report == "feecheck":

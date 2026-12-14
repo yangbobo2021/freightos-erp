@@ -7,6 +7,7 @@ from ops.models import Enquiry, Membership, Task
 
 from .air import AirCase
 from .sea import SeaCase
+from .test_questions import Ask
 
 
 class SeaActivity(SeaCase):
@@ -143,7 +144,7 @@ class SeaActivity(SeaCase):
             )
 
 
-class AirActivity(AirCase):
+class AirActivity(Ask, AirCase):
     def report(self, report="flights", **kw):
         return self.call("get", "performance", dict(report=report, **kw))
 
@@ -190,6 +191,24 @@ class AirActivity(AirCase):
         booking = self.report("air")["current"]["measures"]
         self.assertEqual(booking["received"]["value"], "1")
         self.assertIsNone(booking["response"]["value"])
+        self.assertEqual(booking["original_ontime"]["value"], "0.00")
+        self.assertEqual(
+            booking["original_delay"], dict(n=1, value="480.00", sum="480", denominator="1")
+        )
+        self.assertEqual(booking["rebooked"]["value"], "1")
+        result = self.ask("近30天空运订舱原订平均到达延误按航司")["proof"]
+        self.assertEqual(result["report"]["value"], "480.00")
+        self.assertIn("PN11", result["records"][0]["note"])
+        self.assertIn("末程实际到达", result["records"][0]["note"])
+        self.assertEqual(self.ask("近30天首程毛重按航司")["proof"]["report"]["value"], "120.000")
+        self.assertEqual([x["code"] for x in self.extra(order)["first_plan"]], ["PN10", "PN11"])
+        from ops.air.models import AirBooking
+
+        # Pre-upgrade records have no defensible baseline.
+        AirBooking.objects.filter(pk=order["id"]).update(first_plan=[])
+        legacy = self.report("air")["current"]["measures"]
+        self.assertIsNone(legacy["original_ontime"]["value"])
+        self.assertIsNone(legacy["original_delay"]["value"])
 
     def test_split_house_shared_flight_counted_once(self):
         self.setup_file()
@@ -212,6 +231,17 @@ class AirActivity(AirCase):
         )
         self.assertEqual(stats["first_kg"]["value"], "120.000")
         self.assertEqual(stats["first_pieces"]["value"], "12")
+        self.assertEqual(stats["carried"]["value"], "1")
+        result = self.ask("近30天实际承运票数按航司")["proof"]
+        self.assertEqual(result["report"]["value"], "1")
+        self.assertEqual(len(result["records"]), 1)
+        self.assertIn("首程", result["records"][0]["note"])
+        self.assertEqual(
+            self.ask("Shipments flown by airline in the last 30 days", lang="en")["proof"][
+                "report"
+            ]["value"],
+            "1",
+        )
 
     def test_accepted_rejected_and_pending_request_times(self):
         self.setup_file()

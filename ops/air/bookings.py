@@ -17,10 +17,10 @@ from ..boards.base import (
     suggestions,
     table,
 )
-from ..boards.forms import proof, text, validate
+from ..boards.forms import instant, proof, text, validate
 from ..models import Task
 from ..planning import SNAPSHOT, seal, unseal
-from . import partner
+from . import evidence, partner
 from .common import BOOKING, PLANNING, SEGMENT, Amount, clock, complete, demand, lane
 from .models import AirBooking, Hop
 from .planner import (
@@ -37,6 +37,7 @@ from .planner import (
 )
 
 EVENTS = {
+    "timing": "申请或答复时刻补正|Response times updated",
     "change": "班期变更|Schedule change",
     "accept": "承运确认|Confirmed",
     "decline": "承运拒绝|Rejected",
@@ -82,13 +83,13 @@ def finish_reviews(req, order, reason):
         complete(req, t, reason)
 
 
-def release_capacity(req, order, reason, status, action):
+def release_capacity(req, order, reason, status, action, **fields):
     current = active_hops(order)
     ensure_unpacked(current)
     for hop in current:
         revise(hop, active=False, retired=reason)
     touch([h.flight for h in current])
-    log_event(req, order, action, reason, reason=reason, state=status, review=False)
+    log_event(req, order, action, reason, reason=reason, state=status, review=False, **fields)
     finish_reviews(req, order, reason)
     revise(order.file)
 
@@ -262,6 +263,9 @@ class BookingBoard(Board):
                     ("主运单|MAWB", r.file.waybill.code),
                     ("申请凭据|Request", r.request_ref),
                     ("承运人回执|Response", r.confirmation),
+                    (evidence.APPLIED, stamp(r.applied_at)),
+                    (evidence.ANSWERED, stamp(r.answered_at)),
+                    ("系统登记|Logged", stamp(r.created_at)),
                     ("负责同事|Owner", r.owner.user.username),
                     ("最短衔接分钟|Minimum transfer", r.min_transfer),
                     ("终止原因|Reason", r.reason),
@@ -320,6 +324,8 @@ class BookingBoard(Board):
                 ],
             ),
             *self.handling(r, segments),
+            evidence.original(r),
+            evidence.history(r),
             table(
                 "已替换航段|Superseded",
                 ["序号|Leg", "航班|Flight", "变更依据|Evidence"],
@@ -348,6 +354,9 @@ class BookingBoard(Board):
                 "file": r.file_id,
                 "state": r.state,
                 "review": r.review,
+                "applied_at": r.applied_at,
+                "answered_at": r.answered_at,
+                "first_plan": r.first_plan,
                 "segments": [
                     {"id": h.pk, "state": h.state, "flight": h.flight_id, "sequence": h.sequence}
                     for h in segments
@@ -361,29 +370,60 @@ class BookingBoard(Board):
     def handling(self, r, segments):
         return []
 
+    def time_inputs(self, r):
+        return evidence.fields(r)
+
+    @command(
+        "timing",
+        "核对申请与答复时刻|Review booking times",
+        "time_inputs",
+        when=evidence.available,
+        help="按凭据补齐时间。修改已有时刻须由主管办理，清空字段会移除该时刻。|Enter documented times. Only a lead may change existing values. Clearing a field removes the time.",
+    )
+    def timing(self, r, d):
+        evidence.revision(self.req, r, d)
+
     @command(
         "accept",
         "承运确认|Confirm space",
-        [proof("承运人确认回执|Carrier confirmation")],
+        [
+            proof("承运人确认回执|Carrier confirmation"),
+            instant("answered_at", evidence.ANSWERED, False),
+        ],
         when=lambda r: r.state == "requested" and not r.review,
         style="primary",
     )
     def confirm(self, r, d):
-        check_remaining(r, [s.flight for s in active_hops(r)], r.min_transfer)
+        flights = [s.flight for s in active_hops(r)]
+        check_remaining(r, flights, r.min_transfer)
         log_event(
-            self.req, r, "accept", d["evidence"], state="confirmed", confirmation=d["evidence"]
+            self.req,
+            r,
+            "accept",
+            d["evidence"],
+            state="confirmed",
+            confirmation=d["evidence"],
+            first_plan=evidence.schedule(flights),
+            **evidence.times(r.applied_at, d.get("answered_at"), responded=True),
         )
         revise(r.file)
 
     @command(
         "decline",
         "记录拒舱|Carrier declined",
-        [proof("拒舱回执|Rejection notice")],
+        [proof("拒舱回执|Rejection notice"), instant("answered_at", evidence.ANSWERED, False)],
         when=lambda r: r.state == "requested",
         style="danger",
     )
     def decline(self, r, d):
-        release_capacity(self.req, r, d["evidence"], "rejected", "decline")
+        release_capacity(
+            self.req,
+            r,
+            d["evidence"],
+            "rejected",
+            "decline",
+            **evidence.times(r.applied_at, d.get("answered_at"), responded=True),
+        )
 
     @command(
         "cancel",

@@ -97,8 +97,7 @@ def requests(ws, q):
             auto_reply=reply if answered else None,
             manual_reply=not reply if answered and reply is not None else None,
         )
-        notes = [
-            extra("集运|Consolidation", b.consol.number, f"/consols/{b.consol_id}"),
+        clocks = (
             extra("提交|Requested", timezone.localtime(r.at).isoformat(timespec="minutes")),
             extra(
                 "回执|Reply",
@@ -106,6 +105,10 @@ def requests(ws, q):
                 if r.reply_time
                 else "",
             ),
+        )
+        notes = [
+            extra("集运|Consolidation", b.consol.number, f"/consols/{b.consol_id}"),
+            *clocks,
             extra("申请版本|Revision", r.seq),
             extra("申请时预计离港|ETD at submission", r.snapshot["etd"]),
             extra("承运确认号|Carrier reference", r.reference),
@@ -118,6 +121,7 @@ def requests(ws, q):
             values,
             notes,
             b.service_ref,
+            source={"clocks": clocks},
         )
 
 

@@ -28,7 +28,7 @@ from ..models import Stage
 from ..movement import Direction, reached
 from ..planning import SNAPSHOT
 from ..product import tracked
-from . import advice, assembly, disclosure, progress
+from . import advice, assembly, disclosure, evidence, progress
 from .common import (
     ACTIVE,
     BOOKING,
@@ -554,7 +554,11 @@ class AirFiles(Board):
             *ROUTE,
             *SCHEDULE,
             text("request_ref", "订舱申请号|Request reference", 160),
+            instant("applied_at", evidence.APPLIED, False),
             text("confirmation", "补录时的确认回执|Past confirmation", 300, False),
+            instant(
+                "answered_at", "补录时的实际首复时刻|First reply for a past confirmation", False
+            ),
         ]
 
     @command(

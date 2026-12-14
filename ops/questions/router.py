@@ -8,7 +8,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import ValidationError
 
 from ..access import COMMERCIAL, positive_id, require
-from ..assistant import NOTICE
+from ..assistant import NOTICE, WRITE_REPLY
 from ..models import Shipment
 from ..records import text_input
 from ..report_read import consistent_read
@@ -18,7 +18,7 @@ from .lookup import lookup
 from .references import KINDS, Reference, normalized, split
 
 DRAFT = re.compile(
-    r"邮件|通知|回复(?!占比|比例|率|用时|耗时|时长)|写信|客户进度|mail|draft|customer (?:message|update)|update (?:the )?(?:customer|client)",
+    rf"邮件|通知|{WRITE_REPLY}|写信|客户进度|mail|draft|customer (?:message|update)|update (?:the )?(?:customer|client)",
     re.I,
 )
 GLOBAL = re.compile(r"全公司|全机构|全部单票|全体|全局|company.wide|all shipments|workspace", re.I)

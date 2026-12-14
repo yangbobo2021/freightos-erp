@@ -792,9 +792,17 @@ F127,ops/tests/test_ocean.py::BookingTests.test_actual_application_amendment_con
 F128,ops/tests/test_activity.py::AirActivity.test_accepted_rejected_and_pending_request_times
 F128,ops/tests/test_activity.py::SeaActivity.test_report_initial_acceptance_automation_and_future_reference_is_not_self
 F128,ops/tests/test_activity.py::SeaActivity.test_written_reconciliation_does_not_count_as_instant_reply
+F128,ops/tests/test_airtiming.py::AirClocks.test_acceptance_near_midnight_and_original_plan_after_revision
+F128,ops/tests/test_airtiming.py::AirClocks.test_correction_cannot_follow_the_recorded_reply
+F128,ops/tests/test_airtiming.py::AirClocks.test_separate_documented_and_logged_times_require_a_response
+F128,ops/tests/test_branches.py::AirBranches.test_documented_air_response_uses_lots_not_office_averages
+F128,ops/tests/test_branches.py::SeaBranches.test_automation_weighted_by_known_requests_and_actual_replies
+F128,"web/tests/airperformance.spec.ts::Split air lots keep distinct jobs, documented reply times and operating lanes"
+F128,web/tests/forwardbook.spec.ts::trace a first reply through the forward book and verify it resolves existing work
 F129,ops/tests/test_agenda.py::AirAgenda.test_first_live_leg_cutoff_and_change_path
 F129,ops/tests/test_agenda.py::OceanAgenda.test_managed_booking_response_resolves_only_at_source
 F129,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
+F129,ops/tests/test_airtiming.py::AirClocks.test_acceptance_near_midnight_and_original_plan_after_revision
 F129,ops/tests/test_impact.py::AirImpact.test_approved_house_and_new_flight_evidence_only_show_allocated_pieces
 F129,ops/tests/test_ocean.py::BookingTests.test_actual_application_amendment_confirmation_and_schedule_reconciliation
 F129,ops/tests/test_schedule.py::ScheduleTests.test_preview_effect_confirm_replay_and_replacement
@@ -830,6 +838,7 @@ F143,ops/tests/test_branches.py::SeaBranches.test_automation_weighted_by_known_r
 F143,ops/tests/test_forwardbook.py::Watch.test_ask_forward_book_before_and_after_a_reply
 F143,ops/tests/test_forwardbook.py::Watch.test_percentile_sample_excludes_self_and_pending_is_counted_only_once
 F143,ops/tests/test_forwardbook.py::Watch.test_rework_cancel_and_deviation_track_the_actual_open_duty
+F143,web/tests/forwardbook.spec.ts::trace a first reply through the forward book and verify it resolves existing work
 F144,ops/tests/test_activity.py::SeaActivity.test_report_initial_acceptance_automation_and_future_reference_is_not_self
 F144,ops/tests/test_branches.py::SeaBranches.test_automation_weighted_by_known_requests_and_actual_replies
 F144,ops/tests/test_forwardbook.py::PartnerHistory.test_prealert_does_not_invent_a_local_request_or_wait
@@ -851,6 +860,8 @@ F147,ops/tests/test_ports.py::PortTests.test_forecast_separates_estimate_operato
 F149,ops/tests/test_activity.py::AirActivity.test_prior_confirmation_has_no_response_interval_and_replaced_segment_excluded
 F149,ops/tests/test_activity.py::AirActivity.test_split_house_shared_flight_counted_once
 F149,ops/tests/test_branches.py::AirBranches.test_confirmed_air_bookings_keep_previously_confirmed_lots_out_of_response_time
+F149,ops/tests/test_branches.py::AirBranches.test_documented_air_response_uses_lots_not_office_averages
+F149,"web/tests/airperformance.spec.ts::Split air lots keep distinct jobs, documented reply times and operating lanes"
 F150,ops/tests/test_combinations.py::Combinations.test_all_freight_profiles_reconcile_to_report_across_borders
 F150,ops/tests/test_metrics.py::TrafficReports.test_one_shared_box_distinct_globally_and_within_either_customer
 F150,ops/tests/test_metrics.py::TrafficReports.test_separate_units_weights_countries_missing_and_cancelled_jobs

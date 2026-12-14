@@ -16,7 +16,7 @@ from ..metrics.engine import evaluate
 from ..metrics.views import validated, visible
 from ..report_read import consistent_read
 from . import filters, finance, followups, intents, limits, periods, variance
-from .sources import FOCUS, Sample
+from .sources import Sample, focused_bookings
 
 REPORT = re.compile(
     r"报表|经营分析|统计|指标|数据分析|运营分析|\breport(s)?\b|\bkpi\b|\bmetrics?\b", re.I
@@ -281,8 +281,15 @@ def render(q, report, metric, group, old, text, mode, *, params=None):
     ]
     contributors = examples.records(q, show)
     notes = [label(q, measure.note or report.note)]
-    focused = report.key == "forward" and metric in FOCUS
-    if focused:
+    focused = focused_bookings(report.key, metric)
+    if focused and report.key == "air":
+        notes.append(
+            t(
+                "展开列出命中批次，点订舱可核对航段与凭据。",
+                "Open matching lots to check their itinerary and evidence.",
+            )
+        )
+    elif focused:
         notes.append(
             t(
                 "只列命中的订舱示例，可点开核对当前待办与同线路回执。",

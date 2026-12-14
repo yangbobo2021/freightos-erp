@@ -2102,5 +2102,10 @@
   "请由另一位主管核准未补回记录。": "A different manager must review this shortfall.",
   "只有产地证明项目可以指定原产地。": "Only an origin certificate requirement may specify a country of origin.",
   "{0} · 请核对所需原产地与证明范围。": "{0} · Check the required origin against the certificate.",
-  "本票已有点收差异，请先核实原委托件数。": "A tally discrepancy exists. Check the original booked quantity first."
+  "本票已有点收差异，请先核实原委托件数。": "A tally discrepancy exists. Check the original booked quantity first.",
+  "未取得承运确认或拒舱回执，不能记录答复时刻。": "Record the carrier's confirmation or refusal before dating its reply.",
+  "承运凭据的申请或答复时刻不能晚于现在。": "Request and reply times cannot be in the future.",
+  "承运人首次答复时刻早于申请。": "The carrier's first response precedes the request.",
+  "申请与答复时刻没有变化。": "Neither request nor reply time changed.",
+  "凭据时刻不能晚于首次登记答复。": "Evidence cannot be dated later than the first logged response."
 }

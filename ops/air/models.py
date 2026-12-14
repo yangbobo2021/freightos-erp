@@ -116,6 +116,9 @@ class AirBooking(Numbered, FreightAmount):
     request_ref = m.CharField(max_length=160)
     confirmation = m.CharField(max_length=300, blank=True)
     min_transfer = m.PositiveIntegerField()
+    applied_at = m.DateTimeField(null=True)
+    answered_at = m.DateTimeField(null=True)
+    first_plan = m.JSONField(default=list)
     review = m.BooleanField(default=False)
     reason = m.CharField(max_length=300, blank=True)
     owner = m.ForeignKey(Membership, on_delete=P)
@@ -125,6 +128,22 @@ class AirBooking(Numbered, FreightAmount):
         constraints = [
             *Numbered.Meta.constraints,
             m.UniqueConstraint(fields=["workspace", "request_ref"], name="air_request_ref"),
+            m.CheckConstraint(
+                condition=m.Q(applied_at__isnull=True)
+                | m.Q(answered_at__isnull=True)
+                | m.Q(answered_at__gte=m.F("applied_at")),
+                name="air_reply_clock",
+            ),
+            m.CheckConstraint(
+                condition=m.Q(answered_at__isnull=True)
+                | ~m.Q(confirmation="")
+                | m.Q(state="rejected"),
+                name="air_reply_result",
+            ),
+        ]
+        indexes = [
+            m.Index(fields=["workspace", "applied_at"]),
+            m.Index(fields=["workspace", "answered_at"]),
         ]
 
 

@@ -30,7 +30,7 @@ ORDER = {
 }
 COMMON = re.compile(
     r"本期|上期|环比|相比|对比|比较|对照|查看|改成|换成|改为|改看|继续|只看|重新|核对|刷新|"
-    r"按|哪[个些家]?|变化|变动|差异|最大|最大值|最少|明显|显著|排名|排序|最多|分支(?:机构)?|办事处|分公司|"
+    r"按|哪[个些家]?|变化|变动|差异|最大|最大值|最少|明显|显著|排名|排序|最多|(?:各|跨|多)?(?:分支(?:机构)?|办事处|分公司)|"
     r"所选|当前|这几家|地区|区域|所在地|多少|如何|情况|表现|再查|更新|来源|记录|明细|数据|请问|请|了|看|的|是|呢|有|在|和|"
     r"\b(?:in|on|the|this|a|at|by|among|across|of|for|with|show|me|and|compared?|which|what|"
     r"is|are|did|has|have|had|was|were|how|many|much|now|current|period|change[sd]?|"
@@ -93,6 +93,14 @@ def interpret(q, text, prior, specs):
             targets.append(k)
             words = re.sub(expression, " ", words, flags=re.I)
     targets = list(dict.fromkeys([*targets, *intents.measure(words)]))
+    # A plain measurement asks about this period. Ranking a change
+    # requires comparable observations in the prior period as well.
+    if (
+        targets
+        and not sort
+        and not re.search(r"变化|变动|环比|\b(?:change[sd]?|growth)\b", words, re.I)
+    ):
+        order = "high"
     if len(targets) > 1:
         raise problem(q)
     remaining = intents.residual(words)

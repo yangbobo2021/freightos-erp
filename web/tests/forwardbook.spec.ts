@@ -8,6 +8,7 @@ test("trace a first reply through the forward book and verify it resolves existi
   browser,
   add,
 }) => {
+  test.slow()
   const token = unique(),
     carrier = "Pacific Lane " + token
   const customer = await add("customers", { name: "Forward book " + token })
@@ -148,4 +149,62 @@ test("trace a first reply through the forward book and verify it resolves existi
   await expect(p).toHaveURL(first.link)
   await p.goto(report)
   await expect(list).toContainText("当前条件下没有明细")
+
+  // A change request counts as a first reply. A later acceptance must
+  // change conversion without silently turning the earlier reply into an acceptance.
+  const amended = await request("C", -4)
+  const path = amended.link.slice(1)
+  const change = await add(
+    path + "/reply",
+    {
+      at: day(-4) + "T11:00:00+08:00",
+      evidence: "Address check requested",
+      reply: "change",
+      reference: "CH-" + token,
+    },
+    amended.version,
+  )
+  const corrected = await add(
+    path + "/request",
+    { at: day(-4) + "T12:00:00+08:00", evidence: "Delivery address verified", via: "manual" },
+    change.version,
+  )
+  await add(
+    path + "/reply",
+    { at: day(-4) + "T13:00:00+08:00", evidence: "Verified", reply: "accept", reference: "CG-" + token },
+    corrected.version,
+  )
+  await p.setViewportSize({ width: 1280, height: 850 })
+  await p.goto(
+    "/analytics?report=ocean&metric=acceptance&group=lane&f_carrier=" + encodeURIComponent(carrier),
+  )
+  const value = p.locator(".mt-kpis [aria-pressed=true] b")
+  const metric = p.getByLabel("分析指标")
+  await expect(value).toHaveText("66.67%")
+  await expect(p.locator(".mt-rank")).toContainText("CNSHA → DEHAM")
+  await expect(list.locator("tbody tr")).toHaveCount(4)
+  for (const [by, n] of [
+    ["converted", "100.00%"],
+    ["first_response", "12.00"],
+    ["response", "9.25"],
+    ["changed", "1"],
+  ]) {
+    await metric.selectOption(by)
+    await expect(value).toHaveText(n)
+  }
+  await p.getByLabel("分组维度").selectOption("office")
+  await expect(p.locator(".mt-rank")).toHaveCount(1)
+  await button(p, "追问报表").click()
+  const input = dialog(p).getByLabel("业务问题")
+  await input.fill("近30天海运订舱平均首次响应时间按承运人")
+  await input.press("Enter")
+  const proof = dialog(p).locator(".answer-basis").last()
+  await expect(proof).toContainText(amended.number + " / 1")
+  await expect(proof).not.toContainText(amended.number + " / 2")
+  await expect(proof).toContainText("补正")
+  await expect(proof).toContainText("CNSHA → DEHAM")
+  await expect(proof.locator('a[href^="/work/ocean-bookings/"]')).toHaveCount(3)
+  await proof.locator("details:not([open]) summary").click()
+  await proof.locator('a[href="' + amended.link + '"]').click()
+  await expect(p.locator("main")).toContainText("Address check requested")
 })
