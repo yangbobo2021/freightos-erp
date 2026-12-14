@@ -23,6 +23,7 @@ THROUGH = {
     "ExciseReturn_moves": ("excisereturn", "excisemove"),
     "Screening_controls": ("screening", "tradecontrol"),
     "Screening_editions": ("screening", "screeninglist"),
+    "CertificateVersion_catalogues": ("certificateversion", "cargoedition"),
 }
 SENSITIVE = re.compile(
     r"(?:token|password|secret|private_key|api_key|passcode|session|salt|credential_hash)", re.I

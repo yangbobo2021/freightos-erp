@@ -217,6 +217,9 @@ def accept_jobs(req, x, rows):
         elif form:
             j = form.save(version=j.version + 1)
             on_job(req, j)
+            from ..dossiers.declaration import on_job as declaration_change
+
+            declaration_change(req, j)
             job_changed(req, j)
         jobs.append(j)
     return jobs

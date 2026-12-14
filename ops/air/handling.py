@@ -121,6 +121,9 @@ def verify_load(hop, at, point="load", *, receipt=None):
 
         verify_party(h, disclosure.local_day(h.shipment, at))
         disclosure.guard(h, point, at)
+        from ..dossiers.declaration import checkpoint
+
+        checkpoint(h.shipment, at, depart=point == "depart")
         verify_cargo(h.shipment)
         if not external:
             demand(

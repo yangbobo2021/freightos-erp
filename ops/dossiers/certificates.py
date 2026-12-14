@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 from django.utils import timezone
 
-from ..access import LEADS, Conflict, revise
+from ..access import LEADS, Conflict, require, revise
 from ..boards.base import (
     Board,
     command,
@@ -23,6 +23,7 @@ from ..boards.forms import area, choice, day, instant, lines, pair, proof, ref, 
 from ..boards.freight import JOBS, country, digest, ensure, lane
 from ..freight import verify_cargo
 from ..records import ensure_open
+from . import declaration
 from .common import (
     AUTHORS,
     CERT_SLUG,
@@ -155,6 +156,10 @@ class Certificates(Board):
     }
     select = ("shipment", "confirmed__user")
 
+    def query(self):
+        q = super().query()
+        return q if self.req.member.role in declaration.ACCESS else q.exclude(kind=declaration.KIND)
+
     def row(self, c):
         return [
             link(c, self.slug),
@@ -194,7 +199,9 @@ class Certificates(Board):
         if not valid:
             warnings.append(
                 note(
-                    "现有货项或收发货人与底稿不符。请复核原证适用性。|Shipment facts changed. Recheck scope.",
+                    "原件、版本、行程或货项已变化，请核实外部处置并补正。|Check source, edition, itinerary and cargo changes. Confirm any external action and correct."
+                    if c.kind == declaration.KIND
+                    else "现有货项或收发货人与底稿不符。请复核原证适用性。|Shipment facts changed. Recheck scope.",
                     "warning",
                 )
             )
@@ -230,6 +237,24 @@ class Certificates(Board):
             ],
         )
         sheet = rows(v.items) if v else None
+        special = v.facts.get("declaration") if v else None
+        if special and c.state in ("sent", "received", "verified", "recheck") and not valid:
+            warnings.append(
+                note(
+                    "请联系签发方及接收方核实处置结果。负责人登记撤销后另建申请。|Contact the issuer and recipients. A lead must record withdrawal before starting over.",
+                    "danger",
+                )
+            )
+        if c.kind == declaration.KIND and c.state in ("draft", "change"):
+            warnings.append(
+                note(
+                    "请确认原件已复核且每个运输方式均有适用的授权资料。|Check that the original has been reviewed and every mode has authorized data.",
+                    "info",
+                    "/work/cargo-editions"
+                    if self.req.member.role in declaration.references.INSPECT
+                    else "",
+                )
+            )
         revisions = table(
             "申报历史|Application history",
             [
@@ -278,7 +303,7 @@ class Certificates(Board):
         )
         return page(
             facts,
-            sheet,
+            *([sheet] if not special else declaration.summary(special)),
             evidence,
             revisions,
             used,
@@ -291,7 +316,9 @@ class Certificates(Board):
                 "reference": c.reference,
                 "document": c.document_id,
             },
-            prints=[
+            prints=(declaration.copies(c, v) if valid else [])
+            if special
+            else [
                 dict(
                     title=pair("证明申请核对稿|Application working copy"),
                     code=f"{c.number} R{v.revision}",
@@ -320,10 +347,101 @@ class Certificates(Board):
         style="primary",
     )
     def new(self, r, d):
+        if d["kind"] == declaration.KIND:
+            require(self.req, declaration.AUTHORS)
+            ensure(not d["country"], "申报资料须覆盖全部相关货项，请留空原产地筛选。")
+            ensure(
+                not d["shipment"]
+                .trade_certificates.filter(
+                    kind=declaration.KIND, jurisdiction=d["jurisdiction"], state="recheck"
+                )
+                .exists(),
+                "请先核实此前声明的对外处置结果并登记撤回。",
+            )
+            declaration.worksheet(
+                Certificate(shipment=d["shipment"], jurisdiction=d["jurisdiction"])
+            )
         ensure(d["kind"] not in ORIGIN or d["country"], "产地证明请明确原产地。")
         c = self.add(Certificate, "CE", **d)
         transition(self, c, "draft", d["scheme"])
         return c
+
+    def edition_fields(self, c):
+        return [
+            choice(
+                "revision",
+                "制单版本|Working revision",
+                {str(v): "R" + str(v) for v in c.versions.values_list("revision", flat=True)},
+            )
+        ]
+
+    @command(
+        "compare-revision",
+        "查看声明历史|Inspect prior worksheet",
+        "edition_fields",
+        roles=declaration.ACCESS,
+        when=lambda c: c.kind == declaration.KIND and c.revision > 0,
+        preview=True,
+    )
+    def prior(self, c, d):
+        version = c.versions.get(revision=int(d["revision"]))
+        return suggestions(
+            "",
+            [
+                option(
+                    "历史核对记录|Historical worksheet",
+                    c.number + " · R" + d["revision"],
+                    {},
+                    declaration.summary(version.facts["declaration"]),
+                )
+            ],
+            "仅供追溯。请按当前有效版本办理。|For traceability. Use only current references for new work.",
+        )
+
+    @command(
+        "source-change",
+        "登记资料变动|Record changed evidence",
+        [proof("变动来源与核实结果|Source change and verification")],
+        roles=declaration.AUTHORS,
+        when=lambda c: (
+            c.kind == declaration.KIND
+            and c.state in ("review", "ready", "sent", "received", "verified")
+            and not fresh(c)
+        ),
+    )
+    def flag(self, c, d):
+        declaration.affected(self.req, self.query().filter(pk=c.pk), d["evidence"])
+        c.refresh_from_db()
+
+    def declare_fields(self, c):
+        return declaration.fields(c)
+
+    @command(
+        "draft-declaration",
+        "核对危险货物声明|Check dangerous goods declaration",
+        "declare_fields",
+        preview=True,
+        style="ai",
+        roles=declaration.AUTHORS,
+        when=declaration.preparing,
+        help="逐项核对原件与有权使用的资料。系统不会推断归类或签发声明。|Compare each source line to authorized references. The system does not assign classifications or issue declarations.",
+    )
+    def declare(self, c, d):
+        return declaration.previews(c, d)
+
+    def submission_fields(self, c):
+        return declaration.fields(c, commit=True)
+
+    @command(
+        "prepare-declaration",
+        "提交声明底稿|Submit working copy",
+        "submission_fields",
+        style="hidden",
+        roles=declaration.AUTHORS,
+        when=declaration.preparing,
+    )
+    def lodge(self, c, d):
+        declaration.prepare(self, c, d)
 
     @command(
         "plan",
@@ -331,7 +449,7 @@ class Certificates(Board):
         [],
         preview=True,
         style="ai",
-        when=lambda c: c.state in ("draft", "change"),
+        when=lambda c: c.kind != declaration.KIND and c.state in ("draft", "change"),
     )
     def plan(self, c, d):
         eligible = sources(c)
@@ -387,7 +505,7 @@ class Certificates(Board):
         "prepare",
         "填制并送复核|Prepare for review",
         "inputs",
-        when=lambda c: c.state in ("draft", "change"),
+        when=lambda c: c.kind != declaration.KIND and c.state in ("draft", "change"),
         style="primary",
     )
     def prepare(self, c, d):
@@ -502,6 +620,12 @@ class Certificates(Board):
                 "签发或有效日期不符。",
             )
             doc = d["document"]
+            if c.kind == declaration.KIND:
+                ensure(
+                    doc.pk != v.source_document_id
+                    and doc.checksum != v.facts["declaration"]["source"]["original"][3],
+                    "请上传独立的实际签发原件，不能以申请依据替代。",
+                )
             ensure(
                 not doc.certificates.exclude(state__in=["revoked", "void"]).exists(),
                 "该原件已关联在用证明。",

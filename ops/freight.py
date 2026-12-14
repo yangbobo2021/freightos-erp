@@ -190,6 +190,9 @@ class ChildRecords(EditRecords):
             from .brokerage.service import on_job
 
             on_job(self.request, job)
+        from .dossiers.declaration import on_job as declaration_change
+
+        declaration_change(self.request, job)
         record_event(
             self.request,
             job,

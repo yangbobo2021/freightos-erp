@@ -319,6 +319,11 @@ def next_step(task, board, obj):
     if slug == "hub-plans":
         return need("recount" if task.source == "tally" else "change")
     if slug == "certificates":
+        if obj.kind == "declaration":
+            if obj.state in ("draft", "change"):
+                return need("draft-declaration")
+            if obj.state == "recheck":
+                return need("withdraw")
         if obj.state in ("review", "received"):
             item = _related(obj, "versions")
             if not item:

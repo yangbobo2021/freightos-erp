@@ -25,6 +25,7 @@ ORIGINALS = {
     "ops_oceanadvice": "source",
     "ops_openingbatch": "data",
     "ops_carriernotice": "data",
+    "ops_cargoedition": "payload",
 }
 
 

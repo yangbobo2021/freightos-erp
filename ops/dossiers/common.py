@@ -23,6 +23,7 @@ CERTIFICATES = {
     "condition": "温控或专项证明|Special handling evidence",
     "quality": "质量证明|Quality",
     "regulated": "监管随附证明|Regulated goods evidence",
+    "declaration": "危险货物声明|Dangerous goods declaration",
 }
 FILES = {
     "invoice": "商业发票|Commercial invoice",
@@ -57,6 +58,7 @@ PAPERS = {
     "ready": "待送审|Ready",
     "sent": "待答复|Filed",
     "change": "待补料|Changes",
+    "recheck": "需核实处置|Disposition required",
     "received": "待验真|Check required",
     "verified": "已验真|Verified",
     "revoked": "已撤销|Revoked",
@@ -157,6 +159,10 @@ def fresh(c, v=None):
         return True
     if v.facts["shipment"] != shipment_facts(c.shipment):
         return False
+    if c.kind == "declaration":
+        from .declaration import current
+
+        return current(c, v)
     lines = source(c.shipment)
     return all((o := lines.get(str(x["goods"]["pk"]))) and x["goods"] == cargo(o) for x in v.items)
 

@@ -60,7 +60,12 @@ def default_kinds(r, origin):
             kinds.append("insurance")
     if origin in ("preference", "origin"):
         kinds.append(origin)
-    if j.category in REVIEWED:
+    if (
+        j.category == Category.HAZARDOUS
+        or j.cargo_lines.filter(void_reason="", category=Category.HAZARDOUS).exists()
+    ):
+        kinds.append("declaration")
+    if j.category in REVIEWED and j.category != Category.HAZARDOUS:
         kinds.append(
             "condition" if j.category in (Category.COLD, Category.MEDICAL) else "regulated"
         )

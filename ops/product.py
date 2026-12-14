@@ -17,7 +17,7 @@ BASE = frozenset(
     time-tariffs container-fees ocean-bills sea-claims sea-units ocean-bookings
     hub-terms hub-clearing hub-stations hub-runs hub-plans
     exchange-rates advance-policies advance-reports
-    screening-lists trade-controls screenings certificates dossiers
+    screening-lists cargo-editions trade-controls screenings certificates dossiers
     waybills air-credentials air-files air-declarations flights air-incidents air-units air-bookings
 """.split()
 )

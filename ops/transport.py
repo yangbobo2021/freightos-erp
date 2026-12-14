@@ -127,6 +127,9 @@ class Consols(EditRecords):
             self.request,
             notices.DispatchNotice.objects.filter(shipment__consol=serializer.instance),
         )
+        from .dossiers.declaration import on_master
+
+        on_master(self.request, serializer.instance)
         if before != serializer.instance.mbl:
             for job in serializer.instance.shipments.filter(broker_cases__isnull=False).distinct():
                 on_job(self.request, job)
@@ -728,6 +731,9 @@ class Shipments(EditRecords):
 
         super().perform_update(serializer)
         on_job(self.request, serializer.instance)
+        from .dossiers.declaration import on_job as declaration_change
+
+        declaration_change(self.request, serializer.instance)
         notices.job_changed(self.request, serializer.instance)
 
     def perform_create(self, serializer):

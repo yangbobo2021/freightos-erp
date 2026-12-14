@@ -118,3 +118,30 @@ class PotentialMatch(Record):
         constraints = [
             m.UniqueConstraint(fields=["screening", "position"], name="identified_match")
         ]
+
+
+class CargoEdition(Reviewed):
+    """A workspace's authorized reference for a mode and jurisdiction."""
+
+    code = m.CharField(max_length=32)
+    mode = m.CharField(max_length=12)
+    jurisdiction = m.CharField(max_length=2, blank=True)
+    edition = m.CharField(max_length=80)
+    as_of = m.DateField()
+    review_by = m.DateField()
+    publisher = m.CharField(max_length=240)
+    checksum = m.CharField(max_length=64)
+    rows = m.PositiveIntegerField()
+    payload = m.BinaryField()
+    baseline = m.ForeignKey("self", on_delete=P, related_name="updates", null=True)
+
+    class Meta(Reviewed.Meta):
+        constraints = [
+            *Reviewed.Meta.constraints,
+            m.UniqueConstraint(fields=["workspace", "code", "edition"], name="one_cargo_edition"),
+            m.UniqueConstraint(
+                fields=["workspace", "code"],
+                condition=m.Q(state="active"),
+                name="one_active_cargo_edition",
+            ),
+        ]

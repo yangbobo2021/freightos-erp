@@ -39,6 +39,8 @@ class Certificate(Numbered):
 
 
 class CertificateVersion(Record):
+    catalogues = m.ManyToManyField("ops.CargoEdition", related_name="versions")
+    source_document = m.ForeignKey(Document, on_delete=P, related_name="applications", null=True)
     certificate = m.ForeignKey(Certificate, on_delete=P, related_name="versions")
     revision = m.PositiveIntegerField()
     author = m.ForeignKey(Membership, on_delete=P, related_name="+")

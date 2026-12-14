@@ -74,6 +74,9 @@ def verify_job(j, at, checked):
     ensure(not j.order_batches.filter(state="reserved").exists(), "请先复核发运批次。")
     advance(j, "load", at, checked)
     guard(j, day=timezone.localdate(at))
+    from ..dossiers.declaration import checkpoint
+
+    checkpoint(j, at, depart=True)
     operator_hooks.customs_release(j, "export", at)
     verify_cargo(j)
     validate_total(j)

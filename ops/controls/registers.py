@@ -68,6 +68,14 @@ class Reviewable(Board):
             ],
         )
 
+    def updated(self, record):
+        from .service import reopen_affected
+
+        reopen_affected(self.req, record)
+
+    def activated(self, record, prior):
+        pass
+
     def previous(self, r):
         return self.query().filter(code=r.code, state="active").exclude(pk=r.pk).first()
 
@@ -91,24 +99,22 @@ class Reviewable(Board):
             if prior:
                 revise(prior, state="superseded", reason=r.number)
                 record_event(self.req, prior, "superseded", replacement=r.number)
-                from .service import reopen_affected
-
-                reopen_affected(self.req, prior)
+                self.updated(prior)
         revise(
             r,
             state="active" if accept else "rejected",
             decision=d["evidence"],
             reviewer=self.req.member,
         )
+        if accept:
+            self.activated(r, prior)
 
     @command(
         "withdraw", "停止使用|Withdraw", [proof()], roles=LEADS, when=lambda r: r.state == "active"
     )
     def withdraw(self, r, d):
         revise(r, state="withdrawn", reason=d["evidence"])
-        from .service import reopen_affected
-
-        reopen_affected(self.req, r)
+        self.updated(r)
 
 
 def source_details(x):

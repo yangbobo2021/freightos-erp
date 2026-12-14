@@ -333,6 +333,7 @@ def pack(board, u, d):
         raise Conflict("装载余额已经改变，请重新分配。")
     choices = {s.key: s for s in rows if s.left.pieces > 0}
     used = load(u)
+    checked = set()
     for x in d["items"]:
         s = choices.pop(x["source"], None)
         ensure(s, "行号重复或已无余量。")
@@ -347,6 +348,11 @@ def pack(board, u, d):
 
         first_handover(j, d["at"])
         verify_cargo(j)
+        if j.pk not in checked:
+            from ..dossiers.declaration import checkpoint
+
+            checkpoint(j, d["at"])
+            checked.add(j.pk)
         if s.line and s.line.category in REVIEWED:
             ensure(s.line.clearance_ref, "特殊货物缺少专项复核凭证。")
         if s.line:

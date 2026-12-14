@@ -71,6 +71,9 @@ def save_lines(req, job, lines, source, revision, clearance, *, doc=None, number
     )
     revise(job)
     on_job(req, job)
+    from ..dossiers.declaration import on_job as declaration_change
+
+    declaration_change(req, job)
     record_event(req, job, "items", source=source, revision=revision, lines=created)
     return created
 

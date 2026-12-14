@@ -142,7 +142,9 @@ def invalidate(req, p, explanation, ids=None):
 
 def on_document(req, doc):
     from ..brokerage.service import on_document as broker_document
+    from .declaration import on_document as declaration_source
 
+    declaration_source(req, doc)
     broker_document(req, doc)
     related = (
         doc.deliverables.exclude(state="void")
