@@ -2056,5 +2056,16 @@
   "{0} · 未找到该对照号，请核实原件和授权版本。": "{0} · Reference key missing. Check the original and authorized edition.",
   "{0} · 请先核实危险货物声明的约定回执及交接时刻。": "{0} · Check required declaration receipts and the handover time first.",
   "{0} · {1} 的编号、归类或组别与资料不一致，请退回核实。": "{0} · The identifier, class or group for {1} differs from the source. Return for verification.",
-  "请先核实此前声明的对外处置结果并登记撤回。": "Confirm the previous declaration's disposition with the recipient and record withdrawal first."
+  "请先核实此前声明的对外处置结果并登记撤回。": "Confirm the previous declaration's disposition with the recipient and record withdrawal first.",
+  "同一单票不能同时指定和暂缓。": "A shipment cannot be both pinned and deferred.",
+  "指定协议或暂缓单票时请填写理由。": "Give a reason to pin an agreement or defer a shipment.",
+  "请勿重复选取单票。": "Select each shipment only once.",
+  "单票不可用、已有预留或不在待分配范围。": "A shipment is unavailable, already reserved or no longer eligible.",
+  "协议、交期或可用运力有变化，请重新计算。": "Agreement, deadline or free capacity changed. Recalculate the plan.",
+  "请确认已核对承运协议、未分配业务与占用依据。": "Confirm you checked agreements, unallocated shipments and reservation evidence.",
+  "承运分配方案已过期或有变化，请重新计算。": "The carrier plan expired or changed. Calculate it again.",
+  "采购总额超出排程范围，请拆分批次。": "The purchase amount exceeds planning limits. Use smaller batches.",
+  "指定的协议合计超过可用运力，请调整后重新计算。": "Pinned agreements exceed available capacity. Adjust the selection and recalculate.",
+  "指定协议已不适用，请重新选择或取消指定。": "The pinned agreement no longer applies. Change or unpin it.",
+  "候选合同过多，请按线路或客户拆分批次。": "Too many candidate agreements. Split by lane or customer."
 }

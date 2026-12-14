@@ -61,16 +61,21 @@ class Route:
     def today(self):
         return timezone.localdate(timezone=ZoneInfo(self.legs[0][0].calendar.zone))
 
-    def forward(self, ready):
+    def forward(self, ready, *, departure=None, arrival=None, slots=None):
         cursor = ready
         schedule = []
         for leg, cal in self.legs:
             start = cal.reach(cursor)
             staged = cal.work(start, leg.preparation)
             if not schedule:
-                staged = max(staged, self.pool.start)
+                staged = max(staged, self.pool.start, departure or self.pool.start)
+            booked = slots[len(schedule)] if slots else None
+            if booked:
+                staged = max(staged, booked[0])
             depart = cal.reach(staged, 1, leg.weekdays)
             arrive = offset(depart, leg.transit)
+            if booked:
+                arrive = max(arrive, booked[1])
             schedule.append(
                 dict(
                     origin=leg.origin,
@@ -85,7 +90,7 @@ class Route:
                 )
             )
             cursor = arrive
-        return self.end.work(cursor, self.pool.delivery_days), schedule
+        return self.end.work(max(cursor, arrival or cursor), self.pool.delivery_days), schedule
 
     def backward(self, deadline):
         cursor = self.end.work(deadline, self.pool.delivery_days, -1)
@@ -108,9 +113,17 @@ class Route:
             cursor = ready
         return cursor, list(reversed(final))
 
-    def plan(self, ready, deadline=None):
-        finish, schedule = self.forward(ready)
-        latest, reverse = self.backward(deadline) if deadline else (None, [])
+    def plan(self, ready, deadline=None, *, fixed=None):
+        if fixed:
+            # A fixed sailing cannot move to match the contract's fastest weekly service.
+            # The destination cannot process the shipment before the later of both ETAs.
+            finish, schedule = self.forward(
+                ready, departure=fixed.etd, arrival=fixed.eta, slots=getattr(fixed, "slots", None)
+            )
+            latest, reverse = None, []
+        else:
+            finish, schedule = self.forward(ready)
+            latest, reverse = self.backward(deadline) if deadline else (None, [])
         departure = schedule[0]["depart"]
         return dict(
             ready=str(ready),

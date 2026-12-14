@@ -20,6 +20,7 @@ from .billing.views import Bills
 from .boards.related import Backlog
 from .boards.views import urlpatterns as board_urls
 from .commercial import Quotes, Rates
+from .contracts import allocation
 from .decisions.views import Briefs, ReadInstruction, Studio
 from .directory.catalogue import Products, Sites
 from .directory.parties import Compare, Customers
@@ -95,6 +96,8 @@ urlpatterns = (
         path("air-charges/<int:pk>/", rating_views.AirCharges.as_view()),
         path("air-charges/<int:pk>/preview/", rating_views.Preview.as_view()),
         path("air-charges/<int:pk>/<int:entry>/withdraw/", rating_views.Withdraw.as_view()),
+        path("capacity/", allocation.Capacity.as_view()),
+        path("capacity/preview/", allocation.Preview.as_view()),
         path("flight-recovery/<int:pk>/", Recovery.as_view()),
         path("flight-recovery/<int:pk>/preview/", Coordinate.as_view()),
         path("opening-balances/preview/", opening.Preview.as_view()),

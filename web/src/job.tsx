@@ -17,7 +17,7 @@ import { Brokerage, brokerNext } from "./brokerage"
 import { carrierNext } from "./carriage"
 import { FreightPanel } from "./freight"
 import { icons, stageName, waterMode, modeLabel, equipmentList } from "./movement"
-import { commercial, finance, staff } from "./labels"
+import { commercial, finance, sales, staff } from "./labels"
 import { Link, useSearchParams } from "react-router-dom"
 import {
   ArrowRight,
@@ -445,6 +445,26 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
                   <Link className="btn" to={"/work/service-cases?shipment=" + job.id}>
                     {t("服务工单", "Service requests")}
                   </Link>
+                )}
+                {job.capacity ? (
+                  <Link
+                    className="btn"
+                    to={
+                      job.capacity.plan
+                        ? "/work/capacity-plans/" + job.capacity.plan
+                        : "/work/draws/" + job.capacity.id
+                    }
+                  >
+                    {t("运力占用", "Capacity")} · {job.capacity.number}
+                  </Link>
+                ) : (
+                  sales.includes(role) &&
+                  ["draft", "booked"].includes(job.stage) && (
+                    <Link className="btn" to={"/capacity?shipment=" + job.id}>
+                      <Sparkles size={15} />
+                      {t("智能分配", "Plan capacity")}
+                    </Link>
+                  )
                 )}
                 {open && <Prepare input={{ shipment: job.id }} />}
                 {edit && <EditButton kind="shipments" row={job} />}

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { useState } from "react"
+import { lazy, Suspense, useState } from "react"
 import { Link, NavLink, useParams, useSearchParams } from "react-router-dom"
 import {
   Anchor,
@@ -29,9 +29,10 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import { useLang, useQuery, useDebounced, useApp } from "../api"
-import { commercial, timestamp } from "../labels"
+import { commercial, sales, timestamp } from "../labels"
 import { Heading, Load, Empty, Pager, DownloadButton } from "../ui"
 import { DispatchChannel, WaitingMessages } from "./channel"
+import type { Plan } from "../capacity/data"
 import { Action } from "./action"
 import { Block, Grid, Measures, Notes, ValueView } from "./blocks"
 import { PrintCopies } from "./print"
@@ -60,6 +61,7 @@ const symbols: Record<string, LucideIcon> = {
 }
 const IconFor = (key: string) => symbols[key] || LayoutGrid
 
+const PlanReview = lazy(() => import("../capacity/review"))
 export default function Work() {
   const modules = useQuery<Module[]>("work")
   const { slug, id } = useParams()
@@ -194,6 +196,7 @@ function Commands({ items, select }: { items: Command[]; select: (s: Choice) => 
 }
 
 function Listing({ slug }: { slug: string }) {
+  const { workspace } = useApp()
   const { t } = useLang()
   const [params, set] = useSearchParams()
   const search = params.get("q") || ""
@@ -226,6 +229,14 @@ function Listing({ slug }: { slug: string }) {
             <button className="btn" onClick={records.retry} aria-label={t("刷新", "Refresh")}>
               <RefreshCw size={15} />
             </button>
+            {data &&
+              ["capacity-plans", "quotas", "draws", "allotments"].includes(slug) &&
+              sales.includes(workspace.role) && (
+                <Link className={"btn" + (slug === "capacity-plans" ? " primary" : "")} to="/capacity">
+                  <Sparkles size={15} />
+                  {t("智能分配", "Plan capacity")}
+                </Link>
+              )}
             {data && <Commands items={data.commands} select={show} />}
           </>
         }
@@ -400,6 +411,11 @@ function RecordView({ slug, id }: { slug: string; id: string }) {
             {page.sections.map((s, i) => (
               <Block section={s} key={i} />
             ))}
+            {slug === "capacity-plans" && !!page.extra.proposal && (
+              <Suspense fallback={<Load />}>
+                <PlanReview plan={page.extra.proposal as Plan} />
+              </Suspense>
+            )}
             {record.error && <p className="negative">{record.error}</p>}
             <Link className="work-end" to={"/work/" + slug}>
               {t(...data.title)}

@@ -287,10 +287,7 @@ class ConcurrentOperations(TransactionTestCase):
         self.assertEqual(AirBooking.objects.count(), 1)
         self.assertEqual(Hop.objects.count(), 1)
 
-    def test_last_contract_unit_between_two_approved_quotes(self):
-        from ops.contracts.models import Draw
-        from ops.models import Quote
-
+    def one_contract_unit(self):
         from .contracts import agreement, calendar, price
 
         start = timezone.localdate()
@@ -319,6 +316,49 @@ class ConcurrentOperations(TransactionTestCase):
         from ops.contracts.models import Quota
 
         rate = Quota.objects.get(pk=tariff).tariffs.get().rate
+        return send, customer, rate, start, end
+
+    def test_joint_plans_compete_for_the_last_quota(self):
+        from ops.contracts.models import AllocationPlan, Draw
+
+        send, customer, _, start, _ = self.one_contract_unit()
+        commands = []
+        for who in (self.owner, self.peer):
+            job = send(
+                "shipments",
+                dict(
+                    ready_on=str(start + timedelta(days=1)),
+                    customer=customer["id"],
+                    origin="CNSHA",
+                    destination="DEHAM",
+                    equipment="LCL",
+                    goods="Silk",
+                    quantity=1,
+                ),
+            )
+            proposal = send(
+                "capacity/preview",
+                dict(currency="USD", jobs=[dict(shipment=job["id"])]),
+                as_peer=who == self.peer,
+            )
+            commands.append(
+                (
+                    who,
+                    dict(ticket=proposal["ticket"], checked=True, evidence="Signed decision"),
+                    None,
+                )
+            )
+        results = self.race("capacity", commands)
+        self.assertEqual(sorted(code for code, _ in results), [201, 409], results)
+        self.assertEqual(AllocationPlan.objects.count(), 1)
+        self.assertEqual(Draw.objects.count(), 1)
+        self.assertFalse(Charge.objects.exists())
+
+    def test_last_contract_unit_between_two_approved_quotes(self):
+        from ops.contracts.models import Draw
+        from ops.models import Quote
+
+        send, customer, rate, start, end = self.one_contract_unit()
         commands = []
         routes = {}
         for user in (self.owner, self.peer):

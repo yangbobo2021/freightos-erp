@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Canonical price calculation used for approval, display, and conversion."""
 
+from datetime import date
 from decimal import ROUND_CEILING, Decimal, localcontext
 
 from rest_framework import serializers
@@ -8,7 +9,7 @@ from rest_framework import serializers
 from .localization import message as localized
 from .models import CURRENCIES
 from .money import digits, require_amount, rounded, unit_text
-from .movement import LABELS, Basis
+from .movement import LABELS, TARIFF_FIELDS, Basis
 
 
 class Surcharge(serializers.Serializer):
@@ -65,6 +66,19 @@ def normalize_breaks(value):
         normalized.append(normalize_rates(tier.data))
         minimum = threshold
     return normalized
+
+
+def candidate_values(rate, facts, customer):
+    return {
+        **{key: getattr(rate, key) for key in (*TARIFF_FIELDS, "sell", "valid_until")},
+        "quantity": int(facts["quantity"]),
+        "goods": facts["goods"],
+        "surcharges": rate.agreement.extras if hasattr(rate, "agreement") else [],
+        "weight": Decimal(facts["weight"]) if facts.get("weight") else None,
+        "volume": Decimal(facts["volume"]) if facts.get("volume") else None,
+        "ready_on": date.fromisoformat(facts["ready_on"]) if facts.get("ready_on") else None,
+        "customer_id": customer["id"],
+    }
 
 
 def quantity(quote):

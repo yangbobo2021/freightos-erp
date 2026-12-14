@@ -105,7 +105,9 @@ def match(quota, job):
     )
 
 
-def projection(quota, job, deadline=None, *, excluding=None, route=None, ledger=None, ready=None):
+def projection(
+    quota, job, deadline=None, *, excluding=None, route=None, ledger=None, ready=None, fixed=None
+):
     match(quota, job)
     pool = quota.pool
     amount = load(pool, job)
@@ -113,7 +115,7 @@ def projection(quota, job, deadline=None, *, excluding=None, route=None, ledger=
     schedule = route or Route(pool)
     if ready is None:
         ready = max(schedule.today(), job.ready_on or schedule.today())
-    itinerary = schedule.plan(ready, deadline)
+    itinerary = schedule.plan(ready, deadline, fixed=fixed)
     balance = ledger or Balance(pool, excluding)
     free = balance.available(quota)
     return dict(
@@ -187,7 +189,7 @@ def confirm(quote):
     return fresh
 
 
-def draw(req, quota, job, info, evidence, tariff=None):
+def draw(req, quota, job, info, evidence, tariff=None, *, plan=None):
     bookable(info)
     ensure(
         job.stage in (Stage.DRAFT, Stage.BOOKED) and job.customer.active,
@@ -201,6 +203,7 @@ def draw(req, quota, job, info, evidence, tariff=None):
         number=next_number(req.workspace, "QD"),
         quota=quota,
         shipment=job,
+        plan=plan,
         tariff=tariff,
         basis=info,
         quantity=Decimal(info["amount"]),

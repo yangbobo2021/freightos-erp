@@ -139,7 +139,18 @@ class TariffRevision(Record):
         ]
 
 
+class AllocationPlan(Numbered):
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    strategy = m.CharField(max_length=16)
+    currency = m.CharField(max_length=3)
+    summary = m.JSONField()
+    proposal = m.JSONField()
+    digest = m.CharField(max_length=64)
+    evidence = m.CharField(max_length=300)
+
+
 class Draw(Numbered):
+    plan = m.ForeignKey(AllocationPlan, on_delete=P, related_name="draws", null=True)
     tariff = m.ForeignKey(TariffRevision, on_delete=P, related_name="draws", null=True)
     quota = m.ForeignKey(Quota, on_delete=P, related_name="draws")
     shipment = m.ForeignKey(Shipment, on_delete=P, related_name="allotments")

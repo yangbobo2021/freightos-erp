@@ -8,10 +8,11 @@ from ..access import SALES, Conflict, next_number, record_event, require, revise
 from ..commercial import QuoteSerializer
 from ..correspondence import collect_fields
 from ..models import Brief, Customer, Enquiry, Membership, Rate, Task
+from ..pricing import candidate_values
 from ..recall import validate_recall
 from ..sales import service as pipeline
 from ..workflow import TaskSerializer
-from .engine import build, candidate_values
+from .engine import build
 from .intake import source_digest, validate_payload
 
 

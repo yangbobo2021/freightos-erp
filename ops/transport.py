@@ -350,6 +350,24 @@ class ShipmentDetail(ShipmentSerializer):
     sea_plan = serializers.SerializerMethodField()
     commitment = serializers.SerializerMethodField()
 
+    capacity = serializers.SerializerMethodField()
+
+    def get_capacity(self, obj):
+        if not self.context["request"].commercial:
+            return None
+        entry = space.current(obj)
+        if entry:
+            return dict(
+                id=entry.pk,
+                number=entry.number,
+                plan=entry.plan_id,
+                carrier=entry.quota.pool.carrier,
+                state=entry.state,
+                departure=entry.departure,
+                arrival=entry.arrival,
+            )
+        return None
+
     def get_sea_plan(self, obj):
         from .sea.jobs import facts
 

@@ -1,0 +1,444 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.cp-stack {
+  display: grid;
+  gap: 15px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.cp-select {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  align-items: start;
+}
+.cp-policy {
+  padding: 20px;
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(100px, 0.65fr) minmax(0, 2.6fr);
+  gap: 20px;
+  align-items: center;
+}
+.cp-policy .hint {
+  margin-top: 5px;
+}
+.cp-top,
+.cp-wrap,
+.cp-toolbar,
+.cp-entry header,
+.cp-slice header,
+.cp-settings,
+.cp-confirm header,
+.cp-band,
+.cp-end,
+.cp-refs,
+.cp-manual,
+.cp-picked,
+.cp-id,
+.cp-shift,
+.cp-fee,
+.cp-pools > div {
+  display: flex;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.cp-wrap,
+.cp-id,
+.cp-refs,
+.cp-picked,
+.cp-shift,
+.cp-manual {
+  justify-content: flex-start;
+}
+.cp-stack small,
+.cp-top .plain,
+.cp-stack .plain,
+.cp-settings label,
+.cp-settings .link,
+.cp-toolbar > span {
+  font-size: 12px;
+}
+.cp-stack small {
+  display: block;
+  color: var(--muted);
+}
+.cp-pool > .cp-top,
+.cp-selection > .cp-top {
+  padding: 17px 18px 12px;
+}
+.cp-search {
+  margin: 0 18px 12px;
+  position: relative;
+}
+.cp-search svg {
+  position: absolute;
+  left: 11px;
+  top: 12px;
+  color: var(--muted);
+}
+.cp-search input[type="search"] {
+  padding-left: 36px;
+}
+.cp-candidates {
+  max-height: 515px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.cp-candidates button {
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: white;
+  display: flex;
+  text-align: left;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 18px;
+}
+.cp-candidates button:hover,
+.cp-slice summary:hover {
+  background: #f6fafa;
+}
+.cp-candidates button[aria-pressed="true"] {
+  background: #f0faf6;
+  box-shadow: inset 3px 0 0 var(--teal);
+}
+.cp-candidates button[aria-pressed="true"] > svg,
+.cp-id,
+.cp-picked,
+.cp-refs a,
+.cp-top .plain {
+  color: var(--dark);
+}
+.cp-candidates button > div,
+.cp-entry .cp-wrap {
+  min-width: 0;
+  flex: 1;
+}
+.cp-candidates button:last-child {
+  border-radius: 0 0 12px 12px;
+}
+.cp-candidates .cp-wrap,
+.cp-entry .cp-wrap,
+.cp-slice header > .cp-wrap {
+  font-size: 13px;
+  gap: 4px 11px;
+}
+.cp-id {
+  font-weight: 650;
+  gap: 6px;
+}
+.cp-candidates .hint,
+.cp-entry .hint,
+.cp-slice > .hint {
+  margin-top: 6px;
+}
+.cp-selection > p {
+  margin: 16px 18px 28px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.cp-entry {
+  border-top: 1px solid var(--line);
+  padding: 16px 18px;
+}
+.cp-entry header {
+  flex-wrap: nowrap;
+}
+.cp-settings {
+  margin-top: 12px;
+  justify-content: flex-start;
+  gap: 10px 19px;
+}
+.cp-settings label,
+.cp-manual label {
+  flex-direction: row;
+  align-items: center;
+}
+.cp-settings input[type="date"] {
+  width: auto;
+  min-height: 32px !important;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+.cp-settings > a {
+  margin-left: auto;
+}
+.cp-toolbar {
+  padding: 15px 18px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+.cp-selection > .cp-toolbar:last-child,
+.cp-stack > form > .cp-toolbar {
+  background: #fff;
+  position: sticky;
+  bottom: 8px;
+  z-index: 1;
+  box-shadow: 0 -4px 18px #192d3f08;
+  border-radius: 0 0 12px 12px;
+}
+.cp-stack > form > .cp-toolbar {
+  border-radius: 12px;
+  box-shadow: 0 3px 15px #172d3911;
+  border: 1px solid var(--line);
+}
+.cp-kpis {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 1fr 1fr;
+  padding: 19px 0;
+}
+.cp-kpis > div {
+  padding: 0 22px;
+}
+.cp-kpis > div + div {
+  border-left: 1px solid var(--line);
+}
+.cp-kpis b {
+  display: block;
+  margin-top: 6px;
+  font-size: 21px;
+  letter-spacing: -0.02em;
+}
+.cp-kpis > div:nth-child(2) b {
+  color: var(--dark);
+}
+.cp-band {
+  padding: 10px 22px;
+  font-size: 12px;
+  background: var(--tint);
+  color: var(--dark);
+}
+.cp-pools {
+  padding: 13px 21px;
+  font-size: 13px;
+}
+.cp-pools > div,
+.cp-segment,
+.cp-fee {
+  border-top: 1px solid var(--line);
+  padding: 10px 0 0;
+  margin-top: 9px;
+}
+.cp-stack summary {
+  cursor: pointer;
+  list-style: none;
+}
+.cp-stack summary::-webkit-details-marker {
+  display: none;
+}
+.cp-stack details[open] > summary .lucide-chevron-right,
+.cp-stack details[open] > summary > .lucide-chevron-right {
+  transform: rotate(90deg);
+}
+.cp-slice {
+  padding: 18px 20px 8px;
+}
+.cp-open {
+  border-left: 3px solid #d6913d;
+}
+.cp-slice > .hint {
+  margin-bottom: 13px;
+}
+.cp-refs,
+.cp-shift,
+.cp-note,
+.cp-none {
+  font-size: 12px;
+  margin: 9px 0 14px;
+}
+.cp-refs a:hover,
+.cp-id a:hover {
+  text-decoration: underline;
+}
+.cp-tag,
+.cp-shift {
+  color: #245e9f;
+  background: #edf4fd;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 12px;
+}
+.cp-shift {
+  padding: 8px 10px;
+}
+.cp-warn {
+  color: #975016;
+  font-size: 12px;
+}
+.cp-option {
+  border-top: 1px solid var(--line);
+}
+.cp-option summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.85fr) minmax(0, 1.4fr) minmax(0, 1fr) minmax(
+      0,
+      0.92fr
+    );
+  padding: 12px 10px;
+  gap: 12px;
+  align-items: center;
+  font-size: 13px;
+}
+.cp-option .cp-wrap {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.cp-current summary {
+  background: #f2fbf8;
+}
+.cp-option small {
+  margin-top: 3px;
+}
+.cp-basis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(235px, 100%), 1fr));
+  gap: 19px;
+  background: #f7f9fa;
+  padding: 16px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.cp-basis .cp-wrap {
+  gap: 3px 8px;
+}
+.cp-basis section {
+  min-width: 0;
+}
+.cp-basis section > b:first-child {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+.cp-fee {
+  align-items: flex-start;
+}
+.cp-manual {
+  padding: 11px 0 3px;
+  border-top: 1px solid var(--line);
+}
+.cp-manual label {
+  max-width: 100%;
+  color: var(--muted);
+}
+.cp-manual input:not([type="checkbox"]),
+.cp-manual select {
+  padding: 5px 9px;
+  font-size: 13px;
+  min-height: 34px;
+  max-width: 100%;
+}
+.cp-manual input:not([type="checkbox"]) {
+  flex: 1 1 210px;
+}
+.cp-end {
+  justify-content: flex-end;
+}
+.cp-confirm {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+}
+.cp-confirm header span {
+  font-weight: 600;
+  color: var(--dark);
+}
+@media (max-width: 1160px) {
+  .cp-select {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cp-option summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .cp-option summary > .cp-warn {
+    grid-column: span 2;
+  }
+  .cp-settings label,
+  .cp-settings input[type="date"] {
+    max-width: 100%;
+  }
+}
+@media (max-width: 960px) {
+  .cp-select {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cp-candidates {
+    max-height: min(346px, 47vh);
+  }
+  .cp-policy {
+    grid-template-columns: minmax(0, 1fr) minmax(90px, 0.6fr);
+    gap: 13px;
+  }
+  .cp-policy div {
+    grid-column: 1/-1;
+  }
+  .cp-kpis {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 15px;
+  }
+  .cp-kpis > div:nth-child(3) {
+    border-left: 0;
+  }
+  .cp-kpis > div {
+    padding: 0 15px;
+  }
+  .cp-kpis b {
+    font-size: 18px;
+  }
+}
+@media (max-width: 640px) {
+  .cp-policy,
+  .cp-pool > .cp-top,
+  .cp-selection > .cp-top,
+  .cp-entry,
+  .cp-candidates button,
+  .cp-confirm,
+  .cp-pools,
+  .cp-band {
+    padding: 13px;
+  }
+  .cp-search {
+    margin: 0 13px 12px;
+  }
+  .cp-stack .btn {
+    white-space: normal;
+  }
+  .cp-slice {
+    padding: 14px 12px 10px;
+  }
+  .cp-option summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 10px 5px;
+    gap: 10px 8px;
+  }
+  .cp-option summary > .cp-wrap {
+    align-items: flex-start;
+  }
+  .cp-option summary > span:last-child {
+    grid-column: 1/-1;
+  }
+  .cp-toolbar {
+    padding: 12px;
+  }
+  .cp-toolbar > .btn {
+    width: 100%;
+  }
+  .cp-manual label {
+    width: 100%;
+  }
+  .cp-manual input:not([type="checkbox"]),
+  .cp-manual select {
+    font-size: 16px;
+  }
+  .cp-settings {
+    gap: 8px 13px;
+  }
+  .cp-selection > .cp-toolbar:last-child,
+  .cp-stack > form > .cp-toolbar {
+    position: static;
+  }
+}

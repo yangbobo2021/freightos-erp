@@ -16,8 +16,8 @@ from ..contracts import space
 from ..contracts.calendar import Route
 from ..models import Quote, Rate, Shipment, Stage, Task
 from ..money import unit_text
-from ..movement import LANE_FIELDS, TARIFF_FIELDS, UNITS, Basis, next_step
-from ..pricing import breakdown, totals
+from ..movement import LANE_FIELDS, UNITS, Basis, next_step
+from ..pricing import breakdown, candidate_values, totals
 from ..sales.offers import replacement_candidate
 from .basis import observe
 from .clarify import questions
@@ -35,19 +35,6 @@ def digest(data):
     return hashlib.sha256(
         json.dumps(native(data), sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()
-
-
-def candidate_values(rate, facts, customer):
-    return {
-        **{key: getattr(rate, key) for key in (*TARIFF_FIELDS, "sell", "valid_until")},
-        "quantity": int(facts["quantity"]),
-        "goods": facts["goods"],
-        "surcharges": rate.agreement.extras if hasattr(rate, "agreement") else [],
-        "weight": Decimal(facts["weight"]) if facts.get("weight") else None,
-        "volume": Decimal(facts["volume"]) if facts.get("volume") else None,
-        "ready_on": date.fromisoformat(facts["ready_on"]) if facts.get("ready_on") else None,
-        "customer_id": customer["id"],
-    }
 
 
 def compare(workspace, report):

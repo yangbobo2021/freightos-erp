@@ -53,9 +53,10 @@ class Draws(Board):
     states = DRAW_STATES
     read = COMMERCIAL
     write = SALES
-    select = ("shipment", "tariff__rate", "quota__pool")
+    select = ("plan", "shipment", "tariff__rate", "quota__pool")
     search = (
         "number",
+        "plan__number",
         "shipment__number",
         "shipment__customer_name",
         "quota__number",
@@ -94,6 +95,7 @@ class Draws(Board):
                 "预留凭证|Evidence",
                 [
                     ("协议|Quota", link(r.quota, "quotas")),
+                    ("承运分配|Carrier plan", link(r.plan, "capacity-plans") if r.plan_id else ""),
                     ("承运合同|Pool", link(r.quota.pool, "allotments")),
                     ("业务单|Shipment", external(r.shipment, "shipments")),
                     ("客户|Customer", r.shipment.customer_name),

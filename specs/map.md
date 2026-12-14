@@ -229,3 +229,4 @@ meta.md       规约的规约
 | [portbill.md](packages/portbill.md) | 美国港区用箱账单核对 |
 | [airproof.md](packages/airproof.md) | 航空资质材料交接 |
 | [consignments.md](packages/consignments.md) | 特殊货物资料与交单 |
+| [allocation.md](packages/allocation.md) | 多票承运选择与配额复盘 |

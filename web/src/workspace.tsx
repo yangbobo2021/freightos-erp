@@ -5,6 +5,7 @@ import {
   finance,
   ops,
   commercial,
+  sales,
   auditors,
   staff,
   setOfficeZone,
@@ -104,6 +105,7 @@ const BriefView = lazy(() => import("./brief"))
 const CarrierNotices = lazy(() => import("./carrier"))
 const BookingReview = lazy(() => import("./metrics/booking"))
 const AirCharges = lazy(() => import("./aircharges"))
+const Capacity = lazy(() => import("./capacity"))
 const AirRecovery = lazy(() => import("./airrecovery"))
 type Navigation = [string, LucideIcon, string, number?]
 function navigation(
@@ -212,7 +214,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
   const members = useResource<Member[]>(api, limited ? null : "team", revision)
   const info = useResource<Overview>(api, limited ? null : "overview", revision)
   const navigate = useNavigate()
-  const { pathname } = useLocation()
+  const { pathname, search: locationQuery } = useLocation()
   const user = session.user!
   const billing = commercial.includes(workspace.role)
   const reporting =
@@ -244,7 +246,9 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
           ? "analytics"
           : pathname.startsWith("/opening-shipments")
             ? "shipments"
-            : pathname.split("/")[1]
+            : pathname === "/capacity"
+              ? "work"
+              : pathname.split("/")[1]
   const current = groups.flatMap((g) => g[1]).find(([path]) => path === "/" + section)
   const title = personnel
     ? t("团队名录", "Team directory")
@@ -409,6 +413,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                       className={({ isActive }) =>
                         isActive ||
                         (path === "/analytics" && pathname.startsWith("/booking-review/")) ||
+                        (path === "/work" && pathname === "/capacity") ||
                         (path === "/work/air-files" &&
                           (/^\/work\/(air-[^/]+|waybills|flights)(?:\/|$)/.test(pathname) ||
                             /^\/(?:flight-recovery|air-charges)\//.test(pathname)))
@@ -603,6 +608,16 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                     element={
                       <Suspense fallback={<Load />}>
                         <AirCharges key={pathname} />
+                      </Suspense>
+                    }
+                  />
+                )}
+                {sales.includes(workspace.role) && (
+                  <Route
+                    path="/capacity"
+                    element={
+                      <Suspense fallback={<Load />}>
+                        <Capacity key={locationQuery} />
                       </Suspense>
                     }
                   />

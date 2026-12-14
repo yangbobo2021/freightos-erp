@@ -216,6 +216,7 @@ F002,ops/tests/test_seacollection.py::DestinationReleaseTests.test_fcl_requires_
 F002,ops/tests/test_seaprogress.py::OceanProgressTests.test_actual_arrival_does_not_discharge_individual_boxes_or_clear_jobs
 F002,"web/tests/00-export.spec.ts::rate an air import by chargeable weight, reconcile cold cargo and clear after arrival"
 F002,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
+F003,ops/tests/test_allocation.py::AllocationTests.test_road_delegate_and_contracted_legs_bind_the_choice
 F003,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 F003,ops/tests/test_seaassembly.py::SeaAssemblyTests.test_fcl_and_non_container_job_inherit_physical_type
 F004,ops/tests/test_hubs.py::TransferTests.test_consolidate_split_and_hold_one_bill
@@ -242,16 +243,33 @@ F008,ops/tests/test_ocean.py::BookingTests.test_co_load_proposals_exclude_cutoff
 F008,ops/tests/test_sea_units.py::ContainerTests.test_cross_container_split_and_stale_allocation_with_cargo_rows
 F008,ops/tests/test_seaassembly.py::SeaAssemblyTests.test_proposals_keep_selected_lcl_and_separate_direct_or_infeasible_jobs
 F008,web/tests/ocean.spec.ts::combine two shipments for co-loading and record a carrier reply before booking
+F009,ops/tests/test_allocation.py::AllocationTests.test_pins_skips_and_priority_protect_real_customer_reservations
+F009,ops/tests/test_allocation.py::AllocationTests.test_plan_history_keeps_original_hold_and_live_status_after_release_and_resize
 F009,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
 F009,ops/tests/test_allotments.py::ContractTests.test_kg_allocation_changes_and_old_quotes_blocked_by_calendar
 F009,ops/tests/test_allotments.py::ContractTests.test_shared_balance_guarantees_partial_release_and_consumption
+F009,ops/tests/test_concurrency.py::ConcurrentOperations.test_joint_plans_compete_for_the_last_quota
 F009,ops/tests/test_concurrency.py::ConcurrentOperations.test_last_contract_unit_between_two_approved_quotes
+F009,"web/tests/allocation.spec.ts::plan whole shipments against shared capacity, pin a route, recompute and release"
+F011,ops/tests/test_allocation.py::AllocationTests.test_pins_skips_and_priority_protect_real_customer_reservations
+F011,ops/tests/test_allocation.py::AllocationTests.test_two_customers_trade_a_cheaper_seat_for_total_coverage
 F011,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
 F011,ops/tests/test_allotments.py::ContractTests.test_contract_only_for_assigned_customer_and_versioned_independent_approval
 F011,ops/tests/test_allotments.py::ContractTests.test_shared_balance_guarantees_partial_release_and_consumption
 F011,ops/tests/test_concurrency.py::ConcurrentOperations.test_last_contract_unit_between_two_approved_quotes
+F011,"web/tests/allocation.spec.ts::plan whole shipments against shared capacity, pin a route, recompute and release"
 F011,web/tests/pricing.spec.ts::publish restricted terms with a second reviewer and carry the required service into a quote
+F012,ops/tests/test_allocation.py::AllocationTests.test_air_import_keeps_weight_break_and_capacity_basis_separate
+F012,ops/tests/test_allocation.py::AllocationTests.test_delivery_price_competition_uses_historical_departures_and_no_implicit_fx
+F012,ops/tests/test_allocation.py::AllocationTests.test_fixed_consol_honours_sailing_and_latest_arrival_instead_of_earliest_service
+F012,ops/tests/test_allocation.py::AllocationTests.test_ocean_change_requires_review_and_current_commitment_is_commercial_only
+F012,ops/tests/test_allocation.py::AllocationTests.test_pins_skips_and_priority_protect_real_customer_reservations
+F012,ops/tests/test_allocation.py::AllocationTests.test_plan_history_keeps_original_hold_and_live_status_after_release_and_resize
+F012,ops/tests/test_allocation.py::AllocationTests.test_road_delegate_and_contracted_legs_bind_the_choice
+F012,ops/tests/test_allocation.py::AllocationTests.test_two_customers_trade_a_cheaper_seat_for_total_coverage
 F012,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
+F012,ops/tests/test_concurrency.py::ConcurrentOperations.test_joint_plans_compete_for_the_last_quota
+F012,"web/tests/allocation.spec.ts::plan whole shipments against shared capacity, pin a route, recompute and release"
 F013,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
 F013,ops/tests/test_allotments.py::ContractTests.test_calendars_reverse_lead_time_with_exceptions_and_transfer
 F013,web/tests/pricing.spec.ts::publish restricted terms with a second reviewer and carry the required service into a quote
