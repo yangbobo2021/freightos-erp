@@ -17,9 +17,13 @@ class TrackingTests(PortalCase):
         self.confirmed(j, other)
         draft = self.job()
         a = self.enter(permissions=["track"])
-        self.assertEqual(
-            self.retrieve("jobs?q=luxE&mode=ocean&stage=booked&direction=export")["count"], 2
+        all_matches = self.retrieve("jobs?q=luxE&mode=ocean&stage=booked&direction=export")
+        self.assertEqual(all_matches["count"], 2)
+        self.assertCountEqual(
+            [(x["id"], x["reference"]) for x in all_matches["results"]],
+            [(j["id"], "Luxe-A11"), (other["id"], "Luxe-A22")],
         )
+        self.assertNotIn("HIDDEN STAFF NOTE", str(all_matches))
         self.assertEqual(
             self.retrieve("jobs?view=live")["counts"],
             {"all": 2, "live": 2, "done": 0, "attention": 0},
@@ -37,7 +41,11 @@ class TrackingTests(PortalCase):
             permissions=["track"],
         )
         self.retrieve("jobs", 409, access=a)
-        self.assertEqual(self.retrieve("jobs?q=luxe")["count"], 1)
+        selected = self.retrieve("jobs?q=luxe")
+        self.assertEqual(selected["count"], 1)
+        self.assertEqual(
+            [(x["id"], x["reference"]) for x in selected["results"]], [(j["id"], "Luxe-A11")]
+        )
         self.assertEqual(self.retrieve("jobs?page=2")["results"], [])
         self.assertEqual(self.retrieve(f"jobs/{draft['id']}")["stage"], "draft")
         self.retrieve(f"jobs/{other['id']}", 404)
@@ -52,7 +60,7 @@ class TrackingTests(PortalCase):
             "Luxe-A22",
             "charges",
         ):
-            self.assertNotIn(text, str(record))
+            self.assertNotIn(text, str([record, selected]))
         self.assertEqual(record["eta"], self.service["eta"])
         self.assertEqual(record["milestones"][0], dict(stage="booked", day=self.date()))
         data = dict(
@@ -92,6 +100,7 @@ class OceanTracking(ClientTools, OceanAdviceCase):
         access = self.enter(permissions=["track"], scope="selected", jobs=[j.pk])
         entries = self.retrieve(f"jobs?q={box(1)}")
         self.assertEqual(entries["count"], 1)
+        self.assertEqual([(x["id"], x["house"]) for x in entries["results"]], [(j.pk, "H-300")])
         self.assertEqual(self.retrieve("jobs?q=BELL-M-301")["count"], 0)
         self.assertEqual(self.retrieve("jobs?q=H-302")["count"], 0)
         self.assertEqual(self.retrieve("jobs?q=SL-1")["count"], 0)
@@ -100,7 +109,7 @@ class OceanTracking(ClientTools, OceanAdviceCase):
         self.assertEqual(record["units"][0]["code"], SeaUnit.objects.get().code)
         self.assertEqual((record["house"], record["units"][0]["pieces"]), ("H-300", 3))
         for secret in ("H-302", "SL-1", "BELL-M-301", "Internal origin review", "Terminal A"):
-            self.assertNotIn(secret, str(record))
+            self.assertNotIn(secret, str([entries, record]))
         other = Shipment.objects.get(hbl="H-302")
         self.access = self.grant(
             access,
@@ -113,7 +122,9 @@ class OceanTracking(ClientTools, OceanAdviceCase):
         self.retrieve(f"jobs/{j.pk}", 404)
         self.assertEqual(self.retrieve("jobs?q=H-300")["count"], 0)
         matches = self.retrieve(f"jobs?q={box(1)}")
-        self.assertEqual([row["id"] for row in matches["results"]], [other.pk])
+        self.assertEqual(
+            [(row["id"], row["house"]) for row in matches["results"]], [(other.pk, "H-302")]
+        )
         second = self.retrieve(f"jobs/{other.pk}")
         (unit,) = second["units"]
         self.assertEqual((second["house"], unit["code"], unit["pieces"]), ("H-302", box(1), 7))

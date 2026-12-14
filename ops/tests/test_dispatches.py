@@ -122,7 +122,25 @@ class DispatchCase(TradeCase):
 class NoticeTests(DispatchCase):
     def test_intent_and_one_recipient_only(self):
         j = self.booked()
-        other = self.job(customer=self.other["id"], consol=self.service["id"], booking="SECRET")
+        second = self.create(
+            "customers", dict(name="Siena Books", country="DE", email="books@example.org")
+        )
+        partner = self.create(
+            "customers",
+            dict(
+                name="South desk", relations=["agent"], email="partner@example.org", locale="en-GB"
+            ),
+        )
+        other = self.job(
+            customer=second["id"],
+            consol=self.service["id"],
+            booking="SECRET",
+            notes="STAFF ONLY",
+            reference="BOOKS-94",
+            shipper="Siena Source",
+            goods="Books",
+        )
+        self.advance(other, "booked")
         suggestion = self.plan(j, instruction="请准备运输预报，内部利润 PRIVATE")
         n = self.draft(suggestion, reply=True, addition="Please call us.")
         self.assertEqual(self.extra(n)["topic"], "alert")
@@ -165,6 +183,56 @@ class NoticeTests(DispatchCase):
         self.assertNotIn("CLIENT-PO", body)
         self.assertNotIn(other["hbl"], body)
         self.assertEqual(self.prepare(j, topic="arrival")["preview"]["options"], [])
+        suggestion = self.plan(other, instruction="请准备运输预报，内部利润 STAFF ONLY")
+        second_notice = self.draft(suggestion, reply=True, addition="Call the bookstore.")
+        other_agent = self.draft(self.plan(other, agent=partner["id"]))
+        for notice in (second_notice, n2, other_agent):
+            self.copy(notice, 404)
+            self.review(notice, as_user=self.desk)
+        for shipment, customer, agency, client_mail, agent_mail, extra, sibling in [
+            (j, self.client_org, self.agent, m, self.copy(n2), "Please call us.", other),
+            (
+                other,
+                second,
+                partner,
+                self.copy(second_notice),
+                self.copy(other_agent),
+                "Call the bookstore.",
+                j,
+            ),
+        ]:
+            for mail, party in ((client_mail, customer), (agent_mail, agency)):
+                self.assertEqual([a.addr_spec for a in mail["To"].addresses], [party["email"]])
+                self.assertIsNone(mail["Cc"])
+                self.assertIsNone(mail["Bcc"])
+                self.assertEqual(mail["X-Unsent"], "1")
+                public = str(mail["Subject"]) + mail.get_content()
+                self.assertIn(shipment["hbl"], public)
+                for private in (
+                    sibling["hbl"],
+                    sibling["reference"],
+                    sibling["shipper"],
+                    "NOT A PUBLIC CODE",
+                    "COST CONFIDENTIAL",
+                    "SECRET",
+                    "STAFF ONLY",
+                    "PRIVATE",
+                    "Written permission",
+                ):
+                    self.assertNotIn(private, public)
+            client_body = client_mail.get_content()
+            self.assertIn(shipment["reference"], client_body)
+            self.assertIn(extra, client_body)
+            self.assertNotIn(self.service["mbl"], client_body)
+            self.assertNotIn(shipment["shipper"], client_body)
+            agent_body = agent_mail.get_content()
+            for field in (self.service["mbl"], shipment["shipper"], shipment["goods"]):
+                self.assertIn(field, agent_body)
+            self.assertNotIn(shipment["reference"], agent_body)
+            self.assertNotIn(extra, agent_body)
+        self.assertTrue(
+            all(self.edition(note).sent_at is None for note in (second_notice, n2, other_agent))
+        )
 
     def test_pack_requires_scope_and_tracks_each_item_separately(self):
         j = self.booked()

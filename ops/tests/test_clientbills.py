@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 from uuid import uuid4
 
-from ops.models import Audit, Shipment
+from ops.models import Audit, Payment, Shipment
 from ops.portal.models import BillDelivery
 
 from . import test_settlement as settlement
@@ -111,7 +111,12 @@ class CustomerBills(BillingClient):
         visitor, g = self.visitor, self.access
         self.enter(self.customer, permissions=["billing"], username="other@client.example")
         self.retrieve(path, 404)
+        for event in ("delivered", "disputed"):
+            self.respond(d, event, 404, note="Another recipient")
+        self.assertIsNone(BillDelivery.objects.get(pk=d["id"]).received_at)
+        self.assertEqual(self.bill(bill)["contacts"], [])
         self.visitor, self.access = visitor, g
+        self.assertEqual(self.retrieve(path), d)
         k = str(uuid4())
         for _ in range(2):
             self.respond(d, key=k, note="Received")
@@ -123,7 +128,8 @@ class CustomerBills(BillingClient):
                 resource="freightbill", action="delivered", user=self.grant_model.user
             ).exists()
         )
-        self.respond(self.retrieve(path), code=400)
+        latest = self.retrieve(path)
+        self.respond(latest, code=400)
         self.act(
             self.bill(bill),
             "portal",
@@ -134,6 +140,10 @@ class CustomerBills(BillingClient):
         )
         self.retrieve(path, 404)
         self.assertTrue(self.preview(bill)["history"][0]["hidden"])
+        self.respond(latest, "disputed", 404, note="After withdrawal")
+        retained = self.bill(bill)
+        self.assertEqual((retained["state"], retained["balance"]), ("issued", "337.78"))
+        self.assertEqual([x["event"] for x in retained["contacts"]], ["delivered"])
 
     def test_reject_supplier_mixed_customer_drafts_and_outdated_access(self):
         draft = self.create("bills", self.draft(self.charge()))
@@ -156,8 +166,13 @@ class CustomerBills(BillingClient):
         self.retrieve(path, 403)
 
     def test_dispute_from_customer_blocks_payments_has_due_owner_and_public_answer(self):
-        b = self.approved()
+        b = self.approved([self.charge(), self.charge(1, amount="40.10")])
         path = self.deliver(b)
+        guest, g = self.visitor, self.access
+        self.enter(self.customer, permissions=["billing"], username="accounts@client.example")
+        alternate = self.deliver(self.bill(b))
+        colleague, contact = self.visitor, self.access
+        self.visitor, self.access = guest, g
         self.respond(self.retrieve(path), "disputed", note="Check proof of delivery")
         held = self.bill(b)
         self.assertEqual(held["state"], "held")
@@ -166,6 +181,17 @@ class CustomerBills(BillingClient):
         (dispute,) = (x for x in pending["results"] if x["kind"] == "bill_dispute")
         self.assertIn(b["number"], str(dispute))
         self.call("post", "remittances", self.bank(held["lines"]), 400)
+        second = held["lines"][1]
+        self.call(
+            "post",
+            f"charges/{second['charge']}/pay",
+            dict(amount="30", paid_on=self.date(), reference="Second"),
+            400,
+            second["version"],
+        )
+        self.assertFalse(Payment.objects.exists())
+        self.assertEqual(self.bill(b)["balance"], "205.88")
+        self.assertEqual([r["paid"] for r in self.retrieve(path)["lines"]], ["0.00", "0.00"])
         fields = dict(
             channel="portal",
             occurred_on=self.date(),
@@ -181,14 +207,56 @@ class CustomerBills(BillingClient):
         self.assertEqual(d["state"], "issued")
         self.assertNotIn("Team only", str(d))
         self.assertNotIn("Internal memo", str(d))
-        self.create("remittances", self.bank(held["lines"]))
+        self.visitor, self.access = colleague, contact
+        self.retrieve(path, 404)
+        independent = self.retrieve(alternate)
+        self.assertEqual(independent["contacts"], [])
+        self.assertEqual(independent["original"], d["original"])
+        for private in (
+            "Check proof of delivery",
+            "Confirmed delivery",
+            "Team only",
+            "Internal memo",
+        ):
+            self.assertNotIn(private, str(independent))
+        self.visitor, self.access = guest, g
+        self.create("remittances", self.bank([second]))
         cleared = self.retrieve(path)
-        self.assertEqual((cleared["balance"], cleared["lines"][0]["paid"]), ("135.78", "30.00"))
+        self.assertEqual(cleared["balance"], "175.88")
+        self.assertEqual(
+            [(r["paid"], r["balance"]) for r in cleared["lines"]],
+            [("0.00", "165.78"), ("30.00", "10.10")],
+        )
 
     def test_live_cash_credits_reversals_and_concurrent_edits_keep_original(self):
+        previous = self.approved([dict(self.charge(1, amount="83.17"), tax="3.17")])
+        other = self.deliver(previous)
         b = self.approved([dict(self.charge(), tax="15.78")])
         path = self.deliver(b)
         d = self.retrieve(path)
+
+        def check_original(data, bill, index, amount, tax, net):
+            copy = data["original"]
+            self.assertEqual(
+                (copy["number"], copy["currency"], copy["tax"], copy["net"]),
+                (bill["number"], "USD", tax, net),
+            )
+            (row,) = copy["lines"]
+            self.assertEqual(
+                (
+                    row["shipment"]["number"],
+                    row["shipment"]["reference"],
+                    row["amount"],
+                    row["tax"],
+                    row["net"],
+                ),
+                (self.jobs[index]["number"], f"PO-0{index + 1}", amount, tax, net),
+            )
+
+        check_original(d, b, 0, "165.78", "15.78", "150.00")
+        prior = self.retrieve(other)
+        check_original(prior, previous, 1, "83.17", "3.17", "80.00")
+        self.assertEqual(prior["balance"], "83.17")
         receipt = self.create("remittances", self.bank(b["lines"], ref="hidden-bank"))
         self.respond(d, "disputed", 409, note="Amount changed")
         money = self.retrieve(path)
@@ -210,8 +278,13 @@ class CustomerBills(BillingClient):
         self.assertEqual(net["credits"][0]["items"][0]["tax"], "5.78")
         self.assertEqual(net["original"], d["original"])
         self.assertNotIn("Duplicate stop", str(net))
-        BillDelivery.objects.update(original={})
+        check_original(net, b, 0, "165.78", "15.78", "150.00")
+        self.assertEqual(net["credits"][0]["items"][0]["amount"], "55.78")
+        self.assertEqual(net["lines"][0]["current"], "110.00")
+        self.assertEqual(self.retrieve(other), prior)
+        BillDelivery.objects.filter(pk=d["id"]).update(original={})
         self.retrieve(path, 409)
+        self.assertEqual(self.retrieve(other), prior)
 
     def test_void_remains_available_without_new_disputes(self):
         b = self.approved()

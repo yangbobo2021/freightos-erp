@@ -81,11 +81,28 @@ class DeliveryTests(ClientTools, DispatchCase):
         path = self.publish(n)
         file = path + "/files/1"
         self.retrieve(file)
+        initial = self.retrieve(path)
         self.access = self.grant(
             self.access, "change", permissions=["track"], scope="account", until=self.date(2)
         )
         self.retrieve(file, 403)
         self.retrieve(path, 404)
+        for action in ("accepted", "returned"):
+            self.post(
+                path,
+                dict(
+                    action=action,
+                    note="After withdrawal",
+                    index=1,
+                    pack_version=initial["pack_version"],
+                ),
+                404,
+                version=initial["version"],
+            )
+        pack = Dossier.objects.get(pk=p["id"])
+        self.assertEqual(pack.history.get().receipts, [])
+        self.assertEqual(pack.items.get(document_id=doc["id"]).state, "sent")
+        self.assertEqual(pack.version, initial["pack_version"])
         self.assertEqual(self.retrieve("notices")["count"], 0)
         self.assertEqual(self.extra(p)["state"], "sent")
 
@@ -94,6 +111,11 @@ class DeliveryTests(ClientTools, DispatchCase):
         self.enter(self.client_org)
         path = self.publish(n)
         info = self.retrieve(path)
+        edition = self.edition(n)
+        self.assertEqual(
+            (info["id"], info["revision"], info["shipment"], info["text"], info["digest"]),
+            (edition.pk, edition.revision, j["id"], edition.text, edition.digest),
+        )
         self.assertEqual(info["files"], 1)
         self.assertNotIn("PRIVATE LABEL", str(info))
         self.assertEqual(info["attachments"][0]["checksum"], doc["checksum"])
@@ -108,6 +130,12 @@ class DeliveryTests(ClientTools, DispatchCase):
         )
         self.assertEqual(self.extra(p)["state"], "sent")
         info = self.retrieve(path)
+        edition.refresh_from_db()
+        self.assertEqual(
+            (info["outcome"], edition.state, edition.reply),
+            ("confirm", "confirmed", "Message collected"),
+        )
+        self.assertEqual(info["attachments"][0]["result"], "sent")
         data = dict(
             action="accepted", index=1, pack_version=info["pack_version"], note="Original verified"
         )
@@ -126,24 +154,7 @@ class DeliveryTests(ClientTools, DispatchCase):
         self.assertEqual(self.edition(n).state, "confirmed")
         self.assertIn("End of access", str(self.view(n)))
 
-    def test_bad_file_prevents_acceptance_but_returns_work_to_office(self):
-        j, n, p, doc = self.outgoing()
-        self.enter(self.client_org)
-        path = self.publish(n)
-        info = self.retrieve(path)
-        Document.objects.filter(pk=doc["id"]).update(data=b"changed bytes")
-        self.retrieve(path + "/files/1", 409)
-        data = dict(action="accepted", index=1, pack_version=info["pack_version"], note="Mismatch")
-        self.post(path, data, 409, version=info["version"])
-        self.post(path, dict(data, action="returned"), 200, version=info["version"])
-        self.assertEqual(self.extra(p)["state"], "change")
-        self.assertTrue(Task.objects.filter(work_link=p["link"], completed_at=None).exists())
-        self.assertEqual(self.retrieve(path)["attachments"], [])
-        self.retrieve(path + "/files/1", 404)
-        DispatchEdition.objects.all().update(subject="unapproved changes")
-        self.retrieve(path, 409)
-
-    def test_customer_accepts_second_attachment_before_returning_first_to_origin(self):
+    def publish_pair(self):
         job = self.booked()
         pack = self.packet(
             job, recipient=self.client_org["name"], medium="electronic", purpose="trade"
@@ -166,6 +177,63 @@ class DeliveryTests(ClientTools, DispatchCase):
         self.review(notice)
         self.enter(self.client_org)
         path = self.publish(notice)
+        return pack, files, doc_ids, path
+
+    def test_bad_file_prevents_acceptance_but_returns_work_to_office(self):
+        pack, files, doc_ids, path = self.publish_pair()
+        info = self.retrieve(path)
+        self.assertEqual(len(info["attachments"]), 2)
+        first, second = [text.encode() for _, text in files]
+        self.assertEqual(
+            [v["checksum"] for v in info["attachments"]],
+            [sha256(first).hexdigest(), sha256(second).hexdigest()],
+        )
+        Document.objects.filter(pk=doc_ids[1]).update(data=b"changed bytes")
+        self.assertEqual(self.retrieve(path + "/files/1"), first)
+        self.retrieve(path + "/files/2", 409)
+        data = dict(action="accepted", index=2, pack_version=info["pack_version"], note="Mismatch")
+        self.post(path, data, 409, version=info["version"])
+        packet = Dossier.objects.get(pk=pack["id"])
+        self.assertEqual(packet.history.get().receipts, [])
+        self.post(path, dict(data, index=1, note="Sale checked"), 200, version=info["version"])
+        current = self.retrieve(path)
+        self.assertEqual([a["result"] for a in current["attachments"]], ["accepted", "sent"])
+        open_work = Task.objects.filter(work_link=pack["link"], completed_at=None)
+        previous = open_work.get()
+        self.post(
+            path,
+            dict(data, action="returned", pack_version=current["pack_version"]),
+            200,
+            version=current["version"],
+        )
+        self.assertEqual(self.extra(pack)["state"], "change")
+        correction = open_work.get()
+        self.assertNotEqual(correction.pk, previous.pk)
+        self.assertEqual(
+            (correction.priority, correction.owner_id, correction.shipment_id),
+            ("high", packet.owner_id, packet.shipment_id),
+        )
+        previous.refresh_from_db()
+        self.assertIsNotNone(previous.completed_at)
+        self.assertEqual(previous.resolution, "Mismatch")
+        self.assertEqual(
+            [
+                (r["item"], r["state"], r["client"], r["receipt"])
+                for r in packet.history.get().receipts
+            ],
+            [
+                (packet.items.get(document_id=doc_ids[i]).pk, state, self.access["id"], note)
+                for i, state, note in [(0, "accepted", "Sale checked"), (1, "returned", "Mismatch")]
+            ],
+        )
+        self.assertEqual(self.retrieve(path)["attachments"], [])
+        for index in (1, 2):
+            self.retrieve(f"{path}/files/{index}", 404)
+        DispatchEdition.objects.all().update(subject="unapproved changes")
+        self.retrieve(path, 409)
+
+    def test_customer_accepts_second_attachment_before_returning_first_to_origin(self):
+        pack, files, doc_ids, path = self.publish_pair()
         initial = self.retrieve(path)
         self.assertEqual(initial["files"], 2)
         self.assertEqual(len(initial["attachments"]), 2)
