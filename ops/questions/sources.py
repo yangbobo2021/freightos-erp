@@ -43,7 +43,10 @@ def ocean_details(row, q):
 
 
 class Sample:
-    def __init__(self, measure, limit=6):
+    def __init__(self, report, measure, limit=6):
+        # Several independent reports group by booking party. Only the report
+        # identifies which source shape and inclusion policy the rows use.
+        self.report = report
         self.measure = measure
         self.limit = limit
         self.observed = []
@@ -55,9 +58,9 @@ class Sample:
         raw = self.measure.value(row.values)
         if raw is None:
             return
-        if "booked_by" in row.dims and self.measure.key in FOCUS and not raw:
+        if self.report == "forward" and self.measure.key in FOCUS and not raw:
             return
-        if "fee_gap" in row.dims and self.measure.mode == "sum" and not raw:
+        if self.report == "feecheck" and self.measure.mode == "sum" and not raw:
             return
         # For sparse sums (e.g. late invoices) show nonzero contributions first.
         # Do not bias the mix of successful and missed events in a rate.
@@ -72,17 +75,17 @@ class Sample:
             event = row.dims.get("event")
             details = [str(row.day)]
             target = row.href
-            if "booked_by" in row.dims:
+            if self.report == "forward":
                 details.extend(ocean_details(row, q))
                 target = row.source["link"]
             if event:
                 details.append(pair(event[1])[int(q.en)])
-            if "fee_gap" in row.dims:
+            if self.report == "feecheck":
                 for key in ("ar_basis", "ap_basis"):
                     details.append(key[:2].upper() + " · " + pair(row.dims[key][1])[int(q.en)])
                 if row.values.get("wait_days") is not None:
                     details.append(str(row.values["wait_days"]) + q.t(" 天待核", " days to check"))
-            if phase := row.dims.get("billing_phase"):
+            if self.report == "billflow" and (phase := row.dims.get("billing_phase")):
                 details.extend((row.dims["job"][1], pair(phase[1])[int(q.en)]))
                 if row.values.get("wait_days") is not None:
                     details.append(f"{row.values['wait_days']}" + q.t(" 天待开", " days unbilled"))

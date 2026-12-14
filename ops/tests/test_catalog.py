@@ -7,6 +7,7 @@ from ops.metrics.views import REPORTS
 from ops.models import Role
 
 from . import test_questions as questions
+from .air import GroundCase
 from .test_collection import FollowCase
 
 
@@ -264,3 +265,36 @@ for offset in range(0, len(labels), 25):
     setattr(
         CatalogGrid, f"test_bilingual_titles_{offset}", check_titles(labels[offset : offset + 25])
     )
+
+
+class AirExamples(questions.Ask, GroundCase):
+    checked = questions.Reporting.checked
+    pick = CatalogCase.pick
+
+    def setUp(self):
+        super().setUp()
+        self.setup_file()
+        self.review()
+        self.order = self.history([self.flight(at=-12, eta=-2)])
+        self.finish(self.order, -11, -2)
+
+    def test_aircraft_departure_sources_remain_air_records_with_booking_party_dimensions(self):
+        self.use(self.member(Role.OPS), self.workspace)
+        answer = self.pick(
+            choice(REPORT["flights"], metric="dep_ontime", group="aircraft"), lang="en"
+        )
+        self.checked(answer)
+        self.assertEqual(answer["proof"]["report"]["sample"], 1)
+        self.assertIn("PN001", str(answer["proof"]["records"]))
+        self.assertIn(self.order["link"], str(answer["proof"]["records"]))
+        self.assertNotIn("Past replies", str(answer["proof"]["records"]))
+
+    def test_booking_acceptance_and_zero_change_counts_have_their_own_evidence(self):
+        for report, metric, group in [
+            ("air", "confirmed", "booked_by"),
+            ("flights", "change", "carrier"),
+        ]:
+            answer = self.pick(choice(REPORT[report], metric=metric, group=group))
+            self.checked(answer)
+            self.assertEqual(len(answer["proof"]["records"]), 1)
+            self.assertNotIn("历史回执", str(answer["proof"]["records"]))

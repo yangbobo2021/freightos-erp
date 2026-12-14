@@ -208,7 +208,7 @@ def render(q, report, metric, group, old, text, mode, *, params=None):
         return prompt(q, params, "currency", args.money.native_units)
     compare = bool(variance.REQUESTED.search(intents.QUOTED.sub(" ", text)))
     measure = args.metric
-    examples = Sample(measure)
+    examples = Sample(report.key, measure)
     values = evaluate(
         q.ws,
         args,
