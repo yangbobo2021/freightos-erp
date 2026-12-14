@@ -112,6 +112,7 @@ export interface FormRequest {
   initial?: Draft
   edit?: AnyRow
   stay?: boolean
+  enquiryFiles?: boolean
   onSave?: (row: AnyRow) => void
 }
 export type MenuRequest = {

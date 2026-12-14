@@ -138,6 +138,11 @@ export function useTitles() {
     if (field === "priority" && label === "normal") return t("普通", "Normal")
     if (
       [
+        "intake_route",
+        "intake_current",
+        "intake_hint",
+        "intake_progress",
+        "intake_medium",
         "fee_gap",
         "ar_basis",
         "ap_basis",

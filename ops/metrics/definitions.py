@@ -10,6 +10,11 @@ from ..money import formatted, rounded
 
 MISSING = "~"
 DIMENSIONS = {
+    "intake_current": "当前用途|Current workflow",
+    "intake_route": "办理用途|Chosen workflow",
+    "intake_hint": "建议用途|Suggested workflow",
+    "intake_progress": "办理进度|Processing status",
+    "intake_medium": "原件形式|Source format",
     "fee_gap": "计费缺项|Billing gap",
     "ar_basis": "应收依据|AR basis",
     "ap_basis": "应付依据|AP basis",

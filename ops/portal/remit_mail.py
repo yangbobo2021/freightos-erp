@@ -252,9 +252,12 @@ def register(req):
         or not hmac.compare_digest(token, signed(digest))
     ):
         raise Conflict("付款来件、账单或分配已变化，请重新核对。")
+    from ..reading.intake import trace
+
     notice.capture = dict(plan=plan, digest=digest)
     notice.number = next_number(req.workspace, "RN")
     notice.save(force_insert=True)
+    trace(req, "remit", notice)
     AdviceBill.objects.bulk_create(
         [
             AdviceBill(

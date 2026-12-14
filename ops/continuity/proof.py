@@ -21,6 +21,7 @@ ORIGINALS = {
     "ops_paperissue": "data",
     "ops_receiptadvice": "data",
     "ops_supplierpacket": "data",
+    "ops_supplierenvelope": "data",
     "ops_airadvice": "source",
     "ops_oceanadvice": "source",
     "ops_openingbatch": "data",

@@ -18,6 +18,7 @@ from .contractcost import CONTRACT_COST
 from .desk import QUOTES, TASKS
 from .engine import evaluate
 from .feecheck import FEECHECK
+from .intake import INTAKE
 from .jobs import SERVICE, VOLUME
 from .ocean import FORWARD, OCEAN
 from .porttime import PORT_TIME
@@ -53,6 +54,7 @@ REPORTS = (
     CARRIER_COST,
     CONTRACT_COST,
     EFFECTIVENESS,
+    INTAKE,
 )
 
 

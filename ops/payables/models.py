@@ -5,7 +5,21 @@ from ..billing.models import FreightBill
 from ..models import Membership, Numbered, Record
 
 
+class SupplierEnvelope(Record):
+    """Preserve a finance email once even when several individual invoices are reviewed."""
+
+    filename = m.CharField(max_length=200)
+    data = m.BinaryField()
+    checksum = m.CharField(max_length=64)
+
+    class Meta:
+        constraints = [m.UniqueConstraint(fields=["workspace", "checksum"], name="ap_message_once")]
+
+
 class SupplierPacket(Numbered):
+    envelope = m.ForeignKey(SupplierEnvelope, on_delete=m.PROTECT, null=True)
+    # 0 identifies the body, positive values are one-based named attachments in MIME order.
+    source_part = m.PositiveSmallIntegerField(null=True)
     kind = m.CharField(
         max_length=12, choices=[("invoice", "应付账单"), ("credit", "贷项通知")], default="invoice"
     )
@@ -24,6 +38,14 @@ class SupplierPacket(Numbered):
         constraints = [
             *Numbered.Meta.constraints,
             m.UniqueConstraint(fields=["workspace", "checksum"], name="ap_document_once"),
+            m.CheckConstraint(
+                condition=(
+                    m.Q(envelope__isnull=True, source_part__isnull=True)
+                    | m.Q(envelope__isnull=False, source_part__isnull=False)
+                ),
+                name="ap_source_paired",
+            ),
+            m.UniqueConstraint(fields=["envelope", "source_part"], name="ap_source_once"),
         ]
 
 

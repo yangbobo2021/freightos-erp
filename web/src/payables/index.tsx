@@ -433,6 +433,14 @@ function Inspect({ x }: { x: Source }) {
         actions={
           <>
             <DownloadButton path={"payables/" + x.id + "/original"} name={x.filename} />
+            {x.message && (
+              <DownloadButton
+                path={"payables/" + x.id + "/message"}
+                name={x.message.filename}
+                label={t("下载原邮件", "Download email")}
+              />
+            )}
+
             {can && !x.linked && (
               <button className="btn" onClick={() => run("archive")}>
                 {x.archived_reason ? t("恢复", "Restore") : t("归档", "Archive")}
@@ -441,6 +449,19 @@ function Inspect({ x }: { x: Source }) {
           </>
         }
       />
+      {x.message && (
+        <div className="ap-envelope">
+          <FileText size={16} />
+          <span>{x.message.filename}</span>
+          <b>
+            {x.message.part ? t("附件 ", "Attachment ") + x.message.part : t("邮件正文", "Message body")}
+          </b>
+          <details>
+            <summary>{t("原邮件校验值", "Email checksum")}</summary>
+            <code>SHA-256 · {x.message.checksum}</code>
+          </details>
+        </div>
+      )}
       <div className="ap-grid">
         <aside className="card ap-source">
           <div className="card-header">

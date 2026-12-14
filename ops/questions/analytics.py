@@ -281,9 +281,16 @@ def render(q, report, metric, group, old, text, mode, *, params=None):
     ]
     contributors = examples.records(q, show)
     notes = [label(q, measure.note or report.note)]
-    cases = report.key == "cases" and measure.mode == "sum"
-    focused = cases or focused_bookings(report.key, metric)
-    if cases:
+    sparse = report.key in ("cases", "intake") and measure.mode == "sum"
+    focused = sparse or focused_bookings(report.key, metric)
+    if report.key == "intake":
+        notes.append(
+            t(
+                "按统一收件的登记日统计，进度按当前记录。打开来源可核对原件和后续办理。",
+                "Based on intake registration date with current status. Open the source to check the document and subsequent work.",
+            )
+        )
+    elif sparse:
         notes.append(
             t(
                 "每张命中工单只列一次，退补、返工和改派可以发生多次。可从工单查看在办任务。",
@@ -371,7 +378,11 @@ def render(q, report, metric, group, old, text, mode, *, params=None):
         answer.append(commentary)
         notes.extend(guidance)
     matches = (
-        examples.positive_rows if cases else int(current["value"] or 0) if focused else current["n"]
+        examples.positive_rows
+        if sparse
+        else int(current["value"] or 0)
+        if focused
+        else current["n"]
     )
     if values["group_count"] > 8 or matches > len(contributors):
         notes.append(
@@ -397,6 +408,9 @@ def render(q, report, metric, group, old, text, mode, *, params=None):
         "mode",
         "party",
         "owner",
+        "intake_route",
+        "intake_progress",
+        "intake_hint",
         "lane",
         "kind",
     ):

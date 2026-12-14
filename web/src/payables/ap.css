@@ -312,3 +312,35 @@
 .ap-credit .ap-explain p {
   margin: 7px 0 0;
 }
+.ap-envelope {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.ap-envelope svg {
+  align-self: center;
+  color: var(--dark);
+  flex-shrink: 0;
+}
+.ap-envelope details {
+  min-width: 0;
+  margin-left: auto;
+}
+.ap-envelope summary {
+  color: var(--dark);
+  cursor: pointer;
+}
+.ap-envelope code {
+  display: block;
+  max-width: 100%;
+  font-size: 12px;
+  padding-block: 6px;
+}

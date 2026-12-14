@@ -2149,5 +2149,14 @@
   "请限制付款来件在六万字内。": "Payment advice text is limited to 60,000 characters.",
   "请粘贴付款原文或上传一份原件。": "Paste the original payment advice or upload one file.",
   "付款来件标记过多，请拆分后核实。": "Too many readings. Split the payment advice for review.",
-  "单笔付款最多核对一百张账单。": "Review up to 100 bills for a single payment."
+  "单笔付款最多核对一百张账单。": "Review up to 100 bills for a single payment.",
+  "来件、岗位或建议已变更，请重新核对办理方式。": "The source, role or advice has changed. Review the destination again.",
+  "请提交一份来件原文或文件。": "Submit one source file or one message.",
+  "来件原文须为一到六万字。": "Enter between 1 and 60,000 characters.",
+  "来件可读内容合计超过六万字，请分开核对。": "More than 60,000 characters were found. Review the documents separately.",
+  "请确认来件的用途和办理范围。": "Confirm the intended use and scope of this material.",
+  "请提交一份供应商原件。": "Submit one original supplier document.",
+  "请先核对来件并选定供应商原件。": "Review the message and select the supplier document first.",
+  "请选择来件正文或一份供应商附件。": "Select the message body or one supplier attachment.",
+  "供应商资料校验失败，请联系主管核实。": "Supplier document integrity check failed. Contact your manager."
 }

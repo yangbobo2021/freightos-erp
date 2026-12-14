@@ -6,6 +6,11 @@ from ..movement import Category, Direction, Mode, milestone_label
 
 PAIRED = frozenset(
     (
+        "intake_route",
+        "intake_current",
+        "intake_hint",
+        "intake_progress",
+        "intake_medium",
         "fee_gap",
         "ar_basis",
         "ap_basis",

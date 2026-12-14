@@ -47,6 +47,18 @@ def sea_schedule():
 
 # Keep more specific measures above the natural-language defaults.
 METRICS = {
+    "intake.rerouted": r"承运通知改分差异数|notices on a different desk",
+    "intake.originals": r"(?:统一收件|来件)(?:原件数|去重数|去重原件)|收到多少份原件|unique intake (?:sources?|documents?)",
+    "intake.routed": r"来件(?:办理|分办)(?:数|量)|收件分办(?:数|量|情况)?|(?:办理|分办)了?多少(?:份|笔|条)?来件|intake (?:decisions?|registrations?|volume)",
+    "intake.adoption": r"(?:来件|收件|分办)(?:分办)?(?:建议)?采纳率|intake (?:suggestion )?adoption rate",
+    "intake.changed": r"(?:来件|收件|分办)(?:人工)?改选(?:数|量)?|(?:哪些|多少)(?:份|笔)?来件(?:被|由)?(?:人工)?改选了?|intake overrides?|overridden intake (?:suggestions?|registrations?)",
+    "intake.manual": r"来件人工选择数|无建议(?:的)?来件(?:数|量)?|intake without (?:a |an )?suggestions?",
+    "intake.adopted": r"按建议分办数|accepted intake suggestions?",
+    "intake.waiting": r"待(?:处理|续办)(?:的)?来件(?:数|量)?|(?:哪些|多少)(?:份|笔)?来件(?:还|仍)?(?:待|要|需|需要)(?:处理|续办|跟进)|(?:pending|open) intake (?:items?|registrations?)",
+    "intake.posted": r"来件应付入账数|intake payables posted",
+    "intake.allocated": r"来件报付全额核销数|intake payments fully allocated",
+    "intake.partial": r"来件报付部分核销数|intake payments partly allocated",
+    "intake.reversed": r"来件报付全额冲回数|intake payments reversed",
     "contractcost.variance": r"(?:承运)?合同采购(?:成本)?(?:偏差|差额|差异)|(?:carrier )?contract (?:purchase|buy) variance",
     "contractcost.planned": r"(?:承运)?合同采购(?:预估|估算)(?:额|金额)?|(?:estimated|planned) contract (?:purchases?|buy)",
     "contractcost.actual": r"(?:承运)?合同采购(?:实际|已开账|已出账)(?:额|金额)?|billed contract purchases?",
@@ -251,6 +263,12 @@ METRICS = {
     "aging.balance": r"(?:客户)?(?:还)?欠(?:了)?我们|客户欠款|未结应收|(?:应收)?未收余额|应收账龄|(?:应收)?未收款|(?:clients?|customers?) (?:still )?owe (?:us|our office)|outstanding (?:ar|receivables?)|应收|未收账款|receivable aging|\bar\b|\breceivables?\b",
 }
 GROUPS = {
+    "intake_route": r"办理用途|分办用途|chosen workflows?",
+    "intake_current": r"当前用途|current workflows?",
+    "intake_hint": r"建议用途|suggested workflows?",
+    "intake_progress": r"办理进度|processing status",
+    "intake_medium": r"原件形式|source format",
+    "selection": r"选择结果|decision(?! engine)",
     "contract": r"承运合同|carrier contracts?",
     "attention": r"跟进建议|follow.up status",
     "history_size": r"历史样本(?:数|量)?|reference size",
@@ -302,6 +320,7 @@ GROUPS = {
     "office": r"公司或分支|分支|office",
 }
 BY = {
+    "registered": r"按分办登记日|by intake registration date",
     "run": r"按批次制单日|by billing run date",
     "effective": r"(?:按|改回|换回|改成|换成)(?:凭证)?生效日|按凭证日期|by (?:effective|voucher) date",
     "issued": r"按开账日|by (?:invoice|issue) date",

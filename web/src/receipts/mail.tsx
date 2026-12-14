@@ -204,14 +204,33 @@ function Edit({ data: d, change }: { data: ReviewMail; change: (next: ReviewMail
   )
 }
 
-export default function NewPayment({ initial = "", close }: { initial?: string; close: () => void }) {
+function selection(next: MailReading): ReviewMail {
+  return {
+    ...next.suggested,
+    items: next.suggested.items.length ? next.suggested.items : [{ reference: "", amount: "" }],
+    note: "",
+    evidence: "",
+  }
+}
+type Routed = { file?: File; source: MailReading; routing: Record<string, string>; back: () => void }
+export default function NewPayment({
+  initial = "",
+  close,
+  routed,
+}: {
+  initial?: string
+  close: () => void
+  routed?: Routed
+}) {
   const { t } = useLang(),
     { api, notice, refresh } = useApp(),
     navigate = useNavigate()
   const [text, write] = useState(initial),
-    [file, select] = useState<File>()
-  const [source, read] = useState<MailReading>(),
-    [data, change] = useState<ReviewMail>(),
+    [file, select] = useState<File | undefined>(routed?.file)
+  const [source, read] = useState<MailReading | undefined>(routed?.source),
+    [data, change] = useState<ReviewMail | undefined>(() =>
+      routed ? selection(routed.source) : undefined,
+    ),
     [review, show] = useState<ReviewedMail>()
   const [confirmed, confirm] = useState(false)
   const stage = review ? 2 : source ? 1 : 0
@@ -239,12 +258,7 @@ export default function NewPayment({ initial = "", close }: { initial?: string; 
     }
     if (!source || !data) {
       const next = await api<MailReading>("receipts/extract", { data: payload() })
-      change({
-        ...next.suggested,
-        items: next.suggested.items.length ? next.suggested.items : [{ reference: "", amount: "" }],
-        note: "",
-        evidence: "",
-      })
+      change(selection(next))
       read(next)
       return
     }
@@ -256,6 +270,7 @@ export default function NewPayment({ initial = "", close }: { initial?: string; 
       return
     }
     if (!confirmed) return
+    if (routed) Object.assign(values, routed.routing)
     values.signature = review.signature
     values.checked = "true"
     const saved = await api<{ id: number }>("receipts/register", { key, data: payload() })
@@ -392,7 +407,9 @@ export default function NewPayment({ initial = "", close }: { initial?: string; 
               className="btn"
               disabled={send.busy}
               type="button"
-              onClick={() => (review ? show(undefined) : source ? read(undefined) : close())}
+              onClick={() =>
+                review ? show(undefined) : routed ? routed.back() : source ? read(undefined) : close()
+              }
             >
               {stage ? t("上一步", "Back") : t("取消", "Cancel")}
             </button>

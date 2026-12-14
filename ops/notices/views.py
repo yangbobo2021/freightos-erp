@@ -85,7 +85,11 @@ class Notices(ReadRecords):
         return queryset.order_by(*self.order)
 
     def create(self, request):
+        from ..reading.intake import trace
+
         notice, new = intake.register(request)
+        if new:
+            trace(request, notice.mode, notice)
         return Response(
             dict(id=notice.pk, number=notice.number, version=notice.version, duplicate=not new),
             status=201 if new else 200,

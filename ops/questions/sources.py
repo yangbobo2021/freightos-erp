@@ -78,13 +78,16 @@ class Sample:
 
     def collect(self, row):
         raw = self.measure.value(row.values)
-        if self.report == "cases" and self.measure.mode == "sum" and raw:
+        if self.report in ("intake", "cases") and self.measure.mode == "sum" and raw:
             self.positive_rows += 1
         if len(self.observed) >= self.limit:
             return
         if raw is None:
             return
-        if self.report in ("air", "flights", "ocean", "cases") and self.measure.mode == "distinct":
+        if (
+            self.report in ("air", "flights", "ocean", "cases", "intake")
+            and self.measure.mode == "distinct"
+        ):
             if self.keys.issuperset(raw):
                 return
             self.keys.update(raw)
@@ -105,7 +108,11 @@ class Sample:
             and not raw
         ):
             return
-        if self.report in ("feecheck", "cases") and self.measure.mode == "sum" and not raw:
+        if (
+            self.report in ("feecheck", "cases", "intake")
+            and self.measure.mode == "sum"
+            and not raw
+        ):
             return
         # For sparse sums (e.g. late invoices) show nonzero contributions first.
         # Do not bias the mix of successful and missed events in a rate.
@@ -193,6 +200,13 @@ class Sample:
                 details.extend((row.dims["job"][1], pair(phase[1])[int(q.en)]))
                 if row.values.get("wait_days") is not None:
                     details.append(f"{row.values['wait_days']}" + q.t(" 天待开", " days unbilled"))
+            if self.report == "intake":
+                initial = pair(row.dims["intake_route"][1])[int(q.en)]
+                if row.values["rerouted"]:
+                    initial += " → " + pair(row.dims["intake_current"][1])[int(q.en)]
+                details.append(initial)
+                for key in ("selection", "intake_progress"):
+                    details.append(pair(row.dims[key][1])[int(q.en)])
             if row.ref and self.report != "sailings":
                 details.append(row.ref)
             result.append(

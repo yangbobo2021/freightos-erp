@@ -7,7 +7,7 @@
 
 ## 目录
 
-共 22 张报表、419 个指标。[查询测试](../ops/tests/test_catalog.py)按每张表中最长的选项列表轮换，共 473 次选取，并逐项核对 838 个中英文全称。这里只列出检查规模。运行结果见对应版本的验收记录。
+共 23 张报表、437 个指标。[查询测试](../ops/tests/test_catalog.py)按每张表中最长的选项列表轮换，共 491 次选取，并逐项核对 874 个中英文全称。这里只列出检查规模。运行结果见对应版本的验收记录。
 
 | 报表 | Report | 指标数 | 日期选项 | 分组选项 |
 | --- | --- | --- | --- | --- |
@@ -33,6 +33,7 @@
 | [承运成本](#carriercost) | Carrier costs | 12 | 7 | 22 |
 | [合同采购核对](#contractcost) | Contract purchases | 21 | 3 | 21 |
 | [建议成效](#advice) | Decision outcomes | 40 | 3 | 15 |
+| [收件分办](#intake) | Intake decisions | 18 | 1 | 8 |
 
 > 百分比与均值按原始样本汇总。无可用分母时留空。请结合日期口径、样本数和核对明细判断结果。
 
@@ -826,5 +827,40 @@
 | 任务办结率 | Task completion | % | 满足条件的样本占比 | `completion` | 未撤回的任务中已办结的比例，办结不保证问题消除。 |
 | 任务按期率 | Timely completion | % | 满足条件的样本占比 | `timely` | 按当前期限核对已办结任务。 |
 | 平均处理用时 | Time to decision | h | 平均值 | `hours` |  |
+
+[返回目录](#目录)
+
+## intake
+
+**收件分办 · Intake decisions**
+
+按统一收件的登记日逐笔统计。仅含成功办理，不含预览和直接录入。分办决定保留原值，业务进度按当前事实更新。
+
+可查看的岗位包括管理员、主管。
+
+按**分办登记日**选取日期。
+
+可按**办理用途**、当前用途、建议用途、选择结果、办理进度、负责人、原件形式、建议引擎分组。
+
+| 指标 | Measure | 单位 | 汇总 | 字段 | 口径提示 |
+| --- | --- | --- | --- | --- | --- |
+| **来件办理数** | Intake registrations | — | 按行计数 | `routed` | 按成功登记的记录计。同一封邮件可分别登记多份供应商凭据。 |
+| 来件原件数 | Unique intake sources | — | 去重计数 | `originals` | 在当前范围内按整封邮件、文件或所粘贴文字的原始内容去重，分组不可相加。 |
+| 有明确建议的办理数 | Registrations with a suggestion | — | 合计 | `offered` |  |
+| 按建议分办数 | Accepted intake suggestions | — | 合计 | `adopted` |  |
+| 来件改选数 | Intake overrides | — | 合计 | `changed` |  |
+| 来件人工选择数 | Intake without a suggestion | — | 合计 | `manual` |  |
+| 分办建议采纳率 | Intake adoption rate | % | 满足条件的样本占比 | `adoption` | 按建议办理数除以有明确建议的办理数，含改选，不含无建议的人工选择。采纳不说明判断正确。 |
+| 多用途来件办理数 | Conflicting intake registrations | — | 合计 | `conflicts` |  |
+| 含待核实表述的办理数 | Registrations with qualified wording | — | 合计 | `qualifiers` |  |
+| 待续办来件数 | Open intake registrations | — | 合计 | `waiting` | 含待核委托、未办完通知、待匹配或待审批凭据、暂停及更正中账单和待核报付。冲回另列。 |
+| 来件已核委托数 | Checked intake enquiries | — | 合计 | `enquiries` | 当前为已核、已报价或已成交的委托，不含归档。 |
+| 承运通知改分差异数 | Notices on a different desk | — | 合计 | `rerouted` | 当前运输方式与登记时的办理用途不同。曾改分后又改回不计。 |
+| 来件已执行通知数 | Intake notices acted on | — | 合计 | `notices` | 至少执行一项变更或实船登记即计一次，部分执行的通知也计入待续办。 |
+| 来件应付入账数 | Intake payables posted | — | 合计 | `posted` | 只含当前有实效的已审批账单，含暂停和更正中，不含取消或作废。 |
+| 来件已批贷项数 | Intake credits approved | — | 合计 | `credited` |  |
+| 来件报付全额核销数 | Intake payments fully allocated | — | 合计 | `allocated` | 按当前有效核销金额等于报付金额的报付记录计。 |
+| 来件报付部分核销数 | Intake payments partly allocated | — | 合计 | `partial` |  |
+| 来件报付全额冲回数 | Intake payments reversed | — | 合计 | `reversed` | 已关联收款且现无有效核销金额的报付记录。 |
 
 [返回目录](#目录)

@@ -333,6 +333,11 @@ class ReceiptAdvice(Numbered):
     entered_by = m.ForeignKey(Membership, on_delete=P, related_name="+", null=True)
     capture = m.JSONField(default=dict, blank=True)
 
+    def effective_state(self, applied):
+        if not self.remittance_id:
+            return self.state
+        return "confirmed" if applied == self.amount else "partial" if applied else "reversed"
+
     @property
     def customer(self):
         return self.captured_for if self.captured_for_id else self.portal.customer

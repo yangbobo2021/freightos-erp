@@ -7,6 +7,7 @@ import {
   ArrowUp,
   ChevronRight,
   Inbox,
+  Paperclip,
   Sparkles,
   Mail,
   Route,
@@ -39,6 +40,7 @@ import { isPayerLetter } from "./receipts/detect"
 import "./studio.css"
 
 const NewPayment = lazy(() => import("./receipts/mail"))
+const Triage = lazy(() => import("./triage"))
 
 function usePropose() {
   const { api, refresh } = useApp(),
@@ -117,7 +119,7 @@ export function Prepare({
 }
 
 export function PlanningBox({ compact = false }: { compact?: boolean }) {
-  const { workspace, open, ask } = useApp(),
+  const { workspace, open, ask, notice } = useApp(),
     { t } = useLang()
   const [text, setText] = useState(""),
     [strategy, setStrategy] = useState<Strategy | "">(""),
@@ -125,6 +127,7 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
     [remote, setRemote] = useState(false),
     [action, setAction] = useState<GoalMode | "carrier" | "remit">("auto"),
     [intake, setIntake] = useState(false),
+    [inbound, setInbound] = useState<boolean | File>(false),
     [payment, setPayment] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
   const { propose, busy, error, failedSource } = usePropose()
@@ -152,6 +155,7 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
   const predicted = suggest(value, "auto", deskWork)
   const payerText = isPayerLetter(value)
   const canPay = finance.includes(workspace.role)
+  const canReceive = deskWork || canPay || noticeAccess(workspace.role)
   const automatic = payerText
     ? canPay
       ? "remit"
@@ -309,6 +313,23 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
   )
   return (
     <>
+      {inbound && (
+        <Suspense fallback={<Spinner />}>
+          <Triage
+            initial={typeof inbound === "boolean" ? text : ""}
+            dropped={typeof inbound === "boolean" ? undefined : inbound}
+            close={() => setInbound(false)}
+            batch={
+              deskWork
+                ? () => {
+                    setInbound(false)
+                    open({ kind: "inbox", enquiryFiles: true })
+                  }
+                : undefined
+            }
+          />
+        </Suspense>
+      )}
       {payment && canPay && (
         <Suspense fallback={<Spinner />}>
           <NewPayment initial={text} close={() => setPayment(false)} />
@@ -317,7 +338,30 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
       {intake && noticeAccess(workspace.role) && (
         <NewNotice initial={text} close={() => setIntake(false)} />
       )}
-      <form className={"plan-box" + (compact ? " compact" : "")} onSubmit={submit}>
+      <form
+        className={"plan-box" + (compact ? " compact" : "")}
+        onSubmit={submit}
+        onDragOver={(e) => {
+          if (canReceive && e.dataTransfer.types.includes("Files")) e.preventDefault()
+        }}
+        onDrop={(e) => {
+          if (!canReceive || !e.dataTransfer.files.length) return
+          e.preventDefault()
+          if (busy) return
+          const files = e.dataTransfer.files
+          if (files.length !== 1 || !files[0].size || files[0].size > 8 * 1024 * 1024) {
+            notice(
+              t(
+                "请拖入一份非空原件，最大 8 MB。多份委托资料可从导入来件中添加。",
+                "Drop one non-empty file up to 8 MB. Choose Import email to add multiple enquiry files.",
+              ),
+              true,
+            )
+            return
+          }
+          setInbound(files[0])
+        }}
+      >
         {compact ? (
           <div className="plan-mini">
             <button type="button" className="plan-mark" onClick={() => navigate("/studio")}>
@@ -325,7 +369,21 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
             </button>
             {field}
             {picker}
-            {submitButton}
+            <div className="plan-shortcuts">
+              {canReceive && (
+                <button
+                  disabled={busy}
+                  type="button"
+                  className="plan-clip"
+                  title={t("导入来件", "Import email")}
+                  aria-label={t("导入来件", "Import email")}
+                  onClick={() => setInbound(true)}
+                >
+                  <Paperclip size={17} />
+                </button>
+              )}
+              {submitButton}
+            </div>
           </div>
         ) : (
           <>
@@ -345,12 +403,19 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
                   {t("承运通知", "Carrier notices")}
                 </Link>
               )}
+              {canReceive && (
+                <button
+                  type="button"
+                  className="plain link"
+                  disabled={busy}
+                  onClick={() => setInbound(true)}
+                >
+                  <Inbox size={15} />
+                  {t("导入来件", "Import email")}
+                </button>
+              )}
               {deskWork && (
                 <>
-                  <button type="button" className="plain link" onClick={() => open({ kind: "inbox" })}>
-                    <Inbox size={15} />
-                    {t("导入来件", "Import email")}
-                  </button>
                   {quote && (
                     <>
                       <select
@@ -698,6 +763,11 @@ export default function Studio() {
         )}
         actions={
           <>
+            {leads.includes(workspace.role) && (
+              <Link className="btn" to="/analytics?report=intake">
+                {t("收件分办", "Intake decisions")} <ArrowUpRight size={15} />
+              </Link>
+            )}
             {(leads.includes(workspace.role) || workspace.role === "auditor") && (
               <Link className="btn" to="/analytics?report=advice">
                 {t("建议成效分析", "Decision outcomes")} <ArrowUpRight size={15} />

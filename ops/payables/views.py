@@ -19,14 +19,13 @@ from ..access import (
     revise,
     scoped,
 )
-from ..documents import download
 from ..dwell.models import PortInvoice
-from ..files import MAX_TEXT, limited, read_file
 from ..localization import message as localized
 from ..models import Role
 from ..reading.commit import finish
+from ..reading.intake import trace
 from ..records import ReadRecords, text_input
-from . import credits, distribute, extract, reader, service
+from . import credits, distribute, envelope, extract, reader, service
 from .models import SupplierCorrection, SupplierLink, SupplierPacket
 
 
@@ -77,6 +76,7 @@ def describe(item, detail=True):
     )
     if detail:
         data.update(
+            message=envelope.describe(item),
             text=item.scanned or item.text,
             extracted=fields,
             inspections=list(port_history(item)),
@@ -169,10 +169,7 @@ class Packets(ReadRecords):
         return q
 
     def create(self, request):
-        if upload := request.FILES.get("file"):
-            source = read_file(upload.name, limited(upload))
-        else:
-            source = read_file("supplier.txt", text_input(request, "text", MAX_TEXT).encode())
+        source = envelope.receive(request)
         old = SupplierPacket.objects.filter(
             workspace=request.workspace, checksum=source["checksum"]
         ).first()
@@ -194,6 +191,7 @@ class Packets(ReadRecords):
         if p.extracted.get("credit"):
             p.kind = "credit"
         p.save()
+        trace(request, "payable", p)
         record_event(
             request, p, "receive", filename=p.filename, method=p.method, checksum=p.checksum
         )
@@ -201,7 +199,11 @@ class Packets(ReadRecords):
 
     @action(detail=True)
     def original(self, request, pk=None):
-        return download(self.get_object())
+        return envelope.checked(self.get_object())
+
+    @action(detail=True)
+    def message(self, request, pk=None):
+        return envelope.checked(self.get_object(), message=True)
 
     @action(detail=True, methods=["post"])
     def match(self, request, pk=None):

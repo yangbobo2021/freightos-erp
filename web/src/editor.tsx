@@ -840,7 +840,7 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
   const [extras, setExtras] = useState<Surcharge[]>(
     edit && "surcharges" in edit ? edit.surcharges : JSON.parse(String(initial?.contractFees || "[]")),
   )
-  const [batch, setBatch] = useState(false)
+  const [batch, setBatch] = useState(kind === "inbox" && request.enquiryFiles === true)
   const [fileMode, fileToggle] = useState(kind === "documents")
   const navigate = useNavigate()
   const fileInput = kind === "inbox" || kind === "documents"

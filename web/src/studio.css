@@ -78,6 +78,25 @@
   height: 24px;
   margin: 0 5px;
 }
+.plan-shortcuts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.plan-clip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  color: var(--dark);
+  background: transparent;
+}
+.plan-clip:hover,
+.plan-clip:focus-visible {
+  background: var(--tint);
+}
 .plan-mini .btn {
   flex-shrink: 0;
 }
@@ -567,7 +586,7 @@
     grid-column: 1/-1;
     max-width: 100%;
   }
-  .plan-mini .btn {
+  .plan-mini .plan-shortcuts {
     grid-row: 1;
     grid-column: 2;
   }

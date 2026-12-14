@@ -208,6 +208,8 @@ class Inbound(ReadRecords):
         )
 
     def create(self, request):
+        from .reading.intake import trace
+
         data, files = correspondence.packet(request)
         correspondence.available(request.workspace, data)
         fields, candidates = correspondence.collect_fields(data["subject"], data["body"], files)
@@ -219,6 +221,7 @@ class Inbound(ReadRecords):
             **data,
         )
         correspondence.attach(request, item, files)
+        trace(request, "inbox", item)
         record_event(request, item, "receive", attachments=len(files), checksum=item.source_hash)
         return Response(self.get_serializer(item).data, status=201)
 

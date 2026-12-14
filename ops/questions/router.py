@@ -154,7 +154,9 @@ def ask(req, text, codes, en, remote):
                 + result["answer"]
             )
         return result
-    if NOTICE.search(routed) or codes or req.data.get("shipment") and not GLOBAL.search(routed):
+    # The title 承运通知改分差异数 includes 通知, which otherwise requests a customer draft.
+    draft_text = intents.PATTERNS["intake.rerouted"].sub(" ", routed)
+    if NOTICE.search(draft_text) or codes or req.data.get("shipment") and not GLOBAL.search(routed):
         return None
     from .analytics import analyze
 

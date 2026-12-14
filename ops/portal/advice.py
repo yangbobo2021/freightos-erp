@@ -156,9 +156,7 @@ def as_seen(a, detail=False, staff=False):
         if a.remittance_id
         else Decimal(0)
     )
-    state = a.state
-    if a.remittance_id:
-        state = "confirmed" if applied == a.amount else "partial" if applied else "reversed"
+    state = a.effective_state(applied)
     data = dict(
         id=a.pk,
         version=a.version,

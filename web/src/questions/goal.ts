@@ -14,7 +14,7 @@ const follow =
 const metrics =
   /票量|转化率|毛利率?|经营分析|账龄|逾期|准点率|本月|上月|最近\d+天|按运输方式|按客户|营业额|收付|实收|应收|应付|回款|催收|待办|业务账|锁账|结案|本周|业绩|报表|\b(?:revenues?|balances?|this month|last month|margin|conversion|forecast|outstanding|overdue|task|KPI|report|closeout|shipments by|by (?:mode|customer)|payments?|billed|profit|receivables?|payables?|aging|punctuality)\b/i
 const reporting =
-  /(?:^|\s)(?:measure|metric)\s*["“「]|^指标\s*["“「]|运营分析|^(?:[^·\n]{2,60})\s+·\s+[^·\n]{1,120}$|净(?:现金|资金)流|现金净流量|资金(?:流入|流出)|实付|净收款|净付款|收款额|付款额|预收款|预付款|核销额|按(?:起运|目的|货类|客户|承运人|线路|负责人)|航班数|采纳率|建议成效|未结行数|\b(?:on[- ]time (?:arrivals?|departures?)|metrics?|adoption rate|deposits?|net cash|cash flows?|cash (?:inflows?|outflows?|received|paid)|(?:customer|bank) receipts?|payment count|quote conversion|flight count|overdue tasks?|by (?:carrier|owner|destination|origin|lane))\b/i
+  /(?:^|\s)(?:measure|metric)\s*["“「]|^指标\s*["“「]|运营分析|^(?:[^·\n]{2,60})\s+·\s+[^·\n]{1,120}$|净(?:现金|资金)流|现金净流量|资金(?:流入|流出)|实付|净收款|净付款|收款额|付款额|预收款|预付款|核销额|按(?:起运|目的|货类|客户|承运人|线路|负责人)|航班数|采纳率|建议成效|收件分办|承运通知改分差异数|来件(?:办理数|原件数|人工选择数|改选数|分办数)|分办建议|待续办来件|待处理来件|intake (?:decisions?|registrations?|items?|adoption|overrides?|payables?|payments?|sources?)|未结行数|\b(?:on[- ]time (?:arrivals?|departures?)|metrics?|adoption rate|deposits?|net cash|cash flows?|cash (?:inflows?|outflows?|received|paid)|(?:customer|bank) receipts?|payment count|quote conversion|flight count|overdue tasks?|by (?:carrier|owner|destination|origin|lane))\b/i
 const transport =
   /查件|查货|跟踪号|箱号|分单号|主单号|运单号|提单号|订舱号|客户参考号|航班进度|运输进度|\b(?:MAWB|HAWB|AWB|[MH]B\/?L|tracking|track|container|booking|waybill|bill of lading|client ref(?:erence)?)\b|^(?:\d{3}[- ]?\d{4} ?\d{4}|[a-z]{3}[ujz][- ]?\d{6}[- ]?\d|M\d{7,20})$/i
 const enquiry =

@@ -99,6 +99,7 @@ class Audit(models.Model):
         indexes = [
             models.Index(fields=["workspace", "-id"]),
             models.Index(fields=["workspace", "resource", "target"]),
+            models.Index(fields=["workspace", "action", "created_at"], name="audit_action_date"),
         ]
 
 
