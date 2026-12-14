@@ -660,7 +660,7 @@ class SeaBookings(ShippingPapers):
         "登记整票节点|Post shipment milestones",
         [SNAPSHOT, proof("核对依据|Review reference")],
         roles=WAREHOUSE,
-        when=lambda r: r.state in ("confirmed", "moving"),
+        when=progress.can_post,
     )
     def post_progress(self, r, d):
         progress.apply(self, r, d)

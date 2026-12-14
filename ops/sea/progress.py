@@ -28,6 +28,7 @@ NAMES = {
 EARLY = (Stage.BOOKED, Stage.LOADED)
 VOYAGE = (Stage.DEPARTED, Stage.ARRIVED)
 CALL_MODES = ("ocean", "river")
+PROOF_ONLY = ("received", "closed")
 STOPS = {
     Stage.CLEARED: "核实清关凭证|Check customs clearance",
     Stage.RELEASED: "目的地放行|Destination release",
@@ -96,9 +97,14 @@ def choices(board, r):
 def allows(r, stage):
     if stage not in VOYAGE or r.consol.mode not in CALL_MODES:
         return False
-    return (
-        r.state in ("confirmed", "moving") if stage == Stage.DEPARTED else r.state == "moving"
-    ) and not r.voyage_events.filter(stage=stage).exists()
+    live = r.state == "moving" or (stage == Stage.DEPARTED and r.state == "confirmed")
+    return (live or r.state in PROOF_ONLY) and not r.voyage_events.filter(stage=stage).exists()
+
+
+def can_post(r):
+    return r.state in ("confirmed", "moving") or (
+        r.state in PROOF_ONLY and any(allows(r, stage) for stage in VOYAGE)
+    )
 
 
 def movement_fields(r, stage):
@@ -169,10 +175,9 @@ def movement(r, d, stage, records):
     ensure(at <= timezone.now(), "实际动态不能在未来。")
     units = list(live_units(r).order_by("pk"))
     ensure(units, "没有登记装载单元。")
-    if not departure:
-        sailing = r.voyage_events.filter(stage=Stage.DEPARTED).first()
-        if sailing:
-            ensure(sailing.at < at, "到港须晚于实际开航。")
+    other = r.voyage_events.filter(stage=Stage.ARRIVED if departure else Stage.DEPARTED).first()
+    if other:
+        ensure(at < other.at if departure else other.at < at, "到港须晚于实际开航。")
     for u in units:
         on = last(u, "aboard")
         off = last(u, "landed")
@@ -199,7 +204,11 @@ def derive(board, r, stage, d):
     from ..transport import stage_roles
 
     records = parts(r)
-    ensure(records and r.state in ("confirmed", "moving"), "订舱尚未生效或已完成。")
+    proof_only = r.state in PROOF_ONLY
+    ensure(
+        records and (r.state in ("confirmed", "moving") or (stage and proof_only)),
+        "订舱尚未生效或已完成。",
+    )
     if r.state == "confirmed":
         ensure(not changed(r), "请先核实最新船期与回执。")
     role = board.req.member.role
@@ -207,6 +216,8 @@ def derive(board, r, stage, d):
         require(board.req, stage_roles(stage))
         ensure(allows(r, stage), "此船舶事件不可重复登记。")
         moves, left = movement(r, d, stage, records)
+        if proof_only:
+            ensure(not moves, "订舱尚未生效或已完成。")
     else:
         moves, left = preparation(r, d["part"], role, records)
     signature = canonical_digest(
@@ -277,13 +288,18 @@ def preview(board, r, d, stage=""):
         )
     post = bool(stage or moves)
     token = seal(board, r, PURPOSE, [stage, board.req.data, signature])
+    if stage and not moves:
+        caption = [f"{r.number} · 仅补实船回执", f"{r.number} · Add vessel evidence only"]
+        reason = "全部单票已有同日节点。保留原进度与凭据。|All shipments already have a milestone on this date. Their records and evidence stay unchanged."
+    elif moves:
+        caption = [f"{r.number} · 更新 {n} 票", f"{r.number} · Update {n} jobs"]
+        reason = "复核时将逐票检查前置条件。任一失败，全部保持原状。|All shipments must pass final checks. Failure rolls back the entire posting."
+    else:
+        caption = "当前无可登记节点|Nothing to post"
+        reason = "请查看单票待办。|Check the pending work below."
     result = option(
-        [f"{r.number} · 更新 {n} 票", f"{r.number} · Update {n} jobs"]
-        if post
-        else "当前无可登记节点|Nothing to post",
-        "复核时将逐票检查前置条件。任一失败，全部保持原状。|All shipments must pass final checks. Failure rolls back the entire posting."
-        if post
-        else "请查看单票待办。|Check the pending work below.",
+        caption,
+        reason,
         {"snapshot": token} if post else {},
         sections,
     )
@@ -333,7 +349,7 @@ def apply(board, r, data):
             reference=event.evidence,
             evidence=data["evidence"],
         )
-        if stage == Stage.ARRIVED:
+        if stage == Stage.ARRIVED and r.state not in PROOF_ONLY:
             for unit in live_units(r).filter(state="aboard"):
                 request_action(
                     board.req,

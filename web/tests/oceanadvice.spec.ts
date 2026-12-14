@@ -1,6 +1,19 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { expect } from "@playwright/test"
-import { test, open, field, dialog, lookup, button, save, fit, unique, link, colleague } from "./support"
+import {
+  test,
+  open,
+  field,
+  dialog,
+  lookup,
+  button,
+  save,
+  fit,
+  unique,
+  link,
+  colleague,
+  currentRecord,
+} from "./support"
 import { day } from "../src/labels"
 
 test("receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell", async ({
@@ -137,7 +150,13 @@ test("receive an agent sea manifest, reconcile an existing job and trace deliver
   await field(dialog(p), "clause").selectOption("board")
   await save(p)
   await p.goto(booking)
-  await confirmProgress("核对实际开航", { at: day(-17) + "T13:00", evidence: "Origin actual" })
+  // The house movement is on file before the carrier supplies its sailing log.
+  const jobPath = "/shipments/" + job.id
+  await add(
+    jobPath.slice(1) + "/advance",
+    { stage: "departed", occurred_on: day(-17), evidence: "Forwarder departure record" },
+    (await currentRecord(p, jobPath)).version,
+  )
   const report = "/analytics?report=sailings&by=eta&metric=arr_missing&q=MB-" + key
   const amount = p.locator(".mt-kpis [aria-pressed=true] b")
   const proof = dialog(p).locator(".answer-basis").last()
@@ -230,5 +249,21 @@ test("receive an agent sea manifest, reconcile an existing job and trace deliver
   await proof.locator('a[href="' + bookingLink + '"]').click()
   await expect(p).toHaveURL(booking)
   await expect(p.locator(".work-board")).toContainText("Destination actual")
+  const closed = await currentRecord(p, jobPath)
+  expect(closed.stage).toBe("closed")
+  await open(p, "核对实际开航", { at: day(-17) + "T13:00", evidence: "Late sailing log" })
+  await button(dialog(p), "查看方案").click()
+  await expect(p.locator(".work-choice")).toContainText("仅补实船回执")
+  await expect(p.locator(".work-choice")).toContainText(job.number)
+  await fit(p)
+  await button(dialog(p), "核对方案").click()
+  await field(dialog(p), "evidence").fill("Verified after closeout")
+  await save(p)
+  await expect(p.locator(".work-board")).toContainText("Late sailing log")
+  await expect(button(p, "核对实际开航")).toHaveCount(0)
+  const unchanged = await currentRecord(p, jobPath)
+  expect([unchanged.stage, unchanged.version]).toEqual(["closed", closed.version])
+  await p.goto(report.replace("arr_missing", "dep_recorded"))
+  await expect(amount).toHaveText("1")
   await fit(p)
 })

@@ -938,6 +938,8 @@ F146,ops/tests/test_sailings.py::SailingCommitments.test_water_modes_do_not_mix_
 F146,ops/tests/test_sailings.py::VesselEvidence.test_changed_eta_does_not_erase_first_advice_or_late_local_arrival
 F146,ops/tests/test_sailings.py::VesselEvidence.test_chinese_and_english_questions_keep_ship_period_and_observed_denominator
 F146,ops/tests/test_sailings.py::VesselEvidence.test_two_houses_share_one_commitment_missing_both_calls_until_recorded
+F146,ops/tests/test_vesselproof.py::LateCalls.test_closed_export_adds_two_late_events_in_reverse_without_reopening_houses
+F146,ops/tests/test_vesselproof.py::LateCalls.test_received_import_requires_the_time_to_match_every_house_and_box
 F146,web/tests/metrics.spec.ts::switch the operational date basis and retain an empty report without inventing on-time records
 F146,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
 F147,ops/tests/test_ports.py::PortTests.test_actual_sequence_service_negotiation_and_interruption
@@ -1419,6 +1421,8 @@ G013,ops/tests/test_servicereview.py::ServiceTests.test_two_past_arrivals_and_on
 G013,ops/tests/test_shortdelivery.py::DeliveryEvidence.test_reporting_counts_only_signed_receipts_and_separates_unquantified_end_events
 G013,ops/tests/test_undelivered.py::AirException.test_first_house_has_no_release_and_next_house_can_still_deliver
 G013,ops/tests/test_undelivered.py::AirException.test_last_house_has_no_release_and_does_not_block_the_master
+G013,ops/tests/test_vesselproof.py::LateCalls.test_closed_export_adds_two_late_events_in_reverse_without_reopening_houses
+G013,ops/tests/test_vesselproof.py::LateCalls.test_received_import_requires_the_time_to_match_every_house_and_box
 G013,"web/tests/airshortage.spec.ts::Close an unrecovered import without a release or receipt, then reconcile service measures"
 G013,web/tests/catalog.spec.ts::Switch from an individual shipment to office metrics without carrying private job scope
 G013,web/tests/goal.spec.ts::Resolve duplicate captions and ask by visible groups from the homepage without preparing an enquiry
@@ -1649,6 +1653,7 @@ G019,web/tests/servicereview.spec.ts::Resolve an overdue ocean signal on a phone
 G020,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
 G020,ops/tests/test_decision_cycle.py::ForwardingLoop.test_two_air_exports_reconcile_the_exact_proposals_and_change_the_next_choice
 G020,ops/tests/test_ocean_corridor.py::OceanCorridor.test_two_lcl_shipments_cross_offices_without_duplicate_equipment_or_imported_clearance
+G020,ops/tests/test_vesselproof.py::LateCalls.test_closed_export_adds_two_late_events_in_reverse_without_reopening_houses
 G020,"web/tests/00-export.spec.ts::rate an air import by chargeable weight, reconcile cold cargo and clear after arrival"
 G020,web/tests/airadvice.spec.ts::receive a partner pre-alert CSV and verify handler evidence through final delivery
 G020,"web/tests/airmatch.spec.ts::plan from a shipment, retain the basis and commit a two-house space request once"
