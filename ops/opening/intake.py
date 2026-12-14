@@ -3,7 +3,9 @@
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass
+from decimal import Decimal, DecimalException
 
 from django.core import signing
 from django.core.serializers.json import DjangoJSONEncoder
@@ -99,7 +101,7 @@ def submit(request, handler):
     ws = request.workspace
     batch = OpeningBatch.objects.create(
         workspace=ws,
-        number=next_number(ws, "OB"),
+        number=next_number(ws, "OB" if handler.KIND == "balances" else "OS"),
         data=preview.data,
         controls=controls,
         preparer=request.member,
@@ -169,3 +171,27 @@ def decide(request, handler, batch):
         comment=batch.comment,
     )
     return batch
+
+
+def controls(raw, expected, problem):
+    try:
+        if isinstance(raw, str) and not raw.lstrip().startswith("{"):
+            raise ValueError
+        pairs = (
+            json.loads(raw, object_pairs_hook=lambda x: x)
+            if isinstance(raw, str)
+            else list(raw.items())
+        )
+        provided = dict(pairs)
+        if len(provided) != len(pairs) or set(provided) != set(expected):
+            raise ValueError
+        for name, value in provided.items():
+            if (
+                not isinstance(value, str)
+                or not re.fullmatch(r"[0-9]{1,18}(?:\.[0-9]{1,3})?", value)
+                or Decimal(value) != Decimal(expected[name])
+            ):
+                raise ValueError
+    except (AttributeError, ValueError, TypeError, DecimalException) as exc:
+        raise ValidationError(problem) from exc
+    return expected

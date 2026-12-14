@@ -30,6 +30,7 @@ A007,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves
 A007,ops/tests/test_airadvice.py::AdviceTests.test_csv_reuse_quoted_job_plus_new_house_without_inventory_or_uplift
 A007,ops/tests/test_airmatch.py::Assemble.test_group_quote_and_standalone_jobs_rank_routes_and_link_charges_once
 A007,ops/tests/test_station.py::StationTests.test_handler_receipt_differences_require_review_and_block_mixed_packing
+A007,ops/tests/test_takeover.py::Continuation.test_two_import_houses_share_one_real_master_and_continue_to_arrival
 A007,"web/tests/airmatch.spec.ts::plan from a shipment, retain the basis and commit a two-house space request once"
 A007,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 A008,ops/tests/test_air.py::AirTests.test_master_reconciliation_and_protected_originals
@@ -37,6 +38,7 @@ A008,ops/tests/test_airadvice.py::AdviceTests.test_xlsx_direct_chinese_manifest_
 A008,ops/tests/test_airmatch.py::Assemble.test_same_last_space_two_proposals_and_stock_assignment
 A008,ops/tests/test_movement.py::MovementTests.test_air_intake_codes_and_operational_handoffs
 A008,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
+A008,ops/tests/test_takeover.py::ConnectedTransport.test_all_mode_direction_pairs_keep_actual_evidence_and_continue_a_leg
 A009,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
 A009,ops/tests/test_handling.py::GroundTests.test_pack_units_across_houses_enforce_volume_seals_and_return
 A009,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through the assigned task and reconcile the master"
@@ -994,6 +996,7 @@ G012,ops/tests/test_metrics.py::TrafficReports.test_one_shared_box_distinct_glob
 G012,ops/tests/test_metrics.py::TrafficReports.test_separate_units_weights_countries_missing_and_cancelled_jobs
 G012,ops/tests/test_questions.py::Reporting.test_source_counts_and_filter_corrections_never_reuse_the_previous_total
 G012,ops/tests/test_seaprogress.py::OceanProgressTests.test_port_waiting_and_elapsed_units_deduplicate_one_box_with_two_jobs
+G012,ops/tests/test_takeover.py::Continuation.test_original_service_dates_followups_and_reference_visibility
 G012,ops/tests/test_variance.py::QuestionScope.test_previous_only_group_outranks_current_first_page_with_both_record_links
 G012,ops/tests/test_volume.py::OfficeVolume.test_office_workload_balances_everyday_views_with_source_records
 G012,web/tests/catalog.spec.ts::Find a measure using English words in Chinese and reuse only compatible report filters
@@ -1163,6 +1166,15 @@ G021,ops/tests/test_opening.py::CarriedForward.test_thousand_originals_one_decis
 G021,ops/tests/test_opening.py::CustomerPeriod.test_issue_balance_statement_without_internal_cutover_material
 G021,ops/tests/test_opening.py::CutoverFiles.test_existing_invoice_and_new_source_key_claims_stop_double_posting
 G021,ops/tests/test_opening.py::CutoverFiles.test_validate_every_row_then_bind_original_people_dates_and_totals
+G022,ops/tests/test_takeover.py::ConnectedTransport.test_all_mode_direction_pairs_keep_actual_evidence_and_continue_a_leg
+G022,ops/tests/test_takeover.py::ConnectedTransport.test_sheet_links_times_and_direct_shipment_cross_checks
+G022,ops/tests/test_takeover.py::ConnectedTransport.test_templates_and_reviewer_controls_have_no_side_effects
+G022,ops/tests/test_takeover.py::Continuation.test_approval_rechecks_for_changes_and_rolls_back_all_if_one_guard_fails
+G022,ops/tests/test_takeover.py::Continuation.test_does_not_infer_mandatory_filing_or_release_from_status
+G022,ops/tests/test_takeover.py::Continuation.test_draft_csv_existing_master_and_late_changes
+G022,ops/tests/test_takeover.py::Continuation.test_ocean_cold_box_and_multiple_items_need_a_valid_source
+G022,ops/tests/test_takeover.py::Continuation.test_original_service_dates_followups_and_reference_visibility
+G022,ops/tests/test_takeover.py::Continuation.test_two_import_houses_share_one_real_master_and_continue_to_arrival
 K001,ops/tests/test_combinations.py::Combinations.test_all_forwarding_roles_check_finance_analytics_ai_and_cross_office_access
 K001,ops/tests/test_combinations.py::Combinations.test_each_role_must_have_explicit_authority_for_each_operational_stage
 K001,ops/tests/test_counts.py::CountTests.test_restricted_station_blind_rounds_and_release
@@ -1181,9 +1193,11 @@ K002,ops/tests/test_opening.py::CarriedForward.test_thousand_originals_one_decis
 K002,ops/tests/test_opening.py::CutoverFiles.test_validate_every_row_then_bind_original_people_dates_and_totals
 K002,ops/tests/test_pricing.py::PricingTests.test_approval_snapshot_duplicate_requests_and_conversion
 K002,ops/tests/test_product.py::ProfileTests.test_profiles_are_independent_and_closing_blocks_old_replay_and_invites
+K002,ops/tests/test_takeover.py::Continuation.test_approval_rechecks_for_changes_and_rolls_back_all_if_one_guard_fails
 K004,ops/tests/test_air.py::AirTests.test_local_flight_clocks_resolve_exact_airports_for_registration_and_changes
 K004,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_booking_lifecycle
 K004,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
+K004,ops/tests/test_takeover.py::ConnectedTransport.test_all_mode_direction_pairs_keep_actual_evidence_and_continue_a_leg
 K004,web/tests/stationtime.spec.ts::Use the airport clock at both ends and disambiguate a repeated hour
 K004,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 K005,ops/tests/test_recovery.py::Backup.test_an_inventory_from_another_point_in_time_never_passes_restore

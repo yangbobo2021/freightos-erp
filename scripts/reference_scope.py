@@ -141,7 +141,7 @@ REQUIRED_CORE = {
     **{
         f"G{n:03d}": key
         for key, nums in [
-            ("forwarding", (*range(1, 7), 20)),
+            ("forwarding", (*range(1, 7), 20, 22)),
             ("billing", (*range(7, 12), 21)),
             ("analytics", range(12, 16)),
             ("intelligence", range(16, 20)),
@@ -162,7 +162,7 @@ def selected(targets, scope):
 
 
 REQUIRED = {
-    "G": 21,
+    "G": 22,
     "Y": 16,
     "B": 13,
     "R": 20,

@@ -1,10 +1,8 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Validate each old invoice against its counterparty, source key and remaining debt."""
 
-import json
-import re
 from collections import defaultdict
-from decimal import Context, Decimal, DecimalException
+from decimal import Context, Decimal
 from itertools import batched
 
 from django.db import connection
@@ -19,6 +17,7 @@ from ..localization import english, error_fields
 from ..localization import message as localized
 from ..models import Charge, Customer
 from ..money import formatted, require_amount
+from .intake import controls
 from .models import OpeningBalance
 from .posting import apply as apply
 from .posting import release as release
@@ -209,24 +208,6 @@ def analyze(request, details, name, data, own=None):
 
 def control_totals(raw, summary):
     expected = {r["direction"] + ":" + r["currency"]: r["balance"] for r in summary["totals"]}
-    try:
-        if isinstance(raw, str) and not raw.lstrip().startswith("{"):
-            raise ValueError
-        pairs = (
-            json.loads(raw, object_pairs_hook=lambda x: x)
-            if isinstance(raw, str)
-            else list(raw.items())
-        )
-        provided = dict(pairs)
-        if len(provided) != len(pairs) or set(provided) != set(expected):
-            raise ValueError
-        for name, value in provided.items():
-            if (
-                not isinstance(value, str)
-                or not re.fullmatch(r"[0-9]{1,18}(?:\.[0-9]{1,3})?", value)
-                or Decimal(value) != Decimal(expected[name])
-            ):
-                raise ValueError
-    except (AttributeError, ValueError, TypeError, DecimalException) as exc:
-        raise ValidationError("请按原系统逐方向、逐币种核实未结总额，控制总数与明细不符。") from exc
-    return expected
+    return controls(
+        raw, expected, localized("请按原系统逐方向、逐币种核实未结总额，控制总数与明细不符。")
+    )

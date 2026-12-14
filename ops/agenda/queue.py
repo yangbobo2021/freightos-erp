@@ -6,7 +6,7 @@ from django.utils import timezone
 from ..handover.desk import matters as exchanges
 from ..sales.offers import followups
 from ..sales.service import opportunities
-from .operations import air, desk, documents_and_dates, open_tasks, plans
+from .operations import air, cutovers, desk, documents_and_dates, open_tasks, plans
 from .sea import orders as sea_orders
 from .settlement import finance
 from .signals import Context, select
@@ -71,6 +71,7 @@ def entries(ctx):
             row.pop("proposal", None)
             row["plan"] = plan
         yield row
+    yield from cutovers(ctx)
     yield from opportunities(ctx)
     yield from followups(ctx)
     yield from air(ctx)

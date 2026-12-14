@@ -18,6 +18,7 @@ from ..checks import FIELDS, document_differences
 from ..decisions.referrals import active as valid_recipient
 from ..decisions.visibility import visible
 from ..models import Enquiry, PlanAssignment, Quote, Shipment, Stage, Task
+from ..opening.models import OpeningBatch
 from ..transport import FINAL
 
 
@@ -498,3 +499,27 @@ def open_tasks(ctx):
                 refs=[t.shipment__number] if t.shipment_id else [],
             )
             yield t.source, record
+
+
+def cutovers(ctx):
+    if ctx.role not in LEADS:
+        return
+    for row in (
+        OpeningBatch.objects.filter(workspace=ctx.ws, state="pending", kind="shipments")
+        .exclude(preparer=ctx.req.member)
+        .only("number", "system", "summary", "cutoff")
+        .iterator()
+    ):
+        n = row.summary["count"]
+        yield ctx.signal(
+            row,
+            "shipment-import",
+            "freight",
+            "复核在办交接|Review shipment cutover",
+            f"/opening-shipments/{row.pk}",
+            (f"{row.system} · {n} 票待交接", f"{row.system} · {n} shipments pending handover"),
+            "核对主分单、交接清单、实际节点和未完事项。|Check the master and house records, controls, milestones and open work.",
+            priority=1,
+            review=True,
+            refs=[row.system, row.cutoff],
+        )

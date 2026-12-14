@@ -34,8 +34,8 @@ def cargo_summary(rows):
     }
 
 
-def verify_cargo(job):
-    lines = active(job.cargo_lines.all())
+def verify_cargo(job, rows=None):
+    lines = active(job.cargo_lines.all() if rows is None else rows)
     if job.category in REVIEWED and not any(
         line.category == job.category and line.clearance_ref for line in lines
     ):
@@ -51,8 +51,8 @@ def verify_cargo(job):
             raise ValidationError({key: "货物明细与单票不符，请核对总数。"})
 
 
-def verify_legs(job):
-    legs = active(job.legs.all())
+def verify_legs(job, rows=None):
+    legs = active(job.legs.all() if rows is None else rows)
     if job.mode == Mode.MULTIMODAL and len({leg.mode for leg in legs}) < 2:
         raise ValidationError("多式联运需要至少两种运输方式，请先安排分段。")
     if not legs:
@@ -103,7 +103,10 @@ class ChildSerializer(DirectorySerializer):
         job = self.value(attrs, "shipment")
         if self.instance and (self.instance.void_reason or self.instance.shipment_id != job.pk):
             raise ValidationError("不能更改已作废的条目或跨票转移。")
-        editable(job, self.Meta.model == CargoLine)
+        # A preview can validate child fields against an unsaved shipment.
+        # Every write goes through the scoped parent lookup again.
+        if job.pk is not None:
+            editable(job, self.Meta.model == CargoLine)
         return attrs
 
 

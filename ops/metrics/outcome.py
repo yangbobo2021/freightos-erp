@@ -15,6 +15,7 @@ from ..boards.base import INTERNAL
 from ..charge_sources import origin, with_sources
 from ..models import Charge, Quote, Shipment, Stage
 from ..money import digits, formatted
+from ..opening.dates import opened
 from .charges import settled_lines
 from .definitions import Totals
 from .jobs import original_plans, service_values, timeline
@@ -148,7 +149,7 @@ def outcome(request, pk, *, financials=True):
         "stage",
         "version",
         "customer_id",
-        "created_at",
+        "opened",
         "mode",
         "direction",
         "origin",
@@ -164,12 +165,12 @@ def outcome(request, pk, *, financials=True):
         fields.append("quote_id")
     source = (
         Shipment.objects.filter(workspace=ws)
-        .annotate(plan_etd=plan_day("etd"), plan_eta=plan_day("eta"))
+        .annotate(plan_etd=plan_day("etd"), plan_eta=plan_day("eta"), opened=opened())
         .values_list(*fields, named=True)
     )
     job = get_object_or_404(source, pk=pk)
     day = timezone.localdate()
-    created = timezone.localdate(job.created_at)
+    created = job.opened
     result = dict(
         number=job.number,
         stage=job.stage,

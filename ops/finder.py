@@ -12,7 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from . import product
-from .access import FINANCE, Scoped
+from .access import FINANCE, OPERATIONS, Scoped
 from .billing.models import CreditControl, FreightBill, FundsOrder, StatementEdition
 from .boards.base import BOARDS
 from .boards.forms import pair
@@ -31,6 +31,7 @@ from .models import (
     Shipment,
     Task,
 )
+from .opening.models import OpeningBatch
 from .payables.models import SupplierPacket
 from .sales.models import Opportunity
 
@@ -202,6 +203,25 @@ PRICING = {
 
 def catalogue(req):
     yield from DIRECT
+    batches = OpeningBatch.objects.filter(workspace=req.workspace)
+    if req.member.role in (*OPERATIONS, Role.AUDITOR):
+        yield Index(
+            "freight",
+            "opening-shipments",
+            "在办交接|Shipment cutover",
+            batches.filter(kind="shipments"),
+            "system",
+            "source_name origins__external",
+        )
+    if req.member.role in (*FINANCE, Role.AUDITOR):
+        yield Index(
+            "money",
+            "opening-balances",
+            "期初往来|Opening balances",
+            batches.filter(kind="balances"),
+            "system",
+            "source_name balances__external balances__invoice",
+        )
     yield Index(
         "records",
         "studio",

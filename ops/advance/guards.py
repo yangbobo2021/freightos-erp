@@ -133,6 +133,22 @@ def current(r):
     return v
 
 
+def reporting_requirements(c, point, at):
+    level = RANK[point]
+    stages = [k for k, v in RANK.items() if v <= level]
+    return stages, {
+        x.pk: x
+        for x in AdvancePolicy.objects.filter(
+            applicable(c),
+            workspace_id=c.workspace_id,
+            mandatory=True,
+            state="active",
+            stage__in=stages,
+        )
+        if local(at, x) >= x.valid_from
+    }
+
+
 def guard(job, point, at=None, checked=None):
     at = at or timezone.now()
     c = job.consol
@@ -142,19 +158,7 @@ def guard(job, point, at=None, checked=None):
     )
     if not c or (checked is not None and c.pk in checked):
         return
-    level = RANK[point]
-    stages = [k for k, v in RANK.items() if v <= level]
-    required = {
-        x.pk: x
-        for x in AdvancePolicy.objects.filter(
-            applicable(c),
-            workspace_id=job.workspace_id,
-            mandatory=True,
-            state="active",
-            stage__in=stages,
-        )
-        if local(at, x) >= x.valid_from
-    }
+    stages, required = reporting_requirements(c, point, at)
     for r in (
         c.advance_reports.exclude(state="void")
         .filter(policy__stage__in=stages)

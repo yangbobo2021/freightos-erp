@@ -92,3 +92,43 @@ class OpeningReturn(Numbered):
                 fields=["line"], condition=m.Q(state="pending"), name="opening_one_pending_return"
             ),
         ]
+
+
+class OpeningClaim(Record):
+    """Historical identities stay claimed. Physical numbers are reserved until review."""
+
+    batch = m.ForeignKey(OpeningBatch, on_delete=m.PROTECT, related_name="claims")
+    sheet = m.CharField(max_length=16)
+    row = m.PositiveIntegerField()
+    kind = m.CharField(max_length=16)
+    token = m.CharField(max_length=64)
+    active = m.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(
+                fields=["workspace", "kind", "token"],
+                condition=m.Q(active=True),
+                name="opening_claim_once",
+            ),
+            m.UniqueConstraint(
+                fields=["batch", "sheet", "row", "kind"], name="opening_claim_place"
+            ),
+        ]
+
+
+class OpeningOrigin(Record):
+    batch = m.ForeignKey(OpeningBatch, on_delete=m.PROTECT, related_name="origins")
+    row = m.PositiveIntegerField()
+    external = m.CharField(max_length=120)
+    opened_on = m.DateField()
+    shipment = m.OneToOneField("ops.Shipment", on_delete=m.PROTECT, related_name="continuation")
+    master = m.ForeignKey("ops.Consol", on_delete=m.PROTECT, null=True, related_name="+")
+    followup = m.OneToOneField("ops.Task", on_delete=m.PROTECT, null=True, related_name="+")
+
+    class Meta:
+        constraints = [m.UniqueConstraint(fields=["batch", "row"], name="opening_origin_row")]
+        indexes = [
+            m.Index(fields=["workspace", "external"]),
+            m.Index(fields=["workspace", "opened_on"]),
+        ]

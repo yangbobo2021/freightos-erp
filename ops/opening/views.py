@@ -10,11 +10,11 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from ..access import FINANCE, Scoped, positive_id, require
+from ..access import FINANCE, LEADS, OPERATIONS, Scoped, positive_id, require
 from ..imports import blank_table
 from ..models import Role
 from ..records import ReadRecords
-from . import balances, intake, posting
+from . import balances, intake, jobs, posting
 from .models import OpeningBatch, OpeningReturn
 
 
@@ -31,7 +31,9 @@ def summary(item, request):
         reviewer=item.reviewer.user.username if item.reviewer_id else "",
         comment=item.comment,
         decided_at=item.decided_at,
-        can_decide=can_act and not mine,
+        can_decide=can_act
+        and not mine
+        and (getattr(item, "kind", "") != "shipments" or request.member.role in LEADS),
         can_withdraw=can_act and mine,
     )
 
@@ -78,11 +80,23 @@ class Batches(ReadRecords):
 
     def get_queryset(self):
         q = super().get_queryset().filter(kind=self.handler.KIND)
-        return q.defer("data", "rows") if not self.detail else q
+        if self.detail:
+            return q
+        if self.request.query_params.get("q"):
+            more = (
+                ("origins__external",)
+                if self.handler == jobs
+                else ("balances__external", "balances__invoice")
+            )
+            self.search_fields = (*type(self).search_fields, *more)
+            q = q.distinct()
+        return q.defer("data", "rows")
 
     @action(detail=False, methods=["get"])
     def template(self, request):
         handler = self.handler
+        if hasattr(handler, "template"):
+            return handler.template(request.query_params.get("lang") == "en")
         return blank_table(
             "opening-" + handler.KIND,
             request.query_params.get("lang") == "en",
@@ -167,3 +181,23 @@ class Balances(Batches):
         item = self.get_object()
         posting.release_return(request, item, positive_id(request.data.get("adjustment")))
         return Response(self.get_serializer(item).data)
+
+
+class ShipmentPreview(Preview):
+    handler = jobs
+    roles = OPERATIONS
+
+
+class Shipments(Batches):
+    handler = jobs
+    write_roles = OPERATIONS
+    read_roles = (*OPERATIONS, Role.AUDITOR)
+
+    def records(self, item):
+        return dict(links=jobs.links(item))
+
+    @action(detail=True, methods=["post"])
+    def decide(self, request, pk=None):
+        if request.data.get("action") != "withdraw":
+            require(request, LEADS)
+        return super().decide(request, pk)

@@ -13,6 +13,7 @@ from ..billing.models import AccountEntry
 from ..localization import message as localized
 from ..models import Charge, Quote, Stage
 from ..money import formatted
+from ..opening.dates import opened
 from ..report_read import consistent_read
 from .charges import billed_lines, charge_taxes, dimensions, job_ref, settled_lines
 from .definitions import JOBS, Fact, Measure, Report, count, dim, extra
@@ -55,7 +56,9 @@ def native_profit(ws, job=None):
         fees = fees.filter(shipment=job)
     else:
         today = timezone.localdate()
-        fees = fees.filter(shipment__created_at__date__range=(today.replace(day=1), today))
+        fees = fees.annotate(opened=opened("shipment__")).filter(
+            opened__range=(today.replace(day=1), today)
+        )
     result = defaultdict(lambda: {"AR": ZERO, "AP": ZERO})
     for c, tax in charge_taxes(fees):
         result[c.currency][c.direction] += c.amount - tax

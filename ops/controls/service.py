@@ -57,7 +57,7 @@ def editions(ws, codes):
     return items
 
 
-def scope(job):
+def scope(job, *, proposed_cargo=None):
     q = TradeControl.objects.filter(workspace_id=job.workspace_id, state="active")
     for k, v in (
         ("origin", job.origin[:2]),
@@ -69,7 +69,11 @@ def scope(job):
     rules = list(q.order_by("code"))
     if not rules:
         return [], []
-    cargo = list(job.cargo_lines.filter(void_reason="").order_by("pk"))
+    cargo = (
+        list(job.cargo_lines.filter(void_reason="").order_by("pk"))
+        if proposed_cargo is None
+        else proposed_cargo
+    )
     cats = {job.category, *[c.category for c in cargo]}
     result = []
     for r in rules:

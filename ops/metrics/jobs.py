@@ -6,11 +6,11 @@ from datetime import date
 from decimal import Decimal
 
 from django.db.models import OuterRef, Subquery
-from django.utils import timezone
 
 from ..air.timetable import plan_day
 from ..models import Audit, Container, Milestone, Shipment, Stage
 from ..movement import CONTAINERS
+from ..opening.dates import opened
 from ..sea.models import Stuffing
 from .definitions import (
     JOBS,
@@ -76,8 +76,8 @@ def jobs(ws, query):
     if keys:
         q = q.annotate(**{"plan_" + k: plan_day(k) for k in sorted(keys)})
     if query.by == "created":
-        q = q.filter(**query.window("created_at", True))
-        order = "created_at"
+        q = q.annotate(opened=opened()).filter(**query.window("opened"))
+        order = "opened"
     elif query.by in EVENTS:
         events = Milestone.objects.filter(
             workspace=ws, shipment_id=OuterRef("pk"), stage=EVENTS[query.by]
@@ -102,7 +102,7 @@ def jobs(ws, query):
 
 def day(j, by):
     if by == "created":
-        return timezone.localdate(j.created_at)
+        return j.opened
     if by in EVENTS:
         return j.cohort
     return getattr(j, "plan_" + by)

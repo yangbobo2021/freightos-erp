@@ -4,7 +4,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.db.models import Count, Q, Sum
-from django.db.models.functions import Coalesce, TruncDate
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.response import Response
@@ -30,6 +30,7 @@ from .models import (
 from .money import formatted, totals_by
 from .movement import CONTAINERS
 from .offices import location_map
+from .opening.dates import opened
 from .records import ReadRecords
 from .report_read import consistent_read
 from .transport import FINAL
@@ -160,7 +161,7 @@ def overview(request, *, onboarding=False):
         .exclude(direction="import", stage=Stage.CLEARED)
         .count(),
         "routes": sailings,
-        "new": shipments.filter(created_at__gte=instant(month)).count(),
+        "new": shipments.annotate(opened=opened()).filter(opened__gte=month).count(),
         "mail": Enquiry.objects.filter(workspace=workspace, state="new").count(),
         "review": Document.objects.filter(
             workspace=workspace, archived_reason="", reviewed_by=None
@@ -211,13 +212,13 @@ class Analytics(Scoped, APIView):
         window = dict(
             created_at__gte=instant(start), created_at__lt=instant(end + timedelta(days=1))
         )
-        jobs = Shipment.objects.filter(workspace=workspace, **window).exclude(stage=Stage.CANCELLED)
-        new = {
-            row["day"]: row["count"]
-            for row in jobs.annotate(day=TruncDate("created_at"))
-            .values("day")
-            .annotate(count=Count("pk"))
-        }
+        jobs = (
+            Shipment.objects.filter(workspace=workspace)
+            .annotate(day=opened())
+            .filter(day__range=(start, end))
+            .exclude(stage=Stage.CANCELLED)
+        )
+        new = {row["day"]: row["count"] for row in jobs.values("day").annotate(count=Count("pk"))}
         departures = Counter(
             Milestone.objects.filter(
                 workspace=workspace, occurred_on__range=(start, end), stage=Stage.DEPARTED

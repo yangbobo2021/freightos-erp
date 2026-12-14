@@ -44,6 +44,7 @@ from .transport import Consols, Containers, Shipments
 from .workflow import Rules, Tasks
 
 router = SimpleRouter()
+router.register("opening-shipments", opening.Shipments, basename="opening-shipments")
 router.register("opening-balances", opening.Balances, basename="opening-balances")
 router.register("briefs", Briefs)
 router.register("bills", Bills)
@@ -81,6 +82,7 @@ urlpatterns = (
     + handover_urls
     + [
         path("opening-balances/preview/", opening.Preview.as_view()),
+        path("opening-shipments/preview/", opening.ShipmentPreview.as_view()),
         path("payables/<int:pk>/read/", PacketReader.as_view()),
         path("field/<int:pk>/kit/", DriverKit.as_view()),
         path("field/<int:pk>/kit/<int:member>/<slug:action>/", DriverKit.as_view()),

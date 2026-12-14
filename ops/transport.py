@@ -32,6 +32,7 @@ from .freight import (
 from .hubs import common as hubs
 from .models import Consol, Container, Document, Milestone, Role, Shipment, Stage
 from .movement import CONTAINERS, LANE_FIELDS, Direction, itinerary, next_step, reached
+from .opening.reservations import guard as opening_number
 from .portal import packing, submissions
 from .records import EditRecords, RecordSerializer, ensure_open, text_input
 from .report_read import consistent_read
@@ -56,6 +57,7 @@ class ConsolSerializer(DirectorySerializer):
     def validate(self, attrs):
         super().validate(attrs)
         protect_master(self, attrs)
+        opening_number(self, attrs, "mbl")
         sea.guard_master(self.instance, attrs)
         carriage.master(self.instance, attrs)
         space.check_master(self.instance, carrier=attrs.get("carrier"), departure=attrs.get("etd"))
@@ -140,6 +142,7 @@ class ContainerSerializer(RecordSerializer):
 
     def validate(self, attrs):
         job = self.value(attrs, "shipment")
+        opening_number(self, attrs, "code")
         optional.container(job.workspace, self.instance, self.value(attrs, "code"))
         sea.protect_container(self.instance, job.workspace, self.value(attrs, "code"))
         if job.equipment not in CONTAINERS:
@@ -149,7 +152,7 @@ class ContainerSerializer(RecordSerializer):
         if self.instance:
             if self.instance.shipment_id != job.pk or self.instance.returned:
                 raise ValidationError("不可转移或修改已释放的货柜记录。")
-        elif job.containers.filter(returned=False).count() >= job.quantity:
+        elif job.pk is not None and job.containers.filter(returned=False).count() >= job.quantity:
             raise ValidationError("在用货柜数量已达计划箱量。")
         return attrs
 
@@ -207,6 +210,7 @@ class ShipmentSerializer(DirectorySerializer):
     def validate(self, attrs):
         super().validate(attrs)
         protect_shipment(self, attrs)
+        opening_number(self, attrs, "hbl")
         sea.protect(self.instance, attrs)
         optional.shipment(self.instance, attrs)
         space.protect(self.instance, attrs)
@@ -295,6 +299,24 @@ class ShipmentSerializer(DirectorySerializer):
 
 
 class ShipmentDetail(ShipmentSerializer):
+    continuation = serializers.SerializerMethodField()
+
+    def get_continuation(self, obj):
+        entry = getattr(obj, "continuation", None)
+        if not entry:
+            return None
+        data = dict(opened_on=entry.opened_on, cutoff=entry.batch.cutoff)
+        if self.context["request"].member.role in (*OPERATIONS, Role.AUDITOR):
+            data.update(
+                batch=entry.batch_id,
+                number=entry.batch.number,
+                source=entry.external,
+                row=entry.row,
+                link=f"/opening-shipments/{entry.batch_id}",
+                task=entry.followup_id,
+            )
+        return data
+
     notices = serializers.SerializerMethodField()
 
     def get_notices(self, obj):
@@ -524,7 +546,7 @@ def verify_day(job, day, target=None):
         raise ValidationError("到达日期不能早于末段到达。")
 
 
-def record_stage(request, job, target, day, evidence):
+def record_stage(request, job, target, day, evidence, *, historical=False):
     require(request, stage_roles(target))
     validate_step(job, target, day)
     verify_day(job, day, target)
@@ -546,8 +568,17 @@ def record_stage(request, job, target, day, evidence):
 
     broker_milestone(request, job)
     notices.job_changed(request, job)
-    trigger(request, job, day)
-    record_event(request, job, "advance", stage=target, evidence=evidence, date=day)
+    if not historical:
+        trigger(request, job, day)
+    record_event(
+        request,
+        job,
+        "advance",
+        stage=target,
+        evidence=evidence,
+        date=day,
+        **({"historical": True} if historical else {}),
+    )
     return event
 
 
@@ -617,10 +648,19 @@ class Shipments(EditRecords):
     def get_queryset(self):
         query = super().get_queryset()
         if self.detail:
-            return shipment_evidence(query)
+            return shipment_evidence(
+                query.select_related("continuation__batch").defer(
+                    "continuation__batch__data",
+                    "continuation__batch__rows",
+                    "continuation__batch__summary",
+                    "continuation__batch__controls",
+                )
+            )
         return query
 
     def filter_queryset(self, query):
+        if self.request.member.role in (*OPERATIONS, Role.AUDITOR):
+            self.search_fields = (*type(self).search_fields, "continuation__external")
         query = super().filter_queryset(query)
         if not self.detail:
             if self.request.query_params.get("q"):
