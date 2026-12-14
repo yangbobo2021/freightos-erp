@@ -42,26 +42,14 @@ class ArchiveCase(TransactionTestCase):
         )
         role.permissions.add(permission)
         self.owner.groups.add(role)
-        message = EmailMessage()
-        message["Subject"] = "Pre-alert to Hamburg"
-        message["From"] = "orders@example.org"
-        message.set_content("Shanghai to Hamburg, 2 x 40HQ")
         self.file = b"Goods: samples\nPackages: 5"
-        message.add_attachment(
-            self.file, maintype="application", subtype="octet-stream", filename="notes.txt"
+        self.mail, self.email = self.submit_mail(
+            self.owner,
+            self.workspace,
+            "Pre-alert to Hamburg",
+            "Shanghai to Hamburg, 2 x 40HQ",
+            self.file,
         )
-        self.email = message.as_bytes()
-        client = APIClient()
-        client.force_login(self.owner)
-        added = client.post(
-            "/api/inbox/",
-            {"file": SimpleUploadedFile("request.eml", self.email)},
-            format="multipart",
-            HTTP_X_WORKSPACE=str(self.workspace.pk),
-            HTTP_IDEMPOTENCY_KEY=str(uuid4()),
-        )
-        self.assertEqual(added.status_code, 201, added.data)
-        self.mail = added.json()
         parent = tempfile.TemporaryDirectory()
         self.addCleanup(parent.cleanup)
         self.root = Path(parent.name)
@@ -77,6 +65,27 @@ class ArchiveCase(TransactionTestCase):
             use = patch.dict(settings.DATABASES, default=config)
             use.start()
             self.addCleanup(use.stop)
+
+    def submit_mail(self, user, workspace, subject, body, attachment):
+        message = EmailMessage()
+        message["Subject"] = subject
+        message["From"] = "orders@example.org"
+        message.set_content(body)
+        message.add_attachment(
+            attachment, maintype="application", subtype="octet-stream", filename="notes.txt"
+        )
+        raw = message.as_bytes()
+        client = APIClient()
+        client.force_login(user)
+        added = client.post(
+            "/api/inbox/",
+            {"file": SimpleUploadedFile("request.eml", raw)},
+            format="multipart",
+            HTTP_X_WORKSPACE=str(workspace.pk),
+            HTTP_IDEMPOTENCY_KEY=str(uuid4()),
+        )
+        self.assertEqual(added.status_code, 201, added.data)
+        return added.json(), raw
 
     @contextmanager
     def open_db(self, target=None):
@@ -160,6 +169,91 @@ class Backup(ArchiveCase):
             self.assertGreater(db.execute("SELECT count(*) FROM django_session").fetchone()[0], 0)
 
     def test_cross_region_restore_keeps_user_permissions_and_timestamps(self):
+        operator = User.objects.create_user("branch_owner")
+        branch = initialize("Air office", operator)
+        second = Group.objects.create(name="Control")
+        second.permissions.add(
+            Permission.objects.create(
+                content_type=ContentType.objects.get_for_model(User),
+                codename="verify_branch",
+                name="Reconcile branch",
+            )
+        )
+        operator.groups.add(second)
+        part = b"Goods: catalogues\nPackages: 19"
+        letter, raw = self.submit_mail(
+            operator, branch, "Air import to Frankfurt", "PVG to FRA, 19 cartons", part
+        )
+        if not self.pg:
+            with closing(sqlite3.connect(self.root / "source")) as copy:
+                connection.connection.backup(copy)
+
+        def facts(db):
+            # A Django connection's timestamp loader expects its configured zone.
+            # Compare server epochs independently before reading rows in one zone.
+            clocks = {}
+            if self.pg:
+                for name in ("ops_enquiry", "ops_attachment", "ops_audit", "ops_receipt"):
+                    clocks[name + "_epochs"] = db.execute(
+                        f"SELECT id, extract(epoch FROM created_at) FROM {name} ORDER BY id"
+                    ).fetchall()
+                db.execute("SET LOCAL TIME ZONE 'UTC'")
+            documents = db.execute("""
+                SELECT e.id, e.workspace_id, e.subject, e.original, a.workspace_id, a.data
+                FROM ops_enquiry e JOIN ops_attachment a ON e.id=a.enquiry_id
+                ORDER BY e.id, a.id
+            """).fetchall()
+            self.assertEqual(
+                documents,
+                [
+                    (
+                        self.mail["id"],
+                        self.workspace.pk,
+                        "Pre-alert to Hamburg",
+                        self.email,
+                        self.workspace.pk,
+                        self.file,
+                    ),
+                    (letter["id"], branch.pk, "Air import to Frankfurt", raw, branch.pk, part),
+                ],
+            )
+            grants = db.execute("""
+                SELECT u.username, m.workspace_id, g.name, p.codename
+                FROM auth_user u JOIN ops_membership m ON m.user_id=u.id
+                JOIN auth_user_groups ug ON ug.user_id=u.id
+                JOIN auth_group g ON g.id=ug.group_id
+                JOIN auth_group_permissions gp ON gp.group_id=g.id
+                JOIN auth_permission p ON p.id=gp.permission_id
+            """).fetchall()
+            self.assertCountEqual(
+                grants,
+                [
+                    ("archive_owner", self.workspace.pk, "Verification", "exercise_account"),
+                    ("branch_owner", branch.pk, "Control", "verify_branch"),
+                ],
+            )
+            return clocks | {
+                name: db.execute(f"SELECT * FROM {name} ORDER BY id").fetchall()
+                for name in (
+                    "ops_enquiry",
+                    "ops_attachment",
+                    "ops_audit",
+                    "ops_receipt",
+                    "ops_membership",
+                    "auth_user_groups",
+                    "auth_group_permissions",
+                    "auth_user_user_permissions",
+                )
+            }
+
+        with self.open_db() as source:
+            expected = facts(source)
+            self.assertEqual(len(expected["ops_receipt"]), 2)
+            self.assertGreaterEqual(len(expected["ops_audit"]), 4)
+            self.assertGreater(
+                source.execute("SELECT COUNT(*) FROM django_session").fetchone()[0], 0
+            )
+
         with patch.dict(os.environ, PGTZ="Asia/Shanghai"):
             path = archive.backup(self.filepath)
             content = archive.verify(path)["inventory"]
@@ -177,16 +271,12 @@ class Backup(ArchiveCase):
             result = self.command("restore", path, "--to", target)
             self.restored(target)
             self.assertIn(content["sha256"], result)
-            self.assert_originals(target)
             with self.open_db(target) as db:
-                rows = db.execute("""
-                    SELECT u.username, g.name, p.codename FROM auth_user u
-                    JOIN auth_user_groups ug ON ug.user_id=u.id
-                    JOIN auth_group g ON g.id=ug.group_id
-                    JOIN auth_group_permissions gp ON gp.group_id=g.id
-                    JOIN auth_permission p ON p.id=gp.permission_id
-                """).fetchall()
-                self.assertEqual(rows, [("archive_owner", "Verification", "exercise_account")])
+                restored = facts(db)
+                self.assertEqual(set(restored), set(expected))
+                for name, rows in expected.items():
+                    self.assertEqual(restored[name], rows, name)
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM django_session").fetchone()[0], 0)
 
     def test_pre_timezone_inventory_uses_original_evidence(self):
         with patch.dict(os.environ, PGTZ="Asia/Shanghai"):

@@ -335,10 +335,19 @@ class EvidenceTests(SimpleTestCase):
             self.assertIn(f"git checkout --detach {rev}", replay)
             self.assertIn("uv sync --frozen", replay)
             self.assertIn("npm --prefix web ci", replay)
-            self.assertIn("PORTFOLD_CHECK_RUN=", replay)
-            self.assertIn("./scripts/verify.sh --postgres base", replay)
-            self.assertIn(
-                'scripts/check_suites.py --complete --observed "$PORTFOLD_CHECK_RUN"', replay
+            steps = replay.split("```sh\n", 1)[1].split("```", 1)[0].splitlines()
+            export = "export PORTFOLD_CHECK_RUN=recheck-$(.venv/bin/python -m uuid)"
+            self.assertEqual([s for s in steps if "PORTFOLD_CHECK_RUN=" in s], [export])
+            start = steps.index(export)
+            self.assertEqual(
+                steps[start:],
+                [
+                    export,
+                    "PORTFOLD_BROWSER=chrome ./scripts/verify.sh --postgres base",
+                    '.venv/bin/python scripts/check_suites.py --complete --observed "$PORTFOLD_CHECK_RUN"',
+                    'echo "$workdir/portfold/.local/checks/$PORTFOLD_CHECK_RUN/"',
+                    ")",
+                ],
             )
             self.assertNotIn(run, replay)
             self.assertNotIn("PORTFOLD_OPENAI_API_KEY", summary)
