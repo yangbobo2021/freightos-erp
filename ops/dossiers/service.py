@@ -69,6 +69,11 @@ def check_attachment(row, when):
             c and c.kind == row.kind and c.document_id == d.pk and c.shipment_id == d.shipment_id,
             localized("{0} · 请核对证书类型及关联原件。", row.name),
         )
+        if row.country:
+            ensure(
+                row.country == c.country,
+                localized("{0} · 请核对所需原产地与证明范围。", row.name),
+            )
         verify(c, when)
     else:
         ensure(
@@ -91,6 +96,7 @@ def capture(p, when):
                 item=row.pk,
                 name=row.name,
                 kind=row.kind,
+                **({"country": row.country} if row.country else {}),
                 originals=row.originals,
                 copies=row.copies,
                 document=d.pk,

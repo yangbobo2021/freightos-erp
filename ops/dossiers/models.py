@@ -89,6 +89,7 @@ class Deliverable(Record):
     dossier = m.ForeignKey(Dossier, on_delete=P, related_name="items")
     kind = m.CharField(max_length=20)
     name = m.CharField(max_length=160)
+    country = m.CharField(max_length=2, blank=True)
     originals = m.PositiveSmallIntegerField()
     copies = m.PositiveSmallIntegerField()
     document = m.ForeignKey(Document, null=True, on_delete=P, related_name="deliverables")

@@ -3,8 +3,8 @@ import { expect, type Page } from "@playwright/test"
 import { type Add, field, open, save, lookup, dialog } from "./support"
 import { day } from "../src/labels"
 
-export async function certificateSource(add: Add, job: number, text: string) {
-  const doc = await add("documents", { shipment: job, kind: "other", text })
+export async function certificateSource(add: Add, job: number, text: string, kind = "other") {
+  const doc = await add("documents", { shipment: job, kind, text })
   await add("documents/" + doc.id + "/review", { fields: {}, note: "Confirmed source" }, doc.version)
   return doc.number
 }

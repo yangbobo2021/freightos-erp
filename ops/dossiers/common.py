@@ -153,7 +153,7 @@ def source(j):
     return {str(x.pk): x for x in j.cargo_lines.filter(void_reason="").order_by("pk")}
 
 
-def fresh(c, v=None):
+def fresh(c, v=None, *, lines=None):
     v = v or c.versions.first()
     if not v:
         return True
@@ -163,7 +163,8 @@ def fresh(c, v=None):
         from .declaration import current
 
         return current(c, v)
-    lines = source(c.shipment)
+    if lines is None:
+        lines = source(c.shipment)
     return all((o := lines.get(str(x["goods"]["pk"]))) and x["goods"] == cargo(o) for x in v.items)
 
 

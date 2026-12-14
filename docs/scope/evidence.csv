@@ -428,13 +428,18 @@ F046,"web/tests/ocean.spec.ts::process an FCL export through packing, verified m
 F047,ops/tests/test_sea_bills.py::BillTests.test_electronic_house_can_extend_under_control_without_releasing_another
 F048,ops/tests/test_entries.py::DeclarationTests.test_preferential_certificate_scope_and_revocation_reopen_evidence
 F048,ops/tests/test_packets.py::DossierTests.test_certificate_origin_lines_submission_correction_and_revocation
+F048,ops/tests/test_packets.py::MixedEvidence.test_country_bound_to_request_survives_resupply_signoff_and_zip
+F048,web/tests/packets.spec.ts::File a corrected certificate and scope the document proposal to each article and origin
 F049,ops/tests/test_packets.py::DossierTests.test_certificate_origin_lines_submission_correction_and_revocation
 F049,ops/tests/test_packets.py::DossierTests.test_partial_returns_amend_only_unaccepted_goods_and_verify_archive
 F049,ops/tests/test_packets.py::DossierTests.test_special_air_import_checks_expiration_and_stale_sources
 F049,ops/tests/test_packets.py::DossierTests.test_wrong_owner_ambiguous_sources_and_independent_review
+F049,ops/tests/test_packets.py::MixedEvidence.test_country_bound_to_request_survives_resupply_signoff_and_zip
+F049,ops/tests/test_packets.py::MixedEvidence.test_mixed_articles_require_distinct_evidence_without_cancelled_lines
 F049,ops/tests/test_sea_bills.py::BillTests.test_draft_refresh_before_proof_approval_is_independent
 F049,ops/tests/test_sea_bills.py::BillTests.test_preflight_requires_correlated_history_and_rechecks_load
 F049,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
+F049,web/tests/packets.spec.ts::File a corrected certificate and scope the document proposal to each article and origin
 F049,"web/tests/packets.spec.ts::suggest reviewed trade files, obtain a second review and download a reconciled batch"
 F050,ops/tests/test_cargodata.py::DeclarationTests.test_air_import_requires_current_edition_exact_entry_and_independent_original
 F050,ops/tests/test_cargodata.py::DeclarationTests.test_cargo_change_after_preview_replaces_unsigned_version_and_disables_stale_print
@@ -1526,10 +1531,13 @@ G026,ops/tests/test_cargodata.py::ReferenceTests.test_authorized_import_independ
 G026,ops/tests/test_cargodata.py::ReferenceTests.test_invalid_columns_duplicates_expired_dates_and_workspace_permissions
 G026,ops/tests/test_controls.py::TradeTests.test_hs_scope_unknown_expiry_and_release
 G026,ops/tests/test_packets.py::DossierTests.test_special_air_import_checks_expiration_and_stale_sources
+G026,ops/tests/test_packets.py::MixedEvidence.test_country_bound_to_request_survives_resupply_signoff_and_zip
+G026,ops/tests/test_packets.py::MixedEvidence.test_mixed_articles_require_distinct_evidence_without_cancelled_lines
 G026,ops/tests/test_sea_units.py::ContainerTests.test_unreviewed_special_cargo_cannot_enter_physical_load
 G026,ops/tests/test_tariff.py::TariffTests.test_jurisdiction_suffix_direction_and_special_permits
 G026,web/tests/cargodata.spec.ts::Recheck an air import against a replacement edition after independent issuance and keep the original
 G026,"web/tests/cargodata.spec.ts::check an authorized ocean declaration from an original, print it after review and recall the edition"
+G026,web/tests/packets.spec.ts::File a corrected certificate and scope the document proposal to each article and origin
 K001,ops/tests/test_combinations.py::Combinations.test_all_forwarding_roles_check_finance_analytics_ai_and_cross_office_access
 K001,ops/tests/test_combinations.py::Combinations.test_each_role_must_have_explicit_authority_for_each_operational_stage
 K001,ops/tests/test_counts.py::CountTests.test_restricted_station_blind_rounds_and_release

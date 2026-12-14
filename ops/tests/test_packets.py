@@ -39,8 +39,17 @@ class DossierTests(TradeCase):
         self.assertEqual(self.extra(c)["state"], "verified")
         p = self.packet(j)
         suggestion = self.suggest(p, origin="origin")
-        self.assertEqual(suggestion["items"][-1]["certificate"], c["id"])
-        self.act(p, "list", dict(items=[suggestion["items"][-1]], evidence="Proof"))
+        rows = {x["country"]: x for x in suggestion["items"] if x["kind"] == "origin"}
+        self.assertEqual(set(rows), {"CN", "VN"})
+        self.assertNotIn("certificate", rows["VN"])
+        self.assertEqual(rows["CN"]["certificate"], c["id"])
+        self.act(
+            p,
+            "list",
+            dict(items=[dict(rows["VN"], certificate=c["id"])], evidence="Wrong scope"),
+            400,
+        )
+        self.act(p, "list", dict(items=[rows["CN"]], evidence="Proof"))
         self.submit(p)
         self.act(c, "withdraw", dict(evidence="Chamber revoked"))
         self.assertEqual(self.extra(p)["state"], "change")
@@ -168,3 +177,111 @@ class DossierTests(TradeCase):
         self.assertEqual(self.extra(p)["state"], "change")
         self.use(self.owner, self.remote)
         self.call("get", p["link"].lstrip("/"), status=404)
+
+
+class MixedEvidence(TradeCase):
+    def issue_for(self, job, kind, country="", indices=None):
+        c = self.certificate(job, kind=kind, country=country)
+        d = self.cert_items(c)
+        if indices is not None:
+            d["items"] = [d["items"][n] for n in indices]
+        self.act(c, "prepare", d)
+        self.login(self.broker)
+        self.act(c, "review", dict(decision="accept", evidence="Checked"))
+        self.login()
+        self.act(c, "file", dict(at=self.when(-3), reference=self.serial(), evidence="Filed"))
+        self.issued(c, self.document(job))
+        self.verify(c)
+        return c
+
+    def test_mixed_articles_require_distinct_evidence_without_cancelled_lines(self):
+        j = self.job()
+        old = self.cargo(j, category="live", clearance_ref="Superseded", sku="OLD")
+        self.call(
+            "post", f"cargo/{old['id']}/void", dict(reason="Changed mix"), version=old["version"]
+        )
+        for n, category in enumerate(["food", "cold", "medical", "general", "food"]):
+            optional = dict(temp_min="4", temp_max="14") if category == "cold" else {}
+            self.cargo(
+                j,
+                sku="ITEM-" + str(n),
+                weight=50,
+                packages=1,
+                volume=1,
+                category=category,
+                clearance_ref="Review",
+                **optional,
+            )
+        a = self.issue_for(j, "condition", indices=[1])
+        p = self.packet(j)
+        preview = self.act(p, "recommend", {})["preview"]
+        self.assertIn("未覆盖全部货项", str(preview))
+        self.assertIn("ITEM-4", str(preview))
+        self.assertNotIn("OLD", str(preview))
+        first = preview["options"][0]["values"]
+        self.assertEqual(
+            [x["kind"] for x in first["items"]],
+            ["invoice", "packing", "hbl", "condition", "inspection"],
+        )
+        self.assertNotIn("certificate", first["items"][-2])
+        b = self.issue_for(j, "condition", indices=[2])
+        self.act(p, "list", dict(first, evidence="Old suggestion"), 409)
+        clear = self.suggest(p)
+        choices = [x for x in clear["items"] if x["kind"] == "condition"]
+        self.assertEqual({x["certificate"] for x in choices}, {a["id"], b["id"]})
+        self.assertEqual(len({x["name"] for x in choices}), 2)
+        self.issue_for(j, "condition", indices=[1, 2])
+        overlap = self.act(p, "recommend", {})["preview"]
+        self.assertIn("范围重叠", str(overlap))
+        self.assertNotIn("certificate", overlap["options"][0]["values"]["items"][-2])
+        self.act(p, "list", dict(clear, evidence="Old suggestion"), 409)
+
+    def test_country_bound_to_request_survives_resupply_signoff_and_zip(self):
+        j = self.job()
+        self.cargo(j, country="CN", weight=100, volume=3, packages=2)
+        self.cargo(j, country="VN", weight=150, volume=2, packages=3)
+        a = self.issue_for(j, "origin", "CN")
+        b = self.issue_for(j, "origin", "VN")
+        p = self.packet(j)
+        self.client.credentials(HTTP_X_WORKSPACE=str(self.workspace.pk), HTTP_ACCEPT_LANGUAGE="en")
+        result = self.suggest(p, origin="origin")
+        self.assertIn("Non-preferential origin · CN", str(result))
+        by_country = {r["country"]: r for r in result["items"] if r["kind"] == "origin"}
+        self.assertEqual(
+            {k: r["certificate"] for k, r in by_country.items()}, {"CN": a["id"], "VN": b["id"]}
+        )
+        self.act(
+            p,
+            "list",
+            dict(items=[dict(kind="invoice", country="CN", name="Invoice")], evidence="Wrong type"),
+            400,
+        )
+        del by_country["VN"]["certificate"]
+        self.act(p, "list", dict(result, items=list(by_country.values()), evidence="Two origins"))
+        records = self.extra(p)["items"]
+        target = next(x["id"] for x in records if x["country"] == "VN")
+
+        def supply(c, status):
+            self.act(
+                p,
+                "supply",
+                dict(items=[dict(item=target, certificate=c["id"])], evidence="Received original"),
+                status,
+            )
+
+        supply(a, 400)
+        supply(b, 200)
+        self.submit(p)
+        with ZipFile(io.BytesIO(self.bundle(p))) as z:
+            files = json.loads(z.read("manifest.json"))["files"]
+            self.assertEqual(
+                {x["country"]: x["certificate"] for x in files},
+                {"CN": self.extra(a)["reference"], "VN": self.extra(b)["reference"]},
+            )
+        self.send(p)
+        h = Handover.objects.get()
+        self.assertEqual({x["country"] for x in h.snapshot["contents"]["items"]}, {"CN", "VN"})
+        self.act(a, "withdraw", dict(evidence="Issuer recalled one original"))
+        states = {i["country"]: i["state"] for i in self.extra(p)["items"]}
+        self.assertEqual(states, {"CN": "returned", "VN": "ready"})
+        self.bundle(p, 404)

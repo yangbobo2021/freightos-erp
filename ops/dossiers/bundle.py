@@ -43,6 +43,7 @@ def archive(p):
                     {
                         "path": name,
                         "filename": f.filename,
+                        **({"country": row["country"]} if row.get("country") else {}),
                         **{
                             k: row[k]
                             for k in (

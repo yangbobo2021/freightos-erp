@@ -59,6 +59,7 @@ def manifest(entries):
         [
             "名称|Item",
             "种类|Type",
+            "指定产地|Required origin",
             "正本|Originals",
             "副本|Copies",
             "版本|Version",
@@ -72,6 +73,7 @@ def manifest(entries):
             [
                 i.name,
                 label(PURPOSES[i.kind]),
+                i.country,
                 i.originals,
                 i.copies,
                 i.document.version if i.document else "",
@@ -123,6 +125,7 @@ def history(p):
                 "批次|Revision",
                 "项目|Item",
                 "文件|File",
+                "指定产地|Required origin",
                 "正本|Originals",
                 "副本|Copies",
                 "回执|Response",
@@ -145,6 +148,7 @@ def transactions(data):
                     h.revision,
                     i["name"],
                     i["number"],
+                    i.get("country", ""),
                     i["originals"],
                     i["copies"],
                     label(ANSWERS[x["state"]]) if x else "",
@@ -281,7 +285,13 @@ class Packets(Board):
                 "revision": p.revision,
                 "missing": missing,
                 "items": [
-                    dict(id=i.pk, state=i.state, kind=i.kind, document=i.document_id)
+                    dict(
+                        id=i.pk,
+                        state=i.state,
+                        kind=i.kind,
+                        country=i.country,
+                        document=i.document_id,
+                    )
                     for i in records
                 ],
             },
