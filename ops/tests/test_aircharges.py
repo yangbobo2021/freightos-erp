@@ -12,6 +12,7 @@ from .test_airservice import AirTargetCase
 class AirAmounts(AirTargetCase):
     def launch(self, n=1, direct=False, quoted=True):
         master = self.master()
+        self.original_mawb = master["mbl"]
         self.jobs = []
         for i in range(n):
             fields = dict(
@@ -22,7 +23,7 @@ class AirAmounts(AirTargetCase):
                 consignee="Recipient " + str(i),
             )
             job = (
-                self.update(self.quoted(deadline=48 + 24 * i), **fields)
+                self.update(self.quoted(deadline=48 + 24 * i, sell="4.1" if i else "3.4"), **fields)
                 if quoted
                 else self.job(master, "" if direct else str(i), **fields)
             )
@@ -85,21 +86,47 @@ class AirAmounts(AirTargetCase):
         self.assertEqual(AirChargeCheck.objects.count(), 1)
         self.assertFalse(FreightBill.objects.exists())
         self.assertEqual(Charge.objects.filter(state="estimated").count(), 4)
-        first = self.desk(master["options"][1]["key"])
-        second = self.desk(master["options"][2]["key"])
-        self.assertNotIn("HOUSE-1", str(first["basis"]))
-        self.assertNotIn("Recipient 1", str(first["basis"]))
-        self.assertEqual(first["basis"]["jobs"][0]["quote"]["rate"], "3.40")
-        self.assertEqual(len(first["basis"]["charges"]), 1)
+
+        def sale(index):
+            job = self.jobs[index]
+            amount, rate = [("680.00", "3.40"), ("820.00", "4.10")][index]
+            label = f"HOUSE-{index}"
+            section = self.desk(master["options"][index + 1]["key"])
+            self.assertEqual((section["scope"]["side"], section["scope"]["label"]), ("AR", label))
+            (origin,) = section["basis"]["jobs"]
+            self.assertEqual(
+                (origin["id"], origin["number"], origin["label"]), (job["id"], job["number"], label)
+            )
+            self.assertEqual((origin["quote"]["id"], origin["quote"]["rate"]), (job["quote"], rate))
+            (line,) = section["basis"]["charges"]
+            charge = Charge.objects.get(shipment_id=job["id"], direction="AR")
+            self.assertEqual(
+                (line["id"], line["job"], line["amount"]), (charge.pk, job["id"], amount)
+            )
+            self.assertNotIn(f"HOUSE-{1 - index}", str(section["basis"]))
+            self.assertNotIn(f"Recipient {1 - index}", str(section["basis"]))
+            return section
+
+        self.assertNotEqual(self.jobs[0]["quote"], self.jobs[1]["quote"])
+        first, second = sale(0), sale(1)
+        self.assertIsNone(first["record"])
+        self.assertIsNone(second["record"])
         good = self.see(first, rate="3.4")
         self.assertEqual(good["result"]["recorded"], "680.00")
         self.assertFalse(good["explain"])
-        self.save(first, good)
+        saved = self.save(first, good)
         self.assertEqual(self.desk()["total"], 1)
-        self.assertIsNone(second["record"])
         self.see(master, 409)
         master = self.desk()
-        first = self.desk(first["scope"]["key"])
+        first, second = sale(0), sale(1)
+        self.assertEqual(first["record"]["id"], saved["id"])
+        self.assertEqual(first["record"]["paper"]["code"], "HOUSE-0")
+        self.assertIsNone(second["record"])
+        other = self.see(second, rate="4.1")
+        self.assertEqual(
+            (other["result"]["recorded"], other["result"]["quoted"]), ("820.00", "820.00")
+        )
+        self.assertFalse(other["explain"])
         fee = first["basis"]["charges"][0]["id"]
         self.see(master, 400, charges=[fee])
         self.see(second, 400, charges=[fee])
@@ -107,13 +134,26 @@ class AirAmounts(AirTargetCase):
         self.see(first, 400, currency="EUR")
         self.desk("direct", 404)
         self.desk(first["scope"]["key"], 404, record=record["id"])
+        other_saved = self.save(second, other)
+        self.assertNotEqual(other_saved["id"], saved["id"])
+        self.assertEqual(sale(0)["record"]["id"], saved["id"])
+        reread = sale(1)["record"]
+        self.assertEqual((reread["id"], reread["paper"]["code"]), (other_saved["id"], "HOUSE-1"))
 
     def test_direct_uses_no_house_copy_and_separates_collect_tax_valuation_and_other_charges(self):
         m = self.launch(direct=True)
         self.assertEqual(len(m["options"]), 2)
         d = self.desk("direct")
-        self.assertEqual(m["scope"]["label"], d["scope"]["label"])
-        self.assertEqual(d["scope"]["side"], "AR")
+        self.assertEqual(self.original_mawb, "911-00000011")
+        for scope, side in [(m, "AP"), (d, "AR")]:
+            self.assertEqual(
+                (scope["scope"]["label"], scope["scope"]["side"]), (self.original_mawb, side)
+            )
+            self.assertEqual(scope["mawb"], self.original_mawb)
+            (line,) = scope["basis"]["charges"]
+            self.assertEqual(
+                line["id"], Charge.objects.get(shipment_id=self.jobs[0]["id"], direction=side).pk
+            )
         self.assertEqual(self.see(m)["result"]["flags"], [])
         extras = [
             dict(item="Terminal", payee="carrier", amount="50.55"),
@@ -140,6 +180,7 @@ class AirAmounts(AirTargetCase):
         item = self.desk("direct")["record"]
         self.assertEqual(item["status"], "current")
         self.assertEqual(item["paper"], p["paper"])
+        self.assertEqual(item["paper"]["code"], self.original_mawb)
         self.assertIn("Master air waybill", str(item["paper"]))
         self.assertIn("781.30", str(item["paper"]))
         for hidden in (

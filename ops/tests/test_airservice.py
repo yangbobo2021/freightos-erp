@@ -13,7 +13,7 @@ class AirTargetCase(AirCase):
         zone = ZoneInfo(self.workspace.time_zone)
         return str((self.base + timedelta(hours=hours)).astimezone(zone).date())
 
-    def quoted(self, deadline=48):
+    def quoted(self, deadline=48, sell="3.4"):
         mail = self.create("inbox", dict(subject="ETA", body="Arrive by " + self.day(deadline)))
         self.call(
             "post",
@@ -34,7 +34,7 @@ class AirTargetCase(AirCase):
                 currency="USD",
                 carrier="Pine Air",
                 buy="2.2",
-                sell="3.4",
+                sell=sell,
                 valid_until=self.day(192),
                 estimated_on=self.day(24),
                 quantity=1,

@@ -75,12 +75,15 @@ class AirTransferTests(ArrivalCase, AirCase):
         self.assertEqual(local.origin_agent, "Origin agency")
         self.assertEqual(Flight.objects.filter(workspace=self.remote, inventory=False).count(), 2)
         self.assertEqual(capacity(Flight.objects.get(pk=known["id"])).pieces, 24)
-        self.assertEqual(
-            Hop.objects.filter(
-                workspace=self.remote, state="planned", partner=True, depart=None, accepted=None
-            ).count(),
-            3,
-        )
+        hops = Hop.objects.filter(booking__file=local).select_related("flight")
+        self.assertCountEqual([h.flight.code for h in hops], ["PN101", "PN102", "PN103"])
+        for hop in hops:
+            self.assertEqual(hop.workspace_id, self.remote.pk)
+            self.assertEqual((hop.partner, hop.state), (True, "planned"))
+            self.assertEqual((hop.accepted, hop.depart, hop.arrive), (None, None, None))
+            self.assertEqual((hop.acceptance, hop.lift, hop.receipt, hop.tallies), ("", "", "", []))
+            if hop.flight.code == "PN103":
+                self.assertEqual(hop.flight_id, known["id"])
         self.assertEqual(Shipment.objects.get(workspace=self.remote).stage, "draft")
         self.assertEqual([load.pieces for load in local.houses.get().loads.all()], [6, 6])
         self.assertFalse(

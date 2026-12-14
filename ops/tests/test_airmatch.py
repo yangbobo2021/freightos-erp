@@ -81,7 +81,10 @@ class Assemble(AirTargetCase):
             dict(Shipment.objects.values_list("pk", "hbl")), {a["id"]: "L1", b["id"]: "L2"}
         )
         self.assertEqual(set(Shipment.objects.values_list("consol_id", flat=True)), {master.pk})
-        self.assertEqual({h["label"] for h in self.extra(file)["houses"]}, {"L1", "L2"})
+        houses = self.extra(file)["houses"]
+        self.assertCountEqual(
+            [(h["shipment"], h["label"]) for h in houses], [(a["id"], "L1"), (b["id"], "L2")]
+        )
         self.assertEqual(Audit.objects.filter(action="air_assembly").count(), 2)
         self.answer(best, 409)
         self.assertEqual(Shipment.objects.count(), 2)

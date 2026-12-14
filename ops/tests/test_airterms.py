@@ -40,6 +40,15 @@ class ProgressWords(AirCase):
         self.assertIn("待预报", b["draft"])
         self.assertNotIn("订舱", b["summary"] + b["draft"])
         self.assertIn("待预报", self.assist(j, "请写一封客户进度邮件"))
+        before = self.plan(j, "en")["brief"]
+        self.assertEqual(before["stage_label"], ["待预报", "Awaiting pre-alert"])
+        for value in [
+            before["summary"],
+            before["draft"],
+            self.assist(j, "Draft an update for the customer", "en"),
+        ]:
+            self.assertIn("Awaiting pre-alert", value)
+            self.assertNotIn("book", value.lower())
         now = self.advance(j, "booked")
         self.assertEqual(now["stage"], "booked")
         self.assertNotIn("loaded", now["itinerary"])
@@ -47,7 +56,13 @@ class ProgressWords(AirCase):
         self.assertEqual(en["stage_label"], ["已预报", "Pre-alerted"])
         self.assertIn("Pre-alerted", en["summary"])
         self.assertIn("Pre-alerted", en["draft"])
-        self.assertNotIn("Booked", en["draft"])
+        self.assertNotIn("book", en["draft"].lower())
+        zh = self.plan(now, "zh")["brief"]
+        self.assertEqual(zh["stage_label"], ["已预报", "Pre-alerted"])
+        for value in [zh["summary"], zh["draft"]]:
+            self.assertIn("已预报", value)
+            self.assertNotIn("订舱", value)
+            self.assertNotIn("待预报", value)
         self.assertIn("已预报", self.assist(now, "请写一封客户进度邮件"))
         self.assertIn("Pre-alerted", self.assist(now, "Draft an update for the customer", "en"))
         updated = self.call("get", f"briefs/{p['id']}/changes")
