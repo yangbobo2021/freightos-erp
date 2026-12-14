@@ -101,10 +101,18 @@ class CaseEvent(Record):
 class ServicePosting(Record):
     plan = m.ForeignKey(ServicePlan, on_delete=P, related_name="charges")
     charge = m.OneToOneField(Charge, on_delete=P, related_name="service_posting")
+    replaces = m.OneToOneField(Charge, on_delete=P, related_name="service_replacement", null=True)
     position = m.PositiveSmallIntegerField()
     side = m.CharField(max_length=2)
 
     class Meta:
         constraints = [
-            m.UniqueConstraint(fields=["plan", "position", "side"], name="unique_service_posting")
+            m.UniqueConstraint(
+                fields=["plan", "position", "side"],
+                condition=m.Q(replaces=None),
+                name="first_service_posting",
+            ),
+            m.CheckConstraint(
+                condition=~m.Q(charge=m.F("replaces")), name="different_service_charge"
+            ),
         ]

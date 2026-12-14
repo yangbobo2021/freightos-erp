@@ -14,6 +14,7 @@ import {
   field,
   colleague,
   currentRecord,
+  peerAccess,
 } from "./support"
 import { day } from "../src/labels"
 import { hour } from "./river"
@@ -55,6 +56,9 @@ test("review extra services, check the customer copy and hand work off before fi
     await button(dialog(p), "添加行").click()
     await fill(dialog(p), { "costs-0-item": "外箱清点", "costs-0-sell": "240", "costs-0-buy": "170" })
     await lookup(p, "costs-0-provider", supplier)
+    await button(dialog(p), "添加行").click()
+    await field(dialog(p), "costs-1-currency").selectOption("KWD")
+    await fill(dialog(p), { "costs-1-item": "文件复印", "costs-1-sell": "1.125" })
     await save(p)
     await expect(p.locator("h1 .badge")).toContainText("待独立复核")
     await manager.goto(path)
@@ -86,8 +90,61 @@ test("review extra services, check the customer copy and hand work off before fi
     await save(manager)
     await expect(manager.locator("h1 .badge")).toContainText("已完成")
     const closed = await currentRecord(manager, path)
-    expect(closed.content.extra.charges).toHaveLength(2)
+    expect(closed.content.extra.charges).toHaveLength(3)
+    const entry = manager.getByRole("region", { name: "本工单收付" })
+    const code = entry.getByLabel("工单币种")
+    await code.selectOption("KWD")
+    await expect(entry).toContainText("1.125")
+    await expect(entry).not.toContainText("240.00")
+    await code.selectOption("USD")
+    const ar = entry.locator('[data-side="AR"]')
+    await expect(ar.locator(".cs-amount b")).toHaveText("0.00")
+    await expect(ar).toContainText("240.00")
+    await expect(entry.locator('[data-side="AP"]')).toContainText("170.00")
+    const income = closed.content.extra.settlement.lines.find(
+      (r: { currency: string; side: string }) => r.side === "AR" && r.currency === "USD",
+    )
+    const fee = await currentRecord(p, income.to)
+    const bill = await add("bills", {
+      issue_on: day(),
+      due_on: day(),
+      submit: true,
+      evidence: "Updated amount",
+      lines: [
+        { amount: "251", tax: "11", reason: "Agreed invoice", version: fee.version, charge: fee.id },
+      ],
+    })
+    const review = await peerAccess(manager)
+    await review("bills/" + bill.id + "/approve", {}, bill.version)
+    const issued = await currentRecord(p, income.to)
+    await add(
+      income.to.slice(1) + "/pay",
+      { amount: "41", reference: unique(), paid_on: day() },
+      issued.version,
+    )
+    await manager.reload()
+    await code.selectOption("USD")
+    await expect(ar.locator(".cs-amount b")).toHaveText("210.00")
+    await expect(ar).toContainText("较确认版差额 +11.00")
+    await expect(ar).toContainText("其中税额 11.00")
+    await ar.locator("summary").click()
+    await expect(ar.locator(".cs-fee")).toContainText("已核销 41.00")
+    await expect(ar.locator(".cs-fee a").filter({ hasText: "整张账单" })).toHaveAttribute(
+      "href",
+      "/bills/" + bill.id,
+    )
     await manager.setViewportSize({ width: 375, height: 780 })
+    await fit(manager)
+    await button(entry, "核对收付").click()
+    await expect(dialog(manager).locator(".prose")).toContainText("未核销 210.00")
+    await expect(dialog(manager).locator(".prose")).not.toContainText("KWD")
+    await button(dialog(manager), "全部币种").click()
+    await expect(dialog(manager).locator(".prose").last()).toContainText("1.125")
+    await manager.keyboard.press("Escape")
+    await link(entry, "核对工单应收").click()
+    await expect(manager).toHaveURL(/f_service_case=/)
+    await expect(manager.locator(".mt-kpis [aria-pressed=true] b")).toHaveText("210.00")
+    await expect(manager.locator(".mt-records")).toContainText(closed.heading)
     await fit(manager)
     await manager.goto("/charges/" + closed.content.extra.charges[0])
     await manager.getByRole("link", { name: /服务工单 ·/ }).click()

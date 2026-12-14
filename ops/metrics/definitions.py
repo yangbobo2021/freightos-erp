@@ -60,6 +60,7 @@ DIMENSIONS = {
     "stage": "业务状态|Status",
     "consol": "集运|Consolidation",
     "service": "服务类型|Service",
+    "service_case": "服务工单|Service case",
     "incoterm": "贸易术语|Incoterm",
     "kind": "类别|Type",
     "state": "状态|State",

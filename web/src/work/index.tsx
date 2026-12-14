@@ -35,6 +35,7 @@ import { Heading, Load, Empty, Pager, DownloadButton } from "../ui"
 import { DispatchChannel, WaitingMessages } from "./channel"
 import type { Plan } from "../capacity/data"
 import { Action } from "./action"
+import { ServiceSettlement, type Settlement } from "./service-settlement"
 import { Block, Grid, Measures, Notes, ValueView } from "./blocks"
 import { PrintCopies } from "./print"
 import { CartonView, type Layout } from "./packing"
@@ -439,6 +440,9 @@ function RecordView({ slug, id }: { slug: string; id: string }) {
           <>
             <Measures values={page.metrics} />
             <Notes notes={page.notes} />
+            {slug === "service-cases" && !!page.extra.settlement && (
+              <ServiceSettlement number={data.heading} result={page.extra.settlement as Settlement} />
+            )}
             {slug === "road-runs" && (
               <DispatchChannel id={id} version={data.version} reload={record.retry} />
             )}

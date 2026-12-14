@@ -15,14 +15,21 @@ from ..models import Charge, Quote, Stage
 from ..money import formatted
 from ..opening.dates import opened
 from ..report_read import consistent_read
-from .charges import billed_lines, charge_taxes, dimensions, job_ref, settled_lines
+from .charges import (
+    billed_lines,
+    charge_taxes,
+    dimensions,
+    job_ref,
+    service_evidence,
+    settled_lines,
+)
 from .definitions import JOBS, Fact, Measure, Report, count, dim, extra
 from .jobs import DATES, day, job_links, jobs
 from .jobs import dimensions as shipment_dims
 from .valuation import UNIT
 
 ZERO = Decimal(0)
-COST_DIMS = ("party", "side", "item", "currency", "pass_through", "job", *JOBS)
+COST_DIMS = ("party", "side", "item", "currency", "pass_through", "service_case", "job", *JOBS)
 
 
 def amount(key, title, note="", observed=False):
@@ -144,6 +151,7 @@ def cost_rows(ws, q):
     for c, tax, issued, payments in settled_lines(ws, fees):
         j = job_ref(c)
         gross, vat, attrs = split(c, tax, q.money)
+        service_evidence(c, attrs)
         data = settlement_values(c, gross, vat, payments, q.today, q.money)
         if issued:
             attrs.append(

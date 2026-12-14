@@ -749,6 +749,12 @@ F114,ops/tests/test_care.py::Requests.test_currency_supplier_and_shipment_guards
 F114,ops/tests/test_care.py::Requests.test_dispute_rework_and_one_set_of_estimates_in_grouped_settlement
 F114,ops/tests/test_care.py::Requests.test_included_scope_does_not_bill_again
 F114,ops/tests/test_care.py::Requests.test_revisions_signoff_visibility_and_customer_copy
+F114,ops/tests/test_servicecosts.py::ServiceAccounts.test_confirmed_service_amounts_exclude_the_rest_of_a_bill_and_track_reversal
+F114,ops/tests/test_servicecosts.py::ServiceAccounts.test_included_unfinished_and_voided_work_are_not_receipts
+F114,ops/tests/test_servicecosts.py::ServiceAccounts.test_reissued_service_follows_only_the_approved_chain_and_restores_historical_links
+F114,ops/tests/test_servicecosts.py::ServiceAccounts.test_service_assistant_refetches_allocations_then_explicitly_opens_the_whole_bill
+F114,ops/tests/test_servicecosts.py::ServiceAccounts.test_service_cost_and_aging_reports_keep_other_work_separate_on_the_same_job
+F114,ops/tests/test_servicecosts.py::ServiceAccounts.test_supplier_actual_follows_currency_selection_posting_and_reversal
 F114,"web/tests/care.spec.ts::review extra services, check the customer copy and hand work off before finance can bill"
 F115,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
 F115,ops/tests/test_correspondence.py::Correspondence.test_customer_amendments_reach_sales_without_disclosing_quotes
@@ -1123,6 +1129,7 @@ G007,ops/tests/test_receivables.py::ReceivableRuns.test_grouped_receivables_resu
 G007,ops/tests/test_receivables.py::ReceivableRuns.test_page_boundaries_reservations_and_all_503_minor_units
 G007,ops/tests/test_receivables.py::ReceivableRuns.test_terms_and_identity_are_rechecked_before_individual_review
 G007,ops/tests/test_remitnotice.py::PaymentNotices.test_payer_evidence_across_two_bills_post_once_and_report_reversals
+G007,ops/tests/test_servicecosts.py::ServiceAccounts.test_confirmed_service_amounts_exclude_the_rest_of_a_bill_and_track_reversal
 G007,ops/tests/test_settlement.py::Settlement.test_selection_rechecks_even_hidden_bills_by_workspace_and_returns_only_current_totals
 G007,ops/tests/test_transit_corridor.py::HubsAndCarriers.test_shared_road_air_transfer_dispatch_receipt_carrier_cost_and_closure
 G007,"web/tests/airpapers.spec.ts::review a direct receivable, isolate costs from printed copies and retain withdrawn editions"
@@ -1156,6 +1163,8 @@ G008,ops/tests/test_journal.py::PeriodControls.test_only_top_close_can_reopen_an
 G008,ops/tests/test_ocean_cycle.py::OceanBusiness.test_lcl_volume_correction_late_arrival_extra_cost_and_recovered_balance
 G008,ops/tests/test_receivables.py::ReceivableRuns.test_return_revise_and_cancel_preserve_first_run_and_old_lines
 G008,ops/tests/test_receivables.py::ReceivableRuns.test_terms_and_identity_are_rechecked_before_individual_review
+G008,ops/tests/test_servicecosts.py::ServiceAccounts.test_included_unfinished_and_voided_work_are_not_receipts
+G008,ops/tests/test_servicecosts.py::ServiceAccounts.test_reissued_service_follows_only_the_approved_chain_and_restores_historical_links
 G008,ops/tests/test_settlement.py::Settlement.test_delivery_dispute_blocks_individual_and_batch_then_requires_release
 G008,ops/tests/test_settlement.py::Settlement.test_reduce_preserves_original_and_cannot_consume_applied_cash
 G008,ops/tests/test_settlement.py::Settlement.test_reverse_and_rebill_preserves_immutable_original_charge
@@ -1188,6 +1197,9 @@ G009,ops/tests/test_postings.py::Activity.test_sales_credit_tax_and_issued_amoun
 G009,ops/tests/test_profit.py::Earnings.test_closing_aging_matches_period_statement_after_late_reversal_and_void
 G009,ops/tests/test_profit.py::Earnings.test_snapshot_grain_closing_drill_and_missing_dates
 G009,ops/tests/test_questions.py::Reporting.test_followup_buckets_match_signed_balances_at_inclusive_boundaries
+G009,ops/tests/test_servicecosts.py::ServiceAccounts.test_reissued_service_follows_only_the_approved_chain_and_restores_historical_links
+G009,ops/tests/test_servicecosts.py::ServiceAccounts.test_service_cost_and_aging_reports_keep_other_work_separate_on_the_same_job
+G009,ops/tests/test_servicecosts.py::ServiceAccounts.test_supplier_actual_follows_currency_selection_posting_and_reversal
 G009,ops/tests/test_statements.py::PeriodTests.test_all_age_cutoffs_per_currency_even_when_paginated
 G009,ops/tests/test_statements.py::PeriodTests.test_frozen_revision_stale_snapshot_and_roles
 G009,ops/tests/test_statements.py::PeriodTests.test_inferred_day_can_only_move_backward_with_real_evidence
@@ -1221,6 +1233,8 @@ G010,ops/tests/test_procurement.py::ProcurementTests.test_partial_payment_withdr
 G010,ops/tests/test_questions.py::AccountQuestions.test_payment_count_distinguishes_one_split_remittance_offset_and_reversal
 G010,ops/tests/test_remitnotice.py::PaymentNotices.test_only_exact_existing_receipt_qualifies_after_balances_change
 G010,ops/tests/test_remitnotice.py::PaymentNotices.test_payer_evidence_across_two_bills_post_once_and_report_reversals
+G010,ops/tests/test_servicecosts.py::ServiceAccounts.test_confirmed_service_amounts_exclude_the_rest_of_a_bill_and_track_reversal
+G010,ops/tests/test_servicecosts.py::ServiceAccounts.test_supplier_actual_follows_currency_selection_posting_and_reversal
 G010,ops/tests/test_settlement.py::Settlement.test_one_bank_payment_two_bills_reverse_checks_all_jobs_then_restores
 G010,ops/tests/test_settlement.py::Settlement.test_preview_orders_by_due_date_and_checks_exact_amount_before_posting
 G010,ops/tests/test_settlement.py::Settlement.test_selection_counts_open_lines_across_bills_and_excludes_paid_lines_after_recheck
@@ -1342,6 +1356,7 @@ G014,ops/tests/test_saved.py::Workbooks.test_all_rows_and_groups_include_other_p
 G014,ops/tests/test_saved.py::Workbooks.test_require_screen_digest_filter_scope_and_live_role
 G014,ops/tests/test_saved.py::Workbooks.test_slice_aging_exports_only_its_closing_balance_and_preserves_rates
 G014,ops/tests/test_seaprogress.py::OceanProgressTests.test_port_waiting_and_elapsed_units_deduplicate_one_box_with_two_jobs
+G014,ops/tests/test_servicecosts.py::ServiceAccounts.test_service_cost_and_aging_reports_keep_other_work_separate_on_the_same_job
 G014,ops/tests/test_shortdelivery.py::DeliveryEvidence.test_reporting_counts_only_signed_receipts_and_separates_unquantified_end_events
 G014,ops/tests/test_shortdelivery.py::FinalReceipts.test_partial_receipts_visible_but_not_counted_twice_on_completion
 G014,ops/tests/test_transit_corridor.py::HubsAndCarriers.test_shared_road_air_transfer_dispatch_receipt_carrier_cost_and_closure
@@ -1349,6 +1364,7 @@ G014,ops/tests/test_variance.py::QuestionScope.test_headline_text_filter_grain_a
 G014,ops/tests/test_variance.py::QuestionScope.test_rate_changes_preserve_percentage_points_and_undetermined_samples
 G014,"web/tests/allocation.spec.ts::plan whole shipments against shared capacity, pin a route, recompute and release"
 G014,"web/tests/billflow.spec.ts::Check delivered unbilled amounts across the report, assistant, fee and current billing run"
+G014,"web/tests/care.spec.ts::review extra services, check the customer copy and hand work off before finance can bill"
 G014,"web/tests/carriage.spec.ts::Carrier waybill, final mile exception and partial receipts close a parcel job without a fleet"
 G014,"web/tests/carriage.spec.ts::Compare provider offers before dispatch, get independent pricing approval and reuse an estimate"
 G014,"web/tests/cashflow.spec.ts::reconcile a daily cash bar with underlying invoices, overdue obligations and export"
@@ -1391,9 +1407,11 @@ G015,ops/tests/test_profit.py::Earnings.test_provision_is_a_subset_then_clears_t
 G015,ops/tests/test_profit.py::Earnings.test_tax_credit_history_and_reissue_are_not_counted_twice
 G015,ops/tests/test_questions.py::AccountQuestions.test_bill_and_invoice_shares_keep_separate_directions_currencies_and_reversal_proof
 G015,ops/tests/test_saved.py::Workbooks.test_slice_aging_exports_only_its_closing_balance_and_preserves_rates
+G015,ops/tests/test_servicecosts.py::ServiceAccounts.test_service_assistant_refetches_allocations_then_explicitly_opens_the_whole_bill
 G015,ops/tests/test_variance.py::QuestionScope.test_headline_text_filter_grain_and_amounts_survive_both_directions
 G015,ops/tests/test_volume.py::OfficeVolume.test_office_workload_balances_everyday_views_with_source_records
 G015,"web/tests/billflow.spec.ts::Check delivered unbilled amounts across the report, assistant, fee and current billing run"
+G015,"web/tests/care.spec.ts::review extra services, check the customer copy and hand work off before finance can bill"
 G015,"web/tests/carriage.spec.ts::Compare provider offers before dispatch, get independent pricing approval and reuse an estimate"
 G015,web/tests/jobresults.spec.ts::Reconcile one shipment in each currency and carry the same job and dates to analytics
 G015,web/tests/profit.spec.ts::verify two currencies against a reviewed rate table from one job to charge detail
@@ -1916,6 +1934,8 @@ N012,ops/tests/test_questions.py::Clarification.test_mixed_asks_must_not_silentl
 N012,ops/tests/test_questions.py::Clarification.test_unknown_requests_do_not_send_or_return_an_office_summary
 N012,ops/tests/test_questions.py::Reporting.test_new_records_and_single_source_currency_are_recomputed
 N012,ops/tests/test_readiness.py::Inspect.test_answer_next_milestone_reuses_inspection_after_changing_source
+N012,ops/tests/test_servicecosts.py::ServiceAccounts.test_service_assistant_refetches_allocations_then_explicitly_opens_the_whole_bill
+N012,ops/tests/test_servicecosts.py::ServiceAccounts.test_supplier_actual_follows_currency_selection_posting_and_reversal
 N012,ops/tests/test_tracequery.py::AirReferences.test_master_has_two_houses_but_individual_booking_covers_one
 N012,ops/tests/test_tracequery.py::OceanReferences.test_dedicated_lookup_treats_the_entire_reference_as_literal_data
 N012,ops/tests/test_tracequery.py::OceanReferences.test_paging_over_reused_references_rechecks_distinct_membership_and_current_links
@@ -1938,6 +1958,7 @@ N012,web/tests/billplans.spec.ts::An accountant can paste a supplier bill at wor
 N012,web/tests/branches.spec.ts::Compare manual sea booking shares against the weighted total across two selected branches
 N012,"web/tests/branches.spec.ts::Compare selected offices, follow local questions and explicitly switch into the exact shipment report"
 N012,web/tests/branches.spec.ts::Refresh stale branches before export and review original currency comparisons in English
+N012,"web/tests/care.spec.ts::review extra services, check the customer copy and hand work off before finance can bill"
 N012,web/tests/catalog.spec.ts::Find a measure using English words in Chinese and reuse only compatible report filters
 N012,web/tests/catalog.spec.ts::Switch from an individual shipment to office metrics without carrying private job scope
 N012,web/tests/closeout.spec.ts::Recheck a delivered shipment after a finance colleague posts a last charge

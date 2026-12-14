@@ -8,6 +8,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from ..access import Conflict, next_number, record_event, revise
+from ..care.models import ServicePosting
 from ..charge_sources import ensure_editable
 from ..localization import message as localized
 from ..models import Charge
@@ -235,6 +236,17 @@ def post_credit(req, c, credit, row):
             currency=c.currency,
             amount=Decimal(row["before"]),
         )
+        if source := getattr(c, "service_posting", None):
+            if source.workspace_id != c.workspace_id or source.side != c.direction:
+                raise Conflict()
+            ServicePosting.objects.create(
+                workspace=req.workspace,
+                plan_id=source.plan_id,
+                charge=new,
+                replaces=c,
+                position=source.position,
+                side=source.side,
+            )
         row.update(replacement=new.pk, replacement_number=new.number)
         record_event(req, new, "reissue", charge=c.number, credit=credit.number, amount=new.amount)
         record_event(req, c.shipment, "charge", charge=new.number)

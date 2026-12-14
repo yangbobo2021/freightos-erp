@@ -29,11 +29,42 @@ DETAIL = (
     "service_customer_id",
     "service_customer__name",
     *JOB_COLUMNS,
+    "service_posting__plan__case_id",
+    "service_posting__plan__case__number",
+    "service_posting__plan__case__shipment_id",
+    "service_posting__plan__case__workspace_id",
+    "service_posting__plan__revision",
+    "workspace_id",
 )
 
 
 def job_ref(row):
     return JobRef._make(job_values(row)) if row.shipment_id else None
+
+
+def service_reference(c):
+    pk = c.service_posting__plan__case_id
+    if (
+        pk
+        and c.service_posting__plan__case__workspace_id == c.workspace_id
+        and c.service_posting__plan__case__shipment_id == c.shipment_id
+    ):
+        return pk, c.service_posting__plan__case__number
+    return None, None
+
+
+def service_evidence(c, attrs):
+    from .definitions import extra
+
+    pk, n = service_reference(c)
+    if pk:
+        attrs.append(
+            extra(
+                "服务工单|Service case",
+                f"{n} V{c.service_posting__plan__revision}",
+                f"/work/service-cases/{pk}",
+            )
+        )
 
 
 def dimensions(c, j):
@@ -48,6 +79,7 @@ def dimensions(c, j):
         party=dim(c.party),
         side=dim(c.direction),
         item=dim(c.item),
+        service_case=dim(*service_reference(c)),
         currency=dim(c.currency),
         pass_through=dim("yes" if c.pass_through else "no"),
     )

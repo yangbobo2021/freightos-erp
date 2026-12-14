@@ -4,8 +4,7 @@ from django.utils import timezone
 from ..boards.base import external, group, label, note, page, stamp, state, table
 from ..boards.duties import live
 from ..boards.forms import pair
-from ..money import formatted
-from . import flow, offers, papers
+from . import balances, flow, offers, papers
 from .models import ENDED
 
 PLAN_STATES = {
@@ -133,41 +132,17 @@ def finance(c, sections, extra, prints):
             ],
         )
     )
-    postings = []
-    for line in v.charges.select_related("charge").order_by("position", "side"):
-        fee = line.charge
-        postings.append(
-            [
-                external(fee, "charges"),
-                fee.item,
-                fee.party,
-                fee.direction,
-                fee.currency,
-                formatted(fee.amount, fee.currency),
-                fee.invoice,
-            ]
-        )
-    if postings:
-        sections.append(
-            table(
-                "费用来源|Charge trail",
-                [
-                    "费用|Charge",
-                    "项目|Item",
-                    "往来单位|Party",
-                    "收付|Side",
-                    "币种|Currency",
-                    "金额|Amount",
-                    "账单号|Invoice",
-                ],
-                postings,
-            )
-        )
+    if c.state == "done" and v.state == "fulfilled":
+        extra["settlement"] = balances.breakdown(c, v)
     if v.state in ("ready", "sent") and v.expiry >= timezone.localdate():
         prints.append(customer_copy(c, v))
     extra.update(
         plan=dict(revision=v.revision, state=v.state, public=v.public, rows=v.costs),
-        charges=list(v.charges.values_list("charge_id", flat=True)),
+        charges=list(
+            v.charges.filter(charge__service_replacement__isnull=True).values_list(
+                "charge_id", flat=True
+            )
+        ),
     )
 
 

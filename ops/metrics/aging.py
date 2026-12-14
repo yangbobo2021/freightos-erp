@@ -10,7 +10,7 @@ from rest_framework.exceptions import ValidationError
 from ..ledger import BUCKETS, age_band
 from ..localization import message as localized
 from ..models import Charge
-from .charges import DETAIL, dimensions, job_ref
+from .charges import DETAIL, dimensions, job_ref, service_evidence
 from .definitions import Fact, Measure, Report, count, dim, extra
 from .profit import COST_DIMS, amount, tagged
 from .query import spans
@@ -86,6 +86,7 @@ def replay(ws, q):
                 extra("逾期天数|Days late", max(0, late)),
                 extra("期末原币余额|Closing in original currency", tagged(c.currency, balance)),
             ]
+            service_evidence(c, attrs)
             if invoice.postings__event == "opening":
                 attrs.append(extra("期初交接日|Opening cutover", invoice.postings__effective_on))
             if c.shipment_id:

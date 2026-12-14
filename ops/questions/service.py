@@ -10,7 +10,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from ..access import positive_id, require
+from ..access import COMMERCIAL, positive_id, require
 from ..boards.base import route
 from ..care import flow
 from ..care.attention import customer_work, reviewed
@@ -20,6 +20,7 @@ from ..models import Shipment
 from ..portal.desk import CustomerFiles
 from ..portal.models import PaperRequest
 from ..portal.submissions import KINDS, SLUG, STATES
+from . import service_costs
 from .journey import instant, joined
 from .references import SERVICE_CODE
 
@@ -60,7 +61,7 @@ def invalid(q):
 
 
 def requested(q, codes):
-    if SERVICE_CODE.search(q.text):
+    if SERVICE_CODE.search(q.text) or not codes and service_costs.follow(q):
         return True
     prior = q.prior.get("customer_work")
     if prior and REPEAT.fullmatch(q.text):
@@ -233,6 +234,8 @@ def select(q, codes):
 def answer(q, codes):
     require(q.req, ServiceCases.read)
     job, case, paper, number = select(q, codes)
+    if case and not paper and (service_costs.AMOUNTS.search(q.text) or service_costs.follow(q)):
+        return service_costs.answer(q, case)
     can_read = q.req.member.role in CustomerFiles.read
     t = q.t
     items = customer_work(
@@ -266,6 +269,8 @@ def answer(q, codes):
         to = route(SLUG, paper.pk) if paper else flow.path(case)
         line = joined(item.record.number, status(q, item), duty(q, item))
         rows = details(q, item, can_read, paper)
+        if case and not paper and case.kind == "extra" and q.req.member.role in COMMERCIAL:
+            options.append(t("工单全部收付", "All service charges"))
         if paper and paper != item.paper:
             notes.append(
                 t(
