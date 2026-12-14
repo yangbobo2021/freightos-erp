@@ -75,6 +75,20 @@ function Basis({ o }: { o: Offer }) {
         {o.valid_from && (
           <div>
             {o.valid_from} → {o.valid_until} · {nameOf(t, bases, o.basis || "")}
+            {o.increment && !["job", "unit"].includes(o.basis || "") && (
+              <>
+                {" "}
+                · {t("进位 ", "Step ")}
+                {o.increment}
+              </>
+            )}
+            {o.basis === "chargeable" && o.divisor && (
+              <>
+                {" "}
+                · {t("体积除数 ", "Divisor ")}
+                {o.divisor}
+              </>
+            )}
           </div>
         )}
         {o.terms && <div>{o.terms}</div>}
@@ -85,6 +99,19 @@ function Basis({ o }: { o: Offer }) {
               <small>
                 {t("计量 ", "Base ")}
                 {l.units}
+                {!l.rated && l.unit && (
+                  <>
+                    {" "}
+                    × {l.unit}
+                    {l.minimum && (
+                      <>
+                        {" "}
+                        · {t("最低 ", "Min. ")}
+                        {l.minimum}
+                      </>
+                    )}
+                  </>
+                )}
                 {l.rated && (
                   <>
                     {" "}
@@ -136,7 +163,12 @@ function Basis({ o }: { o: Offer }) {
         <section>
           <b>{t("过去 365 天同线路实绩", "Lane history over 365 days")}</b>
           <div>
-            {o.history.late} / {o.history.n} {t("票晚到", "late shipments")} · <Risk o={o} />
+            {o.history.n > 0 && (
+              <>
+                {o.history.late} / {o.history.n} {t("票晚到", "late shipments")} ·{" "}
+              </>
+            )}{" "}
+            <Risk o={o} />
           </div>
           <div className="cp-wrap">
             {o.history.examples.map((x) => (
@@ -187,7 +219,8 @@ function Option({ o, chosen }: { o: Offer; chosen: boolean }) {
         <span>
           {o.projection && (
             <>
-              {o.projection.departure} → {o.projection.arrival}
+              <span className="nowrap">{o.projection.departure}</span> →{" "}
+              <span className="nowrap">{o.projection.arrival}</span>
             </>
           )}
           <small>
@@ -212,6 +245,7 @@ function Option({ o, chosen }: { o: Offer; chosen: boolean }) {
 export function Overview({ plan }: { plan: Plan }) {
   const { t } = useLang()
   const { summary: s, currency: c } = plan
+  const priority = plan.rows.filter((j) => j.priority).length
   return (
     <section className="card cp-overview">
       <div className="cp-kpis">
@@ -228,10 +262,8 @@ export function Overview({ plan }: { plan: Plan }) {
           </b>
         </div>
         <div>
-          <small>{t("优先票已安排", "Priority covered")}</small>
-          <b>
-            {s.priority} / {plan.rows.filter((j) => j.priority).length}
-          </b>
+          <small>{priority ? t("优先票已安排", "Priority covered") : t("未分配", "Unassigned")}</small>
+          <b>{priority ? s.priority + " / " + priority : s.requested - s.count}</b>
         </div>
         <div>
           <small>{t("历史样本不足", "Limited history")}</small>
@@ -286,6 +318,7 @@ export function Slice({
   const pick = choice(r),
     Icon = icons[r.mode]
   const changed = prior && prior.choice !== r.choice
+  const alt = r.options.find((o) => o.id === r.cheaper)
   return (
     <article className={"card cp-slice" + (!pick ? " cp-open" : "")} data-job={r.id}>
       <header>
@@ -315,6 +348,34 @@ export function Slice({
       <p className="hint">
         {modeLabel(t, r)} · {jobInfo(r, t)}
       </p>
+      {alt && alt.difference && (
+        <div className="cp-tradeoff">
+          {t("单独核算时，", "Priced alone, ")}
+          <b>
+            {alt.carrier} · {alt.number}
+          </b>
+          {t(" 便宜 ", " costs ")}
+          {alt.currency} {money(alt.difference.replace(/^-/, ""), alt.currency)}
+          {t("。", " less. ")}
+          {alt.shortfall !== "0" && alt.competing?.length ? (
+            <>
+              {t("保留同一合同下 ", "Keeping ")}
+              {alt.competing.join(", ")}
+              {t(" 的安排，改选还差 ", " in place leaves a shortfall of ")}
+              {alt.shortfall}{" "}
+              {alt.measure === "unit" ? t("个运输单元", "units") : nameOf(t, bases, alt.measure)}
+              {t("。", ".")}
+            </>
+          ) : null}
+          {alt.shortfall === "0" && alt.days_difference !== undefined && alt.days_difference > 0 && (
+            <>
+              {t("当前选项可提前 ", "Selected delivery is ")}
+              {alt.days_difference}
+              {t(" 天交付。", " days earlier.")}
+            </>
+          )}
+        </div>
+      )}
       {(r.quote || r.consol || r.ocean || r.linehaul) && (
         <div className="cp-refs">
           {r.quote && (

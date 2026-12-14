@@ -62,6 +62,8 @@ export type Backlog = {
   limit: number
 }
 export type Fee = {
+  unit?: string
+  minimum?: string
   item: string
   party: string
   buy: string
@@ -89,6 +91,8 @@ export type Offer = {
   measure: string
   remaining: string
   reasons: string[]
+  increment?: string
+  divisor?: number
   basis?: string
   currency?: string
   revision?: number
@@ -125,6 +129,7 @@ export type Offer = {
 export type Assignment = Cargo & {
   deadline: string | null
   priority: boolean
+  cheaper?: number
   choice: number | null
   status: string
   reason: string

@@ -101,6 +101,7 @@ test("plan whole shipments against shared capacity, pin a route, recompute and r
   const second = p.locator('.cp-slice[data-job="' + b.id + '"]')
   await expect(row.locator("header")).toContainText("Dedicated")
   await expect(row).toContainText("改选还差 1")
+  await expect(row.locator(".cp-tradeoff")).toContainText("便宜 USD 25.00")
   await expect(row).toContainText(b.number)
   await expect(p.locator(".cp-kpis")).toContainText("125.00")
   await row.locator(".cp-current summary").click()

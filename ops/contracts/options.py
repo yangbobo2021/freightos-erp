@@ -15,7 +15,7 @@ from ..boards.freight import amount_text as fmt
 from ..boards.freight import ensure
 from ..decisions.scoring import reliability
 from ..models import Quote, Shipment, Stage
-from ..money import formatted
+from ..money import formatted, unit_text
 from ..movement import LANE_FIELDS
 from ..pricing import candidate_values, entries
 from . import space
@@ -154,12 +154,14 @@ def service(job, row):
 
 def prices(quote):
     lines = []
-    for entry in entries(quote):
+    for i, entry in enumerate(entries(quote)):
         line = dict(
             item=entry["item"],
             party=entry["party"],
             buy=str(entry["buy"]),
             units=fmt(entry["units"]),
+            unit=unit_text(quote.buy if not i else quote.surcharges[i - 1]["buy"]),
+            minimum=unit_text(quote.minimum_buy) if not i and quote.minimum_buy else "",
         )
         if entry["rated"]:
             line["rated"] = entry["rated"]["buy"]
@@ -200,6 +202,8 @@ def option(job, row, candidate, currency, fixed):
         valid_until=stamp(rate.valid_until),
         currency=rate.currency,
         basis=rate.basis,
+        increment=fmt(rate.increment),
+        divisor=rate.divisor,
     )
     if not (rate.active and rate.valid_from <= timezone.localdate() <= rate.valid_until):
         reasons.append("expired")

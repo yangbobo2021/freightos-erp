@@ -12,7 +12,7 @@ from ..money import digits, formatted
 from ..planning import milli, optimize
 from .space import ZERO
 
-ALGORITHM = "portfold/contract-choice-1"
+ALGORITHM = "portfold/contract-choice-2"
 ORDERS = {
     "cost": ("cost", "speed"),
     "speed": ("speed", "cost"),
@@ -169,6 +169,11 @@ def explain(rows, selection, quotas, balances, status, currency):
         count[row["status"]] += 1
         without = totals.copy()
         if best:
+            lowest = min(
+                options, key=lambda o: (Decimal(o["buy"]), o["projection"]["days"], o["id"])
+            )
+            if Decimal(lowest["buy"]) < Decimal(best["buy"]):
+                row["cheaper"] = lowest["id"]
             without[best["id"]] -= demand(best)
         for o in options:
             q = quotas[o["id"]]
