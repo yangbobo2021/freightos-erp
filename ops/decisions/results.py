@@ -205,7 +205,13 @@ def current(req, plan):
         issue = choice.get("code", "")
         still_active = None
         if job and issue and job.stage != Stage.CANCELLED and plan.state == "done":
-            still_active = any(x["code"] == issue for x in followups(job))
+            if plan.inputs.get("profit_currency"):
+                from .margin import outcome_check
+
+                evidence["margin"] = outcome_check(req, plan, job)
+                still_active = evidence["margin"]["active"]
+            else:
+                still_active = any(x["code"] == issue for x in followups(job))
         withdrawn = plan.state == "withdrawn"
         due = task.due_on
         completed = task.completed_at if not withdrawn else None

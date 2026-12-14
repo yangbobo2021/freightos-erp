@@ -179,6 +179,8 @@ def next_source(p):
         if target:
             return dict(request, shipment=target.pk)
     elif p.shipment_id:
+        if code := p.inputs.get("profit_currency"):
+            request["profit_currency"] = code
         return dict(request, shipment=p.shipment_id)
     elif p.task_id and p.enquiry_id and p.enquiry.state not in ("won", "archived", "quoted"):
         return dict(request, source=p.enquiry_id)
@@ -202,6 +204,7 @@ def dependencies(req, job, rows, live):
 
     job_path = f"/shipments/{job.pk}"
     schedules = {"carrier", "target", "master", "booking", "air", "flight", "leg"}
+    add("margin", {"cost", "margin"}, {"cost", "margin"}, job_path + "?tab=results")
     add("service", {"service", "submission"}, {"service", "submission"}, job_path)
     add("timing", schedules, {"target", "flight", "booking", "leg", "master"}, job_path)
     add(
@@ -294,7 +297,10 @@ def live_check(req, p):
         answer["duties"] = linked(req, job)
         answer["shipment"] = job.pk
         answer["impacts"] = dependencies(req, job, rows, current["_watch"])
-        answer["target"] = dict(to=f"/shipments/{job.pk}", number=job.number)
+        url = f"/shipments/{job.pk}"
+        if code := inputs.get("profit_currency"):
+            url += f"?tab=results&currency={code}"
+        answer["target"] = dict(to=url, number=job.number)
     else:
         rows = compare(quote_evidence(old), quote_evidence(current), req)
         if result["enquiry"]:

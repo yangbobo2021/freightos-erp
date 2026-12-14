@@ -17,7 +17,7 @@ import {
   Search,
 } from "lucide-react"
 import { useApp, useLang, useQuery, useDebounced, queryString } from "./api"
-import { desk, finance, leads, staff, timestamp } from "./labels"
+import { commercial, desk, finance, leads, staff, timestamp } from "./labels"
 import { Heading, Load, Empty, Pager, Spinner, Flag } from "./ui"
 import { Card } from "./panels"
 import type { Page } from "./types"
@@ -87,6 +87,7 @@ export function Prepare({
   const { workspace } = useApp(),
     { t } = useLang()
   const { propose, busy, error } = usePropose()
+  if (input.profit_currency && !commercial.includes(workspace.role)) return null
   if (!(input.bill ? finance : input.shipment ? staff : desk).includes(workspace.role)) return null
   return (
     <>
@@ -96,11 +97,13 @@ export function Prepare({
         onClick={() => propose(input, false, after)}
       >
         {busy ? <Spinner /> : <Sparkles size={15} />}
-        {input.bill
-          ? t("研判账单", "Review balances")
-          : input.shipment
-            ? t("规划跟进", "Plan follow-up")
-            : t("生成方案", "Plan options")}
+        {input.profit_currency
+          ? t("研判毛利差异", "Review margin")
+          : input.bill
+            ? t("研判账单", "Review balances")
+            : input.shipment
+              ? t("规划跟进", "Plan follow-up")
+              : t("生成方案", "Plan options")}
       </button>
       {error && <Flag danger>{error}</Flag>}
     </>

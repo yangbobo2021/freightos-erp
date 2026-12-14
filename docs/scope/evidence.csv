@@ -1308,6 +1308,10 @@ G011,ops/tests/test_carriercost.py::CarrierCosts.test_deadline_and_multi_currenc
 G011,ops/tests/test_carriercost.py::CarrierCosts.test_matched_estimate_bill_variance_and_supplier_reversal_keep_both_amounts
 G011,ops/tests/test_carriercost.py::CarrierCosts.test_other_vendor_and_currency_remain_visible_before_creating_additional_cost
 G011,ops/tests/test_jobresults.py::Results.test_unmixed_native_profit_matches_reports_after_credits_pass_throughs_and_provisions
+G011,ops/tests/test_marginreview.py::Drivers.test_ask_discloses_ranked_sides_and_clickable_evidence_without_conflating_currency
+G011,ops/tests/test_marginreview.py::Drivers.test_bridge_from_contract_to_both_bills_and_a_credit_ties_back_in_original_currency
+G011,ops/tests/test_marginreview.py::Drivers.test_identical_names_on_opposing_sides_can_have_equal_and_opposite_contributions
+G011,ops/tests/test_marginreview.py::Drivers.test_no_quote_does_not_assume_zero_profit_or_mix_pass_throughs_other_jobs_or_currencies
 G011,ops/tests/test_ocean_corridor.py::OceanCorridor.test_two_lcl_shipments_cross_offices_without_duplicate_equipment_or_imported_clearance
 G011,ops/tests/test_ocean_cycle.py::OceanBusiness.test_lcl_volume_correction_late_arrival_extra_cost_and_recovered_balance
 G011,ops/tests/test_procurement.py::ProcurementTests.test_contract_analysis_and_questions_separate_original_unmatched_and_actual
@@ -1322,6 +1326,8 @@ G011,ops/tests/test_transit_corridor.py::HubsAndCarriers.test_shared_road_air_tr
 G011,web/tests/billing.spec.ts::Recheck an AR profit change if a supplier cost arrives during review
 G011,"web/tests/carriage.spec.ts::Carrier waybill, final mile exception and partial receipts close a parcel job without a fleet"
 G011,web/tests/jobresults.spec.ts::Reconcile one shipment in each currency and carry the same job and dates to analytics
+G011,web/tests/marginreview.spec.ts::Review a three-decimal loss with no quote on a phone and keep the operations view unpriced
+G011,web/tests/marginreview.spec.ts::Trace a change from the quote to its bill and recheck the approved job against current profit
 G011,web/tests/payables.spec.ts::One airline charge follows three imports through weight allocation and independent review
 G011,web/tests/profit.spec.ts::verify two currencies against a reviewed rate table from one job to charge detail
 G012,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
@@ -1365,6 +1371,8 @@ G013,ops/tests/test_ocean_corridor.py::OceanCorridor.test_two_lcl_shipments_cros
 G013,ops/tests/test_ocean_cycle.py::OceanBusiness.test_lcl_volume_correction_late_arrival_extra_cost_and_recovered_balance
 G013,ops/tests/test_seaassembly.py::SeaAssemblyTests.test_sold_commitment_survives_the_move_from_inbox_to_space_request
 G013,ops/tests/test_seaprogress.py::OceanProgressTests.test_port_waiting_and_elapsed_units_deduplicate_one_box_with_two_jobs
+G013,ops/tests/test_servicereview.py::ServiceTests.test_report_issue_follows_real_arrival_and_remains_open_after_a_phone_call
+G013,ops/tests/test_servicereview.py::ServiceTests.test_two_past_arrivals_and_one_already_received_only_assign_the_selected_house_once
 G013,ops/tests/test_shortdelivery.py::DeliveryEvidence.test_reporting_counts_only_signed_receipts_and_separates_unquantified_end_events
 G013,ops/tests/test_undelivered.py::AirException.test_first_house_has_no_release_and_next_house_can_still_deliver
 G013,ops/tests/test_undelivered.py::AirException.test_last_house_has_no_release_and_does_not_block_the_master
@@ -1409,6 +1417,8 @@ G014,ops/tests/test_saved.py::Workbooks.test_require_screen_digest_filter_scope_
 G014,ops/tests/test_saved.py::Workbooks.test_slice_aging_exports_only_its_closing_balance_and_preserves_rates
 G014,ops/tests/test_seaprogress.py::OceanProgressTests.test_port_waiting_and_elapsed_units_deduplicate_one_box_with_two_jobs
 G014,ops/tests/test_servicecosts.py::ServiceAccounts.test_service_cost_and_aging_reports_keep_other_work_separate_on_the_same_job
+G014,ops/tests/test_servicereview.py::ServiceTests.test_import_drill_includes_every_page_but_only_approves_the_current_selection
+G014,ops/tests/test_servicereview.py::ServiceTests.test_two_past_arrivals_and_one_already_received_only_assign_the_selected_house_once
 G014,ops/tests/test_shortdelivery.py::DeliveryEvidence.test_reporting_counts_only_signed_receipts_and_separates_unquantified_end_events
 G014,ops/tests/test_shortdelivery.py::FinalReceipts.test_partial_receipts_visible_but_not_counted_twice_on_completion
 G014,ops/tests/test_transit_corridor.py::HubsAndCarriers.test_shared_road_air_transfer_dispatch_receipt_carrier_cost_and_closure
@@ -1434,6 +1444,7 @@ G014,web/tests/questions.spec.ts::Ask from a filtered report and detect a postin
 G014,web/tests/questions.spec.ts::Question to report keeps corrected filters and the exact live source rows
 G014,web/tests/saved.spec.ts::block export of an obsolete result and refresh before downloading
 G014,web/tests/saved.spec.ts::share an operations preset and re-open its filters as another role without private views
+G014,web/tests/servicereview.spec.ts::Assign only the selected air job and revisit the original drill from its decision
 G014,"web/tests/shortdelivery.spec.ts::Transit and cross-trade share a truck, split to air and rail and deliver only the authorized outturn"
 G014,web/tests/submissions.spec.ts::a service request follows one original through mobile upload and staff document review
 G015,ops/tests/test_allocation.py::AllocationTests.test_air_import_keeps_weight_break_and_capacity_basis_separate
@@ -1448,6 +1459,7 @@ G015,ops/tests/test_crosspay.py::Movement.test_cash_and_bill_questions_choose_th
 G015,ops/tests/test_crosspay.py::Movement.test_two_balanced_native_books_one_cash_movement_no_synthetic_profit
 G015,ops/tests/test_jobresults.py::Results.test_unmixed_native_profit_matches_reports_after_credits_pass_throughs_and_provisions
 G015,ops/tests/test_ledger.py::LedgerTests.test_large_account_line_filters_export_and_stale_print
+G015,ops/tests/test_marginreview.py::Drivers.test_bridge_from_contract_to_both_bills_and_a_credit_ties_back_in_original_currency
 G015,ops/tests/test_opening.py::CarriedForward.test_management_aging_cash_and_assistant_distinguish_migration_from_trade
 G015,ops/tests/test_prebill.py::Prebill.test_fx_drill_down_does_not_mix_native_amounts_and_respects_site_and_file_exceptions
 G015,ops/tests/test_procurement.py::ProcurementTests.test_two_payables_bill_separately_then_credit_keeps_original_estimate
@@ -1530,6 +1542,7 @@ G018,ops/tests/test_gatewayadvice.py::AllocationAdvice.test_pending_change_inval
 G018,ops/tests/test_gatewayadvice.py::AllocationAdvice.test_unrelated_agent_change_is_not_a_payment_hold_then_a_related_dispute_is
 G018,ops/tests/test_journal.py::CloseAssistance.test_local_close_review_tracks_charge_evidence_and_only_eligible_approvers
 G018,ops/tests/test_journal.py::CloseAssistance.test_pending_bill_has_direct_link_and_future_documents_do_not_block_yesterday
+G018,ops/tests/test_marginreview.py::Review.test_recheck_exact_evidence_approve_once_and_measure_again_after_completion
 G018,ops/tests/test_ocean_cycle.py::OceanBusiness.test_lcl_volume_correction_late_arrival_extra_cost_and_recovered_balance
 G018,ops/tests/test_payables.py::SupplierBills.test_missing_ambiguous_out_of_scope_and_learned_accounts
 G018,ops/tests/test_payables.py::SupplierBills.test_parse_match_cost_variance_and_record_after_independent_review
@@ -1550,6 +1563,7 @@ G018,"web/tests/cashflow.spec.ts::reconcile a daily cash bar with underlying inv
 G018,web/tests/collections.spec.ts::follow a promise from a reminder draft through partial receipts and a reversal
 G018,web/tests/creditnotes.spec.ts::match one supplier note to two AP bills and approve the full set independently
 G018,web/tests/hubs.spec.ts::receive hub freight and independently approve the agent clearing
+G018,web/tests/marginreview.spec.ts::Trace a change from the quote to its bill and recheck the approved job against current profit
 G018,web/tests/payables.spec.ts::One airline charge follows three imports through weight allocation and independent review
 G018,"web/tests/payables.spec.ts::read CSV charges, explain an AP variance and review the bill with its source"
 G018,web/tests/prebill.spec.ts::Refresh expired delivery evidence and inspect linked drafts in English without duplicating them
@@ -1563,6 +1577,8 @@ G019,ops/tests/test_learning.py::CustomerLearning.test_a_negative_assessment_can
 G019,ops/tests/test_learning.py::CustomerLearning.test_first_arrival_is_shared_by_offer_progress_review_reports_and_learning
 G019,ops/tests/test_learning.py::CustomerLearning.test_separate_adverse_feedback_from_overrides_cancelled_jobs_and_duplicate_sources
 G019,ops/tests/test_learning.py::CustomerLearning.test_two_distinct_confirmed_arrivals_inform_next_offer_and_late_reassessment_overrides_feedback
+G019,ops/tests/test_marginreview.py::Review.test_no_quote_currency_specific_loss_and_removal_do_not_imply_success
+G019,ops/tests/test_marginreview.py::Review.test_recheck_exact_evidence_approve_once_and_measure_again_after_completion
 G019,ops/tests/test_ocean_cycle.py::OceanBusiness.test_lcl_volume_correction_late_arrival_extra_cost_and_recovered_balance
 G019,ops/tests/test_origins.py::Origins.test_crew_feedback_separate_from_supervisor_and_scope_rechecked
 G019,ops/tests/test_prebill.py::Prebill.test_assessment_only_counts_first_lines_actually_posted_on_the_original_bill
@@ -1572,9 +1588,12 @@ G019,ops/tests/test_results.py::OutcomeTests.test_completed_task_is_not_evidence
 G019,ops/tests/test_results.py::OutcomeTests.test_live_receivables_reconcile_by_currency_after_reversal_and_cancellation
 G019,ops/tests/test_results.py::OutcomeTests.test_override_repricing_and_conversion_belong_to_the_exact_version
 G019,ops/tests/test_results.py::OutcomeTests.test_prior_evidence_survives_events_and_only_independent_roles_can_access_reviews
+G019,ops/tests/test_servicereview.py::ServiceTests.test_report_issue_follows_real_arrival_and_remains_open_after_a_phone_call
 G019,"web/tests/allocation.spec.ts::plan whole shipments against shared capacity, pin a route, recompute and release"
+G019,web/tests/marginreview.spec.ts::Trace a change from the quote to its bill and recheck the approved job against current profit
 G019,"web/tests/prebill.spec.ts::Review selected unbilled air freight, hand over to finance, defer one line and follow actual posting"
 G019,"web/tests/results.spec.ts::Compare the accepted air plan against live payments, then revisit the original assessment after a reversal"
+G019,web/tests/servicereview.spec.ts::Resolve an overdue ocean signal on a phone only after evidence reaches the job
 G020,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
 G020,ops/tests/test_decision_cycle.py::ForwardingLoop.test_two_air_exports_reconcile_the_exact_proposals_and_change_the_next_choice
 G020,ops/tests/test_ocean_corridor.py::OceanCorridor.test_two_lcl_shipments_cross_offices_without_duplicate_equipment_or_imported_clearance
@@ -1825,6 +1844,7 @@ N004,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_iso
 N004,ops/tests/test_decisions.py::DecisionsTests.test_missing_data_and_conflicts
 N004,ops/tests/test_learning.py::CustomerLearning.test_ambiguous_price_needs_verified_reason_and_latest_reply_outranks_the_first_request
 N004,ops/tests/test_reading.py::PricingEvidence.test_independent_deadline_and_service_preference
+N004,ops/tests/test_servicereview.py::ServiceTests.test_zero_weight_is_recorded_but_needs_confirmation_before_loading
 N004,"web/tests/00-export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
 N004,web/tests/goal.spec.ts::Keep the pasted enquiry intact from the dashboard to the plan and explain any reference override
 N004,"web/tests/learning.spec.ts::Use customer evidence, opt out on revision and remove an exceptional case from subsequent ranking"
@@ -1841,13 +1861,16 @@ N006,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_r
 N006,ops/tests/test_carrierchanges.py::Flights.test_changed_inbound_connection_rechecks_all_houses_then_replans_and_traces_follow_up
 N006,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N006,ops/tests/test_insights.py::InsightsTests.test_actionable_suggestions_have_live_evidence_and_no_implicit_writes
+N006,ops/tests/test_servicereview.py::ServiceTests.test_two_past_arrivals_and_one_already_received_only_assign_the_selected_house_once
 N006,"web/tests/00-export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
 N006,web/tests/00-export.spec.ts::turn a discrepancy into one reviewed follow-up assigned to the shipment
 N006,"web/tests/agenda.spec.ts::prepare from a live enquiry, preserve a saved plan and never apply it just by viewing"
 N006,"web/tests/carrierchanges.spec.ts::Air notice from the dashboard traces evidence, short connections and booking work"
 N006,"web/tests/carrierchanges.spec.ts::Ocean email follows the original sailing, flags changed dates and keeps messages private"
 N006,web/tests/loadsheet.spec.ts::review row totals through air pricing and import only the checked cargo
+N006,web/tests/marginreview.spec.ts::Trace a change from the quote to its bill and recheck the approved job against current profit
 N006,web/tests/provenance.spec.ts::Choose an annotated field and keep local measurements without a second provider submission
+N006,web/tests/servicereview.spec.ts::Assign only the selected air job and revisit the original drill from its decision
 N007,ops/tests/test_agenda.py::Evidence.test_draft_from_inbox_is_visible_only_under_permitted_scope
 N007,ops/tests/test_agenda.py::FinancialAgenda.test_review_eligibility_live_receipts_and_multi_line_bill
 N007,ops/tests/test_billplans.py::BillDecisions.test_named_financial_handoff_and_last_moment_balance_check
@@ -1858,11 +1881,16 @@ N007,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_iso
 N007,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 N007,ops/tests/test_impact.py::FollowCommercial.test_price_delta_review_lock_replay_and_no_automatic_business_action
 N007,ops/tests/test_insights.py::InsightsTests.test_actionable_suggestions_have_live_evidence_and_no_implicit_writes
+N007,ops/tests/test_marginreview.py::Review.test_priced_evidence_is_restricted_during_proposal_execution_and_result_lookup
+N007,ops/tests/test_marginreview.py::Review.test_recheck_exact_evidence_approve_once_and_measure_again_after_completion
 N007,ops/tests/test_ocean_cycle.py::OceanBusiness.test_lcl_volume_correction_late_arrival_extra_cost_and_recovered_balance
 N007,ops/tests/test_referrals.py::Referrals.test_only_a_distinct_local_recipient_can_review_and_a_role_change_releases_access
 N007,ops/tests/test_referrals.py::Referrals.test_operations_handoff_preserves_facts_but_hides_restricted_replacement_and_its_output
 N007,ops/tests/test_referrals.py::Referrals.test_recheck_stale_rate_blocks_delegate_then_named_reviewer_applies_current_plan_once
 N007,ops/tests/test_road_batch.py::BatchTests.test_preview_recheck_write_and_whole_batch_cancellation
+N007,ops/tests/test_servicereview.py::ServiceTests.test_failed_second_write_rolls_back_first_proposal_task_receipt_and_numbers
+N007,ops/tests/test_servicereview.py::ServiceTests.test_no_mutation_on_invalid_selection_duplicate_unchecked_or_stale_evidence
+N007,ops/tests/test_servicereview.py::ServiceTests.test_two_past_arrivals_and_one_already_received_only_assign_the_selected_house_once
 N007,ops/tests/test_teamwork.py::TeamTests.test_review_excludes_author_even_for_manager
 N007,web/tests/agenda.spec.ts::route a review to a second finance user and remove it when posted
 N007,"web/tests/billplans.spec.ts::Review a payable from the daily queue, request approval and revisit the booked payment"
@@ -1883,6 +1911,7 @@ N008,ops/tests/test_decisions.py::DecisionsTests.test_stale_proposal_replan_and_
 N008,ops/tests/test_impact.py::BrokerImpact.test_invalidated_clearance_points_to_the_source_and_affected_document
 N008,ops/tests/test_impact.py::FollowCommercial.test_price_delta_review_lock_replay_and_no_automatic_business_action
 N008,ops/tests/test_learning.py::CustomerLearning.test_corrected_review_reopens_punctual_support_without_teaching_from_a_failed_quote
+N008,ops/tests/test_marginreview.py::Review.test_recheck_exact_evidence_approve_once_and_measure_again_after_completion
 N008,ops/tests/test_ocean_cycle.py::OceanBusiness.test_lcl_volume_correction_late_arrival_extra_cost_and_recovered_balance
 N008,ops/tests/test_offers.py::CustomerQuotes.test_deadline_basis_and_suspended_price
 N008,ops/tests/test_recall.py::RecallTests.test_future_reuse_has_independent_permissions_versions_and_audit
@@ -1897,12 +1926,15 @@ N008,ops/tests/test_road_batch.py::BatchTests.test_xlsx_preserves_times_rejects_
 N008,ops/tests/test_road_intake.py::IntakeTests.test_email_workbook_disagreement_and_stale_preview_block_posting
 N008,ops/tests/test_roadissues.py::RecoveryTests.test_redelivery_stages_only_the_remaining_goods_and_replays_deadlines
 N008,ops/tests/test_routing.py::RoutingTests.test_breaks_waiting_and_stale_versions
+N008,ops/tests/test_servicereview.py::ServiceTests.test_no_mutation_on_invalid_selection_duplicate_unchecked_or_stale_evidence
+N008,ops/tests/test_servicereview.py::ServiceTests.test_ticket_rejects_staff_and_version_drift_outside_the_measures
 N008,ops/tests/test_teamwork.py::TeamTests.test_team_ownership_cross_workspace_revocation_and_commit_conflict
 N008,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
 N008,"web/tests/impact.spec.ts::Review a new air rate, recalculate and continue from a confirmed quote to a verified job plan"
 N008,web/tests/reading.spec.ts::Resolve pasted mass and delivery evidence before preparing an air quote
 N008,web/tests/recall.spec.ts::preserve manual edits when a reviewer stops reusing a recipient while another desk is working
 N008,web/tests/recall.spec.ts::show scoped evidence on a bilingual planning page and restore one field at phone width
+N008,web/tests/servicereview.spec.ts::An arrival between review and confirmation keeps the obsolete suggestion from dispatch
 N008,web/tests/submissions.spec.ts::a new original expires a saved plan and the assistant returns to the existing duty
 N009,ops/tests/test_agenda.py::Evidence.test_source_mismatch_becomes_one_owned_followup
 N009,ops/tests/test_billplans.py::BillDecisions.test_link_bill_and_payment_request_to_exact_financial_decision
@@ -1913,6 +1945,7 @@ N009,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_dupli
 N009,ops/tests/test_decisions.py::DecisionsTests.test_stale_proposal_replan_and_human_override
 N009,ops/tests/test_impact.py::CarrierImpact.test_carrier_delay_has_one_managed_owner_and_blocks_stale_confirmation
 N009,ops/tests/test_impact.py::FollowCommercial.test_converted_business_keeps_original_confirmation_and_single_successor
+N009,ops/tests/test_marginreview.py::Review.test_no_quote_currency_specific_loss_and_removal_do_not_imply_success
 N009,ops/tests/test_origins.py::Origins.test_bidirectional_task_link_after_withdrawal_and_cursor_pages
 N009,ops/tests/test_origins.py::Origins.test_requested_requote_and_follow_up_stay_distinct_from_accepted_origin
 N009,ops/tests/test_referrals.py::Referrals.test_operations_handoff_preserves_facts_but_hides_restricted_replacement_and_its_output
@@ -1978,6 +2011,7 @@ N012,ops/tests/test_journey.py::Delivery.test_elapsed_plan_without_arrival_does_
 N012,ops/tests/test_journey.py::Delivery.test_partial_signature_and_pause_never_imply_final_delivery
 N012,ops/tests/test_journey.py::ReleaseReview.test_broker_signoff_and_credit_hold_are_distinct_no_financials_in_transport_answer
 N012,ops/tests/test_journey.py::SeaTransit.test_expired_delivery_order_and_actual_terminal_exit_are_not_a_delivery
+N012,ops/tests/test_marginreview.py::Drivers.test_ask_discloses_ranked_sides_and_clickable_evidence_without_conflating_currency
 N012,ops/tests/test_ocean_cycle.py::OceanBusiness.test_lcl_volume_correction_late_arrival_extra_cost_and_recovered_balance
 N012,ops/tests/test_opening.py::CarriedForward.test_management_aging_cash_and_assistant_distinguish_migration_from_trade
 N012,ops/tests/test_periods.py::ReportDates.test_a_route_connector_cannot_join_unrelated_dates_and_invalid_ranges_do_not_default

@@ -8,6 +8,7 @@ import re
 from django.core.serializers.json import DjangoJSONEncoder
 
 from ..access import COMMERCIAL, require
+from ..metrics.drivers import ranked
 from ..metrics.outcome import outcome
 from ..models import Stage
 from .journey import joined
@@ -30,6 +31,57 @@ def wanted(text):
     if SERVICE.search(text):
         return "timing"
     return ""
+
+
+def profit_changes(t, code, currency, quote, lines, rows):
+    info = currency["explanation"]
+    if not info:
+        return
+    quoted = info["quoted"]
+    if not quoted:
+        lines.append(
+            t(
+                "本币无成交报价，按现有费用列出主要构成。",
+                "No accepted quote in this currency. Showing current contributions.",
+            )
+        )
+    for direction, v in ranked(info):
+        down = direction == "negative"
+        if quoted:
+            label = t("毛利减少最多", "Largest drag") if down else t("毛利增加最多", "Largest gain")
+            value = v["change"]
+            note = t(
+                "基数较报价 {basis}，开立 {issue}，后续更正 {revision}，税额 {tax}。",
+                "Basis vs quote {basis}, billing {issue}, revisions {revision}, tax effect {tax}.",
+            ).format(**v["impact"])
+        else:
+            label = (
+                t("最大净成本项", "Largest net cost")
+                if down
+                else t("最大净收入项", "Largest net revenue")
+            )
+            value = v["contribution"]
+            note = t("按有效费用净额列示对毛利的影响。", "Contribution from current net charges.")
+        side = t("应收", "AR") if v["side"] == "AR" else t("应付", "AP")
+        lines.append(joined(label, side, v["item"], code, value))
+        fees = v["fees"]
+        if len(fees) == 1:
+            link = "/charges/" + str(fees[0]["id"])
+        elif not fees and quote:
+            link = "/quotes/" + str(quote["id"])
+        else:
+            link = currency["profit_report"]
+        examples = ", ".join(c["number"] for c in fees[:4])
+        if len(fees) > 4:
+            examples += t(f" 等 {len(fees)} 笔", f" and {len(fees) - 4} more")
+        rows.append(
+            dict(
+                label=joined(label, side, v["item"]),
+                value=joined(code, value),
+                note=joined(note, examples),
+                to=link,
+            )
+        )
 
 
 def revenue(q, data, notes, rows):
@@ -77,6 +129,7 @@ def revenue(q, data, notes, rows):
                         to="/quotes/" + str(sales["quote"]["id"]),
                     )
                 )
+            profit_changes(t, code, currency, sales["quote"], lines, rows)
         else:
             lines.append(
                 code + " · " + t("没有可计入业务毛利的项目。", "No eligible revenue or costs.")
@@ -91,6 +144,12 @@ def revenue(q, data, notes, rows):
         t(
             "各原币分列。预计毛利含预估，已扣业务登记税额并排除代收代付。已开账毛利只计已开立的有效费用。",
             "Each currency stands alone. Projected profit includes estimates, net of recorded taxes and excluding pass-throughs. Billed profit uses active billed lines only.",
+        )
+    )
+    notes.append(
+        t(
+            "同一原币内按收付方向和费用名称合计，不能据同名推断某笔费用源自某条报价。",
+            "Grouped by currency, side and item. Matching names alone do not link a charge to a specific quote line.",
         )
     )
     return lines or [t("尚无有效费用或成交报价。", "No active charges or accepted quote.")]

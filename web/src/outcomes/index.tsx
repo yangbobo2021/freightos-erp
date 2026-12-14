@@ -112,7 +112,8 @@ export function OutcomeCard({ id, version }: { id: number; version: number }) {
           <button
             className="icon"
             aria-label={t("更新成效依据", "Refresh evidence")}
-            onClick={different ? refresh : state.retry}
+            onClick={refresh}
+            disabled={state.loading}
           >
             <RotateCw size={16} />
           </button>

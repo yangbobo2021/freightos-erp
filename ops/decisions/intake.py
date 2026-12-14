@@ -15,6 +15,7 @@ from ..directory.match import identify as identify_customer
 from ..documents import conflicts
 from ..extraction import MAIL_KEYS, extract, normalize_fields, observations
 from ..models import Audit, Customer, Enquiry, Shipment
+from ..money import digits
 from ..questions.accounts import BILL, EXTERNAL
 from ..questions.references import SERVICE_CODE
 from ..reading.grid import mail_notes, notices
@@ -41,6 +42,7 @@ def validate_payload(payload):
     class Prompt(serializers.Serializer):
         text = serializers.CharField(max_length=12000, allow_blank=True, default="")
         as_enquiry = serializers.BooleanField(required=False)
+        profit_currency = serializers.RegexField("^[A-Z]{3}$", required=False)
         bill = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
         source = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
         shipment = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
@@ -60,9 +62,29 @@ def validate_payload(payload):
     form.is_valid(raise_exception=True)
     values = dict(form.data)
     # A missing key permits inference. Explicit null clears a proposed value.
-    for key in ("source", "shipment", "deadline", "reading", "customer"):
+    for key in ("source", "shipment", "deadline", "reading", "customer", "profit_currency"):
         if key not in payload:
             values.pop(key, None)
+    if code := values.get("profit_currency"):
+        digits(code)
+        if (
+            not values.get("shipment")
+            or values["text"]
+            or any(
+                values.get(k)
+                for k in (
+                    "bill",
+                    "source",
+                    "as_enquiry",
+                    "reading",
+                    "customer",
+                    "fields",
+                    "strategy",
+                    "deadline",
+                )
+            )
+        ):
+            raise ValidationError("毛利复核请选择一张单票及对应原币。")
     if values.get("as_enquiry") and (
         not values["text"] or any(values.get(k) for k in ("bill", "shipment", "source"))
     ):

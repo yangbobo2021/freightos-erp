@@ -105,6 +105,49 @@ function CostBreakdown({ fees }: { fees: NonNullable<Outcome["money"]> }) {
   )
 }
 
+function ProfitCheck({ row, job }: { row: NonNullable<Outcome["margin"]>; job?: number }) {
+  const { t } = useLang()
+  const amount = (n: string | null) => (n == null ? "—" : money(n, row.currency))
+  return (
+    <dl className="effect-profit">
+      <Line
+        title={t("毛利复核", "Margin review")}
+        value={
+          job ? (
+            <Link className="link" to={"/shipments/" + job + "?tab=results&currency=" + row.currency}>
+              {row.currency} · {t("核对当前毛利", "Check current profit")}
+              <ArrowUpRight size={14} />
+            </Link>
+          ) : (
+            row.currency
+          )
+        }
+      />
+      <Line
+        title={t("交办时 / 当前", "At approval / now")}
+        value={amount(row.prior) + " / " + amount(row.current)}
+      />
+      {row.active == null ? (
+        <Line title={t("可比性", "Comparison")} value={t("当前无可比数据", "No comparable data")} />
+      ) : (
+        <>
+          <Line
+            title={t("交办后变化", "Change since approval")}
+            value={amount(row.change)}
+            alert={Number(row.change) < 0}
+          />
+          {row.quoted != null && (
+            <Line
+              title={t("当前较报价", "Now vs quote")}
+              value={amount(row.difference)}
+              alert={Number(row.difference) < 0}
+            />
+          )}
+        </>
+      )}
+    </dl>
+  )
+}
 export function Proof({ fact }: { fact: Outcome }) {
   const { t } = useLang()
   const { quote: q, task, source, job, money: fees } = fact
@@ -233,6 +276,7 @@ export function Proof({ fact }: { fact: Outcome }) {
               />
             )}
           </dl>
+          {fact.margin && <ProfitCheck row={fact.margin} job={job?.id} />}
           {task.active != null && (
             <p className={"effect-match" + (task.active ? " watch" : "")}>
               {task.active ? <Info size={16} /> : <CheckCircle2 size={16} />}

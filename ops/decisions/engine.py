@@ -319,6 +319,15 @@ def build(request, inputs, actor, priced=None):
         if priced is None:
             priced = request.commercial
         title, data = job_plan(request, inputs, item, priced)
+        if currency := inputs.get("profit_currency"):
+            from .margin import plan
+
+            if not priced:
+                from rest_framework.exceptions import PermissionDenied
+
+                raise PermissionDenied()
+            plan(request, item, inputs, data)
+            title = f"{title} · {currency} " + ("Margin" if inputs["lang"] == "en" else "毛利复核")
     else:
         kind = "quote"
         if priced is None:

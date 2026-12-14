@@ -2,7 +2,9 @@
 import { ArrowUpRight, CalendarClock, ChartNoAxesCombined, RefreshCw, Sparkles } from "lucide-react"
 import { Link, useSearchParams } from "react-router-dom"
 import { useApp, useLang, useQuery } from "./api"
-import { commercial, money, timestamp } from "./labels"
+import { MarginBridge, type Explanation } from "./margin"
+import { Prepare } from "./studio"
+import { commercial, money, terminalStage, timestamp } from "./labels"
 import { Card } from "./panels"
 import type { Job } from "./types"
 import { Flag, Load } from "./ui"
@@ -24,6 +26,7 @@ type Outstanding = {
   bill: number | null
 }
 type Currency = {
+  explanation: Explanation | null
   costs: Metrics
   profit: Metrics | null
   bridge: Record<"gross" | "tax" | "passed", string>
@@ -526,6 +529,26 @@ function Finance({ job, data }: { job: Job; data: Financial }) {
         <Profit unit={unit} code={code} quote={data.quote} />
         <Settlements unit={unit} code={code} job={job} />
       </div>
+      {unit.explanation && p && (
+        <MarginBridge
+          key={code}
+          value={{
+            currency: code,
+            quote: data.quote ?? null,
+            quoted: p.quoted_profit,
+            profit: p.profit!,
+            difference: p.profit_delta,
+            report: unit.profit_report,
+            explanation: unit.explanation,
+          }}
+          action={
+            !terminalStage(job.stage) &&
+            (unit.explanation.lower || unit.explanation.loss) && (
+              <Prepare input={{ shipment: job.id, profit_currency: code }} />
+            )
+          }
+        />
+      )}
       <Balances unit={unit} code={code} />
     </Card>
   )

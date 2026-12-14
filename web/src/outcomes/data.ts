@@ -58,6 +58,15 @@ export type Outcome = {
   intended: Day
   plan: string
   engine: string
+  margin?: {
+    currency: string
+    prior: string | null
+    quoted: string | null
+    current: string | null
+    change: string | null
+    difference: string | null
+    active: boolean | null
+  }
   task?: Fields & {
     issue: string
     active: boolean | null

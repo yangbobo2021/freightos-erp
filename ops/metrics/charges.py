@@ -128,6 +128,7 @@ def billed_lines(fees, *, details=False):
     if details:
         fields.extend(
             (
+                "version",
                 *DETAIL,
                 "created_at",
                 "shipment__quote_id",

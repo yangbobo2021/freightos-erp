@@ -204,6 +204,7 @@ def make_task(request, plan, choice):
             ).first()
             or request.member
         )
+        review_currency = plan.inputs.get("profit_currency")
         form = TaskSerializer(
             data={
                 "title": choice["title"][plan.inputs["lang"] == "en"],
@@ -212,7 +213,7 @@ def make_task(request, plan, choice):
                 "priority": choice["priority"],
                 "due_on": choice["due_on"],
                 "shipment": plan.shipment_id,
-                "followup": choice["key"],
+                **({} if review_currency else {"followup": choice["key"]}),
             },
             context={"request": request},
         )
@@ -220,6 +221,7 @@ def make_task(request, plan, choice):
         task = form.save(
             workspace=request.workspace,
             number=next_number(request.workspace, "T"),
+            **({"source": "issue-margin-" + review_currency} if review_currency else {}),
             customer_draft={plan.inputs["lang"]: plan.brief["draft"]}
             if choice["tab"] != "charges"
             else {},

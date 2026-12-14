@@ -42,6 +42,8 @@ type Impact = {
   impacts: { purpose: string; to: string; records: { to: string; ref: string }[]; total: number }[]
 }
 const kinds: Vocabulary = {
+  cost: ["费用依据", "Charge evidence"],
+  margin: ["预计毛利", "Projected profit"],
   charge: ["客户应收", "AR charge"],
   billstate: ["账单及余额", "Bill and balance"],
   gateway: ["同方未结", "Party balance"],
@@ -82,6 +84,7 @@ const kinds: Vocabulary = {
   date: ["业务日期", "Business date"],
 }
 const guidance: Vocabulary = {
+  margin: ["核对计费依据与当前毛利", "Check billing evidence and projected profit"],
   service: ["核对客户请求和已有分工", "Check customer requests and current assignments"],
   timing: ["复核承运安排与客户交期", "Compare the schedule with the requested arrival"],
   documents: ["核对单证与放行依据是否仍有效", "Confirm documents and release evidence are current"],

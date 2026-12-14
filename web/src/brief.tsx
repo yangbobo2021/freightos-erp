@@ -26,7 +26,7 @@ import { useApp, useLang, useQuery } from "./api"
 import { Heading, Empty, Flag, FormFooter, Load, Modal, useSubmit, DetailList } from "./ui"
 import { Card, Copy } from "./panels"
 import { CustomerField, ReviewFields } from "./editor"
-import { fields, money, sales, staff, states, timestamp, type T } from "./labels"
+import { fields, money, sales, staff, stages, states, timestamp, type T } from "./labels"
 import { nameOf, describe, fieldLabel, modeLabel, bases } from "./movement"
 import { Confidence } from "./confidence"
 import { ReviewOrigin } from "./metrics/followup-source"
@@ -35,6 +35,7 @@ import { BillDecision } from "./outcomes/bills"
 import { Prebill } from "./prebill"
 import { ChangeCheck, useImpact } from "./outcomes/impact"
 import { Handover } from "./outcomes/referrals"
+import { MarginBridge } from "./margin"
 import { BriefBadge } from "./studio"
 import {
   blocks,
@@ -50,7 +51,7 @@ function label(key: string, t: T, mode: string) {
   return fieldLabel(t, mode, key) || (fields[key] ? t(...fields[key]) : key)
 }
 function fieldValue(key: string, value: string, t: T) {
-  return key === "stage" && states[value] ? t(...states[value]) : describe(t, key, value)
+  return key === "stage" && stages[value] ? t(...stages[value]) : describe(t, key, value)
 }
 
 function ReliabilityBasis({ offers }: { offers: Offer[] }) {
@@ -605,18 +606,30 @@ function JobActions({
         title={
           <>
             <RouteSummary />
-            {t("单票评估", "Job assessment")}
+            {row.inputs.profit_currency
+              ? t("毛利复核", "Margin review")
+              : t("单票评估", "Job assessment")}
           </>
         }
         actions={
-          <Link className="link" to={"/shipments/" + row.shipment}>
-            {t("打开单票", "Open job")}
+          <Link
+            className="link"
+            to={
+              "/shipments/" +
+              row.shipment +
+              (row.inputs.profit_currency ? "?tab=results&currency=" + row.inputs.profit_currency : "")
+            }
+          >
+            {row.inputs.profit_currency
+              ? t("核对当前毛利", "Check current profit")
+              : t("打开单票", "Open job")}
             <ArrowUpRight size={14} />
           </Link>
         }
       >
         {row.inputs.followup_origin && <ReviewOrigin value={row.inputs.followup_origin} />}
         <div className="prose">{data.summary}</div>
+        {data.margin && <MarginBridge value={data.margin} snapshot />}
         {data.performance && <Confidence value={data.performance} job />}
       </Card>
       <Card
@@ -770,20 +783,25 @@ function ReviewModal({
           {op === "execute" && (
             <>
               <Flag>
-                {choice?.type === "quote"
+                {row.inputs.profit_currency
                   ? t(
-                      "核实当前委托并生成一份待审批报价，不会发送或订舱。",
-                      "Verify this enquiry and create a draft for review. No booking or delivery to the customer.",
+                      "确认后会给你建立内部核对任务。原费用、账单及客户沟通均保持不变。",
+                      "Create an internal review task for yourself. No changes to charges, bills or client messages.",
                     )
-                  : choice?.type === "collect"
+                  : choice?.type === "quote"
                     ? t(
-                        "保留来件并建立内部跟进任务。",
-                        "Save the enquiry and create an internal follow-up.",
+                        "核实当前委托并生成一份待审批报价，不会发送或订舱。",
+                        "Verify this enquiry and create a draft for review. No booking or delivery to the customer.",
                       )
-                    : t(
-                        "建立一条内部任务，不会改变运输节点或发信。",
-                        "Create a follow-up. No milestone updates or outgoing mail.",
-                      )}
+                    : choice?.type === "collect"
+                      ? t(
+                          "保留来件并建立内部跟进任务。",
+                          "Save the enquiry and create an internal follow-up.",
+                        )
+                      : t(
+                          "建立一条内部任务，不会改变运输节点或发信。",
+                          "Create a follow-up. No milestone updates or outgoing mail.",
+                        )}
               </Flag>
               {offer && (
                 <DetailList

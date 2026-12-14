@@ -81,6 +81,7 @@ export type ReportOrigin = {
   count: number
 }
 export type Prompt = {
+  profit_currency?: string
   followup_origin?: ReportOrigin
   as_enquiry?: boolean
   bill?: number
@@ -96,6 +97,7 @@ export type Prompt = {
   reading?: number
 }
 export type Proposal = {
+  margin?: import("./margin").Margin | null
   facts: Record<string, string>
   customer?: { id: number; version?: number; name: string; method?: string } | null
   source?: {

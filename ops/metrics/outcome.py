@@ -18,6 +18,7 @@ from ..money import digits, formatted
 from ..opening.dates import opened
 from .charges import settled_lines
 from .definitions import Totals
+from .drivers import bill_sources, explanation
 from .jobs import original_plans, service_values, timeline
 from .profit import COSTS, PROFIT, ZERO, job_values, quotes, settlement_values
 from .valuation import Valuation, measures_for
@@ -59,7 +60,7 @@ def charge_periods(days, job, code):
     return result
 
 
-def currency_result(job, code, lines, quote, held, created, today):
+def currency_result(job, code, lines, quote, held, created, today, bills):
     valuation = Native(code)
     costs = Totals(measures_for(COSTS, valuation))
     included, days, attention = [], [], []
@@ -104,6 +105,7 @@ def currency_result(job, code, lines, quote, held, created, today):
     return dict(
         costs=values(costs),
         profit=profit,
+        explanation=explanation(code, quote, included, bills, profit),
         held={k: formatted(v, code) for k, v in stopped.items()},
         bridge=dict(
             gross=formatted(gross, code), tax=formatted(taxes, code), passed=formatted(passed, code)
@@ -131,10 +133,11 @@ def financial(ws, job, created, today):
     }
     for row in settled_lines(ws, fees):
         by_currency[row[0].currency].append(row)
+    bills = bill_sources(ws, job) if by_currency else {}
     return dict(
         quote=dict(id=quote.pk, number=quote.number) if quote else None,
         currencies={
-            code: currency_result(job, code, items, quote, held, created, today)
+            code: currency_result(job, code, items, quote, held, created, today, bills)
             for code, items in sorted(by_currency.items())
         },
     )
