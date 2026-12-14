@@ -385,6 +385,27 @@ class ForwardingLoop(Ask, EvaluationSetup, BusinessCase):
             (2, 2, 1, 1, 0),
         )
         self.assertEqual(signals["references"], [dict(id=a["id"], number=a["number"], basis="met")])
+        self.switch("manager")
+        history = self.view(b)
+        self.assertEqual(history["reviews"], retrieved["reviews"])
+        amended = self.assess(
+            b,
+            history,
+            "partial",
+            correction=True,
+            reason="cost",
+            comment="Paid carrier, receivable returned",
+        )
+        self.assertEqual(len(amended["reviews"]), 3)
+        latest = amended["reviews"][0]
+        self.assertEqual(
+            (latest["verdict"], latest["reason"], latest["comment"], latest["reviewer"]),
+            ("partial", "cost", "Paid carrier, receivable returned", manager),
+        )
+        self.assertEqual(latest["evidence"], current["evidence"])
+        self.assertEqual(amended["reviews"][1:], retrieved["reviews"])
+        self.assertEqual(self.view(b)["reviews"], amended["reviews"])
+        self.assertEqual(self.view(a)["reviews"], [original_a])
         self.workspace.refresh_from_db()
         self.assertFalse(self.workspace.extensions)
         provider.assert_not_called()

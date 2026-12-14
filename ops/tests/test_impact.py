@@ -99,14 +99,29 @@ class FollowCommercial(Impact, EvaluationSetup, BusinessCase):
 
 class CarrierImpact(Impact, CarriageCase):
     def test_carrier_delay_has_one_managed_owner_and_blocks_stale_confirmation(self):
-        self.job("air", "import", True)
+        prior = self.job("air", "import", True, mbl="MBL-141")
+        left = self.add("carrier-orders", self.data("Final", carrier="Kingfisher"))
+        self.move(left, "send", 1, person="Desk")
+        self.move(left, "accept", 2, tracking="E-413")
+        for stage in ("booked", "departed", "arrived", "cleared"):
+            self.advance(stage)
+        self.pickup(left)
+        first = self.create("briefs", dict(shipment=prior["id"]))
+        before = self.check(first)
+        self.assertEqual(before["status"], "current")
+        prior_task = Task.objects.values().get(work_link=left["link"], completed_at=None)
+        self.assertEqual(prior_task["shipment_id"], prior["id"])
+        self.assertEqual([d["id"] for d in before["duties"]], [prior_task["id"]])
+        target = self.job("air", "import", True)
         r = self.setup_order("Final")
         for stage in ("booked", "departed", "arrived", "cleared"):
             self.advance(stage)
         self.pickup(r)
         p = self.create("briefs", dict(shipment=self.j))
         self.assertEqual(self.check(p)["status"], "current")
+        self.assertIn(self.day.isoformat(), p["brief"]["draft"])
         self.move(r, "issue", 8, incident="delay")
+        self.assertEqual(self.check(first), before)
         changed = self.check(p)
         delta = next(v for v in changed["rows"] if v["kind"] == "carrier")
         self.assertTrue(delta["alert"])
@@ -116,20 +131,40 @@ class CarrierImpact(Impact, CarriageCase):
             {v["purpose"] for v in changed["impacts"]}, {"timing", "handover", "notify"}
         )
         paused = self.create("briefs", dict(shipment=self.j))
+        self.assertIn(target["number"], paused["brief"]["draft"])
+        self.assertNotIn(prior["number"], paused["brief"]["draft"])
         self.assertNotIn("ETA", paused["brief"]["draft"])
+        self.assertNotIn(self.day.isoformat(), paused["brief"]["draft"])
+        self.assertNotRegex(paused["brief"]["draft"], r"\d{4}[-/.年]\d{1,2}[-/.月]\d{1,2}")
         self.assertIn("核实最新安排", paused["brief"]["draft"])
         self.assertEqual([t["to"] for t in changed["duties"]], [r["link"]])
         key = p["brief"]["actions"][0]["key"]
         self.call("post", f"briefs/{p['id']}/execute", dict(choice=key), 409, 1)
         self.move(r, "recover", 9, forecast=self.at(12))
         self.follow(p, changed, 409)
-        fresh = self.follow(p, self.check(p))
+        recovered = self.check(p)
+        pending = Task.objects.values().get(work_link=r["link"], completed_at=None)
+        self.assertEqual(pending["shipment_id"], target["id"])
+        self.assertEqual([d["id"] for d in recovered["duties"]], [pending["id"]])
+        count = Task.objects.count()
+        fresh = self.follow(p, recovered)
         self.assertNotIn("_watch", fresh["brief"])
+        self.assertEqual((fresh["previous"], fresh["shipment"]), (p["id"], target["id"]))
+        self.assertEqual(Task.objects.count(), count)
+        self.assertEqual(Task.objects.values().get(work_link=r["link"], completed_at=None), pending)
+        self.assertEqual(self.check(fresh)["duties"], recovered["duties"])
         self.pod(r, 11)
         latest = self.check(fresh)
         self.assertEqual(latest["duties"], [])
-        self.assertTrue(
-            any(x["kind"] == "carrier" and "Handed over" in x["after"][1] for x in latest["rows"])
+        (event,) = [x for x in latest["rows"] if x["kind"] == "carrier"]
+        self.assertEqual(event["to"], r["link"])
+        self.assertIn("Handed over", event["after"][1])
+        self.assertIn("E-414", event["after"][1])
+        self.assertEqual(self.current()["stage"], "delivered")
+        self.assertFalse(Task.objects.filter(work_link=r["link"], completed_at=None).exists())
+        self.assertEqual(self.check(first), before)
+        self.assertEqual(
+            Task.objects.values().get(work_link=left["link"], completed_at=None), prior_task
         )
 
 

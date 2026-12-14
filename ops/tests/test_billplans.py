@@ -210,6 +210,46 @@ class BillDecisions(FollowCase):
         self.execute(fresh, "contact", contacted=True, channel="email")
         self.assertEqual(CollectionAction.objects.get().owner_id, self.staff.pk)
 
+        # A separate, unchanged balance distinguishes authorization from staleness.
+        other = self.open_ar(lines=[self.charge(1, currency="EUR")])
+        plan = self.plan(other)
+        transferred = self.route(
+            plan,
+            "refer",
+            recipient=self.staff.pk,
+            purpose="review",
+            due_on=self.date(2),
+            note="Verify second account",
+        )
+        self.assertEqual(plan["brief"]["bill"]["balance"], "165.78")
+        alternate = self.member(Role.ACCOUNTANT, "other_accountant")
+        self.use(alternate, self.workspace)
+        self.execute(transferred, "contact", 404, contacted=True, channel="email")
+        self.use(self.peer, self.workspace)
+        self.staff.role = Role.FINANCE
+        self.staff.save(update_fields=["role"])
+        self.execute(transferred, "contact", 404, contacted=True, channel="email")
+        self.assertFalse(CollectionAction.objects.filter(currency="EUR").exists())
+        self.assertEqual(Brief.objects.get(pk=plan["id"]).state, "review")
+        self.staff.role = Role.ACCOUNTANT
+        self.staff.save(update_fields=["role"])
+        accepted = self.execute(transferred, "contact", contacted=True, channel="email")
+        assigned = Brief.objects.get(pk=plan["id"])
+        follow = CollectionAction.objects.get(currency="EUR")
+        self.assertEqual(
+            (assigned.state, assigned.bill_id, assigned.collection_id, accepted["collection"]),
+            ("done", other["id"], follow.pk, follow.pk),
+        )
+        self.assertEqual(
+            (follow.actor_id, follow.owner_id, assigned.selected_by_id), (self.staff.pk,) * 3
+        )
+        audit = assigned.assignments.get()
+        self.assertEqual(
+            (audit.state, audit.recipient_id, audit.responder_id),
+            ("executed", self.staff.pk, self.staff.pk),
+        )
+        self.assertEqual(CollectionAction.objects.count(), 2)
+
     def test_on_time_history_counts_open_bills_excludes_disputes_offsets_and_rechecks_returns(self):
         current = self.open_ar()
         receipts = []

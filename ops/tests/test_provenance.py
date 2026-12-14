@@ -2,6 +2,7 @@
 """Exercise structured provider responses at the HTTP boundary without making paid calls."""
 
 import json
+from decimal import Decimal
 from unittest.mock import patch
 
 import httpx
@@ -58,6 +59,12 @@ class ProviderChecks(IntakeCase):
         self.provider.return_value = response(*args, **kwargs)
 
     def test_validate_quotes_scope_and_reprice_only_after_individual_review(self):
+        self.call("post", "team", {"action": "ai", "active": False})
+        self.call("post", "studio/read", self.payload, 403)
+        self.call("post", "team", {"action": "ai", "active": True})
+        self.call("post", "studio/read", dict(self.payload, use_model=False), 403)
+        self.provider.assert_not_called()
+        self.assertFalse(Audit.objects.filter(action="brief_extract").exists())
         self.reply(self.options)
         self.create("rates", dict(self.price, transit_days=2, valid_from=str(self.today)))
         data = self.call("post", "studio/read", self.payload)
@@ -68,9 +75,14 @@ class ProviderChecks(IntakeCase):
         self.assertFalse(packet["store"])
         self.assertNotIn("tools", packet)
         self.assertEqual(len(packet["input"]), 1)
-        self.assertEqual(
-            json.loads(packet["input"][0]["content"][0]["text"]), {"source": self.text}
-        )
+        message = packet["input"][0]
+        self.assertEqual(set(message), {"role", "content"})
+        self.assertEqual(message["role"], "user")
+        self.assertEqual(len(message["content"]), 1)
+        part = message["content"][0]
+        self.assertEqual(set(part), {"type", "text"})
+        self.assertEqual(part["type"], "input_text")
+        self.assertEqual(json.loads(part["text"]), {"source": self.text})
         fields = packet["text"]["format"]
         self.assertTrue(fields["strict"])
         schema = fields["schema"]["properties"]["items"]["items"]
@@ -102,6 +114,8 @@ class ProviderChecks(IntakeCase):
         self.call("post", f"briefs/{plan['id']}/execute", dict(choice="collect"), 400, 1)
         partial = self.create("briefs", dict(prompt, fields=dict(goods="彩色样本")))
         self.assertEqual(partial["brief"]["block"], "model_review")
+        self.assertFalse(partial["brief"]["offers"] or partial["brief"]["actions"])
+        self.call("post", f"briefs/{partial['id']}/execute", dict(choice="collect"), 400, 1)
         revised = self.create(
             f"briefs/{plan['id']}/replan",
             dict(prompt, fields=dict(goods="彩色样本", weight="100", volume="1.03")),
@@ -126,9 +140,52 @@ class ProviderChecks(IntakeCase):
         review = Audit.objects.get(action="review", resource="enquiry")
         self.assertEqual(review.changes["model_decisions"], decisions)
         self.assertEqual(review.changes["reading"], data["reading"])
-        self.assertEqual(Quote.objects.get().state, "draft")
+        source = Enquiry.objects.get()
+        self.assertEqual(review.target, source.pk)
+        self.assertEqual(
+            (source.fields["weight"], source.fields["goods"], source.fields["volume"]),
+            ("100", "彩色样本", "1.03"),
+        )
+        self.assertNotIn("shipper", source.fields)
+        quote = Quote.objects.get()
+        self.assertEqual(
+            (quote.state, quote.enquiry_id, quote.customer_id),
+            ("draft", source.pk, self.client_org["id"]),
+        )
+        self.assertEqual(
+            (quote.weight, quote.goods, quote.volume), (Decimal("100"), "彩色样本", Decimal("1.03"))
+        )
+        self.assertFalse(quote.cargo_snapshot.get("shipper"))
         self.assertFalse(Task.objects.exists() or Shipment.objects.exists())
         self.assertEqual(self.provider.call_count, 1)
+
+        saved = self.create("inbox", self.letter)
+        self.call(
+            "post",
+            f"inbox/{saved['id']}/review",
+            dict(fields={**saved["fields"], "goods": "", "weight": "102"}),
+            200,
+            saved["version"],
+        )
+        snapshot = Enquiry.objects.values().get(pk=saved["id"])
+        self.reply(
+            dict(
+                items=[
+                    item("goods", "展示样品", "品名：展示样品"),
+                    item("weight", "100", "毛重：100 kg"),
+                ]
+            )
+        )
+        read = self.call("post", "studio/read", dict(source=saved["id"], use_model=True))
+        result = self.create("briefs", dict(source=saved["id"], reading=read["reading"]))["brief"]
+        self.assertEqual(result["facts"]["weight"], "102")
+        self.assertNotIn("goods", result["facts"])
+        self.assertEqual(
+            {k: v["decision"] for k, v in result["model_checks"].items()},
+            {"weight": "verified", "goods": "verified"},
+        )
+        self.assertEqual(Enquiry.objects.values().get(pk=saved["id"]), snapshot)
+        self.assertEqual(self.provider.call_count, 2)
 
     def test_bind_evidence_to_source_revision_scope_and_operator(self):
         first = self.create("inbox", self.letter)
@@ -150,6 +207,32 @@ class ProviderChecks(IntakeCase):
         self.call("post", "briefs", prompt, 400)
         self.assertFalse(Brief.objects.exists())
         self.assertEqual(self.provider.call_count, 1)
+
+        pasted = self.call("post", "studio/read", dict(text=text, use_model=True))
+        self.call(
+            "post", "briefs", dict(text=text.replace("100", "110"), reading=pasted["reading"]), 400
+        )
+        self.assertFalse(Brief.objects.exists())
+        valid = self.create("briefs", dict(text=text, reading=pasted["reading"]))
+        self.assertIsNone(valid["enquiry"])
+        self.assertEqual(valid["inputs"]["reading"], pasted["reading"])
+        self.assertEqual(valid["brief"]["facts"]["weight"], "100")
+
+        self.assertEqual(self.provider.call_count, 2)
+        versions = [(first["id"], 2), (second["id"], 1)]
+        approved = []
+        for source, version in versions:
+            result = self.call("post", "studio/read", dict(source=source, use_model=True))
+            proof = Audit.objects.get(pk=result["reading"])
+            self.assertEqual((proof.target, proof.changes["version"]), (source, version))
+            approved.append((source, result["reading"]))
+        self.provider.side_effect = AssertionError("unexpected retry")
+        for source, proof in approved:
+            result = self.create("briefs", dict(source=source, reading=proof))
+            self.assertEqual((result["enquiry"], result["inputs"]["reading"]), (source, proof))
+            self.assertEqual(result["brief"]["model_checks"]["goods"]["value"], "样品")
+        self.assertEqual(self.provider.call_count, 4)
+        self.assertEqual(Brief.objects.count(), 3)
 
     def test_incomplete_or_contradictory_output_leaves_only_local_options(self):
         valid = item("weight", "100", "毛重：100 kg")
@@ -181,6 +264,29 @@ class ProviderChecks(IntakeCase):
         self.assertEqual(local["brief"]["facts"]["weight"], "100")
         self.assertFalse(local["brief"]["reading"])
         self.assertEqual(self.provider.call_count, len(bad))
+        saved = self.create("inbox", self.letter)
+        self.call(
+            "post",
+            f"inbox/{saved['id']}/review",
+            dict(fields=dict(saved["fields"], weight="123")),
+            200,
+            saved["version"],
+        )
+        before = Enquiry.objects.values().get()
+        self.provider.side_effect = bad
+        for i in range(len(bad)):
+            with self.subTest(source=saved["id"], index=i):
+                self.call("post", "studio/read", dict(source=saved["id"], use_model=True), 502)
+                self.assertEqual(Enquiry.objects.values().get(), before)
+        self.assertFalse(Audit.objects.filter(action="brief_extract").exists())
+        self.assertFalse(Task.objects.exists() or Quote.objects.exists())
+        self.assertEqual(Brief.objects.count(), 1)
+        resumed = self.create("briefs", dict(source=saved["id"]))
+        self.assertEqual(resumed["enquiry"], saved["id"])
+        self.assertEqual(resumed["brief"]["facts"]["weight"], "123")
+        self.assertFalse(resumed["brief"]["reading"])
+        self.assertEqual(Enquiry.objects.values().get(), before)
+        self.assertEqual(self.provider.call_count, 2 * len(bad))
 
     def test_document_proposal_audit_and_inbox_attachment_privacy(self):
         job = self.create(

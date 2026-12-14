@@ -4,6 +4,7 @@
 import json
 from decimal import Decimal
 from email.message import EmailMessage
+from hashlib import sha256
 from io import BytesIO
 from uuid import uuid4
 
@@ -204,9 +205,21 @@ class MailReview(BillingClient):
         self.assertEqual(
             [j["number"] for j in plan["items"][0]["jobs"]], [j["number"] for j in self.jobs]
         )
+        self.assertEqual([j["number"] for j in plan["items"][1]["jobs"]], [self.jobs[0]["number"]])
         self.assertEqual(
-            {plan["sections"][x["section"]] for x in plan["marks"] if x["key"] == "items"},
-            {"remit.csv"},
+            [
+                (plan["sections"][x["section"]], x["line"], x["ref"], x["value"])
+                for x in plan["marks"]
+                if x["key"] == "items"
+            ],
+            [
+                ("remit.csv", 2, first["reference"], "190.00"),
+                ("remit.csv", 3, second["reference"], "21.10"),
+            ],
+        )
+        self.assertEqual(
+            (plan["adopted"]["reference"], plan["source"], plan["evidence"]),
+            ("BP-9", sha256(raw).hexdigest(), "Checked against sender letter"),
         )
         self.assertFalse(ReceiptAdvice.objects.exists())
         self.assertFalse(Payment.objects.exists())
@@ -225,9 +238,16 @@ class MailReview(BillingClient):
             (task["state"], task["channel"], task["effective"]), ("pending", "inbox", "0.00")
         )
         self.assertEqual(task["capture"]["plan"], plan)
+        registered = ReceiptAdvice.objects.get()
+        self.assertEqual(
+            (bytes(registered.data), registered.reference, registered.checksum),
+            (raw, "BP-9", sha256(raw).hexdigest()),
+        )
+        self.assertEqual(registered.capture["plan"]["evidence"], "Checked against sender letter")
         self.assertEqual(task["contact"], self.owner.username)
         self.assertEqual([x["amount"] for x in task["plan"]["items"]], ["165.78", "24.22", "21.10"])
         self.assertEqual(self.bill(first)["balance"], "331.56")
+        self.assertEqual(self.bill(second)["balance"], "165.78")
         for lookup in (
             dict(bill=first["id"]),
             dict(bill=second["id"]),
@@ -248,13 +268,27 @@ class MailReview(BillingClient):
         )
         now = self.create("briefs", dict(bill=second["id"]))
         self.assertEqual(now["brief"]["actions"][0]["key"], "reconcile")
-        self.assertEqual([v["amount"] for v in now["brief"]["reports"]], ["190.00", "21.10"])
+        self.assertCountEqual(
+            [
+                (v["bill"], v["amount"], v["number"], v["id"], v["reference"])
+                for v in now["brief"]["reports"]
+            ],
+            [
+                (b["number"], amount, registered.number, registered.pk, "BP-9")
+                for b, amount in ((first, "190.00"), (second, "21.10"))
+            ],
+        )
         self.assertFalse(now["brief"]["account"]["draft"])
         self.act_on(path, status=400, evidence="")
-        self.assertFalse(Remittance.objects.exists())
+        self.assertFalse(Remittance.objects.exists() or Payment.objects.exists())
+        self.assertEqual(
+            (self.bill(first)["balance"], self.bill(second)["balance"]), ("331.56", "165.78")
+        )
+        self.assertEqual(self.call("get", path)["state"], "pending")
         done = self.act_on(path)
         self.assertEqual((done["state"], done["effective"]), ("confirmed", "211.10"))
         self.assertEqual(Remittance.objects.get().amount, Decimal("211.10"))
+        self.assertEqual(Remittance.objects.get().reference, "BP-9")
         self.assertEqual(
             (self.bill(first)["balance"], self.bill(second)["balance"]), ("141.56", "144.68")
         )
@@ -280,6 +314,15 @@ class MailReview(BillingClient):
         final = self.call("get", path)
         self.assertEqual((final["state"], final["effective"]), ("reversed", "0.00"))
         self.assertEqual(final["capture"], task["capture"])
+        registered.refresh_from_db()
+        self.assertEqual(
+            (bytes(registered.data), registered.reference, registered.evidence),
+            (raw, "BP-9", "Bank confirmed"),
+        )
+        self.assertEqual(
+            (registered.capture["plan"]["source"], registered.capture["plan"]["evidence"]),
+            (sha256(raw).hexdigest(), "Checked against sender letter"),
+        )
         self.assertEqual(self.bill(first)["balance"], "331.56")
         self.assertEqual(self.bill(second)["balance"], "165.78")
 

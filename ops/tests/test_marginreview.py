@@ -236,9 +236,19 @@ class Review(Impact, ProfitCase):
         self.assertEqual(self.money(j)["profit"]["profit"], "-18.64")
         task = Task.objects.get(pk=done["task"])
         self.assertEqual(task.owner.user, self.owner)
+        self.assertEqual(task.shipment_id, j["id"])
         self.assertEqual(
             (task.source, task.priority, task.customer_draft), ("issue-margin-USD", "high", {})
         )
+        fee = self.charge(shipment=j["id"], currency="JPY", amount="3991", direction="AP")
+        yen = self.prepare(j, "JPY")
+        self.assertEqual(yen["brief"]["margin"]["profit"], "-3991")
+        self.assertIsNone(yen["brief"]["actions"][0]["task"])
+        assigned = self.execute(yen)
+        separate = Task.objects.get(pk=assigned["task"])
+        self.assertNotEqual(task.pk, separate.pk)
+        self.assertEqual((separate.shipment_id, separate.source), (j["id"], "issue-margin-JPY"))
+        self.assertEqual(self.prepare(j, "JPY")["brief"]["actions"][0]["task"], separate.pk)
         same = self.prepare(j)
         self.assertEqual(same["brief"]["actions"][0]["task"], task.pk)
         self.execute(same, 400)
@@ -272,6 +282,25 @@ class Review(Impact, ProfitCase):
         self.assertEqual(
             self.call("get", f"briefs/{done['id']}")["brief"]["margin"]["profit"], "-18.64"
         )
+        self.assertTrue(self.result(assigned)["evidence"]["task"]["active"])
+        Charge.objects.filter(pk=fee["charge"]).update(
+            state="void", void_reason="Duplicate document"
+        )
+        withdrawn = self.result(assigned)["evidence"]
+        self.assertIsNone(withdrawn["task"]["active"])
+        self.assertEqual(
+            withdrawn["margin"],
+            dict(
+                currency="JPY",
+                prior="-3991",
+                quoted=None,
+                current=None,
+                change=None,
+                difference=None,
+                active=None,
+            ),
+        )
+        self.assertEqual(self.result(done)["evidence"]["margin"], final["margin"])
 
     def test_no_quote_currency_specific_loss_and_removal_do_not_imply_success(self):
         j = self.jobs[0]

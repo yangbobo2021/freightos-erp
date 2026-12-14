@@ -167,6 +167,20 @@ class DecisionsTests(BusinessCase):
 
     def test_stale_proposal_replan_and_human_override(self):
         plan = self.plan(strategy="cost")
+        ranking = plan["brief"]["offers"]
+        self.assertEqual(
+            [(o["rate_id"], o["buy"], o["recommended"]) for o in ranking],
+            [(self.low["id"], "526.05", True), (self.fast["id"], "726.45", False)],
+        )
+        self.call("patch", f"rates/{self.fast['id']}", {"buy": "3.10"}, version=1)
+        self.execute(
+            plan, 409, {"choice": "price-" + str(self.fast["id"]), "reason": "Promised flight"}
+        )
+        self.assertFalse(Quote.objects.exists() or Enquiry.objects.exists())
+        self.assertFalse(Audit.objects.filter(action="execute").exists())
+        self.assertEqual(Brief.objects.get(pk=plan["id"]).state, "review")
+        self.call("patch", f"rates/{self.fast['id']}", {"buy": "2.90"}, version=2)
+        plan = self.plan(strategy="cost")
         self.assertEqual(plan["brief"]["offers"][0]["buy"], "526.05")
         self.assertEqual(plan["brief"]["offers"][0]["rate_id"], self.low["id"])
         self.call("patch", f"rates/{self.low['id']}", {"buy": "2.55"}, version=1)
@@ -184,7 +198,7 @@ class DecisionsTests(BusinessCase):
                 (o["carrier"], o["buy"], o["sell"], o["margin"], o["version"])
                 for o in new["brief"]["offers"]
             ],
-            [("Breeze", "638.78", "801.60", "162.82", 2), ("Alto", "726.45", "801.60", "75.15", 1)],
+            [("Breeze", "638.78", "801.60", "162.82", 2), ("Alto", "726.45", "801.60", "75.15", 3)],
         )
         self.assertTrue(new["brief"]["offers"][0]["recommended"])
         self.assertFalse(new["brief"]["offers"][1]["recommended"])
@@ -210,7 +224,15 @@ class DecisionsTests(BusinessCase):
             (q.pk, "Delivery commitment", self.owner),
         )
         self.call("post", f"quotes/{q.pk}/review", {"decision": "approved"}, version=1)
+        quote_before = Quote.objects.values().get(pk=q.pk)
+        plan_before = Brief.objects.values().get(pk=new["id"])
+        self.assertEqual(
+            (quote_before["state"], plan_before["state"], plan_before["quote_id"]),
+            ("approved", "done", q.pk),
+        )
         self.revise(result, "withdraw", {"reason": "too late"}, 409)
+        self.assertEqual(Quote.objects.values().get(pk=q.pk), quote_before)
+        self.assertEqual(Brief.objects.values().get(pk=new["id"]), plan_before)
         log = Audit.objects.get(action="execute", changes__override=True)
         self.assertEqual(
             (log.changes["reason"], log.changes["choice"], log.changes["results"]["quote"]),
@@ -221,14 +243,45 @@ class DecisionsTests(BusinessCase):
         plan = self.plan(text="空运出口 PVG → FRA")
         self.assertEqual(plan["brief"]["block"], "missing")
         self.assertIn("customer", plan["brief"]["missing"])
+        self.assertFalse(
+            Task.objects.exists() or Enquiry.objects.exists() or Quote.objects.exists()
+        )
+        first_text = "空运出口 PVG → FRA"
         result = self.execute(plan)
         self.assertIsNotNone(result["task"])
         self.assertEqual(Quote.objects.count(), 0)
         again = self.plan(text="空运出口 PVG → FRA")
         self.assertFalse(again["brief"]["actions"])
         self.assertEqual(again["brief"]["task"]["id"], result["task"])
+        second_text = "空运进口 HKG → PVG"
+        distinct = self.plan(text=second_text)
+        self.assertEqual(Task.objects.count(), 1)
+        self.assertEqual(Enquiry.objects.count(), 1)
+        other = self.execute(distinct)
+        self.assertEqual(Task.objects.count(), 2)
+        self.assertEqual(Enquiry.objects.count(), 2)
+        self.assertNotEqual(result["task"], other["task"])
+        self.assertNotEqual(result["enquiry"], other["enquiry"])
+        for raw, selected in ((first_text, result), (second_text, other)):
+            original = Enquiry.objects.get(body=raw)
+            task = Task.objects.get(work_link=f"/inbox/{original.pk}")
+            self.assertEqual(
+                (selected["enquiry"], selected["task"], selected["task_number"]),
+                (original.pk, task.pk, task.number),
+            )
+            self.assertEqual(
+                (task.owner.user, task.due_on, task.completed_at), (self.owner, self.day, None)
+            )
+            self.assertIn(original.number, task.notes)
+            repeated = self.plan(text=raw)
+            self.assertFalse(repeated["brief"]["actions"])
+            self.assertEqual(repeated["brief"]["task"], {"id": task.pk, "number": task.number})
+        current = Task.objects.values().get(pk=other["task"])
         self.revise(result, "withdraw", {"reason": "handled"})
-        self.assertTrue(Task.objects.get().completed_at)
+        cancelled = Task.objects.get(pk=result["task"])
+        self.assertIsNotNone(cancelled.completed_at)
+        self.assertEqual(cancelled.resolution, "handled")
+        self.assertEqual(Task.objects.values().get(pk=other["task"]), current)
         mail = self.create(
             "inbox",
             {
@@ -241,6 +294,9 @@ class DecisionsTests(BusinessCase):
         self.assertEqual(conflict["brief"]["conflicts"], ["weight"])
         self.assertEqual(conflict["brief"]["actions"], [])
         self.execute(conflict, 400, {"choice": "collect"})
+        self.assertEqual(Task.objects.count(), 2)
+        self.assertEqual(Task.objects.values().get(pk=other["task"]), current)
+        self.assertFalse(Quote.objects.exists())
 
     def test_preferences_learn_only_from_explicit_useful_feedback(self):
         for i in range(2):

@@ -26,7 +26,7 @@ class CarriageCase(BoardCase):
     def at(self, offset):
         return (self.hour + timedelta(hours=offset)).isoformat()
 
-    def job(self, mode="parcel", direction="domestic", master=False, **extra):
+    def job(self, mode="parcel", direction="domestic", master=False, *, mbl="MBL-142", **extra):
         lane = dict(
             mode=mode,
             direction=direction,
@@ -41,7 +41,7 @@ class CarriageCase(BoardCase):
                     carrier="Contractor",
                     vessel="Connect",
                     voyage="C1",
-                    mbl="MBL-142",
+                    mbl=mbl,
                     etd=str(self.day),
                     eta=str(self.day),
                 ),
