@@ -62,19 +62,19 @@ import {
 } from "./api"
 import type { Session, Workspace, Overview, Ports, Member, Kind } from "./types"
 import { labels, roles, type T } from "./labels"
-import { Brand, Load } from "./ui"
+import { Brand, Load, Modal } from "./ui"
 import { sectionOf, useRail } from "./rail"
 import { Finder } from "./finder"
 import { Dashboard, Analytics, NetworkPage } from "./overview"
 import { Collection } from "./collection"
 import { Editor } from "./editor"
-import { Assistant } from "./assistant"
 import "./detail.css"
 import "./workspace.css"
 
 import Studio from "./studio"
 import { noticeAccess } from "./carrier/detect"
 import { Decisions } from "./agenda"
+const Assistant = lazy(() => import("./assistant").then((m) => ({ default: m.Assistant })))
 const Details = lazy(() => import("./detail").then((m) => ({ default: m.Details })))
 const Opening = lazy(() => import("./opening"))
 const Settings = lazy(() => import("./settings").then((m) => ({ default: m.Settings })))
@@ -915,7 +915,17 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
               close={() => open(undefined)}
             />
           )}
-          {assistant && <Assistant context={assistant} close={() => setAssistant(undefined)} />}
+          {assistant && (
+            <Suspense
+              fallback={
+                <Modal title={t("业务问答", "Business questions")} close={() => setAssistant(undefined)}>
+                  <Load />
+                </Modal>
+              }
+            >
+              <Assistant context={assistant} close={() => setAssistant(undefined)} />
+            </Suspense>
+          )}
           {toast && (
             <div className={"toast " + (toast.error ? "bad" : "")} role="status">
               {toast.error ? <CircleAlert size={17} /> : <Check size={17} />}

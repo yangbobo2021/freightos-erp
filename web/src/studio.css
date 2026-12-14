@@ -649,3 +649,28 @@
 .plan-learning .actions:not(:empty) {
   margin-top: 8px;
 }
+
+.review-origin {
+  display: grid;
+  justify-items: start;
+  padding: 13px 15px;
+  color: #344f5a;
+  background: #f0f7f8;
+  border-left: 3px solid #47a293;
+  gap: 4px;
+  font-size: 13px;
+  margin-bottom: 15px;
+  overflow-wrap: anywhere;
+}
+.review-origin b,
+.review-origin .link {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: #0a625c;
+  text-align: left;
+}
+.review-origin .link {
+  margin-top: 4px;
+  white-space: normal;
+}

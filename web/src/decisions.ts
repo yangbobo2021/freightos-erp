@@ -65,7 +65,23 @@ export type Choice = {
   due_on?: string
   task?: number
 }
+export type ReportOrigin = {
+  scope: Record<string, string>
+  labels: { report: string; metric: string; day: string; group: string }
+  segment: string
+  report_day: string
+  page: number
+  flags: string[]
+  reference: string | null
+  age: number | null
+  today: string
+  time_zone: string
+  digest: string
+  selected: number
+  count: number
+}
 export type Prompt = {
+  followup_origin?: ReportOrigin
   as_enquiry?: boolean
   bill?: number
   text?: string

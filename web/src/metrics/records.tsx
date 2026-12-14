@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router-dom"
 import { ChevronRight, ListFilter, X } from "lucide-react"
 import { useApp, useLang } from "../api"
 import { finance } from "../labels"
+import { ReviewSelection } from "./followup-launch"
 import { PrepareDelivered } from "../prebill/launch"
 import { Empty, Modal, Pager } from "../ui"
 import {
@@ -48,6 +49,7 @@ function Proof({ r, row, close }: { r: Result; row: Item; close: () => void }) {
             {t("打开原始单据", "Open record")}
           </Link>
           {r.report.key === "forward" && <Compare row={row} />}
+          {["volume", "service"].includes(r.report.key) && <ReviewSelection report={r} />}
           {r.report.key === "billflow" &&
             row.dimensions.billing_phase?.key === "unassigned" &&
             finance.includes(workspace.role) &&
@@ -149,6 +151,7 @@ export function Records({ data: r, change, page }: { data: Result; change: Chang
           </button>
         </div>
       )}
+      {["volume", "service"].includes(r.report.key) && <ReviewSelection report={r} />}
       {r.report.key === "billflow" && <PrepareDelivered report={r} />}
       {!r.results.length ? (
         <Empty
