@@ -12,7 +12,7 @@ from ..billing.payment_rules import OFFSET
 from ..billing.views import bill_data, bill_query
 from ..charge_sources import origin, with_sources
 from ..ledger import received
-from ..models import Charge
+from ..models import Charge, Role
 from ..money import formatted
 from ..opening import evidence
 from . import projection
@@ -238,6 +238,20 @@ def bill(q, b):
         rows = [*payments, *items]
     else:
         rows = [*items, *payments]
+    if q.req.member.role in (*FINANCE, Role.AUDITOR):
+        from ..decisions import gateway
+
+        if group := gateway.context(b):
+            answer.append(gateway.explain(q, group, c))
+            rows.insert(
+                0,
+                dict(
+                    label=t("分润核对", "Allocation"),
+                    value=group["number"],
+                    note=t("调整记录及分方单据", "Changes and related bills"),
+                    to=group["to"],
+                ),
+            )
     if len(rows) > 12:
         notes.append(
             t(

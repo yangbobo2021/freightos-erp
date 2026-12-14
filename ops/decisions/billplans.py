@@ -19,7 +19,7 @@ from ..boards.forms import pair
 from ..money import formatted
 from ..portal.models import AdviceBill, StatementDelivery
 from ..records import text_input
-from . import comparables
+from . import comparables, gateway
 
 TITLES = {
     "reconcile": "登记内部核对|Record reconciliation",
@@ -146,8 +146,13 @@ def receivable(b, data):
     data["account"] = summary
     if b.state not in ("issued", "held", "adjusting"):
         return
+    allocation_check = data.get("gateway", {}).get("reason")
     concerns = bool(
-        data["reports"] or data["statements"] or data["advances"] or b.state != "issued"
+        allocation_check
+        or data["reports"]
+        or data["statements"]
+        or data["advances"]
+        or b.state != "issued"
     )
     if concerns:
         data["block"] = (
@@ -157,7 +162,7 @@ def receivable(b, data):
             if data["statements"]
             else "advance"
             if data["advances"]
-            else b.state
+            else allocation_check or b.state
         )
         primary = "reconcile"
     elif not Decimal(data["bill"]["balance"]):
@@ -218,6 +223,8 @@ def payable(req, b, data):
         data["block"] = "reserved"
     elif data["advances"]:
         data["block"] = "advance"
+    elif data.get("gateway", {}).get("reason"):
+        data["block"] = data["gateway"]["reason"]
     elif sum(Decimal(x["balance"]) > 0 for x in data["lines"]) > 100:
         data["block"] = "split"
     else:
@@ -275,6 +282,8 @@ def analyze(req, b):
         ],
         document=b.supplier_link.source_id if hasattr(b, "supplier_link") else None,
     )
+    if details := gateway.context(b):
+        data["gateway"] = details
     if b.direction == "AR":
         receivable(b, data)
     else:
@@ -354,6 +363,25 @@ def changes(data):
             f"/charges/{line['charge']}",
             line["version"],
         )
+    if scope := data.get("gateway"):
+        for x in scope["lines"]:
+            add(
+                "gateway",
+                x["number"],
+                f"{x['side']} · {code} {x['open']}",
+                x["to"],
+                x["version"],
+                x["held"],
+            )
+        if p := scope["pending"]:
+            add(
+                "gateway_change",
+                p["number"],
+                f"{p['side']} · {code} {p['amount']}",
+                scope["to"],
+                p["version"],
+                True,
+            )
     for x in data["reserved"]:
         add(
             "order",

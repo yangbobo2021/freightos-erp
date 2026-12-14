@@ -287,6 +287,43 @@ test("receive hub freight and independently approve the agent clearing", async (
     expect(ar).toContain("Consignee " + key)
     expect(ar).toContain("USD 560.00")
     expect(ar).not.toMatch(/Transfer |210\.00|340\.00|350\.00|Signed approval/)
+
+    await peer.goto(original!)
+    await button(peer, "研判账单").click()
+    await expect(peer.locator(".ledger-gateway")).toContainText("应付 USD 50.00")
+    await expect(button(peer, "准备付款申请")).toBeVisible()
+    const priorDecision = peer.url()
+    await p.goto(source)
+    await open(p, "调整分润", { "targets-0-amount": "140" })
+    await lookup(p, "targets-0-agent", agent.number)
+    await button(dialog(p), "查看方案").click()
+    await button(dialog(p), "核对方案").click()
+    await fill(dialog(p), {
+      reference: "SMALLER" + key,
+      bill_on: day(),
+      due: day(8),
+      evidence: "Rate correction",
+    })
+    await save(p)
+    await expect(p.locator("main")).toContainText("调整待复核")
+    async function recheck(address: string) {
+      await peer.goto(address)
+      await expect(peer.locator(".change-check")).toContainText("原方案已失效")
+      await open(peer, "按最新依据重算", { reason: "核实分润变动后的原账与差额" })
+      await save(peer, "按最新依据重算")
+      await expect(peer).not.toHaveURL(address)
+    }
+    await recheck(priorDecision)
+    await expect(peer.locator(".ledger-gateway")).toContainText("待核差额，未入账")
+    await expect(button(peer, "准备付款申请")).toHaveCount(0)
+    const duringReview = peer.url()
+    await review(source, "复核差额", "已出账")
+    await recheck(duringReview)
+    await expect(peer.locator(".ledger-explain")).toContainText("同一分润中既有应收又有应付")
+    await expect(peer.locator(".ledger-gateway")).toContainText("应收 USD 10.00 · 应付 USD 50.00")
+    await expect(button(peer, "准备付款申请")).toHaveCount(0)
+    await peer.locator(".ledger-gateway summary").click()
+    await expect(peer.locator(".ledger-gateway details a")).toHaveCount(2)
     await peer.setViewportSize({ width: 375, height: 780 })
     await fit(peer)
   } finally {

@@ -334,6 +334,8 @@ F028,ops/tests/test_sharing.py::SharingTests.test_cost_owners_rounding_adjustmen
 F028,ops/tests/test_sharing.py::SharingTests.test_loss_existing_income_and_withdraw
 F028,ops/tests/test_sharing.py::SharingTests.test_require_applicable_terms_and_recheck_before_posting
 F028,web/tests/hubs.spec.ts::receive hub freight and independently approve the agent clearing
+F029,ops/tests/test_gatewayadvice.py::AllocationAdvice.test_pending_change_invalidates_only_affected_advice_and_opposite_open_bills_do_not_net
+F029,ops/tests/test_gatewayadvice.py::AllocationAdvice.test_unrelated_agent_change_is_not_a_payment_hold_then_a_related_dispute_is
 F029,ops/tests/test_hubbill.py::GatewayBills.test_borrowed_customer_charge_is_never_reissued_or_reversed
 F029,ops/tests/test_hubbill.py::GatewayBills.test_delta_batch_rejected_withdrawn_and_approved_without_partial_credit
 F029,ops/tests/test_hubbill.py::GatewayBills.test_dispute_restricts_only_its_own_party_and_cash_blocks_the_whole_reversal
@@ -1426,6 +1428,8 @@ G018,ops/tests/test_concurrency.py::ConcurrentOperations.test_identical_delivere
 G018,ops/tests/test_creditnotes.py::Credits.test_two_originals_commit_once_and_cannot_split_or_reuse_reference
 G018,ops/tests/test_feeclues.py::Comparable.test_history_requires_independently_posted_comparables_and_never_copies_prices
 G018,ops/tests/test_feeclues.py::QuoteProof.test_signed_air_quote_items_remain_separate_across_currencies_and_compare_to_live_totals
+G018,ops/tests/test_gatewayadvice.py::AllocationAdvice.test_pending_change_invalidates_only_affected_advice_and_opposite_open_bills_do_not_net
+G018,ops/tests/test_gatewayadvice.py::AllocationAdvice.test_unrelated_agent_change_is_not_a_payment_hold_then_a_related_dispute_is
 G018,ops/tests/test_journal.py::CloseAssistance.test_local_close_review_tracks_charge_evidence_and_only_eligible_approvers
 G018,ops/tests/test_journal.py::CloseAssistance.test_pending_bill_has_direct_link_and_future_documents_do_not_block_yesterday
 G018,ops/tests/test_ocean_cycle.py::OceanBusiness.test_lcl_volume_correction_late_arrival_extra_cost_and_recovered_balance
@@ -1447,6 +1451,7 @@ G018,"web/tests/billplans.spec.ts::Review the full AR account, record the actual
 G018,"web/tests/cashflow.spec.ts::reconcile a daily cash bar with underlying invoices, overdue obligations and export"
 G018,web/tests/collections.spec.ts::follow a promise from a reminder draft through partial receipts and a reversal
 G018,web/tests/creditnotes.spec.ts::match one supplier note to two AP bills and approve the full set independently
+G018,web/tests/hubs.spec.ts::receive hub freight and independently approve the agent clearing
 G018,web/tests/payables.spec.ts::One airline charge follows three imports through weight allocation and independent review
 G018,"web/tests/payables.spec.ts::read CSV charges, explain an AP variance and review the bill with its source"
 G018,web/tests/prebill.spec.ts::Refresh expired delivery evidence and inspect linked drafts in English without duplicating them

@@ -173,6 +173,34 @@ function Ledger({ data, live }: { data: LedgerView; live: boolean }) {
       >
         <div className="ledger-explain">
           <strong>{nameOf(t, explanations, data.block)}</strong>
+          {data.gateway && (
+            <section className="ledger-gateway">
+              <Link className="link" to={data.gateway.to}>
+                {t("核对分润", "Review allocation")} · {data.gateway.number} <ArrowUpRight size={14} />
+              </Link>
+              <p>
+                {t("同方未结", "Same party")} · {t("应收", "AR")} {code} {money(data.gateway.ar, code)} ·{" "}
+                {t("应付", "AP")} {code} {money(data.gateway.ap, code)}
+              </p>
+              {data.gateway.pending && (
+                <p>
+                  {t("待核差额，未入账", "Pending, not posted")} · {data.gateway.pending.number} ·{" "}
+                  {side(data.gateway.pending.side, t)} {money(data.gateway.pending.amount, code)}
+                </p>
+              )}
+              <details>
+                <summary>
+                  {t("查看该方凭据", "Party records")} · {data.gateway.lines.length}
+                </summary>
+                {data.gateway.lines.map((x) => (
+                  <Link className="link" to={x.to} key={x.number}>
+                    {x.number} · {side(x.side, t)} {money(x.open, code)} · {x.due}
+                    {x.held ? " · " + t("暂停", "Held") : ""}
+                  </Link>
+                ))}
+              </details>
+            </section>
+          )}
           {data.document && (
             <Link to={"/payables/" + data.document} className="link">
               {t("查看供应商原件", "View supplier source")} <ArrowUpRight size={14} />

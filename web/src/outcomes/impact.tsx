@@ -44,6 +44,8 @@ type Impact = {
 const kinds: Vocabulary = {
   charge: ["客户应收", "AR charge"],
   billstate: ["账单及余额", "Bill and balance"],
+  gateway: ["同方未结", "Party balance"],
+  gateway_change: ["分润调整待复核", "Pending hub change"],
   line: ["未核销", "Open charge"],
   order: ["付款申请", "Payment request"],
   advance: ["预款余额", "Advance balance"],

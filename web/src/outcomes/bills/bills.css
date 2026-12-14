@@ -164,3 +164,25 @@
     gap: 4px;
   }
 }
+
+.ledger-gateway {
+  display: grid;
+  gap: 6px;
+  padding: 12px 0;
+  border-block: 1px solid var(--line);
+}
+.ledger-gateway p {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.ledger-gateway summary {
+  cursor: pointer;
+}
+.ledger-gateway details[open] {
+  display: grid;
+  gap: 7px;
+}
+.ledger-gateway details a.link {
+  display: block;
+  margin-top: 5px;
+}

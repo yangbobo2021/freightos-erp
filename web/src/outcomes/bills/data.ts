@@ -63,6 +63,23 @@ export type LedgerView = {
   reserved: (Ref & { amount: string; charge: string; state: string })[]
   advances: (Ref & { remaining: string; shipment: string; pending_refund: boolean })[]
   statements: Ref[]
+  gateway?: {
+    number: string
+    to: string
+    adjustment: boolean
+    ar: string
+    ap: string
+    pending: { number: string; side: "AR" | "AP"; amount: string } | null
+    lines: {
+      number: string
+      side: "AR" | "AP"
+      open: string
+      held: boolean
+      to: string
+      change: boolean
+      due: string
+    }[]
+  }
   document: number | null
   block: string
   actions: (Choice & { title: [string, string]; due_on: string; code: string })[]
@@ -122,6 +139,18 @@ export const explanations: Vocabulary = {
     "More than 100 open items. Process the charges in batches.",
   ],
   settled: ["本单无未结余额。", "No balance remains on this bill."],
+  gateway_review: [
+    "该往来方有一笔分润调整待核准。请先核对差额。",
+    "This party has a pending hub adjustment. Check the proposed amount first.",
+  ],
+  gateway_dispute: [
+    "同一分润中有异议或冲销待审。请先核对关联账单。",
+    "A related bill is disputed or awaiting reversal. Check the allocation first.",
+  ],
+  gateway_both: [
+    "同一分润中既有应收又有应付。请核实双方约定，系统不会自动抵扣。",
+    "Both directions have open amounts. Check the agreement. No offset has been applied.",
+  ],
   payable: [
     "按本单未核销的费用准备付款申请。",
     "Prepare a request for the remaining charges on this bill.",
