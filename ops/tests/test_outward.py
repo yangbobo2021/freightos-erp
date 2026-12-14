@@ -240,3 +240,69 @@ class Shipping(ShippingCase):
             )
         self.assertEqual(self.extra(r)["state"], "delivered")
         self.assertEqual(self.extra(r)["delivered"], self.date)
+
+    def test_two_online_orders_require_separate_dispatch_and_delivery_evidence(self):
+        self.box()
+        self.rule()
+        self.opening(self.row(8))
+        ready = []
+        for index, quantity in enumerate((5, 3)):
+            order = self.reserve(self.release(quantity, reference=f"WEB-{index}"))
+            self.scan(self.wave(), quantity)
+            ready.append((order, self.accept_plan(order)))
+        self.stage_boxes([b for _, boxes in ready for b in boxes])
+        for order, boxes in ready:
+            self.release_boxes(order, boxes)
+            for b in boxes:
+                self.act(b, "load", self.loading(b))
+        self.assertEqual([len(b) for _, b in ready], [2, 1])
+        states = ["ready", "ready"]
+        refs = ["", ""]
+        people = ["", ""]
+
+        def check():
+            for index, (order, boxes) in enumerate(ready):
+                view = self.view(order)["content"]
+                self.assertEqual(view["extra"]["state"], states[index])
+                self.assertEqual(
+                    view["extra"]["delivered"], self.pod["day"] if people[index] else None
+                )
+                (record,) = view["prints"]
+                self.assertEqual(record["code"], order["number"])
+                header, totals, contents = record["sections"]
+                fields = {k[1]: v for k, v in totals["facts"]}
+                self.assertEqual(fields["Handover"], refs[index])
+                self.assertEqual(fields["Signed by or shipment"], people[index])
+                self.assertEqual(fields["Cartons"], len(boxes))
+                self.assertEqual(len(contents["rows"]), len(boxes))
+                for b in boxes:
+                    self.assertIn(b["number"], str(contents["rows"]))
+                    self.assertEqual(self.extra(b)["state"], "sent" if refs[index] else "loaded")
+            self.assertEqual(StockEvent.objects.filter(kind="ship").count(), sum(map(bool, refs)))
+            self.assertEqual(
+                DeliveryAction.objects.filter(action="deliver").count(), sum(map(bool, people))
+            )
+            self.assertEqual(audit(self.workspace)["errors"], 0)
+
+        check()
+        for index in (1, 0):
+            order = ready[index][0]
+            self.act(order, "pod", self.pod, 400)
+            self.act(order, "ship", dict(self.truck, handover=""), 400)
+            self.act(order, "ship", dict(self.truck, evidence=""), 400)
+            if index == 0:
+                self.act(order, "ship", dict(self.truck, handover=refs[1]), 400)
+            check()
+            refs[index] = f"DROP-{index}"
+            self.act(order, "ship", dict(self.truck, at=ago(4), handover=refs[index]))
+            states[index] = "sent"
+            check()
+        for index, (order, _) in enumerate(ready):
+            self.act(order, "pod", dict(self.pod, signer=""), 400)
+            self.act(order, "pod", dict(self.pod, evidence=""), 400)
+            check()
+            people[index] = f"Reader {index}"
+            self.act(order, "pod", dict(self.pod, signer=people[index]))
+            states[index] = "delivered"
+            self.act(order, "pod", self.pod, 400)
+            check()

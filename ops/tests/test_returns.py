@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 from datetime import timedelta
 
-from ops.fulfilment.models import CartonLine, ReturnGrade
+from ops.fulfilment.models import CartonLine, RefundReview, ReturnGrade
 from ops.models import Role
 from ops.warehouse.audit import audit
 from ops.warehouse.models import StockLot
@@ -167,11 +167,24 @@ class ReturnTests(ShippingCase):
         self.act(r, "refund", dict(data, currency="JPY"), 400)
         q = self.act(r, "refund", data)
         self.assertEqual(self.extra(q)["basis"][str(self.prod["id"])]["quantity"], "2")
+
+        def pending(item, state):
+            self.assertEqual(self.extra(r)["state"], "refund")
+            self.assertEqual(self.extra(item)["state"], state)
+            row = RefundReview.objects.get(pk=item["id"])
+            self.assertEqual(
+                (row.reconciled, row.operator_id, row.reference, row.receipt), (None, None, "", "")
+            )
+
+        pending(q, "draft")
         self.act(r, "refund", data, 400)
         self.act(q, "review", self.ok, 400)
         self.review(q, result="decline")
+        rejected = q
+        pending(rejected, "declined")
         q = self.act(r, "refund", data)
         self.review(q)
+        pending(q, "approved")
         receipt = actual(reference="PROVIDER-310", amount="123.45", currency="USD")
         self.act(q, "match", receipt, 400)
         self.use(self.keeper, self.workspace)
@@ -180,7 +193,15 @@ class ReturnTests(ShippingCase):
         self.use(self.member(Role.FINANCE), self.workspace)
         self.act(q, "match", dict(receipt, amount=124), 400)
         self.act(q, "match", dict(receipt, currency="EUR"), 400)
+        self.act(q, "match", dict(receipt, reference=""), 400)
+        pending(q, "approved")
+        pending(rejected, "declined")
         self.act(q, "match", receipt)
+        self.act(q, "match", receipt, 400)
+        row = RefundReview.objects.get(pk=q["id"])
+        self.assertEqual((row.reference, row.receipt), ("PROVIDER-310", receipt["evidence"]))
+        self.assertTrue(row.reconciled and row.operator_id)
+        self.assertEqual(self.extra(rejected)["state"], "declined")
         self.assertEqual(self.extra(r)["state"], "done")
         self.assertEqual(self.extra(q)["state"], "done")
 
