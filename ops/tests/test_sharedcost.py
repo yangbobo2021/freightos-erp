@@ -1,0 +1,384 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+"""An original supplier line stays intact while explicitly sharing its cost across jobs."""
+
+from datetime import timedelta
+from decimal import Decimal
+from random import Random
+
+from django.test import SimpleTestCase
+from rest_framework.exceptions import ValidationError
+
+from ops.billing.models import BillLine, FreightBill
+from ops.models import Charge, Shipment
+from ops.money import digits
+from ops.payables.distribute import breakdown
+from ops.payables.models import SupplierLink
+
+from .test_payables import SourceCase
+from .test_profit import values
+
+
+class Shares(SimpleTestCase):
+    def test_apportioned_original_tax_and_net_conserve_small_and_large_cash_amounts(self):
+        rng = Random(311040)
+        for code in ("JPY", "USD", "KWD"):
+            unit = Decimal(1).scaleb(-digits(code))
+            for j in range(65):
+                n = rng.randrange(2, 26)
+                line = dict(amount=unit * rng.randrange(1, 1000000000000))
+                if j == 0:
+                    line["amount"] = n * unit
+                line["tax"] = line["amount"] - unit if j % 2 else line["amount"] // 2
+                rows = []
+                for i in range(n):
+                    estimate = unit * (1 if j == 0 else rng.randrange(1, 500))
+                    r = dict(
+                        id=i, number=str(i), house="", customer="First", suggested=i, measures={}
+                    )
+                    c = dict(id=i, version=1, number=str(i), item="Cost", estimate=str(estimate))
+                    rows.append((r, c, None))
+                parts = breakdown(rows, line, dict(basis="estimate"), code)
+                for key in ("amount", "tax", "net"):
+                    wanted = line.get(key, line["amount"] - line["tax"])
+                    self.assertEqual(sum(Decimal(p[key]) for p in parts), wanted)
+                    self.assertTrue(all(Decimal(p[key]) >= 0 for p in parts))
+            with self.assertRaises(ValidationError):
+                breakdown(rows, dict(amount=unit, tax=0), dict(basis="equal"), code)
+
+
+class CostCase(SourceCase):
+    def group(self, mode="ocean", master="SEA01"):
+        lane = dict(
+            mode=mode,
+            origin="CNPVG" if mode == "air" else "CNSHA",
+            destination="DEFRA" if mode == "air" else "NLRTM",
+        )
+        self.consol = self.create(
+            "consols",
+            dict(
+                **lane,
+                carrier=self.party,
+                vessel="Flora",
+                voyage="AL39",
+                mbl=master,
+                etd=str(self.today),
+                eta=str(self.today + timedelta(days=3)),
+            ),
+        )
+        self.main = master
+        for i, job in enumerate(self.jobs):
+            Shipment.objects.filter(pk=job["id"]).update(
+                **lane,
+                consol_id=self.consol["id"],
+                hbl=f"HA-{i}",
+                packages=i + 2,
+                weight=("150", "450")[i],
+                volume=("1.801", "1.2")[i],
+                equipment="LOOSE" if mode == "air" else "LCL",
+            )
+        return self.consol
+
+    def prepare(
+        self,
+        code="USD",
+        price="120.01",
+        tax="10.31",
+        ref="COST-71",
+        item="Handling",
+        caption="Handling",
+        estimates=("100", "20"),
+    ):
+        self.targets = [
+            self.charge(i, direction="AP", item=caption, currency=code, amount=a)
+            for i, a in enumerate(estimates)
+        ]
+        text = (
+            self.source(ref=ref, job=self.main, item=item, total=price)
+            .replace("USD", code)
+            .replace(price + " | 0", price + " | " + tax)
+        )
+        packet = self.create("payables", dict(text=text))
+        self.packet = packet
+        self.proposal = self.match(packet)
+        self.scope = self.read()
+        return self.scope
+
+    def read(self, status=200, **kw):
+        return self.act_source(
+            self.packet,
+            "allocation",
+            status,
+            document=self.proposal["document"],
+            **{"line": 1, "consol": self.main, **kw},
+        )
+
+    def selection(self, basis="estimate", **kw):
+        return dict(
+            {
+                "basis": basis,
+                "snapshot": self.scope["snapshot"],
+                "consol": self.consol["number"],
+                "picks": [{"charge": c["charge"]} for c in reversed(self.targets)],
+            },
+            **kw,
+        )
+
+    def ask(self, status=200, **kw):
+        return self.read(status, selection=self.selection(**kw))
+
+    def decision(self, **kw):
+        offer = self.ask(**kw)
+        return dict(
+            reason="Checked supplier rate basis and all covered houses",
+            allocation=dict(self.selection(**kw), proof=offer["proof"], checked=True),
+        )
+
+    def send(self, choice, status=200, extra=None):
+        response = self.submit(self.packet, self.proposal, [choice, *(extra or [])], status)
+        if status == 200:
+            return self.call("get", response["link"][1:])
+        return response
+
+    def approve(self, bill, status=200):
+        self.use(self.peer, self.workspace)
+        answer = self.act(bill, "approve", status)
+        self.use(self.owner, self.workspace)
+        return answer
+
+    def profit(self, **kw):
+        return values(self.call("get", "performance", dict(report="profit", currency="USD", **kw)))
+
+
+class SharedCharges(CostCase):
+    def test_ocean_master_to_costs_and_margin_requires_an_independent_reviewer(self):
+        self.group()
+        for i in range(2):
+            self.charge(i, amount="120")
+        scope = self.prepare()
+        (row,) = self.proposal["rows"]
+        self.assertIsNone(row["proposed"])
+        self.assertEqual(row["reason"], "master")
+        self.assertEqual(row["share"]["jobs"], 2)
+        self.assertEqual(
+            [j["suggested"] for j in scope["jobs"]], [t["charge"] for t in self.targets]
+        )
+        calc = self.ask(basis="weight")
+        self.assertEqual([p["amount"] for p in calc["parts"]], ["30.00", "90.01"])
+        self.assertEqual([p["tax"] for p in calc["parts"]], ["2.58", "7.73"])
+        self.assertEqual(calc["variance"], "0.01")
+        self.assertEqual(self.profit()["profit"], "120.00")
+        bill = self.send(self.decision(basis="weight"))
+        self.assertEqual(bill["source"], self.packet["id"])
+        self.assertEqual(bill["state"], "review")
+        self.assertEqual(self.profit()["profit"], "120.00")
+        self.assertEqual(BillLine.objects.filter(reserved=True).count(), 2)
+        self.act(bill, "approve", 403)
+        posted = self.approve(bill)
+        self.assertEqual(posted["amount"], "120.01")
+        link = SupplierLink.objects.get()
+        self.assertEqual(len(link.checked["lines"]), 1)
+        self.assertEqual(link.assignments[0]["allocation"], calc)
+        self.assertEqual(self.profit()["profit"], "130.30")
+        self.assertEqual(self.profit(f_consol=self.consol["id"])["profit"], "130.30")
+        self.assertEqual(self.profit(f_job=self.jobs[0]["id"])["profit"], "92.58")
+        self.assertEqual(self.profit(f_job=self.jobs[1]["id"])["profit"], "37.72")
+        self.assertEqual(self.profit()["ap_delta"], "-10.30")
+
+    def test_air_volume_weight_rounds_each_house_according_to_explicit_terms(self):
+        self.group("air", "928-12345675")
+        self.prepare(code="KWD", price="750.501", tax="0.501")
+        self.ask(400, basis="chargeable")
+        self.ask(400, basis="wm", increment="0.1")
+        params = dict(basis="chargeable", divisor=6000, increment="0.5")
+        proposal = self.ask(**params)
+        self.assertEqual([Decimal(p["factor"]) for p in proposal["parts"]], [Decimal("300.5"), 450])
+        self.assertEqual([p["amount"] for p in proposal["parts"]], ["300.500", "450.001"])
+        posted = self.approve(self.send(self.decision(**params)))
+        self.assertEqual((posted["currency"], posted["tax"]), ("KWD", "0.501"))
+
+    def test_ocean_weight_measurement_zero_digit_currency_and_stable_ties(self):
+        self.group()
+        self.prepare(code="JPY", price="101", tax="100")
+        self.ask(400, basis="chargeable", increment="1", divisor=6000)
+        parts = self.ask(basis="wm", increment=".1")["parts"]
+        self.assertEqual([Decimal(p["factor"]) for p in parts], [Decimal("1.9"), Decimal("1.2")])
+        self.assertEqual([p["amount"] for p in self.ask(basis="pieces")["parts"]], ["40", "61"])
+        self.assertEqual([p["amount"] for p in self.ask(basis="equal")["parts"]], ["51", "50"])
+        self.assertEqual([p["amount"] for p in self.ask(basis="volume")["parts"]], ["61", "40"])
+        # Updating a cargo value after the preview cannot succeed even if the amounts are unchanged.
+        choice = self.decision(basis="equal")
+        Shipment.objects.filter(pk=self.jobs[0]["id"]).update(weight="10")
+        self.send(choice, 409)
+        self.assertFalse(FreightBill.objects.exists())
+
+    def test_manual_tax_and_repeated_estimate_checks_are_enforced_on_every_confirmation(self):
+        self.group()
+        self.prepare()
+        a, b = self.targets
+        x = dict(charge=a["charge"], amount="47", tax="4")
+        y = dict(charge=b["charge"], amount="73.01", tax="6.31")
+        valid = dict(basis="manual", picks=[x, y])
+        self.ask(400, basis="equal", picks=[x, y])
+        for wrong in (
+            dict(y, amount="73"),
+            dict(y, tax="6.30"),
+            dict(y, tax="-1"),
+            dict(y, amount="73.011"),
+            x,
+        ):
+            self.ask(400, basis="manual", picks=[x, wrong])
+        self.ask(
+            400,
+            basis="manual",
+            picks=[dict(x, amount="4"), dict(y, amount="116.01", tax="0"), dict(x, tax="0")],
+        )
+        self.ask(400, basis="manual", picks=[dict(x, amount="1"), dict(y, amount="119.01")])
+        choice = self.decision(**valid)
+        self.send(dict(choice, reason=""), 400)
+        self.send(dict(choice, charge=x["charge"]), 400)
+        for checked in (False, 1, "on"):
+            self.send(dict(choice, allocation=dict(choice["allocation"], checked=checked)), 400)
+        self.send(
+            dict(
+                choice,
+                allocation=dict(
+                    choice["allocation"], picks=[dict(x, amount="46"), dict(y, amount="74.01")]
+                ),
+            ),
+            409,
+        )
+        self.assertFalse(BillLine.objects.exists())
+        self.assertEqual(self.approve(self.send(choice))["tax"], "10.31")
+
+    def test_changed_weights_and_added_jobs_must_be_returned_before_reviewing_again(self):
+        self.group()
+        self.prepare()
+        first = self.send(self.decision(basis="volume"))
+        j = Shipment.objects.get(pk=self.jobs[0]["id"])
+        j.volume = "3.25"
+        j.save(update_fields=["volume"])
+        self.approve(first, 409)
+        self.assertEqual(Charge.objects.filter(state="estimated").count(), 2)
+        self.use(self.peer, self.workspace)
+        returned = self.act(first, "reject", reason="Updated CBM")
+        self.use(self.owner, self.workspace)
+        self.packet = self.call("get", f"payables/{self.packet['id']}")
+        self.act_source(
+            self.packet,
+            "allocation",
+            400,
+            line=1,
+            consol=self.main,
+            document=self.proposal["document"],
+        )
+        self.act(returned, "cancel", reason="Remeasured")
+        self.proposal = self.match(self.packet)
+        self.scope = self.read()
+        second = self.send(self.decision(basis="volume"))
+        self.create(
+            "shipments",
+            dict(
+                customer=self.customer["id"],
+                origin="CNSHA",
+                destination="NLRTM",
+                consol=self.consol["id"],
+                equipment="LCL",
+                quantity=1,
+                hbl="HA-Extra",
+            ),
+        )
+        self.approve(second, 409)
+        self.assertEqual(SupplierLink.objects.count(), 2)
+        self.assertEqual(BillLine.objects.filter(reserved=True).count(), 2)
+        self.assertFalse(Charge.objects.filter(state="invoiced").exists())
+
+    def test_confirmed_consistent_history_suggests_a_basis_until_a_supplier_credit(self):
+        self.group()
+        bills = []
+        for i in range(2):
+            self.prepare(ref=f"INV-{i}", caption="Port cost", item="Gateway")
+            self.assertFalse(self.scope["history"]["basis"])
+            bills.append(self.approve(self.send(self.decision(basis="pieces"))))
+        self.prepare(ref="INV-3", caption="Port cost", item="Gateway")
+        self.assertEqual(self.scope["history"]["counts"], {"pieces": 2})
+        self.assertEqual(self.scope["history"]["basis"], "pieces")
+        self.assertEqual([r["reason"] for r in self.scope["jobs"]], ["history", "history"])
+        choice = self.decision(basis="weight")
+        self.act(
+            bills[0],
+            "credit",
+            issued_on=str(self.today),
+            reference="ADJ-1",
+            reason="Correct invoice",
+            evidence="Supplier correction",
+            kind="replace",
+        )
+        self.send(choice, 409)
+        live = self.read()
+        self.assertFalse(live["history"]["basis"])
+        self.assertEqual(live["jobs"][0]["reason"], "choose")
+
+    def test_wrong_currency_vendor_closed_or_reserved_charges_and_duplicate_targets(self):
+        self.group()
+        held = self.charge(0, direction="AP", item="Handling")
+        wrong = self.charge(1, direction="AP", item="Handling", party="Another supplier")
+        wrong_currency = self.charge(
+            0, direction="AP", item="Handling", currency="JPY", amount="105"
+        )
+        receivable = self.charge(0, item="Handling")
+        extra = self.charge(0, direction="AP", item="Handling")
+        self.create("bills", self.draft(held, reference="PENDING", evidence="Other invoice"))
+        pool = self.prepare()
+        self.assertEqual(pool["jobs"][0]["held"], 1)
+        self.assertEqual(pool["jobs"][0]["reason"], "conflict")
+        self.assertIsNone(pool["jobs"][0]["suggested"])
+        for bad in (wrong, wrong_currency, held, receivable, extra):
+            self.ask(
+                400, picks=[dict(charge=bad["charge"]), dict(charge=self.targets[0]["charge"])]
+            )
+        self.read(400, line=0)
+        self.read(400, line=2)
+        self.read(400, consol="NO-SUCH-MASTER")
+        Shipment.objects.filter(pk=self.jobs[1]["id"]).update(stage="closed")
+        self.assertEqual(self.read()["jobs"][1]["reason"], "closed")
+        self.use(self.member("sales"), self.workspace)
+        self.read(403)
+        self.use(self.member("auditor"), self.workspace)
+        self.read(403)
+        self.use(self.owner, self.remote)
+        self.read(404)
+
+    def test_confirmed_subset_and_single_charge_rows_merge_with_original_evidence(self):
+        self.group()
+        third = self.create(
+            "shipments",
+            dict(
+                customer=self.customer["id"],
+                origin="CNSHA",
+                destination="NLRTM",
+                consol=self.consol["id"],
+                equipment="LCL",
+                quantity=1,
+                hbl="HA-Another",
+            ),
+        )
+        self.prepare()
+        self.assertEqual(self.scope["jobs"][2]["reason"], "missing")
+        line = self.proposal["document"]["lines"][0]
+        self.proposal = self.match(
+            self.packet,
+            lines=[line, dict(line, amount="11.00", tax="0.51", ref=self.jobs[1]["number"])],
+            total="131.01",
+            tax_total="10.82",
+        )
+        self.scope = self.read()
+        share = self.decision(basis="equal")
+        one = self.targets[1]
+        self.send(share, 400, extra=[one])
+        ready = self.send(share, extra=[dict(one, reason="Two original rows include delivery")])
+        self.assertEqual(ready["items"], 2)
+        self.assertEqual(self.approve(ready)["amount"], "131.01")
+        row, second = SupplierLink.objects.get().assignments
+        self.assertEqual(row["allocation"]["omitted"][0]["id"], third["id"])
+        self.assertEqual(second["charge"], one["charge"])
+        self.assertEqual(Charge.objects.get(pk=one["charge"]).amount, Decimal("71.00"))

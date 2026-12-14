@@ -14,9 +14,11 @@ from ..decisions.engine import digest
 from ..localization import message as localized
 from ..models import Charge
 from ..money import formatted, require_amount
+from . import distribute
 from .extract import FIELDS, LINE
 from .match import recommend
 from .models import SupplierLink
+from .scope import Pool
 
 
 class Observed(serializers.Serializer):
@@ -38,9 +40,18 @@ class Document(serializers.Serializer):
 
 
 class Choice(serializers.Serializer):
-    charge = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
-    version = serializers.IntegerField(min_value=1)
+    charge = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
+    version = serializers.IntegerField(min_value=1, required=False)
     reason = billing.note()
+    allocation = distribute.Confirmed(required=False)
+
+    def validate(self, d):
+        if "allocation" in d:
+            if "charge" in d or "version" in d or not d["reason"]:
+                raise ValidationError("分摊行需填写核对依据，不能同时指定单笔费用。")
+        elif not ("charge" in d and "version" in d):
+            raise ValidationError("请逐行核对供应商项目。")
+        return d
 
 
 class Commit(serializers.Serializer):
@@ -130,18 +141,49 @@ def propose(req, packet):
     return dict(**proposal, snapshot=digest((packet.pk, packet.checksum, packet.version, proposal)))
 
 
-def merge(req, doc, ranked, choices):
+def assignments_for(req, packet, doc, choices):
+    if len(choices) != len(doc["lines"]):
+        raise ValidationError("请逐行核对供应商项目。")
+    ids = {
+        i
+        for choice in choices
+        for i in (
+            [choice["charge"]]
+            if "charge" in choice
+            else [p["charge"] for p in choice["allocation"]["picks"]]
+        )
+    }
+    if len(ids) > 100:
+        raise ValidationError("一张应付账单最多关联 100 笔不同的费用。")
+    pool = Pool(req, packet, doc)
+    assigned = []
+    counts = Counter()
+    for i, c in enumerate(choices, 1):
+        if selection := c.get("allocation"):
+            allocation = distribute.confirm(pool, i, selection)
+            assigned.append(dict(accepted=False, allocation=allocation, reason=c["reason"]))
+            counts.update(p["charge"] for p in allocation["parts"])
+        else:
+            assigned.append(c)
+            counts[c["charge"]] += 1
+    return assigned, counts
+
+
+def merge(req, packet, doc, ranked, choices):
     groups = defaultdict(list)
-    counts = Counter(row["charge"] for row in choices)
+    choices, counts = assignments_for(req, packet, doc, choices)
     charges = Charge.objects.filter(
         workspace=req.workspace, direction="AP", currency=doc["currency"], party=doc["vendor"]
     ).in_bulk(counts)
     if charges.keys() != counts.keys():
         raise ValidationError("所选应付费用不属于当前公司、供应商或原币。")
     assignments = []
-    if len(choices) != len(doc["lines"]):
-        raise ValidationError("请逐行核对供应商项目。")
     for i, (row, option, choice) in enumerate(zip(doc["lines"], ranked, choices, strict=True), 1):
+        if a := choice.get("allocation"):
+            for part in a["parts"]:
+                groups[part["charge"]].append((i, part, choice["reason"]))
+            assignments.append(choice)
+            continue
         c = charges[choice["charge"]]
         if c.version != choice["version"]:
             raise Conflict("原预估已变化，请重新匹配。")
@@ -188,7 +230,7 @@ def submit(req, packet):
     if proposal["snapshot"] != data["snapshot"]:
         raise Conflict("原单、预估或候选已变化，请重新匹配。")
     d = proposal["document"]
-    combined, assigned = merge(req, d, proposal["rows"], data["choices"])
+    combined, assigned = merge(req, packet, d, proposal["rows"], data["choices"])
     payload = dict(
         reference=d["reference"],
         issue_on=d["issue_on"],
@@ -219,5 +261,7 @@ def submit(req, packet):
         accepted=sum(s["accepted"] for s in assigned),
         method=packet.method,
         items=len(assigned),
+        allocations=sum("allocation" in s for s in assigned),
+        charges=len(combined),
     )
     return b

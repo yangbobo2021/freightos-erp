@@ -25,7 +25,7 @@ from ..localization import message as localized
 from ..models import Role
 from ..reading.commit import finish
 from ..records import ReadRecords, text_input
-from . import credits, extract, reader, service
+from . import credits, distribute, extract, reader, service
 from .models import SupplierCorrection, SupplierLink, SupplierPacket
 
 
@@ -179,6 +179,15 @@ class Packets(ReadRecords):
         if p.kind == "credit":
             return Response(credits.match_note(request, p)[0])
         return Response(service.propose(request, p))
+
+    @action(detail=True, methods=["post"])
+    def allocation(self, request, pk=None):
+        p = self.get_object()
+        service.unlocked(p)
+        if p.kind != "invoice":
+            raise ValidationError("请从供应商贷项流程匹配原账单。")
+        doc = service.verified(request.data.get("document", {}))
+        return Response(distribute.preview(request, p, doc))
 
     @action(detail=True, methods=["post"])
     def submit(self, request, pk=None):

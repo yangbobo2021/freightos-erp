@@ -5,11 +5,11 @@ import re
 from collections import Counter, defaultdict
 from decimal import Decimal, InvalidOperation
 
-from django.db.models import Q
+from django.db.models import Count, Q
 from rapidfuzz.fuzz import ratio
 
 from ..billing.identity import key
-from ..models import Charge, Stage
+from ..models import Charge, Shipment, Stage
 from ..money import formatted
 from .models import SupplierLink
 
@@ -40,18 +40,22 @@ def canonical(ref):
     return re.sub(r"[^a-z0-9\u3400-\u9fff]", "", key(ref))
 
 
-def memory(workspace):
-    votes = defaultdict(Counter)
-    reviewed = (
+def history(workspace):
+    return (
         SupplierLink.objects.filter(
             workspace=workspace, bill__state="issued", bill__approved_at__isnull=False
         )
-        .order_by("-bill__approved_at")
-        .values_list("bill__party", "checked", "assignments")[:600]
+        .exclude(bill__credits__state__in=("approved", "pending"))
+        .order_by("-bill__approved_at", "-pk")
     )
-    for party, doc, assignments in reviewed:
+
+
+def memory(workspace):
+    votes = defaultdict(Counter)
+    reviewed = history(workspace).values_list("bill__party", "checked", "assignments")[:600]
+    for party, doc, assignments in reviewed.iterator(chunk_size=10):
         for row, link in zip(doc["lines"], assignments, strict=True):
-            if row["item"]:
+            if row["item"] and "allocation" not in link:
                 votes[(key(party), normalize(row["item"]))][normalize(link["item"])] += 1
     return votes
 
@@ -77,6 +81,7 @@ def features(c):
     }
     if s.consol_id:
         refs["master"] = s.consol.mbl
+        refs["consol"] = s.consol.number
     return {
         "id": c.id,
         "number": c.number,
@@ -88,6 +93,8 @@ def features(c):
         "job": s.number,
         "house": s.hbl,
         "master": refs.get("master", ""),
+        "consol": refs.get("consol", ""),
+        "group_id": s.consol_id,
         "keys": {canonical(v): k for k, v in reversed(refs.items()) if v},
         "label": normalize(c.item),
         "account": key(c.party),
@@ -118,6 +125,7 @@ def pool(workspace, doc):
             | Q(shipment__hbl__in=ids)
             | Q(shipment__reference__in=ids)
             | Q(shipment__consol__mbl__in=ids)
+            | Q(shipment__consol__number__in=ids)
             | Q(shipment__booking__in=ids)
         )
     fees = q.select_related("shipment__consol").order_by("-id")[: CAP + 1]
@@ -224,7 +232,46 @@ def recommend(ws, doc):
     ranked = [
         evaluate(row, doc["vendor"], doc["currency"], fees[:CAP], learned) for row in doc["lines"]
     ]
-    return resolve(ranked, limited)
+    result = resolve(ranked, limited)
+    warn_master(ws, doc, fees[:CAP], result["rows"])
+    return result
+
+
+def warn_master(ws, doc, fees, rows):
+    """Do not attach an entire master invoice to whichever house happens to score first."""
+    refs = {canonical(line["ref"]) for line in doc["lines"]} - {""}
+    groups = defaultdict(dict)
+    for c in fees:
+        if not c["group_id"]:
+            continue
+        for ref in (canonical(c["master"]), canonical(c["consol"])):
+            if ref in refs:
+                groups[ref][c["group_id"]] = c
+    if not groups:
+        return
+    counts = dict(
+        Shipment.objects.filter(
+            workspace=ws, consol_id__in={i for matches in groups.values() for i in matches}
+        )
+        .exclude(stage=Stage.CANCELLED)
+        .values("consol_id")
+        .annotate(n=Count("pk"))
+        .values_list("consol_id", "n")
+    )
+    for line, row in zip(doc["lines"], rows, strict=True):
+        matches = groups.get(canonical(line["ref"]))
+        if not matches:
+            continue
+        if len(matches) > 1:
+            row.update(proposed=None, reason="ambiguous")
+            continue
+        pk, c = next(iter(matches.items()))
+        if counts.get(pk, 0) > 1:
+            row.update(
+                proposed=None,
+                reason="master",
+                share=dict(consol=c["consol"], master=c["master"], jobs=counts[pk]),
+            )
 
 
 def resolve(ranked, limited=False):

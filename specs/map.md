@@ -220,3 +220,4 @@ meta.md       规约的规约
 | [crosspay.md](packages/crosspay.md) | 跨币种收付核销 |
 | [carrierchanges.md](packages/carrierchanges.md) | 承运改期来件 |
 | [flightrecovery.md](packages/flightrecovery.md) | 联合改配 |
+| [sharedcost.md](packages/sharedcost.md) | 集运费用分摊 |

@@ -199,6 +199,10 @@ def validated(req, b):
             or references(c.shipment) != r.shipment
         ):
             raise Conflict("费用或运输信息已变化，请退回并更新草稿。")
+    if b.direction == "AP":
+        from ..payables.distribute import verify_review
+
+        verify_review(b, records)
     if b.run_id:
         from .receivables import ensure_account
 

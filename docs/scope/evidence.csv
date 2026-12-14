@@ -578,6 +578,8 @@ F104,ops/tests/test_funds.py::Payments.test_dispute_invalidates_prior_review_can
 F104,ops/tests/test_ledger.py::LedgerTests.test_batch_requires_same_scope_and_total
 F104,ops/tests/test_payables.py::SupplierBills.test_parse_match_cost_variance_and_record_after_independent_review
 F104,ops/tests/test_payables.py::SupplierBills.test_tabular_multirow_conflicts_duplicates_and_merged_allocation
+F104,ops/tests/test_sharedcost.py::SharedCharges.test_changed_weights_and_added_jobs_must_be_returned_before_reviewing_again
+F104,ops/tests/test_sharedcost.py::SharedCharges.test_ocean_master_to_costs_and_margin_requires_an_independent_reviewer
 F104,"web/tests/billplans.spec.ts::Review a payable from the daily queue, request approval and revisit the booked payment"
 F104,web/tests/funds.spec.ts::request a supplier payment from a reviewed bill with mandatory approval
 F104,"web/tests/payables.spec.ts::read CSV charges, explain an AP variance and review the bill with its source"
@@ -1028,6 +1030,7 @@ G011,ops/tests/test_profit.py::Earnings.test_assistant_uses_registered_tax_and_o
 G011,ops/tests/test_profit.py::Earnings.test_provision_is_a_subset_then_clears_to_actual_net_and_gross_variance
 G011,ops/tests/test_profit.py::Earnings.test_tax_credit_history_and_reissue_are_not_counted_twice
 G011,ops/tests/test_settlement.py::Settlement.test_reduce_preserves_original_and_cannot_consume_applied_cash
+G011,ops/tests/test_sharedcost.py::SharedCharges.test_ocean_master_to_costs_and_margin_requires_an_independent_reviewer
 G011,ops/tests/test_transit_corridor.py::HubsAndCarriers.test_shared_road_air_transfer_dispatch_receipt_carrier_cost_and_closure
 G011,web/tests/jobresults.spec.ts::Reconcile one shipment in each currency and carry the same job and dates to analytics
 G011,web/tests/profit.spec.ts::verify two currencies against a reviewed rate table from one job to charge detail
@@ -1279,6 +1282,14 @@ G023,ops/tests/test_feeclues.py::Orders.test_carrier_commitment_points_back_to_c
 G023,ops/tests/test_feeclues.py::QuoteProof.test_signed_air_quote_items_remain_separate_across_currencies_and_compare_to_live_totals
 G023,"web/tests/feecheck.spec.ts::Count one delivered file across charges, ask about missing AP and follow the record"
 G023,web/tests/feecheck.spec.ts::Resolve absent service fees on a delivered air job with a second reviewer and a linked payable
+G024,ops/tests/test_sharedcost.py::SharedCharges.test_air_volume_weight_rounds_each_house_according_to_explicit_terms
+G024,ops/tests/test_sharedcost.py::SharedCharges.test_changed_weights_and_added_jobs_must_be_returned_before_reviewing_again
+G024,ops/tests/test_sharedcost.py::SharedCharges.test_confirmed_consistent_history_suggests_a_basis_until_a_supplier_credit
+G024,ops/tests/test_sharedcost.py::SharedCharges.test_confirmed_subset_and_single_charge_rows_merge_with_original_evidence
+G024,ops/tests/test_sharedcost.py::SharedCharges.test_manual_tax_and_repeated_estimate_checks_are_enforced_on_every_confirmation
+G024,ops/tests/test_sharedcost.py::SharedCharges.test_ocean_master_to_costs_and_margin_requires_an_independent_reviewer
+G024,ops/tests/test_sharedcost.py::SharedCharges.test_ocean_weight_measurement_zero_digit_currency_and_stable_ties
+G024,ops/tests/test_sharedcost.py::SharedCharges.test_wrong_currency_vendor_closed_or_reserved_charges_and_duplicate_targets
 K001,ops/tests/test_combinations.py::Combinations.test_all_forwarding_roles_check_finance_analytics_ai_and_cross_office_access
 K001,ops/tests/test_combinations.py::Combinations.test_each_role_must_have_explicit_authority_for_each_operational_stage
 K001,ops/tests/test_counts.py::CountTests.test_restricted_station_blind_rounds_and_release

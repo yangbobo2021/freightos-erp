@@ -15,7 +15,7 @@ from ops.payables.models import SupplierLink, SupplierPacket
 from .test_billing import BillCase
 
 
-class SupplierBills(BillCase):
+class SourceCase(BillCase):
     def source(self, ref="F9001", job=None, item="Delivery fee", total="165.78", vendor=None):
         return "\n".join(
             [
@@ -56,6 +56,8 @@ class SupplierBills(BillCase):
             evidence="Verified printed total",
         )
 
+
+class SupplierBills(SourceCase):
     def test_parse_match_cost_variance_and_record_after_independent_review(self):
         line = self.charge(direction="AP", item="Delivery")
         self.charge(direction="AP", index=1, item="Delivery", amount="161.20")
