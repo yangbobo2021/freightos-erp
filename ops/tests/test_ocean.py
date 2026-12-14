@@ -115,6 +115,14 @@ class BookingTests(SeaCase):
             slots=2,
             customer=self.owner_org["id"],
         )
+
+        def check_job(job, stage, master, reference):
+            result = self.refresh(job)
+            self.assertEqual(
+                (result["id"], result["stage"], result["consol"], result["booking"]),
+                (job["id"], stage, master, reference),
+            )
+
         one_slot = self.job(1, equipment="20GP", direct=True, hbl="")
         single = self.job(2, equipment="20GP")
         two_slots = self.job(3, equipment="20GP", quantity=2)
@@ -123,7 +131,7 @@ class BookingTests(SeaCase):
             self.attach(r, left, right, code=400)
             self.assertFalse(SeaPart.objects.filter(booking_id=r["id"]).exists())
             for entry in (left, right):
-                self.assertIsNone(self.refresh(entry)["consol"])
+                check_job(entry, "draft", None, "")
         self.attach(r, single, own)
         self.assertEqual(self.extra(r)["total"]["slots"], 2)
         parts = list(SeaPart.objects.filter(booking_id=r["id"], active=True))
@@ -132,18 +140,19 @@ class BookingTests(SeaCase):
             self.act(r, "detach", dict(part=part.pk, evidence="Verify direct booking"))
         self.attach(r, j)
         self.request(r)
-        self.response(r)
+        self.response(r, reference="Booked direct")
         self.advance(j, "booked")
+        check_job(j, "booked", self.service["id"], "Booked direct")
         self.advance(j, "cancelled", 400)
         self.act(r, "cancel", dict(at=self.when(-3), evidence="Shipment postponed"))
         self.response(r, "reject", at=self.when(-2))
         self.assertEqual(self.extra(r)["state"], "confirmed")
+        check_job(j, "booked", self.service["id"], "Booked direct")
         self.act(r, "cancel", dict(at=self.when(-1), evidence="Cancel routing"))
         self.response(r, "accept", at=self.when())
         self.assertEqual(self.extra(r)["state"], "cancelled")
-        self.assertEqual(self.refresh(j)["stage"], "draft")
-        self.assertIsNone(self.refresh(j)["consol"])
-        self.assertEqual(self.refresh(j)["booking"], "")
+        check_job(j, "draft", None, "")
+        self.assertFalse(SeaPart.objects.filter(booking_id=r["id"], active=True).exists())
 
         service = self.sailing()
         first = self.job(3, booking="Original 7", consol=service["id"])
@@ -161,9 +170,10 @@ class BookingTests(SeaCase):
         for group in ((heavy, second), (bulky, second), (first, second, excess)):
             self.attach(pair, *group, code=400)
             self.assertFalse(SeaPart.objects.filter(booking_id=pair["id"]).exists())
-            self.assertIsNone(self.refresh(second)["consol"])
-            self.assertEqual(self.refresh(first)["consol"], service["id"])
-            self.assertEqual(self.refresh(first)["booking"], "Original 7")
+            for entry in group:
+                if entry != first:
+                    check_job(entry, "draft", None, "")
+            check_job(first, "draft", service["id"], "Original 7")
         self.attach(pair, first, second)
         self.request(pair)
         self.response(pair, reference="Confirmed pair")
