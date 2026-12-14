@@ -14,6 +14,7 @@ from ..access import DESK, SALES, STAFF, require
 from ..assistant import job_answer, job_context, notice_facts, workspace_job
 from ..contracts import space
 from ..contracts.calendar import Route
+from ..followups import selected_issue
 from ..models import Quote, Rate, Shipment, Stage, Task
 from ..money import unit_text
 from ..movement import LANE_FIELDS, UNITS, Basis, next_step, stage_words
@@ -245,7 +246,7 @@ def job_plan(request, inputs, item, priced):
             actions.append({**candidate, "type": "followup", "recommended": False})
     focus = inputs.get("followup_origin", {}).get("codes", [])
     if focus:
-        available = next((row for code in focus for row in actions if row["code"] == code), None)
+        available = selected_issue(actions, focus)
         if available and available["task"]:
             available = None
     else:

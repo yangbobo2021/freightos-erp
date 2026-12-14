@@ -17,6 +17,17 @@ from .models import Stage
 from .movement import CONTAINERS, Mode, next_step
 
 
+def selected_issue(actions, codes):
+    """An analysis row can refer to several batches. Keep the selected evidence per leg."""
+    for code in codes:
+        for action in actions:
+            if action["code"] == code or (
+                code == "air-proof" and action["code"].startswith("air-proof-")
+            ):
+                return action
+    return None
+
+
 def followups(job):
     if job.stage in Stage.terminal():
         return []
@@ -28,12 +39,13 @@ def followups(job):
     }
     result = []
 
-    def add(code, zh, en, tab, detail, *, due=None, urgent=False, managed=None):
+    def add(code, zh, en, tab, detail, *, due=None, urgent=False, managed=None, revision=None):
         deadline = max(today, due or today)
         evidence = job.number + " · " + detail
-        token = json.dumps(
-            [job.pk, job.version, code, evidence, deadline.isoformat()], ensure_ascii=False
-        )
+        basis = [job.pk, job.version, code, evidence, deadline.isoformat()]
+        if revision is not None:
+            basis.append(revision)
+        token = json.dumps(basis, ensure_ascii=False)
         result.append(
             {
                 "code": code,
@@ -82,8 +94,24 @@ def followups(job):
             detail,
             urgent=True,
         )
+    receipt_due = False
+    if air:
+        for batch in air["batches"]:
+            if not (gap := batch.get("proof")):
+                continue
+            receipt_due = True
+            add(
+                f"air-proof-{gap['kind']}-{gap['hop']}",
+                *gap["title"],
+                "overview",
+                f"{air['number']} · {air['label']} · {batch['number']} · {batch['pieces']} pcs"
+                f" · #{gap['sequence']} {gap['code']} · {gap['airport']} · {gap['at']}",
+                urgent=True,
+                revision=gap["revision"],
+            )
     if (
         stage in (Stage.BOOKED, Stage.LOADED)
+        and not receipt_due
         and job.direction != "import"
         and cutoff
         and cutoff <= today + timedelta(days=2)
@@ -187,6 +215,7 @@ def followups(job):
         )
     if (
         (stage in (Stage.BOOKED, Stage.LOADED) or upcoming == Stage.DEPARTED)
+        and not receipt_due
         and etd
         and etd < today
         and not any(m.stage == Stage.DEPARTED for m in job.milestones.all())
@@ -199,7 +228,7 @@ def followups(job):
             f"{service} · ETD {etd}",
             due=etd,
         )
-    if stage == Stage.DEPARTED and eta and eta <= today + timedelta(days=2):
+    if stage == Stage.DEPARTED and not receipt_due and eta and eta <= today + timedelta(days=2):
         add(
             "arrival",
             "向目的地代理确认到达状态",

@@ -6,6 +6,7 @@ from collections import defaultdict
 from django.core.signing import Signer
 
 from ...access import Conflict
+from ...followups import selected_issue
 from ...models import Membership, Stage, Task
 from ...product import tasks
 from ..engine import build, digest, native
@@ -14,8 +15,8 @@ from .selection import select
 
 # Order matters when one missing departure also leaves an arrival unverified.
 ACTIONS = {
-    "missing_dep": ("departure", "booking"),
-    "missing_arr": ("arrival", "departure", "booking"),
+    "missing_dep": ("air-proof", "departure", "booking"),
+    "missing_arr": ("air-proof", "arrival", "departure", "booking"),
     "no_plan": ("booking",),
     "pending_plan": ("booking",),
     "awaiting": ("short-delivery", "release", "pod"),
@@ -109,9 +110,7 @@ def inspect(req, plan, people, assigned, recent):
     brief = plan["brief"]
     job = plan["shipment"]
     origin = plan["inputs"]["followup_origin"]
-    choice = next(
-        (r for code in origin["codes"] for r in brief["actions"] if r["code"] == code), None
-    )
+    choice = selected_issue(brief["actions"], origin["codes"])
     task = ongoing(assigned, origin["flags"][0], choice)
     owner_id = task.owner_id if task else brief["source"]["owner"] or req.member.pk
     owner = people.get(owner_id)

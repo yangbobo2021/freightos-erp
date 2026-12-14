@@ -24,6 +24,7 @@ A004,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_book
 A004,ops/tests/test_aircapacity.py::CapacityTests.test_every_sector_checks_all_dimensions_even_if_space_is_requested_manually
 A004,ops/tests/test_airmatch.py::Assemble.test_first_active_arrival_deadline_controls_ranking_and_invalidates_a_prior_match
 A004,ops/tests/test_airmatch.py::Assemble.test_group_quote_and_standalone_jobs_rank_routes_and_link_charges_once
+A004,ops/tests/test_airreceipts.py::ReceiptTests.test_monitor_the_first_open_sector_and_never_call_a_future_or_superseded_flight_late
 A004,ops/tests/test_carrierchanges.py::Flights.test_local_airport_and_business_days_agree_across_the_change_and_recovery
 A004,ops/tests/test_concurrency.py::ConcurrentOperations.test_last_flight_space_between_two_airfiles
 A004,ops/tests/test_concurrency.py::ConcurrentOperations.test_two_planners_assemble_against_the_same_available_space
@@ -73,6 +74,10 @@ A009,ops/tests/test_handling.py::GroundTests.test_pack_units_across_houses_enfor
 A009,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through the assigned task and reconcile the master"
 A010,ops/tests/test_airpapers.py::AirCopies.test_show_only_this_waybills_batches_and_count_transfers_once
 A010,ops/tests/test_airprogress.py::ProgressTests.test_split_house_waits_for_final_batch_then_uses_latest_dates
+A010,ops/tests/test_airreceipts.py::ReceiptTests.test_monitor_the_first_open_sector_and_never_call_a_future_or_superseded_flight_late
+A010,ops/tests/test_airreceipts.py::ReceiptTests.test_one_house_uplift_cannot_be_resolved_by_completing_a_task_or_an_unrelated_house
+A010,ops/tests/test_airreceipts.py::ReceiptTests.test_service_analysis_rechecks_the_live_batch_before_creating_a_followup
+A010,ops/tests/test_airreceipts.py::ReceiptTests.test_two_due_batches_share_a_house_but_keep_reference_quantity_and_task_separate
 A010,ops/tests/test_airservice.py::AirService.test_different_houses_on_one_master_and_timezone_boundary
 A010,ops/tests/test_airservice.py::AirService.test_split_connection_compares_last_batch_to_customer_date_and_replans
 A010,ops/tests/test_carrierchanges.py::Flights.test_remaining_transfer_uses_actual_arrival_and_protects_flown_segments
@@ -81,11 +86,13 @@ A010,ops/tests/test_handling.py::GroundTests.test_actual_misconnection_rebooks_o
 A010,ops/tests/test_handling.py::GroundTests.test_short_shipped_rebook_and_trace_recovery
 A010,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_damage_and_release
 A010,ops/tests/test_station.py::StationTests.test_withdraw_and_reaccept_before_uplift_and_recheck_each_leg
+A010,"web/tests/airshortage.spec.ts::Only a real uplift receipt resolves the review, and the next arrival check stays separate"
 A010,"web/tests/carrierchanges.spec.ts::Air notice from the dashboard traces evidence, short connections and booking work"
 A011,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
 A011,ops/tests/test_airadvice.py::AdviceTests.test_csv_reuse_quoted_job_plus_new_house_without_inventory_or_uplift
 A011,ops/tests/test_airadvice.py::AdviceTests.test_xlsx_direct_chinese_manifest_original_scope_and_integrity
 A011,ops/tests/test_airprogress.py::ProgressTests.test_inbound_several_jobs_one_review_stops_before_clearance_and_triggers_once
+A011,ops/tests/test_airreceipts.py::ReissuedEvidenceTests.test_reissued_ground_receipt_at_the_same_time_invalidates_the_first_plan
 A011,ops/tests/test_airterms.py::ProgressWords.test_air_import_prealert_replaces_booking_in_draft_current_facts_and_change_review
 A011,ops/tests/test_concurrency.py::ConcurrentOperations.test_verified_import_and_manual_booking_do_not_post_same_milestone_twice
 A011,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_damage_and_release
@@ -125,6 +132,7 @@ A014,ops/tests/test_airadvice.py::AdviceTests.test_independent_allotment_after_p
 A014,ops/tests/test_aircharges.py::AirAmounts.test_booking_review_and_replacement_keep_the_previous_printable_evidence
 A014,ops/tests/test_airpapers.py::AirCopies.test_direct_master_includes_consignor_and_requires_review_after_retiming
 A014,ops/tests/test_airprogress.py::ProgressTests.test_partner_changes_or_manual_progress_invalidate_previous_preview
+A014,ops/tests/test_airreceipts.py::ReceiptTests.test_monitor_the_first_open_sector_and_never_call_a_future_or_superseded_flight_late
 A014,ops/tests/test_airservice.py::AirService.test_split_connection_compares_last_batch_to_customer_date_and_replans
 A014,ops/tests/test_carrierchanges.py::Flights.test_changed_inbound_connection_rechecks_all_houses_then_replans_and_traces_follow_up
 A014,ops/tests/test_carrierchanges.py::Flights.test_local_airport_and_business_days_agree_across_the_change_and_recovery
@@ -1867,6 +1875,7 @@ N005,ops/tests/test_offers.py::CustomerQuotes.test_question_reply_rate_compariso
 N005,"web/tests/00-export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
 N005,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
 N006,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
+N006,ops/tests/test_airreceipts.py::ReceiptTests.test_one_house_uplift_cannot_be_resolved_by_completing_a_task_or_an_unrelated_house
 N006,ops/tests/test_carrierchanges.py::Flights.test_changed_inbound_connection_rechecks_all_houses_then_replans_and_traces_follow_up
 N006,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N006,ops/tests/test_insights.py::InsightsTests.test_actionable_suggestions_have_live_evidence_and_no_implicit_writes
@@ -1882,6 +1891,7 @@ N006,web/tests/provenance.spec.ts::Choose an annotated field and keep local meas
 N006,web/tests/servicereview.spec.ts::Assign only the selected air job and revisit the original drill from its decision
 N007,ops/tests/test_agenda.py::Evidence.test_draft_from_inbox_is_visible_only_under_permitted_scope
 N007,ops/tests/test_agenda.py::FinancialAgenda.test_review_eligibility_live_receipts_and_multi_line_bill
+N007,ops/tests/test_airreceipts.py::ReceiptTests.test_two_due_batches_share_a_house_but_keep_reference_quantity_and_task_separate
 N007,ops/tests/test_billplans.py::BillDecisions.test_named_financial_handoff_and_last_moment_balance_check
 N007,ops/tests/test_carrierchanges.py::Flights.test_active_authority_occurrence_and_changed_review_signature
 N007,ops/tests/test_carrierchanges.py::Flights.test_changed_inbound_connection_rechecks_all_houses_then_replans_and_traces_follow_up
@@ -1906,6 +1916,9 @@ N007,"web/tests/billplans.spec.ts::Review a payable from the daily queue, reques
 N007,"web/tests/referrals.spec.ts::Hand an unpriced air enquiry from operations to pricing, return and retry, then confirm a private draft"
 N008,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 N008,ops/tests/test_airmatch.py::Assemble.test_first_active_arrival_deadline_controls_ranking_and_invalidates_a_prior_match
+N008,ops/tests/test_airreceipts.py::ReceiptTests.test_one_house_uplift_cannot_be_resolved_by_completing_a_task_or_an_unrelated_house
+N008,ops/tests/test_airreceipts.py::ReceiptTests.test_service_analysis_rechecks_the_live_batch_before_creating_a_followup
+N008,ops/tests/test_airreceipts.py::ReissuedEvidenceTests.test_reissued_ground_receipt_at_the_same_time_invalidates_the_first_plan
 N008,ops/tests/test_airterms.py::ProgressWords.test_air_import_prealert_replaces_booking_in_draft_current_facts_and_change_review
 N008,ops/tests/test_arrivalterms.py::ArrivalTests.test_ai_reads_current_date_without_internal_proof_and_checks_source_on_confirmation
 N008,ops/tests/test_billplans.py::BillDecisions.test_supplier_reservations_dispute_advance_and_roles_block_repeated_payment
@@ -1947,6 +1960,7 @@ N008,web/tests/recall.spec.ts::show scoped evidence on a bilingual planning page
 N008,web/tests/servicereview.spec.ts::An arrival between review and confirmation keeps the obsolete suggestion from dispatch
 N008,web/tests/submissions.spec.ts::a new original expires a saved plan and the assistant returns to the existing duty
 N009,ops/tests/test_agenda.py::Evidence.test_source_mismatch_becomes_one_owned_followup
+N009,ops/tests/test_airreceipts.py::ReceiptTests.test_one_house_uplift_cannot_be_resolved_by_completing_a_task_or_an_unrelated_house
 N009,ops/tests/test_billplans.py::BillDecisions.test_link_bill_and_payment_request_to_exact_financial_decision
 N009,ops/tests/test_carrierchanges.py::Flights.test_changed_inbound_connection_rechecks_all_houses_then_replans_and_traces_follow_up
 N009,ops/tests/test_carrierchanges.py::Sailings.test_approved_sailing_changes_link_each_affected_job_and_keep_private_mail_internal
@@ -1992,6 +2006,7 @@ N011,ops/tests/test_decisions.py::DecisionsTests.test_service_risk_uses_one_init
 N011,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 N011,"web/tests/learning.spec.ts::Use customer evidence, opt out on revision and remove an exceptional case from subsequent ranking"
 N012,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
+N012,ops/tests/test_airreceipts.py::ReceiptTests.test_service_analysis_rechecks_the_live_batch_before_creating_a_followup
 N012,ops/tests/test_billflow.py::DeliveryBilling.test_bilingual_inquiry_matches_charge_workbook_without_exposing_to_operations
 N012,ops/tests/test_branches.py::BranchReports.test_follow_up_changes_measure_without_adding_conditions_or_currency
 N012,ops/tests/test_branches.py::BranchReports.test_follow_up_respects_selection_local_windows_and_current_authority
@@ -2132,6 +2147,7 @@ N016,web/tests/provenance.spec.ts::Choose an annotated field and keep local meas
 N016,web/tests/provenance.spec.ts::Keep provider advice separate from inbox fields and retry locally after interruption
 N016,web/tests/questions.spec.ts::Clarify country at the point of use then remove one filter without losing the client
 N016,web/tests/reading.spec.ts::Compare pasted lines with the stated total on a phone before using it
+N017,ops/tests/test_airreceipts.py::ReceiptTests.test_one_house_uplift_cannot_be_resolved_by_completing_a_task_or_an_unrelated_house
 N017,ops/tests/test_billplans.py::BillDecisions.test_decision_report_separates_approvals_from_execution_and_reversal
 N017,ops/tests/test_decision_cycle.py::ForwardingLoop.test_two_air_exports_reconcile_the_exact_proposals_and_change_the_next_choice
 N017,ops/tests/test_decisions.py::DecisionsTests.test_preferences_learn_only_from_explicit_useful_feedback
@@ -2147,6 +2163,7 @@ N017,ops/tests/test_prebill.py::Prebill.test_retired_and_reissued_fees_are_not_a
 N017,ops/tests/test_results.py::OutcomeTests.test_override_repricing_and_conversion_belong_to_the_exact_version
 N017,ops/tests/test_results.py::OutcomeTests.test_prior_evidence_survives_events_and_only_independent_roles_can_access_reviews
 N017,web/tests/00-export.spec.ts::turn a plain language request into an accountable follow-up and preserve feedback
+N017,"web/tests/airshortage.spec.ts::Only a real uplift receipt resolves the review, and the next arrival check stays separate"
 N017,"web/tests/prebill.spec.ts::Review selected unbilled air freight, hand over to finance, defer one line and follow actual posting"
 N017,"web/tests/results.spec.ts::Compare the accepted air plan against live payments, then revisit the original assessment after a reversal"
 N018,ops/tests/test_constraints.py::BusinessFilters.test_exact_customer_alternative_names_cannot_inject_route_currency_or_job_switch

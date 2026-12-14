@@ -131,19 +131,26 @@ def observe(job, info):
             version=[air["reviewed"], air["file_state"], air["released"]],
         )
         for part in air["batches"]:
+            gap = part.get("proof")
             put(
                 "flight",
                 part["id"],
                 part["number"],
                 route("air-bookings", part["id"]),
-                "班次变动待核实|Schedule needs review" if part["review"] else part["state"],
+                "班次变动待核实|Schedule needs review"
+                if part["review"]
+                else "|".join(gap["title"])
+                if gap
+                else part["state"],
+                show(gap["code"], gap["airport"], gap["at"]) if gap else "",
                 part["pieces"],
                 *[
                     show(h["code"], h["depart"], h["arrive"], h["status"], h["handling"])
                     for h in part["flights"]
                 ],
-                version=[(h["departed"], h["arrived"]) for h in part["flights"]],
-                alert=part["review"],
+                version=[(h["departed"], h["arrived"]) for h in part["flights"]]
+                + ([gap["revision"]] if gap else []),
+                alert=bool(part["review"] or gap),
             )
     sea = info.get("sea_plan")
     if sea:

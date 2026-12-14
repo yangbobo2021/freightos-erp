@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 from . import product, vision
 from .access import COMMERCIAL, DESK, STAFF, Scoped, positive_id, record_event, require, scoped
 from .advice import RATE_INTENT, compare
+from .air.timetable import missing_proof
 from .carriage import outturn
 from .checks import FIELDS
 from .extraction import MAIL_KEYS, extract, normalize_fields
@@ -207,7 +208,7 @@ def notice_facts(info):
     sea = info.get("sea_plan")
     unsettled = (
         air
-        and air["phase"] != "confirmed"
+        and (air["phase"] != "confirmed" or missing_proof(air))
         or sea
         and (sea["review"] or sea["state"] != "confirmed")
         or any(r["state"] == "hold" for r in info.get("carrier_orders", []))
@@ -266,7 +267,7 @@ def job_answer(info, question, en, *, job):
             if en:
                 return f"Shipment update · {number}\n\nHello,\n\nShipment {number} ({route}) is currently marked as {status}. {statement} Please contact us with any questions.\n\nBest regards"
             return f"{number} 运输进度更新\n\n您好，\n\n您委托的 {route} 货物（{number}）目前登记为「{status}」。{statement}如有疑问请联系我们。\n\n顺祝商祺"
-        if info.get("schedule_under_review"):
+        if timing.get("schedule_under_review"):
             if en:
                 return f"Subject: Shipment update · {number}\n\nHello,\n\nWe are verifying the latest timing for shipment {number} ({route}). The last recorded status is {status}. We will follow up once the schedule is confirmed.\n\nBest regards"
             return f"主题：{number} 运输进度更新\n\n您好，\n\n您委托的 {route} 货物（{number}）最近登记的状态为「{status}」。我们正在核实最新安排，确认后会及时更新。\n\n顺祝商祺"

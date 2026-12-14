@@ -12,7 +12,7 @@ from .. import product
 from ..access import DESK, LEADS, SALES, STAFF
 from ..air.common import GROUND, PLANNING
 from ..air.models import AirBooking, GroundReceipt, Hop
-from ..air.timetable import live, plan_day
+from ..air.timetable import checkpoint_due, live, plan_day
 from ..boards.related import permitted_batch
 from ..checks import FIELDS, document_differences
 from ..commitments import due as arrival_due
@@ -243,6 +243,7 @@ def air(ctx):
             continue
         hop = r.remaining[0]
         f = hop.flight
+        due = checkpoint_due(hop)
         if r.state == "requested":
             if ctx.role not in PLANNING:
                 continue
@@ -252,9 +253,7 @@ def air(ctx):
         elif hop.state == "planned":
             name = "待收运|Freight acceptance pending"
             next_step = "复核运单，再核对地勤回执或本地配载。|Review the waybill and check the handler receipt or local allocation."
-            due = f.cutoff or f.depart
             if hop.partner:
-                due = f.depart
                 name = "核实代理收运|Check agent handover"
                 next_step = "复核运单，向代理核对实际交接并登记地勤回执。|Review the waybill and record the agent’s handling receipt."
         elif hop.state == "accepted":
@@ -264,15 +263,12 @@ def air(ctx):
             next_step = "核实封签及承运人起飞凭据。|Verify seals and the carrier's uplift record."
             if hop.outsourced:
                 next_step = "向地勤和承运人核实实际起飞时刻与承运凭据。|Verify uplift time and receipt with the handler and carrier."
-            due = f.depart
         elif hop.state == "departed":
             name = "核实航段到达|Check flight arrival"
             next_step = "按实际到达凭据核对各分单实到件数。|Check actual arrivals by house against the receipt."
-            due = f.arrive
         else:
             name = "核实到货交接|Check terminal handover"
             next_step = "核对理货差异与异常处理结果后再交接。|Check tally discrepancies and incident resolution before handover."
-            due = None
         if due and due > ctx.now + timedelta(days=2) and r.state != "requested":
             continue
         level = (

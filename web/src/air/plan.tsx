@@ -33,6 +33,14 @@ export type AirPlan = {
     pieces: number
     state: string
     review: boolean
+    proof: {
+      title: [string, string]
+      kind: "accept" | "depart" | "arrive"
+      flight: number
+      code: string
+      airport: string
+      at: string
+    } | null
     request: string
     flights: {
       id: number
@@ -161,6 +169,15 @@ export function FlightPlan({ job }: { job: Job }) {
               <small>
                 {f.depart} → {f.arrive}
               </small>
+              {f.id === b.proof?.flight && (
+                <small className="flight-proof">
+                  <Link to={"/work/air-bookings/" + b.id}>
+                    {t(...b.proof.title)}
+                    <ArrowUpRight size={13} />
+                  </Link>
+                  {b.proof.airport.slice(-3)} · {b.proof.at}
+                </small>
+              )}
               {(f.departed || f.arrived) && (
                 <small>
                   {t("实际", "Actual")} · {f.departed ? timestamp(f.departed) : "—"} →{" "}

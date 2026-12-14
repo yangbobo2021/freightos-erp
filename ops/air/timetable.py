@@ -67,6 +67,53 @@ def facts(job):
     return job._air_plan
 
 
+def checkpoint_due(hop):
+    """The agent controls its own acceptance cut-off. Use the published takeoff there."""
+    f = hop.flight
+    if hop.state == "planned":
+        return f.depart if hop.partner else f.cutoff or f.depart
+    if hop.state == "accepted":
+        return f.depart
+    if hop.state == "departed":
+        return f.arrive
+    return None
+
+
+PROOF = {
+    "planned": ("accept", "核对航段收运凭据", "Check freight acceptance"),
+    "accepted": ("depart", "核对实际起飞凭据", "Check proof of uplift"),
+    "departed": ("arrive", "核对航段到达凭据", "Check arrival evidence"),
+}
+
+
+def overdue_proof(sectors, now):
+    """Only the next handover is actionable. Tallies and incidents have their own workflow."""
+    hop = next((h for h in sectors if h.state != "completed"), None)
+    if not hop or hop.flight.state != "scheduled":
+        return None
+    due = checkpoint_due(hop)
+    if due is None or now < due:
+        return None
+    flight = hop.flight
+    kind, zh, en = PROOF[hop.state]
+    airport = flight.destination if kind == "arrive" else flight.origin
+    return dict(
+        kind=kind,
+        title=[zh, en],
+        hop=hop.pk,
+        revision=hop.version,
+        flight=flight.pk,
+        sequence=hop.sequence,
+        code=flight.code,
+        airport=airport,
+        at=local_time(due, airport),
+    )
+
+
+def missing_proof(air):
+    return any(part.get("proof") for part in air["batches"])
+
+
 def timetable(job):
     house = live_for(job).select_related("file").first()
     if not house:
@@ -77,6 +124,7 @@ def timetable(job):
         .select_related("booking")
         .prefetch_related("booking__hops__flight")
     )
+    now = timezone.now()
     parts = []
     assigned = Amount()
     held = Amount()
@@ -85,7 +133,9 @@ def timetable(job):
         b = row.booking
         assigned += Amount.of(row)
         sectors = sorted([h for h in b.hops.all() if h.active], key=lambda h: h.sequence)
+        proof = None
         if b.state in CONFIRMED and not b.review and sectors:
+            proof = overdue_proof(sectors, now)
             held += Amount.of(row)
             flights.append(sectors)
         parts.append(
@@ -94,6 +144,7 @@ def timetable(job):
                 number=b.number,
                 state=b.state,
                 review=b.review,
+                proof=proof,
                 request=b.request_ref,
                 pieces=row.pieces,
                 flights=[

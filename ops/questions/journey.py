@@ -91,6 +91,10 @@ class Journey:
                 if self.air["phase"] == "review"
                 else t("空运舱位未全数确认", "Only partially allocated or unconfirmed")
             )
+        if self.air:
+            for batch in self.air["batches"]:
+                if gap := batch.get("proof"):
+                    out.append(joined(gap["code"], t(*gap["title"]), gap["airport"], gap["at"]))
         if self.sea and (
             self.sea["review"]
             or self.sea["state"] not in ("confirmed", "moving", "received", "closed")

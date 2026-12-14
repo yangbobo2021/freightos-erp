@@ -375,3 +375,47 @@ test("A direct master shows no destination tally until a receipt and follows its
   await expect(p).toHaveURL(file.link!)
   await expect(p.getByRole("heading", { level: 1, name: new RegExp("^" + file.number) })).toBeVisible()
 })
+
+test("Only a real uplift receipt resolves the review, and the next arrival check stays separate", async ({
+  page: p,
+  add,
+}) => {
+  const { key, qty, f, file, url, stamp, act, advance } = await importedBooks(p, add, "PN763", "948")
+  const h = (await currentRecord(p, file.link)).content.extra.houses[0]
+  await act(file.link, "review", { house: String(h.id), evidence: "Checked waybill" })
+  const book = await act(file.link, "request", {
+    allocations: [{ house: String(h.id), ...qty, pieces: 12 }],
+    flights: [{ flight: f.id }],
+    recorded: true,
+    request_ref: "Slot " + key,
+    confirmation: "Accepted",
+  })
+  await advance("booked")
+  await act(book.link, "pack", { receipt: "Dock 6" })
+  await act(book.link, "receive", { at: stamp("05"), evidence: "In custody" })
+  await p.goto(url)
+  const notice = p.locator(".house-flight .flight-proof")
+  await expect(notice).toContainText("核对实际起飞凭据")
+  await expect(notice).toContainText("FRA")
+  await expect(notice.getByRole("link")).toHaveAttribute("href", book.link)
+  await button(p, "规划跟进").click()
+  await expect(p).toHaveURL(/\/studio\/\d+$/)
+  await expect(p.locator("main")).toContainText("核对实际起飞凭据")
+  await expect(p.locator("main")).toContainText("PN763")
+  await open(p, "建立跟进任务")
+  await save(p)
+  const proof = p.locator(".effect-body>.effect-proof")
+  await expect(proof).toContainText("原问题仍触发跟进条件")
+  await act(book.link, "depart", { at: stamp("09"), evidence: "Airline letter" })
+  await button(p, "更新成效依据").click()
+  await expect(proof).toContainText("原问题目前未触发跟进条件")
+  await p.setViewportSize({ width: 375, height: 782 })
+  await p.goto(url)
+  await expect(notice).toContainText("核对航段到达凭据")
+  await expect(notice).toContainText("PVG")
+  await expect(notice).toContainText("+0800")
+  await fit(p)
+  await notice.getByRole("link").click()
+  await expect(p).toHaveURL(book.link)
+  await expect(p.locator("main")).toContainText("PN763")
+})
