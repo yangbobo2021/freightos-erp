@@ -24,6 +24,7 @@ export const labels = (t: T) => ({
   supplier: t("供应商贷项", "Supplier credit"),
   funds: t("资金申请", "Funding"),
   credit: t("授信申请", "Credit review"),
+  feecheck: t("计费依据", "Billing basis"),
   period: t("账期申请", "Period control"),
   cutover: t("单票交接", "Cutover"),
   balance: t("期初往来", "Opening balance"),

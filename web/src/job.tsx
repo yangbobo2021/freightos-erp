@@ -5,6 +5,7 @@ import { PaperLocale, usePaperLanguage } from "./paper-language"
 import { lazy, Suspense, useState } from "react"
 import { FlightPlan, airNext } from "./air/plan"
 import { SeaProgress, seaNext } from "./sea/plan"
+import { FeeCheck, FinalCheck } from "./billing/feecheck"
 import { Closeout } from "./closeout"
 import { Readiness } from "./readiness"
 import { useStrip, moveOnStrip } from "./navigation"
@@ -350,7 +351,12 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
         { key: "occurred_on", type: "date", initial: occurred, max: day() },
         { key: "evidence", type: "area" },
       ],
-      body: <Flag danger={stage === "cancelled"}>{options[stage][1]}</Flag>,
+      body: (
+        <>
+          <Flag danger={stage === "cancelled"}>{options[stage][1]}</Flag>
+          {stage === "closed" && <FinalCheck id={job.id} />}
+        </>
+      ),
     })
   const tabs = [
     ["overview", t("业务概览", "Overview")],
@@ -655,6 +661,10 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
         )}
         {current === "charges" && (
           <>
+            {(finance.includes(role) || role === "auditor") &&
+              ["delivered", "closed"].includes(job.stage) && (
+                <FeeCheck key={job.id} id={job.id} run={run} />
+              )}
             <div className="actions">
               <Link className="btn" to={"/bills?shipment=" + job.id}>
                 {t("关联账单", "Related bills")}

@@ -450,7 +450,10 @@ def settlement_checks(job):
         ):
             raise ValidationError("仍有单证差异或未复核单证。")
 
+    from .billing.feecheck import enforce
+
     yield "charges", costs
+    yield "feecheck", lambda: enforce(job)
     yield "containers", equipment
     yield "tasks", pending
     yield "documents", documents

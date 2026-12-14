@@ -30,6 +30,9 @@ def finance(ctx):
         return
     member = ctx.req.member
     ws = ctx.ws
+    from .feecheck import requests
+
+    yield from requests(ctx)
     for batch in (
         OpeningBatch.objects.filter(workspace=ws, kind="balances", state="pending")
         .exclude(preparer=member)

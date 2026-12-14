@@ -5,6 +5,7 @@ import { useApp, useLang, useQuery } from "./api"
 import { Link } from "react-router-dom"
 import { roles, timestamp, finance, ops, leads } from "./labels"
 import { Flag, FormFooter, Heading, Modal, Status, useSubmit, Load } from "./ui"
+import { policies } from "./billing/basis"
 import { OfficePanel } from "./offices"
 import { Card, Copy } from "./panels"
 import { ActionForm, type Operation } from "./editor"
@@ -249,6 +250,60 @@ export function Settings() {
               "This training workspace has fictional cases. Change workspace at the top left to use your own data.",
             )}
           </Flag>
+        )}
+        {admin && (
+          <Card
+            title={t("签收后计费核对", "Billing after delivery")}
+            actions={<small>{policies(t)[ws.fee_policy]}</small>}
+          >
+            <div className="stack">
+              <p>
+                {t(
+                  "每票签收后分别检查应收、应付。缺项可凭书面约定交由另一位财务或主管复核。已录费用仍需核销。",
+                  "After delivery, check both AR and AP. A second finance officer or manager can approve a documented exception. Recorded charges still require settlement.",
+                )}
+              </p>
+              <div>
+                <button
+                  className="btn"
+                  onClick={() =>
+                    run({
+                      title: t("调整结案核对", "Adjust closeout checks"),
+                      path: "team",
+                      version: ws.version,
+                      values: { action: "fee_policy" },
+                      inputs: [
+                        { key: "reason", label: t("变更依据", "Reason for change"), type: "area" },
+                      ],
+                      onSuccess: reloadSession,
+                      body: (
+                        <>
+                          <Flag>
+                            {t(
+                              "适用于当前机构所有尚未结案的业务。收紧前请安排两位可办理的同事。",
+                              "Applies to all open shipments in this office. Assign two eligible colleagues before making checks mandatory.",
+                            )}
+                          </Flag>
+                          <label>
+                            {t("未录费用时", "Missing charges")}
+                            <select name="policy" defaultValue={ws.fee_policy}>
+                              {Object.entries(policies(t)).map(([k, v]) => (
+                                <option value={k} key={k}>
+                                  {v}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        </>
+                      ),
+                    })
+                  }
+                >
+                  {t("调整结案核对", "Adjust closeout checks")}
+                </button>
+              </div>
+            </div>
+          </Card>
         )}
         {admin && (
           <Card

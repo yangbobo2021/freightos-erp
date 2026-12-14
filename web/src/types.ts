@@ -40,6 +40,7 @@ export type Workspace = {
   extensions: string[]
   training: boolean
   payment_review: boolean
+  fee_policy: "warn" | "ar" | "both"
   ai: boolean
   vision: boolean
   provider: boolean

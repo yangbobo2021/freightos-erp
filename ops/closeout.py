@@ -27,6 +27,7 @@ AREAS = {
     "carriage": ("承运委托", "Carrier orders", "carrier-orders"),
     "brokerage": ("报关委托", "Brokerage", "broker-cases"),
     "funds": ("预收预付", "Advances", ""),
+    "feecheck": ("计费依据", "Billing basis", ""),
     "charges": ("费用核销", "Settlement", ""),
     "containers": ("还箱", "Equipment returns", ""),
     "tasks": ("待办", "Tasks", ""),
@@ -37,6 +38,8 @@ AREAS = {
 
 def destination(job, area):
     page = f"/shipments/{job.pk}"
+    if area == "feecheck":
+        return f"{page}?tab=charges"
     if area in ("charges", "containers", "tasks", "documents"):
         return f"{page}?tab={area}"
     if area == "funds":
@@ -65,6 +68,9 @@ def inspect(request, job, day=None):
     if job.stage != Stage.DELIVERED:
         return result
 
+    from .billing.feecheck import overview, status
+
+    result["fees"] = overview(request.workspace, status(request.workspace, job))
     checks = chain(
         milestone_checks(job, Stage.CLOSED, day),
         [("day", lambda: verify_day(job, day))],

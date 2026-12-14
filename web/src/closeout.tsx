@@ -1,4 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { Advisory } from "./billing/feecheck"
+import type { Summary } from "./billing/basis"
 import { Link } from "react-router-dom"
 import { ArrowUpRight, CircleCheck, ClipboardList, RefreshCcw } from "lucide-react"
 import { useApp, useLang, useQuery } from "./api"
@@ -8,6 +10,7 @@ interface Checklist {
   number: string
   version: number
   ready: boolean
+  fees?: Summary
   stage: string
   day: string
   issues: { key: string; label: string; reason: string; to: string }[]
@@ -45,6 +48,7 @@ export function Closeout({ id, version }: { id: number; version: number }) {
           {stale ? t("刷新业务", "Refresh file") : t("重新核对", "Recheck")}
         </button>
       </header>
+      {!stale && data.fees && <Advisory fees={data.fees} />}
       {!stale && !clear && (
         <ul>
           {data.issues.map((row) => (

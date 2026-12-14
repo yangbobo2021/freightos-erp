@@ -29,6 +29,11 @@ class Workspace(models.Model):
     training = models.BooleanField(default=False)
     ai_enabled = models.BooleanField(default=False)
     payment_review = models.BooleanField(default=False)
+    fee_policy = models.CharField(
+        max_length=5,
+        default="warn",
+        choices=[("warn", "提醒"), ("ar", "核对应收"), ("both", "核对收付")],
+    )
     extensions = models.JSONField(default=list, blank=True)
     retained_extensions = models.JSONField(default=list, blank=True)
     sequence = models.PositiveIntegerField(default=0)

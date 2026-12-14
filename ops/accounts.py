@@ -103,6 +103,7 @@ def session_data(request):
                     "extensions": m.workspace.extensions,
                     "training": m.workspace.training,
                     "payment_review": m.workspace.payment_review,
+                    "fee_policy": m.workspace.fee_policy,
                     "vision": vision.enabled(),
                     "ai": bool(m.workspace.ai_enabled and settings.OPENAI_API_KEY),
                     "provider": bool(settings.OPENAI_API_KEY),
@@ -253,6 +254,26 @@ class Team(Scoped, APIView):
 
     def post(self, request):
         op = request.data.get("action")
+        if op == "fee_policy":
+            from .billing.feecheck import POLICY
+            from .records import text_input
+
+            check_version(request, request.workspace)
+            policy = serializers.ChoiceField(choices=tuple(POLICY)).run_validation(
+                request.data.get("policy")
+            )
+            reason = text_input(request, "reason")
+            previous = request.workspace.fee_policy
+            revise(request.workspace, fee_policy=policy)
+            record_event(
+                request,
+                request.workspace,
+                "fee_policy",
+                previous=previous,
+                policy=policy,
+                reason=reason,
+            )
+            return Response(session_data(request))
         if op == "payment_review":
             active = serializers.BooleanField().run_validation(request.data.get("active"))
             from .records import text_input

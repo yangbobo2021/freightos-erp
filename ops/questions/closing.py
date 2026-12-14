@@ -54,6 +54,14 @@ def answer(q, codes):
             else f"{len(issues)} areas need attention before closeout.",
         )
         options.append(t("再次核对结案", "Recheck closeout"))
+    fees = report.get("fees", {})
+    missing = [s for s in fees.get("missing", []) if s not in fees["required"]]
+    if missing:
+        names = " / ".join(t("应收", "AR") if s == "AR" else t("应付", "AP") for s in missing)
+        summary += " " + t(
+            f"另请核实{names}，尚无费用或已复核的说明，本项仅提醒。",
+            f"Also verify {names}. No charge or approved explanation. This is advisory.",
+        )
     return q.result(
         job.number + " · " + summary,
         t("单票结案核对", "Shipment closeout"),

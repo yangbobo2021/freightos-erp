@@ -1,0 +1,91 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.fee-review {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+}
+.fee-review section,
+.fee-evidence,
+.fee-sources {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fee-review section {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.fee-review .verify {
+  background: #fffaf2;
+  border-color: #f2dfbd;
+}
+.fee-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.fee-state span {
+  margin-left: auto;
+  font-weight: 600;
+  font-size: 13px;
+}
+.verified .fee-state :is(svg, span) {
+  color: var(--dark);
+}
+.verify .fee-state :is(svg, span),
+.fee-warn {
+  color: #924706;
+}
+.fee-evidence {
+  font-size: 13px;
+  border-left: 2px solid #acc6c3;
+  padding-left: 12px;
+  gap: 4px;
+}
+.fee-evidence .link,
+.fee-sources small,
+.fee-foot {
+  display: block;
+}
+.fee-evidence .plain {
+  justify-self: start;
+}
+.fee-evidence small,
+.fee-review small,
+.fee-foot,
+.fee-sources small {
+  color: #516675;
+  font-size: 12px;
+}
+.fee-review .actions:empty {
+  display: none;
+}
+.fee-foot {
+  margin-top: 12px;
+}
+.fee-sources > button {
+  background: white;
+  border: 1px solid var(--line);
+  padding: 10px 12px;
+  text-align: left;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.fee-sources > button:hover {
+  background: var(--tint);
+  border-color: var(--teal);
+}
+.job-checks .fee-advice {
+  background: #fff7e9;
+  color: #884607;
+  border-radius: 6px;
+  margin-top: 10px;
+  padding: 9px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}

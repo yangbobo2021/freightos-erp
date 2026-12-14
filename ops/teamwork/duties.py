@@ -10,7 +10,14 @@ from django.utils import timezone
 from ..access import DESK, FINANCE, LEADS, SALES, STAFF
 from ..air.common import PLANNING
 from ..air.models import AirBooking, Hop
-from ..billing.models import BillCredit, CreditControl, FreightBill, FundsOrder, PeriodReview
+from ..billing.models import (
+    BillCredit,
+    CreditControl,
+    FeeBasis,
+    FreightBill,
+    FundsOrder,
+    PeriodReview,
+)
 from ..models import Rule, Shipment, Stage
 from ..opening.models import OpeningBatch, OpeningReturn
 from ..payables.models import SupplierCorrection
@@ -52,6 +59,8 @@ class Register:
         due = row.get(self.due)
         number = row[self.number] if self.number else "#" + str(pk)
         route = self.link + str(row[self.target])
+        if self.kind == "feecheck":
+            route += "?tab=charges"
         date_due = timezone.localtime(due).date() if hasattr(due, "tzinfo") else due
         if self.kind == "queue" and row["target_at"]:
             date_due = timezone.localtime(row["target_at"]).date()
@@ -240,6 +249,17 @@ def registers(ws):
             "customer_name",
             FINANCE,
             person="applicant",
+        ),
+        Register(
+            "feecheck",
+            "review",
+            FeeBasis.objects.filter(workspace=ws, state="pending"),
+            "/shipments/",
+            "direction",
+            FINANCE,
+            person="applicant",
+            target="shipment_id",
+            related=("shipment__number",),
         ),
         Register(
             "period",

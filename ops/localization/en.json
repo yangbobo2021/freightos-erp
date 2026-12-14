@@ -1869,5 +1869,13 @@
   "选中了 {0} 笔签收待开费用，一次最多研判 {1} 笔。请按客户、进度或期间缩小范围。": "Selected {0} delivered unbilled charges. Review up to {1} at once. Narrow the scope by customer, phase or period.",
   "请从签收待开方案办理制单。": "Choose a delivered AR proposal to prepare these bills.",
   "请逐笔指定本次办理或留后处理的费用。": "Choose to prepare or defer each charge.",
-  "请核对抬头、原币金额、内含税及账期，并填写不超过 300 字的制单依据。": "Check bill-to details, original amounts, included tax and payment terms. Record the basis for preparing the bills in up to 300 characters."
+  "请核对抬头、原币金额、内含税及账期，并填写不超过 300 字的制单依据。": "Check bill-to details, original amounts, included tax and payment terms. Record the basis for preparing the bills in up to 300 characters.",
+  "应收缺少费用或已复核的计费依据。": "No AR charge or approved explanation for this job.",
+  "应付缺少费用或已复核的计费依据。": "No AP charge or approved explanation for this job.",
+  "仅可核对已签收或已结案的单票。": "Check charges only after delivery or closeout.",
+  "该侧已有费用或待处理的计费依据，请重新核对。": "There is already a charge or an active explanation for this side. Refresh the file.",
+  "并票费用有变化，请重新选择。": "The linked charge changed. Select it again.",
+  "只有并票计费可关联其他单票的费用。": "Only shared billing can refer to a charge on another shipment.",
+  "申请人可撤回，复核须由另一位财务或主管办理。": "Only the applicant can withdraw. Another finance officer or manager must review.",
+  "计费依据已失效，请退回并重新核对。": "The basis is out of date. Return it for another check."
 }

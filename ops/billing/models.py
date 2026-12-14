@@ -463,3 +463,67 @@ class JournalPage(Record):
     class Meta:
         constraints = [m.UniqueConstraint(fields=["period", "sequence"], name="journal_page_once")]
         ordering = ["sequence"]
+
+
+class FeeBasis(Numbered):
+    """A financial explanation attached to a job. Never a journal or charge."""
+
+    shipment = m.ForeignKey("ops.Shipment", on_delete=m.PROTECT, related_name="fee_bases")
+    direction = m.CharField(max_length=2, choices=[("AR", "应收"), ("AP", "应付")])
+    kind = m.CharField(max_length=12)
+    anchor = m.ForeignKey(BillLine, null=True, on_delete=m.PROTECT, related_name="fee_bases")
+    evidence = m.CharField(max_length=300)
+    reason = m.CharField(max_length=300)
+    facts = m.JSONField()
+    applicant = m.ForeignKey(Membership, on_delete=m.PROTECT, related_name="+")
+    state = m.CharField(max_length=12, default="pending")
+    reviewer = m.ForeignKey(Membership, on_delete=m.PROTECT, related_name="+", null=True)
+    opinion = m.CharField(max_length=300, blank=True)
+    reviewed_at = m.DateTimeField(null=True)
+    revoked_by = m.ForeignKey(Membership, on_delete=m.PROTECT, related_name="+", null=True)
+    revocation = m.CharField(max_length=300, blank=True)
+    revoked_at = m.DateTimeField(null=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(
+                fields=["shipment", "direction"],
+                condition=m.Q(state__in=("pending", "approved")),
+                name="active_fee_basis",
+            ),
+            m.CheckConstraint(
+                condition=(
+                    m.Q(kind="combined", anchor__isnull=False, direction__in=["AR", "AP"])
+                    | m.Q(kind="waived", direction="AR", anchor__isnull=True)
+                    | m.Q(kind__in=["internal", "direct"], direction="AP", anchor__isnull=True)
+                ),
+                name="fee_basis_side",
+            ),
+            m.CheckConstraint(
+                condition=(
+                    m.Q(state="pending", reviewer__isnull=True, reviewed_at__isnull=True)
+                    | m.Q(state="withdrawn", reviewer=m.F("applicant"), reviewed_at__isnull=False)
+                    | (
+                        m.Q(
+                            state__in=("returned", "approved", "revoked"),
+                            reviewer__isnull=False,
+                            reviewed_at__isnull=False,
+                        )
+                        & ~m.Q(reviewer=m.F("applicant"))
+                    )
+                ),
+                name="fee_basis_review",
+            ),
+            m.CheckConstraint(
+                condition=(
+                    m.Q(state="revoked", revoked_by__isnull=False, revoked_at__isnull=False)
+                    | (
+                        ~m.Q(state="revoked")
+                        & m.Q(revoked_by__isnull=True, revoked_at__isnull=True)
+                    )
+                ),
+                name="fee_basis_revocation",
+            ),
+        ]
+        indexes = [m.Index(fields=["workspace", "state", "shipment"])]
