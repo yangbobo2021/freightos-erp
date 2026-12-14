@@ -72,7 +72,7 @@ def payment(req, p, reverse=False):
     )
 
 
-def new_payments(req, charges, paid_on, reference):
+def new_payments(req, charges, paid_on, reference, *, preview=False):
     lock.check(req, paid_on)
     later = AccountEntry.objects.filter(
         charge_id__in=[c.pk for c in charges],
@@ -83,6 +83,9 @@ def new_payments(req, charges, paid_on, reference):
         raise ValidationError("收付日不能早于期初余额交接日。")
     if later.filter(inferred=False).exists():
         raise ValidationError("收付日不能早于账单开立日，请核对预付款或日期。")
+
+    if preview:
+        return
 
     from ..access import record_event, revise
 

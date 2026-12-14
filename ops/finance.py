@@ -45,6 +45,13 @@ def summarize(charges):
 
 
 class PaymentSerializer(AmountOutput, RecordSerializer):
+    bank_share = serializers.SerializerMethodField()
+
+    def get_bank_share(self, obj):
+        from .billing.snapshot import bank_share
+
+        return bank_share(obj)
+
     remittance_number = serializers.CharField(
         source="remittance.number", read_only=True, default=""
     )
@@ -132,7 +139,9 @@ class ChargeSerializer(AmountOutput, DirectorySerializer):
 
 class Charges(CreateRecords):
     commercial_only = True
-    queryset = Charge.objects.prefetch_related("payments__actor__user", "payments__remittance")
+    queryset = Charge.objects.prefetch_related(
+        "payments__actor__user", "payments__remittance", "payments__bank_share"
+    )
 
     def get_queryset(self):
         from django.db.models import Prefetch
@@ -257,6 +266,8 @@ class Charges(CreateRecords):
         payment = scoped(request, Payment, request.data.get("payment"))
         if payment.charge_id != charge.pk or payment.reversed_reason:
             raise ValidationError("核销流水不属于本账单或已冲销。")
+        if hasattr(payment, "bank_share"):
+            raise ValidationError("异币收付须按原分摊整笔冲回，请核对实际流水。")
         reverse_allocations(request, [payment], text_input(request, "reason"), payment.remittance)
         return self.saved(charge)
 

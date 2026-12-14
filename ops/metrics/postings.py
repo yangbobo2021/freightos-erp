@@ -24,16 +24,17 @@ from .query import chunks
 
 CALCULATION = (
     "按凭证生效日统计，含税与代收代付。核销含预款抵扣并减冲回。"
-    "资金含预收预付、退回和收付冲回，不重复计算抵扣。期初迁入及转回仅改变未结余额。单票属性取当前记录。"
+    "异币收付按账单币种核销、银行币种计资金。资金含预收预付、退回和收付冲回，不重复计算抵扣。期初迁入及转回仅改变未结余额。单票属性取当前记录。"
     "|By effective voucher date, including tax and pass-throughs. Settlements include advance "
-    "applications less reversals. Cash includes advances, refunds and reversals, never offsets. "
+    "applications less reversals. Use the bill currency for settlements and the bank currency for cash. "
+    "Cash includes advances, refunds and reversals, never offsets. "
     "Opening imports and returns affect outstanding balances only. "
     "Shipment attributes reflect current records."
 )
 DIMS = ("event", "party", "side", "item", "currency", "pass_through", "job", *JOBS)
 BILL = {"invoice", "credit", "void"}
-RECEIPT = {"payment", "offset"}
-UNDONE = {"reversal", "restore"}
+RECEIPT = {"payment", "offset", "fx_payment"}
+UNDONE = {"reversal", "restore", "fx_reversal"}
 ZERO = Decimal(0)
 
 

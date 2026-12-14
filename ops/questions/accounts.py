@@ -195,11 +195,16 @@ def bill(q, b):
                 if p["reference"].startswith(OFFSET)
                 else t("已核销", "Applied")
             )
+            note = f"{label} · {p['paid_on']} · {line['number']}"
+            if share := p.get("bank_share"):
+                note += (
+                    t(" · 银行分摊 ", " · Bank share ") + share["currency"] + " " + share["amount"]
+                )
             payments.append(
                 dict(
                     label=p["reference"],
                     value=c + " " + p["amount"],
-                    note=f"{label} · {p['paid_on']} · {line['number']}",
+                    note=note,
                     to=f"/remittances/{p['remittance']}"
                     if p["remittance"]
                     else f"/charges/{line['charge']}",

@@ -51,7 +51,13 @@ def header(b):
     )
 
 
-def line_data(row, code, *, actual=True):
+def bank_share(payment):
+    if share := getattr(payment, "bank_share", None):
+        code = payment.remittance.currency
+        return dict(currency=code, amount=formatted(share.bank_amount, code))
+
+
+def line_data(row, code, *, actual=True, bank=False):
     c = row.charge
     payments = (
         [
@@ -62,6 +68,7 @@ def line_data(row, code, *, actual=True):
                 reference=p.reference,
                 remittance=p.remittance_id,
                 reversed_reason=p.reversed_reason,
+                **({"bank_share": share} if bank and (share := bank_share(p)) else {}),
             )
             for p in c.payments.all()
         ]

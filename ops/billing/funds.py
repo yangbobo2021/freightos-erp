@@ -271,6 +271,7 @@ def entry(req, o, group, kind, evidence):
         number=group.number,
         reference=group.reference,
         amount=group.amount,
+        currency=group.currency,
         paid_on=group.paid_on,
     )
     record_event(req, group, "funds", order=o.number, kind=kind)
@@ -284,6 +285,7 @@ def consume(req, o, value, day, number):
 
 def record(req, o):
     funds_status(o, "approved")
+    payment_rules.same_currency(req, o.currency)
     data = read(req, Proof)
     if data["amount"] != o.amount:
         raise ValidationError("实际金额与批复不符，请核对凭据或重新申请。")

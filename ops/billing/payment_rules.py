@@ -36,7 +36,16 @@ def check(request, entries, order):
         raise Conflict("资金申请状态已变更。")
 
 
-def bank_entry(request, direction, party, currency, reference, amount, paid_on, *, internal=False):
+def same_currency(req, currency):
+    if (
+        "bank_currency" in req.data
+        or "bank_amount" in req.data
+        or req.data.get("currency", currency) != currency
+    ):
+        raise ValidationError("请从异币收付核对两端金额和银行凭据。")
+
+
+def bank_identity(request, direction, party, currency, reference, paid_on, *, internal=False):
     lock.check(request, paid_on)
     if paid_on > timezone.localdate():
         raise ValidationError("收付款日期不能晚于今天。")
@@ -47,8 +56,15 @@ def bank_entry(request, direction, party, currency, reference, amount, paid_on, 
     )
     if Remittance.objects.filter(**identity, reference__iexact=reference).exists():
         raise Conflict("本单位该方向、币种的流水参考号已登记。")
+    return identity
+
+
+def bank_entry(request, direction, party, currency, reference, amount, paid_on, *, internal=False):
     from ..access import next_number
 
+    identity = bank_identity(
+        request, direction, party, currency, reference, paid_on, internal=internal
+    )
     return Remittance.objects.create(
         **identity,
         reference=reference,

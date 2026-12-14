@@ -143,11 +143,18 @@ def details(item, company):
         )
         .order_by("effective_on", "pk")
         .values(
-            "charge_id", "effective_on", "delta", "event", "payment__remittance__funds_move__kind"
+            "charge_id",
+            "effective_on",
+            "delta",
+            "event",
+            "payment__remittance__funds_move__kind",
+            "payment__bank_share__bank_amount",
         )
     ):
         kind = e["event"]
-        if e["payment__remittance__funds_move__kind"] == "offset":
+        if e["payment__bank_share__bank_amount"] is not None:
+            kind = "fx_payment" if kind == "payment" else "fx_reversal"
+        elif e["payment__remittance__funds_move__kind"] == "offset":
             kind = "offset" if kind == "payment" else "restore"
         events.append(
             dict(

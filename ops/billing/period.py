@@ -26,6 +26,8 @@ FIELDS = (
     "tax",
     "bank",
     "reversed",
+    "fx_applied",
+    "fx_cash",
     "offset",
     "restored",
     "closing",
@@ -130,11 +132,30 @@ def postings(ws, period):
             "delta",
             "tax_delta",
             "payment__remittance_id",
+            "payment__bank_share__bank_amount",
             "payment__remittance__number",
             "payment__remittance__funds_move__kind",
         )
         .order_by("charge_id", "effective_on", "id")
         .iterator(chunk_size=500)
+    )
+
+
+def foreign_cash(ws, period):
+    # Filter by bank currency separately. A receipt may be the only activity
+    # denominated in this currency for the counterparty.
+    return (
+        AccountEntry.objects.filter(
+            workspace=ws,
+            charge__direction=period["direction"],
+            event__in=("payment", "reversal"),
+            effective_on__range=(period["from_on"], period["as_of"]),
+            payment__bank_share__bank_amount__gt=0,
+            **{"payment__remittance__" + k: v for k, v in filter_for(period).items()},
+        )
+        .select_related("charge__shipment", "payment__bank_share", "payment__remittance")
+        .order_by("id")
+        .iterator(chunk_size=300)
     )
 
 
@@ -184,6 +205,10 @@ def period_report(ws, period):
             row["bank"] -= value
         elif kind == "reversal":
             row["reversed"] += value
+        elif kind in ("fx_payment", "fx_reversal"):
+            row["fx_applied"] -= value
+        elif kind in ("fx_cash", "fx_return"):
+            row["fx_cash"] += note["cash_delta"]
         elif kind == "offset":
             row["offset"] -= value
         elif kind == "restore":
@@ -221,7 +246,9 @@ def period_report(ws, period):
             if day >= start and x["inferred"]:
                 row["inferred"] = True
             offset = x["payment__remittance__funds_move__kind"] == "offset"
-            if offset:
+            if x["payment__bank_share__bank_amount"] is not None:
+                event = "fx_payment" if event == "payment" else "fx_reversal"
+            elif offset:
                 event = "offset" if event == "payment" else "restore"
             add(
                 row,
@@ -278,6 +305,28 @@ def period_report(ws, period):
                 )
             )
 
+    for entry in foreign_cash(ws, period):
+        charge, transfer = entry.charge, entry.payment.remittance
+        share = entry.payment.bank_share.bank_amount
+        paid = entry.event == "payment"
+        add(
+            account(transfer.party, transfer.currency),
+            entry.effective_on,
+            (entry.created_at, 1, entry.pk),
+            "fx_cash" if paid else "fx_return",
+            cash_delta=share if paid else -share,
+            reference=entry.reference,
+            invoice=charge.invoice,
+            charge=charge.pk,
+            number=charge.number,
+            item=charge.item,
+            shipment=charge.shipment_id,
+            job=charge.shipment.number if charge.shipment_id else "",
+            remittance=transfer.pk,
+            transaction=transfer.number,
+            inferred=entry.inferred,
+        )
+
     for move in cash_events(ws, period):
         order = move.order
         transfer = move.remittance
@@ -312,13 +361,14 @@ def period_report(ws, period):
             - r["credits"]
             - r["bank"]
             + r["reversed"]
+            - r["fx_applied"]
             - r["offset"]
             + r["restored"]
         )
         r["available"] = (
             r["advance_opening"] + r["advances"] - r["refunds"] - r["offset"] + r["restored"]
         )
-        r["cash"] = r["bank"] - r["reversed"] + r["advances"] - r["refunds"]
+        r["cash"] = r["bank"] - r["reversed"] + r["advances"] - r["refunds"] + r["fx_cash"]
         if r["closing"] != sum(r[k] for k in BUCKETS) or r["available"] < 0:
             raise ValidationError("对账差额未平，需核查业务日期和登记凭据。")
         if not detail and not any((r["items"], r["closing"], r["available"])):
@@ -364,6 +414,9 @@ def period_report(ws, period):
     # no cutover movement within the statement window.
     if not any(item["event"] in ("opening", "opening_return") for item in history):
         summary.pop("transfer")
+    if not any(item["event"].startswith("fx_") for item in history):
+        summary.pop("fx_applied")
+        summary.pop("fx_cash")
     report = dict(
         **header,
         summary=summary,

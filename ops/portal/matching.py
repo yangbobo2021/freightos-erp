@@ -64,7 +64,7 @@ def receipts(a, by_charge, expected):
             | Q(amount=a.amount, paid_on__range=near)
             | Q(amount=a.amount, allocations__charge_id__in=by_charge)
         )
-        .select_related("funds_move", "client_advice")
+        .select_related("funds_move", "client_advice", "conversion")
         .defer("client_advice__data", "client_advice__text")
         .prefetch_related("allocations")
         .distinct()
@@ -85,6 +85,7 @@ def receipts(a, by_charge, expected):
             and not reversed_any
             and r.amount == a.amount
             and not hasattr(r, "funds_move")
+            and not hasattr(r, "conversion")
         )
         taken = hasattr(r, "client_advice")
         output.append(

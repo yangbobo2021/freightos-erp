@@ -1877,5 +1877,14 @@
   "并票费用有变化，请重新选择。": "The linked charge changed. Select it again.",
   "只有并票计费可关联其他单票的费用。": "Only shared billing can refer to a charge on another shipment.",
   "申请人可撤回，复核须由另一位财务或主管办理。": "Only the applicant can withdraw. Another finance officer or manager must review.",
-  "计费依据已失效，请退回并重新核对。": "The basis is out of date. Return it for another check."
+  "计费依据已失效，请退回并重新核对。": "The basis is out of date. Return it for another check.",
+  "已批付款请使用原申请的全部分摊。": "Use the complete allocation of the approved payment request.",
+  "请重新核对已批准的供应商付款申请。": "Check the approved supplier payment request again.",
+  "请先选择原币核销项目。": "Choose the items to apply in invoice currency.",
+  "请核对原账币种并选择不同的银行币种。": "Check the invoice currency and choose a different bank currency.",
+  "所选费用的结算档案不一致，请分开核实。": "The settlement profiles differ. Check the charges separately.",
+  "此费用已使用同一收付凭据。": "This transfer reference was already used for a selected charge.",
+  "请先核对两端金额、银行凭据与当前分摊再确认。": "Check both totals, bank evidence and the current allocation before confirming.",
+  "异币收付须按原分摊整笔冲回，请核对实际流水。": "Reverse the entire cross-currency payment from its original transfer.",
+  "请从异币收付核对两端金额和银行凭据。": "Review both amounts and the bank evidence under cross-currency settlement."
 }

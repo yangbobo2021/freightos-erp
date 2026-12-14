@@ -9,7 +9,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
 from ..access import FINANCE, require
-from ..billing.models import AccountEntry, FundsMovement
+from ..billing.models import AccountEntry, Conversion, FundsMovement
 from ..exchange.models import RateSheet
 from ..exchange.service import verify
 from ..models import Charge, Role
@@ -49,7 +49,13 @@ def available_units(ws, report):
             .values_list("remittance__currency", flat=True)
             .distinct()
         )
-        return sorted(set(fees).union(advances))
+        bank = (
+            Conversion.objects.filter(workspace=ws)
+            .order_by()
+            .values_list("remittance__currency", flat=True)
+            .distinct()
+        )
+        return sorted(set(fees).union(advances, bank))
     if report.key == "billflow":
         from .billflow import receivables
 

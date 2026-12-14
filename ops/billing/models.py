@@ -527,3 +527,32 @@ class FeeBasis(Numbered):
             ),
         ]
         indexes = [m.Index(fields=["workspace", "state", "shipment"])]
+
+
+class Conversion(Record):
+    """Two evidenced totals, neither one inferred from a management exchange rate."""
+
+    remittance = m.OneToOneField("ops.Remittance", on_delete=m.PROTECT, related_name="conversion")
+    applied_currency = m.CharField(max_length=3)
+    applied_amount = m.DecimalField(max_digits=19, decimal_places=3)
+    terms = m.CharField(max_length=300)
+    evidence = m.CharField(max_length=300)
+    digest = m.CharField(max_length=64)
+
+    class Meta:
+        constraints = [
+            m.CheckConstraint(condition=m.Q(applied_amount__gt=0), name="positive_fx_application")
+        ]
+
+
+class BankShare(Record):
+    """This allocation's share of the actual transfer in the bank currency."""
+
+    conversion = m.ForeignKey(Conversion, on_delete=m.PROTECT, related_name="shares")
+    payment = m.OneToOneField("ops.Payment", on_delete=m.PROTECT, related_name="bank_share")
+    bank_amount = m.DecimalField(max_digits=19, decimal_places=3)
+
+    class Meta:
+        constraints = [
+            m.CheckConstraint(condition=m.Q(bank_amount__gte=0), name="nonnegative_fx_share")
+        ]

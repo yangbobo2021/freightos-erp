@@ -36,9 +36,14 @@ def customer(req, st):
         return None
     # Include contributions to opening balances, even if they have no visible event this period.
     entries = AccountEntry.objects.filter(
+        Q(charge__currency=st.currency)
+        | Q(
+            payment__bank_share__bank_amount__gt=0,
+            payment__remittance__currency=st.currency,
+            effective_on__gte=st.from_on,
+        ),
         workspace=ws,
         charge__party=st.party,
-        charge__currency=st.currency,
         charge__direction="AR",
         effective_on__lte=st.as_of,
     )
@@ -91,6 +96,7 @@ def current_copy(req, st):
                 "job",
                 "item",
                 "delta",
+                *(["cash_delta"] if "cash_delta" in r else []),
                 "balance",
                 "funds",
                 "available",

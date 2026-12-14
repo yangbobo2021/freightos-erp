@@ -88,7 +88,11 @@ def describe(o, detail):
                     actor=name(m.remittance.actor),
                     reference=m.remittance.reference,
                     evidence=m.evidence,
-                    amount=money(m.remittance.amount),
+                    amount=money(
+                        o.amount if hasattr(m.remittance, "conversion") else m.remittance.amount
+                    ),
+                    bank_currency=m.remittance.currency,
+                    bank_amount=formatted(m.remittance.amount, m.remittance.currency),
                     reversed=money(
                         sum(p.amount for p in m.remittance.allocations.all() if p.reversed_reason)
                     ),
@@ -138,6 +142,7 @@ class Funds(ReadRecords):
                 "lines__charge__shipment",
                 "moves__remittance__allocations",
                 "moves__remittance__actor__user",
+                "moves__remittance__conversion",
                 "refunds",
             )
         return query

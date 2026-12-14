@@ -20,7 +20,9 @@ MONEY_LABELS = {
     "transfer": ("期初迁入净额", "Net carried in"),
     "booked": ("开立", "Billed"),
     "credits": ("冲减", "Credits"),
-    "bank": ("银行核销", "Settled by bank"),
+    "bank": ("同币核销", "Same-currency settlement"),
+    "fx_applied": ("异币抵账净额", "Net cross-currency settlement"),
+    "fx_cash": ("异币收付净额", "Net cross-currency cash"),
     "reversed": ("收付冲回", "Reversals"),
     "offset": ("预款抵扣", "Deposit applied"),
     "restored": ("抵扣冲回", "Reinstated"),
@@ -53,6 +55,7 @@ COMMON = {
     "item": ("项目", "Service"),
     "transaction": ("流水号", "Transfer ID"),
     "delta": ("未结变动", "Account change"),
+    "cash_delta": ("异币银行变动", "Cross-currency bank change"),
     "funds": ("预款变动", "Advance change"),
     "balance": ("未结余额", "Amount due"),
     "issued": ("开立日", "Issued"),
@@ -67,6 +70,10 @@ EVENTS = {
     "opening_return": ("期初转回", "Balance returned"),
     "invoice": ("开立", "Invoice"),
     "payment": ("收付", "Bank settlement"),
+    "fx_payment": ("异币抵账", "Cross-currency settlement"),
+    "fx_reversal": ("异币抵账冲回", "Settlement reversed"),
+    "fx_cash": ("异币银行收付", "Cross-currency bank transfer"),
+    "fx_return": ("异币银行冲回", "Bank transfer reversed"),
     "reversal": ("收付冲回", "Reversal"),
     "credit": ("冲减", "Credit"),
     "void": ("作废", "Void"),
@@ -75,7 +82,7 @@ EVENTS = {
     "offset": ("抵扣", "Applied advance"),
     "restore": ("抵扣冲回", "Reinstatement"),
 }
-MONETARY = set(FIELDS) | {"delta", "funds", "balance", "amount", "paid"}
+MONETARY = set(FIELDS) | {"cash_delta", "delta", "funds", "balance", "amount", "paid"}
 
 
 def workbook(request, report, number="", *, public=False):
@@ -97,7 +104,7 @@ def workbook(request, report, number="", *, public=False):
     )
 
     def value(r, k):
-        v = r.get("transfer", "0") if k == "transfer" else r[k]
+        v = r.get(k, "0") if k in ("transfer", "fx_applied", "fx_cash", "cash_delta") else r[k]
         if k in MONETARY:
             return Decimal(v)
         if k == "event":
@@ -123,8 +130,9 @@ def workbook(request, report, number="", *, public=False):
 
     keys = ["party", "currency", "count", "items", *MONEY_LABELS, "inferred"]
     if "summary" in report:
-        if "transfer" not in report["summary"]:
-            keys.remove("transfer")
+        for key in ("transfer", "fx_applied", "fx_cash"):
+            if key not in report["summary"]:
+                keys.remove(key)
         tables = [
             table("对账单", "Summary", keys, [report["summary"]]),
             table(
@@ -140,6 +148,7 @@ def workbook(request, report, number="", *, public=False):
                     "number",
                     "transaction",
                     "delta",
+                    *(["cash_delta"] if "fx_cash" in report["summary"] else []),
                     "balance",
                     "funds",
                     "available",

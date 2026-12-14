@@ -14,7 +14,7 @@ from .access import FINANCE, LEADS, Conflict, record_event, revise
 from .billing import account, allocation, payment_rules
 from .charge_sources import ensure_editable, payable, with_sources
 from .localization import message as localized
-from .models import Charge, Payment, Remittance
+from .models import Charge, Payment, Remittance, Role
 from .money import AmountOutput, formatted, require_amount
 from .records import ReadRecords, RecordSerializer, text_input
 
@@ -27,8 +27,10 @@ def received(charge):
     return sum((p.amount for p in charge.payments.all() if not p.reversed_reason), ZERO)
 
 
-def settle(request, entries, paid_on, reference, total, *, order=None):
+def settle(request, entries, paid_on, reference, total, *, order=None, conversion=None):
     """Every entry has the same bank reference, direction, party and currency."""
+    if not conversion:
+        payment_rules.same_currency(request, entries[0][0].currency)
     if paid_on > timezone.localdate():
         raise ValidationError("收付款日期不能晚于今天。")
     payment_rules.check(request, entries, order)
@@ -50,16 +52,22 @@ def settle(request, entries, paid_on, reference, total, *, order=None):
     if total != sum(amount for _, amount in entries):
         raise ValidationError("本次实收付金额与分摊合计不符。")
     first = entries[0][0]
+    code, value = (
+        (conversion["bank_currency"], conversion["bank_amount"])
+        if conversion
+        else (first.currency, total)
+    )
     group = payment_rules.bank_entry(
         request,
         first.direction,
         first.party,
-        first.currency,
+        code,
         reference,
-        total,
+        value,
         paid_on,
         internal=order is not None and order.kind == "advance",
     )
+    applied = []
     for charge, amount in entries:
         payment = Payment.objects.create(
             workspace=request.workspace,
@@ -70,6 +78,7 @@ def settle(request, entries, paid_on, reference, total, *, order=None):
             actor=request.member,
             remittance=group,
         )
+        applied.append(payment)
         account.payment(request, payment)
         revise(charge, state="paid" if amount == balances[charge.pk] else "invoiced")
         record_event(
@@ -82,13 +91,17 @@ def settle(request, entries, paid_on, reference, total, *, order=None):
             reference=reference,
             remittance=group.number,
         )
+    if conversion:
+        from .billing.crosspay import record
+
+        record(request, group, applied, conversion)
     account.changed([c for c, _ in entries])
     record_event(
         request,
         group,
         "allocate",
         reference=reference,
-        amount=total,
+        amount=value,
         currency=group.currency,
         items=len(entries),
     )
@@ -98,6 +111,10 @@ def settle(request, entries, paid_on, reference, total, *, order=None):
 def reverse_allocations(request, payments, reason, group):
     if not payments:
         raise ValidationError("此流水没有有效核销。")
+    if group and hasattr(group, "conversion"):
+        from .billing.crosspay import whole
+
+        whole(group, payments)
     for p in payments:
         charge = p.charge
         ensure_editable(charge)
@@ -133,7 +150,10 @@ def reverse_allocations(request, payments, reason, group):
             request,
             group,
             "reverse",
-            amount=sum(p.amount for p in payments),
+            amount=group.amount
+            if hasattr(group, "conversion")
+            else sum(p.amount for p in payments),
+            currency=group.currency,
             charges=[p.charge.number for p in payments],
             reason=reason,
         )
@@ -155,6 +175,13 @@ class AllocationRequest(serializers.Serializer):
 
 
 class Allocated(AmountOutput, RecordSerializer):
+    currency = serializers.CharField(source="charge.currency", read_only=True)
+    bank_amount = serializers.SerializerMethodField()
+
+    def get_bank_amount(self, obj):
+        part = getattr(obj, "bank_share", None)
+        return formatted(part.bank_amount, obj.remittance.currency) if part else None
+
     number = serializers.CharField(source="charge.number", read_only=True)
     invoice = serializers.CharField(source="charge.invoice", read_only=True)
     item = serializers.CharField(source="charge.item", read_only=True)
@@ -170,6 +197,20 @@ class RemittanceSerializer(AmountOutput, RecordSerializer):
     source = serializers.CharField(source="funds_move.kind", default="bank", read_only=True)
     funds = serializers.IntegerField(source="funds_move.order_id", default=None, read_only=True)
     cash = serializers.SerializerMethodField()
+    applied_currency = serializers.SerializerMethodField()
+    exchange = serializers.SerializerMethodField()
+
+    def get_applied_currency(self, obj):
+        link = getattr(obj, "conversion", None)
+        return link.applied_currency if link else obj.currency
+
+    def get_exchange(self, obj):
+        from .billing.crosspay import proof
+
+        if not hasattr(obj, "conversion"):
+            return None
+        req = self.context.get("request")
+        return proof(obj, private=bool(req and req.member.role in (*FINANCE, Role.AUDITOR)))
 
     def get_cash(self, obj):
         move = getattr(obj, "funds_move", None)
@@ -177,12 +218,17 @@ class RemittanceSerializer(AmountOutput, RecordSerializer):
             return formatted(0, obj.currency)
         if move and move.kind in ("advance", "refund"):
             return formatted(obj.amount, obj.currency)
+        if hasattr(obj, "conversion"):
+            return formatted(
+                obj.amount if any(not x.reversed_reason for x in obj.allocations.all()) else 0,
+                obj.currency,
+            )
         return self.get_effective(obj)
 
     def get_effective(self, obj):
         return formatted(
             sum((part.amount for part in obj.allocations.all() if not part.reversed_reason), ZERO),
-            obj.currency,
+            self.get_applied_currency(obj),
         )
 
     class Meta(RecordSerializer.Meta):
@@ -191,9 +237,9 @@ class RemittanceSerializer(AmountOutput, RecordSerializer):
 
 class Remittances(ReadRecords):
     commercial_only = True
-    queryset = Remittance.objects.select_related("actor__user", "funds_move").prefetch_related(
-        "allocations__charge"
-    )
+    queryset = Remittance.objects.select_related(
+        "actor__user", "funds_move", "conversion"
+    ).prefetch_related("allocations__charge", "allocations__bank_share")
     serializer_class = RemittanceSerializer
     write_roles = FINANCE
     action_roles = {"reverse": LEADS}
@@ -207,6 +253,19 @@ class Remittances(ReadRecords):
         selected = [p for p in group.allocations.all() if not p.reversed_reason]
         reverse_allocations(request, selected, text_input(request, "reason"), group)
         return self.saved(group)
+
+    @action(detail=False, methods=["post"], url_path="exchange-preview")
+    def exchange_preview(self, request):
+        from .billing.crosspay import handle
+
+        return Response(handle(request, confirm=False))
+
+    @action(detail=False, methods=["post"])
+    def exchange(self, request):
+        from .billing.crosspay import handle
+
+        group = handle(request, confirm=True)
+        return Response(self.get_serializer(self.get_queryset().get(pk=group.pk)).data, status=201)
 
     @action(detail=False, methods=["post"])
     def suggest(self, request):

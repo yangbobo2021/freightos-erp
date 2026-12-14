@@ -217,3 +217,4 @@ meta.md       规约的规约
 | [billflow.md](packages/billflow.md) | 签收与应收开立 |
 | [prebill.md](packages/prebill.md) | 签收后制单建议 |
 | [feecheck.md](packages/feecheck.md) | 签收后计费完整性 |
+| [crosspay.md](packages/crosspay.md) | 跨币种收付核销 |

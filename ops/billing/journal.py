@@ -20,6 +20,7 @@ from .models import AccountEntry, BillLine, CostAccrual, FundsMovement
 
 ACCOUNTS = {
     "cash": ("收付资金", "Cash movements"),
+    "exchange": ("异币收付过渡", "Cross-currency clearing"),
     "receivable": ("客户应收", "Receivables"),
     "prepaid": ("供应商预付", "Supplier advances"),
     "payable": ("供应商应付", "Payables"),
@@ -98,6 +99,8 @@ def postings(workspace, after, through):
             "charge__shipment_id",
             "charge__shipment__number",
             "payment__remittance_id",
+            "payment__remittance__currency",
+            "payment__bank_share__bank_amount",
             "payment__remittance__number",
             "payment__remittance__funds_move__kind",
             "payment__remittance__funds_move__order_id",
@@ -122,20 +125,18 @@ def postings(workspace, after, through):
             moves[account] = tax - value
             moves["sales_tax" if sale else "cost_tax"] = -tax
         elif event in ("payment", "reversal"):
-            if r["payment__remittance__funds_move__kind"] == "offset":
+            if r["payment__bank_share__bank_amount"] is not None:
+                moves["exchange"] = -value
+                event = "fx_payment" if event == "payment" else "fx_reversal"
+            elif r["payment__remittance__funds_move__kind"] == "offset":
                 moves["deposit" if sale else "prepaid"] = -value
                 event = "offset" if event == "payment" else "restore"
             else:
                 moves["cash"] = -value
         else:
             raise ValidationError("无法识别此账款变动，请核实来源。")
-        yield voucher(
-            f"J{r['id']:09d}",
-            r["effective_on"],
-            event,
-            r["charge__currency"],
-            direction,
-            moves,
+        key = f"J{r['id']:09d}"
+        details = dict(
             actor=r["actor_id"],
             party=r["charge__party"],
             number=r["charge__number"],
@@ -151,6 +152,23 @@ def postings(workspace, after, through):
             funds=r["payment__remittance__funds_move__order_id"],
             inferred=r["inferred"],
         )
+        day = r["effective_on"]
+        yield voucher(key, day, event, r["charge__currency"], direction, moves, **details)
+        # One partner voucher for each nonzero share, never a second header cash line.
+        if event in ("fx_payment", "fx_reversal") and (
+            share := r["payment__bank_share__bank_amount"]
+        ):
+            paid = event == "fx_payment"
+            cash = (sign if paid else -sign) * share
+            yield voucher(
+                key + "-B",
+                day,
+                "fx_cash" if paid else "fx_return",
+                r["payment__remittance__currency"],
+                direction,
+                {"cash": cash, "exchange": -cash},
+                **details,
+            )
 
 
 def deposits(workspace, after, through):
