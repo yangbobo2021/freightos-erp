@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """A forwarder can receive work and settle without also operating an independent business."""
 
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -121,12 +122,16 @@ class OperatingBoundary(SimpleTestCase):
             self.assertIn(BOARDS[key].info()["title"][0], text)
 
     def test_unexplained_duplicate_misclassified_and_unusable_work_fail_review(self):
+        def rejects(slug):
+            # "orders" must never match "carrier-orders".
+            return self.assertRaisesRegex(ValueError, rf"(?<![\w-]){re.escape(slug)}(?![\w-])")
+
         valid = read_csv(BASE / "boards.csv")
         goals = read_csv(BASE / "outcomes.csv")
         for slug in sorted(product.BASE):
             target = next(row for row in valid if row["board"] == slug)
             others = [row for row in valid if row["board"] != slug]
-            with self.assertRaisesRegex(ValueError, slug):
+            with rejects(slug):
                 partition(BOARDS, others, goals)
             for wrong in (
                 dict(decision=" "),
@@ -141,12 +146,12 @@ class OperatingBoundary(SimpleTestCase):
                 dict(goals=""),
                 dict(goals="G001 G001"),
             ):
-                with self.assertRaisesRegex(ValueError, slug):
+                with rejects(slug):
                     partition(BOARDS, [*others, {**target, **wrong}], goals)
-            with self.assertRaisesRegex(ValueError, slug):
+            with rejects(slug):
                 partition(BOARDS, [*valid, target], goals)
         for slug in sorted(set(BOARDS) - product.BASE | {"not-a-board"}):
-            with self.assertRaisesRegex(ValueError, slug):
+            with rejects(slug):
                 partition(BOARDS, [*valid, dict(valid[0], board=slug)], goals)
         with TemporaryDirectory() as home:
             path = Path(home) / "responsibilities.md"

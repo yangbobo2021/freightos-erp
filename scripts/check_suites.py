@@ -108,11 +108,13 @@ def main():
 
     django.setup()
     from scripts.measure_catalog import check as catalog_check
-    from scripts.reference_scope import BASE, read_csv, selected
+    from scripts.reference_scope import BASE, check_decisions, delivery_rules, read_csv, selected
     from scripts.responsibilities import check as board_check
 
     if args.write_catalog and (args.complete or args.observed):
         parser.error("Regenerate the catalog separately from execution checks.")
+    targets = read_csv(BASE / "outcomes.csv")
+    check_decisions(targets, delivery_rules(read_csv(BASE / "rules.csv")))
     board_check(write=args.write_catalog)
     catalog_check(write=args.write_catalog)
     if args.write_catalog:
@@ -127,7 +129,7 @@ def main():
     partition("Playwright", w, x, y)
     if {s.split("::")[0] for s in y} != {f"web/tests/{name}.spec.ts" for name in names}:
         raise ValueError("Playwright operator manifest contains missing or unexpected files.")
-    goals = selected(read_csv(BASE / "outcomes.csv"), "base")
+    goals = selected(targets, "base")
     evidence = read_csv(BASE / "evidence.csv")
     outside, unrepresented = trace(goals, evidence, set(b + x), set(c + y))
     print(

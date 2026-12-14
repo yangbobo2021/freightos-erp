@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Check the inventory, absent scenarios and the distinction between evidence and sign-off."""
 
+from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -11,13 +12,16 @@ from ops.metrics.views import REPORTS
 from scripts.measure_catalog import TARGET, check, render, sizes, validate
 from scripts.reference_scope import (
     BASE,
+    check_decisions,
     check_inventory,
+    delivery_rules,
     differences,
     parse,
     read_csv,
     release_checks,
     selected,
 )
+from scripts.reference_scope import report as scope_report
 
 
 class ScopeTests(SimpleTestCase):
@@ -60,6 +64,84 @@ class ScopeTests(SimpleTestCase):
 
         self.assertTrue(proofs("G026"))
         self.assertFalse(proofs("G026") & proofs("F036"))
+
+    def test_classify_all_business_goals_independently_of_specialist_boards(self):
+        groups = read_csv(BASE / "rules.csv")
+        rules = delivery_rules(groups)
+        check_decisions(self.goals, rules)
+        self.assertCountEqual(rules, [r["id"] for r in self.goals])
+        expected = {
+            "forwarding": 84,
+            "billing": 19,
+            "analytics": 13,
+            "intelligence": 32,
+            "external": 73,
+            "extension": 201,
+        }
+        self.assertEqual(Counter(r["track"] for r in self.goals), expected)
+        for tag, n in expected.items():
+            items = selected(self.goals, tag)
+            self.assertEqual(len(items), n)
+            self.assertCountEqual(
+                [v["id"] for v in items], [k for k, v in rules.items() if v["track"] == tag]
+            )
+        basic = {v["id"] for v in selected(self.goals, "base")}
+        self.assertEqual(len(basic), 148)
+        for tag, keys in [
+            ("forwarding", "A001 A014 F001 F002 F005 F014 F015 F050 G001 G020 G026 K004"),
+            ("billing", "F006 F102 F106 G007 G009 G011 G021 G023 G024"),
+            ("analytics", "F020 F128 F149 F150 G012 G013 G014 G015 G025"),
+            ("intelligence", "N001 N012 N016 N018 F113 G016 G017 G018 G019"),
+            ("extension", "F036 F099 K003 Y001 R001 E001 T001 V001 W001 B001"),
+            ("external", "A015 A016 A017 F051 F108 F140 N013"),
+        ]:
+            for k in keys.split():
+                self.assertEqual(rules[k]["track"], tag, k)
+                self.assertEqual(k in basic, tag not in ("extension", "external"), k)
+        self.assertEqual(
+            [rules[k]["type"] for k in ["A001", "A015", "A016", "F140", "F005", "F106"]],
+            ["business", "network", "regional", "assurance", "network", "regional"],
+        )
+        manual = (BASE.parent / "capabilities.md").read_text(encoding="utf-8")
+        self.assertEqual(scope_report(self.goals, self.rows, self.evidence), manual)
+        for group in groups:
+            self.assertTrue(group["reason"].strip())
+            self.assertIn("| " + group["ids"] + " | " + group["reason"] + " |", manual)
+        for row in self.goals:
+            self.assertTrue(row["role"].strip() and row["goal"].strip())
+            self.assertEqual(
+                (row["track"], row["type"]), (rules[row["id"]]["track"], rules[row["id"]]["type"])
+            )
+            self.assertEqual(manual.count("\n| " + row["id"] + " | "), 1)
+
+    def test_unapproved_scope_changes_and_incomplete_justifications_are_identified(self):
+        groups = read_csv(BASE / "rules.csv")
+        rules = delivery_rules(groups)
+        for i, item in enumerate(self.goals):
+            key = item["id"]
+            self.assertIn(key, rules)
+            for field, target in [
+                (
+                    "track",
+                    "forwarding" if item["track"] in ("extension", "external") else "extension",
+                ),
+                ("type", "assurance" if item["type"] == "business" else "business"),
+            ]:
+                wrong = dict(item, **{field: target})
+                with self.assertRaisesRegex(ValueError, rf"scope {key}$"):
+                    check_decisions([*self.goals[:i], wrong, *self.goals[i + 1 :]], rules)
+            with self.assertRaisesRegex(ValueError, rf"scope {key}$"):
+                check_decisions(self.goals, {x: y for x, y in rules.items() if x != key})
+            with self.assertRaisesRegex(ValueError, rf"scope decisions {key}$"):
+                check_decisions([*self.goals[:i], *self.goals[i + 1 :]], rules)
+            with self.assertRaisesRegex(ValueError, rf"Duplicate scope decision for {key}$"):
+                delivery_rules([*groups, dict(rules[key], ids=key)])
+        for group in groups:
+            with self.assertRaisesRegex(ValueError, "Missing scope decision"):
+                delivery_rules([dict(group, reason=" ")])
+        for invalid in ("F003-002", "A001-B003", "G000", "G002-0", "n018", "A1234", ""):
+            with self.assertRaises(ValueError):
+                delivery_rules([dict(groups[0], ids=invalid)])
 
     def test_release_checks_require_current_evidence(self):
         old = [

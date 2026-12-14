@@ -137,21 +137,51 @@ TRACKS = {
     "external": "外部服务与核验",
 }
 CORE = ("forwarding", "billing", "analytics", "intelligence")
-REQUIRED_CORE = {
-    **{
-        f"G{n:03d}": key
-        for key, nums in [
-            ("forwarding", (*range(1, 7), 20, 22, 26)),
-            ("billing", (*range(7, 12), 21, 23, 24)),
-            ("analytics", (*range(12, 16), 25)),
-            ("intelligence", range(16, 20)),
-        ]
-        for n in nums
-    },
-    **{key: "forwarding" for key in ("F014", "F015", "F050")},
-    **{f"A{n:03d}": "forwarding" for n in range(1, 15)},
-    **{f"N{n:03d}": "intelligence" for n in range(1, 19) if n != 13},
-}
+
+
+def delivery_rules(groups):
+    """Review by business responsibility, independently of how the product is organised."""
+    decisions = {}
+    for row in groups:
+        keys = (row.get("ids") or "").split()
+        if (
+            not keys
+            or row.get("track") not in TRACKS
+            or row.get("type") not in TYPES
+            or not (row.get("reason") or "").strip()
+        ):
+            raise ValueError("Missing scope decision for " + " ".join(keys))
+        for span in keys:
+            m = re.fullmatch(r"([A-Z])([0-9]{3})(?:-([0-9]{3}))?", span)
+            if not m:
+                raise ValueError("Invalid scope range " + span)
+            prefix, start, stop = m.groups()
+            lo, hi = int(start), int(stop or start)
+            if lo < 1 or lo > hi:
+                raise ValueError("Invalid scope range " + span)
+            for n in range(lo, hi + 1):
+                key = f"{prefix}{n:03d}"
+                if key in decisions:
+                    raise ValueError("Duplicate scope decision for " + key)
+                decisions[key] = row
+    return decisions
+
+
+def check_decisions(targets, decisions):
+    seen = set()
+    for row in targets:
+        k = row["id"]
+        expected = decisions.get(k)
+        if (
+            k in seen
+            or not expected
+            or row.get("track") != expected["track"]
+            or row.get("type") != expected["type"]
+        ):
+            raise ValueError("Missing or inconsistent delivery scope " + k)
+        seen.add(k)
+    if extras := decisions.keys() - seen:
+        raise ValueError("Unregistered outcome in scope decisions " + ", ".join(sorted(extras)))
 
 
 def selected(targets, scope):
@@ -234,13 +264,8 @@ def check_inventory(rows, targets, evidence, root=ROOT):
             or not all(row.get(x, "").strip() for x in ("role", "domain", "goal"))
         ):
             raise ValueError("Incomplete/duplicate outcome " + k)
-        if (
-            (k == "F036" and row.get("track") != "extension")
-            or row.get("track") not in TRACKS
-            or (k in REQUIRED_CORE and row["track"] != REQUIRED_CORE[k])
-        ):
-            raise ValueError("Missing or inconsistent delivery scope " + k)
         goals[k] = row
+    check_decisions(targets, delivery_rules(read_csv(BASE / "rules.csv")))
     if set(goals) != {f"{p}{i:03d}" for p, n in REQUIRED.items() for i in range(1, n + 1)}:
         raise ValueError("Missing independent scenario family")
     position = Counter()
@@ -373,9 +398,20 @@ def report(targets, rows, evidence):
     ]
     domains = {label: selected(targets, key) for key, label in TRACKS.items()}
     counts = Counter(e["id"] for e in evidence)
+    rules = read_csv(BASE / "rules.csv")
     for domain, items in domains.items():
         out += [
             "## " + domain,
+            "",
+            "按[范围判定依据](scope/rules.csv)核查本组目标。范围和核验类型分别检查。",
+            "",
+            "| 类型 | 适用编号 | 划分理由 |",
+            "|---|---|---|",
+        ]
+        for rule in rules:
+            if TRACKS[rule["track"]] == domain:
+                out.append(f"| {TYPES[rule['type']]} | {rule['ids']} | {rule['reason']} |")
+        out += [
             "",
             "| 编号 | 业务域 | 业务结果 | 主责 | 类型 | 测试 |",
             "|---|---|---|---|---|---|",
