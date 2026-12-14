@@ -21,6 +21,9 @@ class MarketTests(BorderCase):
             for flow in ["import", "export"]:
                 with self.subTest(market=market, flow=flow):
                     d = self.market(market, flow)
+                    self.assertEqual(
+                        (d["jurisdiction"], d["flow"], d["mode"]), (market, flow, "air")
+                    )
                     self.assertTrue(d["source"].startswith("https://"))
                     self.assertGreaterEqual(len(d["fields"]), 5)
                     p = self.add(

@@ -129,6 +129,88 @@ class Releases(OutboundCase):
         self.act(r, "void", self.proof)
         self.call("patch", path, dict(destination="DEHAM"), 200, job["version"])
 
+    def test_same_sku_and_batches_stay_with_both_owners_on_allocation_and_void(self):
+        second = self.create("customers", {"name": "East books"})
+        owners = [self.customer, second]
+        contracts = [self.contract, self.terms(customer=second, reference="AG-6")]
+        products = [self.product("SAME", customer=x) for x in owners]
+        bins = [self.rack, self.bin("B")]
+        amounts = ((8, 4), (3, 7))
+        reserved = [[0, 0], [0, 0]]
+        orders = []
+        batches = ("LOT-1", "LOT-2")
+        for i, agreement in enumerate(contracts):
+            self.opening(
+                *(
+                    self.row(q, products[i], bins[i], batch=batches[k])
+                    for k, q in enumerate(amounts[i])
+                ),
+                contract=agreement,
+                ref=f"BEGIN-{i}",
+            )
+
+        def reconcile():
+            for i, agreement in enumerate(contracts):
+                statement = self.call(
+                    "get",
+                    agreement["link"][1:] + "/download/statement",
+                    {"version": self.view(agreement)["version"]},
+                )
+                self.assertEqual(
+                    (statement["owner"], statement["warehouse"], statement["agreement"]),
+                    (owners[i]["number"], "WEST", f"AG-{5 + i}"),
+                )
+                self.assertCountEqual(
+                    [
+                        (
+                            x["bin"],
+                            x["sku"],
+                            x["batch"],
+                            x["quantity"],
+                            x["reserved"],
+                            x["pickable"],
+                        )
+                        for x in statement["positions"]
+                    ],
+                    [
+                        (
+                            ("A01", "B")[i],
+                            "SAME",
+                            batches[k],
+                            str(q),
+                            str(reserved[i][k]),
+                            str(q - reserved[i][k]),
+                        )
+                        for k, q in enumerate(amounts[i])
+                    ],
+                )
+            self.assertEqual(audit(self.workspace)["errors"], 0)
+
+        reconcile()
+        for i in (1, 0):
+            data = outward(
+                contracts[i],
+                products[i],
+                reference=f"ALLOC-{i}",
+                items=[self.demand(10, products[i], batch=batches[i])],
+            )
+            self.add(
+                "outbound",
+                dict(data, items=[self.demand(10, products[1 - i], batch=batches[i])]),
+                400,
+            )
+            order = self.add("outbound", data)
+            self.reserve(order)
+            self.assertEqual(self.extra(order)["state"], "partial")
+            self.assertEqual(self.extra(order)["items"][0]["allocated"], str(amounts[i][i]))
+            reserved[i][i] = amounts[i][i]
+            orders.append((i, order))
+            reconcile()
+        for i, order in reversed(orders):
+            self.act(order, "void", self.proof)
+            reserved[i][i] = 0
+            reconcile()
+
 
 class SaleToWarehouse(SupplyCase):
     extensions = SupplyCase.extensions + ("stock",)
