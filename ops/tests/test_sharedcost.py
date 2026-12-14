@@ -146,6 +146,8 @@ class CostCase(SourceCase):
         self.use(self.peer, self.workspace)
         answer = self.act(bill, "approve", status)
         self.use(self.owner, self.workspace)
+        if status == 200:
+            self.assertEqual((answer["id"], answer["state"]), (bill["id"], "issued"))
         return answer
 
     def profit(self, **kw):
@@ -217,6 +219,7 @@ class SharedCharges(CostCase):
         (assignment,) = linked.assignments
         check(assignment["allocation"])
         for invoice in (posted, self.call("get", f"bills/{posted['id']}")):
+            self.assertEqual((invoice["id"], invoice["state"]), (posted["id"], "issued"))
             self.assertEqual(
                 (invoice["currency"], invoice["amount"], invoice["tax"]),
                 (code, str(gross), str(tax)),
@@ -225,6 +228,7 @@ class SharedCharges(CostCase):
             for line in invoice["lines"]:
                 job = line["shipment"]
                 self.assertEqual(job["master"], self.main)
+                self.assertEqual((line["state"], line["current"]), ("invoiced", line["amount"]))
                 rows.append(dict(line, shipment=job["id"], job=job["number"], house=job["house"]))
             self.assertEqual(read(rows), expected)
         actual = BillLine.objects.filter(bill_id=posted["id"], reserved=True).select_related(
@@ -240,6 +244,10 @@ class SharedCharges(CostCase):
             )
             self.assertEqual(
                 (row.amount, row.tax, row.amount - row.tax), tuple(map(Decimal, expected[key]))
+            )
+            self.assertEqual(
+                (row.charge.state, row.charge.amount, row.charge.currency),
+                ("invoiced", Decimal(expected[key][0]), code),
             )
 
     def test_ocean_master_to_costs_and_margin_requires_an_independent_reviewer(self):
@@ -313,9 +321,14 @@ class SharedCharges(CostCase):
         for field, prior in (("weight", "2249"), ("volume", "1.2"), ("packages", 3)):
             second.update(**{field: None})
             self.scope = self.read()
+            method = "pieces" if field == "packages" else field
+            attempts = [dict(basis=method)]
             if field != "packages":
-                self.ask(400, basis="wm", increment=".1")
-            self.ask(400, basis=field)
+                attempts.insert(0, dict(basis="wm", increment=".1"))
+            for option in attempts:
+                rejected = self.ask(400, **option)
+                self.assertIn(self.jobs[1]["number"], str(rejected))
+                self.assertNotIn(self.jobs[0]["number"], str(rejected))
             self.assertFalse(FreightBill.objects.exists())
             second.update(**{field: prior})
         self.scope = self.read()
@@ -381,8 +394,8 @@ class SharedCharges(CostCase):
         self.group()
         self.prepare()
 
-        def still_pending(bill):
-            self.assertEqual(FreightBill.objects.get(pk=bill["id"]).state, "review")
+        def still_pending(bill, state="review"):
+            self.assertEqual(FreightBill.objects.get(pk=bill["id"]).state, state)
             self.assertCountEqual(
                 Charge.objects.values_list("pk", "state", "amount"),
                 [
@@ -411,7 +424,9 @@ class SharedCharges(CostCase):
         still_pending(first)
         self.use(self.peer, self.workspace)
         returned = self.act(first, "reject", reason="Updated CBM")
+        self.assertEqual((returned["id"], returned["state"]), (first["id"], "returned"))
         self.use(self.owner, self.workspace)
+        still_pending(first, "returned")
         self.packet = self.call("get", f"payables/{self.packet['id']}")
         self.act_source(
             self.packet,
@@ -421,7 +436,9 @@ class SharedCharges(CostCase):
             consol=self.main,
             document=self.proposal["document"],
         )
-        self.act(returned, "cancel", reason="Remeasured")
+        still_pending(first, "returned")
+        cancelled = self.act(returned, "cancel", reason="Remeasured")
+        self.assertEqual((cancelled["id"], cancelled["state"]), (first["id"], "cancelled"))
         self.assertFalse(BillLine.objects.filter(reserved=True).exists())
         self.proposal = self.match(self.packet)
         self.scope = self.read()
