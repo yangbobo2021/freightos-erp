@@ -43,6 +43,10 @@ test("Air notice from the dashboard traces evidence, short connections and booki
     origin_agent: "Shanghai",
     destination_agent: "Frankfurt",
   })
+  // Use a single clock for the itinerary and the notice, including across a minute boundary.
+  const epoch = Date.parse(utc(0))
+  const stamp = (hours: number) =>
+    new Date(epoch + 3_600_000 * hours).toISOString().replace(".000Z", "Z")
   const flight = (code: string, origin: string, destination: string, a: number, b: number) =>
     add("work/flights/0/new", {
       code,
@@ -50,9 +54,9 @@ test("Air notice from the dashboard traces evidence, short connections and booki
       destination,
       carrier: shipment.carrier,
       aircraft: "A330",
-      cutoff: utc(a - 1),
-      depart: utc(a),
-      arrive: utc(b),
+      cutoff: stamp(a - 1),
+      depart: stamp(a),
+      arrive: stamp(b),
       reference: "Carrier agreement",
       weight: "180",
       volume: "3.7",
@@ -76,7 +80,7 @@ test("Air notice from the dashboard traces evidence, short connections and booki
     { evidence: "Approved itinerary" },
     (await currentRecord(p, booking.link)).version,
   )
-  const later = utc(22)
+  const later = stamp(22)
   const body = [
     "Flight NT736 PVG-DOH",
     "MAWB " + shipment.mbl,
