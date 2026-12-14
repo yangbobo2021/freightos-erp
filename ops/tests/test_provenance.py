@@ -216,6 +216,30 @@ class ProviderChecks(IntakeCase):
         )
         self.assertEqual(Enquiry.objects.values().get(pk=saved["id"]), snapshot)
         self.assertEqual(self.provider.call_count, 2)
+        other = self.create("inbox", dict(self.letter, sender="custodian@example.org"))
+        self.call(
+            "post",
+            f"inbox/{other['id']}/review",
+            dict(fields={**other["fields"], "goods": "核准品名", "weight": ""}),
+            200,
+            other["version"],
+        )
+        current = Enquiry.objects.values().get(pk=other["id"])
+        next_read = self.call("post", "studio/read", dict(source=other["id"], use_model=True))
+        self.assertNotEqual(next_read["reading"], read["reading"])
+        self.check_packet(next_read["reading"], expected, Enquiry.objects.get(pk=other["id"]), 2)
+        retained = self.create("briefs", dict(source=other["id"], reading=next_read["reading"]))[
+            "brief"
+        ]
+        self.assertEqual(retained["facts"]["goods"], "核准品名")
+        self.assertNotIn("weight", retained["facts"])
+        self.assertEqual(
+            {k: v["decision"] for k, v in retained["model_checks"].items()},
+            {"weight": "verified", "goods": "verified"},
+        )
+        self.assertEqual(Enquiry.objects.values().get(pk=other["id"]), current)
+        self.assertEqual(Enquiry.objects.values().get(pk=saved["id"]), snapshot)
+        self.assertEqual(self.provider.call_count, 3)
 
     def test_bind_evidence_to_source_revision_scope_and_operator(self):
         first = self.create("inbox", self.letter)
@@ -277,6 +301,20 @@ class ProviderChecks(IntakeCase):
             if decision == "review":
                 self.assertEqual(result["brief"]["block"], "model_review")
                 self.assertFalse(result["brief"]["actions"] or result["brief"]["offers"])
+                before = Enquiry.objects.values().get(pk=source)
+                for choice in ("collect", "price-1"):
+                    self.call(
+                        "post",
+                        f"briefs/{result['id']}/execute",
+                        dict(choice=choice),
+                        400,
+                        result["version"],
+                    )
+                self.assertEqual(Enquiry.objects.values().get(pk=source), before)
+                self.assertEqual(Brief.objects.get(pk=result["id"]).state, "review")
+                self.assertFalse(
+                    Task.objects.exists() or Quote.objects.exists() or Shipment.objects.exists()
+                )
             self.assertEqual((result["enquiry"], result["inputs"]["reading"]), (source, proof))
             self.assertEqual(result["brief"]["model_checks"]["goods"]["value"], "样品")
         self.assertEqual(self.provider.call_count, 4)
@@ -418,34 +456,76 @@ class ProviderChecks(IntakeCase):
     def test_image_suggestions_have_no_verifiable_line_or_automatic_adoption(self):
         import base64
 
-        # A one-pixel fixture with no printed text. Only the offline reply claims a value.
-        png = base64.b64decode(
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
-        )
-        job = self.create(
-            "shipments",
-            dict(
-                origin="CNSHA",
-                destination="DEHAM",
-                quantity=1,
-                equipment="40HQ",
-                customer=self.client_org["id"],
+        # Distinguishable black and white pixel fixtures, neither contains printed numbers.
+        images = [
+            (
+                "DEHAM",
+                "6",
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
             ),
-        )
-        doc = self.send(
-            dict(shipment=job["id"], kind="packing", file=upload("paper.png", png)),
-            path="documents",
-        )
-        self.reply(dict(items=[item("packages", "6", "Packages: 6")]))
-        data = self.call("post", "assist", dict(purpose="document", id=doc["id"], mode="openai"))
-        self.assertEqual(
-            data["checks"]["packages"], dict(status="image", value="6", certainty="explicit")
-        )
-        saved = self.call("get", f"documents/{doc['id']}")
-        self.assertFalse(saved["fields"] or saved["reviewed_by"])
-        self.assertEqual(
-            self.provider.call_args.kwargs["json"]["input"][0]["content"][1]["type"], "input_image"
-        )
+            (
+                "NLRTM",
+                "19",
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=",
+            ),
+        ]
+        sources = []
+        for destination, count, encoded in images:
+            job = self.create(
+                "shipments",
+                dict(
+                    origin="CNSHA",
+                    destination=destination,
+                    quantity=1,
+                    equipment="40HQ",
+                    customer=self.client_org["id"],
+                ),
+            )
+            raw = base64.b64decode(encoded, validate=True)
+            doc = self.send(
+                dict(shipment=job["id"], kind="packing", file=upload(f"{destination}.png", raw)),
+                path="documents",
+            )
+            sources.append((doc, raw, count))
+        proposals = []
+        for index, (doc, raw, count) in enumerate(sources, 1):
+            self.reply(dict(items=[item("packages", count, "Packages: " + count)]))
+            data = self.call(
+                "post", "assist", dict(purpose="document", id=doc["id"], mode="openai")
+            )
+            self.assertEqual(self.provider.call_count, index)
+            request = self.provider.call_args.kwargs["json"]
+            self.assertIs(request["store"], False)
+            (message,) = request["input"]
+            instruction, image = message["content"]
+            self.assertEqual(instruction["type"], "input_text")
+            self.assertEqual(image["type"], "input_image")
+            prefix, encoded = image["image_url"].split(",", 1)
+            self.assertEqual(prefix, "data:image/png;base64")
+            self.assertEqual(base64.b64decode(encoded, validate=True), raw)
+            suggestion = dict(status="image", value=count, certainty="explicit")
+            self.assertEqual(data["checks"], {"packages": suggestion})
+            proof = Audit.objects.get(pk=data["proposal"])
+            proposals.append(proof.pk)
+            self.assertEqual(
+                (
+                    proof.action,
+                    proof.resource,
+                    proof.target,
+                    proof.changes["version"],
+                    proof.changes["checksum"],
+                ),
+                ("model_extract", "document", doc["id"], doc["version"], sha256(raw).hexdigest()),
+            )
+            self.assertEqual(proof.changes["checks"], {"packages": suggestion})
+        self.assertNotEqual(*proposals)
+        for doc, raw, _ in sources:
+            saved = self.call("get", f"documents/{doc['id']}")
+            self.assertEqual(
+                (saved["id"], saved["version"], saved["checksum"]),
+                (doc["id"], doc["version"], sha256(raw).hexdigest()),
+            )
+            self.assertFalse(saved["fields"] or saved["reviewed_by"])
 
     def test_unconfirmed_suggestion_can_be_explicitly_left_blank(self):
         self.reply(dict(items=[item("goods", "彩色样本", "装的是彩色样本")]))

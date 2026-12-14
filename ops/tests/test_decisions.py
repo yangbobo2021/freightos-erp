@@ -172,6 +172,23 @@ class DecisionsTests(BusinessCase):
             [(o["rate_id"], o["buy"], o["recommended"]) for o in ranking],
             [(self.low["id"], "526.05", True), (self.fast["id"], "726.45", False)],
         )
+
+        def historical(record, fast_version):
+            saved = self.call("get", f"briefs/{record['id']}")
+            self.assertEqual(saved["id"], record["id"])
+            self.assertEqual(saved["brief"]["offers"], record["brief"]["offers"])
+            self.assertEqual(
+                [
+                    (v["rate_id"], v["buy"], v["sell"], v["margin"], v["version"], v["recommended"])
+                    for v in saved["brief"]["offers"]
+                ],
+                [
+                    (self.low["id"], "526.05", "801.60", "275.55", 1, True),
+                    (self.fast["id"], "726.45", "801.60", "75.15", fast_version, False),
+                ],
+            )
+
+        original = plan
         self.call("patch", f"rates/{self.fast['id']}", {"buy": "3.10"}, version=1)
         self.execute(
             plan, 409, {"choice": "price-" + str(self.fast["id"]), "reason": "Promised flight"}
@@ -179,13 +196,17 @@ class DecisionsTests(BusinessCase):
         self.assertFalse(Quote.objects.exists() or Enquiry.objects.exists())
         self.assertFalse(Audit.objects.filter(action="execute").exists())
         self.assertEqual(Brief.objects.get(pk=plan["id"]).state, "review")
+        historical(original, 1)
         self.call("patch", f"rates/{self.fast['id']}", {"buy": "2.90"}, version=2)
         plan = self.plan(strategy="cost")
+        self.assertNotEqual(plan["id"], original["id"])
         self.assertEqual(plan["brief"]["offers"][0]["buy"], "526.05")
         self.assertEqual(plan["brief"]["offers"][0]["rate_id"], self.low["id"])
         self.call("patch", f"rates/{self.low['id']}", {"buy": "2.55"}, version=1)
         self.execute(plan, 409)
         self.assertFalse(Enquiry.objects.exists())
+        historical(original, 1)
+        historical(plan, 3)
         new = self.revise(
             plan,
             "replan",
@@ -202,7 +223,8 @@ class DecisionsTests(BusinessCase):
         )
         self.assertTrue(new["brief"]["offers"][0]["recommended"])
         self.assertFalse(new["brief"]["offers"][1]["recommended"])
-        self.assertEqual(Brief.objects.get(pk=plan["id"]).brief["offers"][0]["buy"], "526.05")
+        historical(original, 1)
+        historical(plan, 3)
         self.assertEqual(new["brief"]["changes"]["goods"], ["样品", "展示样品"])
         self.execute(plan, 409)
         self.execute(new, 400, {"choice": "price-" + str(self.fast["id"])})
@@ -503,12 +525,30 @@ class DecisionsTests(BusinessCase):
         self.use(self.owner, self.remote)
         self.call("get", f"briefs/{plan['id']}", status=404)
         self.use(self.owner, self.workspace)
+        ready = self.plan(strategy="cost")
+        self.assertTrue(ready["priced"])
+        self.assertEqual(ready["brief"]["offers"][0]["buy"], "526.05")
+        self.assertEqual(ready["brief"]["actions"][0]["key"], f"price-{self.low['id']}")
+        price_view = f"briefs/{ready['id']}"
+        self.assertEqual(self.call("get", price_view)["brief"]["offers"], ready["brief"]["offers"])
+        stored = Brief.objects.values().get(pk=ready["id"])
         Membership.objects.filter(workspace=self.workspace, user=self.owner).update(role="ops")
         self.assertEqual(self.call("get", "briefs")["count"], 0)
+        self.call("get", price_view, status=404)
+        self.execute(ready, 404)
+        self.assertEqual(Brief.objects.values().get(pk=ready["id"]), stored)
+        self.assertFalse(
+            Quote.objects.exists()
+            or Task.objects.exists()
+            or Enquiry.objects.exists()
+            or Shipment.objects.exists()
+        )
+        self.assertFalse(Audit.objects.filter(action="execute").exists())
+        response.assert_called_once()
         safe = self.plan()
         self.assertEqual(safe["brief"]["offers"], [])
         self.assertFalse(safe["priced"])
-        self.assertEqual(Brief.objects.count(), 2)
+        self.assertEqual(Brief.objects.count(), 3)
 
     def test_compare_weight_breaks_persist_chosen_and_hold_billing_basis(self):
         rate_path = f"rates/{self.fast['id']}"

@@ -226,10 +226,17 @@ class PricingEvidence(IntakeCase):
         self.prompt = dict(text=self.text, customer=self.client_org["id"])
 
     def test_paste_holds_disputed_mass_until_manual_repricing(self):
-        original = self.create("briefs", self.prompt)
+        prompt = dict(self.prompt, text=self.text + "\n更正，体积：0.8 CBM")
+        original = self.create("briefs", prompt)
         plan = original["brief"]
         self.assertEqual(plan["block"], "conflict")
-        self.assertEqual(plan["conflicts"], ["weight"])
+        self.assertCountEqual(plan["conflicts"], ["weight", "volume"])
+        self.assertNotIn("volume", plan["facts"])
+        self.assertFalse(plan["offers"])
+        self.assertEqual(
+            [v["fragment"] for v in plan["source_values"]["volume"]],
+            ["体积：0.5 CBM", "体积：0.8 CBM"],
+        )
         self.assertEqual(plan["actions"], [])
         self.assertNotIn("weight", plan["facts"])
         self.assertEqual(
@@ -239,11 +246,29 @@ class PricingEvidence(IntakeCase):
         path = "briefs/" + str(original["id"])
         self.call("post", path + "/execute", dict(choice="collect"), 400, 1)
         self.assertFalse(Enquiry.objects.exists() or Task.objects.exists())
+        partial = self.create(
+            path + "/replan", dict(prompt, fields={"weight": "54.431"}), version=1
+        )
+        held = partial["brief"]
+        self.assertEqual(held["conflicts"], ["volume"])
+        self.assertEqual(held["facts"]["weight"], "54.431")
+        self.assertNotIn("volume", held["facts"])
+        self.assertEqual(held["block"], "conflict")
+        self.assertFalse(held["actions"] or held["offers"])
+        mid = f"briefs/{partial['id']}"
+        self.call("post", mid + "/execute", dict(choice="collect"), 400, partial["version"])
+        self.assertFalse(
+            Enquiry.objects.exists() or Quote.objects.exists() or Task.objects.exists()
+        )
         child = self.create(
-            path + "/replan", dict(self.prompt, fields={"weight": "54.431"}), version=1
+            mid + "/replan",
+            dict(prompt, fields={"weight": "54.431", "volume": "0.8"}),
+            version=partial["version"],
         )
         b = child["brief"]
         self.assertEqual(b["changes"]["weight"], [None, "54.431"])
+        self.assertEqual(b["changes"]["volume"], [None, "0.8"])
+        self.assertEqual(b["sources"]["volume"], "user")
         self.assertEqual(b["sources"]["weight"], "user")
         self.assertFalse(b["conflicts"])
         self.assertEqual(b["offers"][0]["carrier"], "Sun")
@@ -258,11 +283,15 @@ class PricingEvidence(IntakeCase):
         self.assertEqual(len(mail.candidates["weight"]), 2)
         self.assertEqual(len(mail.candidates["origin"]), 1)
         proof = Audit.objects.get(action="review", resource="enquiry", target=mail.pk)
-        self.assertEqual(proof.changes["confirmed"], ["weight"])
+        self.assertCountEqual(proof.changes["confirmed"], ["weight", "volume"])
+        self.assertEqual(proof.changes["manual"]["volume"], [None, "0.8"])
+        self.assertEqual(mail.fields["volume"], "0.8")
+        self.assertEqual(len(mail.candidates["volume"]), 2)
         self.assertEqual(proof.changes["manual"]["weight"], [None, "54.431"])
         q = Quote.objects.get()
         self.assertEqual(q.state, "draft")
         self.assertEqual(str(q.weight), "54.431")
+        self.assertEqual(str(q.volume), "0.800")
 
     def test_source_correction_requires_inbox_review_even_when_overridden(self):
         mail = self.create("inbox", dict(self.letter, body=self.text))
