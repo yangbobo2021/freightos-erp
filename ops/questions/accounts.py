@@ -15,6 +15,7 @@ from ..ledger import received
 from ..models import Charge
 from ..money import formatted
 from ..opening import evidence
+from . import projection
 
 BILL = re.compile(r"(?<![A-Z0-9])(?:BI|VB)\d{7,20}(?![A-Z0-9])", re.I)
 EXTERNAL = re.compile(
@@ -82,7 +83,9 @@ def choose(q, bills):
                 value=b.party,
                 note=f"{b.reference} · {b.currency}",
                 to=f"/bills/{b.pk}",
-                ask=b.number,
+                ask=b.number + " " + projection.suggestion(q)
+                if projection.interested(q)
+                else b.number,
             )
             for b in bills[:8]
         ],
@@ -117,6 +120,8 @@ def open_bill(q, refs, external):
         )
     if len(rows) > 1:
         return choose(q, rows)
+    if projection.interested(q):
+        return projection.answer(q, rows[0])
     return bill(q, rows[0])
 
 
@@ -252,6 +257,7 @@ def bill(q, b):
             ]
         ),
         t("关联哪几票？", "Which shipments are included?"),
+        *projection.prompt(q, b),
     ]
     return q.result(
         "\n".join(answer),

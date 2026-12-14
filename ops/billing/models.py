@@ -58,6 +58,15 @@ class FreightBill(Numbered):
         ]
 
 
+class BillProjection(Record):
+    """The comparison computed at posting, kept separate from the customer document."""
+
+    bill = m.OneToOneField(FreightBill, on_delete=m.PROTECT, related_name="projection")
+    compared = m.JSONField()
+    digest = m.CharField(max_length=64)
+    confirmed = m.BooleanField()
+
+
 class BillLine(Record):
     bill = m.ForeignKey(FreightBill, on_delete=m.PROTECT, related_name="lines")
     edition = m.PositiveIntegerField()

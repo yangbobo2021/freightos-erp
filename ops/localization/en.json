@@ -1940,5 +1940,8 @@
   "分摊需同一集运内 2 至 300 票未取消业务。": "An allocation requires 2 to 300 non-cancelled shipments in one consolidation.",
   "同一集运的供应商预估超过 1500 笔，请分开核对。": "More than 1,500 supplier estimates on this consolidation. Review separately.",
   "一张应付账单最多关联 100 笔不同的费用。": "A payable bill may cover up to 100 distinct charges.",
-  "分摊行需填写核对依据，不能同时指定单笔费用。": "Record evidence for each split. Do not also choose a single charge."
+  "分摊行需填写核对依据，不能同时指定单笔费用。": "Record evidence for each split. Do not also choose a single charge.",
+  "已撤销或整单冲销，请改查有效账单。": "Cancelled or fully reversed. Choose a current bill.",
+  "入账时的毛利测算记录不一致，请联系管理员。": "The posting comparison is inconsistent. Contact an administrator.",
+  "毛利测算依据有变化，请刷新账单后重新核对。": "The profit comparison has changed. Refresh the bill and review it again."
 }

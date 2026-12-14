@@ -182,6 +182,16 @@ def validated(req, b):
         raise Conflict("公司抬头已变化，请更新草稿。")
     check_reference(req.workspace, b.direction, b.party, b.reference, own=b.pk)
     records = list(b.lines.select_related("charge__shipment__consol").filter(edition=b.edition))
+    verify_draft(b, records)
+    if b.run_id:
+        from .receivables import ensure_account
+
+        ensure_account(req, b, records)
+    return records
+
+
+def verify_draft(b, records):
+    """Both the comparison and posting must refer to the same current business."""
     if not records:
         raise Conflict()
     for r in records:
@@ -191,6 +201,7 @@ def validated(req, b):
             not r.reserved
             or c.workspace_id != b.workspace_id
             or group(b) != group(c)
+            or c.pass_through
             or c.state != "estimated"
             or c.version != r.charge_version
             or c.amount != r.estimate
@@ -203,11 +214,6 @@ def validated(req, b):
         from ..payables.distribute import verify_review
 
         verify_review(b, records)
-    if b.run_id:
-        from .receivables import ensure_account
-
-        ensure_account(req, b, records)
-    return records
 
 
 def submit(req, b):
@@ -230,7 +236,10 @@ def review(req, b, reason=None):
         revise(b, state="returned", reviewer=req.member, reason=reason)
         record_event(req, b, "return", edition=b.edition, reason=reason)
         return
+    from .impact import capture
+
     rows = validated(req, b)
+    comparison = capture(req, b, rows)
     for line in rows:
         c = line.charge
         revise(c, state="invoiced", invoice=b.reference, due_on=b.due_on, amount=line.amount)
@@ -258,6 +267,8 @@ def review(req, b, reason=None):
         reference=b.reference,
         amount=sum(r.amount for r in rows),
         currency=b.currency,
+        comparison=comparison.digest,
+        compared=comparison.confirmed,
     )
 
 

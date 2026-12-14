@@ -22,9 +22,9 @@ def lookup(ws, ref):
     return groups[0]
 
 
-def population(ws, group):
+def population(ws, group=None, *, groups=None):
     return (
-        Shipment.objects.filter(workspace=ws, consol=group)
+        Shipment.objects.filter(workspace=ws, consol__in=groups if groups is not None else [group])
         .exclude(stage=Stage.CANCELLED)
         .only("number", "version", "hbl", "customer_name", "weight", "volume", "packages", "stage")
         .order_by("pk")

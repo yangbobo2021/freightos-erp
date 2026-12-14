@@ -906,6 +906,7 @@ G006,ops/tests/test_dispatches.py::NoticeTests.test_scoped_intent_address_and_co
 G006,web/tests/delivery.spec.ts::publish reviewed client files and confirm receipt separately from the notice
 G006,web/tests/notices.spec.ts::prepare an English customer notice from a job and record delivery and acknowledgment separately
 G007,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
+G007,ops/tests/test_billimpact.py::Comparison.test_receivable_changes_hold_other_charges_fixed_and_recheck_before_posting
 G007,ops/tests/test_billing.py::FreightBills.test_group_two_jobs_and_reconcile_customer_gross_and_balance
 G007,ops/tests/test_billing.py::FreightBills.test_same_party_direction_currency_dates_reference_and_eligibility
 G007,ops/tests/test_billing.py::FreightBills.test_supplier_review_back_to_preparer_and_edition_history
@@ -930,6 +931,8 @@ G007,web/tests/billruns.spec.ts::Prepare grouped air receivables and follow an i
 G007,"web/tests/carriage.spec.ts::Compare provider offers before dispatch, get independent pricing approval and reuse an estimate"
 G007,"web/tests/questions.spec.ts::Ask for a job share, read the full bill and start a separate plan on a phone"
 G008,ops/tests/test_agenda.py::FinancialAgenda.test_review_eligibility_live_receipts_and_multi_line_bill
+G008,ops/tests/test_billimpact.py::Comparison.test_receivable_changes_hold_other_charges_fixed_and_recheck_before_posting
+G008,ops/tests/test_billimpact.py::Comparison.test_reversed_reissued_and_legacy_documents_never_get_fabricated_history
 G008,ops/tests/test_clientbills.py::CustomerBills.test_dispute_from_customer_blocks_payments_has_due_owner_and_public_answer
 G008,ops/tests/test_clientbills.py::CustomerBills.test_live_cash_credits_reversals_and_concurrent_edits_keep_original
 G008,ops/tests/test_clientbills.py::CustomerBills.test_named_recipient_two_jobs_remains_private_and_can_be_hidden
@@ -1020,6 +1023,12 @@ G010,web/tests/questions.spec.ts::Reconcile this week's air receipt against an e
 G010,"web/tests/remitnotice.spec.ts::client submits proof across two invoices before verification, posting and reversal"
 G010,"web/tests/remitnotice.spec.ts::return a notice, then link the corrected notice with the exact posted receipt"
 G011,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
+G011,ops/tests/test_billimpact.py::Comparison.test_bilingual_margin_questions_recompute_after_posting_adjustments_and_costs
+G011,ops/tests/test_billimpact.py::Comparison.test_only_finance_or_auditor_can_view_live_effects_without_changing_history
+G011,ops/tests/test_billimpact.py::Comparison.test_other_money_and_pass_through_are_never_added_or_reported_as_job_loss
+G011,ops/tests/test_billimpact.py::Comparison.test_payable_accrual_and_credits_preserve_estimate_and_reconcile_net_by_line
+G011,ops/tests/test_billimpact.py::Comparison.test_receivable_changes_hold_other_charges_fixed_and_recheck_before_posting
+G011,ops/tests/test_billimpact.py::SharedImpact.test_shared_and_individual_rows_trace_original_and_largest_decline_first
 G011,ops/tests/test_carriercost.py::CarrierCosts.test_deadline_and_multi_currency_ranking_keep_review_separate_from_handover
 G011,ops/tests/test_carriercost.py::CarrierCosts.test_matched_estimate_bill_variance_and_supplier_reversal_keep_both_amounts
 G011,ops/tests/test_carriercost.py::CarrierCosts.test_other_vendor_and_currency_remain_visible_before_creating_additional_cost
@@ -1075,6 +1084,8 @@ G014,ops/tests/test_billflow.py::DeliveryBilling.test_bilingual_inquiry_matches_
 G014,ops/tests/test_billflow.py::DeliveryBilling.test_late_recording_separate_from_issue_and_effective_delivery_with_partial_payments
 G014,ops/tests/test_billflow.py::DeliveryBilling.test_only_current_reservations_keep_their_batch_after_return_replacement_and_cancel
 G014,ops/tests/test_billflow.py::DeliveryBilling.test_unbilled_amount_partitions_by_current_step_and_preserves_proposed_variance
+G014,ops/tests/test_billimpact.py::Comparison.test_bilingual_margin_questions_recompute_after_posting_adjustments_and_costs
+G014,ops/tests/test_billimpact.py::Comparison.test_only_finance_or_auditor_can_view_live_effects_without_changing_history
 G014,ops/tests/test_carriage.py::HandoverKpis.test_followup_estimates_do_not_reset_original_pickup_or_delivery_promises
 G014,ops/tests/test_carriercost.py::CarrierCosts.test_matched_estimate_bill_variance_and_supplier_reversal_keep_both_amounts
 G014,ops/tests/test_catalog.py::MetricChoice.test_choose_by_role_and_check_explicit_scope_before_running
@@ -1119,6 +1130,7 @@ G015,ops/tests/test_billflow.py::DeliveryBilling.test_bilingual_inquiry_matches_
 G015,ops/tests/test_billflow.py::DeliveryBilling.test_late_recording_separate_from_issue_and_effective_delivery_with_partial_payments
 G015,ops/tests/test_billflow.py::DeliveryBilling.test_only_current_reservations_keep_their_batch_after_return_replacement_and_cancel
 G015,ops/tests/test_billflow.py::DeliveryBilling.test_unbilled_amount_partitions_by_current_step_and_preserves_proposed_variance
+G015,ops/tests/test_billimpact.py::Comparison.test_payable_accrual_and_credits_preserve_estimate_and_reconcile_net_by_line
 G015,ops/tests/test_carriercost.py::CarrierCosts.test_matched_estimate_bill_variance_and_supplier_reversal_keep_both_amounts
 G015,ops/tests/test_catalog.py::MetricChoice.test_currency_clarification_survives_metric_and_date_changes
 G015,ops/tests/test_crosspay.py::Movement.test_cash_and_bill_questions_choose_the_correct_leg_and_return_auditable_sources
@@ -1175,6 +1187,8 @@ G017,"web/tests/impact.spec.ts::Inspect a revised sailing, trace the customer no
 G017,web/tests/ocean.spec.ts::plan co-loading from an ocean job and check additions before creating the master
 G018,ops/tests/test_agenda.py::FinancialAgenda.test_pending_cost_and_payment_review_remove_duplicate_intent
 G018,ops/tests/test_agenda.py::FinancialAgenda.test_unbroken_promise_suppresses_contact_and_invoice_has_no_duplicate
+G018,ops/tests/test_billimpact.py::Comparison.test_bilingual_margin_questions_recompute_after_posting_adjustments_and_costs
+G018,ops/tests/test_billimpact.py::Comparison.test_bill_selection_retains_the_question_but_never_sums_both_directions
 G018,ops/tests/test_billplans.py::BillDecisions.test_decision_report_separates_approvals_from_execution_and_reversal
 G018,ops/tests/test_billplans.py::BillDecisions.test_finance_desk_reuses_pending_bill_plan_without_exposing_it_to_sales
 G018,ops/tests/test_billplans.py::BillDecisions.test_link_bill_and_payment_request_to_exact_financial_decision
@@ -1283,6 +1297,7 @@ G023,ops/tests/test_feeclues.py::Orders.test_carrier_commitment_points_back_to_c
 G023,ops/tests/test_feeclues.py::QuoteProof.test_signed_air_quote_items_remain_separate_across_currencies_and_compare_to_live_totals
 G023,"web/tests/feecheck.spec.ts::Count one delivered file across charges, ask about missing AP and follow the record"
 G023,web/tests/feecheck.spec.ts::Resolve absent service fees on a delivered air job with a second reviewer and a linked payable
+G024,ops/tests/test_billimpact.py::SharedImpact.test_shared_and_individual_rows_trace_original_and_largest_decline_first
 G024,ops/tests/test_sharedcost.py::SharedCharges.test_air_volume_weight_rounds_each_house_according_to_explicit_terms
 G024,ops/tests/test_sharedcost.py::SharedCharges.test_changed_weights_and_added_jobs_must_be_returned_before_reviewing_again
 G024,ops/tests/test_sharedcost.py::SharedCharges.test_confirmed_consistent_history_suggests_a_basis_until_a_supplier_credit

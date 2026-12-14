@@ -6,8 +6,9 @@ from rest_framework import serializers
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from ..access import FINANCE, positive_id, require
+from ..access import FINANCE, Conflict, positive_id, require
 from ..records import ReadRecords, text_input
+from ..report_read import consistent_read
 from . import contact, credits, service
 from .models import BillCredit, BillLine, FreightBill
 from .snapshot import header, line_data, totals
@@ -104,6 +105,16 @@ class Bills(ReadRecords):
         if params.get("mine") == "1":
             q = q.filter(Q(preparer=self.request.member) | Q(reviewer=self.request.member))
         return q.distinct()
+
+    @action(detail=True, methods=["get"])
+    @consistent_read
+    def impact(self, request, pk=None):
+        from .impact import assess
+
+        bill = self.get_object()
+        if positive_id(request.query_params.get("version")) != bill.version:
+            raise Conflict()
+        return Response(assess(request, bill))
 
     @action(detail=True, methods=["get", "post"])
     def portal(self, request, pk=None):

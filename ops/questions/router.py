@@ -12,7 +12,7 @@ from ..assistant import NOTICE
 from ..models import Shipment
 from ..records import text_input
 from ..report_read import consistent_read
-from . import accounts, checkpoints, closing, filters, intents, register
+from . import accounts, checkpoints, closing, filters, intents, projection, register
 from .context import Question
 from .lookup import lookup
 from .references import KINDS, Reference, normalized, split
@@ -82,7 +82,11 @@ def resolve(q, codes):
     local = not GLOBAL.search(text)
     follow = (
         not codes
-        and (accounts.MORE.search(text) or accounts.wants(text))
+        and (
+            accounts.MORE.search(text)
+            or accounts.wants(text)
+            or (q.prior.get("bill") and projection.interested(q))
+        )
         and not re.search(
             r"本月|上个?月|今天|昨天|近\d+天|按(?:客户|承运人|方式|运输方式|负责人)|this month|last month|by customer",
             text,

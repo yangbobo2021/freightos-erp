@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Conserve each supplier line, including tax, down to a single currency unit."""
 
+from collections import defaultdict
 from decimal import Decimal
 from types import SimpleNamespace
 
@@ -221,11 +222,14 @@ def verify_review(b, records):
     if not linked:
         return
     rows = {r.charge_id: r for r in records}
-    groups = {}
-    for item in linked.assignments:
-        a = item.get("allocation")
-        if not a:
-            continue
+    allocated = [item["allocation"] for item in linked.assignments if "allocation" in item]
+    if not allocated:
+        return
+    groups = defaultdict(set)
+    current = population(b.workspace_id, groups={a["group"]["id"] for a in allocated})
+    for key, job_id in current.values_list("consol_id", "id"):
+        groups[key].add(job_id)
+    for a in allocated:
         for p in a["parts"]:
             row = rows.get(p["charge"])
             job = row.charge.shipment if row else None
@@ -238,10 +242,6 @@ def verify_review(b, records):
             ):
                 raise Conflict("分摊所依据的货量或集运已变化，请退回重新核对。")
         group_id = a["group"]["id"]
-        if group_id not in groups:
-            groups[group_id] = set(
-                population(b.workspace_id, group_id).values_list("id", flat=True)
-            )
         if groups[group_id] != {p["shipment"] for p in a["parts"]} | {
             p["id"] for p in a["omitted"]
         }:
