@@ -4,7 +4,7 @@ import json
 from hashlib import sha256
 from zipfile import ZipFile
 
-from ops.dossiers.models import CertificateVersion, Handover
+from ops.dossiers.models import Certificate, CertificateVersion, Handover
 from ops.models import Audit, Role, Task
 
 from .trade import TradeCase
@@ -180,11 +180,13 @@ class DossierTests(TradeCase):
 
 
 class MixedEvidence(TradeCase):
-    def issue_for(self, job, kind, country="", indices=None):
+    def issue_for(self, job, kind, country="", lines=None):
         c = self.certificate(job, kind=kind, country=country)
         d = self.cert_items(c)
-        if indices is not None:
-            d["items"] = [d["items"][n] for n in indices]
+        if lines is not None:
+            wanted = {str(line["id"]) for line in lines}
+            d["items"] = [row for row in d["items"] if row["line"] in wanted]
+            self.assertCountEqual([row["line"] for row in d["items"]], wanted)
         self.act(c, "prepare", d)
         self.login(self.broker)
         self.act(c, "review", dict(decision="accept", evidence="Checked"))
@@ -200,9 +202,10 @@ class MixedEvidence(TradeCase):
         self.call(
             "post", f"cargo/{old['id']}/void", dict(reason="Changed mix"), version=old["version"]
         )
+        lines = {}
         for n, category in enumerate(["food", "cold", "medical", "general", "food"]):
             optional = dict(temp_min="4", temp_max="14") if category == "cold" else {}
-            self.cargo(
+            lines[category] = self.cargo(
                 j,
                 sku="ITEM-" + str(n),
                 weight=50,
@@ -212,7 +215,30 @@ class MixedEvidence(TradeCase):
                 clearance_ref="Review",
                 **optional,
             )
-        a = self.issue_for(j, "condition", indices=[1])
+
+        def conditions(option):
+            return [x for x in option["values"]["items"] if x["kind"] == "condition"]
+
+        def details(option):
+            rows = [
+                r
+                for r in option["sections"][-1]["rows"]
+                if r[0]["value"][1] == "Special handling evidence"
+            ]
+            self.assertCountEqual([r[1] for r in rows], ["ITEM-1", "ITEM-2"])
+            return {r[1]: (r[4], r[-1]["value"][1]) for r in rows}
+
+        def reference(c):
+            saved = Certificate.objects.get(pk=c["id"])
+            return f"{c['number']} / {saved.reference}"
+
+        def matches(result, sku, c):
+            cell, state = result[sku]
+            self.assertEqual(
+                (cell["to"], cell["value"], state), (c["link"], reference(c), "Covered")
+            )
+
+        a = self.issue_for(j, "condition", lines=[lines["cold"]])
         p = self.packet(j)
         preview = self.act(p, "recommend", {})["preview"]
         self.assertIn("未覆盖全部货项", str(preview))
@@ -223,17 +249,32 @@ class MixedEvidence(TradeCase):
             [x["kind"] for x in first["items"]],
             ["invoice", "packing", "hbl", "condition", "inspection"],
         )
-        self.assertNotIn("certificate", first["items"][-2])
-        b = self.issue_for(j, "condition", indices=[2])
+        part = preview["options"][0]
+        self.assertTrue(all("certificate" not in x for x in conditions(part)))
+        actual = details(part)
+        matches(actual, "ITEM-1", a)
+        self.assertEqual(actual["ITEM-2"], ("—", "Missing"))
+        b = self.issue_for(j, "condition", lines=[lines["medical"]])
         self.act(p, "list", dict(first, evidence="Old suggestion"), 409)
-        clear = self.suggest(p)
-        choices = [x for x in clear["items"] if x["kind"] == "condition"]
-        self.assertEqual({x["certificate"] for x in choices}, {a["id"], b["id"]})
+        full = self.act(p, "recommend", {})["preview"]["options"][0]
+        clear = full["values"]
+        choices = conditions(full)
+        actual = details(full)
+        matches(actual, "ITEM-1", a)
+        matches(actual, "ITEM-2", b)
+        self.assertCountEqual([x["certificate"] for x in choices], [a["id"], b["id"]])
         self.assertEqual(len({x["name"] for x in choices}), 2)
-        self.issue_for(j, "condition", indices=[1, 2])
+        union = self.issue_for(j, "condition", lines=[lines["cold"], lines["medical"]])
         overlap = self.act(p, "recommend", {})["preview"]
         self.assertIn("范围重叠", str(overlap))
-        self.assertNotIn("certificate", overlap["options"][0]["values"]["items"][-2])
+        conflict = overlap["options"][0]
+        self.assertTrue(conditions(conflict))
+        self.assertTrue(all("certificate" not in x for x in conditions(conflict)))
+        actual = details(conflict)
+        for sku, source in (("ITEM-1", a), ("ITEM-2", b)):
+            refs, state = actual[sku]
+            self.assertEqual(state, "Check overlap")
+            self.assertCountEqual(refs.split(" · "), [reference(source), reference(union)])
         self.act(p, "list", dict(clear, evidence="Old suggestion"), 409)
 
     def test_country_bound_to_request_survives_resupply_signoff_and_zip(self):

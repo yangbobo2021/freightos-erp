@@ -303,6 +303,8 @@ class DeclarationTests(CargoCase):
         j = self.shipment("multimodal")
         points = ["CNSHA", "CNNGB", "NLRTM", "DEHAM"]
         positions = ["1-CN", "2-DE", "3-NL", "3-DE"]
+        editions = []
+        expected = {}
         for index, mode in enumerate(["rail", "ocean", "river"]):
             self.create(
                 "legs",
@@ -318,18 +320,44 @@ class DeclarationTests(CargoCase):
                     arrive_at=self.when(index * 2 + 3),
                 ),
             )
-            self.edition(mode)
+            revision = f"Series {index + 1}"
+            issued = self.edition(mode, edition=revision)
+            editions.append(issued["id"])
+            for position in positions:
+                number, region = position.split("-")
+                if int(number) == index + 1:
+                    expected[position] = (
+                        f"{number} · {points[index]} → {points[index + 1]}",
+                        region,
+                        f"{issued['number']} · {mode.upper()}-ALL · {revision}",
+                    )
         c = self.declaration(j)
         d = self.supplied(
             j, positions, travel=str(timezone.localdate(self.now + timedelta(hours=2)))
         )
         self.preview(c, dict(d, records=d["records"][:-1]), 400)
-        self.preview(c, dict(d, records=[d["records"][0], *d["records"][:-1]]), 400)
+        self.preview(c, dict(d, records=[*d["records"], d["records"][2]]), 400)
         self.preview(c, dict(d, travel=self.date(-1)), 400)
         self.approved(c, d)
         prints = self.view(c)["content"]["prints"]
         self.assertEqual(len(prints), 5)
-        self.assertEqual(CertificateVersion.objects.get().catalogues.count(), 3)
+        self.assertCountEqual(
+            CertificateVersion.objects.get().catalogues.values_list("id", flat=True), editions
+        )
+
+        def versions(document):
+            result = []
+            for section in document["sections"]:
+                facts = {label[1]: value for label, value in section.get("facts", [])}
+                if "Edition" in facts:
+                    result.append((facts["Leg"], facts["Jurisdiction"], facts["Edition"]))
+            return result
+
+        self.assertCountEqual(versions(prints[0]), expected.values())
+        for position, sheet in zip(positions, prints[1:], strict=True):
+            for title in sheet["title"]:
+                self.assertTrue(title.endswith(" · " + position), title)
+            self.assertEqual(versions(sheet), [expected[position]])
         self.assertIn("联运声明汇总", str(prints[0]))
         self.assertIn("铁路运输文件", str(prints[1]))
         self.assertIn("内河运输文件", str(prints[3]))

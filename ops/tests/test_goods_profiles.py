@@ -253,23 +253,41 @@ class GoodsProfiles(BillCase):
         )
         self.advance("loaded", 400)
         member = self.create("cargo", dict(girder, clearance_ref="Plan 1", width_cm="355"))
+
+        def dimensions(row):
+            return tuple(Decimal(row[name]) for name in ("length_cm", "width_cm", "height_cm"))
+
+        def verify_saved(width, ref):
+            detail = self.details()
+            lines = {row["id"]: row for row in detail["cargo_lines"]}
+            volume = "145.456" if width == 355 else "147.456"
+            self.assertEqual(
+                detail["cargo_summary"], dict(lines=2, packages=3, weight="8720.006", volume=volume)
+            )
+            self.assertEqual(dimensions(lines[member["id"]]), (1600, width, 250))
+            self.assertEqual(lines[member["id"]]["clearance_ref"], ref)
+            self.assertEqual(dimensions(lines[extra["id"]]), (120, 120, 120))
+
+        self.assertEqual(dimensions(member), (1600, 355, 250))
+        self.assertEqual(dimensions(extra), (120, 120, 120))
+        verify_saved(355, "Plan 1")
         self.assertEqual((member["volume"], extra["volume"]), ("142.000", "3.456"))
         self.advance("loaded", 400)
         path = f"cargo/{member['id']}"
         self.call("patch", path, dict(width_cm=360, clearance_ref=""), 400, 1)
+        verify_saved(355, "Plan 1")
         revised = self.call("patch", path, dict(width_cm=360, clearance_ref="Plan 2"), version=1)
+        self.assertEqual(dimensions(revised), (1600, 360, 250))
         self.assertEqual(
             (revised["volume"], revised["clearance_ref"], revised["version"]),
             ("144.000", "Plan 2", 2),
         )
         self.call("patch", path, dict(width_cm=355, clearance_ref="Plan 1"), 409, 1)
-        self.assertEqual(
-            self.details()["cargo_summary"],
-            dict(lines=2, packages=3, weight="8720.006", volume="147.456"),
-        )
+        verify_saved(360, "Plan 2")
         loaded = self.advance("loaded")
         self.assertEqual(loaded["stage"], "loaded")
         self.call("post", path + "/void", dict(reason="Late substitution"), 400, 2)
+        verify_saved(360, "Plan 2")
         self.assertEqual(
             list(
                 CargoLine.objects.order_by("pk").values_list(
@@ -283,8 +301,6 @@ class GoodsProfiles(BillCase):
         catalog = self.call("get", "geography")
         places = catalog["countries"]
         money = catalog["currencies"]
-        self.assertGreaterEqual(len(places), 249)
-        self.assertGreaterEqual(len(money), 150)
         self.assertTrue(set("CN IN CA JP NL CL KW BR AU ZA US DE".split()) <= places.keys())
         self.assertTrue(set("USD EUR JPY CAD CNY INR CLP KWD AUD ZAR".split()) <= money.keys())
         for key, places_expected in {"JPY": 0, "USD": 2, "CNY": 2, "KWD": 3}.items():

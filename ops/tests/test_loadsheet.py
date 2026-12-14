@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Exercise file handling through the staff API and forwarding records."""
 
+from hashlib import sha256
 from io import BytesIO
 
 from openpyxl import Workbook
@@ -131,9 +132,11 @@ class Sheets(IntakeCase):
             ["Samples", 2, 1, "750 g", 12, 1, 12, ".057"],
             ["Grand Total", 5, 5, None, None, None, None, 0.142],
         ]
-        item = self.send_grid(excel(rows), "list.xlsx", body="2 lots")
+        raw = excel(rows)
+        item = self.send_grid(raw, "list.xlsx", body="2 lots")
         _, proof = self.mail_details(item)
         self.assertTrue(proof["usable"], proof["problems"])
+        self.assertEqual(proof["checksum"], sha256(raw).hexdigest())
         self.assertEqual(proof["sheet"], "Ship 1")
         self.assertEqual(proof["header"], 2)
         self.assertEqual(proof["total_row"], 6)
@@ -141,8 +144,30 @@ class Sheets(IntakeCase):
         self.assertEqual(
             proof["totals"], dict(packages=5, weight="2.268", net="1.657", volume="0.142")
         )
-        self.assertEqual(proof["lines"][1]["values"]["width_cm"], "30.48")
         self.assertEqual([row["row"] for row in proof["lines"]], [3, 5])
+        expected = [
+            ("Coats", 3, "2 lb", "1.361", "0.907", "0.085"),
+            ("Samples", 2, "750 g", "0.907", "0.750", "0.057"),
+        ]
+        for row, (item_name, pieces, source, gross, net, volume) in zip(
+            proof["lines"], expected, strict=True
+        ):
+            self.assertEqual(row["raw"]["net"], source)
+            self.assertEqual(row["raw"]["goods"], item_name)
+            self.assertEqual(row["raw"]["packages"], str(pieces))
+            self.assertEqual(
+                row["values"],
+                dict(
+                    goods=item_name,
+                    packages=pieces,
+                    weight=gross,
+                    net=net,
+                    volume=volume,
+                    length_cm="30.48",
+                    width_cm="30.48",
+                    height_cm="30.48",
+                ),
+            )
         self.assertEqual(proof["missing"], ["package_type", "country", "unit"])
         self.assertEqual(item["fields"]["weight"], "2.268")
         self.use(self.owner, self.remote)
