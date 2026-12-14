@@ -38,6 +38,7 @@ A007,ops/tests/test_advance.py::ReportsTest.test_air_match_assignment_correction
 A007,ops/tests/test_air.py::AirTests.test_master_reconciliation_and_protected_originals
 A007,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
 A007,ops/tests/test_airadvice.py::AdviceTests.test_csv_reuse_quoted_job_plus_new_house_without_inventory_or_uplift
+A007,ops/tests/test_aircharges.py::AirAmounts.test_master_cost_and_each_house_sell_follow_distinct_quotes_and_do_not_add_rated_kg
 A007,ops/tests/test_airmatch.py::Assemble.test_group_quote_and_standalone_jobs_rank_routes_and_link_charges_once
 A007,ops/tests/test_station.py::StationTests.test_handler_receipt_differences_require_review_and_block_mixed_packing
 A007,ops/tests/test_takeover.py::Continuation.test_two_import_houses_share_one_real_master_and_continue_to_arrival
@@ -45,6 +46,7 @@ A007,"web/tests/airmatch.spec.ts::plan from a shipment, retain the basis and com
 A007,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 A008,ops/tests/test_air.py::AirTests.test_master_reconciliation_and_protected_originals
 A008,ops/tests/test_airadvice.py::AdviceTests.test_xlsx_direct_chinese_manifest_original_scope_and_integrity
+A008,ops/tests/test_aircharges.py::AirAmounts.test_direct_uses_no_house_copy_and_separates_collect_tax_valuation_and_other_charges
 A008,ops/tests/test_airmatch.py::Assemble.test_same_last_space_two_proposals_and_stock_assignment
 A008,ops/tests/test_airpapers.py::AirCopies.test_direct_master_includes_consignor_and_requires_review_after_retiming
 A008,ops/tests/test_movement.py::MovementTests.test_air_intake_codes_and_operational_handoffs
@@ -75,6 +77,13 @@ A011,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through th
 A012,ops/tests/test_handling.py::GroundTests.test_short_shipped_rebook_and_trace_recovery
 A012,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_damage_and_release
 A012,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through the assigned task and reconcile the master"
+A013,ops/tests/test_aircharges.py::AirAmounts.test_bill_draft_and_booking_share_evidence_without_changing_the_payable
+A013,ops/tests/test_aircharges.py::AirAmounts.test_booking_review_and_replacement_keep_the_previous_printable_evidence
+A013,ops/tests/test_aircharges.py::AirAmounts.test_confirmation_requires_review_from_the_same_member_and_scope
+A013,ops/tests/test_aircharges.py::AirAmounts.test_direct_uses_no_house_copy_and_separates_collect_tax_valuation_and_other_charges
+A013,ops/tests/test_aircharges.py::AirAmounts.test_master_cost_and_each_house_sell_follow_distinct_quotes_and_do_not_add_rated_kg
+A013,ops/tests/test_aircharges.py::AirAmounts.test_precision_validation_minimum_flat_and_missing_agreement
+A013,ops/tests/test_aircharges.py::AirAmounts.test_withdraw_only_the_latest_and_retain_facts_after_file_cancellation
 A013,ops/tests/test_airpapers.py::AirCopies.test_direct_master_includes_consignor_and_requires_review_after_retiming
 A013,ops/tests/test_airpapers.py::AirCopies.test_show_only_this_waybills_batches_and_count_transfers_once
 A013,web/tests/airpapers.spec.ts::print consecutive labels and reprint an individual piece from a direct master
@@ -82,6 +91,7 @@ A013,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, se
 A014,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 A014,ops/tests/test_air.py::AirTests.test_local_flight_clocks_resolve_exact_airports_for_registration_and_changes
 A014,ops/tests/test_airadvice.py::AdviceTests.test_independent_allotment_after_prealert_and_agent_rerouting
+A014,ops/tests/test_aircharges.py::AirAmounts.test_booking_review_and_replacement_keep_the_previous_printable_evidence
 A014,ops/tests/test_airpapers.py::AirCopies.test_direct_master_includes_consignor_and_requires_review_after_retiming
 A014,ops/tests/test_airprogress.py::ProgressTests.test_partner_changes_or_manual_progress_invalidate_previous_preview
 A014,ops/tests/test_airservice.py::AirService.test_split_connection_compares_last_batch_to_customer_date_and_replans
@@ -935,6 +945,7 @@ G006,ops/tests/test_dispatches.py::NoticeTests.test_scoped_intent_address_and_co
 G006,web/tests/delivery.spec.ts::publish reviewed client files and confirm receipt separately from the notice
 G006,web/tests/notices.spec.ts::prepare an English customer notice from a job and record delivery and acknowledgment separately
 G007,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
+G007,ops/tests/test_aircharges.py::AirAmounts.test_bill_draft_and_booking_share_evidence_without_changing_the_payable
 G007,ops/tests/test_billimpact.py::Comparison.test_receivable_changes_hold_other_charges_fixed_and_recheck_before_posting
 G007,ops/tests/test_billing.py::FreightBills.test_group_two_jobs_and_reconcile_customer_gross_and_balance
 G007,ops/tests/test_billing.py::FreightBills.test_same_party_direction_currency_dates_reference_and_eligibility
@@ -961,6 +972,7 @@ G007,web/tests/billruns.spec.ts::Prepare grouped air receivables and follow an i
 G007,"web/tests/carriage.spec.ts::Compare provider offers before dispatch, get independent pricing approval and reuse an estimate"
 G007,"web/tests/questions.spec.ts::Ask for a job share, read the full bill and start a separate plan on a phone"
 G008,ops/tests/test_agenda.py::FinancialAgenda.test_review_eligibility_live_receipts_and_multi_line_bill
+G008,ops/tests/test_aircharges.py::AirAmounts.test_bill_draft_and_booking_share_evidence_without_changing_the_payable
 G008,ops/tests/test_billimpact.py::Comparison.test_receivable_changes_hold_other_charges_fixed_and_recheck_before_posting
 G008,ops/tests/test_billimpact.py::Comparison.test_reversed_reissued_and_legacy_documents_never_get_fabricated_history
 G008,ops/tests/test_clientbills.py::CustomerBills.test_dispute_from_customer_blocks_payments_has_due_owner_and_public_answer
@@ -1054,6 +1066,7 @@ G010,web/tests/questions.spec.ts::Reconcile this week's air receipt against an e
 G010,"web/tests/remitnotice.spec.ts::client submits proof across two invoices before verification, posting and reversal"
 G010,"web/tests/remitnotice.spec.ts::return a notice, then link the corrected notice with the exact posted receipt"
 G011,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
+G011,ops/tests/test_aircharges.py::AirAmounts.test_master_cost_and_each_house_sell_follow_distinct_quotes_and_do_not_add_rated_kg
 G011,ops/tests/test_billimpact.py::Comparison.test_bilingual_margin_questions_recompute_after_posting_adjustments_and_costs
 G011,ops/tests/test_billimpact.py::Comparison.test_only_finance_or_auditor_can_view_live_effects_without_changing_history
 G011,ops/tests/test_billimpact.py::Comparison.test_other_money_and_pass_through_are_never_added_or_reported_as_job_loss

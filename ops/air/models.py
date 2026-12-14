@@ -266,3 +266,30 @@ class AirRecovery(Numbered):
 
     class Meta(Numbered.Meta):
         indexes = [m.Index(fields=["workspace", "flight", "-id"])]
+
+
+class AirChargeCheck(Numbered):
+    """A dated comparison for a single waybill and side. Existing entries stay readable."""
+
+    file = m.ForeignKey(AirFile, on_delete=P, related_name="checks")
+    house = m.ForeignKey(House, on_delete=P, related_name="checks", null=True)
+    side = m.CharField(max_length=2)
+    scope = m.CharField(max_length=24)
+    edition = m.PositiveIntegerField()
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    evidence = m.CharField(max_length=300)
+    explanation = m.CharField(max_length=600, blank=True)
+    basis = m.JSONField()
+    terms = m.JSONField()
+    result = m.JSONField()
+    paper = m.JSONField()
+    digest = m.CharField(max_length=64)
+    withdrawn_at = m.DateTimeField(null=True)
+    withdrawn_by = m.ForeignKey(Membership, on_delete=P, related_name="+", null=True)
+    withdrawal = m.CharField(max_length=300, blank=True)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.UniqueConstraint(fields=["file", "scope", "edition"], name="air_charge_edition"),
+        ]

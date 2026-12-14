@@ -2,6 +2,7 @@
 from django.urls import path
 from rest_framework.routers import SimpleRouter
 
+from .air import rating_views
 from .air.recovery_views import Coordinate, Recovery
 from .airports import Airports
 from .assistant import Assistant
@@ -89,6 +90,9 @@ urlpatterns = (
     + client_urls
     + handover_urls
     + [
+        path("air-charges/<int:pk>/", rating_views.AirCharges.as_view()),
+        path("air-charges/<int:pk>/preview/", rating_views.Preview.as_view()),
+        path("air-charges/<int:pk>/<int:entry>/withdraw/", rating_views.Withdraw.as_view()),
         path("flight-recovery/<int:pk>/", Recovery.as_view()),
         path("flight-recovery/<int:pk>/preview/", Coordinate.as_view()),
         path("opening-balances/preview/", opening.Preview.as_view()),
