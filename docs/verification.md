@@ -61,6 +61,8 @@ PORTFOLD_BROWSER=chrome ./scripts/verify.sh --postgres base
 - 后台日常检查在 `manage.py test` 后加 `--product base` 或 `--product operator`。业务测试基类按 `extensions` 分组。其他专用场景在测试类或方法上用 `@tag("operator")` 明确标注。浏览器检查以 `web/operator-suites.json` 列出需启用扩展的测试文件。
 - 默认的浏览器验收机构和 `--product base` 的后端环境不允许通过机构保存操作开通或保留经营扩展。涉及开通、停用和旧数据处理的检查在扩展组中单独执行。生产实例仍按[授权范围](scope.md)管理。
 
+- 在基本版后台和浏览器测试中，[请求检查](../portfold/forwarding_checks.py)以独立经营模型和作业目录确定检查表，观察同步应用请求在默认连接直接执行的 SQL，包括延迟生成下载内容的过程。遇到经营扩展表时阻止执行，记录涉及的表名。检查不保留 SQL 语句或参数。即使请求内捕获了该错误，检查仍会失败。测试用例自身的离线移交、升级和全库恢复可以核对完整模型。这个检查不随业务应用启动，也无法覆盖数据库内部触发器或其他进程。验证方法见[隔离用例](../ops/tests/test_requestchecks.py)。
+
 ### 逐项核对实际运行结果
 
 在没有源码改动的完整 Git 检出目录中运行，每轮使用不同的编号。

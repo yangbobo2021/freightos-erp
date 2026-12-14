@@ -17,13 +17,15 @@ def reject_grant(sender, instance, **_):
 @contextmanager
 def forwarding_only():
     from django.db.models.signals import pre_save
+    from django.test import modify_settings
 
     from ops.models import Workspace
 
     marker = object()
     pre_save.connect(reject_grant, sender=Workspace, weak=False, dispatch_uid=marker)
     try:
-        yield
+        with modify_settings(MIDDLEWARE={"prepend": "portfold.forwarding_checks.check_requests"}):
+            yield
     finally:
         pre_save.disconnect(sender=Workspace, dispatch_uid=marker)
 

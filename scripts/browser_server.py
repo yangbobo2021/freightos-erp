@@ -8,6 +8,7 @@ import signal
 import sys
 import tempfile
 import time
+from contextlib import nullcontext
 from pathlib import Path
 
 
@@ -103,22 +104,17 @@ def main():
                     instance.refresh_from_db()
 
             post_save.connect(grant, sender=Workspace, weak=False)
-        else:
-            from django.db.models.signals import pre_save
-
-            from ops.models import Workspace
-            from portfold.verification import reject_grant
-
-            pre_save.connect(reject_grant, sender=Workspace, weak=False)
         logging.disable(logging.INFO)
         # The only provider for disposable browser sessions is an in-process fixture.
         from unittest.mock import patch
 
         from django.test import override_settings
 
+        from portfold.verification import forwarding_only
         from scripts.fixture_provider import respond
 
         with (
+            nullcontext() if extended else forwarding_only(),
             patch("ops.assistant.httpx.post", new=respond),
             override_settings(
                 OPENAI_API_KEY="local-browser-fixture", OPENAI_MODEL="offline-browser-fixture"
