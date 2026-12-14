@@ -223,7 +223,94 @@ class Proof(FeeCase):
         self.assertEqual(self.read()["missing"], ["AR", "AP"])
         self.apply()
         self.charge(direction="AP")
-        self.approve(self.charge(0, direction="AP"), reference="SUP-36",evidence="Original INV-36")
+        self.approve(self.charge(0, direction="AP"), reference="SUP-36", evidence="Original INV-36")
         r = self.read()["sides"]["AP"]
         self.assertEqual((r["state"], r["count"], r["estimates"]), ("mixed", 2, 1))
         self.assertTrue(self.read()["sides"]["AR"]["pending"])
+
+
+class BillingCoverage(FeeCase):
+    def test_two_currencies_two_delivery_events_one_missing_shipment_and_evidence(self):
+        from . import test_saved as reports
+        from .test_profit import values
+
+        self.mark(0, -9)
+        self.mark(1, -3)
+        self.charge(1)
+        self.charge(1, currency="JPY", amount="1725")
+        self.charge(1, direction="AP", currency="EUR")
+        data = self.report("feecheck")
+        m = values(data)
+        self.assertEqual(
+            (m["jobs"], m["gaps"], m["both_missing"], m["ready_pct"], m["estimates"]),
+            ("2", "1", "1", "50.00", "1"),
+        )
+        self.assertEqual((m["wait_days"], m["over_week"]), ("9.00", "1"))
+        self.assertEqual((m["blocked"], m["closed_gap"]), ("0", "0"))
+        self.policy("both")
+        self.assertEqual(values(self.report("feecheck"))["blocked"], "1")
+        result = self.report(
+            "feecheck", metric="missing_ar", include="positive", f_ap_basis="missing"
+        )
+        self.assertEqual(result["results"][0]["href"], "/" + self.details + "?tab=charges")
+        book = reports.Workbooks.book(self, result, "en")
+        self.addCleanup(book.close)
+        self.assertIn("Both to check", [x.value for x in book["Groups"]["A"]])
+        self.report("feecheck", 400, currency="USD")
+        claim = self.apply()
+        self.assertEqual(values(self.report("feecheck", group="ar_basis"))["review"], "1")
+        self.review(claim)
+        self.assertEqual(values(self.report("feecheck"))["explained"], "1")
+        self.assertEqual(values(self.report("feecheck", q=claim["number"]))["missing_ar"], "0")
+        self.policy("warn", version=2)
+        self.close(200)
+        self.assertEqual(values(self.report("feecheck"))["closed_gap"], "1")
+        self.review(self.apply("AP", "internal"))
+        self.assertIsNone(values(self.report("feecheck"))["wait_days"])
+        self.assertEqual(values(self.report("feecheck"))["ready_pct"], "100.00")
+        self.assertEqual(values(self.report("feecheck", by="created"))["explained"], "1")
+
+    def test_bilingual_fee_questions_distinguish_missing_charges_from_unbilled_fees(self):
+        self.mark(1, -5)
+        self.charge(direction="AP", amount="50")
+        self.charge(1, amount="260")
+        for words, lang, metric, count in [
+            ("最近7天有多少票已签收但还没录应收费用", "zh", "missing_ar", "1"),
+            ("最近7天签收缺应付票数按客户", "zh", "missing_ap", "1"),
+            ("最近7天签收后漏录费用按应收依据", "zh", "gaps", "2"),
+            ("最近7天有成本缺应收票数", "zh", "expenses_only", "1"),
+            ("最近7天双侧留痕率", "zh", "ready_pct", "0.00"),
+            (
+                "how many delivered shipments are missing AR charges in the last 7 days",
+                "en",
+                "missing_ar",
+                "1",
+            ),
+            (
+                "which delivered jobs lack payables by customer in the last 7 days",
+                "en",
+                "missing_ap",
+                "1",
+            ),
+            ("jobs with billing gaps by AR basis in the last 7 days", "en", "gaps", "2"),
+            ("最近7天有多少票已签收但还没开账", "zh", "unbilled_jobs", "1"),
+        ]:
+            with self.subTest(words=words):
+                proof = self.ask(words, lang=lang)["proof"]
+                self.assertIn("report", proof, str(proof)[:250])
+                r = proof["report"]
+                self.assertEqual((r["metric"], r["value"]), (metric, count))
+                if metric == "missing_ar":
+                    self.assertEqual(len(proof["records"]), 1)
+                    self.assertIn("AR", proof["records"][0]["note"])
+                    self.assertEqual(proof["records"][0]["to"], "/" + self.details + "?tab=charges")
+        self.ask("签收缺应收金额", status=400)
+        self.ask("How much are delivered jobs missing AR charges worth?", lang="en", status=400)
+        for role in ("sales", "ops", "viewer"):
+            self.use(self.member(role), self.workspace)
+            self.ask("签收缺应收票数", status=403)
+            self.report("feecheck", 400)
+        self.use(self.member("auditor"), self.workspace)
+        self.assertEqual(self.report("feecheck")["current"]["count"], 2)
+        self.use(self.owner, self.remote)
+        self.assertEqual(self.report("feecheck")["current"]["count"], 0)

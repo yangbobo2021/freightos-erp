@@ -10,6 +10,9 @@ from ..money import formatted, rounded
 
 MISSING = "~"
 DIMENSIONS = {
+    "fee_gap": "计费缺项|Billing gap",
+    "ar_basis": "应收依据|AR basis",
+    "ap_basis": "应付依据|AP basis",
     "billing_phase": "制单进度|Billing phase",
     "bill_run": "制单批次|Billing run",
     "preparer": "制单人|Preparer",

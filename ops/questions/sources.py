@@ -17,6 +17,8 @@ class Sample:
         raw = self.measure.value(row.values)
         if raw is None:
             return
+        if "fee_gap" in row.dims and self.measure.mode == "sum" and not raw:
+            return
         # For sparse sums (e.g. late invoices) show nonzero contributions first.
         # Do not bias the mix of successful and missed events in a rate.
         bucket = self.zeros if self.measure.mode == "sum" and not raw else self.observed
@@ -31,6 +33,11 @@ class Sample:
             details = [str(row.day)]
             if event:
                 details.append(pair(event[1])[int(q.en)])
+            if "fee_gap" in row.dims:
+                for key in ("ar_basis", "ap_basis"):
+                    details.append(key[:2].upper() + " · " + pair(row.dims[key][1])[int(q.en)])
+                if row.values.get("wait_days") is not None:
+                    details.append(str(row.values["wait_days"]) + q.t(" 天待核", " days to check"))
             if phase := row.dims.get("billing_phase"):
                 details.extend((row.dims["job"][1], pair(phase[1])[int(q.en)]))
                 if row.values.get("wait_days") is not None:

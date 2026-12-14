@@ -121,3 +121,29 @@ test("Resolve absent service fees on a delivered air job with a second reviewer 
       )
   }
 })
+
+test("Count one delivered file across charges, ask about missing AP and follow the record", async ({
+  page: p,
+  add,
+}) => {
+  const { client, job } = await signedDelivery(add)
+  await p.goto("/analytics?report=feecheck&f_customer=" + client.id)
+  await expect(p.locator(".mt-records tbody tr")).toHaveCount(1)
+  await expect(p.locator(".mt-kpis")).toContainText("签收缺应付票数")
+  await expect(p.locator(".mt-rank")).toContainText("仅应付待核")
+  await button(p, "追问报表").click()
+  const input = dialog(p).getByLabel("业务问题")
+  await input.fill("最近30天签收缺应付票数按客户")
+  await input.press("Enter")
+  await expect(dialog(p).locator(".answer-basis")).toContainText("未录费用")
+  await expect(dialog(p).locator(".answer-basis")).toContainText(job.number)
+  await button(dialog(p), "关闭").click()
+  await button(p.locator(".mt-records"), "核对").click()
+  await expect(dialog(p)).toContainText("仅有预估")
+  await dialog(p).getByRole("link", { name: "打开原始单据" }).click()
+  await expect(p.locator(".fee-review")).toContainText("未录费用")
+  await p.locator(".lang").click()
+  await expect(p.locator(".fee-review")).toContainText("Estimated only")
+  await p.setViewportSize({ width: 372, height: 820 })
+  await fit(p)
+})

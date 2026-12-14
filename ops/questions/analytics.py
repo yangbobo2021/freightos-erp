@@ -118,6 +118,15 @@ def analyze(q, remote):
                 "Delivery to billing covers AR only. Ask separately about unbilled AP or vendor bills.",
             )
         )
+    if any(k.startswith("feecheck.") for k in found) and re.search(
+        r"金额|多少钱|多[少大]损失|\b(?:amount|value|worth|how much)\b", match, re.I
+    ):
+        raise ValidationError(
+            q.t(
+                "未录费用没有可靠金额，请查询缺项票数或核对原始约定。",
+                "There is no reliable amount for absent charges. Ask for job counts or check the original terms.",
+            )
+        )
     derived = finance.contextual(q, found, phrases, band, old or {})
     if derived:
         found = [derived]
@@ -269,6 +278,13 @@ def render(q, report, metric, group, old, text, mode, *, params=None):
     ]
     contributors = examples.records(q, show)
     notes = [label(q, measure.note or report.note)]
+    if report.key == "feecheck" and measure.mode == "sum":
+        notes.append(
+            t(
+                "示例仅列符合该项的单票，检查费用存在性，不能据此认定漏收金额。",
+                "Examples show only matching jobs. A missing charge does not establish a revenue loss.",
+            )
+        )
     if measure.mode in ("distinct", "ratio", "rate", "mean"):
         notes.append(
             t(

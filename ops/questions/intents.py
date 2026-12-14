@@ -6,9 +6,30 @@ import re
 from ..movement import Category, Direction, Mode
 from .finance import ACTIVITY, period_key
 
+
+def missing(zh, en):
+    return (
+        rf"(?:有)?(?:多少票|几票|哪些(?:单票|业务|货物)?)?(?:货)?(?:已)?签收(?:后|了|的单票|的货)?(?:但|却)?(?:仍|还)?"
+        rf"(?:尚未录入?|没有录入?|没录入?|没登记|未录入?|未登记|漏录|缺少|缺){zh}(?:费用|服务费)?(?:的)?(?:业务)?(?:票数|多少票|几票)?"
+        rf"|(?:how many |which )?delivered (?:jobs|shipments) (?:are )?(?:still )?(?:missing|have no|lack) (?:{en})(?: charges?)?"
+    )
+
+
 # Keep more specific measures above the natural-language defaults.
 METRICS = {
     **ACTIVITY,
+    "feecheck.missing_ar": missing("应收", r"AR|receivables?"),
+    "feecheck.missing_ap": missing("应付", r"AP|payables?"),
+    "feecheck.gaps": r"(?:有)?(?:多少票|几票|哪些单票)?(?:已)?签收(?:后)?(?:未录费用|没有费用记录|漏录费用|缺费|计费缺项|没录费用)(?:的)?(?:票数|几票|多少票)?|计费待核票数|(?:how many |which )?(?:delivered )?(?:jobs|shipments) (?:have|with) billing gaps",
+    "feecheck.ready_pct": r"(?:计费)?双侧留痕率|share with both sides documented",
+    "feecheck.both_missing": r"(?:有)?(?:多少票|几票)?(?:已签收|签收后)?(?:应收应付|收付)(?:都没录|均缺|都缺)(?:票数|几票|多少票)?|(?:how many )?(?:delivered )?(?:jobs|shipments) (?:are )?missing both (?:ar and ap|ap and ar)",
+    "feecheck.expenses_only": r"(?:有)?(?:多少票|几票)?(?:已签收|签收后)?有(?:成本|应付)(?:却|但)?(?:缺|没录|没有)应收(?:票数|几票|多少票)?|(?:jobs|shipments) with ap charges but no ar basis",
+    "feecheck.wait_days": r"缺费(?:平均)?(?:等待|等了)(?:多少天|几天|天数)|days since delivery for billing gaps",
+    "feecheck.review": r"计费依据待复核票数|jobs awaiting billing basis review",
+    "feecheck.stale": r"计费依据失效票数|jobs with an out.of.date billing basis",
+    "feecheck.combined": r"并票计费票数|jobs billed on another shipment",
+    "feecheck.blocked": r"缺费限制结案票数|open jobs blocked by missing charges",
+    "feecheck.closed_gap": r"已结案待核计费票数|closed jobs with billing gaps",
     "billflow.gross": r"当前应收含预估|current gross ar including estimates",
     "billflow.unbilled_jobs": r"(?:有)?(?:多少|几)票(?:货)?(?:已)?签收(?:后|了)?(?:但|却)?(?:仍|还)?(?:没有|没|未|待)开(?:票|账|单)|(?:已)?签收(?:后)?(?:但)?(?:还|仍)?(?:未|待|没)开(?:账|票|单)(?:的)?(?:业务)?(?:票数|多少票|几票)|(?:how many )?delivered (?:jobs|shipments) (?:are )?(?:still )?(?:unbilled|awaiting billing)",
     "billflow.wait_days": r"(?:签收(?:后|到)?(?:未|待)开(?:账|票)?|待开)(?:应收)?(?:平均)?(?:等待|等了|已等)?(?:天数|几天|多少天|多久)|(?:average )?days awaiting billing",
@@ -146,6 +167,9 @@ METRICS = {
     "aging.balance": r"(?:客户)?(?:还)?欠(?:了)?我们|客户欠款|未结应收|(?:应收)?未收余额|应收账龄|(?:应收)?未收款|(?:clients?|customers?) (?:still )?owe (?:us|our office)|outstanding (?:ar|receivables?)|应收|未收账款|receivable aging|\bar\b|\breceivables?\b",
 }
 GROUPS = {
+    "fee_gap": r"计费缺项|billing gaps?",
+    "ar_basis": r"应收依据|ar basis",
+    "ap_basis": r"应付依据|ap basis",
     "billing_phase": r"制单进度|开账进度|billing phase",
     "bill_run": r"制单批次|billing runs?(?! date)",
     "wait_bucket": r"签收待开时长|待开时长|wait after delivery",

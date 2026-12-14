@@ -72,6 +72,8 @@ def dimensions(j):
 
 def jobs(ws, query):
     q = Shipment.objects.filter(workspace=ws).exclude(stage=Stage.CANCELLED)
+    if query.report.key == "feecheck":
+        q = q.filter(stage__in=(Stage.DELIVERED, Stage.CLOSED))
     keys = {"etd", "eta"} if query.report.key == "service" else {query.by} & {"etd", "eta"}
     if keys:
         q = q.annotate(**{"plan_" + k: plan_day(k) for k in sorted(keys)})
@@ -90,7 +92,11 @@ def jobs(ws, query):
         order = "plan_" + query.by
         q = q.filter(**query.window(order))
     fields = list(JobRef._fields) + ["reference", order]
-    if query.report.financial:
+    if query.report.key == "feecheck":
+        from ..billing.feecheck import IDENTITY
+
+        fields.extend(IDENTITY)
+    elif query.report.financial:
         fields.extend(["quote_id", "hbl"])
     elif query.report.key == "service":
         fields.extend(["consol__etd", "consol__eta", "plan_etd", "plan_eta"])
