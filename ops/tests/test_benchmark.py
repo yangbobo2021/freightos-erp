@@ -172,6 +172,18 @@ class Crosswalk(SimpleTestCase):
                 i for i, r in enumerate(self.rows) if r["source"] == key and r["row"] == "17"
             )
             wrong = list(self.rows)
+            # The first two groups remain valid before the gap, zero or reversal.
+            third = next(
+                i for i, r in enumerate(self.rows) if r["source"] == key and r["table"] == "3"
+            )
+            self.assertEqual(wrong[third - 1]["table"], "2")
+            for bad in ("4", "0", "1"):
+                wrong[third] = dict(self.rows[third], table=bad)
+                with self.assertRaisesRegex(
+                    ValueError, f"Broken source index {key} {wrong[third]['row']}$"
+                ):
+                    scope.check_inventory(wrong, self.targets, [])
+            wrong = list(self.rows)
             wrong[pos] = dict(wrong[pos], id="F999")
             with self.assertRaisesRegex(ValueError, "Unmapped source .*" + key + " 17"):
                 scope.check_inventory(wrong, self.targets, [])
@@ -257,12 +269,18 @@ class Crosswalk(SimpleTestCase):
             patch.object(run_evidence, "revision", return_value="same"),
         ):
             file = Path(temp) / "reviews.csv"
-            file.write_text(
-                "id,revision,outcome,reviewer,evidence\nZ888,same,verified,Reviewer,Location\n"
-            )
+            header = "id,revision,outcome,reviewer,evidence\n"
+            valid = "A001,same,verified,Reviewer,Location\n"
+            other = "A004,same,verified,Reviewer,Another location\n"
+            invalid = "Z888,same,verified,Reviewer,Location\n"
             start.extend(["--confirmations", str(file)])
-            with self.assertRaisesRegex(ValueError, "Unknown outcome"):
+            file.write_text(header + valid + other)
+            with self.assertRaisesRegex(ValueError, "Open checks"):
                 verify()
+            for records in (invalid, valid + invalid, valid + invalid + other):
+                file.write_text(header + records)
+                with self.assertRaisesRegex(ValueError, "Unknown outcome"):
+                    verify()
 
     def test_full_inventory_refuses_missing_network_and_stale_review_on_a_clean_commit(self):
         # Use fictional scope rows in a temporary directory. No decision is made on project data.

@@ -227,7 +227,11 @@ class GroundTests(GroundCase):
         self.assertEqual(waiting["totals"]["open"], 1)
         opened = AirIncident.objects.get(pk=incident["id"])
         self.assertEqual(opened.house.shipment_id, self.jobs[0]["id"])
-        self.assertEqual(opened.task_id, waiting["issues"][0]["task"]["id"])
+        first_task = opened.task_id
+        first_number = opened.task.number
+        owner = opened.task.owner_id
+        self.assertEqual(first_task, waiting["issues"][0]["task"]["id"])
+        self.assertEqual(first_number, waiting["issues"][0]["task"]["number"])
         self.assertEqual(opened.task.shipment_id, self.jobs[0]["id"])
         self.assertIsNotNone(opened.task.owner_id)
         self.assertEqual(opened.task.due_on, timezone.localdate())
@@ -238,6 +242,28 @@ class GroundTests(GroundCase):
         self.finish(order, -27, -15)
         self.advance("loaded", code=400)
         self.receipt(incident, "match", -1, 400, booking=order["id"])
+
+        def check_task(*, completed=False):
+            opened.refresh_from_db()
+            self.assertEqual(opened.task_id, first_task)
+            task = Task.objects.get(pk=first_task)
+            self.assertEqual(task.shipment_id, self.jobs[0]["id"])
+            self.assertEqual(task.number, first_number)
+            self.assertEqual(task.owner_id, owner)
+            self.assertEqual(task.completed_at is not None, completed)
+            self.assertEqual(opened.state, "closed" if completed else "open")
+            if not completed:
+                self.assertIsNone(opened.recovery_id)
+            self.assertEqual(
+                list(
+                    Task.objects.filter(
+                        workspace=task.workspace, work_link=f"/work/air-incidents/{incident['id']}"
+                    ).values_list("id", flat=True)
+                ),
+                [first_task],
+            )
+
+        check_task()
         replacement = self.history(
             [next_f],
             "PN55B",
@@ -251,11 +277,10 @@ class GroundTests(GroundCase):
             ],
         )
         self.receipt(incident, "match", -1, 400, booking=replacement["id"])
-        opened.refresh_from_db()
-        self.assertIsNone(opened.task.completed_at)
-        self.assertIsNone(opened.recovery_id)
+        check_task()
         self.finish(replacement, -13, -2)
         self.receipt(file, "reconcile", code=400, received=self.t(-1))
+        check_task()
         self.receipt(incident, "match", -1, booking=replacement["id"])
         actual = self.call("get", path)
         self.assertEqual(
@@ -284,8 +309,11 @@ class GroundTests(GroundCase):
             ),
             (incident["id"], order["id"], "PN001", replacement["id"], "closed"),
         )
-        self.assertEqual(issue["task"]["id"], opened.task_id)
+        self.assertEqual(issue["task"]["id"], first_task)
+        self.assertEqual(issue["task"]["number"], first_number)
         self.assertTrue(issue["task"]["completed"])
+        check_task(completed=True)
+        self.assertEqual(opened.recovery_id, replacement["id"])
         self.receipt(file, "reconcile", received=self.t(-0.5))
         self.assertEqual(self.extra(incident)["state"], "closed")
 
