@@ -209,3 +209,4 @@ meta.md       规约的规约
 | [handback.md](packages/handback.md) | 机构数据交还 |
 | [departure.md](packages/departure.md) | 实例暂停与退出 |
 | [relocation.md](packages/relocation.md) | 本机版迁入服务器 |
+| [deployment.md](packages/deployment.md) | 服务器安装与启用 |

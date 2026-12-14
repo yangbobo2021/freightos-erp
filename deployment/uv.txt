@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+# Release wheels for Linux x86-64 and arm64.
+uv==0.11.8 \
+    --hash=sha256:d97bb2920d6cddc07faa475013461294cc09b77ec8139278416c6e54b938d037 \
+    --hash=sha256:877c9af3b3955a35ef739e5b2ba79c56dae5c4d50420a7ed908c0901e1c8c807 \
+    --hash=sha256:fb6a755305eb1e081dfe6a8bc007dbae2d26fe75e551656ca7c9cd08fba21d26

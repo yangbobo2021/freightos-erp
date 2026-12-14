@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+{
+    admin off
+    skip_install_trust
+}
+
+{$PORTFOLD_HOSTS} {
+    encode zstd gzip
+    reverse_proxy app:8000
+}

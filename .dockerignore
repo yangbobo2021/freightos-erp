@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+**
+!pyproject.toml
+!uv.lock
+!manage.py
+!portfold/**/*.py
+!ops/**/*.py
+!ops/localization/en.json
+ops/tests/**
+!scripts/read_handback.py
+!deployment/runtime.py
+!deployment/uv.txt
+!web/package.json
+!web/package-lock.json
+!web/index.html
+!web/tsconfig.json
+!web/vite.config.ts
+!web/kit-worker.js
+!web/src/**
+**/.env*
+**/__pycache__/**
+**/.local/**
+**/*.sqlite3*
+**/*.pem
+**/*.key
+**/*.dump
+**/*.log

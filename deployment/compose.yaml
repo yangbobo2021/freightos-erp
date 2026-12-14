@@ -1,0 +1,117 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+x-service: &service
+  image: ${PF_IMAGE:?}
+  pull_policy: never
+  init: true
+  read_only: true
+  security_opt:
+    - no-new-privileges:true
+  cap_drop: [ALL]
+  tmpfs:
+    - /tmp:rw,nosuid,nodev,mode=1777
+  depends_on:
+    db:
+      condition: service_healthy
+  stop_grace_period: 135s
+
+x-environment: &settings
+  PORTFOLD_ENV: production
+  PORTFOLD_SECRET_KEY_FILE: /run/secrets/django
+  PORTFOLD_HOSTS: ${PF_HOST:?}
+  PORTFOLD_TRUST_PROXY: "1"
+
+services:
+  db:
+    image: postgres:17-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    restart: unless-stopped
+    shm_size: 256mb
+    stop_grace_period: 120s
+    networks: [storage]
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_admin
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --encoding=UTF8
+    secrets: [pg_admin, owner_password, app_password]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./initialize.sql:/docker-entrypoint-initdb.d/initialize.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "postgres"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+
+  app:
+    <<: *service
+    restart: unless-stopped
+    networks: [storage, edge]
+    environment:
+      <<: *settings
+      PORTFOLD_DATABASE_URL: postgresql://portfold_app@db:5432/${PF_DATABASE:?}
+      PORTFOLD_DATABASE_PASSWORD_FILE: /run/secrets/app_password
+      PORTFOLD_OPENAI_API_KEY_FILE: /run/secrets/optional_model
+      PORTFOLD_MODEL: ${PF_MODEL:?}
+    secrets: [django, app_password, optional_model]
+    healthcheck:
+      test: ["CMD", "python", "-m", "deployment.runtime", "probe"]
+      start_period: 30s
+      interval: 10s
+      timeout: 6s
+      retries: 6
+
+  maintenance:
+    <<: *service
+    profiles: [operations]
+    user: "${PF_UID:?}:${PF_GID:?}"
+    command: ["python", "manage.py", "check", "--deploy"]
+    networks: [storage]
+    environment:
+      <<: *settings
+      PORTFOLD_DATABASE_URL: postgresql://portfold_owner@db:5432/${PF_DATABASE:?}
+      PORTFOLD_DATABASE_PASSWORD_FILE: /run/secrets/owner_password
+    secrets: [django, owner_password]
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,mode=1777
+      - /srv/portfold/.local:rw,nosuid,nodev,uid=${PF_UID:?},gid=${PF_GID:?},mode=0700
+    volumes:
+      - type: bind
+        source: ${PF_STATE:?}/archives
+        target: /archives
+        bind:
+          create_host_path: false
+
+  gateway:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    networks: [edge]
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      PORTFOLD_HOSTS: ${PF_HOST:?}
+    ports:
+      - "${PF_BIND:?}:${PF_HTTP:?}:80"
+      - "${PF_BIND:?}:${PF_HTTPS:?}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - gateway_config:/config
+
+networks:
+  storage:
+    internal: true
+  edge: {}
+volumes:
+  pgdata: {}
+  certificates: {}
+  gateway_config: {}
+secrets:
+  pg_admin:
+    file: ${PF_STATE:?}/keys/pg_admin
+  owner_password:
+    file: ${PF_STATE:?}/keys/owner_password
+  app_password:
+    file: ${PF_STATE:?}/keys/app_password
+  django:
+    file: ${PF_STATE:?}/keys/django
+  optional_model:
+    file: ${PF_STATE:?}/keys/optional_model

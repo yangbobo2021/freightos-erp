@@ -9,6 +9,20 @@ from django.core.exceptions import ImproperlyConfigured
 
 from .sandbox import directory as sandbox_directory
 
+
+def secret(name):
+    file = os.environ.get(f"{name}_FILE")
+    plain = os.environ.get(name, "")
+    if not file:
+        return plain
+    if plain:
+        raise ImproperlyConfigured(f"Choose a single source for {name}")
+    try:
+        return Path(file).read_text(encoding="utf-8").rstrip("\r\n")
+    except (OSError, ValueError) as err:
+        raise ImproperlyConfigured(f"Cannot read {name} file") from err
+
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 LOCAL_DIR = BASE_DIR / ".local"
 SANDBOX = os.environ.get("PORTFOLD_SANDBOX", "")
@@ -23,7 +37,7 @@ if SANDBOX:
 LOCAL_DIR.mkdir(mode=0o700, exist_ok=True)
 PRODUCTION = os.environ.get("PORTFOLD_ENV") == "production"
 DEBUG = os.environ.get("PORTFOLD_DEBUG") == "1" and not PRODUCTION and not SANDBOX
-SECRET_KEY = None if SANDBOX else os.environ.get("PORTFOLD_SECRET_KEY")
+SECRET_KEY = None if SANDBOX else secret("PORTFOLD_SECRET_KEY")
 if PRODUCTION and (
     not SECRET_KEY
     or len(SECRET_KEY) < 50
@@ -59,7 +73,7 @@ if PRODUCTION and (
 if SANDBOX:
     ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 ALLOW_SETUP = not PRODUCTION
-OPENAI_API_KEY = "" if SANDBOX else os.environ.get("PORTFOLD_OPENAI_API_KEY", "")
+OPENAI_API_KEY = "" if SANDBOX else secret("PORTFOLD_OPENAI_API_KEY")
 OPENAI_MODEL = os.environ.get("PORTFOLD_MODEL", "gpt-6.3-astra")
 VISION_READER = LOCAL_DIR / "portfold-reader"
 INSTALLED_APPS = [
@@ -90,6 +104,15 @@ DATABASES = {
         conn_health_checks=True,
     )
 }
+if not SANDBOX and os.environ.get("PORTFOLD_DATABASE_PASSWORD_FILE"):
+    conn = DATABASES["default"]
+    if conn["PASSWORD"] or "postgresql" not in conn["ENGINE"]:
+        raise ImproperlyConfigured(
+            "The database password file requires a PostgreSQL URL without a password."
+        )
+    conn["PASSWORD"] = secret("PORTFOLD_DATABASE_PASSWORD")
+    if not conn["PASSWORD"]:
+        raise ImproperlyConfigured("Empty PostgreSQL password file")
 if DATABASES["default"]["ENGINE"].endswith("sqlite3"):
     DATABASES["default"]["OPTIONS"] = {"timeout": 20, "transaction_mode": "IMMEDIATE"}
     if os.environ.get("PORTFOLD_TEST_DISK") == "1":
