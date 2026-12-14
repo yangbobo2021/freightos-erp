@@ -372,5 +372,6 @@ test("A direct master shows no destination tally until a receipt and follows its
   await expect(q.locator(".at-booking")).toHaveCount(0)
   await expect(q.locator(".at-title a")).toHaveAttribute("href", file.link!)
   await q.locator(".at-title a").click()
-  await expect(p.locator("h1")).toContainText(file.number)
+  await expect(p).toHaveURL(file.link!)
+  await expect(p.getByRole("heading", { level: 1, name: new RegExp("^" + file.number) })).toBeVisible()
 })
