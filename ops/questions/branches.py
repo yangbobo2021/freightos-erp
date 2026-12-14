@@ -65,7 +65,11 @@ def problem(q):
 
 def interpret(q, text, prior, specs):
     params = prior.copy()
-    dates, words = periods.recognize(q, text)
+    specified = intents.measure(text)
+    future = any(key.startswith("forward.") for key in specified) or (
+        prior["report"] == "forward" and not specified
+    )
+    dates, words = periods.recognize(q, text, forward=future)
     if re.search(r"上期|\b(?:previous|prior|last) period\b", words, re.I):
         if dates or re.search(r"本期|\b(?:this|current) period\b", words, re.I):
             raise problem(q)

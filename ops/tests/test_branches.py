@@ -412,6 +412,9 @@ class SeaBranches(Comparing, SeaCase):
         self.assertEqual(watch["current"]["measures"]["change"]["value"], "3")
         self.assertIsNone(watch["current"]["measures"]["slow"]["value"])
         self.assertEqual(watch["current"]["measures"]["history"]["value"], "33.33")
+        day_result = self.question("明天哪个分支优先跟进的订舱最多", watch)
+        self.assertIn(self.date(1), day_result["answer"])
+        self.assertIn("优先跟进", day_result["answer"])
         none = self.compare(
             self.workspace,
             branch,

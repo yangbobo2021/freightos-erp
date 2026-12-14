@@ -3,6 +3,44 @@
 
 from ..boards.forms import pair
 
+EVENTS = {
+    "late": ("已过预计离港日", "Past ETD"),
+    "missed": ("已过截点", "Past cut-off"),
+    "soon": ("截点临近", "Near cut-off"),
+    "correct": ("待补正", "Update required"),
+    "revision": ("变更待核", "Review changes"),
+    "slow": ("久候首次回执", "Slow first reply"),
+}
+FOCUS = {
+    "watch",
+    "near",
+    "slow",
+    "change",
+    "revision",
+    "open",
+    "pending",
+    "confirmed",
+    "cutoff",
+    "late",
+    "cancelling",
+    "with_history",
+}
+
+
+def ocean_details(row, q):
+    t = q.t
+    info = row.source
+    details = [row.dims["carrier"][1], row.dims["lane"][1]]
+    if info["cutoff"]:
+        details.append(t("截点 ", "Cut-off ") + str(info["cutoff"]))
+    for flag in info["flags"]:
+        if flag == "soon" and not info["cutoff"]:
+            details.append(t("临近预计离港日", "Near ETD"))
+        else:
+            details.append(t(*EVENTS[flag]))
+    details.append(t("历史回执 ", "Past replies ") + str(info["count"]))
+    return details
+
 
 class Sample:
     def __init__(self, measure, limit=6):
@@ -16,6 +54,8 @@ class Sample:
             return
         raw = self.measure.value(row.values)
         if raw is None:
+            return
+        if "booked_by" in row.dims and self.measure.key in FOCUS and not raw:
             return
         if "fee_gap" in row.dims and self.measure.mode == "sum" and not raw:
             return
@@ -31,6 +71,10 @@ class Sample:
             value = self.measure.individual(row.values)
             event = row.dims.get("event")
             details = [str(row.day)]
+            target = row.href
+            if "booked_by" in row.dims:
+                details.extend(ocean_details(row, q))
+                target = row.source["link"]
             if event:
                 details.append(pair(event[1])[int(q.en)])
             if "fee_gap" in row.dims:
@@ -49,7 +93,7 @@ class Sample:
                     label=row.number,
                     value=show({"value": value}) if value is not None else "—",
                     note=" · ".join(details),
-                    to=row.href,
+                    to=target,
                 )
             )
         return result

@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { expect } from "@playwright/test"
-import { test, button, field, link, unique, fit, dialog, open, save } from "./support"
+import { test, button, field, link, unique, fit, dialog, open, save, colleague } from "./support"
 import { day } from "../src/labels"
 
 test("trace a first reply through the forward book and verify it resolves existing work", async ({
   page: p,
+  browser,
   add,
 }) => {
   const token = unique(),
@@ -91,6 +92,36 @@ test("trace a first reply through the forward book and verify it resolves existi
   await expect(link(review, first.number)).toHaveAttribute("href", first.link)
   await link(p, "返回列表").click()
   await expect(p).toHaveURL(report)
+  const analyst = await colleague(browser, add, "manager")
+  try {
+    await analyst.goto(
+      "/analytics?report=forward&metric=watch&group=attention&f_carrier=" + encodeURIComponent(carrier),
+    )
+    await button(analyst, "追问报表").click()
+    const chat = dialog(analyst)
+    const box = chat.getByLabel("业务问题")
+    await box.fill("未来7天哪些海运订舱要优先跟进？")
+    await box.press("Enter")
+    await expect(chat).toContainText("命中订舱 · 1 / 1")
+    await expect(link(chat, "查看命中订舱")).toHaveAttribute("href", /include=positive/)
+    await expect(link(chat, "打开报表")).not.toHaveAttribute("href", /include=positive/)
+    const full = await link(chat, "打开报表").getAttribute("href")
+    const filtered = await link(chat, "查看命中订舱").getAttribute("href")
+    const source = chat.locator("details a").filter({ hasText: current.number })
+    await expect(source).toContainText("截点临近")
+    await source.click()
+    await expect(analyst.locator(".bk-desk")).toContainText(current.number)
+    for (const [target, count] of [
+      [full, 2],
+      [filtered, 1],
+    ] as const) {
+      await analyst.goto(target!)
+      await expect(analyst.locator(".mt-records tbody tr")).toHaveCount(count)
+      await expect(analyst.locator(".mt-records")).toContainText(current.number)
+    }
+  } finally {
+    await analyst.close()
+  }
   await link(list, "历史与跟进").click()
   await link(p, "查看原订舱").click()
   await open(p, "登记订舱回执", {

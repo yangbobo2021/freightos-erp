@@ -94,7 +94,9 @@ def can_continue(q, text, marked, groups, drop):
         for v in (intents.BY, intents.MODES, intents.DIRECTIONS, intents.CARGO)
     ):
         return True
-    return bool(periods.parse(q, marked))
+    return bool(
+        periods.parse(q, marked, forward=q.prior.get("query", {}).get("report") == "forward")
+    )
 
 
 def check(q, marked, drop, selections):

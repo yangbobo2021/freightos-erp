@@ -15,8 +15,8 @@ from ..metrics.definitions import DIMENSIONS
 from ..metrics.engine import evaluate
 from ..metrics.views import validated, visible
 from ..report_read import consistent_read
-from . import filters, finance, followups, intents, limits, variance
-from .sources import Sample
+from . import filters, finance, followups, intents, limits, periods, variance
+from .sources import FOCUS, Sample
 
 REPORT = re.compile(
     r"报表|经营分析|统计|指标|数据分析|运营分析|\breport(s)?\b|\bkpi\b|\bmetrics?\b", re.I
@@ -145,7 +145,10 @@ def analyze(q, remote):
             return None
         visible(q.req)
         return limits.clarify(q)
-    limits.check(q, match)
+    is_forward = (len(found) == 1 and found[0].startswith("forward.")) or (
+        not found and old and old.get("report") == "forward"
+    )
+    limits.check(q, periods.recognize(q, match, forward=True)[1] if is_forward else match)
     if (
         found == ["volume.jobs"]
         and not groups
@@ -278,6 +281,14 @@ def render(q, report, metric, group, old, text, mode, *, params=None):
     ]
     contributors = examples.records(q, show)
     notes = [label(q, measure.note or report.note)]
+    focused = report.key == "forward" and metric in FOCUS
+    if focused:
+        notes.append(
+            t(
+                "只列命中的订舱示例，可点开核对当前待办与同线路回执。",
+                "Examples only show matches. Open a booking to check current tasks and past replies on its lane.",
+            )
+        )
     if report.key == "feecheck" and measure.mode == "sum":
         notes.append(
             t(
@@ -337,7 +348,8 @@ def render(q, report, metric, group, old, text, mode, *, params=None):
         )
         answer.append(commentary)
         notes.extend(guidance)
-    if values["group_count"] > 8 or current["n"] > len(contributors):
+    matches = int(current["value"] or 0) if focused else current["n"]
+    if values["group_count"] > 8 or matches > len(contributors):
         notes.append(
             t(
                 "仅列部分明细，完整范围可打开报表核对。",
@@ -358,7 +370,14 @@ def render(q, report, metric, group, old, text, mode, *, params=None):
             options.append(t("按" + pair(DIMENSIONS[key])[0], "By " + pair(DIMENSIONS[key])[1]))
             if len(options) >= 4:
                 break
-    options.append(t("换成上月", "Last month instead"))
+    if report.key == "forward":
+        options.insert(1, t("换成下周", "Next week instead"))
+        if metric != "watch":
+            options.insert(
+                0, t("哪些订舱要优先跟进？", "Which sea bookings need priority follow-up?")
+            )
+    else:
+        options.append(t("换成上月", "Last month instead"))
     return q.result(
         "\n".join(answer),
         title,
@@ -372,7 +391,9 @@ def render(q, report, metric, group, old, text, mode, *, params=None):
             metric=metric,
             total=values["current"]["count"],
             group=chosen,
-            expanded=bool(followups.SPECIFIC.search(intents.QUOTED.sub(" ", text))),
+            expanded=focused or bool(followups.SPECIFIC.search(intents.QUOTED.sub(" ", text))),
+            matched=matches if focused else None,
+            matching=url + "&include=positive" if focused and matches else "",
             comparison=compare,
             measure=name,
             scope=values["scope"],

@@ -50,7 +50,7 @@ def on_day(y, m, d):
     return value, value
 
 
-def recognize(q, text):
+def recognize(q, text, *, forward=False):
     """Return a single bounded range and text with its date phrases removed.
 
     Match longer forms first. A second date only forms a range if the text
@@ -92,9 +92,35 @@ def recognize(q, text):
         (r"去年|上年|\b(?:last|previous) year\b", year.replace(year=year.year - 1), year - one),
     ]
 
+    if forward:
+        tomorrow = today + one
+        later = today + 2 * one
+        aliases.extend(
+            [
+                (r"明天|明日|\btomorrow\b", tomorrow, tomorrow),
+                (r"后天|后日", later, later),
+                (
+                    r"下个?(?:周|星期)(?![一二三四五六日天1-7末])|\bnext week\b",
+                    week + 7 * one,
+                    week + 13 * one,
+                ),
+                (
+                    r"下个?月(?![初末底中上下一二三四五六七八九十\d])|\bnext month\b",
+                    month(first, 1),
+                    month(first, 2) - one,
+                ),
+            ]
+        )
+
     try:
         if re.search(r"上上|下下|同比|同期|year.over.year|same period", text, re.I):
             raise ValueError
+        if forward:
+            take(
+                r"(?:未来|接下来|(?:the )?next\s+)\s*(\d{1,5})\s*(?:天|days?\b)",
+                lambda n: (today, today + (int(n) - 1) * one),
+            )
+            take(r"\b(?:the )?day after tomorrow\b", lambda: (later, later))
         for pattern, a, b in aliases:
             take(pattern, lambda a=a, b=b: (a, b))
         take(
@@ -139,7 +165,11 @@ def recognize(q, text):
         raise ValidationError(
             q.t("无法识别查询日期，请核实日历日期。", "Check the calendar dates in your query.")
         ) from exc
-    if UNPARSED.search(masked):
+    if UNPARSED.search(masked) or re.search(
+        r"下个?(?:星期|周)|未来|明日|明天|后天|后日|明早|明晚|\b(?:tomorrow|next (?:mon|tues|wednes|thurs|fri|satur|sun)day)\b",
+        masked,
+        re.I,
+    ):
         raise ValidationError(q.t("请用起止日期明确期间。", "Specify start and end dates."))
     if not ranges:
         return {}, text
@@ -163,5 +193,5 @@ def recognize(q, text):
     return {"from_on": start.isoformat(), "through": end.isoformat()}, masked.strip()
 
 
-def parse(q, text):
-    return recognize(q, text)[0]
+def parse(q, text, *, forward=False):
+    return recognize(q, text, forward=forward)[0]

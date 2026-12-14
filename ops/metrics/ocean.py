@@ -170,12 +170,9 @@ def projection(ws, review):
         if flags
         else dim("routine", "按计划|Routine"),
     )
+    review_url = f"/booking-review/{b.pk}?signature={review.signature}"
     notes = [
-        extra(
-            "历史对照与跟进|Compare and follow up",
-            b.number,
-            f"/booking-review/{b.pk}?signature={review.signature}",
-        ),
+        extra("历史对照与跟进|Compare and follow up", b.number, review_url),
         extra("集运|Consolidation", c.number, f"/consols/{c.pk}"),
         extra("航次|Voyage", c.voyage),
         extra("截点|Cut-off", c.cutoff),
@@ -185,7 +182,16 @@ def projection(ws, review):
         ),
         extra("首次拒绝 / 补正|Decline / amend", f"{ref.no} / {ref.change}" if ref.n else None),
     ]
-    return Fact(c.etd, b.number, path(b), dims, values, notes, b.service_ref)
+    return Fact(
+        c.etd,
+        b.number,
+        path(b),
+        dims,
+        values,
+        notes,
+        b.service_ref,
+        source=dict(link=review_url, flags=flags, cutoff=c.cutoff, count=ref.n),
+    )
 
 
 OCEAN = Report(

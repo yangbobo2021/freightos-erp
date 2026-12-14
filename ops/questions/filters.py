@@ -164,7 +164,7 @@ def attributes(q, text):
 def criteria(q, text, report, metric, group, old):
     markers = intents.QUOTED.sub(" ", text)
     markers, drop = followups.edits(markers)
-    dates, undated = periods.recognize(q, markers)
+    dates, undated = periods.recognize(q, markers, forward=report.future)
     base, places = constraints.locations(q, strip_groups(undated))
     constraints.remaining(q, intents.residual(base))
     old = old or {}
@@ -191,7 +191,7 @@ def criteria(q, text, report, metric, group, old):
         if old.get("grain"):
             output["grain"] = old["grain"]
         output.update(from_on=old["from_on"], through=old["through"])
-    else:
+    elif not report.future:
         output.update(from_on=str(q.day.replace(day=1)), through=str(q.day))
     conditions = {}
     if old and not CLEAR.search(markers):

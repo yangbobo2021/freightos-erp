@@ -6,9 +6,10 @@ from ops.models import Task
 
 from .sea import SeaCase
 from .test_oceanadvice import OceanAdviceCase
+from .test_questions import Ask
 
 
-class Watch(SeaCase):
+class Watch(Ask, SeaCase):
     def setUp(self):
         super().setUp()
         self.zero = datetime.combine(self.day, time.min, ZoneInfo(self.workspace.time_zone))
@@ -133,6 +134,77 @@ class Watch(SeaCase):
         other = self.submit(-25)
         self.assertEqual(self.compare(other)["reference"]["count"], 0)
         self.assertIsNone(self.compare(other)["reference"]["percent"])
+
+    def test_ask_forward_book_before_and_after_a_reply(self):
+        good = self.answer(-86, 4)
+        pending = self.submit(-25)
+        result = self.ask("未来7天哪些海运订舱要优先跟进？按线路")
+        proof = result["proof"]
+        stats = proof["report"]
+        scope = stats["scope"]
+        self.assertEqual((scope["from_on"], scope["through"]), (self.date(), self.date(6)))
+        self.assertEqual(
+            (scope["report"], scope["metric"], scope["group"]), ("forward", "watch", "lane")
+        )
+        self.assertEqual((stats["value"], stats["total"], stats["matched"]), ("1", 2, 1))
+        self.assertEqual([r["label"] for r in proof["records"]], [pending["number"]])
+        self.assertIn("include=positive", stats["matching"])
+        self.assertNotIn("include=", proof["to"])
+        exact = self.call("get", "performance", scope)
+        self.assertEqual(exact["digest"], stats["digest"])
+        source = proof["records"][0]
+        self.assertIn("截点临近", source["note"])
+        self.assertIn(self.compare(pending)["signature"], source["to"])
+        self.assertNotIn(good["number"], str(proof["records"]))
+        self.response(pending, at=self.stamp(-1))
+        fresh = self.ask("重新核对", result)
+        self.assertIn("来源已变化", fresh["answer"])
+        self.assertEqual(fresh["proof"]["report"]["matched"], 0)
+        self.assertEqual(fresh["proof"]["records"], [])
+        self.assertEqual(fresh["proof"]["report"]["scope"], scope)
+        initial = self.ask("近7天海运订舱平均首次响应时间")
+        self.assertEqual(initial["proof"]["report"]["value"], "14.00")
+        conversion = self.ask("Ocean booking conversion rate by carrier", initial, lang="en")
+        self.assertEqual(conversion["proof"]["report"]["value"], "100.00")
+
+    def test_ask_forward_dates_follow_up_grouping_and_uncertainty(self):
+        row = self.submit(-25)
+        live = self.ask("有哪些待履行海运订舱，按订舱方")
+        scope = live["proof"]["report"]["scope"]
+        self.assertEqual((scope["from_on"], scope["through"]), (self.date(), self.date(29)))
+        self.assertEqual(scope["group"], "booked_by")
+        tomorrow = self.ask("Tomorrow, which ocean bookings need priority follow-up?", lang="en")
+        self.assertEqual(tomorrow["proof"]["report"]["scope"]["from_on"], self.date(1))
+        self.assertEqual(tomorrow["proof"]["records"][0]["label"], row["number"])
+        week = self.ask("Next week instead", tomorrow, lang="en")
+        next_monday = 7 - self.day.weekday()
+        scope = week["proof"]["report"]["scope"]
+        self.assertEqual(
+            (scope["from_on"], scope["through"]),
+            (self.date(next_monday), self.date(next_monday + 6)),
+        )
+        month = self.ask("换成下月", week)["proof"]["report"]["scope"]
+        self.assertEqual(
+            month["from_on"], str((self.day.replace(day=28) + timedelta(days=5)).replace(day=1))
+        )
+        near = self.ask("明天临近截点的海运订舱，按历史样本")
+        self.assertEqual(near["proof"]["report"]["metric"], "near")
+        self.assertEqual(near["proof"]["rows"][0]["label"], "无样本")
+        self.assertEqual(near["proof"]["report"]["value"], "1")
+        slow = self.ask("久候首次回执的海运订舱", near)
+        self.assertIsNone(slow["proof"]["report"]["value"])
+        self.assertFalse(slow["proof"]["records"])
+        for text in [
+            "明天票量",
+            "下周一待履行订舱",
+            "下月初待履行订舱",
+            "未来367天待履行订舱",
+            "预测明天待履行订舱",
+            "明天和后天待履行订舱",
+            "请自动提交明天待履行订舱",
+        ]:
+            with self.subTest(text=text):
+                self.ask(text, status=400)
 
     def test_rework_cancel_and_deviation_track_the_actual_open_duty(self):
         row = self.answer(-100, 5, "change")
