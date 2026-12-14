@@ -1895,5 +1895,18 @@
   "此承运通知已处理，请核对历史记录。": "This notice has been handled. Review its history.",
   "承运通知已经在待核对列表。": "The carrier notice is already open.",
   "请选择有权处理该运输方式的在岗成员。": "Choose an active colleague authorized for this mode.",
-  "请按实际变更情况结束或归档承运通知。": "Finish applied changes or file the notice without changes."
+  "请按实际变更情况结束或归档承运通知。": "Finish applied changes or file the notice without changes.",
+  "该航班已停用，请重新核对。": "The flight is no longer scheduled. Check again.",
+  "新起飞时刻已有相同航班，请先核实是否需要改配。": "This flight already exists at the new departure time. Check whether rebooking is required.",
+  "分单与订舱资料不一致，请重新核对。": "The house and booking do not agree. Review the records.",
+  "请核对通知和当前候选，已处理或标识冲突的业务不能使用。": "Check the current notice and matches. Previously processed or contradictory records cannot be selected.",
+  "请说明如何核实多项候选、变更内容或人工选择。": "Explain how the matches, changes or manual choices were verified.",
+  "通知、选择或受影响的业务已变化，请重新核对。": "The notice, selection or affected records have changed. Review them again.",
+  "请单独确认已取得航班停航依据。": "Confirm the flight cancellation evidence separately.",
+  "请逐项选择保留、采用原文或人工核对值。": "For each field choose the current value, a source reading or a manual correction.",
+  "请从有效的新值中选择，或填写核实后的值。": "Choose a valid new reading or enter a verified value.",
+  "机场当地时间重复，请注明时区偏移。": "This local time occurs twice at the airport. Include its UTC offset.",
+  "机场当地不存在这一时刻，请重新核对。": "This local time does not exist at the airport. Check it again.",
+  "请填写完整的机场当地日期和时刻，必要时注明时区偏移。": "Enter a complete local date and time for the airport. Include a UTC offset if needed.",
+  "仅能单独核对航班停航，不得同时更改日期。": "Only a flight can be cancelled here. Review time changes separately."
 }

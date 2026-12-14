@@ -11,7 +11,7 @@ from ..documents import download
 from ..models import Audit
 from ..records import ReadRecords, text_input
 from ..report_read import consistent_read
-from . import intake, matching, reading
+from . import intake, matching, reading, review
 from .models import CarrierNotice
 
 
@@ -103,8 +103,32 @@ class Notices(ReadRecords):
                 "facts": data,
                 "options": candidates,
                 "history": history(item),
+                "actions": review.actions(item),
             }
         )
+
+    @action(detail=True)
+    @consistent_read
+    def compare(self, request, pk=None):
+        item = self.get_object()
+        open_notice(item)
+        selection = matching.filters(request.query_params)
+        _, result = review.selection(
+            item, selection, positive_id(request.query_params.get("target"))
+        )
+        return Response(dict(version=item.version, **result))
+
+    @action(detail=True, methods=["post"])
+    def preview(self, request, pk=None):
+        item = self.get_object()
+        open_notice(item)
+        return Response(review.preview(request, item))
+
+    @action(detail=True, methods=["post"])
+    def apply(self, request, pk=None):
+        item = self.get_object()
+        open_notice(item)
+        return Response(review.apply(request, item), status=201)
 
     @action(detail=True)
     def original(self, request, pk=None):

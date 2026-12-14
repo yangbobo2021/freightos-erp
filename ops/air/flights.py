@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 import re
+from copy import copy
 from datetime import timedelta
 
 from django.db.models import Sum
@@ -36,7 +37,7 @@ from .common import (
     task,
 )
 from .models import Flight
-from .planner import active_hops, capacity, feasible, hash_values, log_event
+from .planner import active_hops, capacity, hash_values, log_event
 
 TIMES = (
     instant("cutoff", "承运截止|Carrier cutoff", station="origin"),
@@ -89,23 +90,28 @@ def check_change(f, d):
             continue
         order = h.booking
         sequence = active_hops(order)
-        chain = [s.flight for s in sequence]
-        replacement = chain[h.sequence - 1]
-        for k, v in proposed.items():
-            setattr(replacement, k, v)
+        # Use the same remaining-journey rule as rebooking. A landed
+        # sector's actual handover may rule out the next planned departure.
+        chain = []
+        for hop in sequence:
+            if hop.depart:
+                continue
+            flight = hop.flight
+            if hop.pk == h.pk:
+                flight = copy(flight)
+                for k, value in proposed.items():
+                    setattr(flight, k, value)
+            chain.append(flight)
         conflict = cancel
         if not cancel:
+            from .bookings import check_remaining
+
             try:
-                c = order.file.consol
-                feasible(
+                check_remaining(
+                    order,
                     chain,
-                    c.origin,
-                    c.destination,
-                    Amount.of(order),
                     order.min_transfer,
-                    True,
-                    order.pk,
-                    partner={h.flight_id for h in sequence if h.partner},
+                    partner={s.flight_id for s in sequence if s.partner},
                 )
             except ValidationError:
                 conflict = True
@@ -119,6 +125,55 @@ def check_change(f, d):
         sorted([(b.pk, b.version, flag) for b, flag in impacted]),
     )
     return proposed, cancel, impacted, signature
+
+
+def apply_change(req, r, d):
+    proposed, cancel, affected, key = check_change(r, d)
+    if key != d["snapshot"]:
+        raise Conflict("变更依据或影响对象已变化，请重新核对。")
+    before = {k: getattr(r, k) for k in proposed}
+    revise(r, state="cancelled" if cancel else "scheduled", change=d["evidence"], **proposed)
+    record_event(
+        req,
+        r,
+        "schedule_change",
+        before=before,
+        after=proposed,
+        cancelled=cancel,
+        evidence=d["evidence"],
+    )
+    rows = []
+    jobs = {}
+    for order, conflict in affected:
+        log_event(req, order, "change", d["evidence"], review=True)
+        status = "停航" if cancel else "新到达 " + local_time(r.arrive, r.destination)
+        for load in order.loads.select_related("house__shipment__owner"):
+            follow = task(
+                req,
+                load.house.shipment,
+                f"核对航班 {r.code} · {order.number}",
+                f"{r.code} · {status}。{'请重新安排剩余航段。' if conflict else '请确认衔接并核对客户时限。'}\n{d['evidence']}",
+                f"flight-{order.pk}-{r.pk}-{r.version}",
+            )
+            job = load.house.shipment
+            jobs[job.pk] = job
+            rows.append(
+                dict(id=follow.pk, number=follow.number, shipment=job.number, owner=follow.owner_id)
+            )
+        record_event(
+            req,
+            order,
+            "schedule_review",
+            flight=r.code,
+            rebooking=conflict,
+            notice=d["evidence"],
+        )
+
+    from ..dispatches.service import job_changed
+
+    for job in jobs.values():
+        job_changed(req, job)
+    return dict(version=r.version, tasks=rows)
 
 
 @register
@@ -344,39 +399,7 @@ class Flights(Board):
 
     @command("apply", "确认变更|Apply change", "apply_fields", when=planned, style="hidden")
     def apply(self, r, d):
-        proposed, cancel, affected, key = check_change(r, d)
-        if key != d["snapshot"]:
-            raise Conflict("变更依据或影响对象已变化，请重新核对。")
-        before = {k: getattr(r, k) for k in proposed}
-        revise(r, state="cancelled" if cancel else "scheduled", change=d["evidence"], **proposed)
-        record_event(
-            self.req,
-            r,
-            "schedule_change",
-            before=before,
-            after=proposed,
-            cancelled=cancel,
-            evidence=d["evidence"],
-        )
-        for order, conflict in affected:
-            log_event(self.req, order, "change", d["evidence"], review=True)
-            status = "停航" if cancel else "新到达 " + local_time(r.arrive, r.destination)
-            for load in order.loads.select_related("house__shipment__owner"):
-                task(
-                    self.req,
-                    load.house.shipment,
-                    f"核对航班 {r.code} · {order.number}",
-                    f"{r.code} · {status}。{'请重新安排剩余航段。' if conflict else '请确认衔接并核对客户时限。'}\\n{d['evidence']}",
-                    f"flight-{order.pk}-{r.pk}-{r.version}",
-                )
-            record_event(
-                self.req,
-                order,
-                "schedule_review",
-                flight=r.code,
-                rebooking=conflict,
-                notice=d["evidence"],
-            )
+        apply_change(self.req, r, d)
 
     @command(
         "allot",

@@ -100,11 +100,15 @@ def customer_message(job, consol, changes):
 
 
 def prepare(request, consol):
-    notice = text_input(request, "notice", 5000)
+    return assess(
+        request, consol, text_input(request, "notice", 5000), request.data.get("manual", {})
+    )
+
+
+def assess(request, consol, notice, manual):
     source = unicodedata.normalize("NFKC", notice)
     if any(code.upper() != consol.mbl.upper() for code in MBL.findall(source)):
         raise ValidationError("通知中的主单号与该集运不一致，请先核对主单。")
-    manual = request.data.get("manual", {})
     if not isinstance(manual, dict) or manual.keys() - NAMES.keys():
         raise ValidationError("无效的船期字段。")
     values = extract_dates(source, {k: v for k, v in manual.items() if k in LABELS})
@@ -247,75 +251,80 @@ class Schedule(Scoped, APIView):
     def post(self, request):
         consol = scoped(request, Consol, request.data.get("consol"))
         check_version(request, consol)
-        preview, dates, jobs, old = prepare(request, consol)
-        if preview["signature"] != request.data.get("signature"):
+        inputs = prepare(request, consol)
+        if inputs[0]["signature"] != request.data.get("signature"):
             raise Conflict("改期依据或受影响业务已变更，请重新预览。")
-        revise(consol, **dates)
-        from .sea.guards import on_schedule
+        return Response(apply_change(request, consol, inputs), status=201)
 
-        on_schedule(request, consol)
-        sailing.reconcile(request, consol, preview["changes"])
-        for task in old:
-            revise(
-                task,
-                completed_at=timezone.now(),
-                resolution=f"已由 {consol.number} 第 {consol.version} 版船期替代 · Superseded",
-            )
-            record_event(request, task, "supersede", consol=consol.number, version=consol.version)
-        rows = []
-        for job, impact in zip(jobs, preview["jobs"], strict=True):
-            note = " · ".join(
-                f"{NAMES[k]} {row['before'] or '—'} → {row['after']}"
-                for k, row in preview["changes"].items()
-            )
-            task = Task.objects.create(
-                workspace=request.workspace,
-                shipment=job,
-                owner_id=impact["owner"],
-                number=next_number(request.workspace, "T"),
-                priority="high",
-                due_on=timezone.localdate(),
-                title=f"确认{'船期' if consol.mode in ('ocean', 'river') else '班期'}调整并通知客户 · {job.number}",
-                notes=f"{consol.number} · {note}",
-                customer_draft=impact["draft"],
-                source=f"sailing-{consol.pk}-{consol.version}",
-            )
-            record_event(
-                request,
-                task,
-                "auto_task",
-                shipment=job.number,
-                consol=consol.number,
-                owner=task.owner_id,
-            )
-            record_event(
-                request,
-                job,
-                "schedule_change",
-                consol=consol.number,
-                changes=preview["changes"],
-                task=task.number,
-            )
-            from .dispatches.service import job_changed
 
-            job_changed(request, job)
-            rows.append(
-                {
-                    "id": task.pk,
-                    "number": task.number,
-                    "shipment": job.number,
-                    "owner": task.owner_id,
-                }
-            )
-        event = record_event(
-            request,
-            consol,
-            "reschedule",
-            notice=preview["notice"],
-            changes=preview["changes"],
-            tasks=rows,
-            version=consol.version,
-            replaces=preview["replaces"],
-            affected=preview["affected"],
+def apply_change(request, consol, inputs):
+    preview, dates, jobs, old = inputs
+    revise(consol, **dates)
+    from .sea.guards import on_schedule
+
+    on_schedule(request, consol)
+    sailing.reconcile(request, consol, preview["changes"])
+    for task in old:
+        revise(
+            task,
+            completed_at=timezone.now(),
+            resolution=f"已由 {consol.number} 第 {consol.version} 版船期替代 · Superseded",
         )
-        return Response({"id": event.pk, "version": consol.version, "tasks": rows}, status=201)
+        record_event(request, task, "supersede", consol=consol.number, version=consol.version)
+    rows = []
+    for job, impact in zip(jobs, preview["jobs"], strict=True):
+        note = " · ".join(
+            f"{NAMES[k]} {row['before'] or '—'} → {row['after']}"
+            for k, row in preview["changes"].items()
+        )
+        task = Task.objects.create(
+            workspace=request.workspace,
+            shipment=job,
+            owner_id=impact["owner"],
+            number=next_number(request.workspace, "T"),
+            priority="high",
+            due_on=timezone.localdate(),
+            title=f"确认{'船期' if consol.mode in ('ocean', 'river') else '班期'}调整并通知客户 · {job.number}",
+            notes=f"{consol.number} · {note}",
+            customer_draft=impact["draft"],
+            source=f"sailing-{consol.pk}-{consol.version}",
+        )
+        record_event(
+            request,
+            task,
+            "auto_task",
+            shipment=job.number,
+            consol=consol.number,
+            owner=task.owner_id,
+        )
+        record_event(
+            request,
+            job,
+            "schedule_change",
+            consol=consol.number,
+            changes=preview["changes"],
+            task=task.number,
+        )
+        from .dispatches.service import job_changed
+
+        job_changed(request, job)
+        rows.append(
+            {
+                "id": task.pk,
+                "number": task.number,
+                "shipment": job.number,
+                "owner": task.owner_id,
+            }
+        )
+    event = record_event(
+        request,
+        consol,
+        "reschedule",
+        notice=preview["notice"],
+        changes=preview["changes"],
+        tasks=rows,
+        version=consol.version,
+        replaces=preview["replaces"],
+        affected=preview["affected"],
+    )
+    return {"id": event.pk, "version": consol.version, "tasks": rows}

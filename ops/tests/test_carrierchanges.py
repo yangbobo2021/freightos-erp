@@ -16,7 +16,8 @@ from ops.notices.models import CarrierNotice
 from ops.notices.reading import inspect
 from ops.notices.timing import manual, station_time
 
-from .air import AirCase
+from .air import AirCase, GroundCase
+from .containers import BoxCase
 
 
 class Clocks(SimpleTestCase):
@@ -87,7 +88,7 @@ class Clocks(SimpleTestCase):
         )
 
 
-class ChangeCase(AirCase):
+class NoticeClient:
     def receive(self, body, mode="air", status=201, **kw):
         return self.call("post", "carrier-notices", dict(body=body, mode=mode, **kw), status)
 
@@ -107,6 +108,44 @@ class ChangeCase(AirCase):
         return self.call(
             "post", f"carrier-notices/{row['id']}/{action}", body, status, version or row["version"]
         )
+
+    def compare(self, msg, r, status=200, **filters):
+        return self.call(
+            "get", f"carrier-notices/{msg['id']}/compare", dict(target=r["id"], **filters), status
+        )
+
+    def instruction(self, msg, r, **filters):
+        c = self.compare(msg, r, **filters)
+        return dict(
+            target=r["id"],
+            revision=c["target"]["version"],
+            evidence="Carrier reply 713",
+            operation="reschedule",
+            choices={
+                f["key"]: (
+                    dict(method="keep")
+                    if f["suggested"] is None
+                    else dict(method="source", index=f["suggested"])
+                )
+                for f in c["fields"]
+            },
+            **filters,
+        )
+
+    def apply(self, msg, data, plan, code=201, key=None, **extra):
+        return self.call(
+            "post",
+            f"carrier-notices/{msg['id']}/apply",
+            dict({**data, "signature": plan["signature"], "checked": True}, **extra),
+            code,
+            msg["version"],
+            HTTP_IDEMPOTENCY_KEY=key or str(uuid4()),
+        )
+
+
+class ChangeCase(NoticeClient, AirCase):
+    def stamp(self, n):
+        return (self.base + timedelta(hours=n)).strftime("%Y-%m-%d %H:%M:%SZ")
 
     def day(self, n):
         return str(timezone.localdate() + timedelta(days=n))
@@ -296,3 +335,303 @@ class Intake(ChangeCase):
         item = self.detail(too_many)
         self.assertTrue(item["options"]["overflow"])
         self.assertFalse(item["options"]["results"])
+
+
+class Flights(ChangeCase, GroundCase):
+    def connect(self):
+        self.setup_file(2)
+        p = self.flight("PN301", "PVG", "DOH", 4, 12)
+        q = self.flight("PN302", "DOH", "FRA", 15, 23)
+        order = self.book([p, q])
+        self.act(order, "accept", dict(evidence="PN approved"))
+        return p, q, order
+
+    def test_changed_inbound_connection_rechecks_all_houses_then_replans_and_traces_follow_up(self):
+        p, q, order = self.connect()
+        alt = self.flight("PN303", "DOH", "FRA", 20, 30)
+        msg = self.receive(
+            f"Flight PN301 PVG-DOH\nMAWB: {self.master_row['mbl']}\nUpdated ETA: {self.stamp(14)}\nInternal carrier only"
+        )
+        d = self.instruction(msg, p)
+        self.assertEqual(d["choices"]["arrive"]["method"], "source")
+        preview = self.edit(msg, "preview", **d)
+        impact = preview["proposal"]["effect"]
+        self.assertEqual(impact["task_count"], 2)
+        self.assertEqual({x["house"] for x in impact["jobs"]}, {x["hbl"] for x in self.jobs})
+        (route,) = impact["bookings"]
+        (link,) = route["connections"]
+        self.assertEqual(link["minutes"], 60)
+        self.assertTrue(link["too_short"])
+        self.assertTrue(route["rebook"])
+        self.assertFalse(Task.objects.exists())
+        self.apply(msg, d, preview, 409, checked=False)
+        self.apply(msg, d, preview, 409, evidence="unreviewed change")
+        key = str(uuid4())
+        answer = self.apply(msg, d, preview, key=key)
+        self.assertEqual(answer, self.apply(msg, d, preview, key=key))
+        self.apply(msg, d, preview, 409)
+        self.assertEqual(len(answer["result"]["tasks"]), 2)
+        self.assertEqual(Task.objects.count(), 2)
+        for task in Task.objects.all():
+            self.assertTrue(task.managed)
+            self.assertIn(msg["number"], task.notes)
+            self.assertNotIn("Internal carrier only", task.notes)
+            self.assertNotIn(d["evidence"], task.notes)
+        self.assertTrue(self.extra(order)["review"])
+        first = self.detail(msg)["actions"][0]
+        self.assertEqual(first["proposal"], preview["proposal"])
+        self.assertEqual(first["proposal"]["decisions"][-1]["source"]["line"], 3)
+        self.assertFalse(first["result"]["tasks"][0]["completed_at"])
+        self.act(order, "check", dict(evidence="No longer viable"), 400)
+        options = self.act(order, "replan", dict(earliest=self.t(1), latest=self.t(32)))["preview"][
+            "options"
+        ]
+        self.act(order, "replace", {**options[0]["values"], "evidence": "Confirmed connection"})
+        self.assertEqual(self.extra(order)["segments"][1]["flight"], alt["id"])
+        current = self.detail(msg)["actions"][0]
+        self.assertTrue(all(t["completed_at"] for t in current["result"]["tasks"]))
+        self.assertEqual(current["proposal"], first["proposal"])
+        self.assertEqual(self.extra(q)["remaining"]["pieces"], 24)
+
+    def test_split_consignments_confirm_only_actual_loads_and_keep_customer_deadline(self):
+        from ops.models import Shipment
+
+        self.setup_file(2)
+        a = self.flight("PN444")
+        b = self.flight("PN445")
+        order = self.book([a], ref="A-07", allocations=self.allocations[:1])
+        other = self.book([b], ref="B-08", allocations=self.allocations[1:])
+        from ops.supply.models import Dispatch
+
+        Dispatch.objects.create(
+            workspace=self.workspace,
+            number="DSP-176",
+            shipment_id=self.jobs[0]["id"],
+            owner_id=self.customer["id"],
+            evidence="Order 55",
+            deadline=self.day(2),
+        )
+        msg = self.receive(f"Flight PN444 PVG-FRA\nRevised ETA {self.stamp(82)}")
+        data = self.instruction(msg, a)
+        plan = self.edit(msg, "preview", **data)
+        (line,) = plan["proposal"]["effect"]["jobs"]
+        self.assertEqual(line["id"], self.jobs[0]["id"])
+        self.assertEqual(line["pieces"], 12)
+        self.assertEqual(line["deadline"], self.day(2))
+        Shipment.objects.filter(pk=line["id"]).update(version=line["version"] + 1)
+        self.apply(msg, data, plan, 409)
+        self.assertFalse(Task.objects.exists())
+        newer = self.edit(msg, "preview", **data)
+        self.apply(msg, data, newer)
+        self.assertTrue(self.extra(order)["review"])
+        self.assertFalse(self.extra(other)["review"])
+        self.assertEqual(Task.objects.get().shipment_id, line["id"])
+
+    def test_cancellation_must_be_explicit_and_cannot_be_mixed_with_a_reschedule(self):
+        p, _, order = self.connect()
+        msg = self.receive("Flight PN301 PVG-DOH cancelled")
+        d = self.instruction(msg, p)
+        d.update(operation="cancel")
+        self.edit(msg, "preview", 400, **d)
+        d["choices"] = {}
+        self.edit(msg, "preview", 400, **d)
+        d["reason"] = "Checked cancellation with carrier"
+        plan = self.edit(msg, "preview", **d)
+        self.assertTrue(plan["proposal"]["effect"]["bookings"][0]["rebook"])
+        self.apply(msg, d, plan, 400)
+        self.assertEqual(Flight.objects.get(pk=p["id"]).state, "scheduled")
+        self.apply(msg, d, plan, confirmed_cancellation=True)
+        self.assertEqual(Flight.objects.get(pk=p["id"]).state, "cancelled")
+        self.assertTrue(self.extra(order)["review"])
+
+    def test_deliberate_manual_choice_required_for_mixed_clock_evidence(self):
+        p, _, _ = self.connect()
+        msg = self.receive(
+            f"航班 PN301 PVG-DOH\n原到达 {self.stamp(12)}\n新到达 {self.stamp(13)}\n新到达 {self.stamp(14)}"
+        )
+        rows = self.compare(msg, p)["fields"][-1]
+        self.assertTrue(rows["ambiguous"])
+        self.assertIsNone(rows["suggested"])
+        d = self.instruction(msg, p)
+        d["choices"]["arrive"] = dict(method="source", index=0)
+        d["reason"] = "Latest evidence"
+        self.edit(msg, "preview", 400, **d)
+        d["choices"]["arrive"] = dict(method="source", index=1)
+        plan = self.edit(msg, "preview", **d)
+        self.assertFalse(plan["proposal"]["effect"]["bookings"][0]["rebook"])
+        d["choices"]["arrive"] = dict(method="source", index=2)
+        self.apply(msg, d, plan, 409)
+        d["choices"]["arrive"] = dict(method="manual", value=self.stamp(14))
+        self.edit(msg, "preview", 400, **dict(d, reason=""))
+        replacement = self.edit(msg, "preview", **d)
+        self.assertIn("manual", replacement["proposal"]["warnings"])
+        self.apply(msg, d, replacement)
+        self.assertEqual(Flight.objects.get(pk=p["id"]).arrive, self.base + timedelta(hours=14))
+
+    def test_active_authority_occurrence_and_changed_review_signature(self):
+        p, _, _ = self.connect()
+        msg = self.receive(f"Flight PN301 PVG-DOH\nArrival {self.stamp(13)}")
+        data = self.instruction(msg, p)
+        proposal = self.edit(msg, "preview", **data)
+        self.use(self.member("dispatch"), self.workspace)
+        self.apply(msg, data, proposal, 409)
+        self.use(self.member("sales"), self.workspace)
+        self.edit(msg, "preview", 403, **data)
+        self.use(self.owner, self.workspace)
+        Flight.objects.filter(pk=p["id"]).update(version=data["revision"] + 1)
+        self.apply(msg, data, proposal, 409)
+        self.assertFalse(Task.objects.exists())
+        self.assertFalse(CarrierNotice.objects.get().actions.exists())
+
+    def test_remaining_transfer_uses_actual_arrival_and_protects_flown_segments(self):
+        self.setup_file(direct=True)
+        self.review()
+        inbound = self.flight("PN91", "PVG", "DOH", -32, -24)
+        onward = self.flight("PN92", "DOH", "FRA", -20, -13)
+        order = self.history([inbound, onward])
+        self.finish(order, -32, -21)
+        past = self.extra(order)["segments"][0]
+        past_msg = self.receive(f"航班 PN91 PVG-DOH\n新到达 {self.stamp(-22)}")
+        self.edit(past_msg, "preview", 400, **self.instruction(past_msg, inbound))
+        msg = self.receive(f"航班 PN92 DOH-FRA\n新到达 {self.stamp(-12)}")
+        data = self.instruction(msg, onward)
+        plan = self.edit(msg, "preview", **data)
+        (route,) = plan["proposal"]["effect"]["bookings"]
+        self.assertTrue(route["legs"][0]["arrived"])
+        self.assertEqual(route["connections"][0]["minutes"], 60)
+        self.assertTrue(route["rebook"])
+        self.apply(msg, data, plan)
+        self.assertEqual(self.extra(order)["segments"][0], past)
+
+
+class Sailings(ChangeCase):
+    def test_approved_sailing_changes_link_each_affected_job_and_keep_private_mail_internal(self):
+        from ops.models import Consol, Shipment
+
+        c, j = self.sea()
+        k = self.create(
+            "shipments",
+            dict(
+                origin=c["origin"],
+                destination=c["destination"],
+                consol=c["id"],
+                customer=self.customer["id"],
+                hbl="SECOND-04",
+                equipment="40GP",
+                quantity=1,
+                ready_on=self.day(3),
+            ),
+        )
+        msg = self.receive(
+            f"MBL: GLL-301\nNew vessel: Harbor Comet\nNew voyage: 04N\nETD {self.day(6)}\nETA {self.day(32)}\nCutoff {self.day(2)}\nFor our agents only",
+            "ocean",
+        )
+        d = self.instruction(msg, c)
+        self.assertEqual([v["method"] for v in d["choices"].values()], ["source"] * 5)
+        preview = self.edit(msg, "preview", **d)
+        effect = preview["proposal"]["effect"]
+        self.assertEqual({row["id"] for row in effect["jobs"]}, {j["id"], k["id"]})
+        self.assertEqual(effect["jobs"][1]["ready"], self.day(3))
+        self.assertFalse(Task.objects.exists())
+        Shipment.objects.filter(pk=k["id"]).update(version=7)
+        self.apply(msg, d, preview, 409)
+        self.assertEqual(Consol.objects.get().voyage, "996E")
+        self.assertFalse(Task.objects.exists())
+        answer = self.apply(msg, d, self.edit(msg, "preview", **d))
+        self.assertEqual(len(answer["result"]["tasks"]), 2)
+        actual = Consol.objects.get()
+        self.assertEqual(actual.vessel.upper(), "HARBOR COMET")
+        self.assertEqual(actual.voyage, "04N")
+        self.assertEqual(str(actual.etd), self.day(6))
+        self.assertEqual(str(actual.eta), self.day(32))
+        self.assertEqual(str(actual.cutoff), self.day(2))
+        for follow in Task.objects.all():
+            for letter in follow.customer_draft.values():
+                self.assertNotIn("For our agents only", letter)
+                self.assertNotIn(d["evidence"], letter)
+                self.assertNotIn(msg["number"], letter)
+                self.assertIn("04N", letter)
+        (entry,) = self.call("get", "schedule", dict(consol=c["id"]))
+        self.assertIn(msg["number"], entry["notice"])
+        self.assertNotIn("agents only", entry["notice"])
+        followup = self.receive(f"主单号 GLL-301\n预计到港 {self.day(34)}", "ocean")
+        correction = self.instruction(followup, c)
+        again = self.edit(followup, "preview", **correction)
+        self.assertEqual(len(again["proposal"]["effect"]["replaces"]), 2)
+        self.apply(followup, correction, again)
+        previous = self.detail(msg)["actions"][0]["result"]["tasks"]
+        self.assertTrue(all(x["completed_at"] for x in previous))
+        self.assertEqual(Task.objects.filter(completed_at=None).count(), 2)
+
+    def test_voyage_roll_processes_each_master_once_and_cannot_delete_prior_changes(self):
+        from ops.models import Consol
+
+        c, _ = self.sea()
+        other, _ = self.sea("GLL-302")
+        msg = self.receive(
+            f"Vessel Pacific Glory\nVoyage 996E\nRevised ETA {self.day(33)}", "ocean"
+        )
+        picks = self.detail(msg)["options"]["results"]
+        self.assertEqual({r["id"] for r in picks}, {c["id"], other["id"]})
+
+        def choose(row, target, cont):
+            fields = self.compare(row, target)["fields"]
+            data = self.instruction(row, target)
+            data["choices"]["eta"] = dict(method="source", index=fields[2]["options"][0]["index"])
+            data.update(reason="Confirmed both bookings", more=cont)
+            return data
+
+        data = choose(msg, c, True)
+        self.edit(msg, "preview", 400, **dict(data, reason=""))
+        first = self.apply(msg, data, self.edit(msg, "preview", **data))
+        self.assertEqual(first["state"], "open")
+        self.assertEqual(str(Consol.objects.get(pk=other["id"]).eta), self.day(30))
+        self.edit(first, "decide", 409, operation="dismiss", reason="No further impact")
+        self.compare(first, c, 409)
+        data = choose(first, other, False)
+        second = self.apply(first, data, self.edit(first, "preview", **data))
+        self.assertEqual(second["state"], "posted")
+        self.assertEqual(self.detail(msg)["applied"], 2)
+        reopened = self.edit(second, "decide", operation="reopen", reason="Review all updates")
+        self.compare(reopened, other, 409)
+        self.edit(reopened, "decide", operation="finish", reason="All jobs covered")
+        self.assertEqual(Task.objects.count(), 2)
+
+    def test_sailing_milestones_and_manual_match_rechecked_before_post(self):
+        from ops.models import Shipment, Stage
+
+        c, j = self.sea()
+        msg = self.receive(f"ETD {self.day(7)}\nETA {self.day(31)}", "ocean")
+        self.compare(msg, c, 409)
+        data = self.instruction(msg, c, hint="GLL-301")
+        data["choices"]["etd"] = dict(method="manual", value=self.day(8))
+        self.edit(msg, "preview", 400, **data)
+        data.update(reason="Operator verified a correction by telephone")
+        preview = self.edit(msg, "preview", **data)
+        self.assertIn("manual_match", preview["proposal"]["warnings"])
+        Shipment.objects.filter(pk=j["id"]).update(stage=Stage.DEPARTED)
+        self.apply(msg, data, preview, 400)
+        data["choices"]["etd"] = dict(method="keep")
+        data["choices"]["eta"] = dict(method="manual", value=self.day(31))
+        self.edit(msg, "preview", **data)
+        Shipment.objects.filter(pk=j["id"]).update(stage=Stage.ARRIVED)
+        self.edit(msg, "preview", 400, **data)
+        self.assertFalse(Task.objects.exists())
+
+
+class ProtectedBills(NoticeClient, BoxCase):
+    def test_changed_bill_invalidates_mail_preview_and_approval_prevents_vessel_switch(self):
+        booking = self.confirmed(self.job())
+        self.ready_unit(booking)
+        msg = self.receive(f"MBL: {self.service['mbl']}\nNew vessel: Lantern Bay", "ocean")
+        data = self.instruction(msg, self.service)
+        before = self.edit(msg, "preview", **data)
+        bill = self.draft(booking)
+        self.apply(msg, data, before, 409)
+        after = self.edit(msg, "preview", **data)
+        paperwork = after["proposal"]["effect"]["affected"]["papers"]
+        self.assertEqual([b["id"] for b in paperwork], [bill["id"]])
+        self.proofed(bill)
+        self.apply(msg, data, after, 400)
+        self.edit(msg, "preview", 400, **data)
+        self.assertFalse(self.detail(msg)["actions"])
