@@ -127,7 +127,7 @@ PORTFOLD_BROWSER_QUICK=1 PORTFOLD_BROWSER=chrome npm --prefix web run e2e -- tes
 在干净实例运行下列检查。每个场景自行生成业务资料，不读取其他机构的业务库。
 
 ```sh
-PORTFOLD_ENV=test PORTFOLD_DATABASE_URL=sqlite:///:memory: PORTFOLD_TEST_DISK=1 .venv/bin/python manage.py test --product base ops.tests.test_movement ops.tests.test_combinations ops.tests.test_carrier_routes ops.tests.test_multioffice
+PORTFOLD_ENV=test PORTFOLD_DATABASE_URL=sqlite:///:memory: PORTFOLD_TEST_DISK=1 .venv/bin/python manage.py test --product base ops.tests.test_movement ops.tests.test_combinations ops.tests.test_carrier_routes ops.tests.test_multioffice ops.tests.test_goods_profiles
 ```
 
 | 问题 | 数据与核对步骤 |
@@ -136,6 +136,7 @@ PORTFOLD_ENV=test PORTFOLD_DATABASE_URL=sqlite:///:memory: PORTFOLD_TEST_DISK=1 
 | 不同运输节点能否走到关单 | 7 种方式 × 5 个方向共 35 条基础路径。每一条都创建集运、直单和必要的交接节点。每个节点在正式提交前单独按相同日期预查并核实岗位可办理。多式联运另查每段的启运、到达与顺序。空运和海运专项单据、拆拼、放货在独立场景核对。 |
 | 外包交接和主分单能否复核 | 在五个方向分别核对公路、铁路、内河、快递的确认号、真实运单字段、预约、重复和超量签收。五票联运由三个承运人交接，按 15 段依次核对实收、操作人和凭据。海运和空运各方向另以两位客户共用一份主单，逐票核对启运前后的分单号和结案条件。 |
 | 跨机构岗位是否相互影响 | 同一员工在三处机构往返，故意使用相同业务编号。核对联系人、费用、检索、原币应收和报表回到的单票。逐一调整分支的 14 个岗位，在另一机构保留只读，并核对停用、重新邀请和重试。 |
+| 原产地、尺寸和货值是否传错 | 从当前目录逐一保存并读回原产地和币种，核对巴西本地地点及跨公司访问。在三批进口货中分开日本、智利和科威特货物，核对已作废行、温度与多币种货值。账单仅含已审运费 USD 183.42。另核对大件尺寸修订前后和 19 个货类的复核及分组。 |
 | 岗位有无越界或遗漏 | 14 个基本岗位逐个访问本机构和无权使用的另一机构。核对单票、货物、团队、运价、报价、应收应付、账单、报表、自然语言问答。对每个岗位另建过境单，逐步检查 8 个节点，越权操作拒绝后由主管持原版本办理。 |
 
 样本覆盖海运、空运、公路、铁路、内河、多式联运、快递，流向包括进出口、境内、过境和第三国。新增岗位、运输方式、方向或货类时，需要同步审阅测试中的预期集合。合成货物和地点只验证数据、权限与流程。承运服务是否实际存在、设备是否适合该货物及当地监管准入，需要按实际业务另行核验。
