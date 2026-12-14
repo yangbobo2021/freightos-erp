@@ -416,6 +416,7 @@ class CarriedForward(OpeningCase):
 
         self.assertEqual(values(report("profit"))["profit"], "0.00")
         self.assertEqual(report("costs")["current"]["count"], 0)
+        self.assertEqual(report("billflow", by="created")["current"]["count"], 0)
         self.assertEqual(report("costs", by="due")["current"]["count"], 0)
         activity = values(report("postings"))
         for k, v in dict(

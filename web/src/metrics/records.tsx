@@ -2,7 +2,8 @@
 import { useState } from "react"
 import { Link } from "react-router-dom"
 import { ChevronRight, ListFilter, X } from "lucide-react"
-import { useLang } from "../api"
+import { useApp, useLang } from "../api"
+import { finance } from "../labels"
 import { Empty, Modal, Pager } from "../ui"
 import {
   text,
@@ -24,6 +25,7 @@ function more(measures: Measure[], primary: string) {
 
 function Proof({ r, row, close }: { r: Result; row: Item; close: () => void }) {
   const { t } = useLang(),
+    { workspace } = useApp(),
     title = useTitles()
   return (
     <Modal title={row.number} close={close} size="large">
@@ -32,6 +34,14 @@ function Proof({ r, row, close }: { r: Result; row: Item; close: () => void }) {
           <Link className="btn primary" to={row.href}>
             {t("打开原始单据", "Open record")}
           </Link>
+          {r.report.key === "billflow" &&
+            row.dimensions.billing_phase?.key === "unassigned" &&
+            finance.includes(workspace.role) &&
+            /^\/charges\/\d+$/.test(row.href) && (
+              <Link className="btn" to={"/bills/new?charge=" + row.href.split("/").pop()}>
+                {t("核对制单", "Prepare bill")}
+              </Link>
+            )}
           <span>
             {row.day} · {text(t, r.report.dates[r.scope.by])}
           </span>

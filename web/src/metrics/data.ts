@@ -130,6 +130,8 @@ export function useTitles() {
     if (field === "priority" && label === "normal") return t("普通", "Normal")
     if (
       [
+        "billing_phase",
+        "wait_bucket",
         "state",
         "kind",
         "service",

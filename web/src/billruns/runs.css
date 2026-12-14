@@ -477,3 +477,9 @@ p.run-tip {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.run-by-unit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-top: 10px;
+}

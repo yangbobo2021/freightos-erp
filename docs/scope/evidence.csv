@@ -1038,6 +1038,10 @@ G013,ops/tests/test_seaprogress.py::OceanProgressTests.test_port_waiting_and_ela
 G013,web/tests/catalog.spec.ts::Switch from an individual shipment to office metrics without carrying private job scope
 G013,web/tests/goal.spec.ts::Resolve duplicate captions and ask by visible groups from the homepage without preparing an enquiry
 G013,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
+G014,ops/tests/test_billflow.py::DeliveryBilling.test_bilingual_inquiry_matches_charge_workbook_without_exposing_to_operations
+G014,ops/tests/test_billflow.py::DeliveryBilling.test_late_recording_separate_from_issue_and_effective_delivery_with_partial_payments
+G014,ops/tests/test_billflow.py::DeliveryBilling.test_only_current_reservations_keep_their_batch_after_return_replacement_and_cancel
+G014,ops/tests/test_billflow.py::DeliveryBilling.test_unbilled_amount_partitions_by_current_step_and_preserves_proposed_variance
 G014,ops/tests/test_carriage.py::HandoverKpis.test_followup_estimates_do_not_reset_original_pickup_or_delivery_promises
 G014,ops/tests/test_carriercost.py::CarrierCosts.test_matched_estimate_bill_variance_and_supplier_reversal_keep_both_amounts
 G014,ops/tests/test_catalog.py::MetricChoice.test_choose_by_role_and_check_explicit_scope_before_running
@@ -1061,6 +1065,7 @@ G014,ops/tests/test_seaprogress.py::OceanProgressTests.test_port_waiting_and_ela
 G014,ops/tests/test_transit_corridor.py::HubsAndCarriers.test_shared_road_air_transfer_dispatch_receipt_carrier_cost_and_closure
 G014,ops/tests/test_variance.py::QuestionScope.test_headline_text_filter_grain_and_amounts_survive_both_directions
 G014,ops/tests/test_variance.py::QuestionScope.test_rate_changes_preserve_percentage_points_and_undetermined_samples
+G014,"web/tests/billflow.spec.ts::Check delivered unbilled amounts across the report, assistant, fee and current billing run"
 G014,"web/tests/carriage.spec.ts::Compare provider offers before dispatch, get independent pricing approval and reuse an estimate"
 G014,"web/tests/cashflow.spec.ts::reconcile a daily cash bar with underlying invoices, overdue obligations and export"
 G014,web/tests/catalog.spec.ts::Find a measure using English words in Chinese and reuse only compatible report filters
@@ -1074,6 +1079,10 @@ G014,web/tests/questions.spec.ts::Ask from a filtered report and detect a postin
 G014,web/tests/questions.spec.ts::Question to report keeps corrected filters and the exact live source rows
 G014,web/tests/saved.spec.ts::block export of an obsolete result and refresh before downloading
 G014,web/tests/saved.spec.ts::share an operations preset and re-open its filters as another role without private views
+G015,ops/tests/test_billflow.py::DeliveryBilling.test_bilingual_inquiry_matches_charge_workbook_without_exposing_to_operations
+G015,ops/tests/test_billflow.py::DeliveryBilling.test_late_recording_separate_from_issue_and_effective_delivery_with_partial_payments
+G015,ops/tests/test_billflow.py::DeliveryBilling.test_only_current_reservations_keep_their_batch_after_return_replacement_and_cancel
+G015,ops/tests/test_billflow.py::DeliveryBilling.test_unbilled_amount_partitions_by_current_step_and_preserves_proposed_variance
 G015,ops/tests/test_carriercost.py::CarrierCosts.test_matched_estimate_bill_variance_and_supplier_reversal_keep_both_amounts
 G015,ops/tests/test_catalog.py::MetricChoice.test_currency_clarification_survives_metric_and_date_changes
 G015,ops/tests/test_jobresults.py::Results.test_unmixed_native_profit_matches_reports_after_credits_pass_throughs_and_provisions
@@ -1089,6 +1098,7 @@ G015,ops/tests/test_questions.py::AccountQuestions.test_bill_and_invoice_shares_
 G015,ops/tests/test_saved.py::Workbooks.test_slice_aging_exports_only_its_closing_balance_and_preserves_rates
 G015,ops/tests/test_variance.py::QuestionScope.test_headline_text_filter_grain_and_amounts_survive_both_directions
 G015,ops/tests/test_volume.py::OfficeVolume.test_office_workload_balances_everyday_views_with_source_records
+G015,"web/tests/billflow.spec.ts::Check delivered unbilled amounts across the report, assistant, fee and current billing run"
 G015,"web/tests/carriage.spec.ts::Compare provider offers before dispatch, get independent pricing approval and reuse an estimate"
 G015,web/tests/jobresults.spec.ts::Reconcile one shipment in each currency and carry the same job and dates to analytics
 G015,web/tests/profit.spec.ts::verify two currencies against a reviewed rate table from one job to charge detail
@@ -1437,6 +1447,7 @@ N011,ops/tests/test_decisions.py::DecisionsTests.test_service_risk_uses_one_init
 N011,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_duplicate_assignment
 N011,"web/tests/learning.spec.ts::Use customer evidence, opt out on revision and remove an exceptional case from subsequent ranking"
 N012,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
+N012,ops/tests/test_billflow.py::DeliveryBilling.test_bilingual_inquiry_matches_charge_workbook_without_exposing_to_operations
 N012,ops/tests/test_catalog.py::MetricChoice.test_choose_by_role_and_check_explicit_scope_before_running
 N012,ops/tests/test_catalog.py::MetricChoice.test_currency_clarification_survives_metric_and_date_changes
 N012,ops/tests/test_catalog.py::MetricChoice.test_keep_filters_while_changing_metric_or_date_and_repeat_with_new_data
@@ -1485,6 +1496,7 @@ N012,ops/tests/test_wording.py::Wording.test_freight
 N012,ops/tests/test_wording.py::Wording.test_operations
 N012,ops/tests/test_wording.py::Wording.test_selection
 N012,web/tests/00-export.spec.ts::turn a plain language request into an accountable follow-up and preserve feedback
+N012,"web/tests/billflow.spec.ts::Check delivered unbilled amounts across the report, assistant, fee and current billing run"
 N012,web/tests/billplans.spec.ts::An accountant can paste a supplier bill at workbench and review it without an accidental enquiry
 N012,web/tests/catalog.spec.ts::Find a measure using English words in Chinese and reuse only compatible report filters
 N012,web/tests/catalog.spec.ts::Switch from an individual shipment to office metrics without carrying private job scope

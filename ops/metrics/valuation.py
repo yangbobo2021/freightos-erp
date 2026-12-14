@@ -50,7 +50,12 @@ def available_units(ws, report):
             .distinct()
         )
         return sorted(set(fees).union(advances))
-    codes = Charge.objects.filter(workspace=ws)
+    if report.key == "billflow":
+        from .billflow import receivables
+
+        codes = receivables(ws)
+    else:
+        codes = Charge.objects.filter(workspace=ws)
     if report.snapshot:
         codes = codes.filter(direction="AR" if report.key == "aging" else "AP")
     if report.key == "carriercost":

@@ -10,6 +10,10 @@ from ..money import formatted, rounded
 
 MISSING = "~"
 DIMENSIONS = {
+    "billing_phase": "制单进度|Billing phase",
+    "bill_run": "制单批次|Billing run",
+    "preparer": "制单人|Preparer",
+    "wait_bucket": "签收待开时长|Wait after delivery",
     "party": "往来方|Counterparty",
     "event": "凭证类型|Voucher event",
     "side": "收付方向|Account side",

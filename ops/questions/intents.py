@@ -9,6 +9,18 @@ from .finance import ACTIVITY, period_key
 # Keep more specific measures above the natural-language defaults.
 METRICS = {
     **ACTIVITY,
+    "billflow.gross": r"当前应收含预估|current gross ar including estimates",
+    "billflow.unbilled_jobs": r"(?:有)?(?:多少|几)票(?:货)?(?:已)?签收(?:后|了)?(?:但|却)?(?:仍|还)?(?:没有|没|未|待)开(?:票|账|单)|(?:已)?签收(?:后)?(?:但)?(?:还|仍)?(?:未|待|没)开(?:账|票|单)(?:的)?(?:业务)?(?:票数|多少票|几票)|(?:how many )?delivered (?:jobs|shipments) (?:are )?(?:still )?(?:unbilled|awaiting billing)",
+    "billflow.wait_days": r"(?:签收(?:后|到)?(?:未|待)开(?:账|票)?|待开)(?:应收)?(?:平均)?(?:等待|等了|已等)?(?:天数|几天|多少天|多久)|(?:average )?days awaiting billing",
+    "billflow.billed_pct": r"签收(?:后)?(?:应收)?(?:开立|开票|开账)率|billing rate after delivery",
+    "billflow.review": r"签收(?:后)?(?:应收)?待复核(?:应收)?(?:金额)?|delivered ar in review",
+    "billflow.draft": r"签收(?:后)?(?:应收)?草稿(?:中的?)?(?:应收)?金额|delivered ar in draft",
+    "billflow.returned": r"签收(?:后)?(?:应收)?退回(?:修改)?(?:应收)?金额|delivered ar returned",
+    "billflow.unassigned": r"签收(?:后)?未制单(?:的)?(?:应收)?(?:金额)?|delivered ar pending preparation",
+    "billflow.to_issue": r"签收(?:至|到)开(?:账|票)(?:平均)?(?:天数|几天|多久|时长)|delivery to issue days",
+    "billflow.to_record": r"签收(?:至|到)(?:实际)?(?:登记|入账)(?:平均)?(?:天数|几天|多久|时长)|delivery to posting days",
+    "billflow.entry_delay": r"开账(?:至|到)(?:实际)?登记(?:平均)?(?:天数|几天|多久|时长)|issue to posting days",
+    "billflow.unbilled": r"(?:应收)?(?:已)?签收(?:的货|货物)?(?:后|了)?(?:但|却)?(?:还|仍)?(?:没有|没|未|待)开(?:票|账|单|(?=的?(?:应收|金额|货款)))(?:的)?(?:应收)?(?:金额|货款)?|已签收(?:的)?应收(?:还|仍)?(?:没有|没|未|待)开(?:票|账|单)|(?:delivered (?:and )?unbilled|unbilled (?:after|on) delivery)(?: ar| receivables?)?|unbilled (?:ar|receivables?) (?:on|for) delivered (?:jobs|shipments)",
     "advice.settled": r"(?:建议|智能|AI)(?:的)?费用结清率|AI charge settlement rate",
     "advice.withdrawn": r"已撤回(?:的)?(?:建议|方案)|撤回方案数量|withdrawn (?:plans?|decisions?)",
     "advice.revised": r"已修订(?:的)?(?:建议|方案)|修订方案数量|revised (?:plans?|decisions?)",
@@ -130,6 +142,10 @@ METRICS = {
     "aging.balance": r"(?:客户)?(?:还)?欠(?:了)?我们|客户欠款|未结应收|(?:应收)?未收余额|应收账龄|(?:应收)?未收款|(?:clients?|customers?) (?:still )?owe (?:us|our office)|outstanding (?:ar|receivables?)|应收|未收账款|receivable aging|\bar\b|\breceivables?\b",
 }
 GROUPS = {
+    "billing_phase": r"制单进度|开账进度|billing phase",
+    "bill_run": r"制单批次|billing runs?(?! date)",
+    "wait_bucket": r"签收待开时长|待开时长|wait after delivery",
+    "preparer": r"制单人|preparers?",
     "customer": r"客户|customers?|clients?",
     "event": r"凭证类型|凭证类别|voucher events?|event types?",
     "side": r"收付方向|account side",
@@ -168,9 +184,10 @@ GROUPS = {
     "office": r"公司或分支|分支|office",
 }
 BY = {
+    "run": r"按批次制单日|by billing run date",
     "effective": r"(?:按|改回|换回|改成|换成)(?:凭证)?生效日|按凭证日期|by (?:effective|voucher) date",
     "issued": r"按开账日|by (?:invoice|issue) date",
-    "created": r"按(?:开单|创建|建单|费用登记|费用创建)日|by charge (?:entry|creation) date|by creat(?:ion|ed) date",
+    "created": r"按(?:开单|创建|建单|费用登记|费用创建|预估录入)日|by charge (?:entry|creation) date|by creat(?:ion|ed) date",
     "etd": r"按(?:预计离港|计划离港|ETD)|by ETD",
     "eta": r"按(?:预计到达|计划到达|ETA)|by ETA",
     "depart": r"按实际(?:离港|出发)|by actual departure",

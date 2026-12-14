@@ -151,6 +151,28 @@ export function Receipt({ id }: { id: string }) {
               {d.bills} {t("张账单", "bills")} · {d.lines} {t("笔费用", "lines")}
             </h3>
             <Totals values={d.totals} expanded />
+            <div className="run-by-unit">
+              {d.totals.map(({ currency }) => (
+                <Link
+                  key={currency}
+                  className="link"
+                  to={
+                    "/analytics?" +
+                    queryString({
+                      report: "billflow",
+                      by: "run",
+                      metric: "gross",
+                      f_bill_run: d.id,
+                      from_on: d.issue_on,
+                      through: d.issue_on,
+                      currency,
+                    })
+                  }
+                >
+                  {t("当前费用构成", "Current charges")} · {currency} <ArrowRight size={14} />
+                </Link>
+              ))}
+            </div>
           </div>
         </section>
         <section className="card">

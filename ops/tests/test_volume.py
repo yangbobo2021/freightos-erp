@@ -253,6 +253,7 @@ class OfficeVolume(BusinessCase):
             "ask": 12 + 3 * jobs,
             "profit": 16 + jobs,
             "costs": 16 + charges,
+            "billflow": 12,
         }
         if name in budgets:
             self.assertLessEqual(counts.total(), budgets[name], f"{name}: {counts}")
@@ -339,5 +340,14 @@ class OfficeVolume(BusinessCase):
         self.assertEqual(Decimal(profit["measures"]["profit"]["value"]), margin)
         fees = r("costs", "performance", dict(report="costs", currency="USD"))["current"]
         self.assertEqual(Decimal(fees["measures"]["unpaid_AR"]["value"]), outstanding)
+        cycle = r(
+            "billflow",
+            "performance",
+            dict(report="billflow", by="depart", currency="USD", metric="gross"),
+        )["current"]
+        self.assertEqual(cycle["count"], n)
+        self.assertEqual(Decimal(cycle["measures"]["gross"]["value"]), Decimal("121.37") * n)
+        self.assertIsNone(cycle["measures"]["wait_days"]["value"])
+        self.assertIsNone(cycle["measures"]["billed_pct"]["value"])
         answer = r("ask", "assist", dict(question="本月票量按运输方式"), "post")
         self.assertEqual(answer["proof"]["report"]["total"], n)

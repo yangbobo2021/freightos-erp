@@ -97,6 +97,17 @@ PRESETS = {
         "mtd",
         dict(report="profit", group="customer", metric="profit", sort="low", include="negative"),
     ),
+    "billing": (
+        "签收待开与制单进度|Delivered charges awaiting billing",
+        "month",
+        dict(
+            report="billflow",
+            by="deliver",
+            group="billing_phase",
+            metric="unbilled",
+            include="positive",
+        ),
+    ),
     "variance": (
         "应付较预估增加|AP bills above estimate",
         "mtd",
@@ -124,9 +135,9 @@ PRESETS = {
 
 def starters(role):
     if role in LEADS:
-        return ("exceptions", "revenue", "sales", "cash")
+        return ("exceptions", "revenue", "sales", "cash", "billing")
     if role in FINANCE or role == Role.AUDITOR:
-        return ("cash", "variance", "revenue", "carrier-variance")
+        return ("cash", "billing", "variance", "revenue", "carrier-variance")
     if role in COMMERCIAL:
         return ("sales", "volume", "revenue")
     if role == Role.CUSTOMS:

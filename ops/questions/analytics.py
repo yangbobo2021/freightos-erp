@@ -104,6 +104,20 @@ def analyze(q, remote):
     match, drop = followups.edits(intents.QUOTED.sub(" ", text))
     phrases = filters.strip_groups(match)
     found = intents.measure(phrases)
+    if (
+        any(k.startswith("billflow.") for k in found)
+        or re.search(
+            r"签收(?:后|了)?(?:但)?(?:还|仍)?(?:没有|没|未|待)开|delivered (?:and )?unbilled",
+            match,
+            re.I,
+        )
+    ) and re.search(r"应付|\b(?:ap|payables?)\b", match, re.I):
+        raise ValidationError(
+            q.t(
+                "签收与应收开立只统计客户应收。请另查待开应付或供应商账单。",
+                "Delivery to billing covers AR only. Ask separately about unbilled AP or vendor bills.",
+            )
+        )
     derived = finance.contextual(q, found, phrases, band, old or {})
     if derived:
         found = [derived]

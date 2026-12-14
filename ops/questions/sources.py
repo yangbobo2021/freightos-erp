@@ -31,6 +31,10 @@ class Sample:
             details = [str(row.day)]
             if event:
                 details.append(pair(event[1])[int(q.en)])
+            if phase := row.dims.get("billing_phase"):
+                details.extend((row.dims["job"][1], pair(phase[1])[int(q.en)]))
+                if row.values.get("wait_days") is not None:
+                    details.append(f"{row.values['wait_days']}" + q.t(" 天待开", " days unbilled"))
             if row.ref:
                 details.append(row.ref)
             result.append(

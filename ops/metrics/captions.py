@@ -6,6 +6,8 @@ from ..movement import Category, Direction, Mode
 
 PAIRED = frozenset(
     (
+        "billing_phase",
+        "wait_bucket",
         "state",
         "kind",
         "service",

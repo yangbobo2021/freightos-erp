@@ -11,6 +11,7 @@ from ..questions.context import report_token
 from ..report_read import consistent_read
 from .aging import AGING, PAYABLE_AGE
 from .air import AIR, FLIGHTS
+from .billflow import BILLFLOW
 from .carriage import CARRIAGE, CARRIER_COST
 from .desk import QUOTES, TASKS
 from .engine import evaluate
@@ -32,6 +33,7 @@ REPORTS = (
     QUOTES,
     PROFIT,
     COSTS,
+    BILLFLOW,
     POSTINGS,
     AGING,
     PAYABLE_AGE,
