@@ -157,3 +157,43 @@ class FlightHistory(AirCase):
                 ),
                 [(first["id"], active), (last["id"], active)],
             )
+
+        common = [
+            self.flight("PN503", "PVG", "DOH", 4, 12, pieces=48, weight=480, volume="4.8"),
+            self.flight("PN504", "DOH", "FRA", 16, 25, pieces=48, weight=480, volume="4.8"),
+        ]
+
+        def balance(expected):
+            for flight in common:
+                left = self.extra(flight)["remaining"]
+                self.assertEqual(
+                    (left["pieces"], Decimal(left["weight"]), Decimal(left["volume"])), expected
+                )
+
+        self.setup_file()
+        keeper = self.book(common, "Hold C")
+        self.act(keeper, "accept", dict(evidence="Keep C"))
+        balance((36, 360, Decimal("3.6")))
+        self.setup_file(2)
+        released = self.book(common, "Hold D")
+        self.act(released, "accept", dict(evidence="Confirmed D"))
+        balance((12, 120, Decimal("1.2")))
+        key = dict(version=self.view(released)["version"], HTTP_IDEMPOTENCY_KEY=str(uuid4()))
+        evidence = dict(evidence="Only D cancelled")
+        for attempt in range(2):
+            result = self.act(released, "cancel", evidence, **key)
+            if attempt == 0:
+                first_receipt = result
+            else:
+                self.assertEqual(result, first_receipt)
+            balance((36, 360, Decimal("3.6")))
+            for booking, state in [(keeper, "confirmed"), (released, "cancelled")]:
+                self.assertEqual(AirBooking.objects.get(pk=booking["id"]).state, state)
+                self.assertCountEqual(
+                    list(
+                        Hop.objects.filter(booking_id=booking["id"]).values_list(
+                            "flight_id", "active"
+                        )
+                    ),
+                    [(flight["id"], state == "confirmed") for flight in common],
+                )

@@ -45,6 +45,29 @@ class CapacityTests(AirCase):
         self.assertFalse(Hop.objects.filter(active=True).exists())
         self.assertEqual(Hop.objects.filter(retired="Carrier returned the allotment").count(), 2)
 
+        # Only the first leg is shared with the earlier master.
+        self.setup_file()
+        separate = self.flight("PN206", "DOH", "FRA", 16, 23)
+        earlier = self.book([first, separate], "Other")
+        self.act(earlier, "accept", dict(evidence="Confirmed partial load"))
+        partial = (12, 120, Decimal("1.2"))
+        self.assertEqual(self.space(first), partial)
+        self.assertEqual(self.space(last), full)
+        contender = self.setup_file(2)
+        request = self.book_data([first, last], "Conflicting first leg")
+        rejected = self.act(contender, "request", request, 400)
+        self.assertIn("PN201 剩余件数、重量或体积不足", str(rejected))
+        self.assertEqual(self.space(first), partial)
+        self.assertEqual(self.space(last), full)
+        self.assertEqual(self.space(separate), partial)
+        self.assertFalse(AirBooking.objects.filter(file_id=contender["id"]).exists())
+        self.assertEqual(AirBooking.objects.get(pk=earlier["id"]).state, "confirmed")
+        self.assertCountEqual(
+            list(Hop.objects.filter(active=True).values_list("booking_id", "flight_id")),
+            [(earlier["id"], first["id"]), (earlier["id"], separate["id"])],
+        )
+        self.assertEqual(AirLoad.objects.filter(booking_id=earlier["id"]).count(), 1)
+
     def test_existing_hold_blocks_a_different_master_until_released(self):
         self.setup_file()
         flight = self.flight("PN221", pieces=12, weight="120", volume="1.2")

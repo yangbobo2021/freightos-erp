@@ -98,11 +98,29 @@ class RateFiles(BusinessCase):
     def test_weight_breaks_through_decision_quote_and_both_charges(self):
         account = self.create("customers", dict(name="Laminar", email="ops@example.org"))
         self.use(self.member("pricing"), self.workspace)
-        raw = payload(self.book())
+        book = self.template()
+        other = self.ref.copy()
+        other[:4] = ["T2", "PVG", "LAX", "Pacific Freight"]
+        other[10:12] = [12, 15]
+        book["rates"].append(other)
+        book["rates"].append(self.ref)
+        book["breaks"].append(["T1", 100, 4, 5.9, True])
+        book["breaks"].append(["T2", 100, 9, 11, True])
+        raw = payload(book)
         check = self.upload(raw, trial=self.trial)
         self.assertEqual(check["errors"], [])
-        line = check["lines"][0]
-        self.assertEqual((line["row"], line["tiers"], line["reference"]), (2, [2], "T1"))
+        first, line = check["lines"]
+        self.assertEqual((first["row"], first["tiers"], first["reference"]), (2, [3], "T2"))
+        self.assertEqual(
+            (first["values"]["destination"], first["values"]["carrier"]),
+            ("USLAX", "Pacific Freight"),
+        )
+        self.assertEqual((first["trial"]["buy"], first["trial"]["sell"]), ("900.00", "1100.00"))
+        self.assertTrue(all(first["trial"]["rated"][side]["higher"] for side in ("buy", "sell")))
+        self.assertEqual((line["row"], line["tiers"], line["reference"]), (3, [2], "T1"))
+        self.assertEqual(
+            (line["values"]["destination"], line["values"]["carrier"]), ("DEFRA", "North Air")
+        )
         self.assertEqual(line["values"]["origin"], "CNPVG")
         cost = line["trial"]
         self.assertEqual((cost["buy"], cost["sell"]), ("400.00", "552.00"))
@@ -110,7 +128,16 @@ class RateFiles(BusinessCase):
         self.assertFalse(cost["rated"]["sell"]["higher"])
         self.assertFalse(RateFile.objects.exists())
         self.upload(raw, ticket=check["ticket"], trial=self.trial)
-        self.assertEqual(RateSource.objects.get().details, line)
+        self.assertEqual(RateSource.objects.count(), 2)
+        sources = {}
+        for row, carrier, destination, details in [
+            (2, "Pacific Freight", "USLAX", first),
+            (3, "North Air", "DEFRA", line),
+        ]:
+            source = RateSource.objects.get(row=row)
+            self.assertEqual((source.rate.carrier, source.rate.destination), (carrier, destination))
+            self.assertEqual(source.details, details)
+            sources[row] = source.rate_id
         self.use(self.member("sales"), self.workspace)
         proposal = self.create(
             "briefs",
@@ -133,7 +160,8 @@ class RateFiles(BusinessCase):
         path = f"quotes/{done['quote']}"
         quote = self.call("get", path)
         self.assertEqual(quote["breakdown"], [cost])
-        self.assertEqual(quote["rate"], Rate.objects.get().pk)
+        self.assertEqual(quote["rate"], sources[3])
+        self.assertNotEqual(quote["rate"], sources[2])
         self.call("post", path + "/review", dict(decision="approved"), 403, 1)
         self.use(self.member("manager"), self.workspace)
         self.call("post", path + "/review", dict(decision="approved"), version=1)

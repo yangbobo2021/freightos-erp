@@ -131,6 +131,48 @@ class BookingTests(SeaCase):
         self.assertIsNone(self.refresh(j)["consol"])
         self.assertEqual(self.refresh(j)["booking"], "")
 
+        service = self.sailing()
+        first = self.job(3, booking="Original 7", consol=service["id"])
+        second = self.job(4)
+        pair = self.booking(
+            consol=service["id"],
+            relation="inbound",
+            partner=self.other["id"],
+            max_weight=350,
+            max_volume=7,
+        )
+        excess = self.job(1)
+        self.attach(pair, first, second, excess, code=400)
+        self.assertFalse(SeaPart.objects.filter(booking_id=pair["id"]).exists())
+        self.assertIsNone(self.refresh(second)["consol"])
+        self.attach(pair, first, second)
+        self.request(pair)
+        self.response(pair, reference="Confirmed pair")
+        for job in (first, second):
+            self.advance(job, "booked")
+        self.act(pair, "cancel", dict(at=self.when(-3), evidence="Try cancellation"))
+        self.response(pair, "reject", at=self.when(-2))
+        self.assertEqual(self.extra(pair)["state"], "confirmed")
+        for job in (first, second):
+            saved = self.refresh(job)
+            self.assertEqual(
+                (saved["stage"], saved["booking"], saved["consol"]),
+                ("booked", "Confirmed pair", service["id"]),
+            )
+        self.assertEqual(SeaPart.objects.filter(booking_id=pair["id"], active=True).count(), 2)
+        self.act(pair, "cancel", dict(at=self.when(-1), evidence="Release pair"))
+        self.response(pair, "accept", at=self.when())
+        self.assertEqual(self.extra(pair)["state"], "cancelled")
+        for job, prior, master in [(first, "Original 7", service["id"]), (second, "", None)]:
+            saved = self.refresh(job)
+            self.assertEqual(
+                (saved["stage"], saved["booking"], saved["consol"]), ("draft", prior, master)
+            )
+            link = SeaPart.objects.get(booking_id=pair["id"], shipment_id=job["id"])
+            self.assertEqual(
+                (link.active, link.linked, link.previous_ref), (False, master is None, prior)
+            )
+
     def test_non_containerized_specific_account_and_explicit_timing_exception(self):
         j = self.job(5, volume=0, equipment="BULK", ready_on=self.date(3))
         r = self.booking(equipment="BULK", customer=self.owner_org["id"], service="loose")

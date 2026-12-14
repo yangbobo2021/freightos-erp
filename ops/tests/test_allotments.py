@@ -126,6 +126,14 @@ class ContractTests(ContractCase):
         self.assertEqual(self.extra(entry)["quantity"], "6")
         self.assertEqual(self.extra(pool)["remaining"], "4")
         self.act(entry, "release", dict(evidence="Already used"), 400)
+        after = self.extra(entry)
+        self.assertEqual((after["state"], after["quantity"]), ("used", "6"))
+        self.assertEqual(self.extra(pool)["remaining"], "4")
+        saved = Draw.objects.get(pk=entry["id"])
+        self.assertEqual(
+            (saved.state, saved.quantity, saved.shipment_id, saved.quota_id),
+            ("used", 6, sale["id"], named["id"]),
+        )
 
     def test_contract_only_for_assigned_customer_and_versioned_independent_approval(self):
         pool = self.pool()

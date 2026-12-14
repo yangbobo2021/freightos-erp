@@ -323,6 +323,7 @@ class ConcurrentOperations(TransactionTestCase):
 
         send, customer, _, start, _ = self.one_contract_unit()
         commands = []
+        jobs = []
         for who in (self.owner, self.peer):
             job = send(
                 "shipments",
@@ -336,6 +337,7 @@ class ConcurrentOperations(TransactionTestCase):
                     quantity=1,
                 ),
             )
+            jobs.append(job)
             proposal = send(
                 "capacity/preview",
                 dict(currency="USD", jobs=[dict(shipment=job["id"])]),
@@ -350,8 +352,20 @@ class ConcurrentOperations(TransactionTestCase):
             )
         results = self.race("capacity", commands)
         self.assertEqual(sorted(code for code, _ in results), [201, 409], results)
-        self.assertEqual(AllocationPlan.objects.count(), 1)
-        self.assertEqual(Draw.objects.count(), 1)
+        ((winner, receipt),) = [(n, data) for n, (code, data) in enumerate(results) if code == 201]
+        decision = AllocationPlan.objects.get()
+        draw = Draw.objects.get()
+        self.assertEqual(decision.pk, receipt["id"])
+        self.assertEqual(decision.actor.user_id, commands[winner][0].pk)
+        self.assertEqual(
+            receipt["draws"], [dict(id=draw.pk, shipment=jobs[winner]["id"], number=draw.number)]
+        )
+        self.assertEqual(
+            (draw.plan_id, draw.shipment_id, draw.quantity, draw.state),
+            (decision.pk, jobs[winner]["id"], 1, "held"),
+        )
+        loser = jobs[1 - winner]
+        self.assertEqual(Shipment.objects.get(pk=loser["id"]).version, loser["version"])
         self.assertFalse(Charge.objects.exists())
 
     def test_finance_cannot_double_match_a_contract_payable(self):
@@ -416,6 +430,7 @@ class ConcurrentOperations(TransactionTestCase):
 
         send, customer, rate, start, end = self.one_contract_unit()
         commands = []
+        proposals = []
         routes = {}
         for user in (self.owner, self.peer):
             proposal = send(
@@ -436,15 +451,23 @@ class ConcurrentOperations(TransactionTestCase):
                 ),
             )
             path = f"quotes/{proposal['id']}"
+            proposals.append(proposal["id"])
             send(path + "/review", {"decision": "approved"})
             routes[user.pk] = path + "/accept"
             commands.append((user, dict(evidence="Customer accepted"), None))
         results = self.race(lambda u: routes[u.pk], commands, 2)
         self.assertEqual(sorted(s for s, _ in results), [201, 400], results)
-        self.assertEqual(Draw.objects.get().quantity, 1)
-        self.assertEqual(Quote.objects.filter(state="approved").count(), 1)
-        self.assertEqual(Shipment.objects.count(), 1)
-        self.assertEqual(Charge.objects.count(), 2)
+        ((winner, receipt),) = [(n, data) for n, (code, data) in enumerate(results) if code == 201]
+        single = Shipment.objects.get()
+        self.assertEqual((single.pk, single.quote_id), (receipt["id"], proposals[winner]))
+        self.assertEqual(Quote.objects.get(state="won").pk, proposals[winner])
+        self.assertEqual(Quote.objects.get(state="approved").pk, proposals[1 - winner])
+        draw = Draw.objects.get()
+        self.assertEqual((draw.shipment_id, draw.quantity, draw.state), (single.pk, 1, "held"))
+        self.assertCountEqual(
+            list(Charge.objects.values_list("shipment_id", "direction", "amount")),
+            [(single.pk, "AP", 85), (single.pk, "AR", 99)],
+        )
 
     @tag("operator")
     def test_last_guarantee_capacity_between_transit_movements(self):

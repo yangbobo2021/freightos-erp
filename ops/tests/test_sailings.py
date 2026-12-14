@@ -78,6 +78,34 @@ class SailingCommitments(Schedule, SeaCase):
         self.response(r, "accept", at=timezone.now().isoformat())
         self.assertFalse(view()["results"])
 
+        commitments = []
+        for count, days in [(1, 14), (2, 21)]:
+            journey = self.sailing(eta=self.date(days))
+            order = self.booking(consol=journey["id"])
+            self.attach(order, *(self.job() for _ in range(count)))
+            self.request(order)
+            self.response(order)
+            commitments.append((journey, order))
+        first, second = [row[1] for row in commitments]
+
+        def distinct(report, expected):
+            self.assertEqual(report["current"]["count"], len(expected))
+            self.assertCountEqual(
+                [(row["href"], row["day"]) for row in report["results"]],
+                [(order["link"], self.date(delay)) for order, delay in expected],
+            )
+
+        distinct(view(), [(first, 14), (second, 21)])
+        self.alter(commitments[1][0]["id"], eta=self.date(24))
+        self.act(second, "reconcile", dict(evidence="One pair amended"))
+        distinct(view(by="original_eta"), [(first, 14), (second, 21)])
+        distinct(view(), [(first, 14), (second, 24)])
+        self.act(second, "cancel", dict(at=timezone.now().isoformat(), evidence="Release second"))
+        distinct(view(), [(first, 14), (second, 24)])
+        self.response(second, "accept", at=timezone.now().isoformat())
+        distinct(view(), [(first, 14)])
+        distinct(view(by="original_eta"), [(first, 14)])
+
 
 class VesselEvidence(Schedule, questions.Ask, OceanAdviceCase):
     checked = questions.Reporting.checked

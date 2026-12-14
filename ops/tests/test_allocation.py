@@ -30,6 +30,9 @@ class AllocationTests(AllocationCase):
         self.assertEqual(proposal["summary"]["buy"], "143.00")
         first, second = proposal["rows"]
         self.assertEqual([first["choice"], second["choice"]], [private["id"], open_quota["id"]])
+        self.assertEqual((first["id"], second["id"]), (flexible["id"], only_open["id"]))
+        self.assertEqual([x["id"] for x in first["options"]], [open_quota["id"], private["id"]])
+        self.assertEqual([x["id"] for x in second["options"]], [open_quota["id"]])
         self.assertEqual(len(second["options"]), 1)
         self.assertEqual(first["options"][0]["shortfall"], "1")
         self.assertEqual(first["options"][0]["competing"], [only_open["number"]])
@@ -40,7 +43,20 @@ class AllocationTests(AllocationCase):
         self.assertEqual(self.approve(preview, key=key), result)
         self.approve(preview, 409)
         self.assertEqual(len(result["draws"]), 2)
-        self.assertEqual(AllocationPlan.objects.get().proposal, proposal)
+        saved = AllocationPlan.objects.get()
+        self.assertEqual(saved.proposal, proposal)
+        self.assertEqual(saved.pk, result["id"])
+        wanted = {flexible["id"]: private["id"], only_open["id"]: open_quota["id"]}
+        self.assertCountEqual([x["shipment"] for x in result["draws"]], wanted.keys())
+        for line in result["draws"]:
+            draw = Draw.objects.get(pk=line["id"])
+            self.assertEqual(
+                (draw.shipment_id, draw.number, draw.plan_id),
+                (line["shipment"], line["number"], saved.pk),
+            )
+            self.assertEqual(
+                (draw.quota_id, draw.state, draw.quantity), (wanted[draw.shipment_id], "held", 1)
+            )
         self.assertEqual(Draw.objects.filter(state="held").count(), 2)
         self.assertFalse(Charge.objects.exists())
         self.assertEqual(self.call("get", "capacity")["total"], 0)
@@ -278,24 +294,40 @@ class AllocationTests(AllocationCase):
         )
 
     def test_first_draw_rolls_back_if_second_reservation_cannot_complete(self):
-        self.lane_contract(total=2)
+        q = self.lane_contract(total=2)
         one, two = self.shipment(), self.shipment()
         packet = self.plan(one, two)
         original = allocation.reserve
+        attempted = []
 
         def fail(*args):
+            attempted.append(args[2].pk)
             if args[2].pk == two["id"]:
+                self.assertEqual(Draw.objects.get().shipment_id, one["id"])
                 raise Conflict()
             return original(*args)
 
         before = Audit.objects.count()
         with patch("ops.contracts.allocation.reserve", side_effect=fail):
             self.approve(packet, 409)
+        self.assertEqual(attempted, [one["id"], two["id"]])
         self.assertEqual(Audit.objects.count(), before)
         self.assertFalse(AllocationPlan.objects.exists())
         self.assertFalse(Draw.objects.exists())
-        self.assertEqual(Shipment.objects.get(pk=one["id"]).version, one["version"])
-        self.approve(packet)
+        for job in (one, two):
+            self.assertEqual(Shipment.objects.get(pk=job["id"]).version, job["version"])
+        self.assertEqual(self.extra(q)["available"], "2")
+        self.assertFalse(Charge.objects.exists())
+        result = self.approve(packet)
+        self.assertCountEqual(
+            [entry["shipment"] for entry in result["draws"]], [one["id"], two["id"]]
+        )
+        self.assertEqual(self.extra(q)["available"], "0")
+        self.assertEqual(AllocationPlan.objects.get().pk, result["id"])
+        self.assertCountEqual(
+            list(Draw.objects.values_list("shipment_id", "quota_id", "quantity", "state")),
+            [(job["id"], q["id"], 1, "held") for job in (one, two)],
+        )
 
     def test_ticket_cannot_cross_actor_office_or_revised_evidence(self):
         q = self.lane_contract(total=2)
