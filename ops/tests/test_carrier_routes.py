@@ -221,7 +221,14 @@ class CarrierRoutes(CarriageCase):
                         "collect",
                         dict(at=self.at(start), person="Out", evidence="OUT " + name),
                     )
-                    self.pod(order, start + 1, pieces=3, receipt="SUB-" + name)
+                    self.move(
+                        order,
+                        "receive",
+                        start + 1,
+                        person=f"Receiver {name}",
+                        pieces=3,
+                        receipt="SUB-" + name,
+                    )
                     if i < 2:
                         self.pickup(orders[i + 1], start + 1, 400)
                     self.assertEqual(self.current()["stage"], "departed")
@@ -230,7 +237,7 @@ class CarrierRoutes(CarriageCase):
                         "receive",
                         dict(
                             at=self.at(start + 2),
-                            person="In",
+                            person=f"Final {name}",
                             evidence="IN " + name,
                             receipt="END-" + name,
                             pieces=4,
@@ -269,15 +276,38 @@ class CarrierRoutes(CarriageCase):
                     self.assertEqual(self.current()["stage"], "arrived" if i == 2 else "departed")
                     carrier = CarrierOrder.objects.get(leg=row)
                     self.assertEqual(
+                        (carrier.pk, carrier.carrier, row.carrier),
+                        (order["id"], "Relay " + mode, "Relay " + mode),
+                    )
+                    self.assertEqual(
                         (carrier.state, carrier.received, carrier.shipment_id), ("done", 7, self.j)
                     )
                     self.assertEqual(
                         list(
                             carrier.history.filter(action="receive")
                             .order_by("at")
-                            .values_list("receipt", "pieces")
+                            .values_list(
+                                "receipt", "pieces", "person", "at", "evidence", "actor__user_id"
+                            )
                         ),
-                        [("SUB-" + name.upper(), 3), ("END-" + name.upper(), 4)],
+                        [
+                            (
+                                "SUB-" + name.upper(),
+                                3,
+                                "Receiver " + name,
+                                datetime.fromisoformat(self.at(start + 1)),
+                                "record receive",
+                                courier.pk,
+                            ),
+                            (
+                                "END-" + name.upper(),
+                                4,
+                                "Final " + name,
+                                datetime.fromisoformat(self.at(start + 2)),
+                                "IN " + name,
+                                courier.pk,
+                            ),
+                        ],
                     )
                 self.use(self.owner, self.workspace)
                 for stage in stages[stages.index("arrived") + 1 :]:
@@ -348,6 +378,8 @@ class CarrierRoutes(CarriageCase):
                         self.create("shipments", dict(data, customer=owner))
                         for owner in [first, other]
                     ]
+                    self.assertNotEqual(first, other)
+                    self.assertEqual([j["customer"] for j in jobs], [first, other])
                     self.call("post", "shipments", dict(data, customer=other, direct=True), 400)
                     stages = route.split()
                     for j, job in enumerate(jobs):
@@ -391,7 +423,7 @@ class CarrierRoutes(CarriageCase):
                                 saved["stage"],
                             ),
                             (
-                                job["customer"],
+                                (first, other)[j],
                                 master["id"],
                                 False,
                                 house,
@@ -478,6 +510,8 @@ class CarrierRoutes(CarriageCase):
         self.advance("arrived", 400)
         event(1, 26, "arrive")
         self.advance("arrived", 400)
+        final_day = datetime.fromisoformat(self.at(26)).date()
+        self.assertGreater(final_day, self.day)
         for stage in ["arrived", "delivered", "closed"]:
             r = self.call(
                 "post",
@@ -490,6 +524,30 @@ class CarrierRoutes(CarriageCase):
                 version=self.current()["version"],
             )
             self.assertEqual(r["stage"], stage)
+            milestone = Milestone.objects.get(
+                workspace=self.workspace, shipment_id=self.j, stage=stage
+            )
+            self.assertEqual(
+                (milestone.occurred_on, milestone.evidence, milestone.actor.user_id),
+                (final_day, "verified " + stage, self.owner.pk),
+            )
+            self.assertEqual(r["milestones"][-1]["occurred_on"], str(final_day))
+        for i, (start_hour, end_hour) in enumerate([(3, 4), (5, 26)]):
+            actual = Leg.objects.get(pk=legs[i]["id"], shipment_id=self.j)
+            self.assertEqual(
+                (
+                    actual.departed_at,
+                    actual.arrived_at,
+                    actual.departed_by.user_id,
+                    actual.arrived_by.user_id,
+                ),
+                (
+                    datetime.fromisoformat(self.at(start_hour)),
+                    datetime.fromisoformat(self.at(end_hour)),
+                    self.owner.pk,
+                    self.owner.pk,
+                ),
+            )
         self.assertEqual(
             [r["stage"] for r in self.current()["milestones"]], ROUTES["export"].split()
         )

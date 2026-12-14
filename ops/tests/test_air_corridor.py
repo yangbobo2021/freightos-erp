@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from ops.air.models import ULD, AirFile, Hop, House
 from ops.handover.models import ExchangeHouse
-from ops.models import Milestone, Shipment
+from ops.models import Audit, Milestone, Shipment
 
 from .air import GroundCase
 from .corridor import PairedOffices
@@ -303,6 +303,21 @@ class AirCorridor(PairedOffices, ArrivalCase, GroundCase):
                 self.assertEqual(trace["receipt"], ws.code + " release " + label)
                 self.assertTrue(trace["released"])
                 self.assertEqual(trace["recipient"], "Luce " + label)
+                audit = Audit.objects.get(
+                    workspace=ws, resource="shipment", target=job, action="air_release"
+                )
+                self.assertEqual(audit.user.username, f"{ws.code.lower()}_customs")
+                self.assertEqual(
+                    audit.changes,
+                    dict(
+                        pieces=count,
+                        authority="",
+                        master="911-12345675",
+                        house=label,
+                        recipient="Luce " + label,
+                        evidence=ws.code + " release " + label,
+                    ),
+                )
                 self.assertEqual(
                     trace["evidence"], "LAX breakdown" if incoming else "PVG breakdown"
                 )

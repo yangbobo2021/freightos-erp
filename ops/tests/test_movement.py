@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from django.utils import timezone
 
-from ops.models import Charge, Role
+from ops.models import Charge, Role, Shipment
 from ops.movement import Direction, Mode
 
 from .base import BusinessCase
@@ -131,11 +131,27 @@ class MovementTests(BusinessCase):
             for direction, stages in ROUTES.items():
                 with self.subTest(mode=mode, direction=direction):
                     self.file(mode, direction, direct=True)
+
+                    def direct(data):
+                        self.assertEqual(
+                            (
+                                data["mode"],
+                                data["direction"],
+                                data["direct"],
+                                data["hbl"],
+                                data["consol"],
+                                data["sailing"]["mbl"],
+                            ),
+                            (mode, direction, True, "", self.consol["id"], f"M{self.seq}"),
+                        )
+
+                    direct(self.job)
                     self.assertFalse(self.job["requires_boxes"])
                     self.assertEqual(self.job["itinerary"], ["draft", *stages.split()])
                     if mode == "multimodal":
                         self.advance("booked", 400)
                         legs = self.itinerary()
+                    expected = []
                     for stage in stages.split():
                         if direction == "import" and stage == "departed":
                             self.advance("cleared", 400)
@@ -145,13 +161,26 @@ class MovementTests(BusinessCase):
                         self.assertTrue(check["allowed"])
                         job = self.advance(stage)
                         self.assertEqual(job["stage"], stage)
+                        expected.append(stage)
+                        self.assertEqual([m["stage"] for m in job["milestones"]], expected)
+                        direct(job)
                         if stage == "booked":
                             self.assertNotIn("equipment", [r["code"] for r in job["followups"]])
                         if stage == "departed" and mode == "multimodal":
                             self.advance("arrived", 400)
                             for i, leg in enumerate(legs):
                                 self.event(self.event(leg, 2 * i, "depart"), 2 * i + 1, "arrive")
-                    self.assertEqual(len(job["milestones"]), len(stages.split()))
+                    saved = self.call("get", self.path)
+                    direct(saved)
+                    self.assertEqual([m["stage"] for m in saved["milestones"]], stages.split())
+                    self.assertEqual(
+                        list(
+                            Shipment.objects.filter(
+                                workspace=self.workspace, consol_id=self.consol["id"]
+                            ).values_list("pk", "direct", "mode", "direction", "hbl", "consol__mbl")
+                        ),
+                        [(self.job["id"], True, mode, direction, "", f"M{self.seq}")],
+                    )
 
     def test_attachments_integrity_and_handoffs(self):
         self.file("multimodal", "export", direct=True)
