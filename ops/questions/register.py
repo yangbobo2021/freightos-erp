@@ -141,8 +141,8 @@ def answer(q):
     review = remaining["count"]
     if review:
         title = t(
-            f"暂不能锁账。还有 {review} 份账单或更正单待复核。",
-            f"Cannot close yet. {review} bills or credits await review.",
+            f"暂不能锁账。还有 {review} 份账单、期初往来或更正待复核。",
+            f"Cannot close yet. {review} bills, opening balances or adjustments await review.",
         )
     elif pending:
         if pending.operation == "close" and pending.through == cutoff and pending.digest != digest:
@@ -168,12 +168,17 @@ def answer(q):
     if remaining["items"]:
         notes.append(
             t(
-                "待复核的账单和更正单各列最早五份。",
-                "Up to five earliest bills and five earliest credits are shown.",
+                "每类待审记录各列最早五份。",
+                "Up to five earliest pending records of each kind are shown.",
             )
         )
         rows.extend(
-            dict(label=x["number"], value=str(x["day"]), note=x["party"], to=f"/bills/{x['bill']}")
+            dict(
+                label=x["number"],
+                value=str(x["day"]),
+                note=x["party"],
+                to=f"/opening-balances/{x['opening']}" if "opening" in x else f"/bills/{x['bill']}",
+            )
             for x in remaining["items"]
         )
     if inferred:

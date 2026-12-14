@@ -33,7 +33,7 @@ def tagged(code, x):
 
 
 def charge_set(ws, q):
-    rows = Charge.objects.filter(workspace=ws).exclude(state="void")
+    rows = Charge.objects.filter(workspace=ws, opening_balance__isnull=True).exclude(state="void")
     if not q.money.sheet:
         rows = rows.filter(currency=q.money.target)
     return rows

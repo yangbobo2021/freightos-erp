@@ -20,6 +20,7 @@ from ..billing.models import (
 )
 from ..billing.open_balances import open_items
 from ..money import formatted
+from ..opening.models import OpeningBatch, OpeningReturn
 from ..payables.models import SupplierCorrection
 from ..payables.views import packets
 
@@ -29,6 +30,45 @@ def finance(ctx):
         return
     member = ctx.req.member
     ws = ctx.ws
+    for batch in (
+        OpeningBatch.objects.filter(workspace=ws, kind="balances", state="pending")
+        .exclude(preparer=member)
+        .only("number", "system", "summary", "cutoff")
+        .iterator()
+    ):
+        yield ctx.signal(
+            batch,
+            "balance-import",
+            "money",
+            "复核期初往来|Review opening balances",
+            f"/opening-balances/{batch.pk}",
+            (
+                f"{batch.system} · {batch.summary['count']} 行待复核",
+                f"{batch.system} · {batch.summary['count']} lines to verify",
+            ),
+            "核实原件与各币种应收、应付未结总额，确认交接日。|Reconcile residuals by currency and direction against the original. Check the cutover date.",
+            priority=1,
+            review=True,
+            refs=[batch.cutoff, batch.system, *[x["currency"] for x in batch.summary["totals"]]],
+        )
+    for item in (
+        OpeningReturn.objects.filter(workspace=ws, state="pending")
+        .exclude(preparer=member)
+        .select_related("line")
+        .iterator()
+    ):
+        yield ctx.signal(
+            item,
+            "balance-return",
+            "money",
+            "复核期初转回|Review balance return",
+            f"/opening-balances/{item.line.batch_id}",
+            "已暂停这笔账的核销。|Settlement of this line is on hold.",
+            "核实原件、转回日、收付款与申请事由。|Check the original line, return date, payments and reason.",
+            priority=1,
+            review=True,
+            refs=[item.line.invoice, item.line.currency, item.effective_on],
+        )
     if ctx.role in LEADS:
         for period in PeriodReview.objects.filter(workspace=ws, state="pending").exclude(
             applicant=member

@@ -17,6 +17,7 @@ from .period import FIELDS, period_report, scope
 
 MONEY_LABELS = {
     "opening": ("期初未结", "Opening"),
+    "transfer": ("期初迁入净额", "Net carried in"),
     "booked": ("开立", "Billed"),
     "credits": ("冲减", "Credits"),
     "bank": ("银行核销", "Settled by bank"),
@@ -62,6 +63,8 @@ COMMON = {
     **MONEY_LABELS,
 }
 EVENTS = {
+    "opening": ("期初转入", "Balance brought forward"),
+    "opening_return": ("期初转回", "Balance returned"),
     "invoice": ("开立", "Invoice"),
     "payment": ("收付", "Bank settlement"),
     "reversal": ("收付冲回", "Reversal"),
@@ -94,7 +97,7 @@ def workbook(request, report, number="", *, public=False):
     )
 
     def value(r, k):
-        v = r[k]
+        v = r.get("transfer", "0") if k == "transfer" else r[k]
         if k in MONETARY:
             return Decimal(v)
         if k == "event":
@@ -120,6 +123,8 @@ def workbook(request, report, number="", *, public=False):
 
     keys = ["party", "currency", "count", "items", *MONEY_LABELS, "inferred"]
     if "summary" in report:
+        if "transfer" not in report["summary"]:
+            keys.remove("transfer")
         tables = [
             table("对账单", "Summary", keys, [report["summary"]]),
             table(

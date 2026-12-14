@@ -37,6 +37,7 @@ def replay(ws, q):
         "shipment_id",
         *DETAIL,
         "postings__effective_on",
+        "opening_balance__issued_on",
         "postings__event",
         "postings__delta",
         "postings__inferred",
@@ -56,7 +57,7 @@ def replay(ws, q):
             while i < len(history) and history[i].postings__effective_on <= day:
                 e = history[i]
                 balance += e.postings__delta
-                if e.postings__event == "invoice":
+                if e.postings__event in ("invoice", "opening"):
                     invoice = e
                 i += 1
             if not balance:
@@ -79,12 +80,14 @@ def replay(ws, q):
             attrs = [
                 extra(
                     "推定开账日|Inferred issue" if invoice.postings__inferred else "开账日|Issued",
-                    invoice.postings__effective_on,
+                    c.opening_balance__issued_on or invoice.postings__effective_on,
                 ),
                 extra("到期日|Due", due),
                 extra("逾期天数|Days late", max(0, late)),
                 extra("期末原币余额|Closing in original currency", tagged(c.currency, balance)),
             ]
+            if invoice.postings__event == "opening":
+                attrs.append(extra("期初交接日|Opening cutover", invoice.postings__effective_on))
             if c.shipment_id:
                 attrs.append(extra("单票|Shipment", job.number, f"/shipments/{c.shipment_id}"))
             yield Fact(

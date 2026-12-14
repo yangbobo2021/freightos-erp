@@ -57,6 +57,8 @@ def available_units(ws, report):
         codes = codes.filter(carrier_prices__state="posted")
     elif not report.snapshot:
         codes = codes.exclude(state="void")
+    if report.key == "costs":
+        codes = codes.filter(opening_balance__isnull=True)
     if report.key == "profit":
         codes = codes.filter(pass_through=False, shipment__isnull=False)
     return list(

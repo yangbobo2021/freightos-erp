@@ -23,6 +23,7 @@ ORIGINALS = {
     "ops_supplierpacket": "data",
     "ops_airadvice": "source",
     "ops_oceanadvice": "source",
+    "ops_openingbatch": "data",
 }
 
 

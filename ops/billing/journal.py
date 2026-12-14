@@ -30,6 +30,7 @@ ACCOUNTS = {
     "sales_tax": ("应收单列税额", "Tax on sales"),
     "cost_tax": ("应付单列税额", "Tax on purchases"),
     "pass": ("代收代付", "Pass-through"),
+    "prior": ("期初往来对应额", "Opening balance offset"),
 }
 ZERO = Decimal(0)
 
@@ -110,7 +111,11 @@ def postings(workspace, after, through):
         tax = sign * r["tax_delta"]
         event = r["event"]
         moves = {"receivable" if sale else "payable": value}
-        if event in ("invoice", "credit", "void"):
+        if event in ("opening", "opening_return"):
+            if tax:
+                raise ValidationError("原单或更正的税额与费用不符。")
+            moves["prior"] = -value
+        elif event in ("invoice", "credit", "void"):
             if not 0 <= abs(tax) <= abs(value) or tax * value < 0:
                 raise ValidationError("原单或更正的税额与费用不符。")
             account = "pass" if r["charge__pass_through"] else ("sale" if sale else "cost")

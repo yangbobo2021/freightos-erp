@@ -237,14 +237,18 @@ function Register({ id }: { id?: string }) {
               <Flag danger>
                 <strong>
                   {t(
-                    "请先处理 " + blocked.count + " 份待复核的账单或更正单",
-                    "Resolve " + blocked.count + " pending bills or credits first",
+                    "请先处理 " + blocked.count + " 份待复核的账单、期初往来或更正",
+                    "Resolve " + blocked.count + " pending bills, opening balances or adjustments first",
                   )}
                 </strong>
                 <div className="jr-blockers">
                   {blocked.items.map((x) => (
-                    <Link className="link" to={"/bills/" + x.bill} key={x.number}>
-                      {x.day} · {x.number} · {x.party} →
+                    <Link
+                      className="link"
+                      to={x.opening ? "/opening-balances/" + x.opening : "/bills/" + x.bill}
+                      key={x.number}
+                    >
+                      {x.day} · {events(t)[x.event]} · {x.number} · {x.party} →
                     </Link>
                   ))}
                 </div>

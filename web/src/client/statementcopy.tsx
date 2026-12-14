@@ -70,6 +70,7 @@ export function StatementPaper({
   const age = ageNames(t)
   const charges = [
     [t("期初未结", "Opening"), s.opening],
+    ...(s.transfer ? [[t("期初迁入净额", "Net carried in"), s.transfer]] : []),
     [t("本期开立", "Billed"), s.booked],
     [t("冲减", "Credits"), s.credits],
     [t("收款核销", "Receipts applied"), s.bank],

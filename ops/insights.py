@@ -76,18 +76,25 @@ def month_dates(day):
 
 
 def totals(workspace, start=None, end=None):
-    charges = Charge.objects.filter(workspace=workspace).exclude(state="void")
+    charges = (
+        Charge.objects.filter(workspace=workspace)
+        .exclude(state="void")
+        .annotate(carried=Q(opening_balance__isnull=False))
+    )
+    if start or end:
+        charges = charges.filter(carried=False)
     if start:
         charges = charges.filter(created_at__gte=instant(start))
     if end:
         charges = charges.filter(created_at__lt=instant(end))
     rows = {}
     zero = Decimal("0.00")
-    for item in totals_by(charges, "amount", "currency", "direction", "state"):
+    for item in totals_by(charges, "amount", "currency", "direction", "state", "carried"):
         fields = ("ar", "ap", "paid_ar", "paid_ap", "unpaid_ar", "unpaid_ap", "margin")
         row = rows.setdefault(item["currency"], dict.fromkeys(fields, zero))
         side = item["direction"].lower()
-        row[side] += item["total"]
+        if not item["carried"]:
+            row[side] += item["total"]
         row["margin"] = row["ar"] - row["ap"]
         if item["state"] in ("paid", "invoiced"):
             row["unpaid_" + side] += item["total"]
@@ -217,9 +224,9 @@ class Analytics(Scoped, APIView):
             ).values_list("occurred_on", flat=True)
         )
         days = [start + timedelta(days=i) for i in range((end - start).days + 1)]
-        revenue = Charge.objects.filter(workspace=workspace, pass_through=False, **window).exclude(
-            state="void"
-        )
+        revenue = Charge.objects.filter(
+            workspace=workspace, pass_through=False, opening_balance__isnull=True, **window
+        ).exclude(state="void")
         turnover = revenue.annotate(
             account_name=Coalesce("shipment__customer_name", "service_customer__name"),
             account_id=Coalesce("shipment__customer_id", "service_customer_id"),

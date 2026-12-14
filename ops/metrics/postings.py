@@ -24,9 +24,10 @@ from .query import chunks
 
 CALCULATION = (
     "按凭证生效日统计，含税与代收代付。核销含预款抵扣并减冲回。"
-    "资金含预收预付、退回和收付冲回，不重复计算抵扣。单票属性取当前记录。"
+    "资金含预收预付、退回和收付冲回，不重复计算抵扣。期初迁入及转回仅改变未结余额。单票属性取当前记录。"
     "|By effective voucher date, including tax and pass-throughs. Settlements include advance "
     "applications less reversals. Cash includes advances, refunds and reversals, never offsets. "
+    "Opening imports and returns affect outstanding balances only. "
     "Shipment attributes reflect current records."
 )
 DIMS = ("event", "party", "side", "item", "currency", "pass_through", "job", *JOBS)
@@ -44,6 +45,8 @@ def movement(v, money):
     shift = money.amount(balance, code)
     cash = money.amount(lines.get("cash", ZERO), code)
     values = {"inferred": int(v["inferred"])}
+    if event in {"opening", "opening_return"}:
+        values["carried_" + side] = shift
     if event in BILL:
         tax = -sign * lines.get("sales_tax" if side == "AR" else "cost_tax", ZERO)
         values["billed_" + side if event == "invoice" else "reduced_" + side] = abs(shift)
@@ -160,6 +163,7 @@ COLUMNS = (
     ("reversed", "核销冲回", "Reversals"),
     ("settled", "净核销", "Net applied"),
     ("offset", "其中预款净抵扣", "Of which advance offsets"),
+    ("carried", "期初迁入净额", "Net carried in"),
     ("change", "未结变动", "Change in open amount"),
 )
 

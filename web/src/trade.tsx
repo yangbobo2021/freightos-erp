@@ -384,6 +384,7 @@ export function ChargeView({ row, run }: PanelProps<Charge>) {
       workspace: { role, payment_review },
     } = useApp()
   const base = "charges/" + row.id + "/"
+  const broughtForward = row.origin?.state === "opening" || row.origin?.state === "returned"
   const lead = leads.includes(role),
     canPay = finance.includes(role)
   const ar = row.direction === "AR",
@@ -415,6 +416,8 @@ export function ChargeView({ row, run }: PanelProps<Charge>) {
                 <See kind="shipments" id={row.shipment} tab="charges">
                   {row.shipment_number}
                 </See>
+              ) : broughtForward ? (
+                t("期初往来", "Opening balance")
               ) : (
                 t("独立服务", "Service")
               )}{" "}
@@ -436,12 +439,17 @@ export function ChargeView({ row, run }: PanelProps<Charge>) {
               )}
               {row.origin && !row.origin.link && (
                 <span>
-                  {t("历史来源", "Prior source")} · {row.origin.number}
+                  {row.origin.number && (
+                    <>
+                      {t("历史来源", "Prior source")} · {row.origin.number}
+                    </>
+                  )}
                 </span>
               )}
               {row.origin?.link && (
                 <Link className="btn" to={row.origin.link}>
                   {t("来源单据", "Source")} · {row.origin.number}
+                  {row.origin.row ? t(" 第 " + row.origin.row + " 行", " · Row " + row.origin.row) : ""}
                 </Link>
               )}
               {lead &&
@@ -562,9 +570,19 @@ export function ChargeView({ row, run }: PanelProps<Charge>) {
                 </div>
               </div>
               <ObjectDetails data={row} keys={["invoice", "due_on"]} />
+              {broughtForward && row.origin?.cutoff && (
+                <DetailList
+                  items={[
+                    [t("原开立日", "Original issue"), row.origin.issued_on || "—"],
+                    [t("交接日", "Cutover"), row.origin.cutoff],
+                  ]}
+                />
+              )}
               {row.origin?.held && (
                 <Flag danger>
-                  {t("账单异议处理中，暂停核销。", "Payment on hold during dispute review.")}
+                  {broughtForward
+                    ? t("期初转回待复核，暂停核销。", "Settlement is on hold pending return review.")
+                    : t("账单异议处理中，暂停核销。", "Payment on hold during dispute review.")}
                 </Flag>
               )}
               {row.void_reason && <Flag danger>{row.void_reason}</Flag>}

@@ -60,6 +60,7 @@ export function Detail({ data, edition }: { data: Report; edition?: Edition }) {
   const names = eventNames(t)
   const rows = [
     [t("期初未结", "Opening balance"), s.opening],
+    ...(s.transfer ? [[t("期初迁入净额", "Net carried in"), s.transfer]] : []),
     [t("本期开立", "Billed"), s.booked],
     [t("账单冲减", "Credits and voids"), s.credits],
     [ar ? t("收款核销", "Bank receipts") : t("付款核销", "Bank payments"), s.bank],

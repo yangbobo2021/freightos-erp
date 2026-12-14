@@ -20,6 +20,7 @@ from .models import AccountEntry, FundsMovement
 
 FIELDS = (
     "opening",
+    "transfer",
     "booked",
     "credits",
     "tax",
@@ -118,6 +119,7 @@ def postings(ws, period):
             "charge__currency",
             "charge__item",
             "charge__due_on",
+            "charge__opening_balance__issued_on",
             "charge__shipment_id",
             "charge__shipment__number",
             "reference",
@@ -172,7 +174,9 @@ def period_report(ws, period):
             return
         row["items"] += 1
         row["tax"] += tax
-        if kind == "invoice":
+        if kind in ("opening", "opening_return"):
+            row["transfer"] += value
+        elif kind == "invoice":
             row["booked"] += value
         elif kind in ("credit", "void"):
             row["credits"] -= value
@@ -206,11 +210,11 @@ def period_report(ws, period):
             day = x["effective_on"]
             event = x["event"]
             delta = x["delta"]
-            if event == "invoice":
-                issued = day
+            if event in ("invoice", "opening"):
+                issued = x["charge__opening_balance__issued_on"] if event == "opening" else day
                 reference = x["reference"]
                 inferred = x["inferred"]
-            if event in ("invoice", "credit", "void"):
+            if event in ("invoice", "credit", "void", "opening", "opening_return"):
                 amount += delta
             else:
                 settled -= delta
@@ -303,6 +307,7 @@ def period_report(ws, period):
     for (party, code), r in groups.items():
         r["closing"] = (
             r["opening"]
+            + r["transfer"]
             + r["booked"]
             - r["credits"]
             - r["bank"]
@@ -355,6 +360,10 @@ def period_report(ws, period):
         history.append(display(dict(**item, balance=running, available=advance), code))
     if running != Decimal(summary["closing"]) or advance != Decimal(summary["available"]):
         raise ValidationError("期末余额与明细不一致。")
+    # Keep existing sealed statements byte-for-byte comparable when there was
+    # no cutover movement within the statement window.
+    if not any(item["event"] in ("opening", "opening_return") for item in history):
+        summary.pop("transfer")
     report = dict(
         **header,
         summary=summary,

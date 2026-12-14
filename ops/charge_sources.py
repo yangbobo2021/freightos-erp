@@ -25,20 +25,45 @@ def with_sources(q, ws):
     related = [
         field for group, fields in ADDITIONAL.items() if tracked(ws, group) for field in fields
     ]
-    return q.select_related(
-        "workspace", "shipment", "dwell_share__assessment", "hub_posting__clearing", *related
-    ).prefetch_related(
-        "hub_sources",
-        Prefetch(
-            "bill_lines",
-            BillLine.objects.filter(reserved=True).select_related("bill"),
-            to_attr="current_bill",
-        ),
+    return (
+        q.select_related(
+            "workspace",
+            "shipment",
+            "dwell_share__assessment",
+            "hub_posting__clearing",
+            "opening_balance__batch",
+            *related,
+        )
+        .defer(
+            "opening_balance__batch__data",
+            "opening_balance__batch__rows",
+            "opening_balance__batch__summary",
+            "opening_balance__batch__controls",
+        )
+        .prefetch_related(
+            "hub_sources",
+            Prefetch(
+                "bill_lines",
+                BillLine.objects.filter(reserved=True).select_related("bill"),
+                to_attr="current_bill",
+            ),
+        )
     )
 
 
 def origin(charge):
     ws = charge.workspace
+    if charge.service_customer_id and (opening := getattr(charge, "opening_balance", None)):
+        b = opening.batch
+        return dict(
+            link=f"/opening-balances/{b.pk}",
+            number=b.number,
+            held=opening.held,
+            state="opening" if opening.active else "returned",
+            row=opening.row,
+            issued_on=opening.issued_on,
+            cutoff=b.cutoff,
+        )
     if line := reservation(charge):
         b = line.bill
         return dict(link=f"/bills/{b.pk}", number=b.number, held=b.state != "issued", state=b.state)

@@ -8,6 +8,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from ..access import LEADS, Conflict, next_number, record_event, require, revise
+from ..opening.models import OpeningBatch, OpeningReturn
 from . import journal, lock
 from .models import BillCredit, FreightBill, JournalPage, PeriodReview
 
@@ -53,12 +54,45 @@ def blockers(ws, through):
         dict(bill=x.bill_id, number=x.number, party=x.bill.party, day=x.issued_on, event="credit")
         for x in credit.select_related("bill").order_by("issued_on", "pk")[:5]
     ]
-    return dict(count=review.count() + credit.count(), items=bills + credits)
+    imports = OpeningBatch.objects.filter(
+        workspace=ws, kind="balances", cutoff__lte=through, state="pending"
+    )
+    corrections = OpeningReturn.objects.filter(
+        workspace=ws, state="pending", effective_on__lte=through
+    )
+    opening = [
+        dict(
+            opening=x["id"],
+            bill=None,
+            number=x["number"],
+            party=x["system"],
+            day=x["cutoff"],
+            event="opening",
+        )
+        for x in imports.order_by("cutoff", "pk").values("id", "number", "system", "cutoff")[:5]
+    ]
+    returns = [
+        dict(
+            opening=x["line__batch_id"],
+            bill=None,
+            number=x["number"],
+            party=x["line__batch__system"],
+            day=x["effective_on"],
+            event="opening_return",
+        )
+        for x in corrections.order_by("effective_on", "pk").values(
+            "line__batch_id", "number", "line__batch__system", "effective_on"
+        )[:5]
+    ]
+    return dict(
+        count=review.count() + credit.count() + imports.count() + corrections.count(),
+        items=bills + credits + opening + returns,
+    )
 
 
 def require_clear(ws, through):
     if blockers(ws, through)["count"]:
-        raise Conflict("截止日内仍有待复核的账单或更正，请先处理。")
+        raise Conflict("截止日内仍有待复核的账单、期初往来或更正，请先处理。")
 
 
 def window(previous, through):

@@ -923,6 +923,8 @@ G009,ops/tests/test_journal.py::FreightJournal.test_register_access_precision_an
 G009,ops/tests/test_journal.py::PeriodControls.test_cross_page_review_finds_last_charge_and_rechecks_archived_vouchers
 G009,ops/tests/test_ledger.py::LedgerTests.test_large_account_line_filters_export_and_stale_print
 G009,ops/tests/test_ocean_cycle.py::OceanBusiness.test_lcl_volume_correction_late_arrival_extra_cost_and_recovered_balance
+G009,ops/tests/test_opening.py::CarriedForward.test_partial_legacy_settlements_post_only_the_residual_by_currency
+G009,ops/tests/test_opening.py::CustomerPeriod.test_issue_balance_statement_without_internal_cutover_material
 G009,ops/tests/test_postings.py::Activity.test_query_distinguishes_cash_from_applying_an_advance_and_currency_choice
 G009,ops/tests/test_postings.py::Activity.test_receipt_of_prior_charge_and_its_later_reversal_belong_to_different_days
 G009,ops/tests/test_postings.py::Activity.test_sales_credit_tax_and_issued_amounts_preserve_source_currency_and_date
@@ -946,6 +948,8 @@ G010,ops/tests/test_clientbills.py::CustomerBills.test_live_cash_credits_reversa
 G010,ops/tests/test_funds.py::Payments.test_customer_deposit_offsets_across_lines_and_reversal_restores_funds
 G010,ops/tests/test_journal.py::FreightJournal.test_deposits_offset_reversal_and_refund_do_not_inflate_cash
 G010,ops/tests/test_journal.py::PeriodControls.test_newer_reversals_keep_closed_original_allocations_and_saved_version
+G010,ops/tests/test_opening.py::CarriedForward.test_partial_legacy_settlements_post_only_the_residual_by_currency
+G010,ops/tests/test_opening.py::CarriedForward.test_reviewed_return_holds_settlement_preserves_history_and_allows_reissue
 G010,ops/tests/test_postings.py::Activity.test_deposits_offsets_refunds_and_restored_allocations_balance_separately
 G010,ops/tests/test_postings.py::Activity.test_questions_trace_allocations_not_unrelated_issues_and_keep_three_dates_distinct
 G010,ops/tests/test_postings.py::Activity.test_receipt_of_prior_charge_and_its_later_reversal_belong_to_different_days
@@ -1054,6 +1058,7 @@ G015,ops/tests/test_carriercost.py::CarrierCosts.test_matched_estimate_bill_vari
 G015,ops/tests/test_catalog.py::MetricChoice.test_currency_clarification_survives_metric_and_date_changes
 G015,ops/tests/test_jobresults.py::Results.test_unmixed_native_profit_matches_reports_after_credits_pass_throughs_and_provisions
 G015,ops/tests/test_ledger.py::LedgerTests.test_large_account_line_filters_export_and_stale_print
+G015,ops/tests/test_opening.py::CarriedForward.test_management_aging_cash_and_assistant_distinguish_migration_from_trade
 G015,ops/tests/test_profit.py::Earnings.test_incomplete_rate_is_rejected_before_totals_for_current_and_previous
 G015,ops/tests/test_profit.py::Earnings.test_line_valuation_and_frozen_exchange_inputs
 G015,ops/tests/test_profit.py::Earnings.test_one_currency_and_explicit_rate_scope_per_role
@@ -1149,6 +1154,15 @@ G020,"web/tests/airmatch.spec.ts::plan from a shipment, retain the basis and com
 G020,web/tests/ocean.spec.ts::plan co-loading from an ocean job and check additions before creating the master
 G020,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
 G020,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
+G021,ops/tests/test_opening.py::CarriedForward.test_management_aging_cash_and_assistant_distinguish_migration_from_trade
+G021,ops/tests/test_opening.py::CarriedForward.test_partial_legacy_settlements_post_only_the_residual_by_currency
+G021,ops/tests/test_opening.py::CarriedForward.test_reserved_supplier_funds_and_closed_period_limit_corrections
+G021,ops/tests/test_opening.py::CarriedForward.test_reviewed_return_holds_settlement_preserves_history_and_allows_reissue
+G021,ops/tests/test_opening.py::CarriedForward.test_reviewer_inbox_resolves_after_each_decision
+G021,ops/tests/test_opening.py::CarriedForward.test_thousand_originals_one_decision_keeps_invoice_amounts_exact
+G021,ops/tests/test_opening.py::CustomerPeriod.test_issue_balance_statement_without_internal_cutover_material
+G021,ops/tests/test_opening.py::CutoverFiles.test_existing_invoice_and_new_source_key_claims_stop_double_posting
+G021,ops/tests/test_opening.py::CutoverFiles.test_validate_every_row_then_bind_original_people_dates_and_totals
 K001,ops/tests/test_combinations.py::Combinations.test_all_forwarding_roles_check_finance_analytics_ai_and_cross_office_access
 K001,ops/tests/test_combinations.py::Combinations.test_each_role_must_have_explicit_authority_for_each_operational_stage
 K001,ops/tests/test_counts.py::CountTests.test_restricted_station_blind_rounds_and_release
@@ -1163,6 +1177,8 @@ K001,web/tests/firstwork.spec.ts::Prepare accounting and operations in a new off
 K001,web/tests/people.spec.ts::Review the active team on a phone without opening freight or permission tools
 K002,ops/tests/test_air.py::AirTests.test_waybill_ranges_issue_void_and_access
 K002,ops/tests/test_concurrency.py::ConcurrentOperations.test_last_flight_space_between_two_airfiles
+K002,ops/tests/test_opening.py::CarriedForward.test_thousand_originals_one_decision_keeps_invoice_amounts_exact
+K002,ops/tests/test_opening.py::CutoverFiles.test_validate_every_row_then_bind_original_people_dates_and_totals
 K002,ops/tests/test_pricing.py::PricingTests.test_approval_snapshot_duplicate_requests_and_conversion
 K002,ops/tests/test_product.py::ProfileTests.test_profiles_are_independent_and_closing_blocks_old_replay_and_invites
 K004,ops/tests/test_air.py::AirTests.test_local_flight_clocks_resolve_exact_airports_for_registration_and_changes
@@ -1386,6 +1402,7 @@ N012,ops/tests/test_journey.py::Delivery.test_partial_signature_and_pause_never_
 N012,ops/tests/test_journey.py::ReleaseReview.test_broker_signoff_and_credit_hold_are_distinct_no_financials_in_transport_answer
 N012,ops/tests/test_journey.py::SeaTransit.test_expired_delivery_order_and_actual_terminal_exit_are_not_a_delivery
 N012,ops/tests/test_ocean_cycle.py::OceanBusiness.test_lcl_volume_correction_late_arrival_extra_cost_and_recovered_balance
+N012,ops/tests/test_opening.py::CarriedForward.test_management_aging_cash_and_assistant_distinguish_migration_from_trade
 N012,ops/tests/test_periods.py::ReportDates.test_a_route_connector_cannot_join_unrelated_dates_and_invalid_ranges_do_not_default
 N012,ops/tests/test_postings.py::Activity.test_query_distinguishes_cash_from_applying_an_advance_and_currency_choice
 N012,ops/tests/test_postings.py::Activity.test_questions_trace_allocations_not_unrelated_issues_and_keep_three_dates_distinct

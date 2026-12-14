@@ -73,7 +73,15 @@ def current_copy(req, st):
         number=st.number,
         office=saved["office"],
         period=saved["period"],
-        summary=take(saved["summary"], "party", "currency", "items", "count", "inferred", *FIELDS),
+        summary=take(
+            saved["summary"],
+            "party",
+            "currency",
+            "items",
+            "count",
+            "inferred",
+            *(k for k in FIELDS if k in saved["summary"]),
+        ),
         history=[
             take(
                 r,

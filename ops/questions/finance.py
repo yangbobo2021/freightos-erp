@@ -33,6 +33,7 @@ for code, side, english in (
         "reversed": rf"{side}(?:核销|收付)?冲回|冲回(?:的)?{side}|\b{english} reversals?\b",
         "settled": rf"(?:已|净)?核销(?:了)?(?:的|多少)?{side}|{side}(?:已(?:经)?|净)?核销(?:了|额)?|\b(?:net )?(?:settled|applied) {english}\b|\b{english} (?:settled|applied)\b",
         "offset": rf"{side}(?:其中)?预款(?:净)?抵扣|\b{english} (?:advance )?offsets?\b",
+        "carried": rf"{side}(?:的)?(?:期初)?(?:转入|迁入)(?:净额|金额)?|(?:期初)?(?:转入|迁入)(?:了)?(?:多少)?(?:的)?{side}|\b{english} (?:net )?(?:carried in|brought forward)\b|\b(?:net )?(?:carried in|brought forward) {english}\b",
         "change": rf"{side}未结变动|\bchange in open {english}\b",
     }.items():
         ACTIVITY[f"postings.{name}_{code}"] = pattern

@@ -31,6 +31,7 @@ from .ledger import Remittances
 from .metrics.saved import SavedViews
 from .metrics.views import Operations
 from .offices import Geography, Locations, Offices
+from .opening import views as opening
 from .payables.views import PacketReader, Packets
 from .portal.receipt_desk import Receipts
 from .portal.urls import urlpatterns as client_urls
@@ -43,6 +44,7 @@ from .transport import Consols, Containers, Shipments
 from .workflow import Rules, Tasks
 
 router = SimpleRouter()
+router.register("opening-balances", opening.Balances, basename="opening-balances")
 router.register("briefs", Briefs)
 router.register("bills", Bills)
 router.register("collections", Collections)
@@ -78,6 +80,7 @@ urlpatterns = (
     + client_urls
     + handover_urls
     + [
+        path("opening-balances/preview/", opening.Preview.as_view()),
         path("payables/<int:pk>/read/", PacketReader.as_view()),
         path("field/<int:pk>/kit/", DriverKit.as_view()),
         path("field/<int:pk>/kit/<int:member>/<slug:action>/", DriverKit.as_view()),

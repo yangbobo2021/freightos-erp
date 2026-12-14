@@ -93,6 +93,7 @@ def freight_items(query):
         "live_line__bill__number",
         "live_line__bill__state",
         "dwell_share__assessment__state",
+        "opening_balance__held",
         "paid__amount",
     )
     for _, group in groupby(rows.iterator(chunk_size=1500), key=itemgetter(0)):
@@ -114,6 +115,7 @@ def freight_items(query):
             bill_number,
             state,
             dwell,
+            opening_held,
             payment,
         ) = next(group)
         bill = CurrentBill(bill_id, bill_version, bill_number, state) if bill_id else None
@@ -133,9 +135,7 @@ def freight_items(query):
             bill,
         )
         received_total = sum((row[-1] or ZERO for row in group), payment or ZERO)
-        # In the forwarding scope only reserved bills and disputed port
-        # charges can suspend allocation. A current bill takes precedence.
-        held = state != "issued" if bill else dwell == "disputed"
+        held = (state != "issued" if bill else dwell == "disputed") or bool(opening_held)
         yield item, amount - received_total, held
 
 

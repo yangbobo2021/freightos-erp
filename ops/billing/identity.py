@@ -19,6 +19,10 @@ def identity(direction, party, ref):
 
 def check_reference(workspace, direction, party, ref, *, own=None, manual=False):
     digest = identity(direction, party, ref)
+    from ..opening.models import OpeningBalance
+
+    if OpeningBalance.objects.filter(workspace=workspace, identity=digest, active=True).exists():
+        raise Conflict("此编号已用于期初往来，请检查待复核或已转入的原单。")
     if FreightBill.objects.filter(workspace=workspace, identity=digest).exclude(pk=own).exists():
         raise Conflict("该往来方的账单号已登记，请从原账单办理。")
     if BillCredit.objects.filter(

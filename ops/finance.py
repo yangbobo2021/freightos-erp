@@ -14,7 +14,7 @@ from .billing.identity import check_reference
 from .charge_sources import ensure_editable, manual, origin, with_sources
 from .directory.references import DirectorySerializer
 from .ledger import received, reverse_allocations, settle
-from .models import Charge, Payment
+from .models import Charge, Payment, Role
 from .money import AmountOutput, formatted, require_amount
 from .records import CreateRecords, RecordSerializer, ensure_open, text_input
 
@@ -81,6 +81,12 @@ class ChargeSerializer(AmountOutput, DirectorySerializer):
 
     def get_origin(self, obj):
         data = origin(obj)
+        if (
+            data
+            and data.get("state") in ("opening", "returned")
+            and self.context["request"].member.role not in (*FINANCE, Role.AUDITOR)
+        ):
+            return dict(link="", number="", held=data["held"], state=data["state"])
         if data and not product.has_access(self.context["request"].workspace, data["link"]):
             return {**data, "link": ""}
         return data
@@ -168,7 +174,11 @@ class Charges(CreateRecords):
     def filter_queryset(self, query):
         query = super().filter_queryset(query)
         if not self.detail and self.request.query_params.get("payable") == "1":
-            query = query.filter(state="invoiced").exclude(funds_lines__active=True)
+            query = (
+                query.filter(state="invoiced")
+                .exclude(funds_lines__active=True)
+                .exclude(opening_balance__held=True)
+            )
         if not self.detail and self.request.query_params.get("available") == "1":
             query = query.filter(
                 state="estimated", shipment_id__isnull=False, pass_through=False

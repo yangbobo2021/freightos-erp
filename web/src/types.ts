@@ -554,7 +554,15 @@ export interface Payment extends Row {
 export interface Charge extends Row {
   carrier_order?: { number: string; link: string; revision: number } | null
   service?: { number: string; link: string; revision: number } | null
-  origin: null | { link: string; number: string; held: boolean }
+  origin: null | {
+    link: string
+    number: string
+    held: boolean
+    state?: string
+    row?: number
+    issued_on?: string
+    cutoff?: string
+  }
   shipment: number | null
   service_customer: number | null
   shipment_number: string

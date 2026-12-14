@@ -70,7 +70,14 @@ export type Report = {
   can_reopen: boolean
   blockers: {
     count: number
-    items: { number: string; bill: number; party: string; day: string; event: string }[]
+    items: {
+      number: string
+      bill: number | null
+      opening?: number
+      party: string
+      day: string
+      event: string
+    }[]
   } | null
   count: number
   page: number
@@ -89,6 +96,7 @@ export const accountNames = (t: T): Record<string, string> => ({
   sales_tax: t("应收单列税额", "Tax on sales"),
   cost_tax: t("应付单列税额", "Tax on purchases"),
   pass: t("代收代付", "Pass-through"),
+  prior: t("期初往来对应额", "Opening balance offset"),
 })
 export const events = (t: T): Record<string, string> => ({
   ...eventNames(t),

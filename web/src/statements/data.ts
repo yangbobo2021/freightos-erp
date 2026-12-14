@@ -19,6 +19,7 @@ export type Summary = {
   inferred: boolean
   overdue: string
   opening: string
+  transfer?: string
   booked: string
   credits: string
   bank: string
@@ -88,6 +89,8 @@ export type Edition = Period & {
   report: Report
 }
 export const eventNames = (t: T): Record<string, string> => ({
+  opening: t("期初转入", "Balance brought forward"),
+  opening_return: t("期初转回", "Balance returned"),
   invoice: t("开立", "Invoice"),
   payment: t("收付", "Bank settlement"),
   reversal: t("收付冲回", "Reversal"),

@@ -210,3 +210,4 @@ meta.md       规约的规约
 | [departure.md](packages/departure.md) | 实例暂停与退出 |
 | [relocation.md](packages/relocation.md) | 本机版迁入服务器 |
 | [deployment.md](packages/deployment.md) | 服务器安装与启用 |
+| [opening.md](packages/opening.md) | 在途业务与期初往来 |
