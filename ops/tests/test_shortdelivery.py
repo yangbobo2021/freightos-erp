@@ -2,7 +2,7 @@
 """Final delivery of a reduced quantity after a transfer or ocean tally."""
 
 from ops.carriage.models import CarrierOrder, DeliveryVariance
-from ops.models import Role, Task
+from ops.models import Role, Shipment, Task
 from ops.sea.models import SeaClaim
 
 from .containers import BoxCase
@@ -217,6 +217,25 @@ class TransferDelivery(TransferFixture):
         self.move(new, "send", 7, person="Carrier")
         self.move(new, "accept", 7.5, tracking="AM-1")
         return new
+
+    def test_missing_original_count_cannot_bypass_an_existing_difference(self):
+        j = self.short()
+        self.approve()
+        # Simulate an incomplete conversion from a legacy system after the review.
+        Shipment.objects.filter(pk=j["id"]).update(packages=None)
+        refusal = self.act(
+            self.case,
+            "sign",
+            dict(
+                at=self.at(10), person="Customer", reference="receipt", pieces=1, evidence="Receipt"
+            ),
+            400,
+        )
+        self.assertIn("核实原委托件数", str(refusal))
+        self.assertEqual(DeliveryVariance.objects.get().state, "approved")
+        self.assertFalse(
+            Shipment.objects.get(pk=j["id"]).milestones.filter(stage="delivered").exists()
+        )
 
     def test_direct_customer_receipt_does_not_bypass_release_or_disclose_evidence(self):
         j = self.short(release=False)

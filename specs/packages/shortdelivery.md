@@ -47,6 +47,14 @@
 
 当没有有效末端委托时，系统应要求经办人按实收凭单登记核准数量、签收方和时间。
 
+### shortdelivery-14
+
+当一票历史委托没有登记件数且没有点收差异时，系统应保留原有签收及授信复核流程，统计时标明件数缺失。
+
+### shortdelivery-15
+
+当已有点收差异而原委托件数不足以核实时，系统应要求核实原委托，禁止推算零件数或按通常签收放行。
+
 ## 验证
 
 ### shortdelivery-5
@@ -60,3 +68,7 @@
 ### shortdelivery-13
 
 集成测试应核实提柜后的点收边界 [[shortdelivery-11](#shortdelivery-11)] 及直接签收核对 [[shortdelivery-12](#shortdelivery-12)]。
+
+### shortdelivery-16
+
+集成测试应覆盖未登记数量的历史委托 [[shortdelivery-14](#shortdelivery-14)] 和有点收凭据的缺项 [[shortdelivery-15](#shortdelivery-15)]。

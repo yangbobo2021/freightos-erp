@@ -35,10 +35,15 @@ def url(entry):
     return route(SLUG, entry.pk)
 
 
+def require_count(job):
+    ensure(job.packages, "本票已有点收差异，请先核实原委托件数。")
+
+
 def hub(job):
     plan = job.hub_plans.filter(workspace_id=job.workspace_id, state="done").first()
     if not plan:
         return
+    require_count(job)
     affected = []
     count = job.packages
     for p in (
@@ -96,6 +101,7 @@ def sea(job):
     for c in claims:
         if c.state == "open":
             return
+        require_count(job)
         item = c.item
         at = max(at, c.closed_at) if at else c.closed_at
         # Recovered combines missing and damaged units. Do not assume that repairing a
@@ -123,7 +129,7 @@ def sea(job):
                 when=c.closed_at.isoformat(),
             )
         )
-    if floor < job.packages:
+    if rows and floor < job.packages:
         return dict(kind="sea", at=at.isoformat(), min=floor, max=ceiling, rows=rows)
 
 
@@ -147,6 +153,7 @@ def air(job):
         .order_by("pk")
     )
     for c in cases:
+        require_count(job)
         # Each batch is a separate allocation, never a replacement for another house.
         source = next(s for s in c.hop.tallies if s["house"] == c.house.label)
         present = source["pieces"] + c.recovered

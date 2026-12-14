@@ -212,9 +212,15 @@ class CreditDecisions(Control, FundsCase):
         self.decide(self.temporary(policy, job))
         step("booked", 200)
         Shipment.objects.filter(pk=job["id"]).update(stage="arrived")
-        step("delivered", 400)
+        self.assertIsNone(self.call("get", url)["packages"])
+        self.assertIn("财务复核", str(step("delivered", 400)))
         self.decide(self.temporary(policy, job, "release"))
-        step("delivered", 200)
+        self.assertIsNone(step("delivered", 200)["delivery_variance"])
+        evidence = self.call(
+            "get", "performance", dict(report="service", by="deliver", metric="signed_pieces")
+        )["current"]["measures"]
+        self.assertEqual(evidence["unquantified"]["value"], "1")
+        self.assertIsNone(evidence["signed_pieces"]["value"])
         self.assertTrue(Milestone.objects.filter(stage="delivered").exists())
 
 
