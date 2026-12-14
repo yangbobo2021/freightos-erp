@@ -1,0 +1,245 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.air-trace {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.at-title,
+.at-title > div,
+.at-pack,
+.at-flight,
+.at-issue > div,
+.at-booking > div:first-child,
+.air-trace h4 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+}
+.at-title,
+.air-trace h4 {
+  justify-content: space-between;
+}
+.at-title h3 {
+  font-size: 18px;
+  line-height: 1.3;
+}
+.at-title > div p,
+.at-booking > div:first-child p {
+  flex-basis: 100%;
+}
+.air-trace p,
+.air-trace h4 span {
+  font-weight: 400;
+  color: var(--muted);
+  font-size: 12px;
+}
+.air-trace .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+.air-trace h4 {
+  margin: 18px 0 4px;
+  font-size: 14px;
+}
+.at-summary {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(0, 2fr);
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  margin: 16px 0 8px;
+}
+.at-summary > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: var(--tint);
+  color: var(--dark);
+  padding: 13px 15px;
+}
+.at-summary b {
+  font-size: 27px;
+  line-height: 1.25;
+}
+.at-summary small {
+  font-size: 13px;
+  font-weight: 500;
+}
+.at-summary dl {
+  margin: 0;
+  padding: 12px 15px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.at-summary dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.at-summary dd {
+  font-size: 16px;
+  margin: 0;
+  font-weight: 600;
+}
+.at-warning {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: 7px;
+  background: #fff4e4;
+  color: #934505;
+}
+.at-booking,
+.at-issue,
+.air-trace section > .at-events {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  margin: 9px 0;
+}
+.at-issue,
+.air-trace section > .at-events {
+  padding: 12px 14px;
+}
+.at-issue p {
+  margin-top: 4px;
+}
+.at-issue strong {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--dark);
+}
+.at-issue.pending {
+  border-color: #f1cfac;
+}
+.at-issue.pending strong,
+.at-booking strong {
+  color: var(--red);
+}
+.at-booking > div:first-child {
+  background: var(--canvas);
+  padding: 11px 14px;
+}
+.at-booking > div:first-child b {
+  margin-left: auto;
+}
+.at-sector {
+  padding: 13px 14px;
+  border-top: 1px solid var(--line);
+}
+.at-flight {
+  margin-bottom: 4px;
+}
+.at-pack,
+.at-tally {
+  font-size: 12px;
+  background: var(--canvas);
+  padding: 8px 10px;
+  border-radius: 6px;
+  margin-top: 8px;
+}
+.at-pack {
+  color: var(--muted);
+}
+.at-tally {
+  background: var(--tint);
+  color: var(--dark);
+  font-weight: 600;
+}
+.at-tally.warn {
+  background: #fff2e4;
+  color: #8b4422;
+}
+.at-events {
+  display: grid;
+  margin: 10px 0 0;
+  padding: 0;
+  gap: 6px;
+}
+.at-events li {
+  display: grid;
+  grid-template-columns: 15px minmax(64px, auto) 1fr;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.at-events li.verified {
+  color: var(--ink);
+}
+.at-events li > div {
+  display: flex;
+  gap: 2px 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.at-events li > div:empty:after {
+  content: "—";
+}
+.at-events li svg {
+  align-self: start;
+  margin-top: 2px;
+}
+.at-events li.verified svg {
+  color: var(--teal);
+}
+.at-events li time {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 540px) {
+  .at-summary {
+    grid-template-columns: 1fr;
+  }
+  .at-summary > div {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+  .at-summary dl {
+    padding: 10px 13px;
+  }
+  .at-booking > div:first-child b,
+  .at-issue strong {
+    margin-left: 0;
+  }
+  .at-pack,
+  .at-flight {
+    gap: 4px 9px;
+  }
+  .at-sector,
+  .at-issue {
+    padding: 11px;
+  }
+  .at-events li {
+    grid-template-columns: 14px minmax(50px, auto) 1fr;
+  }
+  .at-title > div {
+    flex: 1 1 165px;
+  }
+}
+
+.at-issue details {
+  margin-top: 9px;
+  font-size: 12px;
+}
+.at-issue summary {
+  cursor: pointer;
+  color: var(--dark);
+  font-weight: 600;
+  padding: 3px 0;
+}
+.at-issue ol {
+  margin: 5px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.at-issue li {
+  padding: 9px 0 7px;
+  border-top: 1px solid var(--line);
+}
+.at-issue li span {
+  color: var(--muted);
+  margin-left: 6px;
+}

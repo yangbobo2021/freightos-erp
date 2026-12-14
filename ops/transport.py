@@ -741,6 +741,17 @@ class Shipments(EditRecords):
                 query = query.exclude(stage__in=FINAL)
         return query
 
+    @action(detail=True, methods=["get"], url_path="air-trace")
+    @consistent_read
+    def air_trace(self, request, pk=None):
+        from rest_framework.response import Response
+
+        from .air.trace import trace
+        from .boards.base import INTERNAL
+
+        require(request, INTERNAL)
+        return Response(trace(self.get_object()))
+
     @action(detail=True, methods=["get"])
     @consistent_read
     def closeout(self, request, pk=None):

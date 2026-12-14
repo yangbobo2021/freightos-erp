@@ -57,6 +57,10 @@
   font-size: 12px;
   color: var(--muted);
 }
+.house-flight .trace-open {
+  margin-top: 12px;
+  color: var(--dark);
+}
 .house-flight p b {
   color: var(--dark);
 }

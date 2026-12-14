@@ -6,9 +6,11 @@ from datetime import timedelta
 from django.utils import timezone
 
 from ops.air.models import ULD, AirFile, Hop
+from ops.handover.models import ExchangeHouse
 from ops.models import Milestone, Shipment
 
 from .air import GroundCase
+from .boundary import watch_operations
 from .corridor import PairedOffices
 from .packets import ArrivalCase
 
@@ -33,7 +35,19 @@ class AirCorridor(PairedOffices, ArrivalCase, GroundCase):
                 mbl="911-12345675",
             ),
         )
-        self.jobs = [self.job(master, suffix) for suffix in ("A", "B")]
+        self.jobs = [
+            self.job(
+                master, hbl="PF-8309", goods="Books", packages=9, weight="83.375", volume="0.875"
+            ),
+            self.job(
+                master,
+                hbl="PF-1515",
+                goods="Pencils",
+                packages=15,
+                weight="156.625",
+                volume="1.525",
+            ),
+        ]
         self.file = self.add(
             "air-files", self.open_data(master, 2) | dict(destination_agent="LAX Desk")
         )
@@ -50,9 +64,9 @@ class AirCorridor(PairedOffices, ArrivalCase, GroundCase):
 
     def verify_houses(self, file):
         houses = self.extra(file)["houses"]
-        self.assertEqual(len(houses), 2)
+        self.assertCountEqual([h["label"] for h in houses], ["PF-8309", "PF-1515"])
         for h in houses:
-            self.act(file, "review", dict(house=h["id"], evidence="Signed waybill " + str(h["id"])))
+            self.act(file, "review", dict(house=h["id"], evidence="Signed waybill " + h["label"]))
         return [h["shipment"] for h in houses]
 
     def deliver(self, file, jobs):
@@ -66,9 +80,9 @@ class AirCorridor(PairedOffices, ArrivalCase, GroundCase):
                 "release",
                 dict(
                     house=h["id"],
-                    release_to="Luce",
+                    release_to="Luce " + h["label"],
                     at=self.t(-14),
-                    evidence="Release " + str(h["id"]),
+                    evidence=ws.code + " release " + h["label"],
                 ),
             )
         self.desk(ws, "dispatch")
@@ -77,11 +91,32 @@ class AirCorridor(PairedOffices, ArrivalCase, GroundCase):
 
     def test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books(self):
         self.assertFalse(self.workspace.extensions or self.remote.extensions)
+        touched, operators = watch_operations(self)
         self.desk(self.workspace, "ops")
         outbound = self.verify_houses(self.file)
         flight = self.flight("PN277", end="LAX", at=-48, eta=-35, aircraft="B777")
         order = self.history([flight], ref="PVG desk only")
         transfer = self.publish(self.draft())
+        manifests = transfer["data"]
+        self.assertEqual(manifests["master"]["mbl"], "911-12345675")
+        (batch,) = manifests["master"]["air"]["batches"]
+        self.assertEqual([f["code"] for f in batch["flights"]], ["PN277"])
+        expected = [
+            ("PF-8309", "Books", 9, "83.375", "0.875", "AKE14444AS", "S-0"),
+            ("PF-1515", "Pencils", 15, "156.625", "1.525", "AKE21111ZZ", "S-1"),
+        ]
+        self.assertCountEqual(outbound, [j["id"] for j in self.jobs])
+        self.assertCountEqual(
+            [
+                (h["number"], h["hbl"], h["goods"], h["pieces"], h["weight"], h["volume"])
+                for h in manifests["houses"]
+            ],
+            [(j["number"], *x[:5]) for j, x in zip(self.jobs, expected, strict=True)],
+        )
+        self.assertCountEqual(
+            [(a["job"], a["pieces"], a["weight"], a["volume"]) for a in batch["loads"]],
+            [(j["number"], *x[2:5]) for j, x in zip(self.jobs, expected, strict=True)],
+        )
         self.assertNotIn("PVG desk only", str(transfer))
         self.assertNotIn("Mirasol Air", str(transfer))
         rows = [self.map_row(1), self.map_row(2)]
@@ -93,12 +128,40 @@ class AirCorridor(PairedOffices, ArrivalCase, GroundCase):
         arrival_order = dict(link=f"/work/air-bookings/{imported.bookings.get().pk}")
         self.assertTrue(imported.waybill.external)
         self.assertFalse(imported.bookings.get().hops.get().flight.inventory)
+        links = ExchangeHouse.objects.filter(transfer_id=transfer["id"])
+        local = [links.get(source_id=j["id"]).arrival_id for j in self.jobs]
+        self.assertEqual(len(set(local)), 2)
+        for source in outbound:
+            self.call("get", f"shipments/{source}/air-trace", status=404)
+        for job, x in zip(local, expected, strict=True):
+            trace = self.call("get", f"shipments/{job}/air-trace")
+            self.assertEqual(
+                (
+                    trace["shipment"],
+                    trace["file"],
+                    trace["direction"],
+                    trace["label"],
+                    trace["pieces"],
+                ),
+                (job, imported.pk, "import", x[0], x[2]),
+            )
+            self.assertIsNone(trace["totals"]["received"])
+            self.assertIsNone(trace["breakdown"])
+            self.assertIsNone(trace["released"])
+            step = trace["batches"][0]["sectors"][0]
+            self.assertTrue(step["partner"])
+            for key in ("accepted", "depart", "arrive", "station", "tally"):
+                self.assertIsNone(step[key])
+            self.assertFalse(step["packing"])
         self.desk(self.workspace, "warehouse")
-        units = [self.unit(flight, k) for k in ("AKE14444AS", "AKE21111ZZ")]
+        units = [
+            self.unit(flight, "AKE14444AS", gross_limit="180"),
+            self.unit(flight, "AKE21111ZZ"),
+        ]
         packing = self.act(order, "propose", {"loose": False})["preview"]["options"][0]["values"]
         self.assertEqual(len(packing["packing"]), 2)
         self.act(order, "pack", dict(packing, receipt="Build-up tally 1"))
-        self.receipt(order, "receive", -50)
+        self.receipt(order, "receive", -50, evidence="PVG local receipt")
         self.desk(self.workspace, "ops")
         self.progress(self.file, -66)
         self.desk(self.workspace, "customs")
@@ -114,11 +177,11 @@ class AirCorridor(PairedOffices, ArrivalCase, GroundCase):
         self.desk(self.workspace, "dispatch")
         self.receipt(order, "depart", -48)
         self.receipt(order, "arrive", -35)
-        self.receipt(order, "handover")
+        self.receipt(order, "handover", evidence="PVG terminal handover")
         for unit in units:
             self.receipt(unit, "return")
         self.desk(self.workspace, "dispatch")
-        self.receipt(self.file, "reconcile", received=self.t(-32))
+        self.receipt(self.file, "reconcile", received=self.t(-32), evidence="PVG breakdown")
         self.progress(self.file)
         self.assertEqual(
             Shipment.objects.filter(workspace=self.workspace, stage="arrived").count(), 2
@@ -129,15 +192,18 @@ class AirCorridor(PairedOffices, ArrivalCase, GroundCase):
 
         self.desk(self.remote, "ops")
         inbound = self.verify_houses(arrival)
-        self.assertEqual(
-            sorted(Shipment.objects.filter(pk__in=outbound).values_list("hbl", flat=True)),
-            sorted(Shipment.objects.filter(pk__in=inbound).values_list("hbl", flat=True)),
+        self.assertCountEqual(inbound, local)
+        for job in inbound:
+            trace = self.call("get", f"shipments/{job}/air-trace")
+            self.assertIsNone(trace["totals"]["received"])
+            self.assertNotIn("PVG terminal handover", str(trace))
+        self.receipt(
+            arrival_order, "station", -50, agent="Export GHA", evidence="LAX agent receipt"
         )
-        self.receipt(arrival_order, "station", -50, agent="Export GHA")
         self.receipt(arrival_order, "depart", -48)
         self.receipt(arrival_order, "arrive", -35)
-        self.receipt(arrival_order, "handover")
-        self.receipt(arrival, "reconcile", received=self.t(-32))
+        self.receipt(arrival_order, "handover", evidence="LAX terminal handover")
+        self.receipt(arrival, "reconcile", received=self.t(-32), evidence="LAX breakdown")
         self.progress(arrival, -66)
         for job in inbound:
             self.assertEqual(self.call("get", f"shipments/{job}")["stage"], "arrived")
@@ -154,13 +220,112 @@ class AirCorridor(PairedOffices, ArrivalCase, GroundCase):
             Milestone.objects.get(shipment_id=inbound[0], stage="departed").occurred_on,
             Milestone.objects.get(shipment_id=outbound[0], stage="departed").occurred_on,
         )
-        for ws, jobs in [(self.remote, inbound), (self.workspace, outbound)]:
+        for ws, jobs in [(self.remote, local), (self.workspace, [j["id"] for j in self.jobs])]:
             self.desk(ws, "manager")
             totals = self.call("get", "performance", dict(metric="kg", group="mode", f_mode="air"))
             self.assertEqual(totals["current"]["count"], 2)
             values = totals["current"]["measures"]
             self.assertEqual(values["pieces"]["value"], "24")
             self.assertEqual(values["kg"]["value"], "240.000")
-            for job in jobs:
+            ws.refresh_from_db()
+            self.assertEqual((ws.extensions, ws.retained_extensions), ([], []))
+            incoming = ws == self.remote
+            for job, x in zip(jobs, expected, strict=True):
+                label, goods, count, kg, cube, unit, seal = x
+                record = self.call("get", f"shipments/{job}")
+                self.assertEqual(
+                    (
+                        record["id"],
+                        record["direction"],
+                        record["mode"],
+                        record["stage"],
+                        record["hbl"],
+                        record["goods"],
+                        record["packages"],
+                        record["weight"],
+                        record["volume"],
+                    ),
+                    (job, "import" if incoming else "export", "air", "closed", *x[:5]),
+                )
+                self.assertFalse(Shipment.objects.get(pk=job).containers.exists())
+                trace = self.call("get", f"shipments/{job}/air-trace")
+                self.assertEqual(
+                    (
+                        trace["shipment"],
+                        trace["number"],
+                        trace["mawb"],
+                        trace["label"],
+                        trace["direct"],
+                    ),
+                    (job, record["number"], "911-12345675", label, False),
+                )
+                self.assertEqual(trace["file"], imported.pk if incoming else self.file["id"])
+                self.assertEqual(trace["house"], record["air_plan"]["house"])
+                self.assertEqual(trace["review"], "Signed waybill " + label)
+                self.assertEqual(trace["receipt"], ws.code + " release " + label)
+                self.assertTrue(trace["released"])
+                self.assertEqual(trace["recipient"], "Luce " + label)
+                self.assertEqual(
+                    trace["evidence"], "LAX breakdown" if incoming else "PVG breakdown"
+                )
+                self.assertEqual(
+                    trace["totals"],
+                    dict(
+                        assigned=count,
+                        untallied=0,
+                        received=count,
+                        recovered=0,
+                        lost=0,
+                        missing=0,
+                        recorded=count,
+                        open=0,
+                    ),
+                )
+                self.assertFalse(trace["issues"])
+                (load,) = trace["batches"]
+                self.assertEqual(
+                    load["id"], imported.bookings.get().pk if incoming else order["id"]
+                )
+                (leg,) = load["sectors"]
+                freight = (count, kg, cube)
+                for item in (trace, load):
+                    self.assertEqual((item["pieces"], item["weight"], item["volume"]), freight)
+                self.assertEqual(
+                    (leg["code"], leg["origin"], leg["destination"], leg["partner"], leg["state"]),
+                    ("PN277", "CNPVG", "USLAX", incoming, "completed"),
+                )
+                self.assertEqual(
+                    leg["tally"], dict(expected=count, pieces=count, affected=0, condition="ok")
+                )
+                self.assertEqual(
+                    leg["resolution"],
+                    "LAX terminal handover" if incoming else "PVG terminal handover",
+                )
+                self.assertEqual(
+                    leg["acceptance"], "LAX agent receipt" if incoming else "PVG local receipt"
+                )
+                if incoming:
+                    self.assertFalse(leg["packing"])
+                    self.assertEqual(
+                        leg["station"],
+                        dict(
+                            agent="Export GHA",
+                            reference="LAX agent receipt",
+                            pieces=count,
+                            weight=kg,
+                            volume=cube,
+                        ),
+                    )
+                    self.assertNotIn("PVG local receipt", str(trace))
+                else:
+                    self.assertIsNone(leg["station"])
+                    (part,) = leg["packing"]
+                    self.assertEqual((part["pieces"], part["weight"], part["volume"]), freight)
+                    self.assertEqual(part["receipt"], "Build-up tally 1")
+                    u = part["unit"]
+                    self.assertEqual((u["code"], u["seal"], u["state"]), (unit, seal, "returned"))
+                    self.assertNotIn("LAX agent receipt", str(trace))
                 depart = Milestone.objects.get(shipment_id=job, stage="departed")
                 self.assertEqual(str(depart.occurred_on), self.local_day(-48))
+        self.assertTrue({"ops_shipment", "ops_milestone"} <= touched)
+        self.assertFalse(touched & operators, touched & operators)

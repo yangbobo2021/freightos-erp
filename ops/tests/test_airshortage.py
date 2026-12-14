@@ -46,12 +46,45 @@ class AirShortDelivery(ClientTools, GroundCase):
         self.advance("booked", at=-29)
         r = self.first(b, -26, -14, [9])
         self.advance("departed", at=-26)
+        path = f"shipments/{self.jobs[0]['id']}/air-trace"
+        first = self.call("get", path)
+        self.assertEqual(
+            first["totals"],
+            dict(
+                assigned=12,
+                untallied=0,
+                received=9,
+                recovered=0,
+                lost=0,
+                missing=3,
+                recorded=9,
+                open=1,
+            ),
+        )
+        self.assertEqual(first["issues"][0]["kind"], "short")
+        self.assertFalse(first["issues"][0]["pending"])
+        self.assertIsNone(first["issues"][0]["task"]["completed"])
         self.receipt(r, "recover", -13, pieces=1)
         self.receipt(r, "claim", -13, 400, pieces=3, reply="Gross not net")
         self.receipt(r, "claim", -13, 400, pieces=2)
         self.receipt(r, "claim", -13.5, 400, pieces=2, reply="Before recovery")
         self.receipt(r, "claim", -12, pieces=2, reply="Carrier tracing finished")
         self.assertTrue(self.extra(r)["review"])
+        pending = self.call("get", path)
+        self.assertTrue(pending["issues"][0]["pending"])
+        self.assertEqual(
+            pending["totals"],
+            dict(
+                assigned=12,
+                untallied=0,
+                received=9,
+                recovered=1,
+                lost=0,
+                missing=2,
+                recorded=10,
+                open=1,
+            ),
+        )
         self.receipt(r, "recover", -11, 400, pieces=1)
         self.receipt(r, "review-claim", -11, 400, decision="approve")
         self.receipt(b, "handover", code=400)
@@ -69,6 +102,43 @@ class AirShortDelivery(ClientTools, GroundCase):
         self.assertEqual(self.extra(r)["unrecovered"], 1)
         self.assertIsNotNone(row.task.completed_at)
         self.assertIn("Carrier tracing finished", str(self.view(r)))
+        confirmed = self.call("get", path)
+        self.assertEqual(
+            confirmed["totals"],
+            dict(
+                assigned=12,
+                untallied=0,
+                received=9,
+                recovered=2,
+                lost=1,
+                missing=0,
+                recorded=11,
+                open=0,
+            ),
+        )
+        (issue,) = confirmed["issues"]
+        self.assertEqual(
+            (issue["id"], issue["state"], issue["lost"], issue["task"]["id"]),
+            (row.pk, "claim", 1, row.task_id),
+        )
+        self.assertTrue(issue["task"]["completed"])
+        self.assertEqual(
+            [(r["action"], r["pieces"]) for r in issue["history"]],
+            [
+                ("recover", 1),
+                ("propose", 2),
+                ("return", 2),
+                ("propose", 2),
+                ("withdraw", 2),
+                ("recover", 1),
+                ("propose", 1),
+                ("approve", 1),
+            ],
+        )
+        self.assertEqual(issue["history"][-1]["actor"], self.manager.username)
+        self.assertEqual(issue["history"][-2]["actor"], self.owner.username)
+        self.assertEqual(issue["history"][1]["reply"], "Carrier tracing finished")
+        self.assertEqual(confirmed["batches"][0]["sectors"][0]["tally"]["pieces"], 9)
         self.receipt(b, "handover")
         self.advance("arrived", at=-8)
         self.receipt(f, "reconcile", code=400, received=self.t(-10))
@@ -138,6 +208,38 @@ class AirShortDelivery(ClientTools, GroundCase):
         for j in self.jobs:
             self.advance("booked", j, at=-42)
         r1 = self.first(early, -39, -27, [5, 13])
+        routes = [f"shipments/{j['id']}/air-trace" for j in self.jobs]
+        first, second = [self.call("get", p) for p in routes]
+        self.assertEqual(
+            first["totals"],
+            dict(
+                assigned=12,
+                untallied=6,
+                received=5,
+                recovered=0,
+                lost=0,
+                missing=1,
+                recorded=5,
+                open=1,
+            ),
+        )
+        self.assertEqual(
+            second["totals"],
+            dict(
+                assigned=12,
+                untallied=0,
+                received=13,
+                recovered=0,
+                lost=0,
+                missing=0,
+                recorded=13,
+                open=1,
+            ),
+        )
+        self.assertEqual([d["id"] for d in first["batches"]], [early["id"], late["id"]])
+        self.assertEqual([d["id"] for d in second["batches"]], [early["id"]])
+        self.assertEqual([i["kind"] for i in first["issues"]], ["short"])
+        self.assertEqual([i["kind"] for i in second["issues"]], ["extra"])
         extra = AirIncident.objects.get(kind="extra")
         self.receipt({"link": f"/work/air-incidents/{extra.pk}"}, "resolve", -25)
         self.authorize(r1, 1, -25)
@@ -148,6 +250,36 @@ class AirShortDelivery(ClientTools, GroundCase):
         self.receipt(late, "handover")
         self.receipt(f, "reconcile", received=self.t(-9))
         x, y = self.jobs
+        first, second = [self.call("get", p) for p in routes]
+        self.assertEqual(
+            first["totals"],
+            dict(
+                assigned=12,
+                untallied=0,
+                received=9,
+                recovered=0,
+                lost=3,
+                missing=0,
+                recorded=9,
+                open=0,
+            ),
+        )
+        self.assertEqual(
+            [(i["flight"], i["lost"]) for i in first["issues"]], [("PN7", 1), ("PN8", 2)]
+        )
+        self.assertEqual(
+            second["totals"],
+            dict(
+                assigned=12,
+                untallied=0,
+                received=13,
+                recovered=0,
+                lost=0,
+                missing=0,
+                recorded=13,
+                open=0,
+            ),
+        )
         v = DeliveryVariance.objects.get()
         self.assertEqual((v.shipment_id, v.basis["maximum"]), (x["id"], 9))
         self.assertEqual(len(v.basis["sources"][0]["rows"]), 2)

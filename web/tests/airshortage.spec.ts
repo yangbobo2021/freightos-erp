@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { expect, type Page } from "@playwright/test"
+import { direct } from "./air-direct"
 import { day } from "../src/labels"
 import {
   test,
@@ -209,6 +210,45 @@ test("Replace a withdrawn shipper credential, reconcile an import shortage and r
     await fit(p)
     const job = await currentRecord(p, url)
     expect([job.stage, job.packages, job.delivery_variance.released]).toEqual(["delivered", 12, 11])
+    await p.goto(url)
+    await button(p, "逐段核对交接").click()
+    const audit = dialog(p)
+    const counts = audit.locator(".at-summary")
+    await expect(counts.locator("b")).toHaveText("11 件")
+    await expect(counts.locator("dd")).toHaveText(["12", "10", "1", "0", "1", "0"])
+    await expect(audit.locator(".at-issue")).toContainText("已核准未补回")
+    await expect(audit.locator(".at-issue")).toContainText("已办结")
+    await expect(audit.locator(".at-issue")).not.toContainText("待分派")
+    await audit.locator(".at-issue summary").click()
+    const entries = audit.locator(".at-issue li")
+    await expect(entries.locator("b")).toHaveText([
+      "实际补到 · 1 件",
+      "提交未补回 · 1 件",
+      "核准未补回 · 1 件",
+    ])
+    await expect(entries.locator("p")).toHaveText([
+      "One more carton",
+      "Airline final tracing report · Customer service handover",
+      "Checked airline response",
+    ])
+    for (const record of [
+      "943-12345675",
+      "HB-" + key,
+      "Accepted with current credential",
+      "Received ten of twelve",
+      "Eleven arrived, one under claim",
+      "Breakdown receipt",
+      "Released eleven",
+    ])
+      await expect(audit).toContainText(record)
+    await expect(audit.locator(".at-tally")).toContainText("应到 12 · 实到 10")
+    await fit(p)
+    await expect.poll(() => audit.evaluate((n) => n.scrollWidth - n.clientWidth)).toBeLessThanOrEqual(1)
+    await button(audit, "刷新凭据").click()
+    await expect(counts.locator("b")).toHaveText("11 件")
+    await audit.locator(".at-issue").getByRole("link", { name: /^AIH/ }).click()
+    await expect(p.locator("h1 .badge")).toHaveText("已核准未补回")
+    await expect(p.locator("main")).toContainText("One more carton")
   } finally {
     await m.close()
   }
@@ -287,6 +327,16 @@ test("Close an unrecovered import without a release or receipt, then reconcile s
     await p.goto(file.link)
     await expect(p.locator("h1 .badge")).toHaveText("已办结（含未交付）")
     await expect(button(p, "分单放货")).toHaveCount(0)
+    await p.goto(url)
+    await button(p, "逐段核对交接").click()
+    const scope = dialog(p)
+    await expect(scope.locator(".at-summary b")).toHaveText("0 件")
+    await expect(scope.locator(".at-summary dd")).toHaveText(["12", "0", "0", "0", "12", "0"])
+    await expect(scope.locator(".at-warning")).toHaveText("未交付结案，未放货")
+    await expect(scope.locator(".at-tally")).toContainText("实到 0")
+    await expect(scope).toContainText("No books found")
+    await p.keyboard.press("Escape")
+    await expect(button(p, "逐段核对交接")).toBeFocused()
     await p.goto(url + "?tab=charges")
     await expect(p.locator("main")).toContainText("未交付计费核对")
     await expect(p.locator("main")).not.toContainText("已签收")
@@ -303,4 +353,24 @@ test("Close an unrecovered import without a release or receipt, then reconcile s
   } finally {
     await m.close()
   }
+})
+
+test("A direct master shows no destination tally until a receipt and follows its current air file", async ({
+  page: p,
+  add,
+}) => {
+  const { job, file } = await direct(add, "649", 7)
+  await p.goto("/shipments/" + job.id)
+  await button(p, "逐段核对交接").click()
+  const q = dialog(p)
+  await expect(q.locator(".at-title h3")).toHaveText("649-12345675")
+  await expect(q.locator(".at-title")).toContainText("直单")
+  await expect(q.locator(".at-title")).not.toContainText("HAWB")
+  await expect(q.locator(".at-summary b")).toHaveText("— 件")
+  await expect(q.locator(".at-summary dd")).toHaveText(["7", "—", "0", "0", "0", "7"])
+  await expect(q.locator(".at-warning")).toContainText("待分配 7 件")
+  await expect(q.locator(".at-booking")).toHaveCount(0)
+  await expect(q.locator(".at-title a")).toHaveAttribute("href", file.link!)
+  await q.locator(".at-title a").click()
+  await expect(p.locator("h1")).toContainText(file.number)
 })

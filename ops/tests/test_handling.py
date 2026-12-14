@@ -189,6 +189,15 @@ class GroundTests(GroundCase):
         )
         self.assertEqual(self.extra(incident)["pieces"], 3)
         self.assertEqual(self.extra(f)["remaining"]["pieces"], 15)
+        path = f"shipments/{self.jobs[0]['id']}/air-trace"
+        waiting = self.call("get", path)
+        self.assertTrue(waiting["direct"])
+        self.assertEqual(waiting["label"], self.master_row["mbl"])
+        self.assertEqual(waiting["mawb"], self.master_row["mbl"])
+        self.assertEqual([r["kind"] for r in waiting["issues"]], ["offload"])
+        self.assertEqual(waiting["totals"]["assigned"], 9)
+        self.assertEqual(waiting["totals"]["open"], 1)
+        self.assertIsNone(waiting["totals"]["received"])
         self.finish(order, -27, -15)
         self.advance("loaded", code=400)
         self.receipt(incident, "match", -1, 400, booking=order["id"])
@@ -208,6 +217,34 @@ class GroundTests(GroundCase):
         self.finish(replacement, -13, -2)
         self.receipt(file, "reconcile", code=400, received=self.t(-1))
         self.receipt(incident, "match", -1, booking=replacement["id"])
+        actual = self.call("get", path)
+        self.assertEqual(
+            actual["totals"],
+            dict(
+                assigned=12,
+                untallied=0,
+                received=12,
+                recovered=0,
+                lost=0,
+                missing=0,
+                recorded=12,
+                open=0,
+            ),
+        )
+        self.assertEqual([b["pieces"] for b in actual["batches"]], [9, 3])
+        self.assertEqual([b["sectors"][0]["tally"]["pieces"] for b in actual["batches"]], [9, 3])
+        (issue,) = actual["issues"]
+        self.assertEqual(
+            (
+                issue["id"],
+                issue["booking"],
+                issue["flight"],
+                issue["recovery"]["id"],
+                issue["state"],
+            ),
+            (incident["id"], order["id"], "PN001", replacement["id"], "closed"),
+        )
+        self.assertTrue(issue["task"]["completed"])
         self.receipt(file, "reconcile", received=self.t(-0.5))
         self.assertEqual(self.extra(incident)["state"], "closed")
 

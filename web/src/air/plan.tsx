@@ -1,11 +1,15 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { ArrowUpRight } from "lucide-react"
+import { ArrowUpRight, Route } from "lucide-react"
+import { lazy, Suspense, useState } from "react"
+import { Load, Modal } from "../ui"
 import { Link } from "react-router-dom"
 import { useLang } from "../api"
 import { timestamp, type T } from "../labels"
 import { nameOf, type Vocabulary } from "../movement"
 import type { Job } from "../types"
 import "./plan.css"
+
+const Handoffs = lazy(() => import("./handoffs"))
 
 export type AirPlan = {
   file: number
@@ -90,6 +94,7 @@ export function airNext(t: T, job: Job, next: string) {
 
 export function FlightPlan({ job }: { job: Job }) {
   const { t } = useLang()
+  const [show, setShow] = useState(false)
   const a = job.air_plan
   if (!a) return null
   const left = a.pieces - a.confirmed - a.unassigned
@@ -176,6 +181,17 @@ export function FlightPlan({ job }: { job: Job }) {
       <p>
         {t("原集运计划", "Master schedule")} · {job.sailing?.etd} → {job.sailing?.eta}
       </p>
+      <button type="button" className="btn tiny trace-open" onClick={() => setShow(true)}>
+        <Route size={15} />
+        {t("逐段核对交接", "Trace handovers")}
+      </button>
+      {show && (
+        <Modal title={t("空运交接核对", "Air handovers")} size="large" close={() => setShow(false)}>
+          <Suspense fallback={<Load />}>
+            <Handoffs job={job} />
+          </Suspense>
+        </Modal>
+      )}
     </section>
   )
 }
