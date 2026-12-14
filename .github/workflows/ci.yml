@@ -71,3 +71,63 @@ jobs:
         run: sudo apt-get install -y postgresql postgresql-client
       - name: Test workflows, launches and recovery
         run: ./scripts/verify.sh --${{ matrix.surface }}-only ${{ matrix.product }}
+
+  transfer:
+    name: Prepare synthetic snapshot
+    outputs:
+      expected: ${{ steps.prepare.outputs.expected }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      - name: Install the locked backend and PostgreSQL
+        run: |
+          python -m pip install uv==0.11.8
+          uv sync --frozen
+          sudo apt-get install -y postgresql postgresql-client
+      - name: Generate air and ocean orders in a new isolated cluster
+        id: prepare
+        run: |
+          .venv/bin/python scripts/portability_check.py prepare
+          install -d -m 700 "$RUNNER_TEMP/synthetic-transfer"
+          install -m 600 .local/transfer-check/{portfold.dump,portfold.dump.json,transfer.json} "$RUNNER_TEMP/synthetic-transfer/"
+          printf 'expected=%s\n' "$(sha256sum .local/transfer-check/transfer.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: synthetic-transfer
+          path: ${{ runner.temp }}/synthetic-transfer
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  recovery:
+    name: Recover on a separate runner
+    needs: transfer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      - name: Install the locked backend and PostgreSQL
+        run: |
+          python -m pip install uv==0.11.8
+          uv sync --frozen
+          sudo apt-get install -y postgresql postgresql-client
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: synthetic-transfer
+          path: .local/transfer-check
+          digest-mismatch: error
+      - name: Match the inventory, review both jobs and accept new orders
+        env:
+          EXPECTED: ${{ needs.transfer.outputs.expected }}
+        run: .venv/bin/python scripts/portability_check.py restore --expected "$EXPECTED"

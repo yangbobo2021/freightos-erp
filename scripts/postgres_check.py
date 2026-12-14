@@ -8,15 +8,14 @@ import signal
 import subprocess
 import sys
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--product", choices=("all", "base", "operator"), default="all")
-    args = parser.parse_args()
+@contextmanager
+def disposable():
     os.chdir(ROOT)
     os.umask(0o077)
     base = ROOT / ".local"
@@ -34,6 +33,7 @@ def main():
             PGPORT="58291",
             PATH=binary + os.pathsep + env["PATH"],
             PORTFOLD_ENV="test",
+            DJANGO_SETTINGS_MODULE="portfold.settings",
             PORTFOLD_DATABASE_URL="postgresql:///portfoldcheck",
         )
 
@@ -65,14 +65,26 @@ def main():
         try:
             run(*ctl, "-l", directory / "postgres.log", "start")
             run("createdb", "portfoldcheck")
-            run(sys.executable, "manage.py", "test", "--product", args.product)
-            if args.product != "operator":
-                run(sys.executable, "scripts/recovery_check.py", "--postgres")
-                run(sys.executable, "scripts/upgrade_check.py", "--postgres")
+            yield env
         finally:
             signal.signal(signal.SIGTERM, signal.SIG_IGN)
             if (cluster / "postmaster.pid").exists():
                 run(*ctl, "-m", "fast", "stop")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--product", choices=("all", "base", "operator"), default="all")
+    args = parser.parse_args()
+    with disposable() as env:
+
+        def run(*args):
+            subprocess.run(args, env=env, check=True, stdin=subprocess.DEVNULL)
+
+        run(sys.executable, "manage.py", "test", "--product", args.product)
+        if args.product != "operator":
+            run(sys.executable, "scripts/recovery_check.py", "--postgres")
+            run(sys.executable, "scripts/upgrade_check.py", "--postgres")
 
 
 if __name__ == "__main__":

@@ -22,6 +22,14 @@ PORTFOLD_BROWSER=chrome ./scripts/verify.sh --postgres base
 - 完整核心检查在每种数据库中运行 `scripts/upgrade_check.py`。先在一次性实例中停留于 0025，录入报价、单票、应收和部分收款，然后按当前版本升级两次，核对账务流水与 KWD 105.36 余额。再从空库全新安装，按表对比字段定义、约束、外键与索引。字段的物理顺序可不同，导入和导出须显式指定列名。
 - 单独复核 SQLite 可运行 `.venv/bin/python scripts/upgrade_check.py`。PostgreSQL 通过 `./scripts/verify.sh --postgres-only base` 创建独立集群后执行。耗时为当前主机当次运行的实测值。这项检查覆盖特定历史起点，实际部署还需在该机构备份副本上演练。
 
+## 在独立环境恢复
+
+`.venv/bin/python scripts/portability_check.py` 会先后创建两个仅监听本地套接字的 PostgreSQL 临时集群。源端用测试接口生成两家虚构货代的三票业务，复核原件，暂停服务，导出归档和清单，随后停止并移除源集群。接收端校验针对本次交付的独立摘要，再核对 [PostgreSQL 集群标识](https://www.postgresql.org/docs/current/functions-info.html) 不同。它恢复至全新数据库，检查原有会话失效、服务处于暂停状态、三份签收原件及内容摘要，启用隔离的接收端，核对空运与海运的账款、毛利及智能复盘，再分别收下新委托。
+
+- 本地连续执行只证明跨集群，两个集群可以位于同一台主机。CI 把 `prepare` 和 `restore` 分成两个 [GitHub 托管运行器](https://docs.github.com/en/actions/concepts/runners/github-hosted-runners)任务，分别检出同一提交。第二个任务从上游任务输出取得预期摘要，再检查下载的数据。
+- [验证工作流](../.github/workflows/ci.yml)只从全新临时实例发布合成的归档、清单与两者的摘要。使用 [GitHub Actions 的工作流产物](https://docs.github.com/en/actions/how-tos/writing-workflows/choosing-what-your-workflow-does/storing-and-sharing-data-from-a-workflow) 传递，保留一天。把它视为公开数据。禁止将真实资料或任意备份接到这条流程。
+- 只有同一轮的两个任务都成功，才表明这版代码已通过跨运行环境的合成恢复演练。实际部署还需使用受控的真实备份核对异地副本、容量、恢复时长及外部依赖。
+
 ## 独立试用实例
 
 `.venv/bin/python scripts/local.py open --sandbox freight-trial` 会在回环地址启动命名试用实例。名称为 1 至 32 位小写英文字母、数字、下划线或连字符，首字符必须是英文字母。默认端口 8128。同时试用多份可在首次启动另一个名称前指定不同的 `PORTFOLD_PORT`。用相同的 `--sandbox` 和名称执行 `start`、`restart`、`status` 或 `stop`，停止不会删除资料。
