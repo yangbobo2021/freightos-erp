@@ -1,4 +1,6 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
+from hashlib import sha256
+
 from django.utils import timezone
 
 from ops.dossiers.models import Dossier
@@ -85,7 +87,11 @@ class DeliveryTests(ArrivalCase, TradeCase):
         x = self.release(x)
         self.assertNotIn("Private list", str(x))
         self.assertNotIn("Private price", str(x))
-        self.assertEqual(self.file(x), b"Outer carton list")
+        for slot, expected in [(1, b"Outer carton list"), (2, b"Approved commercial copy")]:
+            self.assertEqual(self.file(x, slot=slot), expected)
+            self.assertEqual(
+                x["data"]["documents"][slot - 1]["checksum"], sha256(expected).hexdigest()
+            )
         self.assertEqual(Dossier.objects.get(pk=p["id"]).state, "sent")
         self.act_on(x, "files/1/take", 409, result="accepted")
         received = self.receive(x, self.read(x))
@@ -96,17 +102,34 @@ class DeliveryTests(ArrivalCase, TradeCase):
         self.assertIsNone(local.reviewed_by)
         self.assertEqual(take["files"][0]["document"], local.pk)
         self.act_on(take, "files/1/take", 409, result="accepted")
-        self.act_on(take, "files/2/take", result="returned")
+        mixed = self.act_on(take, "files/2/take", result="returned")
+        self.assertEqual(
+            [(a["slot"], a["result"], a["document"]) for a in mixed["files"]],
+            [(1, "accepted", local.pk), (2, "returned", None)],
+        )
+        receipts = [a["receipt"] for a in mixed["files"]]
+        self.assertTrue(all(code.startswith("DR") for code in receipts))
+        self.assertNotEqual(*receipts)
+        self.assertEqual(Document.objects.get(workspace=self.remote).pk, local.pk)
+        self.assertEqual(bytes(local.data), b"Outer carton list")
         self.file(x, 409, 2)
         self.assertEqual(Dossier.objects.get(pk=p["id"]).state, "sent")
         self.login()
         sent = self.call("get", f"transfers/{x['id']}")
-        self.assertNotIn("document", sent["files"][0])
+        self.assertTrue(all("document" not in a for a in sent["files"]))
+        self.assertEqual([a["receipt"] for a in sent["files"]], receipts)
         posted = self.act_on(sent, "files/1/post")
+        self.assertEqual([bool(a["posted"]) for a in posted["files"]], [True, False])
         self.assertEqual(Dossier.objects.get(pk=p["id"]).state, "sent")
         self.act_on(posted, "files/1/post", 409)
-        self.act_on(posted, "files/2/post")
-        self.assertEqual(Dossier.objects.get(pk=p["id"]).state, "change")
+        outcome = self.act_on(posted, "files/2/post")
+        self.assertEqual([bool(a["posted"]) for a in outcome["files"]], [True, True])
+        actual = Dossier.objects.get(pk=p["id"])
+        self.assertEqual(actual.state, "change")
+        for line, result, ref in zip(
+            actual.items.order_by("pk"), ("accepted", "returned"), receipts, strict=True
+        ):
+            self.assertEqual((line.state, line.receipt), (result, ref + " · " + x["number"]))
 
     def test_documents_with_other_audience_and_revoked_delivery_cannot_be_shared(self):
         p, _ = self.packet_for(self.job, "Different agent")

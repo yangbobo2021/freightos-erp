@@ -77,7 +77,10 @@ class TrackingTests(PortalCase):
 class OceanTracking(ClientTools, OceanAdviceCase):
     def test_shared_box_identifies_only_customer_share_and_public_events(self):
         r = self.accept(
-            manifest=self.source(self.row(), self.row("H-302", unit=1)),
+            manifest=self.source(
+                self.row(pieces=3, weight="150", volume=3),
+                self.row("H-302", unit=1, pieces=7, weight="350", volume=7),
+            ),
             pieces=10,
             weight=500,
             volume=10,
@@ -86,7 +89,7 @@ class OceanTracking(ClientTools, OceanAdviceCase):
         self.act(r, "post-progress", dict(values, evidence="Internal origin review"))
         self.board(r)
         j = Shipment.objects.get(hbl="H-300")
-        self.enter(permissions=["track"], scope="selected", jobs=[j.pk])
+        access = self.enter(permissions=["track"], scope="selected", jobs=[j.pk])
         entries = self.retrieve(f"jobs?q={box(1)}")
         self.assertEqual(entries["count"], 1)
         self.assertEqual(self.retrieve("jobs?q=BELL-M-301")["count"], 0)
@@ -95,9 +98,27 @@ class OceanTracking(ClientTools, OceanAdviceCase):
         record = self.retrieve(f"jobs/{j.pk}")
         self.assertEqual(len(record["units"]), 1)
         self.assertEqual(record["units"][0]["code"], SeaUnit.objects.get().code)
-        self.assertEqual(record["units"][0]["pieces"], 5)
+        self.assertEqual((record["house"], record["units"][0]["pieces"]), ("H-300", 3))
         for secret in ("H-302", "SL-1", "BELL-M-301", "Internal origin review", "Terminal A"):
             self.assertNotIn(secret, str(record))
+        other = Shipment.objects.get(hbl="H-302")
+        self.access = self.grant(
+            access,
+            "change",
+            permissions=["track"],
+            scope="selected",
+            jobs=[other.pk],
+            until=self.date(12),
+        )
+        self.retrieve(f"jobs/{j.pk}", 404)
+        self.assertEqual(self.retrieve("jobs?q=H-300")["count"], 0)
+        matches = self.retrieve(f"jobs?q={box(1)}")
+        self.assertEqual([row["id"] for row in matches["results"]], [other.pk])
+        second = self.retrieve(f"jobs/{other.pk}")
+        (unit,) = second["units"]
+        self.assertEqual((second["house"], unit["code"], unit["pieces"]), ("H-302", box(1), 7))
+        for secret in ("H-300", "SL-1", "BELL-M-301", "Internal origin review", "Terminal A"):
+            self.assertNotIn(secret, str([matches, second]))
 
 
 class FlightTracking(ClientTools, StationCase):

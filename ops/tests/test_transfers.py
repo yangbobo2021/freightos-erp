@@ -9,7 +9,7 @@ from .packets import TransferCase
 
 class PacketTests(TransferCase):
     def test_whole_consol_exact_scope_independent_publication_and_privacy(self):
-        extra = self.source_job()
+        extra = self.source_job(goods="Accessories", packages=7, weight="133.004", volume="1.8")
         spec = dict(self.spec, kind="consol", source=self.master["id"], fields=["master"])
         key = str(uuid4())
         x = self.create("transfers", spec, HTTP_IDEMPOTENCY_KEY=key)
@@ -17,6 +17,23 @@ class PacketTests(TransferCase):
         self.assertEqual(x["size"], 2)
         self.assertEqual(x["local"], [self.job["id"], extra["id"]])
         self.assertEqual(x["data"]["master"]["mbl"], "MA-1987")
+        expected = [
+            (self.job["number"], "HO-101", "Textiles", 20, "278.900", "5.130"),
+            (extra["number"], "HO-102", "Accessories", 7, "133.004", "1.800"),
+        ]
+
+        def reconcile(packet):
+            self.assertEqual(
+                [
+                    tuple(
+                        h[key] for key in ("number", "hbl", "goods", "pieces", "weight", "volume")
+                    )
+                    for h in packet["data"]["houses"]
+                ],
+                expected,
+            )
+
+        reconcile(x)
         self.assertNotIn("shipper", x["data"]["houses"][0])
         self.assertNotIn("reference", x["data"]["houses"][0])
         self.call("post", "transfers", self.spec, 409)
@@ -33,6 +50,7 @@ class PacketTests(TransferCase):
         self.assertEqual(received["state"], "sent")
         self.assertEqual(received["digest"], x["digest"])
         self.assertEqual(received["data"], x["data"])
+        reconcile(received)
         self.assertEqual(received["local"], [None, None])
         self.assertEqual(received["connection"]["agent"]["name"], "Origin agency")
         for private in [

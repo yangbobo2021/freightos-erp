@@ -74,6 +74,30 @@ class CustomerBills(BillingClient):
         d = self.retrieve(path)
         self.assertEqual((d["jobs"], d["amount"], d["balance"]), (2, "337.78", "337.78"))
         self.assertEqual(d["original"]["lines"][1]["note"], "Waiting time")
+
+        def check_lines(original):
+            self.assertEqual(
+                (original["number"], original["currency"], original["net"], original["tax"]),
+                (bill["number"], "USD", "335.45", "2.33"),
+            )
+            self.assertEqual(
+                [
+                    (
+                        row["shipment"]["number"],
+                        row["shipment"]["reference"],
+                        row["amount"],
+                        row["tax"],
+                        row["net"],
+                    )
+                    for row in original["lines"]
+                ],
+                [
+                    (self.jobs[0]["number"], "PO-01", "165.78", "0.00", "165.78"),
+                    (self.jobs[1]["number"], "PO-02", "172.00", "2.33", "169.67"),
+                ],
+            )
+
+        check_lines(d["original"])
         for word in [
             "staff-only",
             "office only",
@@ -93,6 +117,7 @@ class CustomerBills(BillingClient):
             self.respond(d, key=k, note="Received")
         self.assertEqual(self.retrieve("bills?view=unread")["count"], 0)
         self.assertEqual(len(self.bill(bill)["contacts"]), 1)
+        check_lines(self.retrieve(path)["original"])
         self.assertTrue(
             Audit.objects.filter(
                 resource="freightbill", action="delivered", user=self.grant_model.user
@@ -138,7 +163,8 @@ class CustomerBills(BillingClient):
         self.assertEqual(held["state"], "held")
         self.assertEqual(held["contacts"][0]["due_on"], self.date(3))
         pending = self.call("get", "decisions", dict(scope="mine", group="money"))
-        self.assertIn("bill_dispute", [x["kind"] for x in pending["results"]])
+        (dispute,) = (x for x in pending["results"] if x["kind"] == "bill_dispute")
+        self.assertIn(b["number"], str(dispute))
         self.call("post", "remittances", self.bank(held["lines"]), 400)
         fields = dict(
             channel="portal",
@@ -156,6 +182,8 @@ class CustomerBills(BillingClient):
         self.assertNotIn("Team only", str(d))
         self.assertNotIn("Internal memo", str(d))
         self.create("remittances", self.bank(held["lines"]))
+        cleared = self.retrieve(path)
+        self.assertEqual((cleared["balance"], cleared["lines"][0]["paid"]), ("135.78", "30.00"))
 
     def test_live_cash_credits_reversals_and_concurrent_edits_keep_original(self):
         b = self.approved([dict(self.charge(), tax="15.78")])

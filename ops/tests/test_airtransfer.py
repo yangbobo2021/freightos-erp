@@ -1,4 +1,5 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
+from decimal import Decimal
 from unittest.mock import patch
 
 from rest_framework.exceptions import ValidationError
@@ -35,19 +36,28 @@ class AirTransferTests(ArrivalCase, AirCase):
                 self.flight("PN102", start="NRT", at=12, eta=25),
             ],
             "Partial first",
-            self.half,
+            dict(self.half, pieces=5, weight="50", volume="0.5"),
         )
         partial = self.draft()
         self.assertNotIn("air", partial["data"]["master"])
         self.act_on(partial, "discard")
-        self.order([self.flight("PN103", at=28, eta=48)], "Second", self.half)
+        self.order(
+            [self.flight("PN103", at=28, eta=48)],
+            "Second",
+            dict(self.half, pieces=7, weight="70", volume="0.7"),
+        )
         x = self.publish(self.draft())
         air = x["data"]["master"]["air"]
         self.assertEqual(
             [[f["code"] for f in item["flights"]] for item in air["batches"]],
             [["PN101", "PN102"], ["PN103"]],
         )
-        self.assertEqual(air["batches"][0]["loads"][0]["pieces"], 6)
+        amounts = [(5, 50, Decimal("0.5")), (7, 70, Decimal("0.7"))]
+        for batch, expected in zip(air["batches"], amounts, strict=True):
+            (row,) = batch["loads"]
+            self.assertEqual(
+                (row["pieces"], Decimal(row["weight"]), Decimal(row["volume"])), expected
+            )
         for private in [
             "private carrier",
             "Partial first",
@@ -85,7 +95,13 @@ class AirTransferTests(ArrivalCase, AirCase):
             if hop.flight.code == "PN103":
                 self.assertEqual(hop.flight_id, known["id"])
         self.assertEqual(Shipment.objects.get(workspace=self.remote).stage, "draft")
-        self.assertEqual([load.pieces for load in local.houses.get().loads.all()], [6, 6])
+        house = local.houses.get()
+        for order, expected in zip(local.bookings.order_by("pk"), amounts, strict=True):
+            load = order.loads.get()
+            self.assertEqual(load.house_id, house.pk)
+            self.assertEqual((load.pieces, load.weight, load.volume), expected)
+            self.assertEqual((order.pieces, order.weight, order.volume), expected)
+        self.assertEqual((house.pieces, house.weight, house.volume), (12, 120, Decimal("1.2")))
         self.assertFalse(
             AirBooking.objects.filter(
                 workspace=self.remote, confirmation__contains="private"

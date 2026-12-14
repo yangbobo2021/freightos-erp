@@ -1,4 +1,5 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
+from hashlib import sha256
 from uuid import uuid4
 
 from ops.dispatches.models import DispatchEdition, DispatchLog
@@ -98,7 +99,9 @@ class DeliveryTests(ClientTools, DispatchCase):
         self.assertEqual(info["attachments"][0]["checksum"], doc["checksum"])
         file = path + "/files/1"
         self.retrieve(path + "/files/2", 404)
-        self.assertEqual(self.retrieve(file), bytes(Document.objects.get(pk=doc["id"]).data))
+        raw = self.retrieve(file)
+        self.assertEqual(raw, bytes(Document.objects.get(pk=doc["id"]).data))
+        self.assertEqual(info["attachments"][0]["checksum"], sha256(raw).hexdigest())
         self.assertEqual(self.retrieve("notices?view=files")["count"], 1)
         self.post(
             path, dict(action="confirm", note="Message collected"), 200, version=info["version"]
@@ -139,3 +142,77 @@ class DeliveryTests(ClientTools, DispatchCase):
         self.retrieve(path + "/files/1", 404)
         DispatchEdition.objects.all().update(subject="unapproved changes")
         self.retrieve(path, 409)
+
+    def test_customer_accepts_second_attachment_before_returning_first_to_origin(self):
+        job = self.booked()
+        pack = self.packet(
+            job, recipient=self.client_org["name"], medium="electronic", purpose="trade"
+        )
+        files = [("invoice", "Sale 101"), ("packing", "Packing 707")]
+        doc_ids = [self.document(job, kind, text=source)["id"] for kind, source in files]
+        self.act(
+            pack,
+            "list",
+            dict(
+                items=[
+                    dict(kind=kind, name="Staff note " + kind, document=pk)
+                    for (kind, _), pk in zip(files, doc_ids, strict=True)
+                ],
+                evidence="Compared",
+            ),
+        )
+        self.submit(pack)
+        notice = self.draft(self.plan(job, topic="documents", pack=pack["id"]), reply=True)
+        self.review(notice)
+        self.enter(self.client_org)
+        path = self.publish(notice)
+        initial = self.retrieve(path)
+        self.assertEqual(initial["files"], 2)
+        self.assertEqual(len(initial["attachments"]), 2)
+        self.assertNotIn("Staff note", str(initial))
+        for index, (_, source) in enumerate(files, 1):
+            item = initial["attachments"][index - 1]
+            raw = source.encode()
+            self.assertEqual(self.retrieve(f"{path}/files/{index}"), raw)
+            self.assertEqual(
+                (item["index"], item["checksum"], item["size"], item["result"]),
+                (index, sha256(raw).hexdigest(), len(raw), "sent"),
+            )
+
+        def decide(page, index, action, note, code=200):
+            self.post(
+                path,
+                dict(action=action, index=index, pack_version=page["pack_version"], note=note),
+                code,
+                version=page["version"],
+            )
+
+        decide(initial, 2, "accepted", "Packing verified")
+        partial = self.retrieve(path)
+        self.assertEqual(
+            [(a["index"], a["result"]) for a in partial["attachments"]],
+            [(1, "sent"), (2, "accepted")],
+        )
+        self.assertTrue(partial["pending"])
+        self.assertEqual(self.extra(pack)["state"], "sent")
+        decide(initial, 1, "returned", "Old packet", 409)
+        decide(partial, 2, "returned", "Duplicate", 400)
+        decide(partial, 1, "returned", "Invoice differs")
+        final = self.retrieve(path)
+        self.assertEqual((final["pending"], final["attachments"]), (False, []))
+        record = Dossier.objects.get(pk=pack["id"])
+        self.assertEqual(record.state, "change")
+        self.assertTrue(Task.objects.filter(work_link=pack["link"], completed_at=None).exists())
+        evidence = record.history.get().receipts
+        expected = [
+            (record.items.get(document_id=doc_ids[i]).pk, result, note, self.access["id"])
+            for i, result, note in [
+                (1, "accepted", "Packing verified"),
+                (0, "returned", "Invoice differs"),
+            ]
+        ]
+        self.assertEqual(
+            [(r["item"], r["state"], r["receipt"], r["client"]) for r in evidence], expected
+        )
+        for index in (1, 2):
+            self.retrieve(f"{path}/files/{index}", 404)
