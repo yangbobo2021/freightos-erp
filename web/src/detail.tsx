@@ -2,6 +2,7 @@
 import { RelatedPlans } from "./outcomes/related"
 import { RelatedWork } from "./work/related"
 import { BandList } from "./prices"
+import { BatchButton } from "./ratefiles/link"
 import { leads, staff, auditors } from "./labels"
 import { commercial } from "./labels"
 import { useState } from "react"
@@ -145,6 +146,7 @@ function RateView({ row }: PanelProps<Rate>) {
       />
       <div className="stack">
         <Sources data={row.directory} />
+        {row.imported_from && <BatchButton source={row.imported_from} />}
         {row.contract && (
           <Card title={t("客户协议", "Agreement")}>
             <DetailList

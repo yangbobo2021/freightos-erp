@@ -16,6 +16,7 @@ A003,ops/tests/test_money.py::MoneyTests.test_currency_scale_quote_surcharges_we
 A003,ops/tests/test_ratefiles.py::RateFiles.test_weight_breaks_through_decision_quote_and_both_charges
 A003,ops/tests/test_ratefiles.py::RateFiles.test_wide_requires_pairs_groups_values_and_defaults_to_no_higher
 A003,web/tests/00-export.spec.ts::show each air break and print the applied sales weight without exposing purchase breaks
+A003,"web/tests/ratefiles.spec.ts::map a bilingual air tariff, rate each side and verify the original after a revision"
 A004,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_booking_lifecycle
 A004,ops/tests/test_airmatch.py::Assemble.test_first_active_arrival_deadline_controls_ranking_and_invalidates_a_prior_match
 A004,ops/tests/test_airmatch.py::Assemble.test_group_quote_and_standalone_jobs_rank_routes_and_link_charges_once
@@ -667,6 +668,7 @@ F120,ops/tests/test_allotments.py::ContractTests.test_contract_only_for_assigned
 F120,ops/tests/test_allotments.py::ContractTests.test_kg_allocation_changes_and_old_quotes_blocked_by_calendar
 F120,ops/tests/test_imports.py::ImportTests.test_rate_rows_permissions_and_date_validation
 F120,ops/tests/test_ratefiles.py::RateFiles.test_mixed_modes_with_wide_columns_minima_and_trials
+F120,"web/tests/ratefiles.spec.ts::map a bilingual air tariff, rate each side and verify the original after a revision"
 F121,ops/tests/test_imports.py::ImportTests.test_rate_rows_permissions_and_date_validation
 F121,ops/tests/test_ratefiles.py::RateFiles.test_incomplete_sheet_links_formula_and_bad_trials_never_write
 F121,ops/tests/test_ratefiles.py::RateFiles.test_inspect_map_reuse_and_history_are_explicit_and_isolated
@@ -675,6 +677,8 @@ F121,ops/tests/test_ratefiles.py::RateFiles.test_recheck_normalized_airport_dupl
 F121,ops/tests/test_ratefiles.py::RateFiles.test_signed_scenario_replay_and_source_digest
 F121,ops/tests/test_ratefiles.py::RateFiles.test_weight_breaks_through_decision_quote_and_both_charges
 F121,ops/tests/test_ratefiles.py::RateFiles.test_wide_requires_pairs_groups_values_and_defaults_to_no_higher
+F121,"web/tests/ratefiles.spec.ts::map a bilingual air tariff, rate each side and verify the original after a revision"
+F121,web/tests/ratefiles.spec.ts::preview a two sheet workbook in English at phone width and locate broken references
 F123,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
 F123,ops/tests/test_hauling.py::HaulTests.test_approval_precision_and_matching_scope_do_not_silently_tie_break
 F123,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_and_conversion
@@ -688,6 +692,7 @@ F125,ops/tests/test_ratefiles.py::RateFiles.test_mixed_modes_with_wide_columns_m
 F125,ops/tests/test_ratefiles.py::RateFiles.test_weight_breaks_through_decision_quote_and_both_charges
 F125,"web/tests/00-export.spec.ts::rate an air import by chargeable weight, reconcile cold cargo and clear after arrival"
 F125,"web/tests/money.spec.ts::preserve the currency scale across a JPY quote preview, KWD fee and approved offer"
+F125,"web/tests/ratefiles.spec.ts::map a bilingual air tariff, rate each side and verify the original after a revision"
 F127,ops/tests/test_ocean.py::BookingTests.test_actual_application_amendment_confirmation_and_schedule_reconciliation
 F128,ops/tests/test_activity.py::AirActivity.test_accepted_rejected_and_pending_request_times
 F128,ops/tests/test_activity.py::SeaActivity.test_report_initial_acceptance_automation_and_future_reference_is_not_self

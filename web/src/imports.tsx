@@ -1,9 +1,11 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { useState } from "react"
+import { lazy, Suspense, useState } from "react"
 import { Download, Upload } from "lucide-react"
 import { saveBlob, useApp, useLang } from "./api"
 import { fields, nouns } from "./labels"
-import { Flag, FormFooter, Modal, useSubmit } from "./ui"
+import { Flag, FormFooter, Modal, Spinner, useSubmit } from "./ui"
+
+const RateImport = lazy(() => import("./ratefiles").then((m) => ({ default: m.RateImport })))
 
 type SheetKind = "customers" | "rates"
 interface Preview {
@@ -15,12 +17,9 @@ interface Preview {
   errors: { row: number; message: string }[]
 }
 
-function Sample({ kind, preview }: { kind: SheetKind; preview: Preview }) {
+function Sample({ preview }: { preview: Preview }) {
   const { t } = useLang()
-  const names =
-    kind === "customers"
-      ? ["name", "contact", "email", "terms_days"]
-      : ["origin", "destination", "carrier", "equipment", "currency", "buy", "sell"]
+  const names = ["name", "contact", "email", "terms_days"]
   return (
     <div className="stack">
       {preview.invalid > 0 ? (
@@ -95,7 +94,8 @@ function Sample({ kind, preview }: { kind: SheetKind; preview: Preview }) {
   )
 }
 
-function ImportForm({ kind, close }: { kind: SheetKind; close: () => void }) {
+function ImportForm({ close }: { close: () => void }) {
+  const kind = "customers"
   const { api, notice, refresh } = useApp(),
     { t, lang } = useLang()
   const [preview, setPreview] = useState<Preview>()
@@ -155,15 +155,10 @@ function ImportForm({ kind, close }: { kind: SheetKind; close: () => void }) {
             )}
           </p>
           <p>
-            {kind === "customers"
-              ? t(
-                  "按客户名称识别重复，账期默认 30 天。",
-                  "Customer names must be unique. Terms default to 30 days.",
-                )
-              : t(
-                  "相同航线、承运人、箱型、币种和有效期视为重复。请以 YYYY-MM-DD 填写日期，价格按柜填写。",
-                  "Unique by lane, carrier, equipment, currency and validity dates. Use YYYY-MM-DD and per-container prices.",
-                )}
+            {t(
+              "按客户名称识别重复，账期默认 30 天。",
+              "Customer names must be unique. Terms default to 30 days.",
+            )}
           </p>
           <label className="upload">
             {t("选择单表 XLSX 或 CSV", "Choose one-sheet XLSX or CSV")} · 8 MB
@@ -176,7 +171,7 @@ function ImportForm({ kind, close }: { kind: SheetKind; close: () => void }) {
               onChange={() => setPreview(undefined)}
             />
           </label>
-          {preview && <Sample preview={preview} kind={kind} />}
+          {preview && <Sample preview={preview} />}
         </div>
         <FormFooter
           busy={submit.busy}
@@ -202,7 +197,26 @@ export function ImportButton({ kind }: { kind: SheetKind }) {
         <Upload size={15} />
         {t("批量导入", "Import")}
       </button>
-      {show && <ImportForm kind={kind} close={() => toggle(false)} />}
+      {show &&
+        (kind === "rates" ? (
+          <Suspense
+            fallback={
+              <Modal
+                title={t("批量导入运价", "Import rates")}
+                close={() => toggle(false)}
+                size="rate-files"
+              >
+                <div className="status-box">
+                  <Spinner />
+                </div>
+              </Modal>
+            }
+          >
+            <RateImport close={() => toggle(false)} />
+          </Suspense>
+        ) : (
+          <ImportForm close={() => toggle(false)} />
+        ))}
     </>
   )
 }

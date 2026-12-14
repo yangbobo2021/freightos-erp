@@ -45,7 +45,7 @@ macOS 也可以双击仓库中的 `启动港序.command`。默认打开 [127.0.0
 
 | 日常工作 | 操作指南 |
 | --- | --- |
-| 接收委托、维护客户、形成报价 | [作业台](docs/workspace.md) · [往来单位](docs/directory.md) · [来件](docs/correspondence.md) · [报价](docs/offers.md) |
+| 接收委托、维护客户、形成报价 | [作业台](docs/workspace.md) · [往来单位](docs/directory.md) · [来件](docs/correspondence.md) · [批量运价](docs/ratefiles.md) · [报价](docs/offers.md) |
 | 海空运进出口、主分单、装载、交接与放货 | [空运](docs/aviation.md) · [海运](docs/maritime.md) · [用箱与堆存](docs/dwell.md) · [单证](docs/dossiers.md) |
 | 核对航班改期、停航、船期和换船通知 | [从承运来件追到单票](docs/carrierchanges.md) |
 | 公路、铁路、内河、多式联运和快递委托 | [外包提送](docs/carriage.md) · [中转](docs/hubs.md) · [报关行协作](docs/dossiers.md#与受托报关行协作) |

@@ -266,6 +266,7 @@ export type QuotaBasis = {
   }[]
 }
 export interface Rate extends Pricing {
+  imported_from?: { row: number; source_id: number; source__filename: string } | null
   contract?: ContractRate | null
   transit_days: number
   valid_from: string

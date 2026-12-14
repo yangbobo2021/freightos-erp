@@ -256,6 +256,7 @@ export function DownloadButton({ path, name, label }: { path: string; name: stri
   const [loading, setLoading] = useState(false)
   return (
     <button
+      type="button"
       className="btn"
       disabled={loading}
       onClick={async () => {

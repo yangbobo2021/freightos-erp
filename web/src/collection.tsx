@@ -40,6 +40,7 @@ import type {
 } from "./types"
 import { totalText } from "./prices"
 import { ImportButton } from "./imports"
+import { BatchButton } from "./ratefiles/link"
 import { LedgerNav } from "./ledgerNav"
 import "./collection.css"
 
@@ -695,6 +696,10 @@ export function Collection({ kind }: { kind: Kind }) {
                 {t("网点与货品", "Sites and commodities")}
               </Link>
             )}
+            {kind === "rates" &&
+              (writers.rates.includes(workspace.role) || workspace.role === "auditor") && (
+                <BatchButton />
+              )}
             {(kind === "customers" || kind === "rates") && writers[kind].includes(workspace.role) && (
               <ImportButton kind={kind} />
             )}
