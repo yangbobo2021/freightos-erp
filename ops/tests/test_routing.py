@@ -1,5 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
+from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
 from ops.models import Task
 from ops.road.models import RoadMatrix, RoadOrder, RoadPlan, RoadRun, RoadStop
@@ -226,3 +228,20 @@ class RoutingTests(PlanningCase):
         self.assertEqual(self.extra(plan)["count"], 24)
         self.assertTrue(RoadPlan.objects.get().summary["clipped"])
         self.assertEqual(RoadStop.objects.count(), 49)
+
+    def test_expired_automatic_departure_is_not_reserved_at_the_next_mark(self):
+        from ops.road.solver import next_time
+
+        duty, matrix, order = self.plan(), self.matrix(), self.move()
+        team = self.team(duty)
+        team.pop("depart")
+        tick = next_time(self.base)
+        with patch("ops.road.solver.timezone.now", return_value=tick - timedelta(seconds=1)):
+            early = self.solve(matrix, [order], [team])[0]
+        self.assertTrue(early["values"])
+        with patch("ops.road.solver.timezone.now", return_value=tick + timedelta(seconds=1)):
+            self.reserve(early, 409)
+            self.assertFalse(RoadRun.objects.exists())
+            refreshed = self.solve(matrix, [order], [team])[0]
+            self.reserve(refreshed)
+        self.assertEqual(RoadRun.objects.get().start, tick + timedelta(minutes=5))

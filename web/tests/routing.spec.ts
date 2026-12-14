@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { expect } from "@playwright/test"
 import { test, dialog, button, field, open, save, lookup, fit, colleague, peerAccess } from "./support"
-import { routing } from "./road"
+import { inMinutes, routing } from "./road"
 
 test("compare duty routes inspect live stop data reserve and release a run", async ({
   page: p,
@@ -18,6 +18,10 @@ test("compare duty routes inspect live stop data reserve and release a run", asy
     await lookup(p, "teams-0-shift", duty.number)
     await lookup(p, "teams-0-origin", "A" + id)
     await lookup(p, "teams-0-destination", "A" + id)
+    // Leave time for the user to inspect stops, including across a five-minute boundary.
+    const depart = field(dialog(p), "teams-0-depart")
+    await depart.locator("..").locator("select").selectOption("+00:00")
+    await depart.fill(inMinutes(15).slice(0, 16))
     await field(dialog(p), "teams-0-per_km").fill("1.5")
     await button(dialog(p), "查看方案").click()
     await expect(dialog(p)).toContainText("GBP 35.00")
