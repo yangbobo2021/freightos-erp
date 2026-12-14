@@ -29,7 +29,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import { useLang, useQuery, useDebounced, useApp } from "../api"
-import { timestamp } from "../labels"
+import { commercial, timestamp } from "../labels"
 import { Heading, Load, Empty, Pager, DownloadButton } from "../ui"
 import { DispatchChannel, WaitingMessages } from "./channel"
 import { Action } from "./action"
@@ -347,6 +347,12 @@ function RecordView({ slug, id }: { slug: string; id: string }) {
           }
           actions={
             <>
+              {slug === "air-files" && commercial.includes(workspace.role) && (
+                <Link className="btn" to={"/air-charges/" + id}>
+                  <Wallet size={15} />
+                  {t("运单费用核对", "Waybill charges")}
+                </Link>
+              )}
               {page.prints.length > 0 && (
                 <button className="btn" onClick={() => print(!docs)}>
                   <FileText size={15} />

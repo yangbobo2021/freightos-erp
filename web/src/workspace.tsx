@@ -102,6 +102,7 @@ const Handover = lazy(() => import("./handover"))
 const Work = lazy(() => import("./work"))
 const BriefView = lazy(() => import("./brief"))
 const CarrierNotices = lazy(() => import("./carrier"))
+const AirCharges = lazy(() => import("./aircharges"))
 const AirRecovery = lazy(() => import("./airrecovery"))
 type Navigation = [string, LucideIcon, string, number?]
 function navigation(
@@ -236,7 +237,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
       pathname,
     )
       ? "charges"
-      : pathname.startsWith("/flight-recovery/")
+      : /^\/(?:flight-recovery|air-charges)\//.test(pathname)
         ? "work/air-files"
         : pathname.startsWith("/opening-shipments")
           ? "shipments"
@@ -406,7 +407,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                         isActive ||
                         (path === "/work/air-files" &&
                           (/^\/work\/(air-[^/]+|waybills|flights)(?:\/|$)/.test(pathname) ||
-                            pathname.startsWith("/flight-recovery/")))
+                            /^\/(?:flight-recovery|air-charges)\//.test(pathname)))
                           ? "active"
                           : undefined
                       }
@@ -588,6 +589,16 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                     element={
                       <Suspense fallback={<Load />}>
                         <CarrierNotices key={pathname} />
+                      </Suspense>
+                    }
+                  />
+                )}
+                {billing && (
+                  <Route
+                    path="/air-charges/:id/:scope?/:record?"
+                    element={
+                      <Suspense fallback={<Load />}>
+                        <AirCharges key={pathname} />
                       </Suspense>
                     }
                   />

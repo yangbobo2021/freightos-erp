@@ -1,0 +1,348 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.ac-desk {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.ac-desk .heading {
+  margin-block: 0;
+}
+.ac-desk input,
+.ac-desk select,
+.ac-desk label,
+.ac-desk .card-header,
+.ac-desk .stack > div {
+  min-width: 0;
+  max-width: 100%;
+}
+.ac-desk small,
+.ac-compare-header,
+.ac-tip,
+.ac-foot,
+.ac-transport summary {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.ac-desk .card-header {
+  flex-wrap: wrap;
+}
+.ac-scope,
+.ac-charge,
+.ac-reference,
+.ac-version,
+.ac-compare,
+.ac-clue,
+.ac-summary-title,
+.ac-line-metric,
+.ac-other,
+.ac-deal,
+.ac-signals p {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.ac-scope,
+.ac-clue,
+.ac-reference,
+.ac-charge,
+.ac-line-metric,
+.ac-summary,
+.ac-signals,
+.ac-version,
+.ac-tip,
+.ac-transport {
+  padding: 14px 20px;
+}
+.ac-scope,
+.ac-reference,
+.ac-clue,
+.ac-charge {
+  justify-content: space-between;
+}
+.ac-scope {
+  border-left: 3px solid var(--teal);
+}
+.ac-scope label {
+  width: min(420px, 100%);
+}
+.ac-scope > div,
+.ac-charge > div,
+.ac-reference > div:first-child {
+  display: grid;
+  gap: 5px;
+}
+.ac-scope > div,
+.ac-charge .ac-distribution {
+  text-align: right;
+}
+.ac-scope span,
+.ac-reference small,
+.ac-charge small {
+  color: var(--muted);
+}
+.ac-desk .ac-charge,
+.ac-reference,
+.ac-version,
+.ac-transport,
+.ac-line-metric {
+  border-top: 1px solid var(--line);
+}
+.ac-transport summary {
+  cursor: pointer;
+  color: var(--dark);
+  font-weight: 600;
+}
+.ac-transport[open] summary {
+  margin-bottom: 16px;
+}
+.ac-desk .ac-transport .work-block {
+  margin-inline: 0;
+}
+.ac-deal span {
+  font-size: 13px;
+}
+.ac-deal b,
+.ac-distribution b {
+  white-space: nowrap;
+}
+.ac-deal .link,
+.ac-reference .link,
+.ac-charge .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.ac-tip,
+.ac-foot,
+.ac-signals p,
+.ac-summary p {
+  margin: 0;
+}
+.ac-tip,
+.ac-compare-header,
+.ac-signals {
+  background: #f7f9fb;
+}
+.ac-line,
+.ac-proof,
+.ac-split {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+  align-items: end;
+}
+.ac-line + .ac-line,
+.ac-extra,
+.ac-other,
+.ac-foot,
+.ac-summary p {
+  margin-top: 16px;
+}
+.ac-other {
+  align-items: end;
+}
+.ac-other label {
+  width: min(275px, 100%);
+}
+.ac-extra {
+  grid-template-columns: minmax(110px, 2fr) repeat(2, minmax(95px, 1fr)) auto;
+}
+.ac-extra .icon {
+  margin-bottom: 3px;
+}
+.ac-charge {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr minmax(120px, 0.65fr);
+  font-size: 14px;
+}
+.ac-charge label {
+  align-items: center;
+  flex-direction: row;
+  font-weight: 600;
+}
+.ac-charge input {
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.ac-charge.excluded {
+  color: var(--muted);
+}
+.ac-charge.selected,
+.ac-clue,
+.ac-version[aria-current] {
+  background: #edf9f6;
+}
+.ac-clue {
+  color: var(--dark);
+  border-radius: 9px;
+}
+.ac-compare {
+  display: grid;
+  grid-template-columns: 1.3fr repeat(3, 1fr);
+  padding: 13px 20px;
+  text-align: right;
+  border-block-start: 1px solid var(--line);
+}
+.ac-compare :first-child {
+  text-align: left;
+}
+.ac-compare small {
+  display: none;
+}
+.ac-delta,
+.ac-alert,
+.ac-warn {
+  color: #925104;
+}
+.ac-alert {
+  padding: 12px 18px;
+  background: #fff7e8;
+  border-radius: 9px;
+}
+.ac-split {
+  background: #123440;
+  color: white;
+  padding: 20px;
+  gap: 10px;
+  font-size: 13px;
+}
+.ac-split b {
+  display: block;
+  margin-top: 5px;
+  font-size: clamp(17px, 2vw, 23px);
+  line-height: 1.2;
+}
+.ac-split div:first-child b {
+  color: #92e7d5;
+}
+.ac-line-metric {
+  font-size: 13px;
+  gap: 16px;
+}
+.ac-ok,
+.ac-version[aria-current] {
+  color: var(--dark);
+}
+.ac-signals {
+  font-size: 13px;
+  line-height: 1.6;
+}
+.ac-signals p {
+  gap: 6px;
+}
+.ac-signals p + p {
+  margin-top: 5px;
+}
+.ac-signals svg {
+  flex-shrink: 0;
+}
+.ac-summary h2 {
+  font-size: 17px;
+  margin: 0;
+}
+.ac-summary-title button,
+.ac-version svg {
+  margin-left: auto;
+}
+.ac-proof {
+  grid-template-columns: 1fr 1.5fr;
+  align-items: start;
+}
+.ac-proof textarea {
+  min-height: 65px;
+}
+.ac-submit {
+  justify-content: flex-end;
+}
+.ac-withdraw {
+  padding: 20px;
+}
+.ac-version span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.ac-version:hover {
+  background: #f4faf9;
+}
+@media screen and (max-width: 760px) {
+  .ac-desk {
+    gap: 12px;
+  }
+  .ac-desk .stack {
+    gap: 12px;
+  }
+  .ac-scope,
+  .ac-charge,
+  .ac-line-metric,
+  .ac-reference,
+  .ac-tip,
+  .ac-summary,
+  .ac-compare,
+  .ac-signals,
+  .ac-transport,
+  .ac-desk .card-body,
+  .ac-desk .card-header,
+  .ac-version {
+    padding: 13px;
+  }
+  .ac-charge,
+  .ac-proof,
+  .ac-line {
+    grid-template-columns: 1fr;
+  }
+  .ac-charge,
+  .ac-version {
+    gap: 8px;
+  }
+  .ac-deal {
+    gap: 7px;
+  }
+  .ac-scope > div,
+  .ac-charge .ac-distribution {
+    text-align: left;
+  }
+  .ac-extra {
+    grid-template-columns: 1fr minmax(0, 1fr) auto;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  .ac-extra > label:first-child {
+    grid-column: 1/-1;
+  }
+  .ac-compare-header {
+    display: none;
+  }
+  .ac-compare {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    font-size: 13px;
+    text-align: left;
+  }
+  .ac-compare b,
+  .ac-split div:first-child {
+    grid-column: 1/-1;
+  }
+  .ac-compare small {
+    display: block;
+  }
+  .ac-split {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 16px;
+  }
+  .ac-split div:first-child b {
+    font-size: 23px;
+  }
+  .ac-signals p {
+    display: block;
+  }
+  .ac-signals svg {
+    margin-right: 5px;
+    vertical-align: -2px;
+  }
+}
+@media print {
+  .ac-desk {
+    display: block;
+  }
+}
