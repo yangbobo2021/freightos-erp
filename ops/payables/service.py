@@ -62,7 +62,8 @@ class Commit(serializers.Serializer):
 
 def unlocked(packet):
     if (
-        packet.archived_reason
+        packet.port_reviews.exclude(calculation__assessment__state="void").exists()
+        or packet.archived_reason
         or packet.results.exclude(bill__state="cancelled").exists()
         or packet.corrections.filter(state__in=("approved", "pending")).exists()
     ):

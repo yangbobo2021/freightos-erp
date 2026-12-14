@@ -309,6 +309,35 @@ function Receipts({ x }: { x: Source }) {
   const { t } = useLang()
   return (
     <>
+      {x.inspections.map((r) => (
+        <section className="card" key={"port-" + r.id + "-" + r.revision + "-" + r.edition}>
+          <div className="card-header">
+            <h2>
+              <Link className="link" to={"/work/container-fees/" + r.id}>
+                {t("用箱核对", "Container fees")} · {r.number} →
+              </Link>
+            </h2>
+            <small>
+              {t("核算", "Calculation")} v{r.revision} · {t("原票", "Invoice")} v{r.edition}
+            </small>
+          </div>
+          <div className="card-body">
+            {r.state === "void"
+              ? t("核对单已撤销", "Assessment voided")
+              : !r.current
+                ? t("历史记录", "Previous check")
+                : r.held
+                  ? t(
+                      "有待核差异，请回用箱核对单处理。",
+                      "Discrepancies recorded. Check the container fees.",
+                    )
+                  : t(
+                      "本版原票逐项核对相符，请到核对单查看实际入账状态。",
+                      "Fields matched on this edition. Check posting status on the assessment.",
+                    )}
+          </div>
+        </section>
+      ))}
       {x.results.map((r) => (
         <section className="card" key={r.bill}>
           <div className="card-header">
@@ -475,7 +504,7 @@ function Inspect({ x }: { x: Source }) {
           {available && <Reconcile packet={x} focus={line} />}
           <Receipts x={x} />
           <NoteHistory packet={x} />
-          {!can && !x.results.length && !x.corrections.length && (
+          {!can && !x.results.length && !x.corrections.length && !x.inspections.length && (
             <Flag>{t("此原件尚未核对送审", "Not submitted for approval yet.")}</Flag>
           )}
         </div>

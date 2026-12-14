@@ -109,7 +109,35 @@ class DwellShare(Record):
         ]
 
 
+class PortInvoice(Record):
+    """One observed invoice or correction, before any financial posting."""
+
+    calculation = m.ForeignKey(Calculation, on_delete=P, related_name="inspections")
+    edition = m.PositiveIntegerField()
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    packet = m.ForeignKey("SupplierPacket", on_delete=P, null=True, related_name="port_reviews")
+    received = m.DateField()
+    invoice = m.CharField(max_length=100, blank=True)
+    document = m.JSONField()
+    readings = m.JSONField(default=dict)
+    checks = m.JSONField()
+    issue_by = m.DateField(null=True)
+    file_by = m.DateField(null=True)
+    held = m.BooleanField()
+    signature = m.CharField(max_length=64)
+
+    class Meta:
+        ordering = ["-id"]
+        constraints = [
+            m.UniqueConstraint(fields=["calculation", "edition"], name="port_review_edition"),
+        ]
+        indexes = [m.Index(fields=["workspace", "invoice"])]
+
+
 class FeeDispute(Record):
+    calculation = m.ForeignKey(Calculation, on_delete=P, null=True, related_name="claims")
+    inspected = m.ForeignKey(PortInvoice, on_delete=P, null=True, related_name="claims")
+    file_by = m.DateField(null=True)
     assessment = m.ForeignKey(Assessment, on_delete=P, related_name="disputes")
     amount = m.DecimalField(max_digits=17, decimal_places=3)
     raised = m.DateField()

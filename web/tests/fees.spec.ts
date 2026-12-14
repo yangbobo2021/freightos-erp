@@ -3,6 +3,8 @@ import { expect } from "@playwright/test"
 import { test, button, field, dialog, open, fill, save, fit, lookup, unique, colleague } from "./support"
 import { day } from "../src/labels"
 
+import { pack } from "./fee-unit"
+
 test("compare gate dates before assessment, approve actual days and post a charge", async ({
   page: p,
   add,
@@ -18,79 +20,7 @@ test("compare gate dates before assessment, approve actual days and post a charg
     weekdays: "1234567",
     evidence: "Operating schedule",
   })
-  const party = await add("customers", { name: "Shore " + token })
-  const lane = { origin: "CNSHA", destination: "DEHAM" }
-  const vessel = await add("consols", {
-    ...lane,
-    carrier: "Line",
-    voyage: token,
-    vessel: "Relay",
-    mbl: "D-" + token,
-    etd: day(2),
-    eta: day(23),
-  })
-  const job = await add("shipments", {
-    ...lane,
-    quantity: 1,
-    customer: party.id,
-    hbl: "D-" + token,
-    goods: "Furniture",
-    weight: 300,
-    volume: 6,
-    packages: 6,
-    equipment: "LCL",
-    ready_on: day(-5),
-  })
-  const booking = await add("work/ocean-bookings/0/new", {
-    consol: vessel.id,
-    service_ref: "B-" + token,
-    service: "lcl",
-    equipment: "20GP",
-    max_weight: 4000,
-    max_volume: 29,
-    shipper: "Shipper",
-    consignee: "Receiver",
-    terms: "Request",
-  })
-  const base = booking.link.slice(1)
-  const at = (days: number, hour: number) =>
-    day(days) + "T" + String(hour).padStart(2, "0") + ":00:00+08:00"
-  const attached = await add(
-    base + "/attach",
-    { items: [{ shipment: job.id }], evidence: "Assign" },
-    booking.version,
-  )
-  const requested = await add(
-    base + "/request",
-    { at: at(-5, 8), evidence: "Request" },
-    attached.version,
-  )
-  const accepted = await add(
-    base + "/reply",
-    { at: at(-5, 9), reply: "accept", reference: "R-" + token, evidence: "Line reply" },
-    requested.version,
-  )
-  const unit = await add(
-    base + "/unit",
-    {
-      code: "QHSU6578927",
-      tare: 2200,
-      gross_limit: 30000,
-      cube_limit: 29,
-      at: at(-4, 11),
-      evidence: "Handover",
-    },
-    accepted.version,
-  )
-  await p.goto(unit.link)
-  await open(p, "建议分装")
-  await button(dialog(p), "查看方案").click()
-  await button(dialog(p), "核对方案").click()
-  await fill(dialog(p), { at: day(-4) + "T12:00", evidence: "Loader" })
-  await save(p)
-  await open(p, "完成封装", { at: day(-4) + "T13:00", seal: "S" + token, evidence: "Check" })
-  await save(p)
-  await expect(p.locator("h1 .badge")).toHaveText("已封装")
+  const { party, unit } = await pack(p, add, token)
   await p.goto("/work/time-tariffs")
   await open(p, "新建用箱费率", {
     agreement: "Local " + token,

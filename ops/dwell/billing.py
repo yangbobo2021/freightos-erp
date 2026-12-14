@@ -4,42 +4,21 @@
 from datetime import date
 
 from django.utils import timezone
-from rest_framework import serializers
 
-from ..access import FINANCE, LEADS, Conflict, revise
-from ..boards.base import Board, command
-from ..boards.forms import choice, count, day, proof, text
+from ..access import FINANCE, LEADS, revise
+from ..boards.base import command
+from ..boards.forms import choice, day, proof, text
 from ..boards.freight import ensure, money
 from ..charge_sources import issue, withdraw
 from ..contracts.calendar import offset
 from ..models import Shipment, Stage
 from ..money import require_amount
-from .engine import snapshot, today
+from . import inspection
+from .engine import today
+from .inspection import latest, verify
 from .models import DwellShare, FeeDispute
 
 IN_REVIEW = ("review", "approved")
-FMC_FIELDS = {
-    "earliest": "进口可提日或出口最早还重日|Availability or earliest return",
-    "date_source": "上述日期凭证|Date evidence",
-    "contact": "减免、退款或异议联系人与联系方式|Dispute contact",
-    "procedure": "公开异议申请说明网址|Public dispute procedure URL",
-    "window": "可申请天数|Days allowed to file",
-    "reply": "答复期限说明|Resolution timeframe",
-    "conformity": "开票方关于适用规则的声明凭据|Issuer's compliance certification",
-    "contribution": "开票方关于未造成或促成费用的声明凭据|Non-contribution certification",
-    "original": "收到的原始账单签发日|Original invoice issue date",
-    "upstream": "原始账单参考号|Original invoice reference",
-    "party_correction": "更正被计费方的原票及更正依据|Evidence of billed party correction",
-}
-
-
-def latest(a):
-    return a.calculations.get(revision=a.revision)
-
-
-def verify(a, c):
-    if snapshot(a) != c.snapshot:
-        raise Conflict("实际节点、日历、费率或分摊资料已变化，请退回重算。")
 
 
 def current_deadline(c):
@@ -53,21 +32,6 @@ def invoice_record(a, c, d):
     issue = d["issued"]
     last = date.fromisoformat(x["last_charge"])
     ensure(last <= issue <= today(a) and d["due"] >= issue, "请核对末次计费、出账日和到期日。")
-    if a.regime != "contract":
-        ensure(x["mbl"] or all(j["hbl"] for j in x["jobs"]), "缺少关联提单号。")
-        ensure(d["earliest"] <= issue, "请核对可提日或最早还重日。")
-        if a.tariff.start_event in ("available", "earliest"):
-            ensure(str(d["earliest"]) == x["start"], "账单日期与计费依据不符。")
-        anchor = last
-        if a.regime == "nvocc":
-            ensure(last <= d["original"] <= issue, "请核对收到的原账单签发日。")
-            if not d["party_correction"]:
-                anchor = d["original"]
-        cutoff = offset(anchor, 30)
-        ensure(issue <= cutoff, "已超出核验窗口，请暂停入账并交由负责人核实。")
-        serializers.URLField().run_validation(d["procedure"])
-        ensure(d["procedure"].lower().startswith(("https://", "http://")), "请填写公开网页地址。")
-        d = dict(d, issue_by=cutoff, dispute_by=offset(issue, d["window"]))
     return {k: str(v) for k, v in d.items() if v != ""}
 
 
@@ -80,7 +44,7 @@ def amendable(a):
     )
 
 
-class Controls(Board):
+class Controls(inspection.Inspections):
     @command(
         "review",
         "核定费用|Review assessment",
@@ -123,6 +87,8 @@ class Controls(Board):
         revise(a, state="watch")
 
     def post_fields(self, a):
+        if inspection.required(a):
+            return inspection.post_fields(latest(a))
         if not latest(a).net:
             return [proof("零金额结清依据|Zero balance clearance")]
         forms = [
@@ -130,24 +96,6 @@ class Controls(Board):
             day("issued", "实际出账日|Issue date"),
             day("due", "到期日|Due date"),
         ]
-        f = FMC_FIELDS
-        if a.regime != "contract":
-            if a.regime == "nvocc":
-                forms += [
-                    day("original", f["original"]),
-                    text("upstream", f["upstream"]),
-                    text("party_correction", f["party_correction"], 300, False),
-                ]
-            forms += [
-                day("earliest", f["earliest"]),
-                text("date_source", f["date_source"], 300),
-                text("contact", f["contact"], 240),
-                text("procedure", f["procedure"], 800),
-                count("window", f["window"], 30, 3650, default=30),
-                text("reply", f["reply"], 300),
-                proof(f["conformity"], "conformity"),
-                proof(f["contribution"], "contribution"),
-            ]
         return [*forms, proof("账单及核实依据|Invoice evidence")]
 
     @command(
@@ -155,14 +103,17 @@ class Controls(Board):
         "登记账单与分摊|Record and allocate",
         "post_fields",
         roles=FINANCE,
-        when=lambda a: a.state == "approved",
+        when=inspection.available,
         style="primary",
         help="核对实际账单及全部凭证后登记。此操作会更新各票应收或应付。|Check all evidence before recording. This updates job receivables or payables.",
     )
     def post(self, a, d):
         c = latest(a)
-        verify(a, c)
-        detail = invoice_record(a, c, d)
+        if inspection.required(a):
+            detail = inspection.release(self, a, c, d)
+        else:
+            verify(a, c)
+            detail = invoice_record(a, c, d)
         jobs = Shipment.objects.filter(
             workspace=self.ws, pk__in=[j["job"] for j in c.snapshot["jobs"]]
         ).in_bulk()
@@ -180,8 +131,8 @@ class Controls(Board):
                     f"{a.tariff.kind.title()} · {a.unit.code} · {a.number}",
                     a.currency,
                     value,
-                    d["invoice"],
-                    d["due"],
+                    detail["invoice"],
+                    date.fromisoformat(detail["due"]),
                 )
             self.add(
                 DwellShare, assessment=a, calculation=c, shipment=job, charge=charge, amount=value

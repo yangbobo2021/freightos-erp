@@ -4,8 +4,10 @@
 from ..boards.base import cell, external, group, label, link, note, page, stamp, state, table
 from ..boards.forms import pair
 from ..money import formatted
-from .billing import FMC_FIELDS, current_deadline
+from . import findings
+from .billing import current_deadline
 from .engine import METHODS, SIDES, STATES, today
+from .observed import FMC_FIELDS
 from .rates import EVENTS, FLOW, KINDS, REGIMES, SEGMENT, bands, timing
 
 DAILY = {
@@ -23,6 +25,9 @@ INVOICE = {
     "issue_by": "核验最迟出账日|Issue by",
     "dispute_by": "初始异议截止日|Initial filing deadline",
     **FMC_FIELDS,
+    "inspection": "原票核对版|Invoice edition",
+    "inspected_by": "原件经办|Checked by",
+    "original_evidence": "原件核对凭据|Inspection evidence",
     "evidence": "账单依据|Evidence",
     "by": "登记人|Recorded by",
     "at": "登记时间|Recorded at",
@@ -79,16 +84,17 @@ def timeline(x):
     )
 
 
-def invoice(a, c):
+def invoice(a, c, full):
     if not c or not c.invoice:
         return
     return group(
         "账单登记依据|Invoice record",
-        [(v, c.invoice[k]) for k, v in INVOICE.items() if k in c.invoice]
+        [(v, c.invoice[k]) for k, v in INVOICE.items() if k in findings.posted(c.invoice, full)]
         + [("最新异议截止日|File through", current_deadline(c))]
         + [
             ("延期凭证|Extension", row["through"] + " · " + row["by"] + " · " + row["evidence"])
             for row in c.deadlines
+            if full
         ],
     )
 
@@ -215,7 +221,7 @@ def charges(a):
     )
 
 
-def report(a, x, error):
+def report(a, x, error, full):
     u = a.unit
     r = a.tariff
     versions = list(a.calculations.select_related("requested__user", "reviewer__user"))
@@ -275,12 +281,33 @@ def report(a, x, error):
                 "按已核实适用范围协助复核美国港区账单。请查验原件、资质、声明及实际送达日期。|US invoice review aid. Verify scope, originals, certifications and delivery dates."
             )
         )
+    panels, latest = findings.sections(a, c) if full and a.regime != "contract" else ([], None)
+    if full and a.regime != "contract" and a.state == "approved" and c and c.net:
+        if not latest:
+            notes.append(
+                note(
+                    "请按原票填报实际内容，缺项留空。核实差异后由另一位财务确认入账。|Record the invoice as received. Resolve discrepancies before independent posting."
+                )
+            )
+        elif latest["held"]:
+            notes.append(
+                note(
+                    "原票有待核项，已暂停入账。请核实下列差异及票载申请期限。|Posting held. Review the findings and stated filing deadline.",
+                    "danger",
+                )
+            )
+        else:
+            notes.append(
+                note(
+                    "已按核定资料逐项对照。请由另一位财务查验原件、责任依据及声明。|Fields matched. A second reviewer must verify the original, liability and statements."
+                )
+            )
     if a.state == "posted":
         prints.append(
             dict(
                 title=pair("用箱与堆存对账明细|Container fee reconciliation"),
                 code=a.number + " · " + str(a.revision),
-                sections=[identify(x), timeline(x), invoice(a, c), bands(r), sheet(x)],
+                sections=[identify(x), timeline(x), invoice(a, c, full), bands(r), sheet(x)],
                 footer=pair(
                     "供对账使用。开票方以原始账单为准。|For reconciliation. Refer to the original issued invoice."
                 ),
@@ -306,7 +333,8 @@ def report(a, x, error):
         group("用箱资料|Equipment", details),
         timeline(x) if x else None,
         parts(x) if x and "allocations" in x else None,
-        invoice(a, c),
+        *panels,
+        invoice(a, c, full),
         cases(a, disputes) if disputes else None,
         charges(a) if versions else None,
         history(a, versions) if versions else None,
@@ -338,7 +366,8 @@ def report(a, x, error):
             state=a.state,
             revision=a.revision,
             calculation=x,
-            invoice=c.invoice if c else {},
+            invoice=findings.posted(c.invoice, full) if c else {},
+            inspection=latest,
             disputes=len(disputes),
         ),
     )

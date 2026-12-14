@@ -20,6 +20,7 @@ from ..access import (
     scoped,
 )
 from ..documents import download
+from ..dwell.models import PortInvoice
 from ..files import MAX_TEXT, limited, read_file
 from ..localization import message as localized
 from ..models import Role
@@ -27,6 +28,29 @@ from ..reading.commit import finish
 from ..records import ReadRecords, text_input
 from . import credits, distribute, extract, reader, service
 from .models import SupplierCorrection, SupplierLink, SupplierPacket
+
+
+def port_history(item):
+    newer = PortInvoice.objects.filter(
+        calculation_id=OuterRef("calculation_id"), edition__gt=OuterRef("edition")
+    )
+    for row in (
+        item.port_reviews.select_related("calculation__assessment")
+        .filter(workspace=item.workspace)
+        .annotate(superseded=Exists(newer))
+    ):
+        case = row.calculation.assessment
+        yield dict(
+            id=case.pk,
+            number=case.number,
+            revision=row.calculation.revision,
+            edition=row.edition,
+            held=row.held,
+            state=case.state,
+            current=not row.superseded
+            and case.revision == row.calculation.revision
+            and row.calculation.state in ("approved", "posted"),
+        )
 
 
 def describe(item, detail=True):
@@ -55,6 +79,7 @@ def describe(item, detail=True):
         data.update(
             text=item.scanned or item.text,
             extracted=fields,
+            inspections=list(port_history(item)),
             corrections=credits.history(item) if item.kind == "credit" else [],
             results=[
                 dict(
@@ -88,6 +113,11 @@ def packets():
         .annotate(
             linked=Exists(
                 SupplierLink.objects.filter(source=OuterRef("pk")).exclude(bill__state="cancelled")
+            )
+            | Exists(
+                PortInvoice.objects.filter(packet_id=OuterRef("pk")).exclude(
+                    calculation__assessment__state="void"
+                )
             )
             | Exists(
                 SupplierCorrection.objects.filter(

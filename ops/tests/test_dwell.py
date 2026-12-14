@@ -11,7 +11,7 @@ from .containers import BoxCase
 from .contracts import calendar
 
 
-class DwellTests(BoxCase):
+class DwellCase(BoxCase):
     def setUp(self):
         super().setUp()
         self.cal = self.add("calendars", calendar("CNPORT", weekdays="12345"))
@@ -94,6 +94,78 @@ class DwellTests(BoxCase):
             **kw,
         )
 
+    def invoice_fields(self, a, **kw):
+        x = self.extra(a)["calculation"]
+        observations = dict(
+            invoice="B-015",
+            received=self.date(-1),
+            issued=self.date(-2),
+            due=self.date(10),
+            party=x["party"],
+            unit=x["unit"],
+            bills=x["mbl"],
+            currency=x["currency"],
+            net=x["net"],
+            agreement=x["agreement"],
+            rule=x["rule"],
+            liability="FOB agreement 3.3",
+            free=x["free"],
+            free_start=x["free_start"],
+            free_end=x["free_end"],
+            bands=[
+                dict(first=row["date"], rate=row["rate"])
+                for row in x["days"]
+                if row["status"] == "charge"
+            ],
+            earliest=x["start"],
+            date_source="Availability notification",
+            evidence="Checked physical statement 1",
+            contact="billing@example.org",
+            procedure="https://example.org/rules",
+            window=30,
+            reply="30 calendar days",
+            conformity="Issuer certification",
+            contribution="Non-contribution statement",
+        )
+        if x["regime"] == "nvocc":
+            observations.update(original=self.date(-32), upstream="D1")
+        if x["flow"] == "import":
+            observations.update(port=x["location"])
+        if x["free"] == 0:
+            observations.update(no_free="Nil free days per terms")
+        return dict(observations, **kw)
+
+    def enter(self, a, data):
+        self.act(a, "inspect", data)
+        return self.extra(a)["inspection"]
+
+    def precheck(self, regime="nvocc", side="AP", start=-50, end=-42):
+
+        self.lane["destination"] = "USLAX"
+        self.service = self.sailing()
+        j = self.job()
+        u = self.ready_unit(self.confirmed(j))
+        us = self.add("calendars", calendar("LAX", "US", "America/Los_Angeles"))
+        a = self.assess(
+            u,
+            self.tariff(
+                free=2,
+                flow="import",
+                kind="demurrage",
+                start_event="available",
+                stop_event="contract",
+                location="USLAX",
+                calendar=us["id"],
+            ),
+            regime=regime,
+            side=side,
+        )
+        self.act(a, "anchors", self.changes(start=self.date(start), end=self.date(end)))
+        self.confirm(a)
+        return a
+
+
+class DwellTests(DwellCase):
     def test_tiers_working_days_and_arrival_rules(self):
         self.add("time-tariffs", self.rate(steps=[dict(until=2, rate=40)]), 400)
         self.add("time-tariffs", self.rate(currency="JPY"), 400)
@@ -284,44 +356,29 @@ class DwellTests(BoxCase):
         self.assertEqual(len(self.view(a)["content"]["prints"]), 1)
 
     def test_us_import_invoice_review_and_filing_window(self):
-        self.lane["destination"] = "USLAX"
-        self.service = self.sailing()
-        j = self.job()
-        u = self.ready_unit(self.confirmed(j))
-        us = self.add("calendars", calendar("LAX", "US", "America/Los_Angeles"))
-        a = self.assess(
-            u,
-            self.tariff(
-                free=2,
-                flow="import",
-                kind="demurrage",
-                start_event="available",
-                stop_event="contract",
-                location="USLAX",
-                calendar=us["id"],
-            ),
-            regime="nvocc",
-        )
-        self.act(a, "anchors", self.changes(start=self.date(-50), end=self.date(-42)))
-        self.confirm(a)
-        data = self.invoice(
-            original=self.date(-32),
-            upstream="D1",
-            earliest=self.date(-50),
-            issued=self.date(-2),
-            date_source="Notice",
-            contact="Contact",
-            procedure="https://example.org/rules",
-            reply="30 calendar days",
-            conformity="Signed copy",
-            contribution="Signed statement",
-        )
-        self.act(a, "post", dict(data, contribution=""), 400)
-        self.act(a, "post", dict(data, party_correction="Incorrect party"), 400)
-        self.act(a, "post", dict(data, original=self.date(-33)), 400)
-        self.act(a, "post", dict(data, window=29), 400)
-        self.act(a, "post", dict(data, earliest=self.date(-51)), 400)
-        self.act(a, "post", data)
+        a = self.precheck()
+        data = self.invoice_fields(a)
+        self.act(a, "post", data, 400)
+        for key, changes in [
+            ("contribution", dict(contribution="")),
+            ("issue_by", dict(party_correction="Incorrect party")),
+            ("issue_by", dict(original=self.date(-33))),
+            ("window", dict(window=29)),
+            ("earliest", dict(earliest=self.date(-51))),
+        ]:
+            with self.subTest(key=key):
+                review = self.enter(a, dict(data, **changes))
+                self.assertIn(key, review["issues"])
+                self.assertTrue(review["held"])
+                self.assertFalse(Charge.objects.exists())
+        clean = self.enter(a, data)
+        self.assertFalse(clean["issues"])
+        self.assertEqual(clean["edition"], 6)
+        decision = dict(inspection=clean["signature"], evidence="Checked originals")
+        self.act(a, "post", decision, 400)
+        self.reviewer()
+        self.act(a, "post", decision)
+        self.author()
         bill = self.extra(a)["invoice"]
         self.assertEqual(bill["dispute_by"], self.date(28))
         self.assertEqual(bill["issue_by"], self.date(-2))

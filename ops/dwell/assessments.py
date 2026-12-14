@@ -23,6 +23,7 @@ from ..boards.freight import PARTIES, ensure
 from ..contracts.calendar import offset
 from ..money import formatted
 from ..sea.models import SeaUnit
+from . import findings
 from .billing import Controls, latest
 from .engine import (
     EXTERNAL,
@@ -64,7 +65,7 @@ class Fees(Controls):
     read = COMMERCIAL
     write = AUTHORS
     model = Assessment
-    states = STATES
+    states = dict(STATES, approved="已核定|Assessed")
     search = (
         "number",
         "unit__code",
@@ -106,7 +107,26 @@ class Fees(Controls):
         zh, _, en = cmd.help.partition("|")
         return replace(cmd, help=[f"作业地日期 {local}。{zh}", f"Service date {local}. {en}"])
 
+    def badge(self, a, c):
+        if a.state != "approved" or a.regime == "contract" or not c or not c.net:
+            return state(a.state, STATES)
+        if not findings.authorized(self.req):
+            return label("已核定|Assessed", "approved")
+        check = c.inspections.only("held").first()
+        if not check:
+            return label("待核原票|Invoice needed", "review")
+        if check.held:
+            return label("原票待核差异|Invoice on hold", "high")
+        return label("待复核入账|Awaiting independent review", "review")
+
+    def detail(self, obj):
+        data = super().detail(obj)
+        if obj.state == "approved":
+            data["state"] = self.badge(obj, latest(obj))
+        return data
+
     def row(self, a):
+        c = None
         x = None
         if a.state == "watch":
             try:
@@ -114,7 +134,8 @@ class Fees(Controls):
             except ValidationError:
                 pass
         elif a.state != "void":
-            x = latest(a).snapshot
+            c = latest(a)
+            x = c.snapshot
         return [
             link(a, FILE),
             link(a.unit, "sea-units", "code"),
@@ -125,7 +146,7 @@ class Fees(Controls):
             a.tariff.location,
             x["next_charge"] if x else "",
             x.get("net", x["total"]) + " " + a.currency if x else "",
-            state(a.state, STATES),
+            self.badge(a, c),
         ]
 
     def overview(self, q):
@@ -135,14 +156,14 @@ class Fees(Controls):
                 for k in ("watch", "review", "approved", "disputed")
             }
         )
-        return page(metrics=[(STATES[k], v) for k, v in n.items()])
+        return page(metrics=[(self.states[k], v) for k, v in n.items()])
 
     def display(self, a):
         try:
             data = calculate(a) if a.state == "watch" else None
         except ValidationError:
-            return report(a, None, True)
-        return report(a, data, False)
+            return report(a, None, True, findings.authorized(self.req))
+        return report(a, data, False, findings.authorized(self.req))
 
     def downloads(self, a):
         return {
@@ -169,8 +190,9 @@ class Fees(Controls):
                 review=c.review,
                 reviewer=c.reviewer.user.username if c.reviewer_id else "",
                 reviewed=c.reviewed_at,
-                invoice=c.invoice,
-                extensions=c.deadlines,
+                invoice=findings.posted(c.invoice, findings.authorized(self.req)),
+                inspections=findings.evidence(c) if findings.authorized(self.req) else [],
+                extensions=c.deadlines if findings.authorized(self.req) else [],
             )
         ), "application/json"
 

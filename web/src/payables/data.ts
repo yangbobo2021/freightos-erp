@@ -50,6 +50,15 @@ export type Source = FileInfo & {
   text: string
   extracted: Fields & { calculated?: string; scan?: import("../scan/data").ScanMap }
   corrections: Correction[]
+  inspections: {
+    id: number
+    number: string
+    revision: number
+    current: boolean
+    edition: number
+    held: boolean
+    state: string
+  }[]
   results: {
     number: string
     bill: number
