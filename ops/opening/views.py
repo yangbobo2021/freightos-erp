@@ -4,6 +4,7 @@
 import io
 
 from django.http import FileResponse
+from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -12,9 +13,10 @@ from rest_framework.views import APIView
 
 from ..access import FINANCE, LEADS, OPERATIONS, Scoped, positive_id, require
 from ..imports import blank_table
-from ..models import Role
+from ..models import Role, Shipment
 from ..records import ReadRecords
-from . import balances, intake, jobs, posting
+from ..report_read import consistent_read
+from . import balances, evidence, intake, jobs, posting
 from .models import OpeningBatch, OpeningReturn
 
 
@@ -143,6 +145,18 @@ class Adjust(serializers.Serializer):
 
 
 class Balances(Batches):
+    @action(detail=False, methods=["get"], url_path="for-shipment")
+    @consistent_read
+    def for_shipment(self, request):
+        require(request, evidence.READERS)
+        job = get_object_or_404(
+            Shipment,
+            workspace=request.workspace,
+            pk=positive_id(request.query_params.get("shipment")),
+        )
+        page = positive_id(request.query_params.get("page", 1))
+        return Response(evidence.prior(job, start=(page - 1) * evidence.PAGE))
+
     def records(self, item):
         adjustments = (
             OpeningReturn.objects.filter(

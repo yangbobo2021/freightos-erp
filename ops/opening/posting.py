@@ -9,12 +9,13 @@ from rest_framework.exceptions import ValidationError
 
 from ..access import Conflict, next_number, record_event, revise
 from ..billing import account, lock, payment_rules
+from ..billing.identity import identity
 from ..billing.models import AccountEntry
 from ..directory.references import party
 from ..ledger import received
 from ..models import Audit, Charge
 from ..money import formatted
-from . import intake
+from . import evidence, intake
 from .models import OpeningBalance, OpeningReturn
 
 LINE_FIELDS = ("row", "external", "source_key", "identity", "direction", "invoice", "currency")
@@ -22,9 +23,12 @@ DATES = ("issued_on", "due_on")
 MONEY = ("original", "settled", "credits", "balance")
 
 
-def values(row):
+def values(row, system):
+    ref = row.get("job_reference", "")
     return dict(
         {k: row[k] for k in LINE_FIELDS},
+        job_reference=ref,
+        job_key=identity("job", system, ref) if ref else "",
         customer_id=row["customer"],
         **{k: date.fromisoformat(row[k]) for k in DATES},
         **{k: Decimal(row[k]) for k in MONEY},
@@ -34,7 +38,7 @@ def values(row):
 def reserve(request, batch):
     OpeningBalance.objects.bulk_create(
         [
-            OpeningBalance(workspace=request.workspace, batch=batch, **values(row))
+            OpeningBalance(workspace=request.workspace, batch=batch, **values(row, batch.system))
             for row in batch.rows
         ],
         batch_size=100,
@@ -61,7 +65,7 @@ def apply(request, batch):
             or not item.active
             or customer.workspace_id != ws.pk
             or not customer.active
-            or any(getattr(item, k) != v for k, v in values(row).items())
+            or any(getattr(item, k) != v for k, v in values(row, batch.system).items())
         ):
             raise Conflict("期初明细与原件不一致。")
         ws.sequence += 1
@@ -264,10 +268,21 @@ def confirmation(item):
 
 
 def links(batch):
+    items = list(
+        batch.balances.filter(workspace_id=batch.workspace_id)
+        .select_related("charge")
+        .prefetch_related("charge__payments")
+    )
+    jobs = (
+        evidence.counterparts(batch.workspace_id, (r.job_key for r in items))
+        if batch.state == "approved"
+        else {}
+    )
     return {
         line.row: dict(
             line=line.pk,
             active=line.active,
+            prior_job=evidence.binding(line, batch, jobs) if batch.state == "approved" else None,
             held=line.held,
             charge=line.charge_id,
             number=line.charge.number if line.charge_id else "",
@@ -277,7 +292,5 @@ def links(batch):
             if line.charge_id and line.active
             else None,
         )
-        for line in batch.balances.filter(workspace_id=batch.workspace_id)
-        .select_related("charge")
-        .prefetch_related("charge__payments")
+        for line in items
     }

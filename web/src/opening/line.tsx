@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { type ReactNode } from "react"
+import { JobReference } from "./prior"
 import { Link } from "react-router-dom"
 import { useLang } from "../api"
 import { money, timestamp } from "../labels"
@@ -222,7 +223,10 @@ function BalanceFacts({ line: r, link, batch }: { line: Balance; link?: FeeLink;
           [t("已结金额", "Settled"), cash(r.settled)],
           [t("已抵减金额", "Credits"), cash(r.credits)],
           [t("转入余额", "Carried in"), cash(r.balance)],
-          [t("原业务编号", "Original job"), r.job_reference || "—"],
+          [
+            t("原业务编号", "Original job"),
+            link?.prior_job ? <JobReference match={link.prior_job} /> : r.job_reference || "—",
+          ],
           [t("当前未结", "Currently open"), link?.remaining ? cash(link.remaining) : "—"],
         ]}
       />

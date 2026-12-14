@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { PriorAccount } from "./opening/prior"
 import { RelatedPlans } from "./outcomes/related"
 import { PaperLocale, usePaperLanguage } from "./paper-language"
 import { lazy, Suspense, useState } from "react"
@@ -685,6 +686,9 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
             >
               <BalanceTable totals={job.totals} />
             </Card>
+            {job.continuation && (finance.includes(role) || role === "auditor") && (
+              <PriorAccount key={job.id} job={job} />
+            )}
             {filterCurrency && (
               <div className="actions">
                 <b>

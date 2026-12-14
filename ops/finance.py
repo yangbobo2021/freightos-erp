@@ -87,6 +87,14 @@ class ChargeSerializer(AmountOutput, DirectorySerializer):
             and self.context["request"].member.role not in (*FINANCE, Role.AUDITOR)
         ):
             return dict(link="", number="", held=data["held"], state=data["state"])
+        if (
+            data
+            and data.get("state") in ("opening", "returned")
+            and getattr(self.context.get("view"), "action", None) == "retrieve"
+        ):
+            from .opening.evidence import charge_reference
+
+            data["prior_job"] = charge_reference(obj.opening_balance)
         if data and not product.has_access(self.context["request"].workspace, data["link"]):
             return {**data, "link": ""}
         return data

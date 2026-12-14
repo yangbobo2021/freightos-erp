@@ -35,6 +35,8 @@ class OpeningBalance(Record):
     row = m.PositiveIntegerField()
     external = m.CharField(max_length=120)
     source_key = m.CharField(max_length=64)
+    job_reference = m.CharField(max_length=120, default="", blank=True)
+    job_key = m.CharField(max_length=64, default="", blank=True)
     identity = m.CharField(max_length=64)
     customer = m.ForeignKey(Customer, on_delete=m.PROTECT)
     charge = m.OneToOneField(Charge, on_delete=m.PROTECT, null=True, related_name="opening_balance")
@@ -51,6 +53,7 @@ class OpeningBalance(Record):
     held = m.BooleanField(default=False)
 
     class Meta:
+        indexes = [m.Index(fields=["workspace", "job_key"])]
         constraints = [
             m.UniqueConstraint(fields=["batch", "row"], name="opening_original_row"),
             m.UniqueConstraint(

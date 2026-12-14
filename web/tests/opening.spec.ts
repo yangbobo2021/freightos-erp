@@ -130,6 +130,7 @@ test("Resume an air import from the published workbook, its original milestones 
   add,
 }) => {
   const suffix = unique()
+  test.setTimeout(110000)
   const party = "Sky " + suffix
   const client = await add("customers", { name: party })
   const peer = await colleague(browser, add, "manager")
@@ -241,6 +242,55 @@ sys.stdout.buffer.write(out.getvalue())`,
     await peer.getByRole("link", { name: new RegExp(entry.number) }).click()
     await peer.locator(".ob-lines a[href^='/tasks/']").click()
     await expect(peer.locator("main")).toContainText("Verify arrival " + suffix)
+    const oldInvoice = "ARR-" + suffix
+    const prior = Buffer.from(
+      [
+        "external,party_number,party,direction,invoice,issued_on,due_on,currency,original,settled,credits,balance,item,job_reference",
+        [
+          "I" + suffix,
+          client.number,
+          party,
+          "AR",
+          oldInvoice,
+          day(-50),
+          day(-20),
+          "USD",
+          1000,
+          400,
+          0,
+          600,
+          "Handling",
+          suffix,
+        ].join(","),
+      ].join("\n"),
+    )
+    await p.goto("/opening-balances/new")
+    await fill(p, header)
+    await check(p, prior, "prior-air.csv", "Check file")
+    await p.getByLabel("Receivable · USD", { exact: true }).fill("600")
+    await button(p, "Submit for review").click()
+    await expect(p).toHaveURL(/opening-balances\/\d+$/)
+    const balances = new URL(p.url()).pathname
+    await peer.goto(balances)
+    await approve(peer)
+    const current = entry.links[2].number
+    await link(peer, current).click()
+    const priorView = peer.locator(".prior")
+    await expect(priorView).toContainText("未结")
+    await expect(priorView).toContainText("600.00")
+    await fit(peer)
+    await priorView.getByRole("link", { name: new RegExp(oldInvoice) }).click()
+    await button(peer, "登记收款").click()
+    await fill(dialog(peer), { reference: "RC" + suffix, paid_on: day(), amount: "401.57" })
+    await save(peer)
+    await expect(peer.locator("main")).toContainText("198.43")
+    await peer.getByRole("link", { name: new RegExp(current) }).click()
+    await expect(priorView).toContainText("401.57")
+    await expect(priorView).toContainText("198.43")
+    await button(priorView, "核对收付").click()
+    await expect(dialog(peer)).toContainText("未结 198.43")
+    await expect(dialog(peer)).toContainText("未分摊至本票毛利")
+    await expect(dialog(peer)).toContainText(oldInvoice)
   } finally {
     await peer.close()
   }

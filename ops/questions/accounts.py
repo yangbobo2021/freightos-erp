@@ -14,6 +14,7 @@ from ..charge_sources import origin, with_sources
 from ..ledger import received
 from ..models import Charge
 from ..money import formatted
+from ..opening import evidence
 
 BILL = re.compile(r"(?<![A-Z0-9])(?:BI|VB)\d{7,20}(?![A-Z0-9])", re.I)
 EXTERNAL = re.compile(
@@ -259,6 +260,48 @@ def bill(q, b):
     )
 
 
+def prior_amounts(q, job, side, paragraphs, notes, rows):
+    """Separate original references from recognized local job activity."""
+    if q.req.member.role not in evidence.READERS:
+        return
+    prior = evidence.prior(job, side, limit=6)
+    if not prior["count"]:
+        return
+    t = q.t
+    for data in prior["totals"]:
+        label = t(*DIRECTIONS[data["direction"]])
+        mask = t(
+            "原业务号期初往来 · {side} {currency} · 有效转入 {carried}，接手后已核销 {applied}，未结 {open}，其中逾期 {late}，暂停 {held}。另有已转回 {returned}。",
+            "Prior job reference · {side} {currency} · Net carried {carried}, applied since cutover {applied}, open {open}, overdue {late}, held {held}. Returned separately {returned}.",
+        )
+        paragraphs.append(mask.format(side=label, **data))
+    notes.append(
+        t(
+            "按同一来源和交接日另列，未分摊至本票毛利。应收已核对客户，应付请核对供应商。原单及交接后的核销可在本票费用页查看。",
+            "Same source and cutover date. Excluded from job margin. AR matches the customer. Verify AP suppliers. See Charges for source bills and subsequent applications.",
+        )
+    )
+    for item in prior["results"]:
+        label = t("已转回", "Returned") if not item["active"] else t("未结", "Open")
+        code = item["currency"]
+        rows.append(
+            dict(
+                label=t("期初", "Opening") + " · " + item["invoice"] + " · " + item["party"],
+                value=money(item["remaining"], code),
+                note=" · ".join([item["number"], t(*DIRECTIONS[item["direction"]]), label]),
+                to="/charges/" + str(item["charge"]),
+            )
+        )
+    if len(prior["results"]) < prior["count"]:
+        count = prior["count"]
+        notes.append(
+            t(
+                f"期初共 {count} 张，仅展示部分原单。",
+                f"Showing a selection of {count} opening bills.",
+            )
+        )
+
+
 def job_account(q, job, requested=""):
     require(q.req, COMMERCIAL)
     t = q.t
@@ -315,7 +358,12 @@ def job_account(q, job, requested=""):
         )
         paragraphs.append(f"{t(*DIRECTIONS[direction])} · {code} · " + mask.format(**amounts))
     if not groups:
-        paragraphs.append(t("当前范围内没有有效费用。", "No active charges in this scope."))
+        paragraphs.append(
+            t(
+                "本票在当前范围内没有直接分摊的有效费用。",
+                "No active charges allocated directly to this job in the current scope.",
+            )
+        )
     notes = [
         t(
             "仅含本票分摊。逾期和暂停可能重叠，未结不等于可催收。",
@@ -324,11 +372,13 @@ def job_account(q, job, requested=""):
     ]
     if len(rows) > 10:
         notes.append(t(f"列出前 10 项，共 {len(rows)} 项。", f"First 10 of {len(rows)} charges."))
+    sources = rows[:10]
+    prior_amounts(q, job, requested, paragraphs, notes, sources)
     return q.result(
         "\n".join(paragraphs),
         job.number,
         scope=dict(job=job.pk, side=requested),
-        rows=rows[:10],
+        rows=sources,
         notes=notes,
         to=f"/shipments/{job.pk}?tab=charges",
         options=[

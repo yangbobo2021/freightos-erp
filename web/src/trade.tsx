@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { JobReference } from "./opening/prior"
 import { RelatedPlans } from "./outcomes/related"
 import { PaperLocale, usePaperLanguage } from "./paper-language"
 import { Timing, CustomerContact, hold } from "./sales/communication"
@@ -555,7 +556,9 @@ export function ChargeView({ row, run }: PanelProps<Charge>) {
             <div className="stack">
               <div className="figures">
                 <div>
-                  <small>{t("原始金额", "Original")}</small>
+                  <small>
+                    {broughtForward ? t("转入余额", "Brought forward") : t("原始金额", "Original")}
+                  </small>
                   <strong>{format(row.amount)}</strong>
                 </div>
                 <div>
@@ -575,6 +578,10 @@ export function ChargeView({ row, run }: PanelProps<Charge>) {
                   items={[
                     [t("原开立日", "Original issue"), row.origin.issued_on || "—"],
                     [t("交接日", "Cutover"), row.origin.cutoff],
+                    [
+                      t("原业务号", "Prior job"),
+                      row.origin.prior_job ? <JobReference match={row.origin.prior_job} /> : "—",
+                    ],
                   ]}
                 />
               )}

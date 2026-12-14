@@ -6,6 +6,7 @@ import { useApp, useLang } from "../api"
 import { money, finance } from "../labels"
 import { modes, directions } from "../movement"
 import { Empty, Pager, Status, Lane } from "../ui"
+import { JobReference } from "./prior"
 import { SourceRow } from "./line"
 import {
   type Intent,
@@ -41,6 +42,11 @@ function OpenItem({ line: r, entry: v, start }: { line: Balance; entry?: FeeLink
         <small>
           {r.party_number} {r.job_reference}
         </small>
+        {v?.prior_job && (
+          <small>
+            <JobReference match={v.prior_job} micro />
+          </small>
+        )}
       </td>
       <td>
         {r.issued_on}

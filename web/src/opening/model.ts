@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { type T, finance, ops, stages } from "../labels"
 import { stageName } from "../movement"
-import type { Role } from "../types"
+import type { Role, PriorJob } from "../types"
 
 export type Kind = "balances" | "shipments"
 export type Status = "pending" | "approved" | "rejected" | "withdrawn"
@@ -140,6 +140,7 @@ export type Job = Common & {
 }
 export type Line = Balance | Job
 export type FeeLink = {
+  prior_job?: PriorJob | null
   line: number
   charge: number | null
   number: string

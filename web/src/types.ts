@@ -561,10 +561,15 @@ export interface Payment extends Row {
   reversed_reason: string
   actor_name: string
 }
+export type PriorJob = { reference: string } & (
+  | { state: "matched"; shipment: number; number: string }
+  | { state: "returned" | "customer" | "date" | "unmatched" }
+)
 export interface Charge extends Row {
   carrier_order?: { number: string; link: string; revision: number } | null
   service?: { number: string; link: string; revision: number } | null
   origin: null | {
+    prior_job?: PriorJob | null
     link: string
     number: string
     held: boolean
