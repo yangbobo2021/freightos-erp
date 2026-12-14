@@ -4,6 +4,7 @@
 from decimal import Decimal
 
 from ops.carriage.models import CarrierPrice
+from ops.hubs.models import HubPlan, ServiceRun
 from ops.models import Leg
 
 from .boundary import watch_operations
@@ -31,12 +32,45 @@ class HubsAndCarriers(PairedOffices, HubCase, CarrierCostCase):
         self.move(pickup, "accept", -1, tracking="P-1")
         self.pickup(pickup, 0)
 
+        keys = [p["id"] for p in plans]
+        self.assertEqual(len(set(keys)), 2)
+        routes = {p["id"]: [leg["id"] for leg in self.extra(p)["legs"]] for p in plans}
+        self.assertEqual(len({k for route in routes.values() for k in route}), 4)
+
         def still_reserved():
             self.assertFalse(Leg.objects.filter(departed_at__isnull=False).exists())
-            for plan in plans:
+            for run in [self.first, self.second]:
+                current = ServiceRun.objects.get(workspace=self.workspace, pk=run["id"])
                 self.assertEqual(
-                    [(leg["run"], leg["state"]) for leg in self.extra(plan)["legs"]],
+                    (current.state, current.sent_at, current.sent_by_id, current.evidence),
+                    ("open", None, None, ""),
+                )
+            for j, plan in zip(jobs, plans, strict=True):
+                current = HubPlan.objects.get(workspace=self.workspace, pk=plan["id"])
+                self.assertEqual((current.shipment_id, current.state), (j["id"], "reserved"))
+                legs = self.extra(plan)["legs"]
+                self.assertEqual([leg["id"] for leg in legs], routes[plan["id"]])
+                self.assertEqual(
+                    [(leg["run"], leg["state"]) for leg in legs],
                     [(self.first["id"], "reserved"), (self.second["id"], "reserved")],
+                )
+                self.assertEqual(
+                    list(
+                        current.passages.order_by("leg__sequence").values_list(
+                            "leg_id",
+                            "leg__shipment_id",
+                            "run_id",
+                            "state",
+                            "leg__dispatch_evidence",
+                            "leg__departed_by_id",
+                        )
+                    ),
+                    [
+                        (leg, j["id"], r["id"], "reserved", "", None)
+                        for leg, r in zip(
+                            routes[plan["id"]], [self.first, self.second], strict=True
+                        )
+                    ],
                 )
 
         self.advance(jobs[1], "booked")

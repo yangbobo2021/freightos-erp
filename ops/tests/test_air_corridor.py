@@ -5,7 +5,7 @@ from datetime import timedelta
 
 from django.utils import timezone
 
-from ops.air.models import ULD, AirFile, Hop
+from ops.air.models import ULD, AirFile, Hop, House
 from ops.handover.models import ExchangeHouse
 from ops.models import Milestone, Shipment
 
@@ -71,22 +71,45 @@ class AirCorridor(PairedOffices, ArrivalCase, GroundCase):
     def deliver(self, file, jobs):
         ws = self.active_office
         self.desk(ws, "dispatch")
-        self.event(jobs[0], "delivered", -10, 400)
-        self.desk(ws, "customs")
-        for h in self.extra(file)["houses"]:
-            self.act(
-                file,
-                "release",
-                dict(
-                    house=h["id"],
-                    release_to="Luce " + h["label"],
-                    at=self.t(-14),
-                    evidence=ws.code + " release " + h["label"],
-                ),
+        houses = self.extra(file)["houses"]
+        self.assertCountEqual([h["shipment"] for h in houses], jobs)
+        pending = {h["shipment"] for h in houses}
+        for h in houses:
+            for job in sorted(pending):
+                snapshot = self.call("get", f"shipments/{job}")
+                self.assertIn("放货", str(self.event(job, "delivered", -10, 400)))
+                self.assertEqual(
+                    self.call("get", f"shipments/{job}")["version"], snapshot["version"]
+                )
+                self.assertFalse(
+                    Milestone.objects.filter(
+                        workspace=ws, shipment_id=job, stage="delivered"
+                    ).exists()
+                )
+                self.assertIsNone(House.objects.get(workspace=ws, shipment_id=job).released_at)
+            proof = dict(
+                house=h["id"],
+                release_to="Luce " + h["label"],
+                at=self.t(-14),
+                evidence=ws.code + " release " + h["label"],
             )
-        self.desk(ws, "dispatch")
-        for job in jobs:
-            self.assertEqual(self.event(job, "delivered", -10)["stage"], "delivered")
+            self.act(file, "release", proof, 403)
+            self.desk(ws, "customs")
+            self.act(file, "release", proof)
+            self.desk(ws, "dispatch")
+            permitted = h["shipment"]
+            pending.remove(permitted)
+            self.assertEqual(self.event(permitted, "delivered", -10)["stage"], "delivered")
+            self.assertEqual(House.objects.get(pk=h["id"]).shipment_id, permitted)
+            self.assertEqual(
+                set(
+                    House.objects.filter(workspace=ws, released_at=None).values_list(
+                        "shipment_id", flat=True
+                    )
+                ),
+                pending,
+            )
+        self.assertFalse(pending)
 
     def test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books(self):
         self.assertFalse(self.workspace.extensions or self.remote.extensions)
@@ -171,9 +194,24 @@ class AirCorridor(PairedOffices, ArrivalCase, GroundCase):
         self.receipt(order, "depart", -48, 403)
         self.desk(self.workspace, "dispatch")
         self.assertIn("封", str(self.receipt(order, "depart", -48, 400)))
-        self.desk(self.workspace, "warehouse")
+        self.assertFalse(
+            Hop.objects.filter(workspace=self.workspace, depart__isnull=False).exists()
+        )
+        for i, unit in enumerate(units):
+            self.desk(self.workspace, "warehouse")
+            self.act(unit, "seal", dict(seal=f"Test-{i}"))
+            self.desk(self.workspace, "dispatch")
+            self.assertEqual(ULD.objects.get(pk=unit["id"]).state, "sealed")
+            self.assertEqual(ULD.objects.get(pk=units[1 - i]["id"]).state, "open")
+            self.assertIn("封", str(self.receipt(order, "depart", -48, 400)))
+            self.assertFalse(
+                Hop.objects.filter(workspace=self.workspace, depart__isnull=False).exists()
+            )
+            self.desk(self.workspace, "warehouse")
+            self.act(unit, "unseal", dict(evidence="Checked revised build-up"))
         for i, unit in enumerate(units):
             self.act(unit, "seal", dict(seal=f"S-{i}"))
+        self.receipt(order, "depart", -48, 403)
         self.desk(self.workspace, "dispatch")
         self.receipt(order, "depart", -48)
         self.receipt(order, "arrive", -35)

@@ -89,13 +89,14 @@ class PairedOffices:
             self.assertEqual(posted["jobs"], len(jobs))
             self.assertEqual(Decimal(posted["balance"]), Decimal(value) * len(jobs))
             self.desk(ws, "manager")
-            ready = self.call("get", f"shipments/{jobs[0]}/closeout")
-            self.assertIn("charges", [x["key"] for x in ready["issues"]])
-            self.assertNotIn("tasks", [x["key"] for x in ready["issues"]])
-            self.event(jobs[0], "closed", 0, 400)
-            question = self.call("post", "assist", dict(question="查这票的收付", shipment=jobs[0]))
-            self.assertIn(posted["number"], str(question["proof"]["rows"]))
-            self.assertIn(currency, question["answer"])
+            for job in jobs:
+                ready = self.call("get", f"shipments/{job}/closeout")
+                self.assertIn("charges", [x["key"] for x in ready["issues"]])
+                self.assertNotIn("tasks", [x["key"] for x in ready["issues"]])
+                self.event(job, "closed", 0, 400)
+                question = self.call("post", "assist", dict(question="查这票的收付", shipment=job))
+                self.assertIn(posted["number"], str(question["proof"]["rows"]))
+                self.assertIn(currency, question["answer"])
             self.desk(ws, "finance")
             for line in lines:
                 url = f"charges/{line['charge']}"
