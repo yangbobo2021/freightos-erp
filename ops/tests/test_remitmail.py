@@ -281,6 +281,7 @@ class MailReview(BillingClient):
         self.assertEqual((final["state"], final["effective"]), ("reversed", "0.00"))
         self.assertEqual(final["capture"], task["capture"])
         self.assertEqual(self.bill(first)["balance"], "331.56")
+        self.assertEqual(self.bill(second)["balance"], "165.78")
 
     def test_office_actor_approval_and_stale_balance_and_source(self):
         b = self.approved()

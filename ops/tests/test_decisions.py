@@ -168,6 +168,7 @@ class DecisionsTests(BusinessCase):
     def test_stale_proposal_replan_and_human_override(self):
         plan = self.plan(strategy="cost")
         self.assertEqual(plan["brief"]["offers"][0]["buy"], "526.05")
+        self.assertEqual(plan["brief"]["offers"][0]["rate_id"], self.low["id"])
         self.call("patch", f"rates/{self.low['id']}", {"buy": "2.55"}, version=1)
         self.execute(plan, 409)
         self.assertFalse(Enquiry.objects.exists())
@@ -178,17 +179,43 @@ class DecisionsTests(BusinessCase):
             201,
         )
         self.assertEqual(new["previous"], plan["id"])
+        self.assertEqual(
+            [
+                (o["carrier"], o["buy"], o["sell"], o["margin"], o["version"])
+                for o in new["brief"]["offers"]
+            ],
+            [("Breeze", "638.78", "801.60", "162.82", 2), ("Alto", "726.45", "801.60", "75.15", 1)],
+        )
+        self.assertTrue(new["brief"]["offers"][0]["recommended"])
+        self.assertFalse(new["brief"]["offers"][1]["recommended"])
+        self.assertEqual(Brief.objects.get(pk=plan["id"]).brief["offers"][0]["buy"], "526.05")
         self.assertEqual(new["brief"]["changes"]["goods"], ["样品", "展示样品"])
         self.execute(plan, 409)
         self.execute(new, 400, {"choice": "price-" + str(self.fast["id"])})
+        self.assertFalse(Quote.objects.exists() or Enquiry.objects.exists())
         result = self.execute(
             new, other={"choice": "price-" + str(self.fast["id"]), "reason": "Delivery commitment"}
         )
         q = Quote.objects.get()
         self.assertEqual(q.goods, "展示样品")
+        self.assertEqual(q.rate_id, self.fast["id"])
+        self.assertEqual(result["quote"], q.pk)
+        self.assertEqual(
+            self.call("get", f"quotes/{q.pk}")["totals"],
+            {"USD": {"buy": "726.45", "sell": "801.60", "margin": "75.15"}},
+        )
+        chosen = Brief.objects.get(pk=new["id"])
+        self.assertEqual(
+            (chosen.quote_id, chosen.rationale, chosen.selected_by.user),
+            (q.pk, "Delivery commitment", self.owner),
+        )
         self.call("post", f"quotes/{q.pk}/review", {"decision": "approved"}, version=1)
         self.revise(result, "withdraw", {"reason": "too late"}, 409)
-        self.assertTrue(Audit.objects.filter(action="execute", changes__override=True).exists())
+        log = Audit.objects.get(action="execute", changes__override=True)
+        self.assertEqual(
+            (log.changes["reason"], log.changes["choice"], log.changes["results"]["quote"]),
+            ("Delivery commitment", "price-" + str(self.fast["id"]), q.number),
+        )
 
     def test_missing_data_and_conflicts(self):
         plan = self.plan(text="空运出口 PVG → FRA")
