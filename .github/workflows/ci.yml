@@ -131,3 +131,5 @@ jobs:
         env:
           EXPECTED: ${{ needs.transfer.outputs.expected }}
         run: .venv/bin/python scripts/portability_check.py restore --expected "$EXPECTED"
+      - name: Transfer a paused local instance and verify continuity in PostgreSQL
+        run: .venv/bin/python scripts/relocation_check.py

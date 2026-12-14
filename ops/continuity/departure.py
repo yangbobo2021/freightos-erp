@@ -8,6 +8,7 @@ from uuid import uuid4
 from zipfile import ZipFile
 
 import psycopg
+from django.conf import settings
 from django.contrib.sessions.models import Session
 from django.db import connection, transaction
 from django.db.models import Count, Max
@@ -174,7 +175,7 @@ def change(action, confirm, evidence, **kwargs):
     )
     state = plan["state"]
     require(plan["workspaces"], "Initialize an organization first.")
-    basis = dict(scope=plan)
+    basis = dict(scope=plan, sandbox=bool(settings.SANDBOX))
     if action == "pause":
         require(state == "active", "Only an active instance can be paused.")
         require(not plan["in_transit"], "Finish outstanding exchanges before pausing.")

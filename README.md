@@ -58,6 +58,7 @@ macOS 也可以双击仓库中的 `启动港序.command`。默认打开 [127.0.0
 
 - [业务规格索引](specs/map.md)与[范围决策](specs/decisions/002-forwarder-scope.md)说明当前约定。
 - [备份和恢复演练](docs/recovery.md)说明如何验证内容、检查计划、保护既有副本及按清单保留。
+- [本机迁入服务器](docs/relocation.md)说明如何停写、预检、保留编号、核对各机构金额并启用新库。
 - [机构数据交还](docs/handback.md)说明如何限定交付范围、独立读取记录并核对原件。
 - [运行复核](docs/verification.md)说明如何执行 SQLite、PostgreSQL 和浏览器检查，核对多岗位、跨机构、货物与进出口流程。
 - [版本记录](https://github.com/yangbobo2021/freightos-erp/commits/main/)可用于回查业务改动。前端使用 React 与 TypeScript，后端使用 Django 与 Django REST Framework。依赖版本分别记录于 `web/package-lock.json` 和 `uv.lock`。
