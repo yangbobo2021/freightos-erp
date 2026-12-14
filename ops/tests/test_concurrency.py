@@ -120,9 +120,9 @@ class ConcurrentOperations(TransactionTestCase):
         self.assertEqual(Payment.objects.count(), 1)
         self.assertEqual(Payment.objects.get().amount, charge.amount)
 
-    def test_last_flight_space_between_two_airfiles(self):
+    def space_requests(self):
         from ops.air.guards import waybill_code
-        from ops.air.models import AirBooking, Hop, House
+        from ops.air.models import House
 
         now = timezone.now()
 
@@ -206,6 +206,82 @@ class ConcurrentOperations(TransactionTestCase):
                     None,
                 )
             )
+
+        return create, when, lane, capacity, flight, paths, commands
+
+    def test_two_disruptions_cannot_take_the_same_air_capacity(self):
+        from ops.air.models import AirBooking, AirRecovery, Flight, Hop
+        from ops.models import Task
+
+        create, when, lane, capacity, alt, requests, pending = self.space_requests()
+        affected = {}
+        booked = {}
+        for i, (user, payload, _) in enumerate(pending):
+            f = create(
+                "work/flights/0/new",
+                dict(
+                    lane,
+                    **capacity,
+                    code=f"PN{120 + i}",
+                    carrier="Pine Air",
+                    depart=when(12 + i),
+                    arrive=when(21 + i),
+                    cutoff=when(4),
+                    aircraft="A330",
+                    reference=f"BA{i}",
+                ),
+            )
+            result = self.post(
+                user, requests[user.pk], dict(payload, flights=[{"flight": f["id"]}])
+            )
+            self.assertEqual(result.status_code, 200, result.data)
+            booked[user.pk] = result.json()["id"]
+            flight = Flight.objects.get(pk=f["id"])
+            review = self.post(
+                user,
+                f"work/flights/{flight.pk}/impact",
+                dict(operation="cancel", evidence="Service withdrawn"),
+                flight.version,
+            )
+            self.assertEqual(review.status_code, 200, review.data)
+            decision = review.json()["preview"]["options"][0]["values"]
+            answer = self.post(user, f"work/flights/{flight.pk}/apply", decision, flight.version)
+            self.assertEqual(answer.status_code, 200, answer.data)
+            flight.refresh_from_db()
+            affected[user.pk] = flight
+        actions = []
+        paths = {}
+        self.assertEqual(len({f.version for f in affected.values()}), 1)
+        for user in (self.owner, self.peer):
+            flight = affected[user.pk]
+            paths[user.pk] = path = f"flight-recovery/{flight.pk}"
+            proposal = self.post(
+                user, path + "/preview", dict(ids=[booked[user.pk]]), flight.version
+            )
+            self.assertEqual(proposal.status_code, 200, proposal.data)
+            row = proposal.json()
+            self.assertEqual(row["proposal"]["rows"][0]["choice"]["flights"], [alt["id"]])
+            approvals = [
+                dict(
+                    booking=booked[user.pk],
+                    operation="replace",
+                    evidence=f"Provider receipt {user.pk}",
+                )
+            ]
+            actions.append(
+                (user, dict(ticket=row["ticket"], approvals=approvals, checked=True), None)
+            )
+        results = self.race(lambda user: paths[user.pk], actions, flight.version)
+        self.assertEqual(sorted(code for code, _ in results), [201, 409], results)
+        self.assertEqual(AirRecovery.objects.count(), 1)
+        self.assertEqual(Hop.objects.filter(active=True, flight_id=alt["id"]).count(), 1)
+        self.assertEqual(Task.objects.filter(completed_at=None).count(), 1)
+        self.assertEqual(AirBooking.objects.filter(review=True).count(), 1)
+
+    def test_last_flight_space_between_two_airfiles(self):
+        from ops.air.models import AirBooking, Hop
+
+        *_, paths, commands = self.space_requests()
         results = self.race(lambda who: paths[who.pk], commands)
         self.assertEqual(sorted(code for code, _ in results), [200, 400], results)
         self.assertEqual(AirBooking.objects.count(), 1)

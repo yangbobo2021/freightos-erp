@@ -291,6 +291,10 @@ class AdviceTests(AdviceCase):
         self.act(row, "apply", reschedule["values"])
         self.assertTrue(self.extra(local)["review"])
         self.assertTrue(self.extra(partner)["review"])
+        affected = self.call("get", f"flight-recovery/{f.pk}")["waiting"]
+        self.assertEqual(
+            {i["id"]: i["blocked"] for i in affected}, {local["id"]: "", booked.pk: "partner"}
+        )
         old = self.act(
             partner,
             "agent-change",

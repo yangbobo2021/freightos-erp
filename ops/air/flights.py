@@ -236,6 +236,21 @@ class Flights(Board):
         free = capacity(r)
         units = r.units.all()
         hops = live(r)
+        notes = []
+        if not r.inventory:
+            notes.append(
+                note(
+                    "该班次仅用于跟踪外部订舱，没有可分配舱位。|This service tracks partner bookings. No inventory is available."
+                )
+            )
+        if self.req.member.role in PLANNING:
+            if any(h.booking.review for h in hops) or r.recoveries.exists():
+                notes.append(
+                    note(
+                        "核对待办订舱、联合改配和历史回执|Coordinate open bookings and review rebooking receipts",
+                        to=f"/flight-recovery/{r.pk}",
+                    )
+                )
         return page(
             group(
                 "航班资料|Schedule",
@@ -298,13 +313,7 @@ class Flights(Board):
             ]
             if planned(r) and r.inventory
             else [],
-            notes=[
-                note(
-                    "该班次仅用于跟踪外部订舱，没有可分配舱位。|This service tracks partner bookings. No inventory is available."
-                )
-            ]
-            if not r.inventory
-            else [],
+            notes=notes,
             extra={
                 "inventory": r.inventory,
                 "remaining": free.payload() if planned(r) else Amount().payload(),

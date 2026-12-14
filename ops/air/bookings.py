@@ -218,6 +218,22 @@ class BookingBoard(Board):
                     "warning",
                 )
             )
+        if r.review and self.req.member.role in PLANNING:
+            pending = Task.objects.filter(
+                workspace=self.ws,
+                source__startswith=f"flight-{r.pk}-",
+                managed=True,
+                completed_at=None,
+            )
+            sources = {key.split("-")[2] for key in pending.values_list("source", flat=True)}
+            for h in segments:
+                if not h.depart and str(h.flight_id) in sources:
+                    notes.append(
+                        note(
+                            f"{h.flight.code} · 核对联合改配|{h.flight.code} · Coordinate rebooking",
+                            to=f"/flight-recovery/{h.flight_id}",
+                        )
+                    )
         if upcoming_hop and upcoming_hop.state == "planned" and r.state != "requested":
             pending = [p.house.label for p in loads if p.pieces and not p.house.reviewed_at]
             if pending:

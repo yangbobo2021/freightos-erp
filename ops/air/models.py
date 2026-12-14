@@ -253,3 +253,16 @@ class AirAdvice(Record):
     rows = m.JSONField()
     evidence = m.CharField(max_length=300)
     route = m.JSONField()
+
+
+class AirRecovery(Numbered):
+    """Original reviewed choices and the subset confirmed together."""
+
+    flight = m.ForeignKey(Flight, on_delete=P, related_name="recoveries")
+    actor = m.ForeignKey(Membership, on_delete=P)
+    proposal = m.JSONField()
+    decisions = m.JSONField()
+    digest = m.CharField(max_length=64)
+
+    class Meta(Numbered.Meta):
+        indexes = [m.Index(fields=["workspace", "flight", "-id"])]

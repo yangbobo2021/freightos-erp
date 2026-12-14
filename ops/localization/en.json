@@ -1910,5 +1910,14 @@
   "请填写完整的机场当地日期和时刻，必要时注明时区偏移。": "Enter a complete local date and time for the airport. Include a UTC offset if needed.",
   "仅能单独核对航班停航，不得同时更改日期。": "Only a flight can be cancelled here. Review time changes separately.",
   "仅待核对且没有变更记录的来件可以改分到另一种运输方式。": "Only an open notice with no posted changes can switch modes.",
-  "只能在首次变更前读取尚未识别的附件。": "Only unread attachments can be scanned, before posting any changes."
+  "只能在首次变更前读取尚未识别的附件。": "Only unread attachments can be scanned, before posting any changes.",
+  "请勿重复选择同一笔订舱。": "Select each booking only once.",
+  "所选的待复核订舱已变化，请刷新后重新选择。": "These booking reviews have changed. Refresh and select again.",
+  "航段余舱发生变化，请重算联合改配。": "Available space changed. Recalculate the shared plan.",
+  "联合改配方案已过期或有变化，请重新计算。": "The coordinated plan changed or expired. Recalculate it.",
+  "订舱、交期、时刻或余舱已变化，请重新核算。": "Booking, deadline, schedule or space changed. Recalculate the plan.",
+  "请确认已逐项核对联合改配范围与订舱依据。": "Confirm the scope and evidence for each selected booking.",
+  "请仅确认本次已核对的改配或保留安排。": "Only confirm the reviewed rebooking or retention choices.",
+  "预计抵达晚于客户交期，请单独核实并确认。": "Arrival is later than the customer deadline. Check and confirm separately.",
+  "涉及其他承运人，请核对联运和改配凭据。": "The carrier changes. Check the interline and rebooking evidence."
 }

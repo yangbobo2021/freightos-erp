@@ -225,7 +225,19 @@ def itinerary_rows(flights, skip=None):
 
 
 def choices_for(
-    ws, origin, end, amount, d, *, after=None, flown=(), skip=None, prefer=None, ready=None
+    ws,
+    origin,
+    end,
+    amount,
+    d,
+    *,
+    after=None,
+    flown=(),
+    skip=None,
+    prefer=None,
+    ready=None,
+    pool=None,
+    now=None,
 ):
     """Compare feasible registered services before or after a document is opened."""
     minutes = d["min_transfer"]
@@ -234,13 +246,15 @@ def choices_for(
     demand(
         earliest < latest <= earliest + timedelta(days=45), "请提供先后正确且不超过 45 天的时间窗。"
     )
-    now = timezone.now()
-    flights = list(flight_pool(ws, earliest, latest)[:4001])
+    now = now or timezone.now()
+    flights = list(flight_pool(ws, earliest, latest)[:4001]) if pool is None else pool
     demand(len(flights) <= 4000, "窗口内航班超过 4000，请缩短查询时段。")
     valid = defaultdict(list)
     excluded = {"cutoff": 0, "capacity": 0, "ready": 0}
     found = []
     for f in flights:
+        if pool is not None and (f.depart < earliest or f.arrive > latest):
+            continue
         if f.cutoff <= now and not recorded:
             excluded["cutoff"] += 1
         elif ready and f.origin == origin and timezone.localdate(f.cutoff) < ready:
