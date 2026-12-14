@@ -16,7 +16,10 @@ def guard(serializer, data, kind):
         return
     request = serializer.context["request"]
     query = OpeningClaim.objects.filter(
-        workspace=request.workspace, kind=kind, active=True, token=identity(kind, "", code)
+        workspace=request.workspace,
+        kind=kind,
+        active=True,
+        reference_digest=identity(kind, "", code),
     )
     if own := serializer.context.get("opening"):
         query = query.exclude(batch=own)
@@ -52,7 +55,9 @@ def existing(workspace, kind, system, refs, own):
     return {
         key
         for group in batched(ids, 400)
-        for key in query.filter(token__in=group).values_list("token", flat=True)
+        for key in query.filter(reference_digest__in=group).values_list(
+            "reference_digest", flat=True
+        )
     }
 
 
@@ -65,9 +70,9 @@ def reserve(request, batch):
                 sheet=sheet,
                 row=row,
                 kind=kind,
-                token=token,
+                reference_digest=reference_digest,
             )
-            for sheet, row, kind, token in keys(batch)
+            for sheet, row, kind, reference_digest in keys(batch)
         ],
         batch_size=100,
     )
@@ -79,6 +84,6 @@ def release(request, batch):
 
 def verify(request, batch):
     claims = batch.claims.filter(workspace=request.workspace, active=True)
-    if set(claims.values_list("sheet", "row", "kind", "token")) != set(keys(batch)):
+    if set(claims.values_list("sheet", "row", "kind", "reference_digest")) != set(keys(batch)):
         raise Conflict("原记录或占用的单证编号已变化，请退回并核实。")
     claims.exclude(kind__in=PERSIST).update(active=False)

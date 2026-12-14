@@ -146,6 +146,84 @@ class Handback(ArchiveCase):
         self.independent("--table", "receipt", success=False)
         self.independent("--table", "charge", "--id", 999999999, success=False)
 
+    def test_reviewed_cutover_reproduces_source_and_links_without_login_data(self):
+        from hashlib import sha256
+
+        from ops.billing.identity import identity
+        from ops.models import Shipment
+        from ops.opening.models import OpeningBatch, OpeningClaim, OpeningOrigin
+
+        raw = b"external,customer,mode\nA12,C1,air\n"
+        today = timezone.localdate()
+        batch = OpeningBatch.objects.create(
+            workspace=self.workspace,
+            number="OB1",
+            kind="shipments",
+            system="Previous",
+            cutoff=today,
+            evidence="Cutover control",
+            source_name="legacy.csv",
+            data=raw,
+            checksum=sha256(raw).hexdigest(),
+            digest="f" * 64,
+            summary={"jobs": 1},
+            controls={"jobs": "1"},
+            rows=[{"external": "A12", "row": 2}],
+            state="approved",
+            preparer=self.local,
+            reviewer=Membership.objects.create(
+                workspace=self.workspace,
+                user=User.objects.create_user("second_review"),
+                role="manager",
+            ),
+        )
+        claim = identity("job", batch.system, "A12")
+        OpeningClaim.objects.create(
+            workspace=self.workspace,
+            batch=batch,
+            sheet="jobs",
+            row=2,
+            kind="job",
+            reference_digest=claim,
+        )
+        buyer = Customer.objects.get(workspace=self.workspace)
+        job = Shipment.objects.create(
+            workspace=self.workspace,
+            number="S1",
+            customer=buyer,
+            customer_name=buyer.name,
+            mode="air",
+            origin="PVG",
+            destination="LAX",
+            quantity=1,
+        )
+        OpeningOrigin.objects.create(
+            workspace=self.workspace,
+            batch=batch,
+            row=2,
+            external="A12",
+            opened_on=today,
+            shipment=job,
+        )
+        self.sha = self.export()
+        line = json.loads(self.independent("--table", "openingorigin"))
+        ref = json.loads(self.independent("--table", "openingclaim"))
+        self.assertEqual(
+            (line["shipment_id"], line["batch_id"], line["row"]), (job.pk, batch.pk, 2)
+        )
+        self.assertEqual(
+            (ref["reference_digest"], ref["batch_id"], ref["row"]), (claim, batch.pk, 2)
+        )
+        output = self.root / "recovered.csv"
+        self.independent(
+            "--table", "openingbatch", "--id", batch.pk, "--original", "data", "--output", output
+        )
+        self.assertEqual(output.read_bytes(), raw)
+        batch.data = b"changed"
+        batch.save()
+        with self.assertRaisesMessage(CommandError, "checksum"):
+            self.export(output=self.root / "altered.zip")
+
     def test_invalid_approval_and_damaged_original_prevent_publication(self):
         junior = Membership.objects.create(
             workspace=self.workspace, user=User.objects.create_user("junior"), role="ops"

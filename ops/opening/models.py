@@ -101,13 +101,13 @@ class OpeningClaim(Record):
     sheet = m.CharField(max_length=16)
     row = m.PositiveIntegerField()
     kind = m.CharField(max_length=16)
-    token = m.CharField(max_length=64)
+    reference_digest = m.CharField(max_length=64)
     active = m.BooleanField(default=True)
 
     class Meta:
         constraints = [
             m.UniqueConstraint(
-                fields=["workspace", "kind", "token"],
+                fields=["workspace", "kind", "reference_digest"],
                 condition=m.Q(active=True),
                 name="opening_claim_once",
             ),
