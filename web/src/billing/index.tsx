@@ -4,7 +4,7 @@ import { useStrip, moveOnStrip } from "../navigation"
 import { compatible } from "./cash"
 import { Selection, payable } from "./selection"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
-import { ArrowRight, FilePlus2, FilterX, Search } from "lucide-react"
+import { ArrowRight, FilePlus2, FilterX, Layers3, Search } from "lucide-react"
 import { queryString, useApp, useDebounced, useLang, useQuery } from "../api"
 import { day, finance } from "../labels"
 import type { Page } from "../types"
@@ -70,15 +70,29 @@ function BillList() {
           "Combine charges across shipments and follow them through settlement.",
         )}
         actions={
-          can && (
+          <>
             <Link
-              className="btn primary"
-              to={"/bills/new" + (params.has("shipment") ? "?shipment=" + params.get("shipment") : "")}
+              className="btn"
+              to={
+                can
+                  ? "/bill-runs" +
+                    (params.has("party") ? "?" + queryString({ party: params.get("party") }) : "")
+                  : "/bill-runs?view=history"
+              }
             >
-              <FilePlus2 size={17} />
-              {t("新建账单", "New bill")}
+              <Layers3 size={17} />
+              {can ? t("批量制单", "Prepare receivables") : t("制单批次", "Billing runs")}
             </Link>
-          )
+            {can && (
+              <Link
+                className="btn primary"
+                to={"/bills/new" + (params.has("shipment") ? "?shipment=" + params.get("shipment") : "")}
+              >
+                <FilePlus2 size={17} />
+                {t("新建账单", "New bill")}
+              </Link>
+            )}
+          </>
         }
       />
       <LedgerNav />

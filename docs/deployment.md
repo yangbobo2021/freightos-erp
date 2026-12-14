@@ -105,4 +105,4 @@ python3 deployment/host.py "$PF" status
 
 ## 可重复演练
 
-[部署检查](../.github/workflows/deployment.yml)在隔离 Linux 运行器按提交构建镜像，创建合成公司、独立培训空间和临时浏览器证书环境。检查真实 HTTPS 办单、重启、恢复到新库、禁用旧会话及恢复后的新单。证书只加入运行器内[单独的 Chromium 用户目录](https://chromium.googlesource.com/chromium/src/+/HEAD/docs/linux/cert_management.md)。配置只用于演练，不能提供对特定客户基础设施、真实网关证书、数据量和灾备目标的验收结论。
+[部署检查](../.github/workflows/deployment.yml)在隔离 Linux 运行器按提交构建镜像，创建合成公司、独立培训空间和临时浏览器证书环境。检查真实 HTTPS 办单、中英文扫描识别、空运进口跨币种制单、重启、恢复到新库、禁用旧会话及恢复后的新单。证书只加入运行器内[单独的 Chromium 用户目录](https://chromium.googlesource.com/chromium/src/+/HEAD/docs/linux/cert_management.md)。配置只用于演练，不能提供对特定客户基础设施、真实网关证书、数据量和灾备目标的验收结论。

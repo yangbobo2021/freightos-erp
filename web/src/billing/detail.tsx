@@ -313,6 +313,15 @@ export function BillDetails({ bill: live }: { bill: Bill }) {
           subtitle={
             <>
               {side(live.direction, t)} · {live.party}
+              {live.run && (
+                <>
+                  {" "}
+                  ·{" "}
+                  <Link to={"/bill-runs/" + live.run.id} className="link">
+                    {t("制单批次", "Run")} {live.run.number}
+                  </Link>
+                </>
+              )}
               <select
                 aria-label={t("账单版本", "Bill edition")}
                 value={edition}

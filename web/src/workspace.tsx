@@ -93,6 +93,7 @@ const Funds = lazy(() => import("./funds"))
 const Accruals = lazy(() => import("./billing/accruals"))
 const Payables = lazy(() => import("./payables"))
 const Billing = lazy(() => import("./billing"))
+const BillRuns = lazy(() => import("./billruns"))
 const Handover = lazy(() => import("./handover"))
 const Work = lazy(() => import("./work"))
 const BriefView = lazy(() => import("./brief"))
@@ -725,6 +726,14 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                       element={
                         <Suspense fallback={<Load />}>
                           <Aging />
+                        </Suspense>
+                      }
+                    />
+                    <Route
+                      path="/bill-runs/:id?"
+                      element={
+                        <Suspense fallback={<Load />}>
+                          <BillRuns />
                         </Suspense>
                       }
                     />

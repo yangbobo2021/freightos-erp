@@ -119,6 +119,7 @@ export type Credit = {
   }[]
 }
 export type Bill = Summary & {
+  run?: { id: number; number: string } | null
   source: number | null
   credits: Credit[]
   contacts: Contact[]
