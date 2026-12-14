@@ -290,7 +290,7 @@ class OceanBusiness(Ask, BoxCase):
         return result
 
     @patch("ops.assistant.model_response", side_effect=AssertionError("Local route"))
-    def test_lcl_volume_correction_late_arrival_extra_cost_and_recovered_balance(self, _):
+    def deliver_and_settle_lcl(self, _):
         self.assertFalse(self.workspace.extensions)
         p, j = self.quote_plan()
         self.at(0, "ops")
@@ -407,6 +407,10 @@ class OceanBusiness(Ask, BoxCase):
         self.assertIsNone(after["history"])
         self.assertEqual(Quote.objects.filter(workspace=self.workspace).count(), 1)
 
+        return p, j, closeout
+
+    def test_lcl_volume_correction_late_arrival_extra_cost_and_recovered_balance(self):
+        p, j, closeout = self.deliver_and_settle_lcl()
         self.at(19, "manager")
         ready = self.call("get", closeout)
         self.assertTrue(ready["ready"], ready["issues"])

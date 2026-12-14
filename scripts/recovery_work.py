@@ -44,7 +44,7 @@ def generate():
         (
             "Ocean",
             OceanBusiness,
-            "test_lcl_volume_correction_late_arrival_extra_cost_and_recovered_balance",
+            "deliver_and_settle_lcl",
         ),
     ):
         # Run without Django TestCase's outer rollback so the archive sees commits and
@@ -58,7 +58,10 @@ def generate():
             case.setUp()
             getattr(case, scenario)()
             case.use(case.owner, case.workspace)
-            for job in Shipment.objects.filter(workspace=case.workspace, stage="delivered"):
+            # Keep deliveries open for document correction. Closed shipments are immutable.
+            delivered = Shipment.objects.filter(workspace=case.workspace, stage="delivered")
+            case.assertEqual(delivered.count(), 2 if team == "Air" else 1, team)
+            for job in delivered:
                 uploaded = case.create(
                     "documents",
                     dict(shipment=job.pk, kind="pod", text=f"{team} receipt for {job.number}"),
