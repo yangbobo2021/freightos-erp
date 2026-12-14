@@ -152,8 +152,9 @@ class ReceiptTests(GroundCase):
             "replace",
             dict(flights=[dict(flight=replacement["id"])], evidence="Connection approved"),
         )
-        self.assertFalse(self.alerts())
-        first, last = self.get_job()["air_plan"]["batches"][0]["flights"]
+        job = self.get_job()
+        self.assertFalse([x for x in job["followups"] if x["code"].startswith("air-proof-")])
+        first, last = job["air_plan"]["batches"][0]["flights"]
         self.assertEqual(
             (first["id"], first["code"], first["handling"]), (legs[0]["id"], "PN841", "completed")
         )
