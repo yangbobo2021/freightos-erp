@@ -1054,6 +1054,7 @@ G011,web/tests/payables.spec.ts::One airline charge follows three imports throug
 G011,web/tests/profit.spec.ts::verify two currencies against a reviewed rate table from one job to charge detail
 G012,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
 G012,ops/tests/test_airservice.py::AirService.test_different_houses_on_one_master_and_timezone_boundary
+G012,ops/tests/test_branches.py::BranchReports.test_follow_up_respects_selection_local_windows_and_current_authority
 G012,ops/tests/test_catalog.py::MetricChoice.test_keep_filters_while_changing_metric_or_date_and_repeat_with_new_data
 G012,ops/tests/test_catalog.py::Names.test_same_report_keeps_the_client_for_group_and_date_captions
 G012,ops/tests/test_combinations.py::Combinations.test_all_freight_profiles_reconcile_to_report_across_borders
@@ -1319,6 +1320,8 @@ G024,ops/tests/test_sharedcost.py::SharedCharges.test_wrong_currency_vendor_clos
 G024,web/tests/payables.spec.ts::One airline charge follows three imports through weight allocation and independent review
 G025,ops/tests/test_branches.py::AirBranches.test_confirmed_air_bookings_keep_previously_confirmed_lots_out_of_response_time
 G025,ops/tests/test_branches.py::BranchReports.test_all_choices_and_current_links_agree_with_single_office_reports
+G025,ops/tests/test_branches.py::BranchReports.test_follow_up_changes_measure_without_adding_conditions_or_currency
+G025,ops/tests/test_branches.py::BranchReports.test_follow_up_respects_selection_local_windows_and_current_authority
 G025,ops/tests/test_branches.py::BranchReports.test_no_silent_filters_missing_dates_duplicate_or_implicit_offices
 G025,ops/tests/test_branches.py::BranchReports.test_office_workbook_rechecks_the_set_and_current_rows_before_export
 G025,ops/tests/test_branches.py::BranchReports.test_original_currency_margin_recomputed_from_unrounded_revenue_and_cost
@@ -1571,6 +1574,9 @@ N011,ops/tests/test_decisions.py::DecisionsTests.test_shipment_history_and_dupli
 N011,"web/tests/learning.spec.ts::Use customer evidence, opt out on revision and remove an exceptional case from subsequent ranking"
 N012,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
 N012,ops/tests/test_billflow.py::DeliveryBilling.test_bilingual_inquiry_matches_charge_workbook_without_exposing_to_operations
+N012,ops/tests/test_branches.py::BranchReports.test_follow_up_changes_measure_without_adding_conditions_or_currency
+N012,ops/tests/test_branches.py::BranchReports.test_follow_up_respects_selection_local_windows_and_current_authority
+N012,ops/tests/test_branches.py::SeaBranches.test_automation_weighted_by_known_requests_and_actual_replies
 N012,ops/tests/test_catalog.py::MetricChoice.test_choose_by_role_and_check_explicit_scope_before_running
 N012,ops/tests/test_catalog.py::MetricChoice.test_currency_clarification_survives_metric_and_date_changes
 N012,ops/tests/test_catalog.py::MetricChoice.test_keep_filters_while_changing_metric_or_date_and_repeat_with_new_data

@@ -119,6 +119,19 @@ def without_names(text):
 def ask(req, text, codes, en, remote):
     routed = without_names(text)
     q = Question(req, routed, en)
+    from . import branches
+
+    if q.prior.get("branches") or (
+        branches.START.search(routed)
+        and not (
+            codes
+            or q.prior.get("query")
+            or req.data.get("shipment")
+            or DRAFT.search(routed)
+            or accounts.BILL.search(routed)
+        )
+    ):
+        return branches.answer(q, text)
     if not codes:
         from .catalog import named
 

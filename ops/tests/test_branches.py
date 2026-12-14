@@ -58,6 +58,12 @@ class Comparing:
         )
         return self.call("get", PATH, dict(defaults, **params), status)
 
+    def question(self, text, data=None, lang="zh", status=200):
+        opts = dict(question=text, lang=lang)
+        if data:
+            opts["context"] = data.get("proof", data)["context"]
+        return self.call("post", "assist", opts, status)
+
     def reconcile(self, data):
         origin = self.workspace
         for row in data["offices"]:
@@ -167,6 +173,86 @@ class BranchReports(Comparing, BusinessCase):
         self.use(self.member("finance"), self.workspace)
         self.meta(403)
         self.compare(east, west, status=403)
+
+    def test_follow_up_respects_selection_local_windows_and_current_authority(self):
+        west = self.branch()
+        east = self.branch("EAST", "CN", "Asia/Shanghai")
+        t = datetime(2025, 3, 9, 7, 30, tzinfo=UTC)
+        for office in (east, west, self.workspace):
+            self.job_at(office, t)
+        choose = self.question("哪些分支变化最大？")
+        self.assertEqual(choose["proof"]["to"], "/analytics/branches")
+        self.assertNotIn("WEST", str(choose))
+        settings = dict(
+            report="volume",
+            metric="jobs",
+            from_on="2025-03-09",
+            through="2025-03-09",
+            f_direction="export",
+        )
+        data = self.compare(self.workspace, west, **settings)
+        delta = self.question("哪些分支变化最大？", data)
+        p = delta["proof"]
+        self.assertTrue(p["comparison"])
+        self.assertFalse(p["changed"])
+        self.assertEqual(len(p["rows"]), 2)
+        self.assertNotIn("EAST", str(delta))
+        self.assertIn("出口", str(p["notes"]))
+        self.assertEqual(dict(parse_qsl(urlsplit(p["to"]).query)), data["scope"])
+        drop = self.question("Which offices had the biggest drop?", delta, "en")
+        self.assertIn("Largest drop", drop["answer"])
+        self.assertIn("WEST", drop["answer"])
+        self.assertEqual(len(drop["proof"]["rows"]), 1)
+        self.assertIn("focus=" + str(west.id), drop["proof"]["rows"][0]["to"])
+        regions = self.question("按地区比较", drop)
+        self.assertEqual(len(regions["proof"]["rows"]), 2)
+        self.assertIn("country=US", str(regions["proof"]["rows"]))
+        self.assertIn("中国", regions["answer"])
+        increase = self.question("哪些分支上升最多？", regions)
+        self.assertNotIn("WEST", increase["answer"])
+        prior = self.question("上期最高？", increase)
+        self.assertIn("2025-03-08 – 2025-03-08", prior["answer"])
+        self.assertIn("WEST", prior["answer"])
+        self.assertIn("2025-03-09", self.question("Highest this period?", data, "en")["answer"])
+        self.assertIn("2025-02-28", self.question("改看2025年2月票量", data)["answer"])
+        Shipment.objects.filter(workspace=west).update(created_at=t + timedelta(hours=2))
+        fresh = self.question("Refresh comparison", delta, "en")
+        self.assertTrue(fresh["proof"]["changed"])
+        self.assertIn("Sources changed", str(fresh["proof"]["notes"]))
+        self.assertFalse(self.question("刷新对照", fresh)["proof"]["changed"])
+        self.use(self.owner, west)
+        self.question("刷新对照", fresh, status=403)
+        self.use(self.owner, self.workspace)
+        Membership.objects.filter(user=self.owner, workspace=west).update(active=False)
+        self.question("按地区比较", fresh, status=403)
+
+    def test_follow_up_changes_measure_without_adding_conditions_or_currency(self):
+        west = self.branch()
+        data = self.compare(self.workspace, west)
+        for text in (
+            "改看上海分支",
+            "改成毛利",
+            "改成毛利 USD 和 CNY",
+            "多少票和毛利 USD",
+            "最高和最低",
+            "按客户比较",
+            "how many air shipments",
+            "write an email",
+            "改看本期和上期最高",
+            "收入增长 100 万",
+            "只看澳洲地区",
+            "删除原始记录",
+            "改到西区",
+        ):
+            with self.subTest(text=text):
+                self.question(text, data, status=400)
+        money = self.question("改成毛利 USD", data)
+        self.assertIn("currency=USD", money["proof"]["to"])
+        self.assertIn("USD", money["answer"])
+        self.assertIn("currency=JPY", self.question("改看日元", money)["proof"]["to"])
+        self.assertNotIn("currency=", self.question("改看本月票量", money)["proof"]["to"])
+        filtered = self.compare(self.workspace, west, report="ocean", f_channel="manual")
+        self.question("改看本月票量", filtered, status=400)
 
     def test_no_silent_filters_missing_dates_duplicate_or_implicit_offices(self):
         w = self.branch()
@@ -306,6 +392,22 @@ class SeaBranches(Comparing, SeaCase):
         self.assertEqual(len(data["regions"]), 1)
         self.assertEqual(amounts(data["regions"][0])["automation"], "25.00")
         self.reconcile(data)
+        result = self.question("海运订舱自动提交比例最高", data)
+        self.assertIn("25.00 % (1 / 4)", result["answer"])
+        self.assertIn("SECOND", result["answer"])
+        self.assertIn("100.00 % (1 / 1)", result["answer"])
+        by_country = self.question("Compare by region", result, "en")
+        self.assertEqual(by_country["proof"]["rows"], [])
+        self.assertIn("without samples", str(by_country["proof"]["notes"]))
+        self.assertIn(
+            "country=CN",
+            str(
+                self.question("Highest sea booking automation rate by region", result, "en")[
+                    "proof"
+                ]["rows"]
+            ),
+        )
+        self.assertIn("metric=manual", self.question("改成人工提交数", result)["proof"]["to"])
         changed = self.compare(**data["scope"], f_channel="manual")
         self.assertEqual(amounts(changed)["requests"], "2")
         self.reconcile(changed)
