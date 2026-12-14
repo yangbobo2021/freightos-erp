@@ -2,6 +2,7 @@
 """An open question, a task and actual flight evidence have distinct lifecycles."""
 
 from datetime import datetime, timedelta
+from unittest.mock import patch
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -48,12 +49,44 @@ class ReceiptTests(GroundCase):
         self.receipt(order, "receive", -35)
         self.advance("loaded", at=-34)
         self.advance("cleared", at=-33)
+        hop = Hop.objects.get(booking_id=order["id"], flight_id=early["id"])
+
+        def verify_due(kind, offset, airport, zone):
+            expected = self.base + timedelta(hours=offset)
+            stamp = expected.astimezone(ZoneInfo(zone)).strftime("%Y-%m-%d %H:%M %z")
+            for instant, due in [(expected - timedelta(microseconds=1), False), (expected, True)]:
+                with patch("django.utils.timezone.now", return_value=instant):
+                    current = self.get_job()
+                (batch,) = current["air_plan"]["batches"]
+                self.assertEqual(batch["id"], order["id"])
+                proof = batch["proof"]
+                actions = [a for a in current["followups"] if a["code"].startswith("air-proof-")]
+                if not due:
+                    self.assertIsNone(proof)
+                    self.assertEqual(actions, [])
+                    continue
+                self.assertIsNotNone(proof)
+                self.assertEqual(
+                    (
+                        proof["kind"],
+                        proof["hop"],
+                        proof["flight"],
+                        proof["code"],
+                        proof["airport"],
+                        proof["at"],
+                    ),
+                    (kind, hop.pk, early["id"], "PN719", airport, stamp),
+                )
+                self.assertEqual([a["code"] for a in actions], [f"air-proof-{kind}-{hop.pk}"])
+                for value in (airport, stamp, "PN719", self.jobs[0]["hbl"]):
+                    self.assertIn(value, actions[0]["notes"])
+
+        verify_due("depart", -32, "CNPVG", "Asia/Shanghai")
         (uplift,) = self.alerts()
         self.assertIn("PN719", uplift["notes"])
         self.assertIn("CNPVG", uplift["notes"])
         expected = (self.base - timedelta(hours=32)).astimezone(ZoneInfo("Asia/Shanghai"))
         self.assertIn(expected.strftime("%Y-%m-%d %H:%M %z"), uplift["notes"])
-        hop = Hop.objects.get(booking_id=order["id"], flight_id=early["id"])
         self.assertEqual(uplift["code"], f"air-proof-depart-{hop.pk}")
         self.assertIn(self.jobs[0]["hbl"], uplift["notes"])
         self.assertNotIn("PN721", str(uplift))
@@ -95,6 +128,7 @@ class ReceiptTests(GroundCase):
         self.enact(retry, uplift, 409)
         self.assertEqual(Task.objects.count(), 1)
         self.advance("departed", at=-32)
+        verify_due("arrive", -16, "DEFRA", "Europe/Berlin")
         (arrival,) = self.alerts()
         self.assertEqual(arrival["title"][0], "核对航段到达凭据")
         self.assertIn("DEFRA", arrival["notes"])

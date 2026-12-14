@@ -144,6 +144,33 @@ class SharedEquipment(GroundCase):
             [(v["id"], v["pieces"]) for v in b["batches"]],
             [(order["id"], 8), (replacement["id"], 4)],
         )
+
+        def arrivals(row):
+            result = []
+            for batch in row["batches"]:
+                self.assertEqual(len(batch["sectors"]), 1)
+                step = batch["sectors"][0]
+                self.assertTrue(step["final"])
+                self.assertIsNotNone(step["tally"])
+                result.append(
+                    (
+                        batch["id"],
+                        step["flight"],
+                        step["code"],
+                        step["tally"]["expected"],
+                        step["tally"]["pieces"],
+                    )
+                )
+            return result
+
+        self.assertEqual(arrivals(a), [(order["id"], f["id"], "PN341", 12, 12)])
+        self.assertEqual(
+            arrivals(b),
+            [
+                (order["id"], f["id"], "PN341", 8, 8),
+                (replacement["id"], next_f["id"], "PN345", 4, 4),
+            ],
+        )
         for row in (a, b):
             self.assertEqual(
                 (
