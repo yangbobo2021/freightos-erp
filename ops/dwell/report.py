@@ -5,8 +5,8 @@ from ..boards.base import cell, external, group, label, link, note, page, stamp,
 from ..boards.forms import pair
 from ..money import formatted
 from . import findings
-from .billing import current_deadline
 from .engine import METHODS, SIDES, STATES, today
+from .filing import current_deadline, filing_status
 from .observed import FMC_FIELDS
 from .rates import EVENTS, FLOW, KINDS, REGIMES, SEGMENT, bands, timing
 
@@ -90,12 +90,7 @@ def invoice(a, c, full):
     return group(
         "账单登记依据|Invoice record",
         [(v, c.invoice[k]) for k, v in INVOICE.items() if k in findings.posted(c.invoice, full)]
-        + [("最新异议截止日|File through", current_deadline(c))]
-        + [
-            ("延期凭证|Extension", row["through"] + " · " + row["by"] + " · " + row["evidence"])
-            for row in c.deadlines
-            if full
-        ],
+        + [("最新异议截止日|File through", current_deadline(c))],
     )
 
 
@@ -154,46 +149,6 @@ def history(a, versions):
     )
 
 
-def cases(a, rows):
-    return table(
-        "异议与答复|Disputes",
-        [
-            "编号|Reference",
-            "事由|Issue",
-            "受理|Raised",
-            "争议额|Disputed",
-            "经办|By",
-            "申请|Evidence",
-            "答复期限|Reply by",
-            "延期依据|Extensions",
-            "实际答复|Answered",
-            "减免|Relief",
-            "答复凭据|Decision",
-            "核实人|Verified by",
-        ],
-        [
-            [
-                d.reference,
-                d.subject,
-                d.raised,
-                formatted(d.amount, a.currency),
-                d.actor.user.username,
-                d.evidence,
-                d.reply_by,
-                " · ".join(
-                    t["previous"] + " → " + t["through"] + " " + t["by"] + " " + t["evidence"]
-                    for t in d.extensions
-                ),
-                d.answered,
-                formatted(d.reduction, a.currency) if d.reduction is not None else "",
-                d.outcome,
-                d.closed_by.user.username if d.closed_by_id else "",
-            ]
-            for d in rows
-        ],
-    )
-
-
 def charges(a):
     return table(
         "账单分摊轨迹|Posted allocations",
@@ -226,7 +181,9 @@ def report(a, x, error, full):
     r = a.tariff
     versions = list(a.calculations.select_related("requested__user", "reviewer__user"))
     c = versions[0] if versions and a.state not in ("watch", "void") else None
-    disputes = list(a.disputes.select_related("actor__user", "closed_by__user"))
+    disputes = list(
+        a.disputes.select_related("actor__user", "closed_by__user", "inspected", "calculation")
+    )
     notes = []
     prints = []
     if error:
@@ -268,13 +225,22 @@ def report(a, x, error, full):
                 "danger",
             )
         )
-        if c and current_deadline(c) and str(disputes[0].raised) > current_deadline(c):
-            notes.append(
-                note(
-                    "申请收到日晚于记录的异议期限，需人工核对延期及实际申请日期。|Received after recorded deadline. Verify extensions and filing date.",
-                    "danger",
+        if full:
+            status = filing_status(disputes[0])
+            if status == "late":
+                notes.append(
+                    note(
+                        "申请日晚于受理时记录的申请期限，请核查后续延期及实际送达。|Filed after the deadline on record at intake. Check subsequent extensions and delivery.",
+                        "danger",
+                    )
                 )
-            )
+            if status == "receipt_late":
+                notes.append(
+                    note(
+                        "收件日晚于登记的期限，申请日未知，不能据此判断提出申请是否及时。|Late receipt with no confirmed filing date. Verify actual submission.",
+                        "danger",
+                    )
+                )
     if a.regime != "contract":
         notes.append(
             note(
@@ -335,7 +301,9 @@ def report(a, x, error, full):
         parts(x) if x and "allocations" in x else None,
         *panels,
         invoice(a, c, full),
-        cases(a, disputes) if disputes else None,
+        findings.windows(versions) if full else None,
+        findings.cases(a, disputes) if full and disputes else None,
+        findings.actions(disputes) if full and disputes else None,
         charges(a) if versions else None,
         history(a, versions) if versions else None,
         timing(r),
@@ -368,6 +336,8 @@ def report(a, x, error, full):
             calculation=x,
             invoice=findings.posted(c.invoice, full) if c else {},
             inspection=latest,
+            filing_deadline=current_deadline(c) if full and c and a.regime != "contract" else None,
+            claims=[findings.claim(d) for d in disputes] if full else [],
             disputes=len(disputes),
         ),
     )

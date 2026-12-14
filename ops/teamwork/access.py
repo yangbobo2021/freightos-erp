@@ -36,7 +36,7 @@ def group(t):
             return "care"
         if slug.startswith("air-"):
             return "air"
-        if slug.startswith(("sea-", "ocean-")):
+        if slug == "container-fees" or slug.startswith(("sea-", "ocean-")):
             return "sea"
         if slug in ("certificates", "dossiers", "client-papers", "packing-plans"):
             return "docs"
@@ -93,6 +93,7 @@ class Eligibility:
 
 REVIEW_CHILDREN = {
     "broker-cases": "releases",
+    "container-fees": "disputes",
     "carrier-orders": "prices",
     "dispatch-notices": "editions",
     "service-cases": "plans",
@@ -175,6 +176,23 @@ def next_step(task, board, obj):
         roles = tuple(r for r in command.roles or board.write if r in STAFF and r in board.read)
         return Eligibility(roles, tuple(sorted({n for n in blocked if n})), code, obj.version)
 
+    if slug == "container-fees":
+        from ..dwell.followup import CHECK, CLAIM, VERIFY
+
+        if task.source == CLAIM and obj.state == "disputed":
+            claim = _related(obj, "disputes", answered=None)
+            return need("resolve", claim.actor_id) if claim else Eligibility()
+        if obj.state == "approved":
+            if task.source == CHECK:
+                return need("inspect")
+            if task.source == VERIFY:
+                from ..dwell.models import PortInvoice
+
+                row = PortInvoice.objects.filter(
+                    calculation__assessment=obj, calculation__revision=obj.revision
+                ).first()
+                return need("post", row.actor_id) if row and not row.held else Eligibility()
+        return Eligibility()
     if slug == "broker-cases":
         if obj.state == "review":
             notice = _related(obj, "releases", revision=obj.revision)

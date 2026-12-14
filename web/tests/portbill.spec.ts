@@ -178,6 +178,38 @@ test("review one supplier original against container days and post after correct
     await other.locator('main a[href^="/charges/"]').first().click()
     await expect(other.locator("main")).toContainText("150.00")
     await expect(other.locator("main")).toContainText(invoice)
+    const charge = other.url()
+    const payment = other.getByRole("link", { name: "申请付款", exact: true })
+    await expect(payment).toBeVisible()
+    await p.goto(a.link)
+    await open(p, "登记异议或减免申请", {
+      reference: "AP-CASE-" + id,
+      filed: day(-10),
+      raised: day(-8),
+      amount: "20.00",
+      subject: "Gate access",
+      evidence: "Received a request",
+    })
+    await save(p)
+    await expect(p.locator("h1 .badge")).toHaveText("异议中")
+    await open(p, "登记办理经过", { attempted: day(-6), evidence: "Carrier call" })
+    await save(p)
+    await expect(p.locator("main")).toContainText("Carrier call")
+    await other.reload()
+    await expect(other.locator("main")).toContainText("账单异议处理中，暂停核销")
+    await expect(payment).toHaveCount(0)
+    await other.goto(a.link)
+    await expect(other.locator("main")).toContainText("申请日在记录期限内")
+    await fit(other)
+    await open(other, "登记答复", {
+      answered: day(-4),
+      reduction: "0",
+      evidence: "Access records checked",
+    })
+    await save(other)
+    await expect(other.locator("h1 .badge")).toHaveText("已计费")
+    await other.goto(charge)
+    await expect(payment).toBeVisible()
   } finally {
     await other.close()
   }

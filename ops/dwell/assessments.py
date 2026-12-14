@@ -23,7 +23,7 @@ from ..boards.freight import PARTIES, ensure
 from ..contracts.calendar import offset
 from ..money import formatted
 from ..sea.models import SeaUnit
-from . import findings
+from . import findings, followup
 from .billing import Controls, latest
 from .engine import (
     EXTERNAL,
@@ -96,6 +96,12 @@ class Fees(Controls):
         "状态|State",
     )
     select = ("unit__booking__consol", "tariff__calendar", "party")
+
+    def perform(self, cmd, obj):
+        result = super().perform(cmd, obj)
+        if obj and cmd.code in followup.ACTIONS:
+            followup.reflect(self.req, obj)
+        return result
 
     def action(self, code, obj):
         from dataclasses import replace
@@ -193,6 +199,7 @@ class Fees(Controls):
                 invoice=findings.posted(c.invoice, findings.authorized(self.req)),
                 inspections=findings.evidence(c) if findings.authorized(self.req) else [],
                 extensions=c.deadlines if findings.authorized(self.req) else [],
+                claims=findings.claims(c) if findings.authorized(self.req) else [],
             )
         ), "application/json"
 

@@ -610,9 +610,12 @@ F104,web/tests/payables.spec.ts::One airline charge follows three imports throug
 F104,"web/tests/payables.spec.ts::read CSV charges, explain an AP variance and review the bill with its source"
 F106,ops/tests/test_dwell.py::DwellTests.test_us_import_invoice_review_and_filing_window
 F106,ops/tests/test_portbill.py::InvoiceTesting.test_ap_original_and_ocr_corrections_trace_to_the_checked_statement
+F106,ops/tests/test_portbill.py::InvoiceTesting.test_excess_before_posting_and_independent_work_items_leave_net_unchanged
 F106,ops/tests/test_portbill.py::InvoiceTesting.test_export_earliest_return_zero_free_time_requires_explicit_evidence
+F106,ops/tests/test_portbill.py::InvoiceTesting.test_late_receipt_does_not_replace_real_filing_or_unfreeze_after_an_attempt
 F106,ops/tests/test_portbill.py::InvoiceTesting.test_ordinary_carrier_clock_corrections_and_intervals_use_the_last_charge_day
 F106,ops/tests/test_portbill.py::InvoiceTesting.test_structural_discrepancies_and_missing_values_are_retained_without_a_payable
+F106,ops/tests/test_portbill.py::InvoiceTesting.test_upstream_notice_ties_both_invoices_and_occurs_once_for_the_edition
 F106,web/tests/portbill.spec.ts::review one supplier original against container days and post after correction
 F107,ops/tests/test_creditnotes.py::Credits.test_failure_on_second_original_rolls_back_first_and_rejection_allows_recheck
 F107,ops/tests/test_creditnotes.py::Credits.test_multiple_credit_rows_for_one_charge_require_evidence_and_combine

@@ -7,22 +7,17 @@ from django.utils import timezone
 
 from ..access import FINANCE, LEADS, revise
 from ..boards.base import command
-from ..boards.forms import choice, day, proof, text
+from ..boards.forms import choice, day, flag, proof, ref, text
 from ..boards.freight import ensure, money
 from ..charge_sources import issue, withdraw
-from ..contracts.calendar import offset
 from ..models import Shipment, Stage
 from ..money import require_amount
-from . import inspection
+from . import filing, inspection
 from .engine import today
 from .inspection import latest, verify
-from .models import DwellShare, FeeDispute
+from .models import DwellShare
 
 IN_REVIEW = ("review", "approved")
-
-
-def current_deadline(c):
-    return c.deadlines[-1]["through"] if c.deadlines else c.invoice.get("dispute_by")
 
 
 def invoice_record(a, c, d):
@@ -146,66 +141,79 @@ class Controls(inspection.Inspections):
 
     @command(
         "extend-window",
-        "追加异议期限|Extend filing window",
+        "协议延长申请期|Agreed filing extension",
         [
             day("through", "延至|Through"),
-            proof("上游转通知回执或书面延期依据|Upstream notice or extension"),
+            proof("书面延期依据|Filing extension agreement"),
         ],
         roles=FINANCE,
-        when=lambda a: a.state in ("posted", "disputed") and a.regime != "contract",
+        when=filing.can_extend,
     )
     def window(self, a, d):
-        c = latest(a)
-        old = current_deadline(c)
-        ensure(old and str(d["through"]) > old, "请提供新的申请期限。")
-        if a.side == "AP":
-            ensure(
-                d["through"] >= offset(date.fromisoformat(old), 30),
-                "按下游异议转通知追加时限需核实额外三十日。",
-            )
-        revise(
-            c,
-            deadlines=[
-                *c.deadlines,
-                dict(
-                    through=str(d["through"]),
-                    evidence=d["evidence"],
-                    by=self.req.member.user.username,
-                ),
-            ],
-        )
+        filing.extend(self.req, a, latest(a), d)
+
+    @command(
+        "pass-notice",
+        "登记无船承运人转通知|Record NVOCC notice",
+        [
+            text("upstream", "本单上游账单号|Upstream invoice", 100),
+            text("downstream", "对应下游账单号|Downstream invoice", 100),
+            text("request", "下游异议编号|Downstream dispute reference", 120),
+            ref("case", "本机构同箱下游申请|Local downstream claim", filing.RELATED, False),
+            day("received", "收到下游申请日|Downstream request received"),
+            day("notified", "上游收到转通知日|Upstream notice received"),
+            day("through", "已核实的额外申请期限|Confirmed extended filing deadline"),
+            flag(
+                "dual_role",
+                "本机构作为无船承运人对同一收费既为被计费方又为开票方|Verified NVOCC as both billed and billing party for this charge",
+            ),
+            proof(
+                "两份账单、申请、通知与展期凭据|Invoices, dispute, notice and extended window evidence"
+            ),
+        ],
+        roles=FINANCE,
+        when=lambda a: filing.can_extend(a, notice=True),
+        help="核实同一收费和实际通知回执后登记，不会向外发送。额外申请期与双方协议延长答复期分开记录。|Confirm the same charge and the actual notice. No external sending. Filing and response extensions are recorded separately.",
+    )
+    def notice(self, a, d):
+        filing.extend(self.req, a, latest(a), d, notice=True)
 
     @command(
         "dispute",
         "登记异议或减免申请|Raise dispute",
         [
             text("reference", "申请编号|Filing reference"),
+            day(
+                "filed",
+                "实际提出申请日|Filed on",
+                False,
+                hint="无法核实时留空，不以收件日替代。|Leave blank if unknown. Receipt does not establish filing.",
+            ),
             day("raised", "收到申请日|Request received"),
             money("amount", "争议金额|Disputed amount"),
             text("subject", "争议事由|Reason", 300),
             proof("申请与送达凭据|Request evidence"),
         ],
+        roles=FINANCE,
         when=lambda a: a.state in ("posted", "approved", "review"),
     )
     def dispute(self, a, d):
         amendable(a)
-        c = latest(a)
-        ensure(
-            d["raised"] <= today(a)
-            and str(d["raised"]) >= c.invoice.get("issued", c.snapshot["end"]),
-            "请核对申请日与计费、出账日期。",
-        )
-        ensure(require_amount(d["amount"], a.currency) <= c.net, "争议金额超过未减免的金额。")
-        ensure(not a.disputes.filter(reference=d["reference"]).exists(), "该申请已登记。")
-        self.add(
-            FeeDispute,
-            assessment=a,
-            actor=self.req.member,
-            previous=a.state,
-            reply_by=offset(d["raised"], 30),
-            **d,
-        )
-        revise(a, state="disputed")
+        filing.receipt(self, a, latest(a), d)
+
+    @command(
+        "attempt",
+        "登记办理经过|Record handling",
+        [
+            day("attempted", "实际办理日|Attempt date"),
+            proof("核实处理或联系的凭据|Evidence of action taken"),
+        ],
+        roles=FINANCE,
+        when=lambda a: a.state == "disputed",
+        help="记录实际办理，保留答复跟进及核销冻结。|Record an attempt without closing the case or releasing settlement.",
+    )
+    def attempt(self, a, d):
+        filing.attempt(self.req, a, d)
 
     @command(
         "extend",
@@ -227,20 +235,39 @@ class Controls(inspection.Inspections):
                     through=str(d["through"]),
                     evidence=d["evidence"],
                     by=self.req.member.user.username,
+                    at=timezone.now().isoformat(),
                 ),
             ],
         )
 
-    @command(
-        "resolve",
-        "登记答复|Resolve dispute",
-        [
-            day("answered", "实际答复日|Answered"),
-            money("reduction", "同意减免额，驳回填 0|Reduction, zero to deny", lo=0),
+    def decision_fields(self, a):
+        case = a.disputes.select_related("inspected").get(answered=None)
+        fields = [day("answered", "实际答复日|Answered")]
+        if filing.excess(latest(a), case.inspected):
+            fields.append(
+                money(
+                    "correction",
+                    "仅更正多列部分，核定额不变|Invoiced excess corrected without reducing approved net",
+                    lo=0,
+                    default="0",
+                )
+            )
+        return [
+            *fields,
+            money(
+                "reduction",
+                "核定净额另行减免，无减免填 0|Approved net reduction, zero if none",
+                lo=0,
+            ),
             proof(
                 "答复依据，已出账减免含原票作废或冲销回执|Decision evidence including void or reversal receipt for billed reductions"
             ),
-        ],
+        ]
+
+    @command(
+        "resolve",
+        "登记答复|Resolve dispute",
+        "decision_fields",
         roles=LEADS,
         when=lambda a: a.state == "disputed",
         style="primary",
@@ -251,8 +278,16 @@ class Controls(inspection.Inspections):
         ensure(case.actor_id != self.req.member.pk, "请由非登记人核对实际答复。")
         ensure(case.raised <= d["answered"] <= today(a), "答复日在受理日之前或尚未发生。")
         relief = require_amount(d["reduction"], a.currency, positive=False)
-        ensure(relief <= case.amount, "减免额超过申请金额。")
         c = latest(a)
+        correction = require_amount(d.get("correction", "0"), a.currency, positive=False)
+        ensure(correction <= filing.excess(c, case.inspected), "票面更正超过同币种的多列金额。")
+        ensure(
+            relief <= c.net and relief + correction <= case.amount, "减免和更正超过核定或申请金额。"
+        )
+        ensure(
+            all(item["attempted"] <= str(d["answered"]) for item in case.attempts),
+            "答复日在已登记的办理日期之前。",
+        )
         if relief:
             for row in c.shares.select_related("charge__shipment"):
                 if row.charge_id:
@@ -262,6 +297,7 @@ class Controls(inspection.Inspections):
             case,
             answered=d["answered"],
             reduction=relief,
+            correction=correction,
             outcome=d["evidence"],
             closed_by=self.req.member,
         )

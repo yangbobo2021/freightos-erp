@@ -3,8 +3,10 @@ import json
 from datetime import date, timedelta
 from decimal import Decimal
 
-from ops.dwell.models import PortInvoice
-from ops.models import Charge, Role
+from ops.dwell.followup import CHECK, CLAIM, VERIFY
+from ops.dwell.models import Assessment, FeeDispute, PortInvoice
+from ops.models import Charge, Membership, Role, Task
+from ops.teamwork.access import requirements
 
 from .contracts import calendar
 from .test_dwell import DwellCase
@@ -268,3 +270,185 @@ class InvoiceTesting(DwellCase):
         self.reviewer()
         self.act(a, "post", self.posting(a, match), 409)
         self.assertEqual(Charge.objects.count(), 1)
+
+    def active(self, a, kind):
+        items = Task.objects.filter(
+            workspace=self.workspace, work_link=a["link"], managed=True, completed_at=None
+        )
+        if kind is None:
+            self.assertFalse(items.exists())
+            return None
+        row = items.get()
+        self.assertEqual(row.source, kind)
+        return row
+
+    def claim_input(self, **change):
+        return dict(
+            dict(
+                reference="D1",
+                subject="Invoice issue",
+                amount="12.00",
+                evidence="Received application",
+                raised=self.date(-1),
+            ),
+            **change,
+        )
+
+    def test_excess_before_posting_and_independent_work_items_leave_net_unchanged(self):
+        a = self.precheck()
+        d = self.invoice_fields(a, issued=self.date(-25), received=self.date(-23))
+        actual = Decimal(d["net"])
+        held = self.enter(a, dict(d, net=str(actual * 3)))
+        check = self.active(a, CHECK)
+        who = Membership.objects.get(workspace=self.workspace, user=self.owner)
+        self.assertEqual(check.owner_id, who.pk)
+        self.assertEqual(requirements(check).operation, "inspect")
+        self.assertNotIn(d["invoice"], check.notes)
+        self.assertEqual(str(check.due_on), self.date(5))
+        self.act(a, "extend-window", dict(through=self.date(7), evidence="Written agreement"))
+        later = self.active(a, CHECK)
+        self.assertEqual(later.pk, check.pk)
+        self.assertEqual(str(later.due_on), self.date(7))
+        self.assertGreater(later.version, check.version)
+        base = self.claim_input(amount=str(actual * 2), filed=self.date(-16), raised=self.date(-12))
+        self.act(a, "dispute", dict(base, amount=str(actual * 4)), 400)
+        self.act(a, "dispute", dict(base, filed=self.date(-10)), 400)
+        self.act(a, "dispute", base)
+        duty = self.active(a, CLAIM)
+        self.assertEqual(str(duty.due_on), self.date(18))
+        self.assertIn(who.pk, requirements(duty).blocked)
+        claim = FeeDispute.objects.get()
+        self.assertEqual(claim.inspected.edition, held["edition"])
+        self.assertEqual(str(claim.file_by), self.date(7))
+        self.act(a, "extend", dict(through=self.date(21), evidence="Both parties agreed"))
+        self.assertEqual(str(self.active(a, CLAIM).due_on), self.date(21))
+        reply = dict(attempted=self.date(-4), evidence="Contact with billing office")
+        self.act(a, "attempt", dict(reply, attempted=self.date(-13)), 400)
+        self.act(a, "attempt", dict(reply, attempted=self.date(1)), 400)
+        self.act(a, "attempt", reply)
+        self.act(a, "attempt", reply, 400)
+        self.assertEqual(self.active(a, CLAIM).pk, duty.pk)
+        self.assertEqual(self.extra(a)["claims"][0]["attempts"][0]["deadline"], self.date(21))
+        decision = dict(
+            answered=self.date(-2),
+            correction=str(actual * 2),
+            reduction=0,
+            evidence="Correct excess only",
+        )
+        self.act(a, "resolve", decision, 400)
+        self.reviewer()
+        self.act(a, "resolve", dict(decision, answered=self.date(-5)), 400)
+        self.act(a, "resolve", dict(decision, reduction=10), 400)
+        self.act(a, "resolve", decision)
+        self.assertEqual(str(self.active(a, CHECK).due_on), self.date(7))
+        record = self.back(a)["claims"][0]
+        self.assertEqual(Decimal(record["correction"]), actual * 2)
+        self.assertEqual(Decimal(record["reduction"]), 0)
+        self.assertFalse(Charge.objects.exists())
+        self.author()
+        clean = self.enter(a, d)
+        self.assertEqual(self.extra(a)["filing_deadline"], self.date(5))
+        review = self.active(a, VERIFY)
+        self.assertIn(who.pk, requirements(review).blocked)
+        self.assertNotIn(Role.PRICING, requirements(review).roles)
+        self.reviewer()
+        self.act(a, "post", self.posting(a, clean))
+        self.active(a, None)
+        self.assertEqual(Charge.objects.get().amount, actual)
+        self.assertEqual(self.back(a)["extensions"][0]["inspection"], 1)
+        self.assertEqual(self.back(a)["claims"][0]["inspection"], 1)
+
+    def test_late_receipt_does_not_replace_real_filing_or_unfreeze_after_an_attempt(self):
+        a = self.precheck("fmc", start=-70, end=-62)
+        item = self.enter(a, self.invoice_fields(a, issued=self.date(-55), received=self.date(-54)))
+        self.reviewer()
+        self.act(a, "post", self.posting(a, item))
+        self.author()
+        for n, (day, status) in enumerate(
+            ((-25, "on_time"), (None, "receipt_late"), (-24, "late"))
+        ):
+            self.act(
+                a,
+                "dispute",
+                self.claim_input(
+                    reference="AP" + str(n),
+                    filed=self.date(day) if day else None,
+                    raised=self.date(-23),
+                ),
+            )
+            case = self.extra(a)["claims"][0]
+            self.assertEqual(case["filing_status"], status)
+            self.assertEqual(case["file_by"], self.date(-25))
+            self.assertEqual(case["reply_by"], self.date(7))
+            self.act(a, "attempt", dict(attempted=self.date(-21), evidence="Private reference"))
+            c = Charge.objects.get()
+            self.assertTrue(self.call("get", f"charges/{c.pk}")["origin"]["held"])
+            self.reviewer()
+            self.act(a, "resolve", dict(answered=self.date(-3), reduction=0, evidence="Denied"))
+            self.author()
+            self.active(a, None)
+        self.assertEqual(len(self.back(a)["claims"]), 3)
+        self.use(self.member(Role.SALES), self.workspace)
+        self.assertFalse(self.back(a)["claims"])
+        self.assertNotIn("Private reference", str(self.view(a)))
+
+    def test_upstream_notice_ties_both_invoices_and_occurs_once_for_the_edition(self):
+        ap = self.precheck("fmc")
+        pay = self.invoice_fields(
+            ap, issued=self.date(-32), received=self.date(-31), invoice="AP-746"
+        )
+        self.enter(ap, dict(pay, contact=""))
+        row = Assessment.objects.get(pk=ap["id"])
+        ar = self.assess({"id": row.unit_id}, {"id": row.tariff_id}, side="AR", regime="nvocc")
+        self.act(ar, "anchors", self.changes(start=self.date(-50), end=self.date(-42)))
+        self.confirm(ar)
+        due = self.invoice_fields(
+            ar,
+            invoice="AR-42",
+            upstream=pay["invoice"],
+            issued=self.date(-24),
+            received=self.date(-23),
+        )
+        match = self.enter(ar, due)
+        self.reviewer()
+        self.act(ar, "post", self.posting(ar, match))
+        self.author()
+        self.act(ar, "dispute", self.claim_input(raised=self.date(-20)))
+        case = FeeDispute.objects.get()
+        self.assertNotIn("pass-notice", [item["code"] for item in self.view(ar)["commands"]])
+        notice = dict(
+            upstream=pay["invoice"],
+            downstream=due["invoice"],
+            dual_role=True,
+            request=case.reference,
+            case=case.pk,
+            received=self.date(-20),
+            notified=self.date(-19),
+            through=self.date(28),
+            evidence="Both role and notice records",
+        )
+        for bad in [
+            dict(dual_role=False),
+            dict(downstream="AR-99"),
+            dict(received=self.date(-18)),
+            dict(notified=self.date(-21)),
+            dict(notified=self.date(2)),
+            dict(upstream="AP-X"),
+            dict(through=self.date(27)),
+        ]:
+            self.act(ap, "pass-notice", dict(notice, **bad), 400)
+        self.act(ap, "pass-notice", notice)
+        self.assertEqual(str(self.active(ap, CHECK).due_on), self.date(28))
+        self.act(ap, "pass-notice", dict(notice, through=self.date(58)), 400)
+        self.act(
+            ap, "extend-window", dict(through=self.date(29), evidence="Another day by agreement")
+        )
+        ext = self.back(ap)["extensions"]
+        self.assertEqual([i["kind"] for i in ext], ["notice", "agreement"])
+        self.assertEqual(ext[0]["related"], ar["id"])
+        self.assertEqual(str(self.active(ap, CHECK).due_on), self.date(29))
+        self.assertEqual(str(self.active(ar, CLAIM).due_on), self.date(10))
+        self.reviewer()
+        self.act(ap, "void", dict(evidence="Invoice withdrawn"))
+        self.active(ap, None)
+        self.active(ar, CLAIM)
