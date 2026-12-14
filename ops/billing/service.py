@@ -106,7 +106,7 @@ def updated_lines(req, data):
     return lines
 
 
-def draft(req, existing=None, *, payload=None):
+def draft(req, existing=None, *, payload=None, run=None):
     if existing and hasattr(existing, "supplier_link"):
         raise ValidationError("此账单依据供应商原件生成。请撤销退回单后重新从原件核对。")
     form = Form(data=payload if payload is not None else req.data)
@@ -147,7 +147,13 @@ def draft(req, existing=None, *, payload=None):
         revise(b, edition=b.edition + 1, **d)
     else:
         b = FreightBill.objects.create(
-            workspace=ws, direction=direction, party=party, currency=currency, number=number, **d
+            workspace=ws,
+            direction=direction,
+            party=party,
+            currency=currency,
+            number=number,
+            run=run,
+            **d,
         )
     for line in lines:
         line.bill = b
@@ -193,6 +199,10 @@ def validated(req, b):
             or references(c.shipment) != r.shipment
         ):
             raise Conflict("费用或运输信息已变化，请退回并更新草稿。")
+    if b.run_id:
+        from .receivables import ensure_account
+
+        ensure_account(req, b, records)
     return records
 
 

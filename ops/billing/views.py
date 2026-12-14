@@ -26,6 +26,7 @@ def bill_data(b, detail=True):
     )
     if detail:
         data["lines"] = rows
+        data["run"] = dict(id=b.run_id, number=b.run.number) if b.run_id else None
         data["contacts"] = contact.list_contacts(b)
         data["credits"] = credits.list_credits(b)
         linked = getattr(b, "supplier_link", None)

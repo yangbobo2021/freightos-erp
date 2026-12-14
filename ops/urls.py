@@ -4,6 +4,7 @@ from rest_framework.routers import SimpleRouter
 
 from .airports import Airports
 from .assistant import Assistant
+from .billing import runs as bill_runs
 from .billing.accruals import Accruals
 from .billing.cash_view import CashFlow
 from .billing.collection_views import Collections
@@ -113,6 +114,13 @@ urlpatterns = (
         path("imports/", Imports.as_view()),
         path("imports/preview/", SheetPreview.as_view()),
         path("cashflow/", CashFlow.as_view()),
+        path("bill-runs/", bill_runs.Runs.as_view()),
+        path(
+            "bill-runs/<int:pk>/",
+            bill_runs.Runs.as_view(http_method_names=["get", "head", "options"]),
+        ),
+        path("bill-runs/candidates/", bill_runs.Pick.as_view()),
+        path("bill-runs/preview/", bill_runs.Preview.as_view()),
         path("aging/", Aging.as_view()),
         path("overview/", Overview.as_view()),
         path("decisions/", Decisions.as_view()),

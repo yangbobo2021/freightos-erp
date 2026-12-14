@@ -880,3 +880,64 @@ class ConcurrentOperations(TransactionTestCase):
         self.assertEqual(self.post(self.owner, "customers", dict(name="Too late")).status_code, 503)
         self.assertEqual(Payment.objects.get().amount, 1000)
         self.assertEqual(Customer.objects.count(), 1)
+
+    def test_two_finance_users_confirm_overlapping_receivable_runs(self):
+        from ops.billing.models import BillLine, FreightBill, ReceivableRun
+
+        account = self.post(self.owner, "customers", dict(name="Textiles")).json()
+        job = self.post(
+            self.owner,
+            "shipments",
+            dict(
+                customer=account["id"],
+                origin="CNSHA",
+                destination="NLRTM",
+                quantity=1,
+                equipment="20GP",
+            ),
+        ).json()
+        for item, amount, currency in [("Freight", "150", "USD"), ("Delivery", "30500", "JPY")]:
+            line = self.post(
+                self.owner,
+                "charges",
+                dict(
+                    shipment=job["id"],
+                    party=account["name"],
+                    direction="AR",
+                    item=item,
+                    currency=currency,
+                    amount=amount,
+                ),
+            )
+            self.assertEqual(line.status_code, 201, line.data)
+        requests = []
+        for u in [self.owner, self.peer]:
+            client = APIClient()
+            client.force_authenticate(u)
+            listing = client.get(
+                "/api/bill-runs/candidates/", HTTP_X_WORKSPACE=str(self.space.pk)
+            ).json()
+            plan = dict(
+                submit=True,
+                scope=listing["scope"],
+                token=listing["token"],
+                items=[dict(id=row["id"]) for g in listing["documents"] for row in g["rows"]],
+            )
+            trial = self.post(u, "bill-runs/preview", plan)
+            self.assertEqual(trial.status_code, 200, trial.data)
+            requests.append(
+                (
+                    u,
+                    dict(
+                        plan, digest=trial.json()["digest"], checked=True, evidence="Team signoff"
+                    ),
+                    uuid4(),
+                )
+            )
+        results = self.race("bill-runs", requests)
+        self.assertEqual(sorted(code for code, _ in results), [201, 409], results)
+        self.assertEqual(ReceivableRun.objects.count(), 1)
+        self.assertEqual(FreightBill.objects.count(), 2)
+        self.assertEqual(BillLine.objects.filter(reserved=True).count(), 2)
+        self.assertEqual(Charge.objects.filter(state="estimated").count(), 2)
+        self.assertEqual(Audit.objects.filter(action="bill_run").count(), 2)

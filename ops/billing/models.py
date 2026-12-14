@@ -4,7 +4,24 @@ from django.db import models as m
 from ..models import Charge, Membership, Numbered, Record
 
 
+class ReceivableRun(Numbered):
+    actor = m.ForeignKey(Membership, on_delete=m.PROTECT, related_name="+")
+    issue_on = m.DateField()
+    cutoff = m.DateField()
+    evidence = m.CharField(max_length=300)
+    submitted = m.BooleanField()
+    bills_count = m.PositiveSmallIntegerField()
+    lines_count = m.PositiveIntegerField()
+    criteria = m.JSONField()
+    totals = m.JSONField()
+    snapshot = m.JSONField()
+    digest = m.CharField(max_length=64)
+
+
 class FreightBill(Numbered):
+    run = m.ForeignKey(
+        ReceivableRun, on_delete=m.PROTECT, related_name="bills", null=True, editable=False
+    )
     direction = m.CharField(max_length=2, choices=[("AR", "应收"), ("AP", "应付")])
     party = m.CharField(max_length=160)
     currency = m.CharField(max_length=3)

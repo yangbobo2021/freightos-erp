@@ -1853,5 +1853,14 @@
   "交接清单、岗位或接手人的工作量已有变化，请重新预览。": "Responsibilities, roles or workloads have changed. Preview again.",
   "本机正在读取其他扫描件，请稍后重试。": "The local reader is processing another scan. Try again shortly.",
   "该实例已暂停服务，请联系管理员。": "Service is paused. Contact your administrator.",
-  "请逐项确认扫描差异，修改后需重新核对最终采用值。": "Check each conflicting reading and confirm the final value after any edits."
+  "请逐项确认扫描差异，修改后需重新核对最终采用值。": "Check each conflicting reading and confirm the final value after any edits.",
+  "请核对预估截止日和制单日，截止日不得晚于制单日，两者都不得晚于今天。": "Check the estimate cutoff and issue date. The cutoff must be on or before issue, and both dates must be no later than today.",
+  "制单范围、费用、运输或抬头资料已变化，请刷新清单。": "The billing scope, charges, transport or party details changed. Refresh the list.",
+  "请核对内含税额，每行不得超过该行应收金额。": "Check the included tax. It cannot exceed the receivable amount on a line.",
+  "有费用不在当前可选范围，请刷新清单。": "Some charges are outside the available selection. Refresh the list.",
+  "一次最多准备 30 张账单，请减少所选费用或按往来方分批办理。": "Prepare up to 30 bills at a time. Select fewer charges or split the run by party.",
+  "请使用有效请求标识确认批量制单。": "Provide a valid request key to confirm the billing run.",
+  "请记录批量制单依据，送审前需核实抬头、金额、内含税与账期。": "Enter the reason for the run. Check parties, amounts, included tax and payment terms before submitting.",
+  "制单预览已变化，请重新预览后确认。": "The billing preview changed. Preview again before confirming.",
+  "当前往来档案、地址或账期与批次不符，请撤销该账单后重新核对制单。": "The current party, address or terms no longer match the run. Cancel the bill and review the details before preparing a new one."
 }

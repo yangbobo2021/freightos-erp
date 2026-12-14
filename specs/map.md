@@ -213,3 +213,4 @@ meta.md       规约的规约
 | [opening.md](packages/opening.md) | 在途业务与期初往来 |
 | [responsibility.md](packages/responsibility.md) | 在办责任与岗位交接 |
 | [scan.md](packages/scan.md) | 扫描凭据与识别核对 |
+| [receivables.md](packages/receivables.md) | 按期批量制单 |
