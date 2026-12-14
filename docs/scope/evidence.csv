@@ -219,10 +219,13 @@ F002,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an
 F003,ops/tests/test_allocation.py::AllocationTests.test_road_delegate_and_contracted_legs_bind_the_choice
 F003,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 F003,ops/tests/test_seaassembly.py::SeaAssemblyTests.test_fcl_and_non_container_job_inherit_physical_type
+F003,"web/tests/carriage.spec.ts::Carrier waybill, final mile exception and partial receipts close a parcel job without a fleet"
+F003,web/tests/hubs.spec.ts::receive hub freight and independently approve the agent clearing
 F004,ops/tests/test_hubs.py::TransferTests.test_consolidate_split_and_hold_one_bill
 F004,ops/tests/test_hubs.py::TransferTests.test_missed_connection_reroutes_remainder
 F004,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 F004,ops/tests/test_transit.py::TransitTests.test_inland_arrival_before_deferred_transit_and_delivery
+F004,"web/tests/hubs.spec.ts::review onward transfers, release booked space and follow the job link"
 F005,ops/tests/test_ocean.py::BookingTests.test_actual_application_amendment_confirmation_and_schedule_reconciliation
 F005,ops/tests/test_ocean.py::BookingTests.test_co_load_proposals_exclude_cutoff_and_full_capacity_and_recheck_versions
 F005,ops/tests/test_ocean.py::BookingTests.test_import_full_container_for_forwarder_cancel_after_booking
@@ -320,6 +323,7 @@ F028,ops/tests/test_sharing.py::SharingTests.test_require_applicable_terms_and_r
 F028,web/tests/hubs.spec.ts::receive hub freight and independently approve the agent clearing
 F029,ops/tests/test_sharing.py::SharingTests.test_cost_owners_rounding_adjustments_and_reversal
 F029,ops/tests/test_sharing.py::SharingTests.test_require_applicable_terms_and_recheck_before_posting
+F029,web/tests/hubs.spec.ts::receive hub freight and independently approve the agent clearing
 F030,ops/tests/test_sharing.py::SharingTests.test_cost_owners_rounding_adjustments_and_reversal
 F030,ops/tests/test_sharing.py::SharingTests.test_loss_existing_income_and_withdraw
 F030,web/tests/hubs.spec.ts::receive hub freight and independently approve the agent clearing
@@ -680,7 +684,11 @@ F111,ops/tests/test_postings.py::Activity.test_query_distinguishes_cash_from_app
 F111,"web/tests/funds.spec.ts::prepay from a job, match a later invoice, return a residual and reconcile cash"
 F111,"web/tests/principal.spec.ts::reconcile funds, agency fees and partial principal payments through two desks"
 F112,ops/tests/test_care.py::Requests.test_request_can_be_completed_after_missing_details_and_verified_handover
+F112,ops/tests/test_clientservices.py::ClientServices.test_messages_questions_and_client_boundaries
 F112,ops/tests/test_decisions.py::DecisionsTests.test_missing_data_and_conflicts
+F112,ops/tests/test_submissions.py::SubmissionTests.test_return_upload_new_revision_preserves_receipt_and_staged_document
+F112,"web/tests/clientservices.spec.ts::customer accepts additional work, disputes completion and confirms a corrected outcome before billing"
+F112,web/tests/submissions.spec.ts::ask for papers and return the first version before recording a new original
 F113,ops/tests/test_agenda.py::AirAgenda.test_first_live_leg_cutoff_and_change_path
 F113,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 F113,ops/tests/test_hubs.py::TransferTests.test_missed_connection_reroutes_remainder
@@ -771,6 +779,9 @@ F129,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_r
 F129,ops/tests/test_impact.py::AirImpact.test_approved_house_and_new_flight_evidence_only_show_allocated_pieces
 F129,ops/tests/test_ocean.py::BookingTests.test_actual_application_amendment_confirmation_and_schedule_reconciliation
 F129,ops/tests/test_schedule.py::ScheduleTests.test_preview_effect_confirm_replay_and_replacement
+F129,"web/tests/carrierchanges.spec.ts::Air notice from the dashboard traces evidence, short connections and booking work"
+F129,web/tests/carrierchanges.spec.ts::Dispatch must recalculate shared space after a capacity change and can confirm just one booking
+F129,"web/tests/carrierchanges.spec.ts::Ocean email follows the original sailing, flags changed dates and keeps messages private"
 F130,ops/tests/test_care.py::Requests.test_dispute_rework_and_one_set_of_estimates_in_grouped_settlement
 F130,ops/tests/test_dwell.py::DwellTests.test_split_reversal_dispute_and_reissue
 F130,ops/tests/test_money.py::MoneyTests.test_currency_scale_quote_surcharges_weight_breaks_and_history
@@ -903,6 +914,8 @@ F174,web/tests/supply.spec.ts::compare a supply counteroffer and re-open negotia
 F175,ops/tests/test_replenishment.py::ReplenishmentTests.test_counter_offer_recompute_independent_signoff_and_atomic_orders
 F175,ops/tests/test_replenishment.py::ReplenishmentTests.test_lead_time_limits_expired_readings_and_zero_sales
 F176,ops/tests/test_supply.py::SupplyTests.test_actual_shortfall_and_delivery_gate
+F204,ops/tests/test_accounts.py::MembershipTests.test_membership_invite_and_removal
+F204,ops/tests/test_portal.py::ClientGrants.test_account_switching_and_unauthorized_grant_management
 F204,web/tests/00-export.spec.ts::admit a read-only colleague and deactivate their membership
 F208,ops/tests/test_retention.py::Planned.test_damaged_copy_stops_removal_but_a_new_archive_can_still_be_taken
 F208,ops/tests/test_retention.py::Planned.test_one_source_and_capture_per_interval_including_concurrent_checks
@@ -1506,6 +1519,8 @@ K002,ops/tests/test_opening.py::CutoverFiles.test_validate_every_row_then_bind_o
 K002,ops/tests/test_pricing.py::PricingTests.test_approval_snapshot_duplicate_requests_and_conversion
 K002,ops/tests/test_product.py::ProfileTests.test_profiles_are_independent_and_closing_blocks_old_replay_and_invites
 K002,ops/tests/test_takeover.py::Continuation.test_approval_rechecks_for_changes_and_rolls_back_all_if_one_guard_fails
+K002,web/tests/billruns.spec.ts::Keep a stale draft selection visible and show how to refresh it in English
+K002,web/tests/opening.spec.ts::Withdraw a cutover while a manager is reviewing and preserve the audit trail
 K004,ops/tests/test_air.py::AirTests.test_local_flight_clocks_resolve_exact_airports_for_registration_and_changes
 K004,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_booking_lifecycle
 K004,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
