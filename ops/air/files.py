@@ -21,6 +21,7 @@ from ..boards.base import (
     table,
 )
 from ..boards.forms import Lookup, area, choice, instant, proof, ref, text
+from ..carriage import outturn
 from ..freight import verify_cargo
 from ..localization import message as localized
 from ..models import Stage
@@ -144,13 +145,14 @@ class AirFiles(Board):
     def display(self, r):
         c = r.consol
         houses = list(
-            r.houses.select_related("shipment", "credential")
+            r.houses.select_related("shipment", "shipment__delivery_variance", "credential")
             .prefetch_related("loads__booking")
             .order_by("id")
         )
         orders = list(r.bookings.prefetch_related("hops__flight").order_by("id"))
         spare = sum((remaining(h) for h in houses), Amount())
         notices = []
+        short = [(h, v) for h in houses if (v := getattr(h.shipment, "delivery_variance", None))]
         if r.state == "open":
             if spare.pieces:
                 notices.append(
@@ -250,6 +252,30 @@ class AirFiles(Board):
                     for h in houses
                 ],
             ),
+            table(
+                "少到后的交付核对|Short landing and delivery",
+                [
+                    "运单|Waybill",
+                    "原委托|Booked",
+                    "已核准未补回|Confirmed shortfall",
+                    "核准交付|Approved",
+                    "状态|Status",
+                    "核对单|Review",
+                ],
+                [
+                    [
+                        h.label,
+                        h.pieces,
+                        h.pieces - v.basis["maximum"],
+                        v.contents.get("packages") if v.verified else "—",
+                        state(v.state, outturn.STATUSES),
+                        link(v, outturn.SLUG),
+                    ]
+                    for h, v in short
+                ],
+            )
+            if short
+            else None,
             advice.audit(advice.original(r)),
             disclosure.links(self.req, AirDisclosure.objects.filter(house__file=r)),
             table(
@@ -464,7 +490,7 @@ class AirFiles(Board):
                 Lookup(
                     AirCredential,
                     ("shipper", "reference", "number", "issuer"),
-                    lambda a: f"{a.shipper} · {a.reference} · {a.valid_until}",
+                    lambda a: f"{a.number} · {a.shipper} · {a.reference} · {a.valid_until}",
                     {"state": "verified"},
                 ),
                 False,
@@ -590,7 +616,7 @@ class AirFiles(Board):
                 "请核对每个分单的航段到货和差异处理。",
             )
             demand(not house.incidents.filter(state="open").exists(), "仍有未结航空差异。")
-            for event in house.incidents.filter(state="closed"):
+            for event in house.incidents.filter(state__in=("closed", "claim")):
                 demand(
                     datetime.fromisoformat(event.history[-1]["at"]) <= d["received"],
                     "拆单早于差异核实时间。",
@@ -600,6 +626,8 @@ class AirFiles(Board):
             "拆单早于最后一批到达。",
         )
         revise(r, state="reconciled", received=d["received"], evidence=d["evidence"])
+        for h in r.houses.filter(incidents__state="claim").select_related("shipment").distinct():
+            outturn.sync(self.req, h.shipment)
 
     def release_fields(self, r):
         return [
@@ -638,11 +666,16 @@ class AirFiles(Board):
             not j.milestones.filter(occurred_on__gt=timezone.localdate(d["at"])).exists(),
             "放货时间早于单票节点。",
         )
+        authority = outturn.ready(j)
+        if authority:
+            demand(d["at"] >= authority.verified, "实物放货早于短少交付核准。")
         revise(h, released_at=d["at"], release_to=d["release_to"], receipt=d["evidence"])
         record_event(
             self.req,
             j,
             "air_release",
+            pieces=authority.contents["packages"] if authority else h.pieces,
+            authority=authority.number if authority else "",
             master=r.waybill.code,
             house=h.label,
             recipient=d["release_to"],

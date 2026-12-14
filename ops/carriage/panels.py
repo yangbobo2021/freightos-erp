@@ -101,7 +101,9 @@ def display(board, r):
             note(
                 "请先解决点收差异，再核对承运交接。|Resolve the outturn discrepancy before handover.",
                 "warning",
-                f"/work/sea-claims?shipment={j.pk}",
+                f"/work/air-incidents?shipment={j.pk}"
+                if j.mode == "air"
+                else f"/work/sea-claims?shipment={j.pk}",
             )
         )
     amended = []

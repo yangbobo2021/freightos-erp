@@ -84,6 +84,8 @@ def contents(c, private):
 
 
 def amendable(r):
+    if r.shipment.mode == "air" and r.shipment.airhouses.filter(released_at__isnull=False).exists():
+        return False
     order = outturn.destination(r.shipment)
     return (
         not order

@@ -2096,5 +2096,8 @@
   "请由原提交人撤回交付核对。": "Only the original submitter can withdraw this proposal.",
   "请核对交付核准和签收时间。": "Check the delivery approval and receipt times.",
   "核对件数不能少于已有签收件数。": "Delivery scope cannot be smaller than the signed quantity.",
-  "请核对提货和更正授权的时间。": "Check the collection time and amendment authority."
+  "请核对提货和更正授权的时间。": "Check the collection time and amendment authority.",
+  "实物放货早于短少交付核准。": "Release predates approval of the reduced delivery scope.",
+  "请由原经办人撤回未补回记录。": "Only the original submitter can withdraw this shortfall.",
+  "请由另一位主管核准未补回记录。": "A different manager must review this shortfall."
 }

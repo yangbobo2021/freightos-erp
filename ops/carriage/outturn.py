@@ -127,8 +127,59 @@ def sea(job):
         return dict(kind="sea", at=at.isoformat(), min=floor, max=ceiling, rows=rows)
 
 
+def air(job):
+    if job.mode != "air":
+        return
+    from ..air.models import AirIncident
+
+    rows = []
+    available = job.packages
+    cases = (
+        AirIncident.objects.filter(
+            workspace_id=job.workspace_id,
+            house__shipment=job,
+            house__file__state__in=("reconciled", "released"),
+            kind="short",
+            state="claim",
+            hop__active=True,
+        )
+        .select_related("house__file", "hop__flight")
+        .order_by("pk")
+    )
+    for c in cases:
+        # Each batch is a separate allocation, never a replacement for another house.
+        source = next(s for s in c.hop.tallies if s["house"] == c.house.label)
+        present = source["pieces"] + c.recovered
+        available -= c.pieces - c.recovered
+        rows.append(
+            dict(
+                id=c.pk,
+                version=c.version,
+                name=c.number,
+                link=route("air-incidents", c.pk),
+                reference=c.hop.flight.code,
+                before=source["expected"],
+                received=source["pieces"],
+                recovered=c.recovered,
+                after=present,
+                pieces=present,
+                goods=job.goods,
+                marks=c.house.label,
+                when=c.history[-1]["at"],
+            )
+        )
+    if rows:
+        return dict(
+            kind="air",
+            at=c.house.file.received.isoformat(),
+            min=available,
+            max=available,
+            rows=rows,
+        )
+
+
 def facts(job):
-    evidence = [item for item in (hub(job), sea(job)) if item]
+    evidence = [item for item in (hub(job), sea(job), air(job)) if item]
     if not evidence:
         return
     return dict(
@@ -224,6 +275,15 @@ def current(r):
 def investigating(job):
     from ..sea.models import SeaClaim
 
+    if job.mode == "air":
+        from ..air.models import AirIncident
+
+        return AirIncident.objects.filter(
+            house__shipment=job,
+            house__file__state="open",
+            kind="short",
+            state__in=("open", "claim"),
+        ).exists()
     return (
         job.mode in ("ocean", "river", "multimodal")
         and SeaClaim.objects.filter(item__part__shipment=job, state="open").exists()

@@ -1,11 +1,8 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 from decimal import Decimal
 
-from django.utils import timezone
-
 from ..access import LEADS, record_event, revise
 from ..boards.base import (
-    Board,
     command,
     external,
     group,
@@ -19,10 +16,16 @@ from ..boards.base import (
     table,
 )
 from ..boards.forms import Lookup, count, instant, proof, ref
+from . import shortages
 from .common import GROUND, INCIDENTS, Amount, complete, demand, task
 from .models import AirBooking, AirIncident
 
-STATES = {"open": "待处理|Open", "closed": "已结案|Resolved", "abandoned": "已撤销|Cancelled"}
+STATES = {
+    "claim": "已核准未补回|Shortfall confirmed",
+    "open": "待处理|Open",
+    "closed": "已结案|Resolved",
+    "abandoned": "已撤销|Cancelled",
+}
 
 
 def report(board, hop, house, kind, pieces, evidence, at, missing=None):
@@ -62,13 +65,7 @@ def report(board, hop, house, kind, pieces, evidence, at, missing=None):
 
 
 def close(req, incident, at, qty, receipt, recovery=None):
-    checkpoint = incident.history[-1]["at"] if incident.history else incident.occurred.isoformat()
-    from datetime import datetime
-
-    demand(
-        datetime.fromisoformat(checkpoint) <= at <= timezone.now(),
-        "处理时间应在事件和前次处理之后且不晚于当前。",
-    )
+    shortages.check_time(incident, at)
     new = incident.recovered + qty
     demand(0 < qty and new <= incident.pieces, "补到或核对数量超过未处理件数。")
     resolved = new == incident.pieces
@@ -99,7 +96,7 @@ def linked_recoveries(q, req, incident):
 
 
 @register
-class Incidents(Board):
+class Incidents(shortages.Shortages):
     module = "air"
     slug = "air-incidents"
     title = "空运异常|Air exceptions"
@@ -138,7 +135,7 @@ class Incidents(Board):
             r.hop.flight.code,
             r.house.label,
             label(INCIDENTS[r.kind]),
-            r.pieces - r.recovered,
+            shortages.outstanding(r),
             r.task.owner.user.username if r.task.owner else "",
             state(r.state, STATES),
         ]
@@ -165,14 +162,36 @@ class Incidents(Board):
             ),
             table(
                 "逐次登记|History",
-                ["时间|At", "经办|By", "件数|Pieces", "凭据|Receipt"],
-                [[stamp(e["at"]), e["actor"], e["pieces"], e["evidence"]] for e in r.history],
+                [
+                    "时间|At",
+                    "经办|By",
+                    "操作|Action",
+                    "件数|Pieces",
+                    "终局回执|Final reply",
+                    "凭据|Receipt",
+                ],
+                [
+                    [
+                        stamp(e["at"]),
+                        e["actor"],
+                        label(
+                            shortages.ACTIONS[e["action"]]
+                            if "action" in e
+                            else ("实际补到|Recovered" if r.kind == "short" else "核对|Reconciled")
+                        ),
+                        e["pieces"],
+                        e.get("reply", ""),
+                        e["evidence"],
+                    ]
+                    for e in r.history
+                ],
             ),
             metrics=[
                 ("异常|Issue", label(INCIDENTS[r.kind])),
                 ("原件数|Reported", r.pieces),
-                ("已处理|Cleared", r.recovered),
-                ("未处理|Open", r.pieces - r.recovered),
+                ("实际补到|Recovered" if r.kind == "short" else "已处理|Cleared", r.recovered),
+                ("已核准未补回|Confirmed shortfall", shortages.lost(r)),
+                ("未处理|Open", shortages.outstanding(r)),
             ],
             notes=[
                 note(
@@ -181,8 +200,10 @@ class Incidents(Board):
                 )
             ]
             if r.state == "open" and r.kind == "offload"
-            else [],
+            else shortages.notices(r),
             extra={
+                "review": shortages.pending(r),
+                "unrecovered": shortages.lost(r),
                 "state": r.state,
                 "pieces": r.pieces,
                 "recovered": r.recovered,
@@ -198,7 +219,7 @@ class Incidents(Board):
             instant("at", "实际补到|Received at"),
             proof("补到交接凭据|Recovery receipt"),
         ],
-        when=lambda r: r.state == "open" and r.kind == "short",
+        when=lambda r: r.state == "open" and r.kind == "short" and not shortages.pending(r),
         style="primary",
     )
     def recover(self, r, d):

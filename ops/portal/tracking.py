@@ -64,7 +64,9 @@ def with_facts(req, rows):
     short = DeliveryVariance.objects.filter(shipment_id=here, state__in=("open", "review"))
     hold = CarrierOrder.objects.filter(shipment_id=here, state="hold")
     sea = SeaClaim.objects.filter(item__part__shipment_id=here, state="open")
-    air = AirIncident.objects.filter(house__shipment_id=here, state="open")
+    air = AirIncident.objects.filter(house__shipment_id=here).filter(
+        Q(state="open") | Q(state="claim", house__file__state="open")
+    )
     check = Task.objects.filter(
         workspace=req.workspace,
         managed=True,

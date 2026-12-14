@@ -1,0 +1,163 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+"""Preserve reported, recovered and undelivered pieces by house and flight."""
+
+from ops.air.models import AirIncident
+from ops.carriage.models import DeliveryVariance
+from ops.models import Audit, Role
+
+from .air import GroundCase
+from .portal import ClientTools
+
+
+class AirShortDelivery(ClientTools, GroundCase):
+    def setUp(self):
+        super().setUp()
+        self.manager = self.member(Role.MANAGER)
+        self.route.update(direction="import", origin="DEFRA", destination="CNPVG")
+
+    def item(self, order):
+        event = AirIncident.objects.get(hop__booking_id=order["id"], kind="short")
+        return {"link": f"/work/air-incidents/{event.pk}"}
+
+    def first(self, order, depart, arrive, counts):
+        self.packed(order)
+        self.receipt(order, "receive", depart - 1)
+        self.receipt(order, "depart", depart)
+        loads = self.extra(order)["loads"]
+        self.receipt(
+            order,
+            "arrive",
+            arrive,
+            tallies=[dict(load=x["id"], pieces=n) for x, n in zip(loads, counts, strict=True)],
+        )
+        return self.item(order)
+
+    def authorize(self, r, pieces, at):
+        self.receipt(r, "claim", at, pieces=pieces, reply="Final report")
+        self.use(self.manager, self.workspace)
+        self.receipt(r, "review-claim", at + 0.5, decision="approve")
+        self.use(self.owner, self.workspace)
+
+    def test_partial_recovery_never_becomes_a_fictitious_full_receipt(self):
+        f = self.setup_file()
+        self.review()
+        flight = self.flight("PN91", "FRA", "PVG", -26, -14)
+        b = self.history([flight])
+        self.advance("booked", at=-29)
+        r = self.first(b, -26, -14, [9])
+        self.advance("departed", at=-26)
+        self.receipt(r, "recover", -13, pieces=1)
+        self.receipt(r, "claim", -13, 400, pieces=3, reply="Gross not net")
+        self.receipt(r, "claim", -13, 400, pieces=2)
+        self.receipt(r, "claim", -13.5, 400, pieces=2, reply="Before recovery")
+        self.receipt(r, "claim", -12, pieces=2, reply="Carrier tracing finished")
+        self.assertTrue(self.extra(r)["review"])
+        self.receipt(r, "recover", -11, 400, pieces=1)
+        self.receipt(r, "review-claim", -11, 400, decision="approve")
+        self.receipt(b, "handover", code=400)
+        self.use(self.manager, self.workspace)
+        self.receipt(r, "withdraw-claim", -11, 400)
+        self.receipt(r, "review-claim", -11, decision="return")
+        self.use(self.owner, self.workspace)
+        self.receipt(r, "claim", -10.5, pieces=2, reply="Carrier letter")
+        self.receipt(r, "withdraw-claim", -10)
+        self.receipt(r, "recover", -9.5, pieces=1)
+        self.authorize(r, 1, -9)
+        self.receipt(r, "recover", -8, 400, pieces=1)
+        row = AirIncident.objects.get()
+        self.assertEqual((row.pieces, row.recovered, row.state), (3, 2, "claim"))
+        self.assertEqual(self.extra(r)["unrecovered"], 1)
+        self.assertIsNotNone(row.task.completed_at)
+        self.assertIn("Carrier tracing finished", str(self.view(r)))
+        self.receipt(b, "handover")
+        self.advance("arrived", at=-8)
+        self.receipt(f, "reconcile", code=400, received=self.t(-10))
+        self.assertFalse(DeliveryVariance.objects.exists())
+        self.receipt(f, "reconcile", received=self.t(-8))
+        j = self.jobs[0]
+        path = "shipments/" + str(j["id"])
+        scope = {"link": self.call("get", path)["delivery_variance"]["link"]}
+        self.assertIn(scope["link"], str(self.view(f)))
+        self.assertEqual(self.extra(scope)["maximum"], 11)
+        release = dict(house=self.allocations[0]["house"], release_to="Luce")
+        self.receipt(f, "release", -5, 400, **release)
+        self.advance("cleared", at=-7)
+        self.receipt(f, "release", -5, 400, **release)
+        self.act(
+            scope,
+            "propose",
+            dict(
+                packages=11,
+                goods="Books",
+                weight="110",
+                volume="1.1",
+                customer="Client approval",
+                agreed_at=self.t(-6),
+                evidence="Terminal weight",
+            ),
+        )
+        self.use(self.manager, self.workspace)
+        self.receipt(scope, "review", -4, decision="approve")
+        self.receipt(f, "release", -5, 400, **release)
+        self.receipt(f, "release", -3, **release)
+        self.act(scope, "reopen", dict(evidence="After release"), 400)
+        self.assertEqual(Audit.objects.get(action="air_release").changes["pieces"], 11)
+        self.advance("delivered", code=400)
+        sign = dict(pieces=11, reference="P-8", person="Recipient")
+        self.receipt(scope, "sign", -3.5, 400, **sign)
+        self.receipt(scope, "sign", -2, **sign)
+        self.advance("closed")
+        self.assertEqual(self.call("get", path)["delivery_variance"]["released"], 11)
+
+    def test_terminal_claim_is_not_an_onward_transfer_or_short_shipment(self):
+        self.setup_file()
+        self.review()
+        flights = [
+            self.flight("PN101", "FRA", "HKG", -24, -13),
+            self.flight("PN102", "HKG", "PVG", -7, -4),
+        ]
+        b = self.history(flights)
+        r = self.first(b, -24, -13, [10])
+        self.assertNotIn("claim", [c["code"] for c in self.view(r)["commands"]])
+        self.receipt(r, "claim", -12, 400, pieces=2, reply="Transfer")
+        self.receipt(b, "handover", code=400)
+        self.receipt(r, "recover", -12, pieces=2)
+        self.receipt(b, "handover")
+        self.assertFalse(DeliveryVariance.objects.exists())
+
+    def test_split_arrivals_add_missing_pieces_only_for_the_affected_house(self):
+        f = self.setup_file(2)
+        a, b = self.allocations
+        for row in (a, b):
+            self.review(row["house"])
+        half = dict(a, pieces=6, weight="60", volume="0.6")
+        early = self.history([self.flight("PN7", "FRA", "PVG", -39, -27)], allocations=[half, b])
+        late = self.history(
+            [self.flight("PN8", "FRA", "PVG", -24, -12)], "LATER", allocations=[half]
+        )
+        for j in self.jobs:
+            self.advance("booked", j, at=-42)
+        r1 = self.first(early, -39, -27, [5, 13])
+        extra = AirIncident.objects.get(kind="extra")
+        self.receipt({"link": f"/work/air-incidents/{extra.pk}"}, "resolve", -25)
+        self.authorize(r1, 1, -25)
+        self.receipt(early, "handover")
+        self.receipt(f, "reconcile", code=400, received=self.t(-24))
+        r2 = self.first(late, -24, -12, [4])
+        self.authorize(r2, 2, -11)
+        self.receipt(late, "handover")
+        self.receipt(f, "reconcile", received=self.t(-9))
+        x, y = self.jobs
+        v = DeliveryVariance.objects.get()
+        self.assertEqual((v.shipment_id, v.basis["maximum"]), (x["id"], 9))
+        self.assertEqual(len(v.basis["sources"][0]["rows"]), 2)
+        for j in self.jobs:
+            self.advance("departed", j, at=-24)
+            self.advance("arrived", j, at=-9)
+            self.advance("cleared", j, at=-8)
+        self.receipt(f, "release", -6, house=b["house"], release_to="Independent consignee")
+        self.advance("delivered", y, at=-5)
+        self.enter(self.customer, permissions=["track"])
+        self.assertEqual(self.retrieve("jobs?view=attention")["count"], 1)
+        self.assertIsNone(self.retrieve("jobs/" + str(y["id"]))["approved_pieces"])
+        self.assertNotIn("Final report", str(self.retrieve("jobs/" + str(x["id"]))))

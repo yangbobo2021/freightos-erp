@@ -79,8 +79,12 @@ A011,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_dama
 A011,ops/tests/test_station.py::StationTests.test_release_honours_each_current_credit_exception_after_arrival
 A011,web/tests/airadvice.spec.ts::receive a partner pre-alert CSV and verify handler evidence through final delivery
 A011,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through the assigned task and reconcile the master"
+A012,ops/tests/test_airshortage.py::AirShortDelivery.test_partial_recovery_never_becomes_a_fictitious_full_receipt
+A012,ops/tests/test_airshortage.py::AirShortDelivery.test_split_arrivals_add_missing_pieces_only_for_the_affected_house
+A012,ops/tests/test_airshortage.py::AirShortDelivery.test_terminal_claim_is_not_an_onward_transfer_or_short_shipment
 A012,ops/tests/test_handling.py::GroundTests.test_short_shipped_rebook_and_trace_recovery
 A012,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_damage_and_release
+A012,"web/tests/airshortage.spec.ts::Replace a withdrawn shipper credential, reconcile an import shortage and release only verified pieces"
 A012,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through the assigned task and reconcile the master"
 A013,ops/tests/test_aircharges.py::AirAmounts.test_bill_draft_and_booking_share_evidence_without_changing_the_payable
 A013,ops/tests/test_aircharges.py::AirAmounts.test_booking_review_and_replacement_keep_the_previous_printable_evidence
@@ -346,6 +350,8 @@ F033,ops/tests/test_controls.py::TradeTests.test_stale_name_list_and_expiry_are_
 F033,web/tests/controls.spec.ts::review an alias from an uploaded list with a second person
 F034,ops/tests/test_controls.py::TradeTests.test_air_qualification_before_acceptance_and_uplift
 F034,ops/tests/test_handling.py::GroundTests.test_credentials_for_shipper_carrier_and_acceptance
+F034,web/tests/airproof.spec.ts::authorize a specific direct waybill disclosure and withdraw its source after receipt
+F034,"web/tests/airshortage.spec.ts::Replace a withdrawn shipper credential, reconcile an import shortage and release only verified pieces"
 F035,ops/tests/test_ocean_corridor.py::OceanCorridor.test_two_lcl_shipments_cross_offices_without_duplicate_equipment_or_imported_clearance
 F035,ops/tests/test_oceanadvice.py::OceanAdviceTests.test_agent_lcl_split_and_shared_mixed_containers_without_local_events
 F035,ops/tests/test_oceanadvice.py::OceanAdviceTests.test_per_sku_matching_prevents_offsetting_differences
@@ -987,6 +993,8 @@ G001,ops/tests/test_suites.py::CoreGuard.test_base_runner_blocks_explicit_grants
 G001,ops/tests/test_suites.py::Profiles.test_extension_only_activity_cannot_certify_a_forwarding_requirement
 G001,ops/tests/test_suites.py::Profiles.test_mixed_fixture_splits_the_suite_without_duplicate_or_unmatched_cases
 G001,web/tests/product.spec.ts::work with forwarding alone and do not offer operator roles or workspaces
+G002,ops/tests/test_airshortage.py::AirShortDelivery.test_partial_recovery_never_becomes_a_fictitious_full_receipt
+G002,ops/tests/test_airshortage.py::AirShortDelivery.test_split_arrivals_add_missing_pieces_only_for_the_affected_house
 G002,ops/tests/test_carriage.py::AirHandover.test_external_handler_must_wait_for_collection_at_the_airport
 G002,ops/tests/test_carriage.py::CarrierOrders.test_parcel_direct_booking_through_appointment_and_proof
 G002,ops/tests/test_carriage.py::CarrierOrders.test_transfer_road_rail_waterway_preserves_real_sequence
@@ -998,6 +1006,7 @@ G002,ops/tests/test_shortdelivery.py::OceanDelivery.test_total_loss_cannot_be_si
 G002,ops/tests/test_shortdelivery.py::TransferDelivery.test_direct_customer_receipt_does_not_bypass_release_or_disclose_evidence
 G002,ops/tests/test_shortdelivery.py::TransferDelivery.test_reduced_order_requires_amendment_and_actual_signed_quantity
 G002,ops/tests/test_transit_corridor.py::HubsAndCarriers.test_shared_road_air_transfer_dispatch_receipt_carrier_cost_and_closure
+G002,"web/tests/airshortage.spec.ts::Replace a withdrawn shipper credential, reconcile an import shortage and release only verified pieces"
 G002,"web/tests/carriage.spec.ts::Carrier waybill, final mile exception and partial receipts close a parcel job without a fleet"
 G002,"web/tests/shortdelivery.spec.ts::Transit and cross-trade share a truck, split to air and rail and deliver only the authorized outturn"
 G003,ops/tests/test_carriage.py::CarrierOrders.test_import_delivery_requires_release_and_incidents_stop_receipt

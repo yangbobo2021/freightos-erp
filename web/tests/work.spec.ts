@@ -239,7 +239,7 @@ test("build a ULD, record a shortage, recover through the assigned task and reco
   await p.goto(booking)
   await open(p, "核对本段交接", { evidence: "Reconciled 5" })
   await save(p)
-  await expect(p.locator("h1 .badge")).toHaveText("已收齐")
+  await expect(p.locator("h1 .badge")).toHaveText("到货已核对")
   await p.goto(file.link)
   await open(p, "到货拆单", { received: day(-2) + "T10:00", evidence: "Breakdown 03" })
   await save(p)

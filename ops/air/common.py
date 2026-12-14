@@ -20,7 +20,7 @@ BOOKING = {
     "requested": "待承运确认|Requested",
     "confirmed": "已确认|Confirmed",
     "travelling": "在途|Moving",
-    "arrived": "已收齐|Reconciled",
+    "arrived": "到货已核对|Arrival reconciled",
     "rejected": "被拒绝|Declined",
     "cancelled": "已取消|Cancelled",
 }

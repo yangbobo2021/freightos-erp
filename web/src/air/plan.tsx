@@ -49,7 +49,7 @@ const booking: Vocabulary = {
   requested: ["待承运确认", "Requested"],
   confirmed: ["已确认", "Confirmed"],
   travelling: ["在途", "In transit"],
-  arrived: ["已收齐", "Received"],
+  arrived: ["到货已核对", "Arrival reconciled"],
 }
 const state: Vocabulary = {
   planned: ["待收运", "Pending"],

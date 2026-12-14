@@ -241,7 +241,12 @@ class Credentials(Board):
             ref(
                 "customer",
                 "客户|Customer",
-                Lookup(Customer, ("number", "name"), lambda r: r.name, {"active": True}),
+                Lookup(
+                    Customer,
+                    ("number", "name"),
+                    lambda r: f"{r.name} · {r.number}",
+                    {"active": True},
+                ),
             ),
             text("shipper", "完整发货人名称|Full shipper name", 180),
             text("issuer", "签发方|Issuer"),
