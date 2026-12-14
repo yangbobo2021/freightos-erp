@@ -3,7 +3,7 @@ import { Link } from "react-router-dom"
 import { ChevronRight, Clock3 } from "lucide-react"
 import { queryString, useLang } from "../api"
 import { stages, type T } from "../labels"
-import { modeLabel, nameOf } from "../movement"
+import { modeLabel, nameOf, stageName } from "../movement"
 import { type Row, groups, labels, key } from "./data"
 
 function context(r: Row, t: T) {
@@ -12,7 +12,7 @@ function context(r: Row, t: T) {
   if (r.kind === "job")
     return [
       modeLabel(t, { mode: String(a.mode), direction: String(a.direction) }),
-      stage(),
+      stageName(t, String(a.stage), { mode: String(a.mode), direction: String(a.direction) }) || stage(),
       a.hbl || a.booking,
       a.reference,
     ]

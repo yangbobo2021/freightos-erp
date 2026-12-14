@@ -153,12 +153,17 @@ STAGE_LABELS = {
 
 def stage_words(job, code=None):
     """Public meaning of a business milestone, shared by the proposal, draft and evidence."""
-    code = code or job.stage
-    if job.direction == Direction.IMPORT:
+    return milestone_label(code or job.stage, job.direction, job.equipment, job.mode)
+
+
+def milestone_label(code, direction, equipment, mode):
+    if direction == Direction.IMPORT:
         if code == "draft":
             return "待预报", "Awaiting pre-alert"
         if code == "booked":
             return "已预报", "Pre-alerted"
-    if code == "loaded" and job.equipment not in CONTAINERS:
+    if code == "loaded" and equipment not in CONTAINERS:
         return "已装载", "Loaded"
+    if code == "arrived" and mode in (Mode.OCEAN, Mode.RIVER):
+        return "已到港", "Arrived"
     return STAGE_LABELS[code]

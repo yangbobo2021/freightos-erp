@@ -2,7 +2,7 @@
 import { Link } from "react-router-dom"
 import { useLang } from "../api"
 import { amount } from "../billing/data"
-import { directions, modes, nameOf } from "../movement"
+import { directions, modes, nameOf, stageName } from "../movement"
 import { stages } from "../labels"
 import type { Item, Money, Recipient, Taxed } from "./data"
 
@@ -62,9 +62,11 @@ export function Job({ row: r }: { row: Item }) {
         {j.origin} → {j.destination}
       </span>
       <small>
-        {[nameOf(t, modes, j.mode), nameOf(t, directions, j.direction), nameOf(t, stages, r.stage)].join(
-          " · ",
-        )}
+        {[
+          nameOf(t, modes, j.mode),
+          nameOf(t, directions, j.direction),
+          stageName(t, r.stage, j) || nameOf(t, stages, r.stage),
+        ].join(" · ")}
       </small>
       {refs.length > 0 && <small>{Array.from(new Set(refs)).join(" · ")}</small>}
     </div>

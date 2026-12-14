@@ -3,7 +3,7 @@ import { useState } from "react"
 import { useApp, useLang, useQuery } from "../api"
 import { AirBatches, OceanUnits, ServiceReview } from "./prealert"
 import { CustomerField, ShipmentField } from "../editor"
-import { directions, type Vocabulary } from "../movement"
+import { directions, stageName, type Vocabulary } from "../movement"
 import { fields, stages } from "../labels"
 import { Load, Modal, FormFooter, Flag, Pager, useSubmit } from "../ui"
 import type { Packet, Decision, Review, Hint, Mapping, House } from "./transfer"
@@ -39,7 +39,10 @@ export function Result({ plan }: { plan: Decision }) {
               {r.source} → {r.job || t("新单", "New")}
             </div>
             <b>
-              {t(...actions[r.action])} · {r.customer}
+              {r.action === "create" && plan.direction === "import"
+                ? t("新建待预报单票", "Create job awaiting pre-alert")
+                : t(...actions[r.action])}{" "}
+              · {r.customer}
             </b>
             <p>
               {r.shipper} → {r.consignee}
@@ -118,7 +121,7 @@ function MappingRow({
                 {v.number} · {v.name}
               </b>
               <small>
-                {t(...directions[v.direction])} · {t(...stages[v.stage])} ·{" "}
+                {t(...directions[v.direction])} · {stageName(t, v.stage, v) || t(...stages[v.stage])} ·{" "}
                 {v.signals.map((s) => t(...reasons[s])).join(" + ")}
               </small>
             </button>
@@ -305,9 +308,12 @@ function Wizard({ x, close, hints }: Props & { hints: Hint[] }) {
               {method === "jobs" ? (
                 <Flag>
                   {t(
-                    "请选择本地客户。关联已有单票时只补齐缺失项。新票保留待订舱状态。",
-                    "Choose local customers. Existing drafts only receive missing fields. New jobs remain drafts.",
+                    "请选择本地客户。关联已有单票时只补齐缺失项。",
+                    "Choose local customers. Only missing fields on existing jobs will be filled. ",
                   )}
+                  {direction === "import"
+                    ? t("新票保留待预报状态。", "New jobs await pre-alert.")
+                    : t("新票保留待订舱状态。", "New jobs await booking.")}
                 </Flag>
               ) : (
                 <Flag>

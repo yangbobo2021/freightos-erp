@@ -78,10 +78,10 @@ class AnalysisBook:
     def metric(self, m):
         return self.t(m.title) + (" · " + self.t(m.unit) if m.unit else "")
 
-    def label(self, k, label):
+    def label(self, k, label, dimensions=None):
         if not label:
             return self.t("未登记|Unspecified")
-        return caption(k, label, self.en)
+        return caption(k, label, self.en, dimensions)
 
     def table(self, name, columns, rows, subtitle=None):
         self.tables.append(
@@ -171,7 +171,10 @@ class AnalysisBook:
                 row["reference"],
                 row["href"],
                 *(val(row["values"].get(m.key)) for m in self.spec.measures),
-                *(self.label(k, row["dimensions"][k]["label"]) for k in self.dims),
+                *(
+                    self.label(k, row["dimensions"][k]["label"], row["dimensions"])
+                    for k in self.dims
+                ),
             )
 
     def details(self):

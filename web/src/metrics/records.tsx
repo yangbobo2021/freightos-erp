@@ -94,7 +94,7 @@ function Proof({ r, row, close }: { r: Result; row: Item; close: () => void }) {
           {Object.entries(row.dimensions).map(([k, d]) => (
             <div key={k}>
               <dt>{text(t, r.report.dimensions[k])}</dt>
-              <dd>{title(k, d.label)}</dd>
+              <dd>{title(k, d.label, row.dimensions)}</dd>
             </div>
           ))}
         </dl>
@@ -198,7 +198,7 @@ export function Records({ data: r, change, page }: { data: Result; change: Chang
                       </td>
                       <td>
                         <button className="link" onClick={() => change({ segment: d.key })}>
-                          {title(g, d.label)}
+                          {title(g, d.label, entry.dimensions)}
                         </button>
                       </td>
                       {columns.map((c) => (

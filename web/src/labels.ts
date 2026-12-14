@@ -72,12 +72,12 @@ export const writers: Record<Kind, Role[]> = {
   audit: [],
 }
 export const stages: Record<string, [string, string]> = {
-  draft: ["待订舱", "Unbooked"],
-  booked: ["已订舱", "Booked"],
-  loaded: ["已装箱", "Loaded"],
+  draft: ["待订舱或预报", "Awaiting booking or pre-alert"],
+  booked: ["已订舱或预报", "Booked or pre-alerted"],
+  loaded: ["已装载", "Loaded"],
   cleared: ["已放行", "Goods released"],
   departed: ["运输中", "In transit"],
-  arrived: ["已到港", "Arrived"],
+  arrived: ["已到达", "Arrived"],
   released: ["目的地已放行", "Destination release"],
   delivered: ["已签收", "Delivered"],
   closed: ["已结案", "Closed"],

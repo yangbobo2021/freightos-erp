@@ -2,7 +2,7 @@
 """Display controlled dimension names without translating a party or document reference."""
 
 from ..models import Stage
-from ..movement import Category, Direction, Mode
+from ..movement import Category, Direction, Mode, milestone_label
 
 PAIRED = frozenset(
     (
@@ -34,7 +34,13 @@ PAIRED = frozenset(
 CHOICES = {
     "mode": dict(Mode.choices),
     "direction": dict(Direction.choices),
-    "stage": dict(Stage.choices),
+    "stage": {
+        **dict(Stage.choices),
+        "draft": "待订舱或预报",
+        "booked": "已订舱或预报",
+        "loaded": "已装载",
+        "arrived": "已到达",
+    },
     "category": dict(Category.choices),
     "side": {"AR": "应收", "AP": "应付"},
     "priority": {"high": "紧急", "normal": "普通"},
@@ -74,7 +80,8 @@ ENGLISH = {
         "special": "Other special cargo",
     },
     "stage": {
-        "draft": "Unbooked",
+        "draft": "Awaiting booking or pre-alert",
+        "booked": "Booked or pre-alerted",
         "undelivered": "Closed without delivery",
         "cleared": "Goods released",
         "departed": "In transit",
@@ -100,7 +107,13 @@ ENGLISH = {
 }
 
 
-def caption(kind, value, en):
+def caption(kind, value, en, dimensions=None):
+    if kind == "stage" and value in Stage.values and dimensions and "direction" in dimensions:
+
+        def code(key):
+            return dimensions.get(key, {}).get("key")
+
+        return milestone_label(value, code("direction"), code("equipment"), code("mode"))[en]
     if kind in PAIRED and "|" in value:
         zh, _, english = value.partition("|")
         return english if en else zh

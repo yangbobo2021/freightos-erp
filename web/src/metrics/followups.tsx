@@ -13,6 +13,7 @@ import {
 } from "lucide-react"
 import { ApiError, useApp, useLang } from "../api"
 import { Confidence } from "../confidence"
+import { stageName } from "../movement"
 import { timestamp } from "../labels"
 import type { Performance, ReportOrigin } from "../decisions"
 import { Flag, Modal, Pager, useSubmit } from "../ui"
@@ -125,9 +126,11 @@ function Card({
             {j.destination}
           </b>
           <span>
-            {[title("mode", j.mode), title("direction", j.direction), title("stage", j.stage)].join(
-              " · ",
-            )}
+            {[
+              title("mode", j.mode),
+              title("direction", j.direction),
+              stageName(t, j.stage, j) || title("stage", j.stage),
+            ].join(" · ")}
           </span>
           <small>{[j.carrier, j.master, j.house].filter(Boolean).join(" · ")}</small>
         </div>

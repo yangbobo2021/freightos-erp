@@ -72,6 +72,8 @@ test("Prepare grouped air receivables and follow an independent posting back to 
     await button(p, "查找费用").click()
     await expect(p.locator(".run-group")).toHaveCount(2)
     await expect(p.locator(".run-line")).toHaveCount(3)
+    await expect(p.locator(".run-line .run-job").filter({ hasText: "进口 · 待预报" })).toHaveCount(3)
+    await expect(p.locator(".run-picked")).not.toContainText("待订舱")
     await expect(p.locator(".run-picked")).not.toContainText("Supplier buy")
     await p.locator(".run-excluded summary").click()
     await expect(p.locator(".run-excluded")).toContainText("没有同名往来档案")

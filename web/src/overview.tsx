@@ -243,7 +243,7 @@ export function Dashboard() {
                 {[
                   ["", t("全部", "All")],
                   ["departed", t("运输中", "In transit")],
-                  ["draft", t("待订舱", "Unbooked")],
+                  ["draft", t("待订舱或预报", "Drafts")],
                 ].map(([id, text]) => (
                   <button
                     key={id}

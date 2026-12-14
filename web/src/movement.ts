@@ -126,11 +126,19 @@ export const describe = (t: T, key: string, value: string) => {
 export function stageName(
   t: T,
   stage: string,
-  profile: Pick<Shipment, "mode" | "direction" | "requires_boxes">,
+  profile: Partial<Pick<Shipment, "mode" | "direction" | "requires_boxes" | "equipment">>,
 ) {
-  if (profile.direction === "import" && stage === "draft") return t("待预报", "Awaiting pre-alert")
-  if (profile.direction === "import" && stage === "booked") return t("已预报", "Pre-alerted")
-  if (!profile.requires_boxes && stage === "loaded") return t("已装载", "Loaded")
-  if (!waterMode(profile.mode) && stage === "arrived") return t("已到达", "Arrived")
+  if (profile.direction && stage === "draft")
+    return profile.direction === "import"
+      ? t("待预报", "Awaiting pre-alert")
+      : t("待订舱", "Awaiting booking")
+  if (profile.direction && stage === "booked")
+    return profile.direction === "import" ? t("已预报", "Pre-alerted") : t("已订舱", "Booked")
+  if (stage === "loaded") {
+    const packed = profile.requires_boxes ?? boxes.split(" ").includes(profile.equipment ?? "")
+    return packed ? t("已装箱", "Loaded") : t("已装载", "Loaded")
+  }
+  if (profile.mode && stage === "arrived")
+    return waterMode(profile.mode) ? t("已到港", "Arrived") : t("已到达", "Arrived")
   return undefined
 }

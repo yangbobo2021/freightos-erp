@@ -177,6 +177,38 @@ class Workbooks(EarningsCase):
         self.assertEqual(reply.status_code, 200, getattr(reply, "data", reply.status_code))
         return load_workbook(BytesIO(b"".join(reply.streaming_content)))
 
+    def test_shared_status_group_preserves_import_and_export_meaning_in_both_languages(self):
+        inbound = self.create(
+            "shipments",
+            dict(
+                mode="air",
+                direction="import",
+                customer=self.customer["id"],
+                origin="DEFRA",
+                destination="CNPVG",
+                equipment="LOOSE",
+                quantity=1,
+            ),
+        )
+        summary = self.report("volume", group="stage", metric="kg")
+        self.assertEqual(summary["current"]["count"], 3)
+        self.assertEqual([r["key"] for r in summary["groups"]], ["draft"])
+        for lang, group, prealert, booking in (
+            ("zh", "待订舱或预报", "待预报", "待订舱"),
+            ("en", "Awaiting booking or pre-alert", "Awaiting pre-alert", "Awaiting booking"),
+        ):
+            book = self.book(summary, lang)
+            self.addCleanup(book.close)
+            grouped = book["分组" if lang == "zh" else "Groups"]
+            jobs = book["构成明细" if lang == "zh" else "Contributors"]
+            self.assertEqual((grouped["A3"].value, grouped["B3"].value), (group, "draft"))
+            rows = list(jobs.values)
+            index = rows[1].index("业务状态" if lang == "zh" else "Status")
+            self.assertEqual(
+                {row[0]: row[index] for row in rows[2:]},
+                {inbound["number"]: prealert, **{j["number"]: booking for j in self.jobs}},
+            )
+
     def test_all_rows_and_groups_include_other_pages_with_preserved_text_and_units(self):
         self.charge(amount="9.006", currency="KWD", item="=Handling", party="=Client name")
         self.charge(amount="140.210", currency="KWD", party="000154")

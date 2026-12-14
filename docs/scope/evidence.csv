@@ -958,14 +958,18 @@ F158,ops/tests/test_imports.py::ImportTests.test_language_changes_only_preview_i
 F158,ops/tests/test_language.py::CatalogTests.test_release_guard_reconciles_templates_and_ignores_operator_only_sources
 F158,ops/tests/test_language.py::LanguageTests.test_billing_prompt_preserves_line_currency_amount_and_original_text
 F158,ops/tests/test_language.py::LanguageTests.test_nested_form_labels_and_missing_fields_use_selected_language
+F158,ops/tests/test_saved.py::Workbooks.test_shared_status_group_preserves_import_and_export_meaning_in_both_languages
 F158,"web/tests/00-export.spec.ts::apply partial receipts, reverse with evidence, settle, close, filter and export"
 F158,"web/tests/00-export.spec.ts::record a booking, load a box, review source files, advance events and gate closing"
 F158,"web/tests/00-export.spec.ts::route an incoming message through a rate, review, client copy and conversion"
+F158,web/tests/arrivals.spec.ts::Receiver verifies matching local draft and creates the other job without revealing either
 F158,web/tests/billing.spec.ts::Explain competing bill drafts in English without losing the selected euro charges
 F158,web/tests/billing.spec.ts::group shipments and review a bilingual bill before posting
 F158,"web/tests/billing.spec.ts::resolve a dispute, credit one line and reverse a payment across bills"
+F158,web/tests/billruns.spec.ts::Prepare grouped air receivables and follow an independent posting back to its original run
 F158,"web/tests/language.spec.ts::Follow office language, override it on one device and keep client access independent"
 F158,web/tests/language.spec.ts::Resolve invalid airport details in the selected language before saving the flight
+F158,web/tests/metrics.spec.ts::filter trade flow and trace a data point to its two contributing freight records
 F158,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
 F158,web/tests/stationtime.spec.ts::Use the airport clock at both ends and disambiguate a repeated hour
 F158,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
@@ -1358,6 +1362,7 @@ G012,ops/tests/test_metrics.py::TrafficReports.test_local_date_comparison_and_dr
 G012,ops/tests/test_metrics.py::TrafficReports.test_one_shared_box_distinct_globally_and_within_either_customer
 G012,ops/tests/test_metrics.py::TrafficReports.test_separate_units_weights_countries_missing_and_cancelled_jobs
 G012,ops/tests/test_questions.py::Reporting.test_source_counts_and_filter_corrections_never_reuse_the_previous_total
+G012,ops/tests/test_saved.py::Workbooks.test_shared_status_group_preserves_import_and_export_meaning_in_both_languages
 G012,ops/tests/test_seaprogress.py::OceanProgressTests.test_port_waiting_and_elapsed_units_deduplicate_one_box_with_two_jobs
 G012,ops/tests/test_shortdelivery.py::DeliveryEvidence.test_reporting_counts_only_signed_receipts_and_separates_unquantified_end_events
 G012,ops/tests/test_takeover.py::Continuation.test_original_service_dates_followups_and_reference_visibility
@@ -1430,6 +1435,7 @@ G014,ops/tests/test_questions.py::Reporting.test_source_counts_and_filter_correc
 G014,ops/tests/test_saved.py::Preferences.test_rolling_dates_across_leap_year_and_fixed_drill
 G014,ops/tests/test_saved.py::Workbooks.test_all_rows_and_groups_include_other_pages_with_preserved_text_and_units
 G014,ops/tests/test_saved.py::Workbooks.test_require_screen_digest_filter_scope_and_live_role
+G014,ops/tests/test_saved.py::Workbooks.test_shared_status_group_preserves_import_and_export_meaning_in_both_languages
 G014,ops/tests/test_saved.py::Workbooks.test_slice_aging_exports_only_its_closing_balance_and_preserves_rates
 G014,ops/tests/test_seaprogress.py::OceanProgressTests.test_port_waiting_and_elapsed_units_deduplicate_one_box_with_two_jobs
 G014,ops/tests/test_servicecosts.py::ServiceAccounts.test_service_cost_and_aging_reports_keep_other_work_separate_on_the_same_job

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { useApp, useLang } from "../api"
 import { stages, states, type T } from "../labels"
-import { modes, directions, categories } from "../movement"
+import { modes, directions, categories, stageName } from "../movement"
 
 export type Measure = {
   key: string
@@ -94,7 +94,15 @@ export function text(t: T, value?: string) {
 export function useTitles() {
   const { t, lang } = useLang(),
     { geography } = useApp()
-  return (field: string, label: string) => {
+  return (field: string, label: string, details?: Record<string, Dim>) => {
+    if (field === "stage" && details) {
+      const specific = stageName(t, label, {
+        mode: details.mode?.key,
+        direction: details.direction?.key,
+        equipment: details.equipment?.key,
+      })
+      if (specific) return specific
+    }
     if (!label) return t("未登记", "Unspecified")
     if (field === "from_country" || field === "to_country") {
       const name = geography?.countries[label]?.[lang]
