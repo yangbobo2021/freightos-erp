@@ -60,5 +60,12 @@ class CapacityTests(AirCase):
         second = self.act(second_file, "request", d)
         self.act(second, "accept", dict(evidence="Second accepted"))
         self.assertEqual(self.space(flight), (0, 0, 0))
-        self.assertEqual(AirBooking.objects.get(state="confirmed").file_id, second_file["id"])
-        self.assertEqual(Hop.objects.filter(active=True).count(), 1)
+        confirmed = AirBooking.objects.get(state="confirmed")
+        self.assertEqual((confirmed.pk, confirmed.file_id), (second["id"], second_file["id"]))
+        self.assertEqual(AirBooking.objects.get(pk=first["id"]).state, "rejected")
+        self.assertEqual(
+            list(
+                Hop.objects.order_by("booking_id").values_list("booking_id", "flight_id", "active")
+            ),
+            [(first["id"], flight["id"], False), (second["id"], flight["id"], True)],
+        )

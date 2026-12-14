@@ -57,25 +57,29 @@ class GroundTests(GroundCase):
         for row in self.allocations:
             self.review(row["house"])
         self.advance("booked")
-        a = self.unit(flight)
+        a = self.unit(flight, gross_limit="200")
         self.unit(other, code=400)
         b = self.unit(flight, "AKE87654XY", cube_limit="1.199")
         x = self.unit(other, "AKE11111XY")
         loads = self.extra(order)["loads"]
+        tight = self.unit(flight, "AKE11112XY", gross_limit="199.999", cube_limit="3")
         nofit = self.act(order, "propose", {"loose": False})
         self.assertEqual(nofit["preview"]["options"], [])
         candidate = self.act(order, "propose")["preview"]["options"][0]["values"]
         parts = candidate["packing"]
         self.assertEqual({r["unit"] for r in parts}, {str(a["id"]), "loose"})
+        (on_unit,) = [r for r in parts if r["unit"] == str(a["id"])]
+        (loose,) = [r for r in parts if r["unit"] == "loose"]
         for rows in [
             parts[:1],
             [parts[0], parts[0]],
-            [parts[0], {**parts[1], "unit": str(a["id"])}],
-            [parts[0], {**parts[1], "unit": str(b["id"])}],
-            [parts[0], {**parts[1], "unit": str(x["id"])}],
+            [on_unit, {**loose, "unit": str(a["id"])}],
+            [{**on_unit, "unit": str(b["id"])}, loose],
+            [{**on_unit, "unit": str(x["id"])}, loose],
+            [{**on_unit, "unit": str(tight["id"])}, loose],
         ]:
             self.act(order, "pack", {"packing": rows, "receipt": "M"}, 400)
-        self.assertFalse(Packing.objects.exists())
+            self.assertFalse(Packing.objects.exists())
         self.act(order, "pack", {**candidate, "receipt": "Packed"})
         self.assertEqual(self.extra(a)["pieces"], 12)
         self.receipt(order, "cancel", code=400)
@@ -92,6 +96,7 @@ class GroundTests(GroundCase):
         self.receipt(order, "arrive", -2, 400, tallies=[{"load": loads[0]["id"], "pieces": 1}])
         self.assertFalse(AirIncident.objects.exists())
         self.receipt(order, "arrive", -2)
+        self.receipt(a, "return", code=400)
         self.advance("arrived", code=400)
         self.receipt(order, "handover")
         self.advance("arrived")
@@ -220,6 +225,15 @@ class GroundTests(GroundCase):
         self.assertEqual([r["kind"] for r in waiting["issues"]], ["offload"])
         self.assertEqual(waiting["totals"]["assigned"], 9)
         self.assertEqual(waiting["totals"]["open"], 1)
+        opened = AirIncident.objects.get(pk=incident["id"])
+        self.assertEqual(opened.house.shipment_id, self.jobs[0]["id"])
+        self.assertEqual(opened.task_id, waiting["issues"][0]["task"]["id"])
+        self.assertEqual(opened.task.shipment_id, self.jobs[0]["id"])
+        self.assertIsNotNone(opened.task.owner_id)
+        self.assertEqual(opened.task.due_on, timezone.localdate())
+        self.assertIsNone(opened.task.completed_at)
+        self.assertEqual(opened.state, "open")
+        self.assertIsNone(opened.recovery_id)
         self.assertIsNone(waiting["totals"]["received"])
         self.finish(order, -27, -15)
         self.advance("loaded", code=400)
@@ -237,6 +251,9 @@ class GroundTests(GroundCase):
             ],
         )
         self.receipt(incident, "match", -1, 400, booking=replacement["id"])
+        opened.refresh_from_db()
+        self.assertIsNone(opened.task.completed_at)
+        self.assertIsNone(opened.recovery_id)
         self.finish(replacement, -13, -2)
         self.receipt(file, "reconcile", code=400, received=self.t(-1))
         self.receipt(incident, "match", -1, booking=replacement["id"])
@@ -267,6 +284,7 @@ class GroundTests(GroundCase):
             ),
             (incident["id"], order["id"], "PN001", replacement["id"], "closed"),
         )
+        self.assertEqual(issue["task"]["id"], opened.task_id)
         self.assertTrue(issue["task"]["completed"])
         self.receipt(file, "reconcile", received=self.t(-0.5))
         self.assertEqual(self.extra(incident)["state"], "closed")

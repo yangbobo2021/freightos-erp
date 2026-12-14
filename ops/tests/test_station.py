@@ -1,4 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
+from datetime import timedelta
+from decimal import Decimal
+
 from ops.air.models import ULD, AirBooking, GroundReceipt, Hop, House, Packing
 
 from .test_airadvice import AdviceCase
@@ -67,7 +70,27 @@ class StationTests(Control, StationCase):
         self.handle("station", -17, 400)
         self.handle("unpack")
         self.handle("station", -17)
-        self.assertEqual(len(GroundReceipt.objects.get().tallies), 2)
+        proof = GroundReceipt.objects.select_related("hop").get()
+        self.assertEqual((proof.agent, proof.reference), ("Elm Terminal", "Proof station"))
+        self.assertEqual(proof.accepted, self.base - timedelta(hours=17))
+        self.assertEqual(proof.hop.accepted, proof.accepted)
+        self.assertIsNone(proof.withdrawn)
+        self.assertCountEqual(
+            [
+                (
+                    int(row["load"]),
+                    row["house"],
+                    row["pieces"],
+                    Decimal(row["weight"]),
+                    Decimal(row["volume"]),
+                )
+                for row in proof.tallies
+            ],
+            [
+                (int(x["load"]), label, 12, Decimal(120), Decimal("1.2"))
+                for x, label in [(a, "PA-770"), (b, "PA-771")]
+            ],
+        )
         self.assertIn("Elm Terminal", str(self.view(self.order)))
         self.handle("station", -17, 400)
         self.act(self.order, "pack", {"receipt": "Local tally"}, 400)

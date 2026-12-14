@@ -1,11 +1,11 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """An open question, a task and actual flight evidence have distinct lifecycles."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
-from ops.air.models import Hop
+from ops.air.models import GroundReceipt, Hop
 from ops.air.timetable import overdue_proof
 from ops.models import Brief, Task
 
@@ -51,7 +51,10 @@ class ReceiptTests(GroundCase):
         (uplift,) = self.alerts()
         self.assertIn("PN719", uplift["notes"])
         self.assertIn("CNPVG", uplift["notes"])
-        self.assertIn("+0800", uplift["notes"])
+        expected = (self.base - timedelta(hours=32)).astimezone(ZoneInfo("Asia/Shanghai"))
+        self.assertIn(expected.strftime("%Y-%m-%d %H:%M %z"), uplift["notes"])
+        hop = Hop.objects.get(booking_id=order["id"], flight_id=early["id"])
+        self.assertEqual(uplift["code"], f"air-proof-depart-{hop.pk}")
         self.assertIn(self.jobs[0]["hbl"], uplift["notes"])
         self.assertNotIn("PN721", str(uplift))
         self.assertNotIn(self.jobs[1]["hbl"], str(uplift))
@@ -131,7 +134,9 @@ class ReceiptTests(GroundCase):
         self.receipt(order, "handover")
         (second,) = self.alerts()
         self.assertIn("#2 PN842", second["notes"])
-        self.assertIn("+0900", second["notes"])
+        deadline = (self.base - timedelta(hours=30)).astimezone(ZoneInfo("Asia/Tokyo"))
+        self.assertIn(deadline.strftime("%Y-%m-%d %H:%M %z"), second["notes"])
+        self.assertEqual(second["code"], f"air-proof-accept-{hops[1].pk}")
         self.assertNotIn("PN841", second["notes"])
         proposed = self.plan()
         values = self.act(legs[1], "impact", dict(operation="cancel", evidence="Cancelled sector"))[
@@ -148,10 +153,24 @@ class ReceiptTests(GroundCase):
             dict(flights=[dict(flight=replacement["id"])], evidence="Connection approved"),
         )
         self.assertFalse(self.alerts())
+        first, last = self.get_job()["air_plan"]["batches"][0]["flights"]
         self.assertEqual(
-            [h["code"] for h in self.get_job()["air_plan"]["batches"][0]["flights"]],
-            ["PN841", "PN843"],
+            (first["id"], first["code"], first["handling"]), (legs[0]["id"], "PN841", "completed")
         )
+        self.assertEqual(
+            (last["id"], last["code"], last["handling"]), (replacement["id"], "PN843", "planned")
+        )
+        self.assertEqual((last["departed"], last["arrived"]), (None, None))
+        hops[0].refresh_from_db()
+        self.assertTrue(hops[0].active)
+        self.assertEqual(hops[0].booking_id, order["id"])
+        self.assertEqual(hops[0].flight_id, legs[0]["id"])
+        self.assertEqual(hops[0].state, "completed")
+        self.assertEqual(hops[0].depart, self.base - timedelta(hours=38))
+        self.assertEqual(hops[0].arrive, self.base - timedelta(hours=34))
+        self.assertEqual((hops[0].lift, hops[0].receipt), ("Reference depart", "Reference arrive"))
+        for field, at in [("departed", -38), ("arrived", -34)]:
+            self.assertEqual(datetime.fromisoformat(first[field]), self.base + timedelta(hours=at))
 
     def test_service_analysis_rechecks_the_live_batch_before_creating_a_followup(self):
         self.route["direction"] = "import"
@@ -185,7 +204,14 @@ class ReceiptTests(GroundCase):
 
         data, row = analyze()
         (gap,) = self.alerts()
-        self.assertEqual(row["action"]["code"], gap["code"])
+        hop = Hop.objects.get(booking_id=order["id"], flight_id=flight["id"])
+        job = self.jobs[0]["id"]
+        self.assertEqual(row["shipment"], job)
+        for instruction in (gap, row["action"]):
+            self.assertEqual(instruction["code"], f"air-proof-arrive-{hop.pk}")
+            self.assertIn(order["number"], instruction["notes"])
+            self.assertIn("DEFRA", instruction["notes"])
+            self.assertIn("PN901", instruction["notes"])
         self.assertEqual(row["state"], "ready")
         self.assertEqual(row["flags"], ["missing_arr"])
         self.assertIn("PN901", row["action"]["notes"])
@@ -201,6 +227,7 @@ class ReceiptTests(GroundCase):
         self.call("post", path + "/confirm", request, 409, HTTP_IDEMPOTENCY_KEY=key)
         self.assertFalse(Brief.objects.exists() or Task.objects.exists())
         data, updated = analyze()
+        self.assertEqual(updated["shipment"], job)
         self.assertEqual(updated["action"]["code"], "arrival")
         self.assertFalse(self.alerts())
         request.update(
@@ -209,9 +236,11 @@ class ReceiptTests(GroundCase):
         response = self.call(
             "post", path + "/confirm", request, 201, HTTP_IDEMPOTENCY_KEY=str(uuid4())
         )
-        self.assertEqual(
-            response["created"][0]["task"], Task.objects.get(source="issue-arrival").pk
-        )
+        (created,) = response["created"]
+        task = Task.objects.get()
+        self.assertEqual(task.pk, created["task"])
+        self.assertEqual((task.shipment_id, task.source), (job, "issue-arrival"))
+        self.assertIsNone(task.completed_at)
 
     def test_two_due_batches_share_a_house_but_keep_reference_quantity_and_task_separate(self):
         self.setup_file()
@@ -238,8 +267,26 @@ class ReceiptTests(GroundCase):
         self.assertIsNone(remaining["task"])
         p2 = self.plan()
         self.assertEqual([x["key"] for x in p2["brief"]["actions"] if x["recommended"]], [b["key"]])
-        self.enact(p2, b)
-        self.assertEqual(Task.objects.count(), 2)
+        second = self.enact(p2, b)
+        self.assertNotEqual(executed["task"], second["task"])
+
+        def check_tasks():
+            self.assertEqual(Task.objects.count(), 2)
+            for batch, result, alert, name in [
+                (first, executed, a, "PN131"),
+                (other, second, b, "PN132"),
+            ]:
+                hop = Hop.objects.get(booking_id=batch["id"], flight__code=name)
+                self.assertEqual(alert["code"], f"air-proof-accept-{hop.pk}")
+                task = Task.objects.get(pk=result["task"])
+                self.assertEqual(
+                    (task.source, task.shipment_id), ("issue-" + alert["code"], self.jobs[0]["id"])
+                )
+                self.assertIn(batch["number"], task.notes)
+                self.assertIn(name, task.notes)
+                self.assertIsNone(task.completed_at)
+
+        check_tasks()
         self.packed(first)
         self.receipt(first, "receive", -46)
         self.assertFalse(self.result(p)["active"])
@@ -249,7 +296,10 @@ class ReceiptTests(GroundCase):
         self.assertIn("PN131", current["notes"])
         self.assertIn("PN132", unchanged["notes"])
         self.assertIsNone(current["task"])
-        self.assertEqual(unchanged["task"], self.result(p2)["id"])
+        self.assertEqual((unchanged["task"], unchanged["code"]), (second["task"], b["code"]))
+        self.assertEqual(self.result(p2)["id"], second["task"])
+        self.assertEqual(self.result(p)["id"], executed["task"])
+        check_tasks()
 
 
 class ReissuedEvidenceTests(StationCase):
@@ -258,18 +308,52 @@ class ReissuedEvidenceTests(StationCase):
         self.review()
         self.handle("station", -18, evidence="Acceptance 11")
         j = self.jobs[0]["id"]
+        hop = Hop.objects.get(flight__code="PN201")
+        original = GroundReceipt.objects.get(hop=hop)
+        accepted = self.base - timedelta(hours=18)
+        self.assertEqual(
+            (original.reference, original.accepted, original.withdrawn),
+            ("Acceptance 11", accepted, None),
+        )
         plan = self.create("briefs", dict(shipment=j))
         (a,) = [c for c in plan["brief"]["actions"] if c["code"].startswith("air-proof-depart")]
         self.handle("withdraw", evidence="Wrong signatory")
         self.handle("station", -18, evidence="Replacement 22")
         refreshed = self.call("get", f"shipments/{j}")
         (b,) = [x for x in refreshed["followups"] if x["code"] == a["code"]]
+        original.refresh_from_db()
+        self.assertIsNotNone(original.withdrawn)
+        self.assertEqual(original.reversal, "Wrong signatory")
+        self.assertEqual(
+            (original.hop_id, original.accepted, original.reference),
+            (hop.pk, accepted, "Acceptance 11"),
+        )
+        new = GroundReceipt.objects.get(hop=hop, withdrawn=None)
+        self.assertEqual(GroundReceipt.objects.count(), 2)
+        self.assertNotEqual(original.pk, new.pk)
+        self.assertEqual((new.reference, new.accepted), ("Replacement 22", accepted))
+        hop.refresh_from_db()
+        self.assertEqual((hop.acceptance, hop.accepted), ("Replacement 22", accepted))
+        for alert in (a, b):
+            self.assertEqual(alert["code"], f"air-proof-depart-{hop.pk}")
+            self.assertIn(hop.booking.number, alert["notes"])
+            self.assertIn("PN201", alert["notes"])
         self.assertEqual(a["notes"], b["notes"])
         self.assertNotEqual(a["key"], b["key"])
         changes = self.call("get", f"briefs/{plan['id']}/changes")
         self.assertEqual(changes["status"], "expired")
         self.assertIn("flight", [row["kind"] for row in changes["rows"]])
+
+        def tasks():
+            return list(
+                Task.objects.filter(shipment_id=j)
+                .order_by("pk")
+                .values_list("pk", "source", "completed_at")
+            )
+
+        before = tasks()
         self.call(
             "post", f"briefs/{plan['id']}/execute", dict(choice=a["key"]), 409, plan["version"]
         )
+        self.assertEqual(tasks(), before)
         self.assertFalse(Task.objects.filter(source="issue-" + a["code"]).exists())

@@ -293,3 +293,64 @@ class AirShortDelivery(ClientTools, GroundCase):
         self.assertEqual(self.retrieve("jobs?view=attention")["count"], 1)
         self.assertIsNone(self.retrieve("jobs/" + str(y["id"]))["approved_pieces"])
         self.assertNotIn("Final report", str(self.retrieve("jobs/" + str(x["id"]))))
+
+    def test_zero_arrival_is_reported_while_an_unchecked_house_has_no_count(self):
+        self.setup_file(2)
+        for row in self.allocations:
+            self.review(row["house"])
+        booked = self.history([self.flight("PN91", "FRA", "PVG", -26, -14)])
+        for job in self.jobs:
+            self.advance("booked", job, at=-29)
+        routes = [f"shipments/{job['id']}/air-trace" for job in self.jobs]
+        self.packed(booked)
+        self.receipt(booked, "receive", -27)
+        self.receipt(booked, "depart", -26)
+        for url in routes:
+            pending = self.call("get", url)
+            self.assertEqual(pending["totals"]["untallied"], 12)
+            self.assertIsNone(pending["totals"]["received"])
+            self.assertIsNone(pending["totals"]["recorded"])
+            self.assertEqual(pending["issues"], [])
+        self.assertFalse(AirIncident.objects.exists())
+        loads = self.extra(booked)["loads"]
+        self.receipt(
+            booked,
+            "arrive",
+            -14,
+            tallies=[
+                dict(load=load["id"], pieces=n) for load, n in zip(loads, [0, 12], strict=True)
+            ],
+        )
+        first, second = [self.call("get", url) for url in routes]
+        for i, data in enumerate((first, second)):
+            count = i * 12
+            self.assertEqual(data["label"], self.jobs[i]["hbl"])
+            self.assertEqual(data["batches"][0]["sectors"][0]["tally"]["pieces"], count)
+            self.assertEqual(
+                data["totals"],
+                dict(
+                    assigned=12,
+                    untallied=0,
+                    received=count,
+                    recovered=0,
+                    lost=0,
+                    missing=12 - count,
+                    recorded=count,
+                    open=1 - i,
+                ),
+            )
+        self.assertEqual(second["issues"], [])
+        (issue,) = first["issues"]
+        self.assertEqual(
+            (issue["kind"], issue["flight"], issue["pieces"], issue["state"]),
+            ("short", "PN91", 12, "open"),
+        )
+        event = AirIncident.objects.get()
+        self.assertEqual(issue["id"], event.pk)
+        self.assertEqual(event.hop.booking_id, booked["id"])
+        self.assertEqual(event.house.shipment_id, self.jobs[0]["id"])
+        self.assertEqual(issue["task"]["id"], event.task_id)
+        self.assertEqual(event.task.shipment_id, self.jobs[0]["id"])
+        self.assertIsNotNone(event.task.owner_id)
+        self.assertIsNone(event.task.completed_at)
+        self.receipt(booked, "handover", code=400)
