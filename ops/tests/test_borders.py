@@ -1,12 +1,12 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
+import re
 from copy import deepcopy
+from pathlib import Path
 
 from rest_framework.exceptions import ValidationError
 
 from ops.access import Conflict
-from ops.borders.library import EU
-from ops.borders.models import Filing
-from ops.borders.references import PUBLISHERS
+from ops.borders.models import BorderProfile, Filing
 from ops.entries.guards import guard_step
 from ops.models import Role, Shipment, Stage, Task
 
@@ -15,17 +15,94 @@ from .borders import BorderCase
 
 class MarketTests(BorderCase):
     def test_all_markets_support_both_direction_proposals_and_valid_forms(self):
-        markets = (set(PUBLISHERS) - {"EU"}) | EU
+        self.use(self.broker, self.workspace)
+        # The office handbook is the independent oracle for publisher URLs.
+        # Keep the market and field expectations independent of the live catalogue.
+        handbook = Path(__file__).resolve().parents[2] / "docs/borders.md"
+        links = {
+            line[2:4]: re.findall(r"\]\((https://[^)]+)\)", line)
+            for line in handbook.read_text(encoding="utf-8").splitlines()
+            if re.match(r"^\| [A-Z]{2} \|", line)
+        }
+        union = set(
+            "AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK".split()
+        )
+        prompts = {
+            "CN": ("TRADE GATE PARTNER LEVY", "PLACE SPECS LEGAL_QTY LEGAL_UNIT TAX"),
+            "GB": ("LRN DECL ADDITIONAL", "PROCEDURE EXTRA DOCS"),
+            "EU": ("NATIONAL GATE LRN", "PROCEDURE EXTRA DOCS"),
+            "US": ("ENTRY_TYPE PORT BOND", "MAKER PROGRAM PGA"),
+            "CA": ("CONTROL RELEASE ACCOUNT", "TREATMENT PLACE"),
+            "AU": ("PORT FORM", "STAT"),
+            "SG": ("PERMIT RELEASE RECEIPT", "CA"),
+            "NZ": ("SUPPLIER FORM", "STAT"),
+            "JP": ("LOCATION VEHICLE PORT", "STAT"),
+            "KR": ("FORM BL", "PURPOSE"),
+            "IN": ("PORT GST", "ATTACH"),
+            "BR": ("FISCAL FORM", "PRODUCT LPCO"),
+            "MX": ("ADUANA COVE KEY", "NICO"),
+            "ZA": ("LOCATION OFFICE", "PROCEDURE"),
+            "AE": ("EXIT ZONE", "PROCEDURE"),
+            "HK": ("MOVE VEHICLE", "UNIT"),
+            "CH": ("GDR TRANSPORT", "STAT"),
+            "TW": ("LOCATION PORT", "SPEC"),
+            "ID": ("LOCATION GATE", "PROCEDURE"),
+        }
+        exports = {
+            "US": ("SRN PORT ULTIMATE ROUTED", "ORIGIN EXPORT_CODE"),
+            "CA": ("EXIT CARRIER FORM", "LICENSE"),
+            "NZ": ("PORT FORM", "STAT"),
+        }
+        wording = {
+            "CN": ("GATE", "进境关别", "出境关别"),
+            "EU": ("GATE", "入境海关", "出境海关"),
+            "AU": ("PORT", "卸货港", "装货港"),
+            "JP": ("PORT", "卸货港", "装运港"),
+        }
+        channel = {
+            "EU": ("National import", "national export"),
+            "US": ("ACE", "AES"),
+            "CA": ("CARM", "CERS"),
+            "AU": ("N10", "Export"),
+            "IN": ("Bill of Entry", "Shipping Bill"),
+            "BR": ("Duimp", "DU-E"),
+            "CH": ("e-dec Import", "Passar Export"),
+            "ID": ("PIB", "PEB"),
+        }
+        self.assertEqual(set(links), set(prompts))
+        markets = (set(prompts) - {"EU"}) | union
         self.assertEqual(len(markets), 45)
+        created = set()
         for market in sorted(markets):
+            region = "EU" if market in union else market
             for flow in ["import", "export"]:
                 with self.subTest(market=market, flow=flow):
                     d = self.market(market, flow)
                     self.assertEqual(
                         (d["jurisdiction"], d["flow"], d["mode"]), (market, flow, "air")
                     )
-                    self.assertTrue(d["source"].startswith("https://"))
-                    self.assertGreaterEqual(len(d["fields"]), 5)
+                    self.assertTrue(links[region])
+                    self.assertEqual(d["source"].split(), links[region])
+                    head, item = (
+                        exports.get(region, prompts[region])
+                        if flow == "export"
+                        else prompts[region]
+                    )
+                    scopes = {f["key"]: f["scope"] for f in d["fields"]}
+                    for key in ["PARTY", "FILER", *head.split()]:
+                        self.assertEqual(scopes.get(key), "header")
+                    for key in item.split():
+                        self.assertEqual(scopes.get(key), "item")
+                    if region in wording:
+                        key, inbound, outbound = wording[region]
+                        self.assertEqual(
+                            next(f["zh"] for f in d["fields"] if f["key"] == key),
+                            inbound if flow == "import" else outbound,
+                        )
+                    if region in channel:
+                        self.assertIn(channel[region][flow == "export"], d["authority"])
+                    if region == "EU":
+                        self.assertTrue(d["authority"].startswith(market + " "))
                     p = self.add(
                         "border-profiles",
                         dict(
@@ -38,9 +115,36 @@ class MarketTests(BorderCase):
                             **self.note,
                         ),
                     )
+                    self.assertNotIn(p["id"], created)
+                    created.add(p["id"])
                     self.assertEqual(self.extra(p)["state"], "draft")
+                    saved = BorderProfile.objects.get(workspace=self.workspace, pk=p["id"])
+                    self.assertEqual(
+                        (saved.jurisdiction, saved.flow, saved.mode, saved.state),
+                        (market, flow, "air", "draft"),
+                    )
+                    self.assertEqual(saved.source.split(), links[region])
+                    self.assertEqual(saved.fields, d["fields"])
+                    self.assertEqual(saved.authority, d["authority"])
+        self.assertEqual(
+            BorderProfile.objects.filter(
+                workspace=self.workspace, state="draft", pk__in=created
+            ).count(),
+            90,
+        )
         self.assertNotIn("source", self.market("NO"))
-        self.profile(jurisdiction="NO", fields=[], authority="Agency", source="Local fixture")
+        local = self.profile(
+            jurisdiction="NO", fields=[], authority="Agency", source="Local fixture"
+        )
+        self.assertTrue(
+            BorderProfile.objects.filter(
+                workspace=self.workspace,
+                pk=local["id"],
+                jurisdiction="NO",
+                source="Local fixture",
+                state="active",
+            ).exists()
+        )
 
     def test_edition_review_and_non_bypass_when_no_entry(self):
         p = self.add("border-profiles", self.settings(mandatory=True))

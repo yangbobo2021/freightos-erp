@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
+from datetime import datetime
 from decimal import Decimal
 
+from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from ops.bonded.models import BondLot, BondMove
@@ -68,33 +70,82 @@ class BondTests(BondCase):
         self.review(east)
         data = dict(target=east["id"], due=self.expiry, kind="transfer")
         self.move(lot, quantity=6, code=400, **data)
+        entered = datetime.fromisoformat(self.adm["admitted"])
+        self.use(self.broker, self.workspace)
+        start_a = timezone.now()
         a = self.move(lot, **data)
+        end_a = timezone.now()
         self.review(a)
-        self.act(a, "depart", actual())
+        transfer = actual(evidence="West gate scan 418")
+        self.act(a, "depart", transfer)
         self.act(a, "cancel", {"evidence": "cancel"}, 400)
         self.assertEqual(self.extra(lot)["away"], "3")
         self.assertEqual(self.extra(lot)["exposure"], "100.01")
         self.assertEqual(Decimal(self.extra(east)["available"]), 25)
         self.move(lot, "M2", code=400, **data)
-        child = self.act(
-            a, "receive", actual(reference="ARR", line=1, status="STORED", expiry=self.expiry)
+        received = actual(
+            reference="ARR",
+            line=1,
+            status="STORED",
+            expiry=self.expiry,
+            evidence="East receiving 420",
         )
+        self.use(self.broker, self.workspace)
+        child = self.act(a, "receive", received)
+        self.use(self.owner, self.workspace)
         self.assertEqual(self.extra(child)["exposure"], "30")
         self.assertEqual(self.extra(lot)["away"], "0")
         self.assertEqual(self.extra(lot)["exposure"], "70.01")
         self.assertEqual(BondLot.objects.get(pk=child["id"]).parent_id, lot["id"])
         self.assertEqual(Decimal(self.extra(east)["available"]), 25)
-        b = self.move(child, "M2", 1, "temporary", due=self.expiry)
+        start_b = timezone.now()
+        b = self.act(
+            child,
+            "move",
+            dict(
+                reference="M2",
+                line=1,
+                kind="temporary",
+                quantity=1,
+                procedure="DSP",
+                recipient="Receiver",
+                due=self.expiry,
+                evidence="East permit 425",
+            ),
+        )
+        end_b = timezone.now()
         self.review(b)
-        self.act(b, "depart", actual())
+        self.use(self.broker, self.workspace)
+        temporary = actual(evidence="Sample sent 427")
+        self.act(b, "depart", temporary)
         self.assertEqual(self.extra(child)["available"], "2")
         self.assertEqual(self.extra(child)["away"], "1")
-        self.act(b, "return", actual())
+        self.use(self.owner, self.workspace)
+        back = actual(evidence="Sample received back 430")
+        self.act(b, "return", back)
         self.assertEqual(self.extra(child)["available"], "3")
         self.assertEqual(self.extra(child)["exposure"], "30")
         self.act(b, "return", actual(), 400)
         self.assertEqual(BondMove.objects.filter(state="closed").count(), 2)
 
+        def receipt(data, actor):
+            instant = datetime.fromisoformat(data["at"])
+            return (instant, instant, data["evidence"], actor.username)
+
+        expected = {
+            "WEST": [
+                (entered, entered, self.ok["evidence"], self.supervisor.username),
+                (start_a, end_a, "Authority agreement", self.broker.username),
+                receipt(transfer, self.owner),
+                receipt(received, self.broker),
+            ],
+            "EAST": [
+                receipt(received, self.broker),
+                (start_b, end_b, "East permit 425", self.owner.username),
+                receipt(temporary, self.broker),
+                receipt(back, self.owner),
+            ],
+        }
         for source, site, reference, parent, rows in (
             (
                 lot,
@@ -138,8 +189,10 @@ class BondTests(BondCase):
                 ],
                 rows,
             )
-            for x in transactions:
-                self.assertTrue(x["at"] and x["evidence"] and x["actor"])
+            for x, (start, end, proof, actor) in zip(transactions, expected[site], strict=True):
+                self.assertEqual((x["evidence"], x["actor"]), (proof, actor))
+                self.assertLessEqual(start, datetime.fromisoformat(x["at"]))
+                self.assertLessEqual(datetime.fromisoformat(x["at"]), end)
 
     def test_shortage_freezes_and_requires_approved_loss_and_independent_recount(self):
         lot = self.stocked()
@@ -232,7 +285,39 @@ class BondReleaseTests(BorderCase):
         self.act(lot, "move", dict(data, entry=e["id"]), 400)
         self.verified(f)
         r = self.act(lot, "move", dict(data, entry=e["id"]))
+
+        def balance(stock, reserved, exposure, state):
+            batch = BondLot.objects.get(pk=lot["id"])
+            action = BondMove.objects.get(pk=r["id"])
+            self.assertEqual(
+                (batch.stock, batch.reserved, batch.available, batch.exposure),
+                (stock, reserved, stock - reserved, Decimal(exposure)),
+            )
+            self.assertEqual(action.state, state)
+            if state != "closed":
+                self.assertIsNone(action.left_at)
+                self.assertIsNone(action.finished_at)
+
+        balance(10, 3, "100.01", "draft")
+        self.notify(f, "held", "STOP-REVIEW")
+        self.review(r, 400)
+        balance(10, 3, "100.01", "draft")
+        self.notify(f, "released", "RESTORE-REVIEW")
+        self.review(r, 400)
+        balance(10, 3, "100.01", "draft")
+        self.verified(f)
         self.review(r)
+        balance(10, 3, "100.01", "approved")
+        self.notify(f, "query", "STOP-EXIT")
+        self.act(r, "depart", actual(), 400)
+        balance(10, 3, "100.01", "approved")
+        self.notify(f, "released", "RESTORE-EXIT")
+        self.act(r, "depart", actual(), 400)
+        balance(10, 3, "100.01", "approved")
+        self.verified(f)
         self.act(r, "depart", actual())
+        balance(7, 0, "70.01", "closed")
         self.act(lot, "move", dict(data, entry=e["id"], line=2, quantity=2), 400)
+        balance(7, 0, "70.01", "closed")
         self.act(lot, "move", dict(data, entry=e["id"], line=2, quantity=1))
+        balance(7, 1, "70.01", "closed")

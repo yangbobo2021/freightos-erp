@@ -207,12 +207,12 @@ class ReceiptTests(BorderCase):
                 self.assertCountEqual([x["message_id"] for x in result["events"]], ids[n])
                 self.assertEqual(result["released_at"], release[n])
                 self.assertEqual(result["cleared_at"], clearance[n])
-                if release[n]:
+                if release[n] and states[n] in ("released", "cleared"):
                     guard(jobs[n])
                 else:
                     with self.assertRaises(ValidationError):
                         guard(jobs[n])
-                if clearance[n]:
+                if clearance[n] and states[n] == "cleared":
                     guard_step(jobs[n], Stage.CLOSED, self.today)
                 else:
                     with self.assertRaises(ValidationError):
@@ -262,6 +262,66 @@ class ReceiptTests(BorderCase):
                     clearance[n] = event["at"]
                 states[n] = "cleared" if clearance[n] else "released"
                 compare()
+
+        # While the other filing is cleared, the pending decision on this one
+        # must be superseded by an inspection or a request for documents.
+        def arrive(n, kind, key):
+            identifier = f"{key}-{n}"
+            self.notify(pair[n], kind, identifier, refs[n])
+            ids[n].append(identifier)
+            return identifier
+
+        def event(n, key):
+            snapshot = self.extra(pair[n])
+            self.assertEqual((snapshot["state"], snapshot["authority_ref"]), (states[n], refs[n]))
+            self.assertCountEqual([row["message_id"] for row in snapshot["events"]], ids[n])
+            return next(row for row in snapshot["events"] if row["message_id"] == key)
+
+        for n, pause in enumerate(("held", "query")):
+            f = pair[n]
+            arrive(n, "held", "RECHECK")
+            states[n] = "held"
+            release[n] = clearance[n] = None
+            compare()
+            if n == 0:
+                permitted = arrive(n, "released", "RESTORE")
+                compare()
+                self.verified(f)
+                states[n] = "released"
+                release[n] = event(n, permitted)["at"]
+                compare()
+            interrupted = arrive(n, "cleared" if n == 0 else "combined", "INTERRUPTED")
+            self.assertEqual(event(n, interrupted)["status"], "review")
+            compare()
+            arrive(n, pause, "PAUSE")
+            states[n] = pause
+            release[n] = clearance[n] = None
+            self.assertEqual(event(n, interrupted)["status"], "declined")
+            compare()
+            self.verified(f, 400)
+            compare()
+            fresh = arrive(n, "combined", "FRESH")
+            compare()
+            self.verified(f)
+            states[n] = "cleared"
+            release[n] = clearance[n] = event(n, fresh)["at"]
+            compare()
+            # Declining a reported cancellation must not reinstate the
+            # permission conveyed by a previous approved receipt.
+            cancelled = arrive(n, "cancelled", "CANCEL")
+            states[n] = "held"
+            self.assertEqual(event(n, cancelled)["status"], "review")
+            compare()
+            self.verified(f, result="decline")
+            self.assertEqual(event(n, cancelled)["status"], "declined")
+            compare()
+            self.verified(f, 400)
+            compare()
+            final = arrive(n, "combined", "RECONFIRM")
+            self.verified(f)
+            states[n] = "cleared"
+            release[n] = clearance[n] = event(n, final)["at"]
+            compare()
 
         for n, f in enumerate(pair):
             self.notify(f, "held", f"STOP-{n}", refs[n])

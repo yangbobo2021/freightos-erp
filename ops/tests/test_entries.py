@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 from copy import deepcopy
+from decimal import Decimal
 
 from rest_framework.exceptions import ValidationError
 
@@ -13,28 +14,130 @@ from .entries import EntryCase
 
 class DeclarationTests(EntryCase):
     def test_invoice_match_extracts_rows_freezes_approval_and_export(self):
-        plan = self.add("entries", {"shipment": self.job0["id"]}, 200, "plan")["preview"]["options"]
+        job = self.job(goods="Books and maps", packages=2, weight="16", volume="2")
+        books = self.cargo(job)
+        self.bind(self.cls, books)
+        map_class = self.classify(
+            name="Paper maps", sku="MAP", purpose="navigation", features="folded"
+        )
+        maps = self.cargo(job, goods="Paper maps", sku="MAP", weight="6", value="122")
+        self.bind(map_class, maps)
+        plan = self.add("entries", {"shipment": job["id"]}, 200, "plan")["preview"]["options"]
         self.assertEqual(
             [(o["values"]["jurisdiction"], o["values"]["flow"]) for o in plan],
             [("GB", "import"), ("CN", "export")],
         )
-        e = self.entry()
-        self.entry(code=400, partial=True)
-        self.entry(code=400, jurisdiction="US")
+        e = self.entry(job)
+        self.entry(job, code=400, partial=True)
+        self.entry(job, code=400, jurisdiction="US")
         self.assertTrue(
             Task.objects.filter(work_link=e["link"], managed=True, completed_at=None).exists()
         )
-        doc = self.doc()
-        d = self.align(e, doc)
-        self.assertEqual(d["reference"], "AA17")
-        self.assertEqual(d["issued"], self.date)
-        self.assertEqual(d["total"], "98.5")
-        row = d["items"][0]
-        self.assertEqual(row["cargo"], self.cargo0["id"])
-        self.assertEqual(row["position"], "5")
-        self.assertEqual(row["net"], "9.55")
-        self.act(e, "invoice", dict(d, **self.note))
-        self.assertFalse(TradeInvoice.objects.get().proposal["revised"])
+        aa = self.doc(
+            job,
+            self.raw.replace(
+                "Total: GBP 98.50", "8,MAP,Paper maps,2,KG,34,1.65,2,1\nTotal: GBP 132.50"
+            ),
+        )
+        bb = self.doc(
+            job,
+            self.raw.replace("AA17", "BB23")
+            .replace(
+                "5,REF,Printed reference books,4,PCS,98.50,9.55,10,1",
+                "12,MAP,Paper maps,4,KG,88,3.99,4,0",
+            )
+            .replace("Total: GBP 98.50", "Total: GBP 88"),
+        )
+        # Independently compare all stages with the three source lines.
+        expected = {
+            "AA17": (
+                aa,
+                "132.5",
+                [
+                    (
+                        5,
+                        books["id"],
+                        "Printed reference books",
+                        4,
+                        "PCS",
+                        "98.5",
+                        "9.55",
+                        "10",
+                        1,
+                        self.cls["number"],
+                        "4901991100",
+                    ),
+                    (
+                        8,
+                        maps["id"],
+                        "Paper maps",
+                        2,
+                        "KG",
+                        "34",
+                        "1.65",
+                        "2",
+                        1,
+                        map_class["number"],
+                        "4901992200",
+                    ),
+                ],
+            ),
+            "BB23": (
+                bb,
+                "88",
+                [
+                    (
+                        12,
+                        maps["id"],
+                        "Paper maps",
+                        4,
+                        "KG",
+                        "88",
+                        "3.99",
+                        "4",
+                        0,
+                        map_class["number"],
+                        "4901992200",
+                    ),
+                ],
+            ),
+        }
+
+        def actual(rows, *, frozen=False):
+            return sorted(
+                [
+                    (
+                        int(r["position"]),
+                        r["cargo_id" if frozen else "cargo"],
+                        r["description"],
+                        Decimal(r["quantity"]),
+                        r["unit"],
+                        str(r["price"]),
+                        str(r["net"]),
+                        str(r["gross"]),
+                        int(r["packages"]),
+                    )
+                    + ((r["classification"], r["code"]) if frozen else ())
+                    for r in rows
+                ]
+            )
+
+        for ref, (doc, total, rows) in expected.items():
+            d = self.align(e, doc)
+            self.assertEqual(
+                (d["reference"], d["issued"], d["currency"], d["total"]),
+                (ref, self.date, "GBP", total),
+            )
+            self.assertEqual(d["document"], doc["id"])
+            self.assertEqual(actual(d["items"]), [x[:-2] for x in rows])
+            self.act(e, "invoice", dict(d, **self.note))
+        self.assertCountEqual(
+            [
+                (inv.reference, inv.document_id, inv.proposal["revised"])
+                for inv in TradeInvoice.objects.filter(entry_id=e["id"])
+            ],
+            [("AA17", aa["id"], False), ("BB23", bb["id"], False)],
+        )
         self.assertEqual(self.extra(e)["issues"], [])
         self.act(e, "submit", self.note)
         self.act(e, "review", self.ok, 400)
@@ -42,14 +145,31 @@ class DeclarationTests(EntryCase):
         self.act(e, "review", self.ok, 403)
         self.review(e)
         self.assertEqual(self.extra(e)["state"], "approved")
-        v = EntryRevision.objects.get()
-        rec = v.payload["invoices"][0]["items"][0]
-        self.assertEqual(rec["classification"], self.cls["number"])
-        self.assertEqual(rec["code"], "4901991100")
-        self.assertEqual(rec["gross"], "10")
+        v = EntryRevision.objects.get(entry_id=e["id"])
         path = e["link"][1:] + "/download/v1"
         self.call("get", path, {"version": 1}, 409)
         data = self.call("get", path, {"version": self.view(e)["version"]})
+        for record in (v.payload, data["payload"]):
+            self.assertEqual(
+                (record["shipment"]["number"], record["flow"], record["jurisdiction"]),
+                (job["number"], "import", "GB"),
+            )
+            self.assertCountEqual(
+                [(c["pk"], c["sku"], c["weight"]) for c in record["cargo"]],
+                [(books["id"], "REF", "10"), (maps["id"], "MAP", "6")],
+            )
+            self.assertCountEqual([inv["reference"] for inv in record["invoices"]], expected.keys())
+            for inv in record["invoices"]:
+                doc, total, rows = expected[inv["reference"]]
+                self.assertEqual(
+                    (inv["document"]["number"], inv["document"]["version"]),
+                    (doc["number"], doc["version"]),
+                )
+                self.assertEqual(
+                    (inv["issued"], inv["currency"], Decimal(inv["total"])),
+                    (self.date, "GBP", Decimal(total)),
+                )
+                self.assertEqual(actual(inv["items"], frozen=True), rows)
         self.assertEqual(data["payload"], v.payload)
         self.assertEqual(data["sha256"], v.digest)
         self.use(self.member(Role.SALES), self.workspace)
@@ -57,7 +177,7 @@ class DeclarationTests(EntryCase):
         self.use(self.owner, self.remote)
         self.call("get", path, {"version": 4}, 404)
         self.use(self.owner, self.workspace)
-        job = Shipment.objects.get(pk=self.job0["id"])
+        job = Shipment.objects.get(pk=job["id"])
         for target in (Stage.CANCELLED, Stage.CLEARED, Stage.DELIVERED, Stage.CLOSED):
             with self.assertRaises(ValidationError):
                 guard_step(job, target, self.today)
