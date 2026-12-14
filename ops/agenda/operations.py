@@ -19,6 +19,7 @@ from ..decisions.referrals import active as valid_recipient
 from ..decisions.visibility import visible
 from ..models import Enquiry, PlanAssignment, Quote, Shipment, Stage, Task
 from ..opening.models import OpeningBatch
+from ..teamwork.access import disqualified
 from ..transport import FINAL
 
 
@@ -467,6 +468,11 @@ def open_tasks(ctx):
     while part := list(islice(stream, 250)):
         managed = [t for t in part if t.managed and t.work_link.startswith("/work/")]
         allowed = {t.pk for t in permitted_batch(ctx.req, managed)}
+        gaps = (
+            dict(disqualified(ctx.ws, (t for t in managed if t.pk in allowed), ctx.serving))
+            if allowed
+            else {}
+        )
         for t in part:
             path = f"/tasks/{t.pk}"
             group = "task"
@@ -496,7 +502,7 @@ def open_tasks(ctx):
                 else 2,
                 due=target or day,
                 title=t.title,
-                owner=t.owner_id,
+                owner=t.owner_id if t.pk not in gaps else None,
                 shipment=t.shipment_id,
                 managed=t.managed,
                 refs=[t.shipment__number] if t.shipment_id else [],

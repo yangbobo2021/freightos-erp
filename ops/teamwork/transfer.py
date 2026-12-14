@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 from ..access import LEADS, STAFF, Conflict, Scoped, next_number, record_event, require, revise
 from ..report_read import consistent_read
 from ..sales import service
+from .duties import order
 from .models import DutyTransfer
 from .roster import PAGE, Office, Options, person
 
@@ -64,7 +65,7 @@ def project(office, source, items):
             rows.append(reg.entry(row, source, office.reviewers, office.today))
     if len(rows) != len(items):
         raise Conflict("负责人、在办进度或记录版本已变化，请刷新清单。")
-    return rows, roles
+    return sorted(rows, key=order), roles
 
 
 def write(req, desk, rows, client, reason):

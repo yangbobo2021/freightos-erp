@@ -43,6 +43,14 @@
 
 当经办人指定单票、任务或节点规则负责人时，系统应排除只读、停用和不适用的岗位，固定人选失效的节点任务应进入待分派。
 
+### responsibility-13
+
+当在办任务由源业务控制时，主管应能识别换岗后不再具备下一项办理权限或不能复核本人记录的原负责人，并保留原团队目标时限。
+
+### responsibility-14
+
+当成员暂停接单或团队停止新分派时，不应因此抹去已有办理人的在办责任。
+
 ## 验证
 
 ### responsibility-4
@@ -56,3 +64,7 @@
 ### responsibility-12
 
 系统测试应验证受控任务的办理路径 [[responsibility-9](#responsibility-9)]、岗位变动后的交接 [[responsibility-10](#responsibility-10)] 和指定责任人范围 [[responsibility-11](#responsibility-11)]。
+
+### responsibility-15
+
+集成测试应覆盖受控订舱与独立审单换岗 [[responsibility-13](#responsibility-13)] 和停止新接单时的原责任 [[responsibility-14](#responsibility-14)]。

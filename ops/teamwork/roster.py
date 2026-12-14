@@ -3,6 +3,7 @@
 
 from collections import Counter, defaultdict
 from heapq import nsmallest
+from itertools import islice
 
 from django.db.models import Count
 from django.http import Http404
@@ -12,6 +13,7 @@ from rest_framework import serializers
 from .. import product
 from ..access import FINANCE, LEADS
 from ..models import Membership
+from .access import disqualified
 from .duties import order, registers
 from .models import DeskSeat
 
@@ -58,6 +60,23 @@ class Office:
             ).values_list("member_id", flat=True)
         )
 
+    def managed_gaps(self, member=None):
+        tasks = self.desks["queue"].query.filter(managed=True, owner__isnull=False)
+        if member is not None:
+            tasks = tasks.filter(owner_id=member)
+        stream = (
+            tasks.values_list("pk", "managed", "owner_id", "source", "work_link", named=True)
+            .order_by("pk")
+            .iterator(chunk_size=500)
+        )
+        roles = {
+            mid: p["role"]
+            for mid, p in self.people.items()
+            if p["active"] and p["role"] in self.desks["queue"].roles
+        }
+        while batch := list(islice(stream, 500)):
+            yield from disqualified(self.ws, (t for t in batch if t.owner_id in roles), roles)
+
     def count(self, groups=GROUPS):
         for item in self.desks.values():
             if item.group not in groups:
@@ -99,6 +118,7 @@ class Office:
 
     def roster(self):
         self.count()
+        self.gaps.update(owner for _, owner in self.managed_gaps())
         people = [self.card(mid) for mid in self.people]
         people.sort(key=lambda p: (-p["missing"], not p["active"], -p["responsibility"], p["id"]))
         return dict(
@@ -136,8 +156,11 @@ class Office:
         for k, reg in self.desks.items():
             if data["group"] and data["group"] != reg.group or data["kind"] and data["kind"] != k:
                 continue
+            gaps = dict(self.managed_gaps(member)) if k == "queue" else {}
             for record in reg.values(member).iterator(chunk_size=500):
                 entry = reg.entry(record, p, self.reviewers, self.today)
+                if entry["id"] in gaps:
+                    entry.update(missing=True, requires_change=True)
                 if data["missing"] and not entry["missing"]:
                     continue
                 if (

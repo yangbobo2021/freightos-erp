@@ -80,6 +80,7 @@ const Pipeline = lazy(() => import("./sales"))
 const Catalogue = lazy(() => import("./directory/catalogue"))
 const AccessGrants = lazy(() => import("./client/grants"))
 const People = lazy(() => import("./teamwork/people"))
+const Duties = lazy(() => import("./duties"))
 const Teamwork = lazy(() => import("./teamwork"))
 const Performance = lazy(() => import("./metrics"))
 const CashFlow = lazy(() => import("./cashflow"))
@@ -587,6 +588,16 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                 <Route path="/directory/:kind" element={<Catalogue key={pathname} />} />
                 {leads.includes(workspace.role) && (
                   <Route path="/client-access/:id" element={<AccessGrants key={pathname} />} />
+                )}
+                {leads.includes(workspace.role) && (
+                  <Route
+                    path="/duties/:id?"
+                    element={
+                      <Suspense fallback={<Load />}>
+                        <Duties />
+                      </Suspense>
+                    }
+                  />
                 )}
                 {leads.includes(workspace.role) && <Route path="/teamwork" element={<Teamwork />} />}
                 {handover && (

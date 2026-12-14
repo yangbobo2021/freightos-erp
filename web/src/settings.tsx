@@ -3,12 +3,13 @@ import { useState } from "react"
 import { Users, UserPlus, Settings2, KeyRound, Sparkles, ShieldCheck } from "lucide-react"
 import { useApp, useLang, useQuery } from "./api"
 import { Link } from "react-router-dom"
-import { roles, timestamp, finance, ops } from "./labels"
+import { roles, timestamp, finance, ops, leads } from "./labels"
 import { Flag, FormFooter, Heading, Modal, Status, useSubmit, Load } from "./ui"
 import { OfficePanel } from "./offices"
 import { Card, Copy } from "./panels"
 import { ActionForm, type Operation } from "./editor"
 import type { Member, Role } from "./types"
+import type { Book } from "./duties/data"
 interface Invite {
   id: number
   role: Role
@@ -41,6 +42,7 @@ function RolePicker({ role }: { role: Role }) {
 function TeamForm({ member, close }: { member?: Member } & Close) {
   const { t } = useLang(),
     { api, refresh, notice } = useApp()
+  const check = useQuery<Book>(member ? "duties/" + member.id : null)
   const [link, save] = useState("")
   const submit = useSubmit(async (form) => {
     const role = form.get("role")
@@ -101,6 +103,26 @@ function TeamForm({ member, close }: { member?: Member } & Close) {
               </h3>
             )}
             <RolePicker role={member?.role || "viewer"} />
+            {member && check.data && check.data.count > 0 && (
+              <Flag>
+                {t(
+                  "当前有 " + check.data.count + " 项在办工作或待复核记录。调岗或停用后仍可办理交接。",
+                  check.data.count +
+                    " open items or reviews remain. Handover is available after a role change or deactivation.",
+                )}{" "}
+                <Link className="link" to={"/duties/" + member.id} onClick={close}>
+                  {t("核对在办", "Review work")}
+                </Link>
+              </Flag>
+            )}
+            {member && check.error && (
+              <Flag danger>
+                {t(
+                  "暂时无法统计在办工作，可先保存权限变更，再到岗位交接核对。",
+                  "Work counts unavailable. You can update access now and check the handover later.",
+                )}
+              </Flag>
+            )}
             {member && (
               <label className="check">
                 <input type="checkbox" name="active" defaultChecked={member.active} />
@@ -388,12 +410,19 @@ export function Settings() {
             </>
           }
           actions={
-            admin && (
-              <button className="btn primary" onClick={() => set("invite")}>
-                <UserPlus size={16} />
-                {t("邀请成员", "Invite member")}
-              </button>
-            )
+            <>
+              {leads.includes(ws.role) && (
+                <Link className="btn" to="/duties">
+                  {t("岗位交接", "Responsibility handover")}
+                </Link>
+              )}
+              {admin && (
+                <button className="btn primary" onClick={() => set("invite")}>
+                  <UserPlus size={16} />
+                  {t("邀请成员", "Invite member")}
+                </button>
+              )}
+            </>
           }
           flush
         >
@@ -421,12 +450,19 @@ export function Settings() {
                       <Status value={m.active ? "active" : "off"} />
                     </td>
                     <td>
-                      {admin && m.user !== user.id && (
-                        <button className="btn tiny" onClick={() => set(m)}>
-                          <Settings2 size={14} />
-                          {t("调整权限", "Edit permissions")}
-                        </button>
-                      )}
+                      <div className="actions">
+                        {leads.includes(ws.role) && (
+                          <Link className="btn tiny" to={"/duties/" + m.id}>
+                            {t("交接", "Handover")}
+                          </Link>
+                        )}
+                        {admin && m.user !== user.id && (
+                          <button className="btn tiny" onClick={() => set(m)}>
+                            <Settings2 size={14} />
+                            {t("调整权限", "Edit permissions")}
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}

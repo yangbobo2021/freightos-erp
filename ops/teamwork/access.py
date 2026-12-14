@@ -2,7 +2,10 @@
 """Determine who can own an operation. The source continues to authorize each command."""
 
 import re
+from collections import defaultdict
 from dataclasses import dataclass
+
+from django.db.models import Prefetch
 
 from .. import product
 from ..access import STAFF
@@ -88,10 +91,69 @@ class Eligibility:
         return ""
 
 
+REVIEW_CHILDREN = {
+    "broker-cases": "releases",
+    "carrier-orders": "prices",
+    "dispatch-notices": "editions",
+    "service-cases": "plans",
+    "ocean-bills": "instructions",
+    "sea-units": "masses",
+    "certificates": "versions",
+    "dossiers": "history",
+    "screenings": "matches",
+}
+
+
+def _related(obj, name, **criteria):
+    if not hasattr(obj, "_eligible_rows"):
+        return getattr(obj, name).filter(**criteria).first()
+    return next(
+        (
+            child
+            for child in obj._eligible_rows
+            if all(getattr(child, field) == value for field, value in criteria.items())
+        ),
+        None,
+    )
+
+
+def disqualified(ws, tasks, roles):
+    """Check already assigned core work against its next command in bounded batches.
+
+    A pause on new assignments does not remove existing obligations. The
+    source has the final decision, including on tasks outside desk routing.
+    """
+    targets = defaultdict(lambda: defaultdict(list))
+    for t in tasks:
+        if not t.owner_id or not t.managed:
+            continue
+        matched = TARGET.fullmatch(t.work_link)
+        if not matched or matched[1] not in product.BASE or matched[1] not in BOARDS:
+            continue
+        targets[matched[1]][int(matched[2])].append(t)
+    for slug, slots in targets.items():
+        board = BOARDS[slug]
+        qs = board.model.objects.filter(workspace=ws, pk__in=slots)
+        if slug == "carrier-orders":
+            qs = qs.select_related("shipment")
+        if rel := REVIEW_CHILDREN.get(slug):
+            qs = qs.prefetch_related(Prefetch(rel, to_attr="_eligible_rows"))
+        for obj in qs:
+            for task in slots[obj.pk]:
+                check = next_step(task, board, obj)
+                if check.roles and (
+                    task.owner_id in check.blocked or roles.get(task.owner_id) not in check.roles
+                ):
+                    yield task.pk, task.owner_id
+
+
+TARGET = re.compile(r"/work/([a-z0-9-]+)/([1-9][0-9]{0,17})")
+
+
 def requirements(task):
     if not task.managed:
         return Eligibility(STAFF)
-    matched = re.fullmatch(r"/work/([a-z0-9-]+)/([1-9][0-9]{0,17})", task.work_link)
+    matched = TARGET.fullmatch(task.work_link)
     if not matched or matched[1] not in product.BASE:
         return Eligibility()
     board = BOARDS.get(matched[1])
@@ -100,6 +162,10 @@ def requirements(task):
     obj = board.model.objects.filter(workspace_id=task.workspace_id, pk=matched[2]).first()
     if not obj:
         return Eligibility()
+    return next_step(task, board, obj)
+
+
+def next_step(task, board, obj):
     slug = board.slug
 
     def need(code, *blocked):
@@ -111,17 +177,21 @@ def requirements(task):
 
     if slug == "broker-cases":
         if obj.state == "review":
-            notice = obj.releases.filter(revision=obj.revision).first()
+            notice = _related(obj, "releases", revision=obj.revision)
             return need("review", notice.author_id) if notice else Eligibility()
         return need(
             {"hold": "resume", "lodged": "release", "released": "apply"}.get(obj.state, "lodge")
         )
     if slug == "carrier-orders":
-        from ..carriage.costs import SOURCE, current
+        from ..carriage.costs import PRICE_OPEN, SOURCE, current
         from ..carriage.service import next_action
 
         if task.source == SOURCE:
-            p = current(obj)
+            p = (
+                next((r for r in obj._eligible_rows if r.state in PRICE_OPEN), None)
+                if hasattr(obj, "_eligible_rows")
+                else current(obj)
+            )
             if not p:
                 return Eligibility()
             if p.state == "review":
@@ -151,12 +221,12 @@ def requirements(task):
         return need("receive") if obj.state == "received" else Eligibility()
     if slug == "dispatch-notices":
         if obj.state == "review":
-            notice = obj.editions.filter(revision=obj.revision).first()
+            notice = _related(obj, "editions", revision=obj.revision)
             return need("review", notice.author_id) if notice else Eligibility()
         return need({"ready": "send", "change": "replan", "sent": "answer"}.get(obj.state))
     if slug == "service-cases":
         if obj.state == "review":
-            plan = obj.plans.filter(revision=obj.revision).first()
+            plan = _related(obj, "plans", revision=obj.revision)
             return need("review", plan.author_id) if plan else Eligibility()
         if obj.portal_id:
             if obj.state == "ready":
@@ -188,7 +258,7 @@ def requirements(task):
         )
     if slug == "ocean-bills":
         if obj.state == "sent":
-            version = obj.instructions.filter(revision=obj.revision).first()
+            version = _related(obj, "instructions", revision=obj.revision)
             return need("review", version.author_id) if version else Eligibility()
         return need(
             {"approved": "issue", "issued": "surrender", "surrendered": "release"}.get(
@@ -199,7 +269,7 @@ def requirements(task):
         return need("resolve")
     if slug == "sea-units":
         if task.source == "vgm-review":
-            mass = obj.masses.filter(status="review").first()
+            mass = _related(obj, "masses", status="review")
             return need("review-mass", mass.by_id) if mass else Eligibility()
         if task.source == "unpack":
             from ..sea.collection import pending
@@ -224,7 +294,7 @@ def requirements(task):
         return need("recount" if task.source == "tally" else "change")
     if slug == "certificates":
         if obj.state in ("review", "received"):
-            item = obj.versions.first()
+            item = _related(obj, "versions")
             if not item:
                 return Eligibility()
             return (
@@ -235,7 +305,7 @@ def requirements(task):
         return need({"ready": "file", "sent": "reply"}.get(obj.state, "prepare"))
     if slug == "dossiers":
         if obj.state == "review":
-            item = obj.history.first()
+            item = _related(obj, "history")
             return need("review", item.author_id) if item else Eligibility()
         return need({"ready": "send", "sent": "receive"}.get(obj.state, "supply"))
     if slug == "advance-reports":
@@ -257,7 +327,11 @@ def requirements(task):
                 "review",
                 obj.author_id,
                 obj.submitter_id,
-                *obj.matches.values_list("actor_id", flat=True),
+                *(
+                    [m.actor_id for m in obj._eligible_rows]
+                    if hasattr(obj, "_eligible_rows")
+                    else obj.matches.values_list("actor_id", flat=True)
+                ),
             )
         if obj.state == "blocked":
             return need("reopen", obj.reviewer_id)

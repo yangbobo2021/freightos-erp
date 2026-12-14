@@ -249,6 +249,9 @@ export default function Teamwork() {
         back="/tasks"
         actions={
           <>
+            <Link className="btn" to="/duties">
+              {t("岗位交接", "Responsibility handover")}
+            </Link>
             <Link className="btn" to="/rules">
               {t("节点规则", "Rules")}
             </Link>

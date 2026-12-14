@@ -268,6 +268,42 @@ class TeamTests(BoxCase):
         self.author()
         self.assertEqual(self.call("get", self.route + "performance")["totals"]["handled"], 1)
 
+    def test_lost_booking_role_is_a_handover_gap_but_paused_seat_is_not(self):
+        self.setup_team()
+        booking = self.booking()
+        self.attach(booking, self.job())
+        self.request(booking)
+        t = Task.objects.get(completed_at=None, work_link=booking["link"])
+        self.apply([dict(task=t.pk, version=t.version)], "Assign import desk")
+        t.refresh_from_db()
+        before = t.target_at
+        q = f"duties/{self.mid}"
+        self.call(
+            "post",
+            "teams",
+            dict(
+                self.spec,
+                id=self.team["id"],
+                seats=[
+                    dict(member=self.mid, capacity=2, active=False),
+                    dict(member=self.admin, capacity=2),
+                ],
+            ),
+            version=1,
+        )
+        self.assertEqual(self.call("get", q, dict(missing=True))["count"], 0)
+        self.call("post", "team", dict(action="member", id=self.mid, role="finance", active=True))
+        entry = self.call("get", q, dict(group="queue", missing=True))["results"][0]
+        self.assertEqual(entry["number"], t.number)
+        self.assertTrue(entry["requires_change"])
+        card = next(r for r in self.call("get", "duties")["people"] if r["id"] == self.mid)
+        self.assertGreaterEqual(card["missing"], 1)
+        self.assertEqual(
+            self.call("get", "decisions", dict(scope="unowned", q=t.number))["count"], 1
+        )
+        t.refresh_from_db()
+        self.assertEqual((t.owner_id, t.target_at), (self.mid, before))
+
     def test_review_excludes_author_even_for_manager(self):
         manager = self.mid_for(self.member("manager"))
         self.setup_team(
@@ -290,6 +326,11 @@ class TeamTests(BoxCase):
             {manager: "", self.mid: "role", self.admin: "author"},
         )
         self.dispatch([dict(item, member=self.admin)], status=409)
+        Task.objects.filter(pk=t.pk).update(owner_id=self.admin)
+        gaps = self.call("get", f"duties/{self.admin}", dict(group="queue", missing=True))[
+            "results"
+        ]
+        self.assertIn(t.number, [row["number"] for row in gaps if row.get("requires_change")])
 
     def test_idempotent_commit_preserves_evidence(self):
         self.setup_team()
