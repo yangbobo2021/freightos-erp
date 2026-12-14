@@ -236,6 +236,10 @@ E006,ops/tests/test_returns.py::ReturnTests.test_replacement_uses_only_accepted_
 E006,ops/tests/test_returns.py::ReturnTests.test_return_balance_reject_cancel_and_independent_review
 E006,ops/tests/test_returns.py::ReturnTests.test_short_receipt_refund_authority_and_private_external_match
 F001,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
+F001,ops/tests/test_carrier_routes.py::CarrierRoutes.test_air_and_ocean_groupage_need_live_house_and_master_references_in_each_direction
+F001,ops/tests/test_carrier_routes.py::CarrierRoutes.test_broken_connections_and_out_of_order_receipts_never_advance_the_file
+F001,ops/tests/test_carrier_routes.py::CarrierRoutes.test_direct_carriers_reconcile_every_direction_to_documents_and_final_receipts
+F001,ops/tests/test_carrier_routes.py::CarrierRoutes.test_three_carriers_handoff_the_same_goods_to_the_next_leg_in_five_directions
 F001,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 F001,ops/tests/test_ocean_corridor.py::OceanCorridor.test_two_lcl_shipments_cross_offices_without_duplicate_equipment_or_imported_clearance
 F001,ops/tests/test_sea_bills.py::BillTests.test_paper_house_surrender_releases_individually_after_master_gate
@@ -251,6 +255,8 @@ F001,web/tests/closeout.spec.ts::Recheck a delivered shipment after a finance co
 F001,web/tests/ocean.spec.ts::plan co-loading from an ocean job and check additions before creating the master
 F001,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
 F002,ops/tests/test_carriage.py::CarrierOrders.test_import_delivery_requires_release_and_incidents_stop_receipt
+F002,ops/tests/test_carrier_routes.py::CarrierRoutes.test_air_and_ocean_groupage_need_live_house_and_master_references_in_each_direction
+F002,ops/tests/test_carrier_routes.py::CarrierRoutes.test_direct_carriers_reconcile_every_direction_to_documents_and_final_receipts
 F002,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 F002,ops/tests/test_ocean.py::BookingTests.test_import_full_container_for_forwarder_cancel_after_booking
 F002,ops/tests/test_oceanadvice.py::OceanAdviceTests.test_agent_lcl_split_and_shared_mixed_containers_without_local_events
@@ -266,10 +272,16 @@ F002,"web/tests/airshortage.spec.ts::Close an unrecovered import without a relea
 F002,web/tests/arrivalterms.spec.ts::Check the customer's arrival target on mobile and preserve evidence across roles and a stale edit
 F002,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
 F003,ops/tests/test_allocation.py::AllocationTests.test_road_delegate_and_contracted_legs_bind_the_choice
+F003,ops/tests/test_carrier_routes.py::CarrierRoutes.test_air_and_ocean_groupage_need_live_house_and_master_references_in_each_direction
+F003,ops/tests/test_carrier_routes.py::CarrierRoutes.test_direct_carriers_reconcile_every_direction_to_documents_and_final_receipts
 F003,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
 F003,ops/tests/test_seaassembly.py::SeaAssemblyTests.test_fcl_and_non_container_job_inherit_physical_type
 F003,"web/tests/carriage.spec.ts::Carrier waybill, final mile exception and partial receipts close a parcel job without a fleet"
 F003,web/tests/hubs.spec.ts::receive hub freight and independently approve the agent clearing
+F004,ops/tests/test_carrier_routes.py::CarrierRoutes.test_air_and_ocean_groupage_need_live_house_and_master_references_in_each_direction
+F004,ops/tests/test_carrier_routes.py::CarrierRoutes.test_broken_connections_and_out_of_order_receipts_never_advance_the_file
+F004,ops/tests/test_carrier_routes.py::CarrierRoutes.test_direct_carriers_reconcile_every_direction_to_documents_and_final_receipts
+F004,ops/tests/test_carrier_routes.py::CarrierRoutes.test_three_carriers_handoff_the_same_goods_to_the_next_leg_in_five_directions
 F004,ops/tests/test_hubs.py::TransferTests.test_consolidate_split_and_hold_one_bill
 F004,ops/tests/test_hubs.py::TransferTests.test_missed_connection_reroutes_remainder
 F004,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
@@ -1153,6 +1165,9 @@ G003,ops/tests/test_carriage.py::CarrierOrders.test_import_delivery_requires_rel
 G003,ops/tests/test_carriage.py::CarrierOrders.test_parcel_direct_booking_through_appointment_and_proof
 G003,ops/tests/test_carriage.py::CarrierOrders.test_proposals_recheck_scope_rejection_reassignment_and_cancellation
 G003,ops/tests/test_carriage.py::CarrierOrders.test_transfer_road_rail_waterway_preserves_real_sequence
+G003,ops/tests/test_carrier_routes.py::CarrierRoutes.test_broken_connections_and_out_of_order_receipts_never_advance_the_file
+G003,ops/tests/test_carrier_routes.py::CarrierRoutes.test_direct_carriers_reconcile_every_direction_to_documents_and_final_receipts
+G003,ops/tests/test_carrier_routes.py::CarrierRoutes.test_three_carriers_handoff_the_same_goods_to_the_next_leg_in_five_directions
 G003,ops/tests/test_carriercost.py::CarrierCosts.test_deadline_and_multi_currency_ranking_keep_review_separate_from_handover
 G003,ops/tests/test_carriercost.py::CarrierCosts.test_observed_results_rank_carriers_and_rejected_offers_never_change_instructions
 G003,ops/tests/test_shortdelivery.py::TransferDelivery.test_review_withdrawal_reapproval_and_stale_order_keep_second_check
