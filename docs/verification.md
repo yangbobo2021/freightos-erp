@@ -14,6 +14,14 @@ PORTFOLD_BROWSER=chrome ./scripts/verify.sh --postgres base
 - 完整浏览器检查先在临时库逐个执行迁移，每 25 次报告建库进度。共享运行器最多等待 20 分钟启动服务，每条浏览器测试的独立时限仍为 60 秒。若未进入场景，请先核查迁移进度与服务可用性。
 - 浏览器首个文件 `00-export.spec.ts` 在干净实例验证初始账户、培训组织和空白业务。其余测试可单独运行，会在独立的浏览器测试实例中创建所需数据。
 
+## 新建和旧库升级
+
+全新实例采用 [Django 替代迁移](https://docs.djangoproject.com/en/5.2/topics/migrations/#squashing-migrations) 机制，在内存中按顺序合成历史定义，再由 [SchemaEditor](https://docs.djangoproject.com/en/5.2/ref/schema-editor/#django.db.backends.base.schema.BaseDatabaseSchemaEditor.create_model) 建表。仅当 0001 至 0157 均未应用时，才用替代迁移一次建立这部分结构。已应用部分版本的实例继续逐个执行原迁移，包括金额精度、账务流水等五项历史数据转换。已全部应用的实例登记替代记录，无需重建表。
+
+- 旧版 157 个迁移文件仍是结构来源，必须随版本发布并保持不变。后续迁移依赖替代节点。升级前另行备份并在独立位置试恢复。出现异常应中止发布并核对版本和迁移历史，不能清除记录、伪造已执行状态或在业务库中倒退试错。
+- 完整核心检查在每种数据库中运行 `scripts/upgrade_check.py`。先在一次性实例中停留于 0025，录入报价、单票、应收和部分收款，然后按当前版本升级两次，核对账务流水与 KWD 105.36 余额。再从空库全新安装，按表对比字段定义、约束、外键与索引。字段的物理顺序可不同，导入和导出须显式指定列名。
+- 单独复核 SQLite 可运行 `.venv/bin/python scripts/upgrade_check.py`。PostgreSQL 通过 `./scripts/verify.sh --postgres-only base` 创建独立集群后执行。耗时为当前主机当次运行的实测值。这项检查覆盖特定历史起点，实际部署还需在该机构备份副本上演练。
+
 ## 独立试用实例
 
 `.venv/bin/python scripts/local.py open --sandbox freight-trial` 会在回环地址启动命名试用实例。名称为 1 至 32 位小写英文字母、数字、下划线或连字符，首字符必须是英文字母。默认端口 8128。同时试用多份可在首次启动另一个名称前指定不同的 `PORTFOLD_PORT`。用相同的 `--sandbox` 和名称执行 `start`、`restart`、`status` 或 `stop`，停止不会删除资料。

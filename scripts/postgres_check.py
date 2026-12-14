@@ -68,6 +68,7 @@ def main():
             run(sys.executable, "manage.py", "test", "--product", args.product)
             if args.product != "operator":
                 run(sys.executable, "scripts/recovery_check.py", "--postgres")
+                run(sys.executable, "scripts/upgrade_check.py", "--postgres")
         finally:
             signal.signal(signal.SIGTERM, signal.SIG_IGN)
             if (cluster / "postmaster.pid").exists():

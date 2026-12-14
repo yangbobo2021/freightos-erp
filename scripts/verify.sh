@@ -31,7 +31,10 @@ then
     .venv/bin/python manage.py makemigrations --dry-run --check
     if [ "$profile" != operator ]; then .venv/bin/python scripts/check_suites.py; fi
     .venv/bin/python manage.py test --product="$profile"
-    if [ "$profile" != operator ]; then .venv/bin/python scripts/recovery_check.py; fi
+    if [ "$profile" != operator ]; then
+        .venv/bin/python scripts/recovery_check.py
+        .venv/bin/python scripts/upgrade_check.py
+    fi
 fi
 npm --prefix web run build
 if [ "$mode" != --postgres-only ] && [ "$mode" != --browser-only ]
