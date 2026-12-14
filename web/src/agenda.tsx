@@ -23,6 +23,7 @@ import {
 import { useApp, useLang, useDebounced, useQuery, queryString } from "./api"
 import { day, fields, dateShort, timestamp, staff, roles } from "./labels"
 import { Prepare } from "./studio"
+import { planLink } from "./decisions"
 import type { Decision, Overview, Page } from "./types"
 import { Empty, Heading, Load, Pager } from "./ui"
 import "./agenda.css"
@@ -179,13 +180,18 @@ function SourceDetail({ row, group }: { row: Decision; group: string }) {
           {t("建议下一步", "Next step")}
         </h3>
         <p>{t(...row.step)}</p>
+        {row.booking && (
+          <Link className="link" to={row.booking.path}>
+            {t("核对航段", "Check flight")} · {row.booking.number} <ChevronRight size={14} />
+          </Link>
+        )}
         {row.task && (
           <Link className="link" to={row.task.path}>
             {t("继续已有任务", "Resume task")} · {row.task.number} <ChevronRight size={14} />
           </Link>
         )}
         {row.plan && (
-          <Link className="link" to={row.plan.path}>
+          <Link className="link" to={planLink(row.plan.path, row.focus)}>
             {t("查看已有方案", "Review saved plan")} · {row.plan.number} <ChevronRight size={14} />
           </Link>
         )}
@@ -201,7 +207,7 @@ function SourceDetail({ row, group }: { row: Decision; group: string }) {
                 : t("打开记录", "Open record")}
           <ArrowRight size={15} />
         </Link>
-        {row.proposal && <Prepare key={row.key} input={row.proposal} />}
+        {row.proposal && <Prepare key={row.key} input={row.proposal} focus={row.focus} />}
         {row.managed && (
           <Link className="link" to={"/tasks/" + row.id}>
             {t("查看任务", "View task")}

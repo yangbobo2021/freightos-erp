@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Join signals with existing decisions and work. Never mutate business data."""
 
+from itertools import chain
+
 from django.utils import timezone
 
 from ..handover.desk import matters as exchanges
@@ -23,7 +25,9 @@ ISSUE = {
 def entries(ctx):
     by_issue = {}
     for source, row in open_tasks(ctx):
-        if source in ISSUE.values() and row.get("shipment"):
+        if (source in ISSUE.values() or source.startswith("issue-air-proof-")) and row.get(
+            "shipment"
+        ):
             by_issue[(row["shipment"], source)] = row
         else:
             yield row
@@ -40,8 +44,17 @@ def entries(ctx):
                 dict(id=row["id"], number=row["number"], path=row["path"]),
             )
         yield row
-    for row in documents_and_dates(ctx):
-        if task := by_issue.pop((row["id"], ISSUE[row["kind"]]), None):
+    awaiting_proof = set()
+    for row in chain(air(ctx), documents_and_dates(ctx, awaiting_proof)):
+        if row["kind"] == "air-proof":
+            awaiting_proof.add(row["id"])
+            source = "issue-" + row["focus"]
+        elif row["kind"] in ISSUE:
+            source = ISSUE[row["kind"]]
+        else:
+            yield row
+            continue
+        if task := by_issue.pop((row["id"], source), None):
             row.update(
                 task=dict(
                     id=task["id"],
@@ -76,7 +89,6 @@ def entries(ctx):
     yield from opportunities(ctx)
     yield from followups(ctx)
     yield from carrier_notices(ctx)
-    yield from air(ctx)
     yield from sea_orders(ctx)
     for row in finance(ctx):
         if target := (row.get("proposal") or {}).get("bill"):

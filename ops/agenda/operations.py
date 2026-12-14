@@ -10,9 +10,9 @@ from django.utils import timezone
 
 from .. import product
 from ..access import DESK, LEADS, SALES, STAFF
-from ..air.common import GROUND, PLANNING
-from ..air.models import AirBooking, GroundReceipt, Hop
-from ..air.timetable import checkpoint_due, live, plan_day
+from ..air.common import CONFIRMED, GROUND, PLANNING
+from ..air.models import AirBooking, AirLoad, GroundReceipt, Hop
+from ..air.timetable import checkpoint_due, live, overdue_proof, plan_day
 from ..boards.related import permitted_batch
 from ..checks import FIELDS, document_differences
 from ..commitments import due as arrival_due
@@ -29,7 +29,7 @@ def job_group(job):
     return {"air": "air", "ocean": "sea"}.get(job.mode, "freight")
 
 
-def documents_and_dates(ctx):
+def documents_and_dates(ctx, awaiting_proof=()):
     today = ctx.today
     jobs = (
         Shipment.objects.filter(workspace=ctx.ws)
@@ -149,7 +149,12 @@ def documents_and_dates(ctx):
                 refs=refs,
                 **basics,
             )
-        elif job.stage == Stage.DEPARTED and job.effective_eta and job.effective_eta < today:
+        elif (
+            job.pk not in awaiting_proof
+            and job.stage == Stage.DEPARTED
+            and job.effective_eta
+            and job.effective_eta < today
+        ):
             yield ctx.signal(
                 job,
                 "eta",
@@ -217,9 +222,60 @@ def air_targets(ctx):
         )
 
 
+def house_proofs(ctx, order, hop):
+    """Shipments require their own follow-up even when several share an uplift."""
+    if (
+        ctx.role not in DESK
+        or order.state not in CONFIRMED
+        or order.file.state == "cancelled"
+        or not order.pending_loads
+    ):
+        return
+    gap = overdue_proof([hop], ctx.now)
+    if not gap:
+        return
+    for load in order.pending_loads:
+        house = load.house
+        job = house.shipment
+        code = f"air-proof-{gap['kind']}-{hop.pk}"
+        detail = f"{order.number} · {house.label} · #{hop.sequence} {gap['code']} · {gap['airport']} · {gap['at']}"
+        row = ctx.signal(
+            job,
+            "air-proof",
+            "air",
+            gap["title"],
+            f"/shipments/{job.pk}",
+            [
+                f"本批 {load.pieces} 件，已到核实时间。{detail}",
+                f"Evidence is due for {load.pieces} pcs in this batch. {detail}",
+            ],
+            "向承运人或代理核实本批凭据，登记实际时间。仅完成跟进任务不会确认航段。|Verify this batch with the carrier or agent and record the actual event. Closing a task does not confirm the flight.",
+            priority=0,
+            due=checkpoint_due(hop),
+            owner=order.owner_id or job.owner_id,
+            owner_roles=(*PLANNING, *DESK),
+            customer=job.customer_name,
+            shipment=job.pk,
+            proposal=dict(shipment=job.pk),
+            focus=code,
+            refs=[
+                order.file.number,
+                order.file.waybill.code,
+                house.label,
+                order.number,
+                gap["code"],
+                gap["airport"],
+            ],
+        )
+        row["key"] += f".{code}"
+        if ctx.role in PLANNING:
+            row["booking"] = dict(number=order.number, path=f"/work/air-bookings/{order.pk}")
+        yield row
+
+
 def air(ctx):
     yield from air_targets(ctx)
-    if ctx.role not in GROUND:
+    if ctx.role not in GROUND and ctx.role not in DESK:
         return
     active = (
         Hop.objects.filter(active=True)
@@ -238,10 +294,39 @@ def air(ctx):
         .defer("history")
         .prefetch_related(Prefetch("hops", active, to_attr="remaining"))
     )
+    if ctx.role in DESK:
+        loads = (
+            AirLoad.objects.filter(
+                workspace=ctx.ws,
+                pieces__gt=0,
+                house__workspace=ctx.ws,
+                house__shipment__workspace=ctx.ws,
+                house__shipment__consol_id=F("house__file__consol_id"),
+                house__file_id=F("booking__file_id"),
+            )
+            .exclude(house__shipment__stage__in=FINAL)
+            .select_related("house__shipment")
+            .only(
+                "booking_id",
+                "pieces",
+                "house__label",
+                "house__shipment__number",
+                "house__shipment__customer_name",
+                "house__shipment__owner_id",
+            )
+            .order_by("pk")
+        )
+        bookings = bookings.prefetch_related(Prefetch("loads", loads, to_attr="pending_loads"))
     for r in bookings.iterator(chunk_size=250):
         if not r.remaining:
             continue
         hop = r.remaining[0]
+        signals = list(house_proofs(ctx, r, hop))
+        if signals:
+            yield from signals
+            continue
+        if ctx.role not in GROUND:
+            continue
         f = hop.flight
         due = checkpoint_due(hop)
         if r.state == "requested":

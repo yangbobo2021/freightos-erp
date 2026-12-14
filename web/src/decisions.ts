@@ -80,6 +80,10 @@ export type ReportOrigin = {
   selected: number
   count: number
 }
+export function planLink(path: string, focus?: string | null) {
+  return focus ? path + "?follow=" + encodeURIComponent(focus) : path
+}
+
 export type Prompt = {
   profit_currency?: string
   followup_origin?: ReportOrigin

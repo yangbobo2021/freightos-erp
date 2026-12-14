@@ -25,6 +25,7 @@ import {
   briefStates,
   kinds,
   strategies,
+  planLink,
   type Signals,
   type BriefRow,
   type Prompt,
@@ -44,7 +45,7 @@ function usePropose() {
     [failedSource, setFailed] = useState("")
   const guard = useRef(false)
   const navigate = useNavigate()
-  async function propose(instruction: Prompt, remote = false, after?: () => void) {
+  async function propose(instruction: Prompt, remote = false, after?: () => void, focus?: string) {
     if (guard.current) return
     guard.current = true
     setBusy(true)
@@ -63,7 +64,7 @@ function usePropose() {
       const plan = await api<BriefRow>("briefs", { data: payload, key: crypto.randomUUID() })
       refresh()
       after?.()
-      navigate("/studio/" + plan.id)
+      navigate(planLink("/studio/" + plan.id, focus))
     } catch (error) {
       setError((error as Error).message)
       if (sending) setFailed(instruction.text || "")
@@ -78,9 +79,11 @@ function usePropose() {
 export function Prepare({
   input,
   after,
+  focus,
   disabled = false,
 }: {
   input: Prompt
+  focus?: string
   after?: () => void
   disabled?: boolean
 }) {
@@ -94,7 +97,7 @@ export function Prepare({
       <button
         className="btn ai"
         disabled={busy || disabled}
-        onClick={() => propose(input, false, after)}
+        onClick={() => propose(input, false, after, focus)}
       >
         {busy ? <Spinner /> : <Sparkles size={15} />}
         {input.profit_currency

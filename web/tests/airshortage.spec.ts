@@ -419,3 +419,84 @@ test("Only a real uplift receipt resolves the review, and the next arrival check
   await expect(p).toHaveURL(book.link)
   await expect(p.locator("main")).toContainText("PN763")
 })
+
+test("Plan only the selected overdue batch and avoid a silent switch when proof arrives", async ({
+  page: p,
+  add,
+}) => {
+  const { key, j, f, file, stamp, act, advance } = await importedBooks(p, add, "PN865", "949")
+  const second = await add("work/flights/0/new", {
+    weight: "130",
+    volume: "1.2",
+    pieces: 12,
+    origin: "FRA",
+    destination: "PVG",
+    carrier: "Pine Air",
+    code: "PN866",
+    aircraft: "A330",
+    cutoff: stamp("07"),
+    depart: stamp("10"),
+    arrive: stamp("22"),
+    reference: "Later batch " + key,
+  })
+  const h = (await currentRecord(p, file.link)).content.extra.houses[0]
+  await act(file.link, "review", { house: String(h.id), evidence: "Verified" })
+  const bookings = []
+  for (const flight of [f, second]) {
+    bookings.push(
+      await act(file.link, "request", {
+        allocations: [{ house: String(h.id), pieces: 6, weight: "65", volume: "0.6" }],
+        flights: [{ flight: flight.id }],
+        recorded: true,
+        request_ref: "Slot " + flight.id,
+        confirmation: "Accepted " + flight.id,
+      }),
+    )
+  }
+  await advance("booked")
+  const [early, later] = bookings
+  const detail = p.locator(".agenda-detail")
+  async function find(code: string) {
+    await p.goto("/decisions?group=air&q=" + j.number + "%20" + code)
+    await expect(p.locator(".agenda-row")).toHaveCount(1)
+    await expect(detail).toContainText(code)
+  }
+  await find("PN866")
+  await expect(detail.getByRole("link", { name: /核对航段/ })).toHaveAttribute("href", later.link)
+  await button(detail, "规划跟进").click()
+  await expect(p).toHaveURL(/\/studio\/\d+\?follow=air-proof-accept-\d+$/)
+  const selected = p.locator(".plan-action-list [aria-pressed='true']")
+  await expect(selected).toContainText("PN866")
+  await expect(selected).not.toContainText("PN865")
+  const existing = new URL(p.url())
+  await find("PN865")
+  await detail.getByRole("link", { name: /查看已有方案/ }).click()
+  await expect(selected).toContainText("PN865")
+  await expect(selected).not.toContainText("PN866")
+  expect(new URL(p.url()).pathname).toBe(existing.pathname)
+  await find("PN866")
+  await detail.getByRole("link", { name: /查看已有方案/ }).click()
+  await expect(selected).toContainText("PN866")
+  await open(p, "修订并重算")
+  await save(p)
+  await expect(p).not.toHaveURL(existing.href)
+  await expect(selected).toContainText("PN866")
+  await expect(selected).not.toContainText("PN865")
+  expect(new URL(p.url()).search).toBe(existing.search)
+  await open(p, "建立跟进任务", { reason: "Confirm with the second handling station" })
+  await save(p)
+  await find("PN866")
+  await expect(detail.getByRole("link", { name: /继续已有任务/ })).toBeVisible()
+  await expect(button(detail, "规划跟进")).toHaveCount(0)
+  await find("PN865")
+  await expect(detail.getByRole("link", { name: /继续已有任务/ })).toHaveCount(0)
+  await act(early.link, "pack", { receipt: "Pallet 1" })
+  await act(early.link, "receive", { at: stamp("05"), evidence: "Received at station" })
+  await button(detail, "规划跟进").click()
+  await expect(p.getByRole("alert")).toContainText("该批次的跟进条件已变化")
+  await expect(selected).toHaveCount(0)
+  await expect(button(p, "建立跟进任务")).toHaveCount(0)
+  await expect(p.locator(".plan-action-list")).toContainText("核对实际起飞凭据")
+  await p.setViewportSize({ width: 375, height: 790 })
+  await fit(p)
+})

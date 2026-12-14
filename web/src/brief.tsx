@@ -3,7 +3,7 @@ import { ReadingChoices, ReadingDetails, ModelEvidence, TableNotes } from "./rea
 import { WeightApplied } from "./prices"
 import { Coverage, Evidence } from "./recall/scope"
 import { useState } from "react"
-import { Link, useNavigate, useParams } from "react-router-dom"
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import {
   ArrowRight,
   ArrowUpRight,
@@ -45,6 +45,7 @@ import {
   type Choice,
   type Offer,
   type Strategy,
+  planLink,
 } from "./decisions"
 
 function label(key: string, t: T, mode: string) {
@@ -703,6 +704,7 @@ function ReviewModal({
   const { t, lang } = useLang()
   const { api, refresh, notice } = useApp()
   const navigate = useNavigate()
+  const [params] = useSearchParams()
   const b = row.brief
   const [values, change] = useState(b.facts || {})
   const [checked, record] = useState<Record<string, string>>({})
@@ -768,7 +770,8 @@ function ReviewModal({
     refresh()
     notice(t("处理结果已记录", "Recorded"))
     close()
-    if (next.id !== row.id) navigate("/studio/" + next.id)
+    if (next.id !== row.id)
+      navigate(planLink("/studio/" + next.id, row.kind === "job" ? params.get("follow") : null))
   })
   const required =
     op === "execute"
@@ -942,12 +945,14 @@ function ReviewModal({
   )
 }
 
-function Decision({ row }: { row: Brief }) {
+function Decision({ row, focus }: { row: Brief; focus?: string | null }) {
   const { workspace } = useApp()
   const { t } = useLang()
   const [review, show] = useState<Review>()
   const data = row.brief
-  const [selected, choose] = useState(row.action || data.actions.find((r) => r.recommended)?.key || "")
+  const target = row.kind === "job" && row.state === "review" ? focus : null
+  const requested = data.actions.find((r) => (target ? r.code === target : r.recommended))
+  const [selected, choose] = useState(row.action || requested?.key || "")
   const choice = data.actions.find((r) => r.key === selected)
   const can = staff.includes(workspace.role),
     edit = row.state === "review" && can && row.assignment.can_act
@@ -1093,6 +1098,14 @@ function Decision({ row }: { row: Brief }) {
               </Card>
             )}
             {hasOutput && <OutcomeCard id={row.id} version={row.version} />}
+            {target && !requested && !choice && (
+              <Flag danger>
+                {t(
+                  "该批次的跟进条件已变化，请核对当前凭据。未替你选择其他行动。",
+                  "The check for this batch has changed. Verify the latest evidence before choosing another action.",
+                )}
+              </Flag>
+            )}
             {row.kind === "quote" ? (
               <Offers row={row} selected={selected} choose={choose} edit={edit} />
             ) : (
@@ -1129,9 +1142,15 @@ function RouteSummary() {
 }
 export default function BriefView() {
   const { id } = useParams()
+  const [params] = useSearchParams()
+  const focus = params.get("follow")
   const result = useQuery<Brief>("briefs/" + id)
   return result.data ? (
-    <Decision row={result.data} key={result.data.id + "-" + result.data.version} />
+    <Decision
+      row={result.data}
+      focus={focus}
+      key={result.data.id + "-" + result.data.version + "-" + focus}
+    />
   ) : (
     <Load {...result} />
   )
