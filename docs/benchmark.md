@@ -33,7 +33,8 @@
 - 每次修改后运行 `python scripts/reference_scope.py --render`。CI 只使用随代码提交的范围，验证行数、映射、独立项、测试引用和页面一致性。通过检查说明索引有效。
 - 发布复查时运行 `python scripts/reference_scope.py --compare`。只向四个公开页面发出读取请求，不上传业务数据。遇到变化先查明实际含义和影响，更新映射与场景，不自动跳过。
 - [场景索引](scope/evidence.csv) 每条指向代码里的一个可执行场景，可能只涉及目标的某个环节。用相同提交下的业务测试结果判断该环节。跨组织、跨境和外部生产场景还需要真实的双方证据。
-- 全量交付核验使用 `python scripts/reference_scope.py --release --confirmations /path/to/review.csv`。独立复核记录保存在仓库外，包含 `id,revision,outcome,reviewer,evidence`。分别列明目标、完整提交号、核验结论、责任人和受控证据位置。仅接受 `verified`。该命令检查记录完整性，原件和资质仍由责任方查验。
+- [来源复核](../ops/tests/test_benchmark.py)独立保留各表的位置、名称与内容摘要和业务映射的合计指纹。即使只改动了某条来源的业务归属，复核也能发现。收到页面更新要查清首个变化位置、实际新增和移除的行，复核职责和场景后再更新指纹。可以使用 `--from-dir /path/to/pages` 在本地复查已保存的 `forward.html`、`customs.html`、`warehouse.html`、`land.html`。原始页面留在受控目录。
+- 全量交付核验使用 `python scripts/reference_scope.py --release --confirmations /path/to/review.csv`。独立复核记录保存在仓库外，包含 `id,revision,outcome,reviewer,evidence`。分别列明目标、完整提交号、核验结论、责任人和受控证据位置。在干净工作树执行，提交号从核对开始到结束需保持一致。一个目标只接收一份责任人与证据位置都完整的 `verified` 记录。重复或冲突的结论需先复核。加入 `--gaps` 可以列出所有缺少场景或未通过的项目。该命令检查记录完整性，原件和资质仍由责任方查验。
 - 公开资料以外的产品细节、当地开通范围与授权信息可能变化。任何一个业务场景跑通都不推导为全部国家或承运人的正式接入。
 
 ## 操作原则

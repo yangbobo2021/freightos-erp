@@ -226,28 +226,32 @@ def read_csv(file):
         return list(csv.DictReader(handle))
 
 
-def validate_test(ref, root):
+def scenario_index(path):
+    # Parse a shared file only once per inventory, even when it covers many outcomes.
+    code = path.read_text()
+    if path.suffix == ".py":
+        return {
+            cls.name + "." + test.name
+            for cls in ast.parse(code).body
+            if isinstance(cls, ast.ClassDef)
+            for test in cls.body
+            if isinstance(test, (ast.AsyncFunctionDef, ast.FunctionDef))
+            and test.name.startswith("test_")
+        }
+    if path.name.endswith(".spec.ts"):
+        return {item[1] for item in re.findall(r"""\btest\s*\(\s*(["'])(.*?)\1\s*,""", code)}
+    return set()
+
+
+def validate_test(ref, root, index):
     file, sign, selector = ref.partition("::")
     path = root / file
     if not (sign and selector and path.is_file() and path.resolve().is_relative_to(root.resolve())):
         raise ValueError("Unknown scenario: " + ref)
-    code = path.read_text()
-    if file.endswith(".py"):
-        tree = ast.parse(code)
-        for cls in tree.body:
-            if isinstance(cls, ast.ClassDef):
-                for test in cls.body:
-                    if (
-                        isinstance(test, (ast.AsyncFunctionDef, ast.FunctionDef))
-                        and test.name.startswith("test_")
-                        and selector == cls.name + "." + test.name
-                    ):
-                        return
-    if file.endswith(".spec.ts") and re.search(
-        r'\btest\s*\(\s*["\']' + re.escape(selector) + r'["\']', code
-    ):
-        return
-    raise ValueError("Missing executable test: " + ref)
+    if path not in index:
+        index[path] = scenario_index(path)
+    if selector not in index[path]:
+        raise ValueError("Missing executable test: " + ref)
 
 
 def check_inventory(rows, targets, evidence, root=ROOT):
@@ -269,31 +273,37 @@ def check_inventory(rows, targets, evidence, root=ROOT):
     if set(goals) != {f"{p}{i:03d}" for p, n in REQUIRED.items() for i in range(1, n + 1)}:
         raise ValueError("Missing independent scenario family")
     position = Counter()
+    tables = Counter()
     fingerprints = {}
     for row in rows:
         key = row["source"]
         position[key] += 1
         if (
             str(position[key]) != row["row"]
-            or not row["table"].isdigit()
+            or row["table"] not in (str(tables[key]), str(tables[key] + 1))
+            or row["table"] == "0"
             or not all(re.fullmatch("[a-f0-9]{64}", row[k]) for k in ("label", "content"))
         ):
             raise ValueError("Broken source index " + key + " " + row["row"])
+        tables[key] = int(row["table"])
         if row["id"] not in goals or fingerprints.setdefault(row["label"], row["id"]) != row["id"]:
             raise ValueError("Unmapped source or inconsistent result " + key + " " + row["row"])
     if {k for k in goals if k.startswith("F")} != set(fingerprints.values()):
         raise ValueError("Unlinked source-based outcome")
     seen = set()
+    index = {}
     for ref in evidence:
         if ref["id"] not in goals or (ref["id"], ref["test"]) in seen:
             raise ValueError("Duplicate evidence or missing outcome " + ref["id"])
-        validate_test(ref["test"], root)
+        validate_test(ref["test"], root, index)
         seen.add((ref["id"], ref["test"]))
 
 
 def differences(rows, latest):
     # Compare multisets first, so a late insertion does not mark every later row as changed.
     result = []
+    for source in sorted({r["source"] for r in rows + latest} - SOURCES.keys()):
+        result.append(f"{source}: unregistered source")
     for source in SOURCES:
         old = [(r["table"], r["label"], r["content"]) for r in rows if r["source"] == source]
         new = [(r["table"], r["label"], r["content"]) for r in latest if r["source"] == source]
@@ -302,6 +312,10 @@ def differences(rows, latest):
         result.append(
             f"{source}: +{sum((Counter(new) - Counter(old)).values())} / -{sum((Counter(old) - Counter(new)).values())}, order/content changed"
         )
+        changed_at = next(
+            (i for i, (a, b) in enumerate(zip(old, new), 1) if a != b), min(len(old), len(new)) + 1
+        )
+        result.append(f"  {source} row {changed_at} is the first differing position")
         budget = Counter(old)
         for i, entry in enumerate(new, 1):
             if budget[entry]:
@@ -320,18 +334,22 @@ def differences(rows, latest):
 
 def release_checks(targets, evidence, confirmations, rev):
     checked = {r["id"] for r in evidence}
+    counts = Counter(r["id"] for r in confirmations)
     signed = {r["id"]: r for r in confirmations}
     for row in targets:
         key = row["id"]
         if key not in checked and (row["type"] == "business" or row.get("track") in CORE):
             yield key + " lacks a scenario"
+        if counts[key] > 1:
+            yield key + " has multiple review decisions"
+            continue
         ack = signed.get(key, {})
         if (
             not rev
             or ack.get("revision") != rev
             or ack.get("outcome") != "verified"
-            or not ack.get("reviewer")
-            or not ack.get("evidence")
+            or not (ack.get("reviewer") or "").strip()
+            or not (ack.get("evidence") or "").strip()
         ):
             yield key + " pending " + row["type"] + " verification"
 
@@ -444,6 +462,12 @@ def main():
     )
     parser.add_argument("--confirmations", type=Path)
     args = parser.parse_args()
+    if args.release:
+        if __package__:
+            from .run_evidence import revision
+        else:
+            from run_evidence import revision
+        revision_at_start = revision()
     rows, targets, evidence = [
         read_csv(BASE / file) for file in ("sources.csv", "outcomes.csv", "evidence.csv")
     ]
@@ -473,13 +497,18 @@ def main():
             raise ValueError("\n".join(changes))
         print("All four inventories match the source snapshot")
     if args.release:
-        import subprocess
-
-        rev = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+        rev = revision()
+        if rev != revision_at_start:
+            raise ValueError("The commit changed during the inventory check.")
         signed = read_csv(args.confirmations) if args.confirmations else []
+        ids = {r["id"] for r in targets}
+        if any(r.get("id") not in ids for r in signed):
+            raise ValueError("Unknown outcome in independent review records.")
         gaps = list(release_checks(scoped, evidence, signed, rev))
         if gaps:
-            raise ValueError(f"Open checks: {len(gaps)}\n" + "\n".join(gaps[:25]))
+            raise ValueError(
+                f"Open checks: {len(gaps)}\n" + "\n".join(gaps if args.gaps else gaps[:25])
+            )
 
 
 if __name__ == "__main__":

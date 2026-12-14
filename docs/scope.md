@@ -30,7 +30,7 @@
 - [范围判定依据](scope/rules.csv)按业务需要说明主菜单、专业作业和外部依赖的归属。每项业务结果恰好归入一组。范围与核验类型分开，例如 F005 是货代的订舱职责，实际网络回执仍需验证。增加或移动目标时须同步核对依据和目标清单。
 - [业务结果](scope/outcomes.csv) 的 `track` 指范围，`type` 指业务、网络、监管或独立验收的性质。货代履约、账单与结算、运营分析、智能作业一起组成基本能力。旧的扩展测试和代码仍保留。
 - `python scripts/reference_scope.py --scope base --gaps` 列出基本能力中还没有测试引用的结果。开发前需核实实际工作目标。已有引用仍需审阅测试内容及执行结果。`--scope billing`、`--scope analytics` 和 `--scope intelligence` 可分别核查。
-- `python scripts/reference_scope.py --scope base --release --confirmations /path/to/review.csv` 核对基本交付的独立验收证据。省略 `--scope` 时核对完整对标范围。两种运行都检查来源、范围及场景索引完整性。缺失的独立复核记录会阻止通过。
+- `python scripts/reference_scope.py --scope base --release --confirmations /path/to/review.csv` 核对基本交付的独立验收证据。省略 `--scope` 时核对完整对标范围。两种运行都检查来源、范围及场景索引完整性。在干净的发布提交运行。缺失、重复或过期的独立复核记录会阻止通过。具体字段及离线来源见[公开清单复核](benchmark.md)。
 - 扩展不属于默认使用的前置条件。针对既有数据保留业务约束。扩展停用不改变历史账目、合同义务或未解决的限制。
 
 ## 在公司之间隔离
