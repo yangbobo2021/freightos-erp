@@ -24,6 +24,7 @@ ORIGINALS = {
     "ops_airadvice": "source",
     "ops_oceanadvice": "source",
     "ops_openingbatch": "data",
+    "ops_carriernotice": "data",
 }
 
 

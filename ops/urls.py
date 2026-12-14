@@ -32,6 +32,7 @@ from .insights import Analytics, Decisions, History, Overview, Ports
 from .ledger import Remittances
 from .metrics.saved import SavedViews
 from .metrics.views import Operations
+from .notices.views import Notices
 from .offices import Geography, Locations, Offices
 from .opening import views as opening
 from .payables.views import PacketReader, Packets
@@ -50,6 +51,7 @@ router = SimpleRouter()
 router.register("opening-shipments", opening.Shipments, basename="opening-shipments")
 router.register("opening-balances", opening.Balances, basename="opening-balances")
 router.register("briefs", Briefs)
+router.register("carrier-notices", Notices)
 router.register("bills", Bills)
 router.register("collections", Collections)
 router.register("credit-controls", CreditControls)

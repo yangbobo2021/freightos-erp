@@ -34,6 +34,7 @@ class OpsConfig(AppConfig):
         from .lowvalue import models as lowvalue_models  # noqa: F401
         from .metrics import models as metrics_models  # noqa: F401
         from .ncts import models as transit_packets  # noqa: F401
+        from .notices import models as notice_models  # noqa: F401
         from .opening import models as opening_models  # noqa: F401
         from .payables import models as payables_models  # noqa: F401
         from .portal import models as portal_models  # noqa: F401

@@ -1886,5 +1886,14 @@
   "此费用已使用同一收付凭据。": "This transfer reference was already used for a selected charge.",
   "请先核对两端金额、银行凭据与当前分摊再确认。": "Check both totals, bank evidence and the current allocation before confirming.",
   "异币收付须按原分摊整笔冲回，请核对实际流水。": "Reverse the entire cross-currency payment from its original transfer.",
-  "请从异币收付核对两端金额和银行凭据。": "Review both amounts and the bank evidence under cross-currency settlement."
+  "请从异币收付核对两端金额和银行凭据。": "Review both amounts and the bank evidence under cross-currency settlement.",
+  "请核对原班次出发日。": "Check the service's original departure date.",
+  "承运通知原件校验失败，请联系主管核实。": "The carrier notice failed its integrity check. Contact a supervisor.",
+  "请粘贴承运通知正文，或一次上传一份原件。": "Paste the carrier notice or upload one original file.",
+  "承运通知文字合计超过 6 万字，请分开核对。": "The carrier notice exceeds 60,000 characters. Review it in sections.",
+  "该原件已登记，请联系主管核对所属业务。": "This source is already on file. Ask a supervisor to verify the service.",
+  "此承运通知已处理，请核对历史记录。": "This notice has been handled. Review its history.",
+  "承运通知已经在待核对列表。": "The carrier notice is already open.",
+  "请选择有权处理该运输方式的在岗成员。": "Choose an active colleague authorized for this mode.",
+  "请按实际变更情况结束或归档承运通知。": "Finish applied changes or file the notice without changes."
 }

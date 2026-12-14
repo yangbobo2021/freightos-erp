@@ -218,3 +218,4 @@ meta.md       规约的规约
 | [prebill.md](packages/prebill.md) | 签收后制单建议 |
 | [feecheck.md](packages/feecheck.md) | 签收后计费完整性 |
 | [crosspay.md](packages/crosspay.md) | 跨币种收付核销 |
+| [carrierchanges.md](packages/carrierchanges.md) | 承运改期来件 |
