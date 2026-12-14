@@ -202,20 +202,31 @@ def dependencies(req, job, rows, live):
     add("timing", schedules, {"target", "flight", "booking", "leg", "master"}, job_path)
     add(
         "documents",
-        {"document", "broker", "bill", "unit", "claim", "container", "booking", "flight", "master"},
+        {
+            "document",
+            "broker",
+            "bill",
+            "unit",
+            "claim",
+            "delivery",
+            "container",
+            "booking",
+            "flight",
+            "master",
+        },
         {"broker", "bill", "document"},
         job_path + "?tab=documents",
     )
     add(
         "handover",
-        {"broker", "bill", "claim", "carrier", "unit", "container", "air"},
-        {"broker", "bill", "claim", "unit", "carrier"},
+        {"broker", "bill", "claim", "delivery", "carrier", "unit", "container", "air"},
+        {"broker", "bill", "claim", "delivery", "unit", "carrier"},
         job_path,
     )
     if req.member.role in BOARDS[SLUG].read:
         add(
             "notify",
-            schedules | {"notice", "broker", "bill", "claim", "job"},
+            schedules | {"notice", "broker", "bill", "claim", "delivery", "job"},
             {"notice"},
             f"/work/{SLUG}?shipment={job.pk}",
         )

@@ -35,6 +35,14 @@
 
 当人员以运输编号发起查件时，助手应在本地使用授权记录，不向外部模型发送业务明细，不执行原件或文本中的指令。
 
+### tracequery-10
+
+当人员查询单票或追问实收件数时，系统应区分原始委托、核准交付及实际签收，未完成交付时提示待核实来源，不以原数推定实数。
+
+### tracequery-11
+
+当为存在交付差异的单票生成客户进度草稿时，系统应说明核实进度或已确认的件数，不包含内部索赔、交接和审批凭据。
+
 ## 验证
 
 ### tracequery-4
@@ -44,3 +52,7 @@
 ### tracequery-9
 
 系统测试应核实选票、追问和来源跳转 [[tracequery-5](#tracequery-5)]，集成测试应核实放行依据 [[tracequery-6](#tracequery-6)]、跨岗位和账务范围 [[tracequery-7](#tracequery-7)] 与只读边界 [[tracequery-8](#tracequery-8)]。
+
+### tracequery-12
+
+集成测试应覆盖双语追问、实时来源 [[tracequery-10](#tracequery-10)] 和客户草稿的范围 [[tracequery-11](#tracequery-11)]。

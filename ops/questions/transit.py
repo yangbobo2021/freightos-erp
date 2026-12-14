@@ -5,6 +5,7 @@ import re
 
 from ..access import LEADS, STAFF
 from ..assistant import workspace_job
+from ..carriage import outturn
 from ..models import Stage
 from ..movement import next_step
 from . import checkpoints, handover, segments
@@ -12,6 +13,7 @@ from .journey import Journey, joined
 from .lookup import stage
 
 TOPICS = {
+    "delivery": ("交付件数", "Delivery quantity"),
     "job": ("单票与节点", "Shipment and milestones"),
     "air": ("空运批次", "Air batches"),
     "ocean": ("海运与放货单", "Ocean and delivery orders"),
@@ -100,6 +102,8 @@ def draft(j):
             f"按当前计划，预计于 {j.eta} 到达。如有调整，我们会及时通知您。",
             f" The current planned arrival date is {j.eta}. We will let you know if this changes.",
         )
+    if j.scope:
+        text += t("", " ") + outturn.summary(j.scope, j.q.en)
     return text + t("\n\n顺祝商祺", "\n\nBest regards")
 
 
@@ -153,6 +157,43 @@ def progress(q, source, ref, *, notice=False, check=False):
         joined(job.number, job.customer_name, stage(job, q)),
         joined(job.origin + " → " + job.destination, j.timing()),
     ]
+    if j.scope:
+        evidence = outturn.summary(j.scope, q.en)
+        summary.append(evidence)
+        if j.scope["state"] != "delivered":
+            final = next((o for o in j.orders if o["purpose"] == "last"), None)
+            if final and final["received"]:
+                summary.append(
+                    t(
+                        f"末端已登记实收 {final['received']} 件。",
+                        f"The final carrier has receipts for {outturn.pieces(final['received'])}.",
+                    )
+                )
+        if j.scope["amend"]:
+            summary.append(
+                t("派送委托尚未按核准件数更正。", "Delivery instructions need amendment.")
+            )
+        j.row(t("交付核对", "Delivery scope"), j.scope["number"], evidence, j.scope["link"])
+    elif re.search(
+        r"实收|少到|短少|签收(?:了)?(?:几件|多少件|件数)|signed quantity|received pieces|shortfall|shortage",
+        q.text,
+        re.I,
+    ):
+        final = next((o for o in j.orders if o["purpose"] == "last"), None)
+        if final and final["received"]:
+            summary.append(
+                t(
+                    f"末端已登记实收 {final['received']} 件。",
+                    f"The final carrier has receipts for {outturn.pieces(final['received'])}.",
+                )
+            )
+        else:
+            summary.append(
+                t(
+                    "还没有可核实的末端实收件数。",
+                    "No verified final receipt quantity is available.",
+                )
+            )
     if j.pending and job.stage != Stage.CANCELLED:
         summary.append(joined(*j.pending))
     if release:

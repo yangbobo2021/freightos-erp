@@ -177,6 +177,11 @@ def criteria(q, text, report, metric, group, old):
     when = single(intents.matching(intents.BY, markers), q)
     if when:
         output["by"] = when
+    elif "by" not in output and report.key == "service":
+        if metric in ("signed_pieces", "unquantified"):
+            output["by"] = "deliver"
+        elif metric in ("reduced", "delivery_review", "shortfall"):
+            output["by"] = "created"
     if group:
         output["group"] = group
     elif old.get("group") in report.dimensions:

@@ -7,11 +7,14 @@ from ops.sea.models import SeaClaim
 
 from .containers import BoxCase
 from .portal import ClientTools
+from .test_carriage import CarriageCase
 from .test_carriercost import CarrierCostCase
 from .test_hubs import HubCase
+from .test_impact import Impact
+from .test_questions import Ask
 
 
-class TransferDelivery(ClientTools, HubCase, CarrierCostCase):
+class TransferFixture(ClientTools, HubCase, CarrierCostCase):
     def settle(self):
         c = self.payable()
         self.verify(self.order)
@@ -94,6 +97,8 @@ class TransferDelivery(ClientTools, HubCase, CarrierCostCase):
         self.act(self.case, "review", self.verdict)
         self.use(self.owner, self.workspace)
 
+
+class TransferDelivery(TransferFixture):
     def test_reduced_order_requires_amendment_and_actual_signed_quantity(self):
         j = self.short(True)
         o = self.order
@@ -242,7 +247,7 @@ class TransferDelivery(ClientTools, HubCase, CarrierCostCase):
         self.advance(j, "closed")
 
 
-class OceanDelivery(BoxCase):
+class OceanDelivery(Ask, BoxCase):
     def resolve(self, c, recovered=0):
         item = {"link": f"/work/sea-claims/{c.pk}"}
         self.act(
@@ -396,6 +401,11 @@ class OceanDelivery(BoxCase):
         )
         self.reviewer()
         self.act(entry, "review", dict(decision="approve", at=self.when(), evidence="Reviewed"))
+        if partial:
+            pending = self.ask(j["number"] + " 实收多少件")
+            self.assertIn("末端已登记实收 4 件", pending["answer"])
+            self.assertIn("尚未按核准件数更正", pending["answer"])
+            self.assertNotIn("待收 1 件", str(pending))
         self.act(
             order,
             "resize",
@@ -425,3 +435,129 @@ class OceanDelivery(BoxCase):
         self.assertEqual(r.received, 4)
         self.assertEqual(r.history.get(action="receive").receipt, "BATCH-A")
         self.assertEqual(r.state, "done")
+
+
+class DeliveryEvidence(Ask, Impact, TransferFixture):
+    def test_plan_reuses_review_duty_and_rechecks_changed_source(self):
+        j = self.short(prebook=True)
+        p = self.create("briefs", dict(shipment=self.j))
+        draft = p["brief"]["draft"]
+        self.assertIn("实际可交件数正在核实", draft)
+        self.assertNotIn("SUP-1", draft)
+        actions = p["brief"]["actions"]
+        existing = next(r for r in actions if r["code"] == "short-delivery")
+        task = Task.objects.get(pk=existing["task"])
+        self.assertEqual(task.work_link, self.case["link"])
+        self.assertNotIn("pod", [r["code"] for r in actions])
+        self.call("post", f"briefs/{p['id']}/execute", dict(choice=existing["key"]), 400, 1)
+        question = self.ask(j["number"] + " 实收多少件")
+        self.assertIn("实际可交件数正在核实", question["answer"])
+        self.assertIn(self.case["link"], str(question))
+        self.approve()
+        change = self.check(p)
+        self.assertEqual(change["status"], "expired")
+        row = next(r for r in change["rows"] if r["kind"] == "delivery")
+        self.assertEqual(row["to"], self.case["link"])
+        self.assertIn("待更正委托", row["after"][0])
+        self.assertIn("handover", [r["purpose"] for r in change["impacts"]])
+        updated = self.follow(p, change)
+        candidate = next(x for x in updated["brief"]["actions"] if x["code"] == "short-delivery")
+        self.assertEqual(Task.objects.get(pk=candidate["task"]).work_link, self.order["link"])
+        self.assertIn("核准交付 1 件", updated["brief"]["draft"])
+        self.assertNotIn("PRIVATE", str(updated["brief"]))
+        after = self.ask("实际签收了几件？", question)
+        self.assertIn("尚未完成签收", after["answer"])
+        self.assertIn("尚未按核准件数更正", after["answer"])
+        self.assertTrue(after["proof"]["changed"])
+        self.act(
+            self.order,
+            "resize",
+            dict(
+                at=self.at(8), person="Operator", instructions="Scope agreed", evidence="Confirmed"
+            ),
+        )
+        self.pickup(self.order, 10)
+        self.pod(self.order, 11, pieces=1)
+        final = self.ask("实际签收了几件？", after)
+        self.assertIn("实际签收 1 件", final["answer"])
+        message = self.ask("草拟客户进度邮件", final)
+        self.assertIn("原委托 2 件", message["answer"])
+        self.assertNotIn("PRIVATE", message["answer"])
+        self.assertNotIn("SUP-1", str(message))
+        self.assertIn(
+            "receipt confirms 1 piece.",
+            self.ask(j["number"] + " signed quantity", lang="en")["answer"],
+        )
+
+    def test_reporting_counts_only_signed_receipts_and_separates_unquantified_end_events(self):
+        j = self.short()
+
+        def report(by="created", metric="shortfall"):
+            return self.call(
+                "get", "performance", dict(report="service", group="mode", by=by, metric=metric)
+            )
+
+        pending = report()["current"]["measures"]
+        self.assertEqual(pending["delivery_review"]["value"], "1")
+        self.assertEqual(pending["shortfall"]["value"], "0")
+        self.assertIsNone(pending["signed_pieces"]["value"])
+        self.assertEqual(self.ask("近30天交付件数待核票数")["proof"]["report"]["value"], "1")
+        self.approve()
+        approved = report()["current"]["measures"]
+        self.assertEqual(approved["shortfall"]["value"], "1")
+        self.assertIsNone(approved["signed_pieces"]["value"])
+        self.act(
+            self.case,
+            "sign",
+            dict(
+                at=self.at(10), person="Customer", reference="receipt", pieces=1, evidence="Signed"
+            ),
+        )
+        # A generic delivery event without a counted receipt is not a quantity.
+        other = CarriageCase.job(self, "road", "domestic", True)
+        for step in ("booked", "loaded", "departed", "arrived", "delivered"):
+            self.advance(other, step)
+        self.use(self.clerk, self.workspace)
+        r = report("deliver", "signed_pieces")
+        self.assertNotIn("PRIVATE", str(r))
+        self.assertIn(self.case["link"], str(r))
+        m = r["current"]["measures"]
+        self.assertEqual(m["delivered"]["value"], "2")
+        self.assertEqual(m["delivery_review"]["value"], "0")
+        self.assertEqual(m["unquantified"]["value"], "1")
+        self.assertEqual(m["signed_pieces"], dict(n=1, value="1"))
+        self.assertEqual(m["reduced"]["value"], "1")
+        self.assertIn("还没有可核实", self.ask(other["number"] + " 实收多少件")["answer"])
+        for title, key in [
+            ("近30天核准减量件数按运输方式", "shortfall"),
+            ("近30天实际签收件数", "signed_pieces"),
+            ("近30天缺签收件数票数", "unquantified"),
+            ("Signed pieces in the last 30 days", "signed_pieces"),
+        ]:
+            answer = self.ask(title)["proof"]
+            self.assertEqual(answer["report"]["metric"], key)
+            self.assertEqual(answer["report"]["value"], "1")
+            if key != "unquantified":
+                self.assertIn(self.case["link"], str(answer))
+                self.assertNotIn(other["number"], str(answer))
+        self.assertNotIn("PRIVATE", str(self.ask(j["number"] + " 查进度")))
+
+
+class FinalReceipts(Ask, CarriageCase):
+    def test_partial_receipts_visible_but_not_counted_twice_on_completion(self):
+        j = self.job("air", "import", True)
+        order = self.setup_order("Final")
+        for step in ("booked", "departed", "arrived", "cleared"):
+            self.advance(step)
+        self.pickup(order)
+        self.pod(order, 7, pieces=1)
+        interim = self.ask(j["number"] + " 实收多少件")
+        self.assertIn("末端已登记实收 1 件", interim["answer"])
+        self.assertIn(order["link"], str(interim))
+        self.assertIsNone(self.ask("近30天实际签收件数")["proof"]["report"]["value"])
+        self.pod(order, 8, pieces=6, receipt="pod-2")
+        self.advance("closed")
+        self.assertIn("末端已登记实收 7 件", self.ask("签收了几件？", interim)["answer"])
+        total = self.ask("近30天实际签收件数")
+        self.assertEqual(total["proof"]["report"]["value"], "7")
+        self.assertIn(order["link"], str(total))

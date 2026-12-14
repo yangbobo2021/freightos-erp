@@ -60,6 +60,12 @@ class Sample:
             return
         if self.report == "forward" and self.measure.key in FOCUS and not raw:
             return
+        if (
+            self.report == "service"
+            and self.measure.key in ("delivery_review", "reduced", "shortfall", "unquantified")
+            and not raw
+        ):
+            return
         if self.report == "feecheck" and self.measure.mode == "sum" and not raw:
             return
         # For sparse sums (e.g. late invoices) show nonzero contributions first.
@@ -80,6 +86,20 @@ class Sample:
                 target = row.source["link"]
             if event:
                 details.append(pair(event[1])[int(q.en)])
+            if self.report == "service" and self.measure.key in (
+                "delivery_review",
+                "reduced",
+                "shortfall",
+                "signed_pieces",
+            ):
+                details_for_metric = (
+                    reversed(row.details) if self.measure.key == "signed_pieces" else row.details
+                )
+                for _label, number, href in details_for_metric:
+                    if href.startswith(("/work/delivery-variances/", "/work/carrier-orders/")):
+                        target = href
+                        details.append(number)
+                        break
             if self.report == "contractcost":
                 details.extend((row.dims["party"][1], pair(row.dims["state"][1])[int(q.en)]))
             if self.report == "feecheck":

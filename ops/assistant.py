@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 from . import product, vision
 from .access import COMMERCIAL, DESK, STAFF, Scoped, positive_id, record_event, require, scoped
 from .advice import RATE_INTENT, compare
+from .carriage import outturn
 from .checks import FIELDS
 from .extraction import MAIL_KEYS, extract, normalize_fields
 from .followups import resolve
@@ -197,6 +198,8 @@ def job_context(job, request, *, shared=False):
 
 def notice_facts(info):
     result = {k: info[k] for k in ("number", "origin", "destination", "stage")}
+    if scope := info.get("delivery_variance"):
+        result["delivery_variance"] = {k: scope[k] for k in ("state", "booked", "released")}
     air = info.get("air_plan")
     sea = info.get("sea_plan")
     unsettled = (
@@ -244,7 +247,13 @@ def job_answer(info, question, en):
         if sailing
         else ("Schedule pending" if en else "班期待确认")
     )
+    scope = info.get("delivery_variance")
     if NOTICE.search(question):
+        if scope:
+            statement = outturn.summary(scope, en)
+            if en:
+                return f"Shipment update · {number}\n\nHello,\n\nShipment {number} ({route}) is currently marked as {status}. {statement} Please contact us with any questions.\n\nBest regards"
+            return f"{number} 运输进度更新\n\n您好，\n\n您委托的 {route} 货物（{number}）目前登记为「{status}」。{statement}如有疑问请联系我们。\n\n顺祝商祺"
         if info.get("schedule_under_review"):
             if en:
                 return f"Subject: Shipment update · {number}\n\nHello,\n\nWe are verifying the latest timing for shipment {number} ({route}). The last recorded status is {status}. We will follow up once the schedule is confirmed.\n\nBest regards"
@@ -253,6 +262,14 @@ def job_answer(info, question, en):
             return f"Subject: Shipment update · {number}\n\nHello,\n\nShipment {number} ({route}) is currently marked as {status}. {schedule}. These are planned dates. We will update you if the schedule changes.\n\nBest regards"
         return f"主题：{number} 运输进度更新\n\n您好，\n\n您委托的 {route} 货物（{number}）目前状态为「{status}」。{schedule}。以上为当前计划，如有调整，我们会及时通知您。\n\n顺祝商祺"
     lines = [f"{number} · {route} · {status}", schedule]
+    if scope:
+        lines.append(outturn.summary(scope, en))
+        if scope.get("amend"):
+            lines.append(
+                "Amend the existing carrier instructions before handover."
+                if en
+                else "请先按核准件数更正现有派送委托。"
+            )
     steps = info["itinerary"]
     if stage in steps[:-1]:
         next_step = LABELS[steps[steps.index(stage) + 1]][en]

@@ -13,6 +13,7 @@ from ..air.timetable import facts as flights
 from ..billing import exposure
 from ..boards.base import BOARDS
 from ..brokerage.panels import facts as brokerage
+from ..carriage import outturn
 from ..carriage.models import CarrierOrder
 from ..carriage.panels import facts as orders
 from ..milestones import actual_days
@@ -60,6 +61,7 @@ class Journey:
         )
         self.sea = ocean(job)
         self.customs = brokerage(job)
+        self.scope = outturn.public(job)
         self.orders = orders(job)
         self.actual = {
             key: (pickup, received)
@@ -134,6 +136,7 @@ class Journey:
 
         return {
             "job": digest([self.job.version, self.events]),
+            "delivery": digest(self.scope),
             "air": digest([self.air, [(r.pk, r.version) for r in self.incidents]]),
             "ocean": digest(
                 [

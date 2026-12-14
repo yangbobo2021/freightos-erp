@@ -64,6 +64,7 @@ const kinds: Vocabulary = {
   unit: ["装载单元", "Load unit"],
   bill: ["提单", "Bill of lading"],
   claim: ["点收差异", "Tally discrepancy"],
+  delivery: ["交付件数", "Delivery quantity"],
   carrier: ["承运交接", "Carrier handover"],
   broker: ["放行依据", "Release evidence"],
   notice: ["业务通知", "Notice"],

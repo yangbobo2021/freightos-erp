@@ -999,6 +999,7 @@ G002,ops/tests/test_carriage.py::AirHandover.test_external_handler_must_wait_for
 G002,ops/tests/test_carriage.py::CarrierOrders.test_parcel_direct_booking_through_appointment_and_proof
 G002,ops/tests/test_carriage.py::CarrierOrders.test_transfer_road_rail_waterway_preserves_real_sequence
 G002,ops/tests/test_carriage.py::OriginHandover.test_consolidator_cannot_pack_before_the_first_mile_receipt
+G002,ops/tests/test_shortdelivery.py::FinalReceipts.test_partial_receipts_visible_but_not_counted_twice_on_completion
 G002,ops/tests/test_shortdelivery.py::OceanDelivery.test_amended_quantity_covered_by_existing_receipts_completes_without_duplicate
 G002,ops/tests/test_shortdelivery.py::OceanDelivery.test_different_articles_cannot_offset_shortages_with_overages
 G002,ops/tests/test_shortdelivery.py::OceanDelivery.test_sealed_container_picked_up_before_destuffing_retains_original_handover
@@ -1221,6 +1222,7 @@ G012,ops/tests/test_metrics.py::TrafficReports.test_one_shared_box_distinct_glob
 G012,ops/tests/test_metrics.py::TrafficReports.test_separate_units_weights_countries_missing_and_cancelled_jobs
 G012,ops/tests/test_questions.py::Reporting.test_source_counts_and_filter_corrections_never_reuse_the_previous_total
 G012,ops/tests/test_seaprogress.py::OceanProgressTests.test_port_waiting_and_elapsed_units_deduplicate_one_box_with_two_jobs
+G012,ops/tests/test_shortdelivery.py::DeliveryEvidence.test_reporting_counts_only_signed_receipts_and_separates_unquantified_end_events
 G012,ops/tests/test_takeover.py::Continuation.test_original_service_dates_followups_and_reference_visibility
 G012,ops/tests/test_variance.py::QuestionScope.test_previous_only_group_outranks_current_first_page_with_both_record_links
 G012,ops/tests/test_volume.py::OfficeVolume.test_office_workload_balances_everyday_views_with_source_records
@@ -1228,6 +1230,7 @@ G012,"web/tests/branches.spec.ts::Compare selected offices, follow local questio
 G012,web/tests/catalog.spec.ts::Find a measure using English words in Chinese and reuse only compatible report filters
 G012,web/tests/jobresults.spec.ts::Reconcile one shipment in each currency and carry the same job and dates to analytics
 G012,web/tests/metrics.spec.ts::filter trade flow and trace a data point to its two contributing freight records
+G012,"web/tests/shortdelivery.spec.ts::Transit and cross-trade share a truck, split to air and rail and deliver only the authorized outturn"
 G013,ops/tests/test_activity.py::AirActivity.test_accepted_rejected_and_pending_request_times
 G013,ops/tests/test_activity.py::AirActivity.test_prior_confirmation_has_no_response_interval_and_replaced_segment_excluded
 G013,ops/tests/test_activity.py::SeaActivity.test_operational_work_omits_disabled_extensions_and_tracks_resolution
@@ -1244,6 +1247,7 @@ G013,ops/tests/test_ocean_corridor.py::OceanCorridor.test_two_lcl_shipments_cros
 G013,ops/tests/test_ocean_cycle.py::OceanBusiness.test_lcl_volume_correction_late_arrival_extra_cost_and_recovered_balance
 G013,ops/tests/test_seaassembly.py::SeaAssemblyTests.test_sold_commitment_survives_the_move_from_inbox_to_space_request
 G013,ops/tests/test_seaprogress.py::OceanProgressTests.test_port_waiting_and_elapsed_units_deduplicate_one_box_with_two_jobs
+G013,ops/tests/test_shortdelivery.py::DeliveryEvidence.test_reporting_counts_only_signed_receipts_and_separates_unquantified_end_events
 G013,web/tests/catalog.spec.ts::Switch from an individual shipment to office metrics without carrying private job scope
 G013,web/tests/goal.spec.ts::Resolve duplicate captions and ask by visible groups from the homepage without preparing an enquiry
 G013,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
@@ -1275,6 +1279,8 @@ G014,ops/tests/test_saved.py::Workbooks.test_all_rows_and_groups_include_other_p
 G014,ops/tests/test_saved.py::Workbooks.test_require_screen_digest_filter_scope_and_live_role
 G014,ops/tests/test_saved.py::Workbooks.test_slice_aging_exports_only_its_closing_balance_and_preserves_rates
 G014,ops/tests/test_seaprogress.py::OceanProgressTests.test_port_waiting_and_elapsed_units_deduplicate_one_box_with_two_jobs
+G014,ops/tests/test_shortdelivery.py::DeliveryEvidence.test_reporting_counts_only_signed_receipts_and_separates_unquantified_end_events
+G014,ops/tests/test_shortdelivery.py::FinalReceipts.test_partial_receipts_visible_but_not_counted_twice_on_completion
 G014,ops/tests/test_transit_corridor.py::HubsAndCarriers.test_shared_road_air_transfer_dispatch_receipt_carrier_cost_and_closure
 G014,ops/tests/test_variance.py::QuestionScope.test_headline_text_filter_grain_and_amounts_survive_both_directions
 G014,ops/tests/test_variance.py::QuestionScope.test_rate_changes_preserve_percentage_points_and_undetermined_samples
@@ -1296,6 +1302,7 @@ G014,web/tests/questions.spec.ts::Ask from a filtered report and detect a postin
 G014,web/tests/questions.spec.ts::Question to report keeps corrected filters and the exact live source rows
 G014,web/tests/saved.spec.ts::block export of an obsolete result and refresh before downloading
 G014,web/tests/saved.spec.ts::share an operations preset and re-open its filters as another role without private views
+G014,"web/tests/shortdelivery.spec.ts::Transit and cross-trade share a truck, split to air and rail and deliver only the authorized outturn"
 G015,ops/tests/test_allocation.py::AllocationTests.test_air_import_keeps_weight_break_and_capacity_basis_separate
 G015,ops/tests/test_billflow.py::DeliveryBilling.test_bilingual_inquiry_matches_charge_workbook_without_exposing_to_operations
 G015,ops/tests/test_billflow.py::DeliveryBilling.test_late_recording_separate_from_issue_and_effective_delivery_with_partial_payments
@@ -1354,6 +1361,7 @@ G017,ops/tests/test_readiness.py::Inspect.test_answer_next_milestone_reuses_insp
 G017,ops/tests/test_readiness.py::Inspect.test_assign_current_issue_once_and_do_not_advance_or_clear_by_completing_a_task
 G017,ops/tests/test_sailingchange.py::FilingChanges.test_completed_advance_filing_returns_for_authorized_review_without_altering_it
 G017,ops/tests/test_sailingchange.py::SwitchTests.test_draft_bill_and_booking_must_follow_changed_vessel_without_overwriting_original
+G017,ops/tests/test_shortdelivery.py::DeliveryEvidence.test_plan_reuses_review_duty_and_rechecks_changed_source
 G017,"web/tests/carrierchanges.spec.ts::Air notice from the dashboard traces evidence, short connections and booking work"
 G017,"web/tests/carrierchanges.spec.ts::Ocean email follows the original sailing, flags changed dates and keeps messages private"
 G017,"web/tests/impact.spec.ts::Inspect a revised sailing, trace the customer notice and retain the original estimates"

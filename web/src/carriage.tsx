@@ -29,6 +29,7 @@ export type DeliveryVariance = {
   status: Phrase
   state: string
   booked: number
+  amend: boolean
   maximum: number
   released: number | null
 }
@@ -58,6 +59,8 @@ export function carrierNext(t: T, job: Job, next: string) {
     if (next === "delivered") return r.purpose === "last"
     return false
   })
+  if (pending && pending.purpose === "last" && scope?.amend)
+    return { title: t("更正交付范围", "Amend delivery order"), to: route(pending) }
   if (pending)
     return {
       title:
@@ -75,6 +78,8 @@ export function Carriage({ job, canEdit }: { job: Job; canEdit: boolean }) {
   const create = canEdit && !["delivered", "closed", "cancelled"].includes(job.stage)
   const orders = job.carrier_orders
   const scope = job.delivery_variance
+  const held = (order: Delegation) =>
+    order.purpose === "last" && scope && (!scope.released || scope.amend)
   if (!orders.length && !create && !scope) return null
   return (
     <Card
@@ -125,7 +130,7 @@ export function Carriage({ job, canEdit }: { job: Job; canEdit: boolean }) {
       ) : (
         <div className="carriage-list">
           {orders.map((o) => (
-            <Link to={route(o)} key={o.id} data-state={o.state}>
+            <Link to={route(o)} key={o.id} data-state={held(o) ? "hold" : o.state}>
               <div>
                 <b>
                   {t(...o.kind)} {o.leg && o.sequence}
@@ -147,10 +152,23 @@ export function Carriage({ job, canEdit }: { job: Job; canEdit: boolean }) {
                 </small>
               </div>
               <div>
-                <strong>{t(...o.status)}</strong>
-                <small>
-                  {t("已收", "Received")} {o.received} / {o.packages}
-                </small>
+                {held(o) ? (
+                  <>
+                    <strong>
+                      {scope?.amend ? t("待更正委托", "Amend order") : t("待核件数", "Check pieces")}
+                    </strong>
+                    <small>
+                      {t("已收", "Received")} {o.received} · {t("原委托暂停", "Order held")}
+                    </small>
+                  </>
+                ) : (
+                  <>
+                    <strong>{t(...o.status)}</strong>
+                    <small>
+                      {t("已收", "Received")} {o.received} / {o.packages}
+                    </small>
+                  </>
+                )}
               </div>
               <ArrowUpRight size={16} />
             </Link>

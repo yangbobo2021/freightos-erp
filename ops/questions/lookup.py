@@ -19,8 +19,8 @@ MORE = re.compile(r"下一页|再看一页|next page|more matches", re.I)
 BACK = re.compile(r"上一页|previous page", re.I)
 OTHERS = re.compile(r"同号其他单票|同一编号|全部匹配|other matches|all matches", re.I)
 STATUS = re.compile(
-    r"查货|查件|运输进度|货物进度|物流进度|运输状态|单票进度|海关|放货|换单|清关|关务|可提|报关|拿货|哪天到|进港|货在哪|核对交期|到哪|在哪里|航班|船期|航段|改期|放行|交接|提货|到货|签收|起飞|卸船|开船|提离|交期|到港|什么时候到|到了吗|在途|查进度"
-    r"|\b(?:track(?:ing)?|where|shipment status|transit status|transport status|handover|clearance|collection|delivery|pod|flights?|voyage|customs|release[d]?|pick.?up|delivered|arriv\w+|depart\w+|eta|etd)\b",
+    r"查货|查件|短少|少到|未补回|实收|核准件数|交付件数|运输进度|货物进度|物流进度|运输状态|单票进度|海关|放货|换单|清关|关务|可提|报关|拿货|哪天到|进港|货在哪|核对交期|到哪|在哪里|航班|船期|航段|改期|放行|交接|提货|到货|签收|起飞|卸船|开船|提离|交期|到港|什么时候到|到了吗|在途|查进度"
+    r"|\b(?:track(?:ing)?|where|shipment status|transit status|transport status|handover|clearance|collection|delivery|pod|shortfalls?|shortages?|signed quantity|received pieces|flights?|voyage|customs|release[d]?|pick.?up|delivered|arriv\w+|depart\w+|eta|etd)\b",
     re.I,
 )
 AGAIN = re.compile(

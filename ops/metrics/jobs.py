@@ -26,6 +26,8 @@ from .definitions import (
     shipment_dimensions,
 )
 from .query import chunks
+from .receipts import MEASURES as RECEIPT_MEASURES
+from .receipts import Receipts
 
 EVENTS = {"depart": Stage.DEPARTED, "arrive": Stage.ARRIVED, "deliver": Stage.DELIVERED}
 DATES = {
@@ -99,7 +101,7 @@ def jobs(ws, query):
     elif query.report.financial:
         fields.extend(["quote_id", "hbl"])
     elif query.report.key == "service":
-        fields.extend(["consol__etd", "consol__eta", "plan_etd", "plan_eta"])
+        fields.extend(["packages", "consol__etd", "consol__eta", "plan_etd", "plan_eta"])
     else:
         fields.extend(["quantity", "packages", "weight", "volume", "direct"])
     rows = q.order_by("-" + order, "-pk").values_list(*dict.fromkeys(fields), named=True)
@@ -273,7 +275,9 @@ def service_values(j, marks, initial, today):
 
 def service(ws, q):
     for batch in jobs(ws, q):
-        dates, _ = timeline(ws, [j.pk for j in batch])
+        ids = [j.pk for j in batch]
+        dates, _ = timeline(ws, ids)
+        receipts = Receipts(ws, ids)
         original = original_plans(ws, batch)
         for j in batch:
             marks = dates[j.pk]
@@ -291,6 +295,7 @@ def service(ws, q):
                 extra("实际抵港|Arrived", arr),
                 extra("签收|Delivered", end),
             ]
+            receipts.add(j, values, details)
             yield Fact(
                 day(j, q.by),
                 j.number,
@@ -385,6 +390,7 @@ SERVICE = Report(
         Measure("pending_plan", "整票计划待确认|Plan pending confirmation"),
         Measure("delivered", "已签收|Delivered"),
         mean("dwell", "抵港至签收|Arrival to delivery"),
+        *RECEIPT_MEASURES,
         Measure("awaiting", "已抵未签收|Arrived, undelivered"),
         mean(
             "open_dwell",

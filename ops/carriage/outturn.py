@@ -379,11 +379,39 @@ def notices(job):
     return [note("查看已核准的交付件数。|View approved delivery quantities.", "info", url(entry))]
 
 
+def pieces(count):
+    return f"{count} piece" if count == 1 else f"{count} pieces"
+
+
+def summary(scope, en):
+    """Wording safe for review by staff or for inclusion in a customer draft."""
+    booked = scope["booked"]
+    count = scope["released"]
+    if count is None:
+        return (
+            f"原委托 {booked} 件，实际可交件数正在核实。",
+            f"The original booking was for {pieces(booked)}. We are checking the quantity available for delivery.",
+        )[en]
+    if scope["state"] == "delivered":
+        return (
+            f"原委托 {booked} 件，实际签收 {count} 件。",
+            f"The original booking was for {pieces(booked)}. The receipt confirms {pieces(count)}.",
+        )[en]
+    return (
+        f"原委托 {booked} 件，核准交付 {count} 件，尚未完成签收。",
+        f"The original booking was for {pieces(booked)}. Delivery of {pieces(count)} is approved. Final receipt is pending.",
+    )[en]
+
+
 def public(job):
     r = case(job)
     if not r:
         return
+    order = destination(job) if r.state == "approved" else None
     return dict(
+        id=r.pk,
+        version=r.version,
+        amend=bool(order and not aligned(order, r)),
         number=r.number,
         link=url(r),
         state=r.state,

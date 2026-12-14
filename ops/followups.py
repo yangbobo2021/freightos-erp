@@ -10,6 +10,7 @@ from rest_framework.exceptions import ValidationError
 
 from .access import Conflict
 from .air.timetable import facts
+from .carriage import outturn
 from .checks import discrepancies
 from .models import Stage
 from .movement import CONTAINERS, next_step
@@ -26,7 +27,7 @@ def followups(job):
     }
     result = []
 
-    def add(code, zh, en, tab, detail, *, due=None, urgent=False):
+    def add(code, zh, en, tab, detail, *, due=None, urgent=False, managed=None):
         deadline = max(today, due or today)
         evidence = job.number + " · " + detail
         token = json.dumps(
@@ -44,7 +45,7 @@ def followups(job):
                 "due_on": deadline.isoformat(),
                 "priority": "high" if urgent or (due and due <= today) else "normal",
                 "key": hashlib.sha256(token.encode()).hexdigest(),
-                "task": tasks.get("issue-" + code),
+                "task": managed or tasks.get("issue-" + code),
             }
         )
 
@@ -177,7 +178,37 @@ def followups(job):
             "documents",
             f"{job.destination} · {job.hbl or job.booking}",
         )
-    if upcoming == Stage.DELIVERED:
+    if (scope := outturn.public(job)) and (not scope["released"] or scope["amend"]):
+        target = scope["link"]
+        if scope["amend"]:
+            target = "/work/carrier-orders/" + str(outturn.destination(job).pk)
+            title = ("按核准件数更正末端委托", "Amend the delivery order")
+        elif scope["state"] == "review":
+            title = ("由另一位主管核对交付范围", "Independent review of delivery scope")
+        elif scope["maximum"] == 0:
+            title = ("无可交货物，跟进短少处置", "No pieces available. Follow up the shortage")
+        else:
+            title = ("核对可交件数和客户授权", "Check the delivery count and customer authority")
+        existing = next(
+            (
+                t.pk
+                for t in job.tasks.all()
+                if t.managed
+                and not t.completed_at
+                and t.work_link == target
+                and t.source in (outturn.DUTY, "carrier-handoff")
+            ),
+            None,
+        )
+        add(
+            "short-delivery",
+            *title,
+            "legs",
+            f"{scope['number']} · {scope['released'] or '—'} / {scope['booked']}",
+            urgent=True,
+            managed=existing,
+        )
+    elif upcoming == Stage.DELIVERED:
         add(
             "pod",
             "跟进签收凭证",

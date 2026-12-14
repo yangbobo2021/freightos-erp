@@ -138,7 +138,10 @@ def carriers(j):
         notes = [r["carrier"], r["tracking"]]
         if collected:
             notes.append(t("实提 ", "Collected ") + instant(collected))
-        if r["received"]:
+        held = r["purpose"] == "last" and j.scope and (j.scope["amend"] or not j.scope["released"])
+        if r["received"] and held:
+            notes.append(t(f"实收 {r['received']} 件", f"Received {r['received']} pcs"))
+        elif r["received"]:
             notes.append(
                 t(
                     f"实收 {r['received']} / {r['packages']} 件",
@@ -150,6 +153,8 @@ def carriers(j):
                 notes.append(t(f"待收 {remaining} 件", f"{remaining} pcs remaining"))
         if received:
             notes.append(t("收齐 ", "Received in full ") + instant(received))
+        elif held:
+            notes.append(t("交付件数或委托待核对", "Quantity or instructions under review"))
         elif r["due"] and r["state"] != "hold":
             notes.append(
                 (

@@ -189,6 +189,22 @@ def observe(job, info):
                 "差异待核实|Discrepancy",
                 alert=True,
             )
+    if scope := info.get("delivery_variance"):
+        released = scope["released"]
+        quantity = f"{released if released is not None else '—'} / {scope['booked']}"
+        labels = scope["status"]
+        if scope["amend"]:
+            labels = [show(labels[0], "待更正委托"), show(labels[1], "Order amendment required")]
+        put(
+            "delivery",
+            scope["id"],
+            scope["number"],
+            scope["link"],
+            labels,
+            quantity,
+            alert=scope["amend"] or released is None,
+            version=scope["version"],
+        )
     # Include changes of the promised arrival even when the job itself did not move.
     orders = {r.pk: r for r in job.carrier_orders.all()}
     for row in info.get("carrier_orders", []):

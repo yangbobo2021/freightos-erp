@@ -20,6 +20,11 @@ def release(j):
     check(t("整票到达", "Shipment arrival"), j.events.get(Stage.ARRIVED))
     if target := DESTINATION.get(j.job.direction):
         check(t("目的地放行节点", "Destination clearance milestone"), j.events.get(target))
+    if j.scope:
+        if not j.scope["released"]:
+            gaps.append(t("交付件数核对", "Delivery count check"))
+        elif j.scope["amend"]:
+            gaps.append(t("委托更正", "Amended instructions"))
     if j.hold:
         gaps.append(t("内部放行复核", "Internal release review"))
         j.row(t("内部限制", "Internal hold"), t("待财务复核", "Finance review required"))
