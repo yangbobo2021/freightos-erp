@@ -663,12 +663,43 @@ class ConcurrentOperations(TransactionTestCase):
             ],
         )
         self.assertIn([s for s, _ in results], ([400, 200], [200, 409]), results)
-        if PeriodReview.objects.get().state == "approved":
-            self.assertEqual(Charge.objects.get().state, "estimated")
+        from decimal import Decimal
+
+        review = PeriodReview.objects.get()
+        charge = Charge.objects.get()
+        self.assertEqual(
+            (review.pk, review.digest, str(review.through)), (request["id"], facts["digest"], today)
+        )
+        self.assertEqual(
+            (charge.pk, charge.shipment_id, charge.amount),
+            (line["id"], job["id"], Decimal("12.14")),
+        )
+        if results[1][0] == 200:
+            self.assertEqual((review.state, review.reviewer.user_id), ("approved", self.peer.pk))
+            self.assertEqual(charge.state, "estimated")
             self.assertFalse(AccountEntry.objects.exists())
         else:
-            self.assertEqual(Charge.objects.get().state, "invoiced")
-            self.assertEqual(AccountEntry.objects.count(), 1)
+            self.assertEqual(review.state, "pending")
+            self.assertEqual(charge.state, "invoiced")
+            entry = AccountEntry.objects.get()
+            self.assertEqual(
+                (
+                    entry.charge_id,
+                    entry.event,
+                    entry.reference,
+                    str(entry.effective_on),
+                    entry.delta,
+                ),
+                (line["id"], "invoice", "LAST", today, Decimal("12.14")),
+            )
+            updated = client.get(
+                "/api/periods/current/", HTTP_X_WORKSPACE=str(self.space.pk)
+            ).json()["summary"]
+            self.assertNotEqual(updated["digest"], review.digest)
+            (book,) = updated["books"]
+            self.assertEqual(
+                (book["currency"], book["debit"], book["credit"]), ("USD", "12.14", "12.14")
+            )
 
     def test_two_drafts_compete_for_an_estimate(self):
         today = str(timezone.localdate())
@@ -756,7 +787,39 @@ class ConcurrentOperations(TransactionTestCase):
         self.assertIn(sorted(code for code, _ in results), [[200, 409], [201, 409]], results)
         parent = FundsOrder.objects.get(pk=req["id"])
         self.assertEqual(Payment.objects.count() + parent.refunds.count(), 1)
-        self.assertEqual(parent.remaining, 120 if parent.refunds.exists() else 0)
+        self.assertEqual(
+            (parent.currency, parent.amount, parent.shipment_id), ("EUR", 120, job["id"])
+        )
+        if results[0][0] == 201:
+            self.assertEqual(results[1][0], 409)
+            self.assertFalse(Payment.objects.exists())
+            refund = parent.refunds.get()
+            self.assertEqual(
+                (
+                    refund.pk,
+                    refund.shipment_id,
+                    refund.amount,
+                    refund.direction,
+                    refund.currency,
+                    refund.state,
+                ),
+                (results[0][1]["id"], job["id"], 120, "AP", "EUR", "review"),
+            )
+            self.assertEqual(parent.remaining, 120)
+        else:
+            self.assertEqual((results[0][0], results[1][0]), (409, 200))
+            self.assertFalse(parent.refunds.exists())
+            payment = Payment.objects.get()
+            self.assertEqual(
+                (
+                    payment.charge_id,
+                    payment.amount,
+                    payment.remittance.currency,
+                    payment.actor.user_id,
+                ),
+                (fee["id"], 120, "EUR", self.peer.pk),
+            )
+            self.assertEqual(parent.remaining, 0)
 
     def test_two_different_tasks_compete_for_last_team_seat(self):
         from ops.teamwork.models import TaskAllocation
@@ -1091,6 +1154,7 @@ class ConcurrentOperations(TransactionTestCase):
                 equipment="20GP",
             ),
         ).json()
+        expected = {}
         for item, amount, currency in [("Freight", "150", "USD"), ("Delivery", "30500", "JPY")]:
             line = self.post(
                 self.owner,
@@ -1105,6 +1169,7 @@ class ConcurrentOperations(TransactionTestCase):
                 ),
             )
             self.assertEqual(line.status_code, 201, line.data)
+            expected[line.json()["id"]] = (item, int(amount), currency)
         requests = []
         for u in [self.owner, self.peer]:
             client = APIClient()
@@ -1131,10 +1196,31 @@ class ConcurrentOperations(TransactionTestCase):
             )
         results = self.race("bill-runs", requests)
         self.assertEqual(sorted(code for code, _ in results), [201, 409], results)
-        self.assertEqual(ReceivableRun.objects.count(), 1)
+        ((winner, receipt),) = [(i, data) for i, (code, data) in enumerate(results) if code == 201]
+        run = ReceivableRun.objects.get()
+        self.assertEqual(receipt, dict(id=run.pk, number=run.number, bills=2, lines=2))
+        self.assertEqual(
+            (run.actor.user_id, run.submitted, run.bills_count, run.lines_count),
+            (requests[winner][0].pk, True, 2, 2),
+        )
         self.assertEqual(FreightBill.objects.count(), 2)
-        self.assertEqual(BillLine.objects.filter(reserved=True).count(), 2)
+        actual = {}
+        for bill in FreightBill.objects.all():
+            self.assertEqual(
+                (bill.state, bill.run_id, bill.direction, bill.party, bill.preparer_id),
+                ("review", run.pk, "AR", "Textiles", run.actor_id),
+            )
+            row = bill.lines.get(reserved=True)
+            self.assertEqual(
+                (row.shipment["id"], row.charge.shipment_id, row.tax), (job["id"], job["id"], 0)
+            )
+            actual[row.charge_id] = (row.item, row.amount, bill.currency)
+        self.assertEqual(actual, expected)
+        self.assertEqual(BillLine.objects.count(), 2)
         self.assertEqual(Charge.objects.filter(state="estimated").count(), 2)
+        from ops.billing.models import AccountEntry
+
+        self.assertFalse(AccountEntry.objects.exists())
         self.assertEqual(Audit.objects.filter(action="bill_run").count(), 2)
 
     def test_identical_delivered_charge_in_manual_and_advised_runs_is_reserved_once(self):
