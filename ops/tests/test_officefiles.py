@@ -185,3 +185,62 @@ class DeliveryTests(ArrivalCase, TradeCase):
         received = self.receive(x, self.read(x))
         self.assertNotIn("progress", received)
         self.act_on(received, "progress/send", 409, milestone=1)
+
+    def test_data_return_includes_only_local_houses_visible_versions_and_received_files(self):
+        import json
+        from io import BytesIO
+        from tempfile import NamedTemporaryFile
+        from zipfile import ZipFile
+
+        from ops.continuity.handback import build
+        from ops.models import Membership
+
+        def inspect(office):
+            admin = Membership.objects.get(workspace=office, user=self.owner)
+            with NamedTemporaryFile() as dest:
+                build(dest, office.pk, office.name, admin.pk, "Counterparty closeout authorization")
+                dest.seek(0)
+                archive = BytesIO(dest.read())
+            with ZipFile(archive) as z:
+                transfers = [
+                    json.loads(row)["record"]
+                    for row in z.read("records/officetransfer.jsonl").splitlines()
+                ]
+                files = [
+                    z.read(name) for name in z.namelist() if name.startswith("originals/document/")
+                ]
+                content = b"".join(z.read(name) for name in z.namelist()).decode("utf8", "replace")
+                self.assertNotIn(self.invitation["code"], content)
+                return transfers, files, content
+
+        packet, _ = self.packet_for(self.job)
+        draft = self.write(packet)
+        remote = inspect(self.remote)
+        self.assertEqual(remote[:2], ([], []))
+        self.assertNotIn("Private margin", remote[2])
+        issued = self.release(draft)
+        incoming, files, content = inspect(self.remote)
+        self.assertEqual(len(incoming), 1)
+        self.assertEqual(incoming[0]["data"], issued["data"])
+        for field in ("author", "source", "reviewer", "basis", "author_id", "reviewer_id"):
+            self.assertNotIn(field, incoming[0])
+        self.assertEqual(files, [])
+        for private in (
+            "Private list",
+            "Private price",
+            "Internal price",
+            "Private margin",
+            "Internal master",
+            "credit 60 days",
+        ):
+            self.assertNotIn(private, content)
+        local = self.receive(issued, self.read(issued))
+        self.act_on(local, "files/1/take", result="accepted")
+        incoming, files, _ = inspect(self.remote)
+        self.assertEqual(files, [b"Outer carton list"])
+        self.assertTrue(incoming[0]["files"][0]["document"])
+        outgoing, files, content = inspect(self.workspace)
+        self.assertIn("basis", outgoing[0])
+        self.assertNotIn("document", outgoing[0]["files"][0])
+        self.assertCountEqual(files, [b"Outer carton list", b"Approved commercial copy"])
+        self.assertNotIn("collections due", content)

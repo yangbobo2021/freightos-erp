@@ -33,7 +33,7 @@ PORTFOLD_BROWSER=chrome ./scripts/verify.sh --postgres base
 
 ## 核查两套场景
 
-- `.venv/bin/python scripts/check_suites.py` 使用 Django 和 Playwright 的实际发现结果，确认两种配置没有重复和遗漏。核对[基本目标](capabilities.md)引用的每个测试是否存在。新增核心目标如果只有扩展场景会报错。完全没有测试的目标会单列，增加 `--complete` 要求这些目标也有引用。发现测试不代表测试已通过或独立验收完成。
+- `.venv/bin/python scripts/check_suites.py` 使用 Django 和 Playwright 的实际发现结果，确认两种配置没有重复和遗漏。核对[基本目标](capabilities.md)引用的每个测试是否存在。新增核心目标如果只有扩展场景会报错。完全没有测试的目标会单列，增加 `--complete` 要求这些目标也有引用。核心完整检查和 CI 已启用这一条件。发现测试不代表测试已通过或独立验收完成。
 - 后台日常检查在 `manage.py test` 后加 `--product base` 或 `--product operator`。业务测试基类按 `extensions` 分组。其他专用场景在测试类或方法上用 `@tag("operator")` 明确标注。浏览器检查以 `web/operator-suites.json` 列出需启用扩展的测试文件。
 - 默认的浏览器验收机构和 `--product base` 的后端环境不允许通过机构保存操作开通或保留经营扩展。涉及开通、停用和旧数据处理的检查在扩展组中单独执行。生产实例仍按[授权范围](scope.md)管理。
 
