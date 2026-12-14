@@ -47,6 +47,10 @@
 
 当上次任务已办但实际到货凭据仍未补录时，系统应保留异常，允许经办打开上次同类跟进并在核实后再次安排，排除已撤回的跟进。
 
+### servicereview-15
+
+当单票已登记零体积或零毛重时，系统应按已填值核对当前报表。装运前需要核实零毛重时，跟进依据应区别该零值与缺报字段。
+
 ## 验证
 
 ### servicereview-4
@@ -64,3 +68,7 @@
 ### servicereview-14
 
 集成测试应核对只缺体积也能派发以及补齐后消除缺项 [[servicereview-12](#servicereview-12)]，核对同类任务完成、实际到货和撤回后的区别 [[servicereview-13](#servicereview-13)]。
+
+### servicereview-16
+
+集成测试应核对缺报指标和零值时单票的实际待办依据 [[servicereview-15](#servicereview-15)]。

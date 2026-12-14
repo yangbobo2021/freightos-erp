@@ -139,20 +139,26 @@ def followups(job):
             f"{len(active)} / {job.quantity} × {job.equipment}",
             due=cutoff,
         )
-    if stage in (Stage.DRAFT, Stage.BOOKED) and not (
-        job.packages and job.weight and job.goods and job.volume
-    ):
-        missing = ", ".join(
-            field for field in ("goods", "packages", "weight", "volume") if not getattr(job, field)
-        )
-        add(
-            "cargo",
-            "向发货人核实缺失货物资料",
-            "Confirm missing cargo details with shipper",
-            "overview",
-            missing,
-            due=cutoff,
-        )
+    if stage in (Stage.DRAFT, Stage.BOOKED):
+        gaps = [
+            field
+            for field in ("goods", "packages", "weight", "volume")
+            if getattr(job, field) in (None, "")
+        ]
+        if job.weight == 0:
+            # Departure still requires positive weight. Zero is a reported measurement.
+            gaps.append("weight = 0 kg")
+        if gaps:
+            add(
+                "cargo",
+                "向发货人核实货物资料" if job.weight == 0 else "向发货人核实缺失货物资料",
+                "Check declared cargo details with shipper"
+                if job.weight == 0
+                else "Confirm missing cargo details with shipper",
+                "overview",
+                ", ".join(gaps),
+                due=cutoff,
+            )
     if (stage == Stage.LOADED or upcoming == Stage.DEPARTED) and not (
         (job.hbl or job.direct) and voyage and voyage.mbl
     ):

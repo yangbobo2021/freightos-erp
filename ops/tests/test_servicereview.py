@@ -398,3 +398,17 @@ class ServiceTests(FollowupCase):
         self.assertEqual(fresh["state"], "ready")
         self.patch(job, volume="1.050")
         self.assertEqual(self.inspect(self.inputs(**scope))["count"], 0)
+
+    def test_zero_weight_is_recorded_but_needs_confirmation_before_loading(self):
+        j = self.job(weight="0", volume="0")
+        self.assertEqual(
+            self.inspect(self.inputs(report="volume", metric="missing_kg"))["count"], 0
+        )
+        self.assertEqual(
+            self.inspect(self.inputs(report="volume", metric="missing_cbm"))["count"], 0
+        )
+        (cargo,) = [x for x in self.refresh(j)["followups"] if x["code"] == "cargo"]
+        self.assertIn("weight = 0 kg", cargo["notes"])
+        self.assertNotIn("volume", cargo["notes"])
+        self.patch(j, weight="5")
+        self.assertFalse(any(x["code"] == "cargo" for x in self.refresh(j)["followups"]))
