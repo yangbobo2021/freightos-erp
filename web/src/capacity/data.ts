@@ -220,3 +220,19 @@ export const jobInfo = (job: Cargo, t: T) =>
     .join(" · ")
 export const direction = (n: string | number) =>
   Number(String(n).replaceAll(",", "")) > 0 ? "+" + n : String(n)
+
+export function purchaseBasis(l: Fee, t: T) {
+  const base = t("计量 ", "Base ") + l.units
+  const rated = l.rated
+  if (rated)
+    return (
+      base +
+      t(" · 计费 ", " · Rated ") +
+      rated.units +
+      " × " +
+      rated.unit +
+      (rated.higher ? t(" · 采用较高起重档", " · Higher break") : "") +
+      (rated.floor ? t(" · 最低价 ", " · Minimum ") + (l.minimum || "") : "")
+    )
+  return base + (l.unit ? " × " + l.unit : "") + (l.minimum ? t(" · 最低 ", " · Min. ") + l.minimum : "")
+}

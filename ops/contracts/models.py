@@ -173,3 +173,51 @@ class Draw(Numbered):
             m.CheckConstraint(condition=m.Q(quantity__gt=0), name="positive_draw"),
         ]
         indexes = [m.Index(fields=["quota", "state", "departure"])]
+
+
+class ProcurementCheck(Record):
+    """One recorded decision per supplier within a draw. Bills remain separately reviewed."""
+
+    draw = m.ForeignKey(Draw, on_delete=P, related_name="cost_checks")
+    slot = m.PositiveSmallIntegerField()
+    revision = m.PositiveIntegerField()
+    active = m.BooleanField(default=True)
+    supplier = m.CharField(max_length=160)
+    currency = m.CharField(max_length=3)
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    added = m.BooleanField(default=False)
+    evidence = m.CharField(max_length=300)
+    basis = m.JSONField()
+    original = m.JSONField()
+    removed_by = m.ForeignKey(Membership, on_delete=P, related_name="+", null=True)
+    removed_at = m.DateTimeField(null=True)
+    reason = m.CharField(max_length=300, blank=True)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(fields=["draw", "slot", "revision"], name="purchase_check_edition"),
+            m.UniqueConstraint(
+                fields=["draw", "slot"], condition=m.Q(active=True), name="purchase_check_current"
+            ),
+            m.CheckConstraint(
+                condition=(
+                    m.Q(active=True, removed_by__isnull=True, removed_at__isnull=True)
+                    | m.Q(active=False, removed_by__isnull=False, removed_at__isnull=False)
+                ),
+                name="purchase_check_receipt",
+            ),
+        ]
+
+
+class ProcurementLine(Record):
+    decision = m.ForeignKey(ProcurementCheck, on_delete=P, related_name="lines")
+    charge = m.ForeignKey("ops.Charge", on_delete=P, related_name="contract_costs")
+    active = m.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(fields=["decision", "charge"], name="purchase_check_line"),
+            m.UniqueConstraint(
+                fields=["charge"], condition=m.Q(active=True), name="charge_one_carrier_draw"
+            ),
+        ]

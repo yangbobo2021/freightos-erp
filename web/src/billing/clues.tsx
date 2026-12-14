@@ -23,8 +23,9 @@ export function Clues({ file, only }: { file: File; only?: Side }) {
   const shown = (item: { direction: Side }) => !only || item.direction === only
   const prices = differences.filter(shown),
     patterns = h.patterns.filter(shown),
+    purchases = only === "AR" ? [] : file.clues.purchases,
     tasks = only === "AR" ? [] : orders
-  const total = prices.length + patterns.length + tasks.length
+  const total = prices.length + patterns.length + tasks.length + purchases.length
   if (only && !total) return null
   return (
     <section className="fee-clues">
@@ -84,6 +85,23 @@ export function Clues({ file, only }: { file: File; only?: Side }) {
               : t("成本已核准，待关联", "Cost approved, not yet linked")}
           </span>
           <Links items={[x]} />
+        </article>
+      ))}
+      {purchases.map((r, i) => (
+        <article key={r.draw + i}>
+          <b>
+            {t("合同采购", "Contract purchase")} · {r.party} · {t(...r.label)}
+          </b>
+          <span>
+            {t("估算 ", "Plan ")}
+            {r.currency} {money(r.expected, r.currency)}
+            {r.actual !== null &&
+              " · " + t("已开账 ", "Billed ") + r.currency + " " + money(r.actual, r.currency)}
+            {r.variance !== null &&
+              " · " + t("差额 ", "Variance ") + r.currency + " " + money(r.variance, r.currency)}
+            {r.changed && t(" · 货量有变化", " · Cargo changed")}
+          </span>
+          <Links items={[r]} />
         </article>
       ))}
       {patterns.map((r) => (

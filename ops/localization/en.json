@@ -2067,5 +2067,14 @@
   "采购总额超出排程范围，请拆分批次。": "The purchase amount exceeds planning limits. Use smaller batches.",
   "指定的协议合计超过可用运力，请调整后重新计算。": "Pinned agreements exceed available capacity. Adjust the selection and recalculate.",
   "指定协议已不适用，请重新选择或取消指定。": "The pinned agreement no longer applies. Change or unpin it.",
-  "候选合同过多，请按线路或客户拆分批次。": "Too many candidate agreements. Split by lane or customer."
+  "候选合同过多，请按线路或客户拆分批次。": "Too many candidate agreements. Split by lane or customer.",
+  "金额、占用或供应商凭据有变化，请重新核对。": "Amounts, holds or supplier evidence changed. Check the details again.",
+  "请仅在关联时逐笔选择未重复的应付费用。": "Select distinct payable lines only for linking.",
+  "请检查已订舱、当前货量和原有应付，暂不能按合同补记预估。": "Check the booking, current quantities and existing payables before adding estimates.",
+  "请选择本票同供应商及同币种的可用应付。": "Choose available payables for this shipment, supplier and currency.",
+  "请确认本供应商的采购内容及核对凭据。": "Confirm the supplier services and evidence.",
+  "核对凭据已失效，请刷新采购明细。": "This review expired. Refresh the purchase details.",
+  "请核实其他费用没有包含本次采购。": "Check that no other charges already include this purchase.",
+  "本次关联有差异，请确认已核对货量、服务范围及实际金额。": "This link differs from the proposal. Confirm the quantities, scope and actual amount.",
+  "请逐项复核采购差异。": "Review each purchase difference."
 }

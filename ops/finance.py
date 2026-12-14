@@ -62,6 +62,21 @@ class PaymentSerializer(AmountOutput, RecordSerializer):
 
 
 class ChargeSerializer(AmountOutput, DirectorySerializer):
+    procurement = serializers.SerializerMethodField()
+
+    def get_procurement(self, obj):
+        if obj.direction != "AP":
+            return
+        for line in obj.contract_costs.all():
+            if line.active:
+                check = line.decision
+                plan = check.draw.plan
+                return dict(
+                    number=plan.number,
+                    link=f"/work/capacity-plans/{plan.pk}",
+                    revision=check.revision,
+                )
+
     carrier_order = serializers.SerializerMethodField()
 
     def get_carrier_order(self, obj):
@@ -147,17 +162,26 @@ class Charges(CreateRecords):
         from django.db.models import Prefetch
 
         from .carriage.models import CarrierPrice
+        from .contracts.models import ProcurementLine
 
         return (
             with_sources(super().get_queryset(), self.request.workspace)
             .select_related("service_posting__plan__case")
             .prefetch_related(
                 Prefetch(
+                    "contract_costs",
+                    ProcurementLine.objects.filter(workspace=self.request.workspace, active=True)
+                    .select_related("decision__draw__plan")
+                    .only(
+                        "charge_id", "active", "decision__revision", "decision__draw__plan__number"
+                    ),
+                ),
+                Prefetch(
                     "carrier_prices",
                     CarrierPrice.objects.filter(state="posted")
                     .select_related("order")
                     .only("state", "revision", "charge_id", "order__number"),
-                )
+                ),
             )
         )
 

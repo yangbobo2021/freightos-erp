@@ -428,6 +428,12 @@ export function ChargeView({ row, run }: PanelProps<Charge>) {
           }
           actions={
             <>
+              {row.procurement && (
+                <Link className="btn" to={row.procurement.link}>
+                  {t("合同采购", "Contract purchase")} · {row.procurement.number} R
+                  {row.procurement.revision}
+                </Link>
+              )}
               {row.carrier_order && (
                 <Link className="btn" to={row.carrier_order.link}>
                   {t("承运委托", "Carrier order")} · {row.carrier_order.number} R

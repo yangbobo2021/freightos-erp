@@ -97,6 +97,18 @@ export type EvidenceLinks = {
     recorded: string | null
     examples: Source[]
   }>
+  purchases: Array<
+    Source & {
+      draw: string
+      party: string
+      currency: string
+      changed: boolean
+      expected: string
+      actual: string | null
+      variance: string | null
+      label: [string, string]
+    }
+  >
   orders: Array<Source & { state: "review" | "approved" }>
   history: {
     days: number

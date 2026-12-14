@@ -80,6 +80,8 @@ class Sample:
                 target = row.source["link"]
             if event:
                 details.append(pair(event[1])[int(q.en)])
+            if self.report == "contractcost":
+                details.extend((row.dims["party"][1], pair(row.dims["state"][1])[int(q.en)]))
             if self.report == "feecheck":
                 for key in ("ar_basis", "ap_basis"):
                     details.append(key[:2].upper() + " · " + pair(row.dims[key][1])[int(q.en)])

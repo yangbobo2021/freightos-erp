@@ -13,6 +13,7 @@ from .aging import AGING, PAYABLE_AGE
 from .air import AIR, FLIGHTS
 from .billflow import BILLFLOW
 from .carriage import CARRIAGE, CARRIER_COST
+from .contractcost import CONTRACT_COST
 from .desk import QUOTES, TASKS
 from .engine import evaluate
 from .feecheck import FEECHECK
@@ -46,6 +47,7 @@ REPORTS = (
     PORT_TIME,
     CARRIAGE,
     CARRIER_COST,
+    CONTRACT_COST,
     EFFECTIVENESS,
 )
 

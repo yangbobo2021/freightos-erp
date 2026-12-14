@@ -5,6 +5,7 @@ import { useLang } from "../api"
 import { money } from "../labels"
 import { bases, icons, modeLabel, nameOf } from "../movement"
 import {
+  purchaseBasis,
   choice,
   direction,
   jobInfo,
@@ -96,32 +97,7 @@ function Basis({ o }: { o: Offer }) {
           <div className="cp-fee" key={i}>
             <span>
               {l.item} · {l.party}
-              <small>
-                {t("计量 ", "Base ")}
-                {l.units}
-                {!l.rated && l.unit && (
-                  <>
-                    {" "}
-                    × {l.unit}
-                    {l.minimum && (
-                      <>
-                        {" "}
-                        · {t("最低 ", "Min. ")}
-                        {l.minimum}
-                      </>
-                    )}
-                  </>
-                )}
-                {l.rated && (
-                  <>
-                    {" "}
-                    · {t("计费 ", "Rated ")}
-                    {l.rated.units} × {l.rated.unit}
-                    {l.rated.higher && t(" · 采用较高起重档", " · Higher break")}
-                    {l.rated.floor && t(" · 最低价", " · Minimum")}
-                  </>
-                )}
-              </small>
+              <small>{purchaseBasis(l, t)}</small>
             </span>
             <b>
               {o.currency} {money(l.buy, o.currency)}

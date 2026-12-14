@@ -61,6 +61,7 @@ const symbols: Record<string, LucideIcon> = {
 }
 const IconFor = (key: string) => symbols[key] || LayoutGrid
 
+const ContractCosts = lazy(() => import("../capacity/costs"))
 const PlanReview = lazy(() => import("../capacity/review"))
 export default function Work() {
   const modules = useQuery<Module[]>("work")
@@ -413,6 +414,7 @@ function RecordView({ slug, id }: { slug: string; id: string }) {
             ))}
             {slug === "capacity-plans" && !!page.extra.proposal && (
               <Suspense fallback={<Load />}>
+                <ContractCosts id={id} />
                 <PlanReview plan={page.extra.proposal as Plan} />
               </Suspense>
             )}

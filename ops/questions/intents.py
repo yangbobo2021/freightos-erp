@@ -17,6 +17,11 @@ def missing(zh, en):
 
 # Keep more specific measures above the natural-language defaults.
 METRICS = {
+    "contractcost.variance": r"(?:承运)?合同采购(?:成本)?(?:偏差|差额|差异)|(?:carrier )?contract (?:purchase|buy) variance",
+    "contractcost.planned": r"(?:承运)?合同采购(?:预估|估算)(?:额|金额)?|(?:estimated|planned) contract (?:purchases?|buy)",
+    "contractcost.actual": r"(?:承运)?合同采购(?:实际|已开账|已出账)(?:额|金额)?|billed contract purchases?",
+    "contractcost.unmatched": r"(?:承运)?合同采购(?:待关联|未关联|未匹配)(?:额|金额)?|unmatched contract purchases?",
+    "contractcost.outstanding": r"(?:承运)?合同采购(?:未付|应付余额|未清)(?:额|金额)?|outstanding contract purchases?",
     **ACTIVITY,
     "feecheck.missing_ar": missing("应收", r"AR|receivables?"),
     "feecheck.missing_ap": missing("应付", r"AP|payables?"),
@@ -180,6 +185,7 @@ METRICS = {
     "aging.balance": r"(?:客户)?(?:还)?欠(?:了)?我们|客户欠款|未结应收|(?:应收)?未收余额|应收账龄|(?:应收)?未收款|(?:clients?|customers?) (?:still )?owe (?:us|our office)|outstanding (?:ar|receivables?)|应收|未收账款|receivable aging|\bar\b|\breceivables?\b",
 }
 GROUPS = {
+    "contract": r"承运合同|carrier contracts?",
     "attention": r"跟进建议|follow.up status",
     "history_size": r"历史样本(?:数|量)?|reference size",
     "booked_by": r"订舱方|booking party",

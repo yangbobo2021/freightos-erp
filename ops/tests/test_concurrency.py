@@ -354,6 +354,62 @@ class ConcurrentOperations(TransactionTestCase):
         self.assertEqual(Draw.objects.count(), 1)
         self.assertFalse(Charge.objects.exists())
 
+    def test_finance_cannot_double_match_a_contract_payable(self):
+        from ops.contracts.models import ProcurementCheck, ProcurementLine
+
+        send, customer, _, start, _ = self.one_contract_unit()
+        job = send(
+            "shipments",
+            dict(
+                ready_on=str(start + timedelta(days=1)),
+                customer=customer["id"],
+                origin="CNSHA",
+                destination="DEHAM",
+                equipment="LCL",
+                goods="Silk",
+                quantity=1,
+            ),
+        )
+        proposal = send("capacity/preview", dict(currency="USD", jobs=[dict(shipment=job["id"])]))
+        plan = send("capacity", dict(ticket=proposal["ticket"], checked=True, evidence="Reuse"))
+        fee = send(
+            "charges",
+            dict(
+                shipment=job["id"],
+                currency="USD",
+                direction="AP",
+                party="Vessel",
+                item="Ocean freight",
+                amount=85,
+            ),
+        )
+        path = f"capacity/{plan['id']}/costs"
+        commands = []
+        for who in (self.owner, self.peer):
+            client = APIClient()
+            client.force_authenticate(who)
+            result = client.get(f"/api/{path}/", HTTP_X_WORKSPACE=str(self.space.pk))
+            row = result.json()["rows"][0]
+            self.assertEqual(row["suggested"], [fee["id"]])
+            commands.append(
+                (
+                    who,
+                    dict(
+                        ticket=row["ticket"],
+                        action="link",
+                        charges=[fee["id"]],
+                        checked=True,
+                        evidence="Settlement",
+                    ),
+                    None,
+                )
+            )
+        results = self.race(path, commands)
+        self.assertEqual(sorted(code for code, _ in results), [201, 409], results)
+        self.assertEqual(ProcurementCheck.objects.filter(active=True).count(), 1)
+        self.assertEqual(ProcurementLine.objects.filter(active=True).get().charge_id, fee["id"])
+        self.assertEqual(Charge.objects.count(), 1)
+
     def test_last_contract_unit_between_two_approved_quotes(self):
         from ops.contracts.models import Draw
         from ops.models import Quote

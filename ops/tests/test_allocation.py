@@ -8,41 +8,10 @@ from ops.contracts import allocation
 from ops.contracts.models import AllocationPlan, Draw
 from ops.models import Audit, Charge, Membership, Milestone, Role, Shipment
 
-from .contracts import ContractCase
+from .contracts import AllocationCase
 
 
-class AllocationTests(ContractCase):
-    def plan(self, *lines, code=200, **kw):
-        jobs = [dict(shipment=x["id"]) if "id" in x else x for x in lines]
-        return self.call("post", "capacity/preview", dict(jobs=jobs, currency="USD") | kw, code)
-
-    def approve(self, packet, code=201, key=None, **kw):
-        return self.call(
-            "post",
-            "capacity",
-            dict(ticket=packet["ticket"], evidence="Contract check", checked=True) | kw,
-            code,
-            HTTP_IDEMPOTENCY_KEY=str(key or uuid4()),
-        )
-
-    def lane_contract(self, carrier="North", buy=50, total=1, customer=None, transit=7, **kw):
-        pool = self.pool(
-            carrier=carrier,
-            total=total,
-            segments=[
-                dict(
-                    mode="ocean",
-                    service=carrier,
-                    calendar=self.a["id"],
-                    destination="DEHAM",
-                    transit=transit,
-                )
-            ],
-        )
-        q = self.quota(pool, customer, ceiling=total)
-        self.tariff(q, buy=buy, **kw)
-        return q
-
+class AllocationTests(AllocationCase):
     def test_two_customers_trade_a_cheaper_seat_for_total_coverage(self):
         open_quota = self.lane_contract()
         private = self.lane_contract(
@@ -177,8 +146,64 @@ class AllocationTests(ContractCase):
         self.assertTrue(row["lines"][0]["rated"]["higher"])
         self.assertEqual(row["lines"][1]["units"], "98.5")
         self.assertEqual(row["buy"], "449.25")
-        self.approve(jobs)
+        record = self.approve(jobs)
         before, after = Draw.objects.order_by("id")
+        # One earlier supplier selection may predate the compact copy in each draw.
+        before.basis["allocation"].pop("lines")
+        before.basis["allocation"].pop("cargo")
+        before.save(update_fields=["basis"])
+        checked = self.call("get", f"capacity/{record['id']}/costs")["rows"]
+        self.assertEqual([r["expected"] for r in checked], ["400.00", "49.25"] * 2)
+        self.assertFalse(any(r["changed"] for r in checked))
+        rated = checked[0]["lines"][0]["rated"]
+        self.assertEqual((rated["units"], rated["unit"]), ("100.000", "4.00"))
+        self.assertEqual(checked[1]["lines"][0]["units"], "98.5")
+        first = checked[0]
+        ap = self.create(
+            "charges",
+            dict(
+                shipment=first["shipment"],
+                currency="USD",
+                item=first["lines"][0]["item"],
+                party="Alto",
+                amount="400",
+                direction="AP",
+            ),
+        )
+        path = f"capacity/{record['id']}/costs"
+        first = self.call("get", path)["rows"][0]
+        self.assertEqual(first["suggested"], [ap["id"]])
+        self.call(
+            "post",
+            path,
+            dict(
+                checked=True,
+                evidence="Air invoice",
+                action="link",
+                ticket=first["ticket"],
+                charges=[ap["id"]],
+            ),
+            201,
+        )
+        charge = f"charges/{ap['id']}"
+        self.call(
+            "post",
+            charge + "/invoice",
+            dict(invoice="AERO-4409", due_on=self.date(20)),
+            version=ap["version"],
+        )
+        after_invoice = self.call("get", path)["rows"]
+        self.assertEqual(after_invoice[0]["summary"]["outstanding"], "400.00")
+        self.assertEqual(after_invoice[0]["summary"]["variance"], "0.00")
+        self.assertIsNone(after_invoice[2]["summary"]["actual"])
+        self.call(
+            "post",
+            charge + "/pay",
+            dict(reference="BANK-45", paid_on=self.date(), amount=400),
+            version=self.call("get", charge)["version"],
+        )
+        settled = self.call("get", path)["rows"][0]["summary"]
+        self.assertEqual((settled["paid"], settled["outstanding"]), ("400.00", "0.00"))
         self.assertEqual(before.basis["after"], "100.5")
         self.assertEqual(after.basis["remaining"], "100.5")
         self.assertEqual(after.basis["after"], "0")

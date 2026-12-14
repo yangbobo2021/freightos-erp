@@ -128,7 +128,13 @@ def reserve(req, plan, job, quota, chosen):
         after=fmt(remaining - amount),
         protected=fmt(balance.reserved[quota.pk]),
         allocation=dict(
-            plan=plan.number, tariff=chosen["tariff"], buy=chosen["buy"], currency=plan.currency
+            plan=plan.number,
+            tariff=chosen["tariff"],
+            buy=chosen["buy"],
+            currency=plan.currency,
+            lines=chosen["lines"],
+            cargo=[job.quantity, fmt(job.weight), fmt(job.volume)],
+            strategy=plan.strategy,
         ),
     )
     draw = space.draw(req, quota, job, projection, plan.evidence, plan=plan)

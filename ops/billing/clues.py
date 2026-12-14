@@ -193,6 +193,8 @@ def compare(ws, job, sides, recorded, when):
 
 
 def inspect(ws, job, sides):
+    from ..contracts.procurement import alerts
+
     current = charges(ws, job)
     quote, differences, agreed = quoted(ws, job, current)
     context = compare(ws, job, sides, set(current) | agreed, timezone.localdate())
@@ -212,6 +214,7 @@ def inspect(ws, job, sides):
         quote=quote,
         differences=differences,
         history=context,
+        purchases=list(alerts(ws, job)),
         orders=[
             dict(name=c.order.number, to=route("carrier-orders", c.order_id), state=c.state)
             for c in orders

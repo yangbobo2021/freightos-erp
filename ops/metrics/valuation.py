@@ -35,6 +35,15 @@ def sheet_note(s):
 
 
 def available_units(ws, report):
+    if report.key == "contractcost":
+        from ..contracts.models import AllocationPlan
+
+        return list(
+            AllocationPlan.objects.filter(workspace=ws)
+            .order_by("currency")
+            .values_list("currency", flat=True)
+            .distinct()
+        )
     if report.key == "postings":
         # Retain prior issues of since-voided charges and standalone advances.
         fees = (

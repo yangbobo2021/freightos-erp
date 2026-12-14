@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 from datetime import timedelta
+from uuid import uuid4
 
 from django.utils import timezone
 
@@ -162,3 +163,36 @@ class ContractCase(BoardCase):
             code,
             self.call("get", key)["version"],
         )
+
+
+class AllocationCase(ContractCase):
+    def plan(self, *lines, code=200, **kw):
+        jobs = [dict(shipment=x["id"]) if "id" in x else x for x in lines]
+        return self.call("post", "capacity/preview", dict(jobs=jobs, currency="USD") | kw, code)
+
+    def approve(self, packet, code=201, key=None, **kw):
+        return self.call(
+            "post",
+            "capacity",
+            dict(ticket=packet["ticket"], evidence="Contract check", checked=True) | kw,
+            code,
+            HTTP_IDEMPOTENCY_KEY=str(key or uuid4()),
+        )
+
+    def lane_contract(self, carrier="North", buy=50, total=1, customer=None, transit=7, **kw):
+        pool = self.pool(
+            carrier=carrier,
+            total=total,
+            segments=[
+                dict(
+                    mode="ocean",
+                    service=carrier,
+                    calendar=self.a["id"],
+                    destination="DEHAM",
+                    transit=transit,
+                )
+            ],
+        )
+        q = self.quota(pool, customer, ceiling=total)
+        self.tariff(q, buy=buy, **kw)
+        return q

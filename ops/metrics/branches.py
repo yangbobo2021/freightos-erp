@@ -42,6 +42,7 @@ REPORT_KEYS = (
     "tasks",
     "carriage",
     "carriercost",
+    "contractcost",
     "advice",
 )
 SPECS = {r.key: r for r in REPORTS if r.key in REPORT_KEYS}

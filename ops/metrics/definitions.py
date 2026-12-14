@@ -22,6 +22,7 @@ DIMENSIONS = {
     "side": "收付方向|Account side",
     "item": "费用项目|Charge item",
     "currency": "费用原币|Source currency",
+    "contract": "承运合同|Carrier contract",
     "job": "单票|Shipment",
     "band": "账龄分档|Aging bucket",
     "pass_through": "代收代付|Pass-through",

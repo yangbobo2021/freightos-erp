@@ -67,6 +67,25 @@ def answer(q, job):
                 quote["name"] + " · " + t("报价 ", "Quoted ") + expected,
                 quote["to"],
             )
+    purchases = observations["purchases"]
+    if purchases:
+        text.append(
+            t(
+                f"合同采购有 {len(purchases)} 组待核对。",
+                f"Check {len(purchases)} contract purchases.",
+            )
+        )
+    for group in purchases[:6]:
+        unit = group["currency"] + " "
+        value = t(*group["label"])
+        detail = [group["name"], t("采购估算 ", "Est. buy ") + unit + group["expected"]]
+        if group["actual"] is not None:
+            detail.append(t("已开账 ", "Billed ") + unit + group["actual"])
+        if group["variance"] is not None:
+            detail.append(t("差额 ", "Variance ") + unit + group["variance"])
+        if group["changed"]:
+            detail.append(t("货量有变化", "Cargo changed"))
+        event(group["party"], value, " · ".join(detail), group["to"])
     for order in orders[:3]:
         event(
             order["name"],

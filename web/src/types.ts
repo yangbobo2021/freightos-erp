@@ -578,6 +578,7 @@ export type PriorJob = { reference: string } & (
   | { state: "returned" | "customer" | "date" | "unmatched" }
 )
 export interface Charge extends Row {
+  procurement?: { number: string; link: string; revision: number } | null
   carrier_order?: { number: string; link: string; revision: number } | null
   service?: { number: string; link: string; revision: number } | null
   origin: null | {
