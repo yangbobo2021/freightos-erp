@@ -379,7 +379,7 @@ def confirm(board, r, d):
 
 def withdraw(board, r, d):
     ensure(
-        r.shipment.stage not in ("released", "delivered", "closed")
+        r.shipment.stage not in ("released", "delivered", "closed", "undelivered")
         and r.author != board.req.member,
         "须由另一位主管在交付前核实撤回。",
     )

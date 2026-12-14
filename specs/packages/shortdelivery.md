@@ -55,6 +55,26 @@
 
 当已有点收差异而原委托件数不足以核实时，系统应要求核实原委托，禁止推算零件数或按通常签收放行。
 
+### shortdelivery-17
+
+当末端各来源均已核实且整票为零件可交时，经办人应可另行申请未交付结案，提交在最后核实之后取得的客户书面指示、差异处置、相关监管及单证处理和费用核对的依据。
+
+### shortdelivery-18
+
+当申请未交付结案时，系统应拒绝有提货、实际交付、待撤销末端委托、未结差异、矛盾点收或不完整来源的单票，禁止借此处分仅受损或部分短少的货物。
+
+### shortdelivery-19
+
+当另一位主管决定是否批准时，系统应复查最新事实、单票阶段、相关业务限制、单证、费用、还箱和待办，仅允许忽略该次核对本身，保留退回和再次申请的历史。
+
+### shortdelivery-20
+
+当批准未交付结案时，系统应同时关闭本次核对和单票，保留业务与核销，禁止登记放货、签收、取消、自动免账或重复结案。
+
+### shortdelivery-22
+
+当主管确认未交付结案日期时，系统应拒绝早于本票最后一次账务变动的日期。
+
 ## 验证
 
 ### shortdelivery-5
@@ -72,3 +92,11 @@
 ### shortdelivery-16
 
 集成测试应覆盖未登记数量的历史委托 [[shortdelivery-14](#shortdelivery-14)] 和有点收凭据的缺项 [[shortdelivery-15](#shortdelivery-15)]。
+
+### shortdelivery-21
+
+集成测试应覆盖授权和凭据时间 [[shortdelivery-17](#shortdelivery-17)]、末端委托和实物冲突 [[shortdelivery-18](#shortdelivery-18)]、独立复核与并发变更 [[shortdelivery-19](#shortdelivery-19)] 及结案后状态与收付 [[shortdelivery-20](#shortdelivery-20)]。
+
+### shortdelivery-23
+
+集成测试应核对未交付结案的实际收付、日期冲突及保留凭据 [[shortdelivery-22](#shortdelivery-22)]。

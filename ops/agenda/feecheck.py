@@ -35,7 +35,7 @@ def requests(ctx):
     closed = Exists(active.filter(shipment_id=OuterRef("pk"), state="approved"))
     jobs = (
         Shipment.objects.filter(workspace=ws)
-        .filter(Q(stage=Stage.DELIVERED) | Q(stage=Stage.CLOSED) & closed)
+        .filter(Q(stage=Stage.DELIVERED) | Q(stage__in=Stage.concluded()) & closed)
         .order_by("pk")
         .defer("notes", "directory")
     )

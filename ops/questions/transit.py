@@ -82,6 +82,9 @@ def draft(j):
     )
     if job.stage == Stage.CANCELLED:
         text += t("请忽略此前的运输计划。", " The earlier schedule no longer applies.")
+    elif job.stage == Stage.UNDELIVERED:
+        if not j.scope:
+            text += t("未登记实物签收。", " No physical receipt was recorded.")
     elif received := j.events.get(Stage.DELIVERED):
         text += t(
             f"签收日为 {received}，如有差异请联系我们。",
@@ -205,7 +208,7 @@ def progress(q, source, ref, *, notice=False, check=False):
         summary.extend(segments.route(j))
     elif release:
         segments.carriers(j)
-    if j.hold and not release:
+    if j.hold and not release and job.stage not in Stage.terminal():
         summary.append(t("放行前需财务复核。", "Finance review required before release."))
     if step:
         summary.append(joined(t("下一项待确认", "Next to verify"), todo))
@@ -217,7 +220,7 @@ def progress(q, source, ref, *, notice=False, check=False):
     options = []
     if not route:
         options.append(t("运输进度", "Shipment status"))
-    if not release:
+    if not release and job.stage != Stage.UNDELIVERED:
         options.append(t("核实放行和交接", "Check release and handover"))
     if not action:
         options.append(t("有哪些异常和待办？", "Which exceptions and tasks?"))
@@ -247,7 +250,7 @@ def progress(q, source, ref, *, notice=False, check=False):
         records=records[12:] + j.rows,
         options=options,
         plan=dict(shipment=job.pk)
-        if q.req.member.role in STAFF and job.stage not in (Stage.CANCELLED, Stage.CLOSED)
+        if q.req.member.role in STAFF and job.stage not in Stage.terminal()
         else None,
         shipment=job.pk,
         changed=changed,

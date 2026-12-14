@@ -6,6 +6,7 @@ import re
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from ..access import revise
 from ..models import Stage
 from .common import CONFIRMED, Amount, demand
 from .models import House, Waybill
@@ -75,6 +76,16 @@ def linked(job):
         .select_related("file")
         .first()
     )
+
+
+def finish_handovers(file):
+    pending = file.houses.filter(released_at=None)
+    if pending.exclude(shipment__stage=Stage.UNDELIVERED).exists():
+        # Invalidate a release form open in another browser after the exception.
+        if pending.filter(shipment__stage=Stage.UNDELIVERED).exists():
+            revise(file)
+        return
+    revise(file, state="completed" if pending.exists() else "released")
 
 
 def protect_shipment(serializer, attrs):

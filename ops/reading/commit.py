@@ -43,7 +43,7 @@ def register(request, source, action, *, attachment=None, **facts):
         if isinstance(source, Document):
             current = current.filter(
                 archived_reason="", checksum=source.checksum, shipment__workspace=request.workspace
-            ).exclude(shipment__stage__in=(Stage.CLOSED, Stage.CANCELLED))
+            ).exclude(shipment__stage__in=Stage.terminal())
             facts["checksum"] = source.checksum
         else:
             current = current.exclude(state__in=("won", "archived"))

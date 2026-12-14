@@ -65,7 +65,7 @@ def recallable(b):
             )
             if any(not entry.get("controlled") for entry in taken):
                 return False
-        return b.part.shipment.stage not in (Stage.DELIVERED, Stage.CLOSED)
+        return b.part.shipment.stage not in (Stage.DELIVERED, *Stage.concluded())
     return not live_units(b.booking).filter(state__in=("out", "stripped", "returned")).exists()
 
 
@@ -454,7 +454,7 @@ class Control(Board):
             and (
                 recallable(b)
                 or b.part_id
-                and b.part.shipment.stage not in (Stage.DELIVERED, Stage.CLOSED)
+                and b.part.shipment.stage not in (Stage.DELIVERED, *Stage.concluded())
                 or not b.part_id
                 and live_units(b.booking).filter(state__in=("aboard", "landed")).exists()
             )

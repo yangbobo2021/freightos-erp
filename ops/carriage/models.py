@@ -164,7 +164,7 @@ class DeliveryVariance(Numbered):
                     )
                     | (
                         m.Q(
-                            state__in=("approved", "delivered"),
+                            state__in=("approved", "delivered", "undelivered"),
                             applicant__isnull=False,
                             reviewer__isnull=False,
                             verified__isnull=False,

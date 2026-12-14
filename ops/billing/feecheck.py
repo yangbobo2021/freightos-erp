@@ -37,6 +37,18 @@ IDENTITY = (
 )
 
 
+def eligible(job):
+    if job.stage in (*SIGNED, Stage.UNDELIVERED):
+        return True
+    if job.stage not in (Stage.ARRIVED, Stage.CLEARED, Stage.RELEASED):
+        return False
+    from ..carriage.outturn import case
+    from ..carriage.undelivered import zero
+
+    record = case(job)
+    return bool(record and zero(record.basis))
+
+
 def anchors(ws, job, side):
     match = Q(charge__shipment__customer_id=job.customer_id)
     if side == "AP" and job.consol_id:

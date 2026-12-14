@@ -73,7 +73,7 @@ def matters(ctx):
         .annotate(
             to_file=Exists(
                 files.filter(decided=None).exclude(
-                    house__arrival__stage__in=("cancelled", "closed")
+                    house__arrival__stage__in=("cancelled", "closed", "undelivered")
                 )
             ),
             to_post=Exists(files.filter(decided__isnull=False, posted=None)),

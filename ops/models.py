@@ -388,7 +388,16 @@ class Stage(models.TextChoices):
     RELEASED = "released", "目的地已放行"
     DELIVERED = "delivered", "已签收"
     CLOSED = "closed", "已结案"
+    UNDELIVERED = "undelivered", "未交付结案"
     CANCELLED = "cancelled", "已取消"
+
+    @classmethod
+    def terminal(cls):
+        return cls.CLOSED, cls.UNDELIVERED, cls.CANCELLED
+
+    @classmethod
+    def concluded(cls):
+        return cls.CLOSED, cls.UNDELIVERED
 
 
 class Shipment(Lane):
@@ -614,7 +623,7 @@ class Rule(Record):
     title = models.CharField(max_length=150)
     stage = models.CharField(
         max_length=16,
-        choices=[(s.value, s.label) for s in Stage if s not in (Stage.CLOSED, Stage.CANCELLED)],
+        choices=[(s.value, s.label) for s in Stage if s not in Stage.terminal()],
     )
     offset_days = models.SmallIntegerField(
         default=0, validators=[MinValueValidator(-90), MaxValueValidator(365)]

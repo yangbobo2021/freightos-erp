@@ -77,7 +77,7 @@ def visible(ws, criteria):
             created_at__lt=before,
             pass_through=False,
         )
-        .exclude(shipment__stage__in=(Stage.CANCELLED, Stage.CLOSED))
+        .exclude(shipment__stage__in=Stage.terminal())
         .exclude(bill_lines__reserved=True)
     )
     if mode := criteria["mode"]:

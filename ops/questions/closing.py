@@ -34,8 +34,25 @@ def answer(q, codes):
     issues = report["issues"]
     status = LABELS[job.stage][q.en]
     options = [t("核对本票收付", "Show all payments")]
-    if job.stage in (Stage.CLOSED, Stage.CANCELLED):
+    if job.stage in Stage.terminal():
         summary = status
+    elif case := report.get("disposition"):
+        if issues:
+            summary = t(
+                "未交付结案仍有限制，请先核实下列事项。",
+                "Items below still block closure without delivery.",
+            )
+        elif case["state"] == "review":
+            summary = t(
+                "请由另一位主管核对客户指示及处置依据。",
+                "A different manager must verify customer instructions and disposition evidence.",
+            )
+        else:
+            summary = t(
+                "可准备未交付结案申请，需客户书面指示、处置及收付依据和独立复核。",
+                "Prepare a request to close without delivery. Written customer instructions, disposition and financial evidence, and independent review are required.",
+            )
+        options.append(t("再次核对结案", "Recheck closeout"))
     elif job.stage != Stage.DELIVERED:
         summary = t("尚未签收，暂不能结案。", "Delivery is outstanding. Closeout is unavailable.")
         if job.stage == Stage.DRAFT and job.direction == "import":
@@ -66,7 +83,7 @@ def answer(q, codes):
         job.number + " · " + summary,
         t("单票结案核对", "Shipment closeout"),
         scope=dict(job=job.pk),
-        to=f"/shipments/{job.pk}",
+        to=report.get("disposition", {}).get("to", f"/shipments/{job.pk}"),
         notes=[
             t(
                 "只读核对，不会结案。每个环节列出首项限制，提交时按实际日期重新核对。",

@@ -114,7 +114,7 @@ def withdraw(req, c, status, reason):
     record_event(req, c, "retire", reason=reason, status=status)
     for x in (
         c.bindings.filter(superseded="")
-        .exclude(cargo__shipment__stage__in=(Stage.CLOSED, Stage.CANCELLED))
+        .exclude(cargo__shipment__stage__in=Stage.terminal())
         .select_related("cargo__shipment")
     ):
         on_binding(req, x)

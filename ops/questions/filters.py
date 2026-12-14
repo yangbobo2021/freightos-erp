@@ -180,6 +180,8 @@ def criteria(q, text, report, metric, group, old):
     elif "by" not in output and report.key == "service":
         if metric in ("signed_pieces", "unquantified"):
             output["by"] = "deliver"
+        elif metric == "undelivered":
+            output["by"] = "arrive"
         elif metric in ("reduced", "delivery_review", "shortfall"):
             output["by"] = "created"
     if group:

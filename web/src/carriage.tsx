@@ -2,7 +2,7 @@
 import { Link } from "react-router-dom"
 import { ArrowUpRight, PackageCheck } from "lucide-react"
 import { useLang } from "./api"
-import { timestamp, type T } from "./labels"
+import { timestamp, terminalStage, type T } from "./labels"
 import { Card } from "./panels"
 import type { Job } from "./types"
 import type { Phrase } from "./work/types"
@@ -75,9 +75,10 @@ export function carrierNext(t: T, job: Job, next: string) {
 
 export function Carriage({ job, canEdit }: { job: Job; canEdit: boolean }) {
   const { t } = useLang()
-  const create = canEdit && !["delivered", "closed", "cancelled"].includes(job.stage)
   const orders = job.carrier_orders
   const scope = job.delivery_variance
+  const create =
+    canEdit && job.stage !== "delivered" && !terminalStage(job.stage) && scope?.maximum !== 0
   const held = (order: Delegation) =>
     order.purpose === "last" && scope && (!scope.released || scope.amend)
   if (!orders.length && !create && !scope) return null
@@ -98,7 +99,10 @@ export function Carriage({ job, canEdit }: { job: Job; canEdit: boolean }) {
     >
       {scope && (
         <div className="carriage-list">
-          <Link to={scope.link} data-state={scope.released ? "done" : "hold"}>
+          <Link
+            to={scope.link}
+            data-state={scope.released || scope.state === "undelivered" ? "done" : "hold"}
+          >
             <div>
               <b>{t("短少交付", "Short delivery")}</b>
               <small>{scope.number}</small>

@@ -18,7 +18,7 @@ def text_input(request, key, limit=300, required=True):
 
 
 def ensure_open(shipment):
-    if shipment.stage in (Stage.CLOSED, Stage.CANCELLED):
+    if shipment.stage in Stage.terminal():
         raise ValidationError("该票已结束，不能修改。")
 
 

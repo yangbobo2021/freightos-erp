@@ -71,7 +71,7 @@ def discrepancies(r):
 def has_job(cn, job):
     if job:
         ensure(
-            job.stage not in (Stage.CANCELLED, Stage.CLOSED) and job.customer_id == cn.owner_id,
+            job.stage not in Stage.terminal() and job.customer_id == cn.owner_id,
             "请核对单票、合同货主和业务状态。",
         )
         ensure(job.destination == cn.warehouse.place, "到仓单票与仓库地点不一致。")

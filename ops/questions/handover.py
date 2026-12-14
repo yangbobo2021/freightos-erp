@@ -9,6 +9,10 @@ from .journey import instant, joined
 
 def release(j):
     t = j.t
+    if j.job.stage == Stage.UNDELIVERED:
+        return [
+            t("已按未交付结案，不再安排提货。", "Closed without delivery. No pickup is planned.")
+        ]
     unknown = t("尚无凭据", "No record")
     gaps = []
 

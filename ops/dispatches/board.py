@@ -62,7 +62,7 @@ CONFIRM = [
 
 
 def active(*states):
-    return lambda n: n.state in states and n.shipment.stage not in (Stage.CLOSED, Stage.CANCELLED)
+    return lambda n: n.state in states and n.shipment.stage not in Stage.terminal()
 
 
 @register

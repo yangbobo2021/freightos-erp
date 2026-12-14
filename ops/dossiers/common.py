@@ -82,7 +82,7 @@ GATES = {
 
 
 def mutable(r):
-    return r.shipment.stage not in (Stage.CLOSED, Stage.CANCELLED)
+    return r.shipment.stage not in Stage.terminal()
 
 
 def pack_path(r):

@@ -71,7 +71,7 @@ GOODS = Lookup(
     lambda x: f"{x.shipment.number} · {x.shipment.customer_name} · {x.sku} · {x.goods} · #{x.pk}",
     lambda q, req, obj: (
         q.filter(void_reason="")
-        .exclude(shipment__stage__in=[Stage.CANCELLED, Stage.CLOSED])
+        .exclude(shipment__stage__in=Stage.terminal())
         .select_related("shipment")
     ),
 )

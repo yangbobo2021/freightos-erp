@@ -20,6 +20,7 @@ STATUSES = {
     "review": "待核准|Awaiting approval",
     "approved": "已核准|Approved",
     "delivered": "已签收|Delivered",
+    "undelivered": "未交付结案|Closed without delivery",
 }
 
 
@@ -144,7 +145,7 @@ def air(job):
         AirIncident.objects.filter(
             workspace_id=job.workspace_id,
             house__shipment=job,
-            house__file__state__in=("reconciled", "released"),
+            house__file__state__in=("reconciled", "released", "completed"),
             kind="short",
             state="claim",
             hop__active=True,
@@ -222,12 +223,15 @@ def duty(req, r, why):
     if r.state not in ("open", "review"):
         return
     job = r.shipment
+    if not r.basis["maximum"]:
+        prompt = " · 复核未交付结案" if r.state == "review" else " · 核实无货可交及处置"
+    else:
+        prompt = " · 请另一位主管核准交付范围" if r.state == "review" else " · 核实短少后的派送数量"
     request_action(
         req,
         target,
         DUTY,
-        job.number
-        + (" · 请另一位主管核准交付范围" if r.state == "review" else " · 核实短少后的派送数量"),
+        job.number + prompt,
         f"{r.number} · 原委托 {job.packages} 件 · 可交上限 {r.basis['maximum']} 件",
         shipment=job,
         owner=job.owner if r.state == "open" else None,
@@ -235,7 +239,7 @@ def duty(req, r, why):
 
 
 def sync(req, job):
-    if job.stage in (Stage.DELIVERED, Stage.CLOSED, Stage.CANCELLED):
+    if job.stage in (Stage.DELIVERED, *Stage.terminal()):
         return
     basis = facts(job)
     if not basis:
@@ -272,7 +276,7 @@ def sync(req, job):
 
 def current(r):
     ensure(
-        r.shipment.stage not in (Stage.DELIVERED, Stage.CLOSED, Stage.CANCELLED),
+        r.shipment.stage not in (Stage.DELIVERED, *Stage.terminal()),
         "单票已签收或结束。",
     )
     if r.basis != facts(r.shipment):
@@ -375,6 +379,14 @@ def notices(job):
     entry = case(job)
     if not entry:
         return []
+    if entry.state == "undelivered":
+        return [
+            note(
+                "未交付结案，未登记签收。|Closed without delivery. No receipt recorded.",
+                "info",
+                url(entry),
+            )
+        ]
     if entry.state in ("open", "review"):
         return [
             note(
@@ -394,6 +406,11 @@ def summary(scope, en):
     """Wording safe for review by staff or for inclusion in a customer draft."""
     booked = scope["booked"]
     count = scope["released"]
+    if scope["state"] == "undelivered":
+        return (
+            f"原委托 {booked} 件，未交付结案，未登记签收。",
+            f"The original booking was for {pieces(booked)}. This shipment was closed without delivery. No receipt was recorded.",
+        )[en]
     if count is None:
         return (
             f"原委托 {booked} 件，实际可交件数正在核实。",
@@ -425,5 +442,5 @@ def public(job):
         status=pair(STATUSES[r.state]),
         booked=r.basis["booked"],
         maximum=r.basis["maximum"],
-        released=r.contents.get("packages") if r.verified else None,
+        released=r.contents.get("packages") if r.verified and r.state != "undelivered" else None,
     )

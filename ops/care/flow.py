@@ -242,7 +242,7 @@ def acknowledge(board, c, d):
 
 
 def guard_step(job, target):
-    if target not in (Stage.CLOSED, Stage.CANCELLED):
+    if target not in Stage.terminal():
         return
     ensure(
         not job.service_cases.exclude(state__in=ENDED).exists(),

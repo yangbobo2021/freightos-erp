@@ -316,7 +316,7 @@ def progress(req, job, stage):
     if job.mode not in ("ocean", "river", "multimodal") or stage not in (
         Stage.DEPARTED,
         Stage.ARRIVED,
-        Stage.CLOSED,
+        *Stage.concluded(),
     ):
         return
     p = job.sea_parts.filter(active=True).select_related("booking").first()
@@ -328,12 +328,14 @@ def progress(req, job, stage):
         target = "moving"
     if stage == Stage.ARRIVED and all(
         x.shipment.stage
-        in (Stage.ARRIVED, Stage.CLEARED, Stage.RELEASED, Stage.DELIVERED, Stage.CLOSED)
+        in (Stage.ARRIVED, Stage.CLEARED, Stage.RELEASED, Stage.DELIVERED, *Stage.concluded())
         for x in current(r)
     ):
         if all(x.shipment.milestones.filter(stage=Stage.ARRIVED).exists() for x in current(r)):
             target = "received"
-    if stage == Stage.CLOSED and all(x.shipment.stage == Stage.CLOSED for x in current(r)):
+    if stage in Stage.concluded() and all(
+        x.shipment.stage in Stage.concluded() for x in current(r)
+    ):
         target = "closed"
     if target:
         revise(r, state=target)

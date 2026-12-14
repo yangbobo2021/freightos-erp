@@ -109,7 +109,7 @@ def validate_line(x, n):
 def business(j, p, rates, on, *, historical=False):
     ensure(
         j.stage != Stage.CANCELLED
-        and (historical or j.stage not in (Stage.RELEASED, Stage.DELIVERED, Stage.CLOSED)),
+        and (historical or j.stage not in (Stage.RELEASED, Stage.DELIVERED, *Stage.concluded())),
         "请核实单票交付状态。",
     )
     ensure(

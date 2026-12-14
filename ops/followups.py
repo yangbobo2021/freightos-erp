@@ -18,7 +18,7 @@ from .movement import CONTAINERS, next_step
 
 
 def followups(job):
-    if job.stage in (Stage.CANCELLED, Stage.CLOSED):
+    if job.stage in Stage.terminal():
         return []
     today = timezone.localdate()
     tasks = {

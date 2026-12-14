@@ -17,7 +17,7 @@ import { Brokerage, brokerNext } from "./brokerage"
 import { carrierNext } from "./carriage"
 import { FreightPanel } from "./freight"
 import { icons, stageName, waterMode, modeLabel, equipmentList } from "./movement"
-import { commercial, finance, sales, staff } from "./labels"
+import { commercial, finance, sales, staff, terminalStage } from "./labels"
 import { Link, useSearchParams } from "react-router-dom"
 import {
   ArrowRight,
@@ -316,9 +316,12 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
   const [params, setParams] = useSearchParams()
   const next = job.itinerary[job.itinerary.indexOf(job.stage) + 1]
   const options = steps(t, job)
-  const pendingWork =
-    brokerNext(t, job, next) || airNext(t, job, next) || seaNext(t, job) || carrierNext(t, job, next)
-  const open = !["closed", "cancelled"].includes(job.stage)
+  const open = !terminalStage(job.stage)
+  const scope = job.delivery_variance
+  const absent = scope?.maximum === 0 && ["arrived", "cleared", "released"].includes(job.stage)
+  const pendingWork = absent
+    ? { title: t("核对未交付处置", "Review non-delivery"), to: scope.link }
+    : brokerNext(t, job, next) || airNext(t, job, next) || seaNext(t, job) || carrierNext(t, job, next)
   const credit = useQuery<CreditCheck>(open ? "shipments/" + job.id + "/credit" : null)
   const held =
     next === "booked"
@@ -494,7 +497,12 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
               <div className="guidance">
                 <span>
                   <FileCheck2 size={16} />
-                  {options[next][1]}
+                  {absent
+                    ? t(
+                        "整票无货可交。按短少交付核实处置依据和未结事项。",
+                        "Zero outturn. Review the evidence and outstanding items in Short deliveries.",
+                      )
+                    : options[next][1]}
                 </span>
                 {next !== "closed" && (
                   <button
@@ -682,8 +690,13 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
         {current === "charges" && (
           <>
             {(finance.includes(role) || role === "auditor") &&
-              ["delivered", "closed"].includes(job.stage) && (
-                <FeeCheck key={job.id} id={job.id} run={run} />
+              (absent || ["delivered", "closed", "undelivered"].includes(job.stage)) && (
+                <FeeCheck
+                  key={job.id}
+                  id={job.id}
+                  run={run}
+                  withoutDelivery={absent || job.stage === "undelivered"}
+                />
               )}
             <div className="actions">
               <Link className="btn" to={"/bills?shipment=" + job.id}>

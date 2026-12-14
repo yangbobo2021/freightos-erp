@@ -87,7 +87,8 @@ class Sample:
             return
         if (
             self.report == "service"
-            and self.measure.key in ("delivery_review", "reduced", "shortfall", "unquantified")
+            and self.measure.key
+            in ("undelivered", "delivery_review", "reduced", "shortfall", "unquantified")
             and not raw
         ):
             return
@@ -121,6 +122,7 @@ class Sample:
             if event:
                 details.append(pair(event[1])[int(q.en)])
             if self.report == "service" and self.measure.key in (
+                "undelivered",
                 "delivery_review",
                 "reduced",
                 "shortfall",

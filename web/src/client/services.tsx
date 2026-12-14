@@ -3,7 +3,7 @@ import { useState } from "react"
 import { Link, useParams, useNavigate } from "react-router-dom"
 import { Plus, ChevronRight, MessagesSquare, ClipboardList, FileText } from "lucide-react"
 import { useLang } from "../api"
-import { money, day, timestamp } from "../labels"
+import { money, day, timestamp, terminalStage } from "../labels"
 import { nameOf, type Vocabulary } from "../movement"
 import { useSubmit, Modal, FormFooter, Empty, Load, Flag } from "../ui"
 import { usePortal, useClientData } from "./runtime"
@@ -192,9 +192,7 @@ export function Services() {
   const target = params.get("job")
   const j = useClientData<Job>(target ? "jobs/" + target : null)
   const { data, error, retry } = useClientData<Listing<Row>>("services" + query)
-  const create = target
-    ? j.data && !["closed", "cancelled"].includes(j.data.stage)
-    : grant.scope === "account"
+  const create = target ? j.data && !terminalStage(j.data.stage) : grant.scope === "account"
   if (target && !j.data) return <Load error={j.error} retry={j.retry} />
   return (
     <section className="portal-page">

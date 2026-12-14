@@ -32,9 +32,7 @@ def invoice_record(a, c, d):
 
 def amendable(a):
     ensure(
-        not a.unit.contents.filter(
-            voided="", part__shipment__stage__in=[Stage.CLOSED, Stage.CANCELLED]
-        ).exists(),
+        not a.unit.contents.filter(voided="", part__shipment__stage__in=Stage.terminal()).exists(),
         "单票已结案，请先重开。",
     )
 

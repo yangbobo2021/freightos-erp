@@ -240,7 +240,7 @@ def post(
 def new(board, d):
     line = d["cargo"]
     ensure(
-        line.shipment.stage not in (Stage.CLOSED, Stage.CANCELLED) and not line.void_reason,
+        line.shipment.stage not in Stage.terminal() and not line.void_reason,
         "请选择有效货项。",
     )
     admission(

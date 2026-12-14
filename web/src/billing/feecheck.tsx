@@ -81,7 +81,15 @@ function HistoryList({ file, close }: { file: File; close: () => void }) {
     </Modal>
   )
 }
-export function FeeCheck({ id, run }: { id: number; run: Dispatch }) {
+export function FeeCheck({
+  id,
+  run,
+  withoutDelivery,
+}: {
+  id: number
+  run: Dispatch
+  withoutDelivery?: boolean
+}) {
   const { t } = useLang(),
     { workspace: ws } = useApp()
   const [explain, set] = useState<Side>(),
@@ -116,7 +124,11 @@ export function FeeCheck({ id, run }: { id: number; run: Dispatch }) {
   }
   return (
     <Card
-      title={t("签收后计费核对", "Billing after delivery")}
+      title={
+        withoutDelivery
+          ? t("未交付计费核对", "Billing without delivery")
+          : t("签收后计费核对", "Billing after delivery")
+      }
       actions={
         <>
           {" "}

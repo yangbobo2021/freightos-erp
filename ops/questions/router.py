@@ -75,7 +75,11 @@ def resolve(q, codes):
                 "Select a shipment or enter a freight reference to check the next milestone.",
             )
         )
-    if closing.INTENT.search(text) and not GLOBAL.search(text):
+    if (
+        closing.INTENT.search(text)
+        and not GLOBAL.search(text)
+        and (codes or not intents.PATTERNS["service.undelivered"].search(text))
+    ):
         if refs or external:
             raise ValidationError(
                 q.t("请用单票编号查询结案。", "Check closeout with the shipment number.")

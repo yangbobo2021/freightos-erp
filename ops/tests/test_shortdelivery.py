@@ -350,7 +350,7 @@ class OceanDelivery(Ask, BoxCase):
         self.resolve(SeaClaim.objects.get())
         entry = {"link": self.refresh(j)["delivery_variance"]["link"]}
         self.assertEqual(self.extra(entry)["maximum"], 0)
-        self.assertFalse(self.view(entry)["commands"])
+        self.assertEqual([c["code"] for c in self.view(entry)["commands"]], ["no-delivery"])
         self.advance(j, "delivered", 400)
         preview = self.add("carrier-orders", dict(shipment=j["id"]), 200, "prepare")["preview"]
         self.assertFalse(preview["options"])

@@ -100,7 +100,7 @@ def report_rows(ws, q):
 FEECHECK = Report(
     "feecheck",
     "签收后计费核对|Billing after delivery",
-    "已签收和已结案的单票各计一次，不分币种。只查每侧有无有效费用或已复核的说明。计入预估和关联本票的期初往来，排除作废、代收代付。反映当前状态，金额与核销须另核。|Each delivered or closed shipment counts once across currencies. Checks for a charge or approved explanation on each side, including estimates and linked opening balances. Excludes voids and pass-throughs. Verify amounts and settlement separately.",
+    "每票签收业务计一次，不分币种，含签收后结案。只查每侧有无有效费用或已复核的说明。计入预估和关联本票的期初往来，排除作废、代收代付。反映当前状态，金额与核销须另核。|Each delivered shipment counts once across currencies, even after closure. Checks for a charge or approved explanation on each side, including estimates and linked opening balances. Excludes voids and pass-throughs. Verify amounts and settlement separately.",
     {k: DATES[k] for k in ("deliver", "created", "depart", "arrive")},
     ("fee_gap", "ar_basis", "ap_basis", *JOBS),
     (

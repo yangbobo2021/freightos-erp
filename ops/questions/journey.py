@@ -178,6 +178,10 @@ class Journey:
         t = self.t
         arrived = self.events.get(Stage.ARRIVED)
         delivered = self.events.get(Stage.DELIVERED)
+        if self.job.stage == Stage.UNDELIVERED:
+            return joined(
+                t("未交付结案", "Closed without delivery"), self.events.get(Stage.UNDELIVERED)
+            )
         if delivered:
             return joined(t("整票已签收", "Shipment delivered"), delivered)
         if arrived:

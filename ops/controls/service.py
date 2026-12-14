@@ -335,7 +335,7 @@ def create(board, d):
 def reopen_affected(req, source):
     q = source.screenings.filter(
         workspace=req.workspace, state__in=("draft", "submitted", "verified")
-    ).exclude(shipment__stage__in=(Stage.CLOSED, Stage.CANCELLED))
+    ).exclude(shipment__stage__in=Stage.terminal())
     for r in q.select_related("shipment").order_by("pk").iterator(chunk_size=200):
         prior = r.state
         revise(r, state="recheck")

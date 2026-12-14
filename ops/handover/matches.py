@@ -50,7 +50,7 @@ def hints(w, x):
             condition |= Q(reference=h["reference"])
         close = (
             active.filter(condition, **route)
-            .exclude(stage__in=[Stage.CLOSED, Stage.CANCELLED])
+            .exclude(stage__in=Stage.terminal())
             .exclude(pk__in=exact)
             .order_by("-updated_at", "-pk")[:8]
         )

@@ -316,7 +316,7 @@ def job_check(r):
     if not j:
         return
     ensure(
-        j.customer_id == r.customer_id and j.stage not in (Stage.CANCELLED, Stage.CLOSED),
+        j.customer_id == r.customer_id and j.stage not in Stage.terminal(),
         "请核对在办单票和客户。",
     )
     if r.purpose != "empty":

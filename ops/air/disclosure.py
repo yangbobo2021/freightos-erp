@@ -57,6 +57,7 @@ ORIGINALS = Lookup(
             shipment__airhouses__file=file,
             shipment__airhouses__released_at=None,
         )
+        .exclude(shipment__stage="undelivered")
         .select_related("shipment__consol")
         .defer("data")
     ),

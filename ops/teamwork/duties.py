@@ -100,7 +100,7 @@ def registers(ws):
             )
         )
     )
-    jobs = Shipment.objects.filter(workspace=ws).exclude(stage__in=(Stage.CLOSED, Stage.CANCELLED))
+    jobs = Shipment.objects.filter(workspace=ws).exclude(stage__in=Stage.terminal())
     tasks = queue(ws)
     simple = tasks.filter(team=None, managed=False)
     cases = Opportunity.objects.filter(workspace=ws, phase__in=OPEN)

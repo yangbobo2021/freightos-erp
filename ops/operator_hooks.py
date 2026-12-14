@@ -65,6 +65,16 @@ def shipment(job, attrs):
         outward.guard_job(job, attrs)
 
 
+def undelivered(job):
+    # Such commitments currently require a physical receipt. Do not mark them
+    # delivered or cancel the underlying stock movement with a forwarding exception.
+    ws = job.workspace
+    if (tracked(ws, "supply") and job.order_batches.exclude(state="void").exists()) or (
+        tracked(ws, "stock") and job.releases.exclude(state="void").exists()
+    ):
+        raise ValidationError("本票仍关联发运批次或出库指令，请先核实关联业务的处置。")
+
+
 def guard_step(job, target, day):
     ws = job.workspace
     if tracked(ws, "supply"):

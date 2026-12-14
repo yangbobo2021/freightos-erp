@@ -111,7 +111,7 @@ def pool(workspace, doc):
             shipment_id__isnull=False,
             pass_through=False,
         )
-        .exclude(shipment__stage__in=(Stage.CANCELLED, Stage.CLOSED))
+        .exclude(shipment__stage__in=Stage.terminal())
         .exclude(bill_lines__reserved=True)
     )
     if doc["currency"]:

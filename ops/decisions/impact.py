@@ -187,7 +187,7 @@ def next_source(p):
 
 def dependencies(req, job, rows, live):
     """Links indicate what needs checking, never a claim that a downstream record is invalid."""
-    if job.stage in (Stage.CLOSED, Stage.CANCELLED):
+    if job.stage in Stage.terminal():
         return []
     downstream = []
     kinds = {r["kind"] for r in rows if r["alert"] or r["changed"] and r["before"] is not None}
@@ -337,9 +337,7 @@ def live_check(req, p):
             and p.priced != (req.member.role in SALES)
         ) or (job and p.priced != req.commercial):
             return answer, None
-    elif job and (
-        job.stage in (Stage.CANCELLED, Stage.CLOSED) or not rows and not answer["open_actions"]
-    ):
+    elif job and (job.stage in Stage.terminal() or not rows and not answer["open_actions"]):
         return answer, None
     elif current.get("block") in ("existing", "conflict", "amendment", "loadsheet", "model_review"):
         return answer, None

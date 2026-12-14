@@ -12,7 +12,7 @@ import {
   Clock3,
 } from "lucide-react"
 import { useLang } from "../api"
-import { stages, timestamp, type T, count } from "../labels"
+import { stages, terminalStage, timestamp, type T, count } from "../labels"
 import { nameOf, modeLabel, icons, stageName, type Vocabulary, modes, directions } from "../movement"
 import { Load, Empty } from "../ui"
 import { SendFile } from "./papers"
@@ -411,7 +411,7 @@ export function Shipment() {
                 <Link className="btn" to={"/client/papers?job=" + j.id}>
                   {t("本票补件", "Submissions")}
                 </Link>
-                {!["closed", "cancelled"].includes(j.stage) && <SendFile job={j} />}
+                {!terminalStage(j.stage) && <SendFile job={j} />}
               </>
             )}
           </>

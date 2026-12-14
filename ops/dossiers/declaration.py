@@ -506,7 +506,7 @@ def affected(req, query, trigger):
             kind=KIND,
             state__in=("review", "ready", "sent", "received", "verified"),
         )
-        .exclude(shipment__stage__in=(Stage.CLOSED, Stage.CANCELLED))
+        .exclude(shipment__stage__in=Stage.terminal())
         .select_related("shipment")
         .distinct()
     )

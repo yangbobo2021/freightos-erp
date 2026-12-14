@@ -14,7 +14,9 @@ from .models import AirCredential, Waybill
 
 
 def selectable(q, req, obj):
-    return q.filter(mode="air").exclude(airfiles__state__in=["open", "reconciled", "released"])
+    return q.filter(mode="air").exclude(
+        airfiles__state__in=["open", "reconciled", "released", "completed"]
+    )
 
 
 MASTERS = Lookup(

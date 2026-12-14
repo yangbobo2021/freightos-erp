@@ -93,7 +93,7 @@ def with_facts(req, rows):
     )
 
 
-FINISHED = [Stage.CANCELLED, Stage.CLOSED, Stage.DELIVERED]
+FINISHED = (Stage.DELIVERED, *Stage.terminal())
 ISSUES = Q(delivery_review=True) | Q(trucking_hold=True) | Q(sea_claim=True) | Q(air_issue=True)
 UNCERTAIN = (Q(sea_change=True) | Q(air_plan=True, eta__isnull=True)) & ~Q(stage__in=FINISHED)
 VIEWS = {
@@ -201,14 +201,16 @@ def item(j, detail=False):
     if detail:
         disclose = not pending and j.stage not in (Stage.CANCELLED, Stage.DRAFT)
         path = itinerary(j.direction)
-        if j.stage == Stage.CANCELLED:
+        if j.stage in (Stage.CANCELLED, Stage.UNDELIVERED):
             path = [k for k in path if k in dates] + [j.stage]
         scope = outturn.case(j)
         handovers = j.carrier_orders.filter(state__in=("accepted", "moving", "hold", "done"))
         if scope and (last := outturn.destination(j)) and not outturn.aligned(last, scope):
             handovers = handovers.exclude(pk=last.pk)
         data.update(
-            approved_pieces=scope.contents["packages"] if scope and scope.verified else None,
+            approved_pieces=scope.contents["packages"]
+            if scope and scope.verified and scope.state != "undelivered"
+            else None,
             signed_pieces=scope.contents["packages"]
             if scope and scope.state == "delivered"
             else None,

@@ -11,6 +11,11 @@ MEASURES = (
         note="存在短少核对单，尚未独立核准。|A delivery discrepancy still requires verification or approval.",
     ),
     Measure(
+        "undelivered",
+        "未交付结案票数|Jobs closed without delivery",
+        note="所选单票当前已核准未交付结案，不计入待签收、签收或核准减量。|Selected shipments closed without delivery. Excluded from open deliveries, receipts and partial reductions.",
+    ),
+    Measure(
         "reduced",
         "核准减量票数|Jobs reduced",
         note="客户同意且已核准的交付件数小于原委托，包含已签收。|Customer-authorized quantity below booked pieces. Includes completed deliveries.",
@@ -63,12 +68,18 @@ class Receipts:
         signed = None
         reduction = 0
         pending = False
+        no_delivery = False
         if entry := self.cases.get(j.pk):
             pk, number, state, approved, received = entry
             pending = state in ("open", "review")
             path = f"/work/delivery-variances/{pk}"
             details.append(extra("交付核对|Delivery scope", number, path))
-            if not pending and approved is not None:
+            no_delivery = state == "undelivered"
+            if no_delivery:
+                details.append(
+                    extra("未交付结案 · 原件数|Closed without delivery · booked", j.packages, path)
+                )
+            if state in ("approved", "delivered") and approved is not None:
                 reduction = max(0, j.packages - approved)
                 details.append(
                     extra("原委托 / 核准交付|Booked / approved", f"{j.packages} / {approved}", path)
@@ -82,6 +93,7 @@ class Receipts:
             details.append(extra("实收件数|Signed pieces", signed if signed is not None else "—"))
         values.update(
             delivery_review=pending,
+            undelivered=no_delivery,
             reduced=bool(reduction),
             shortfall=reduction,
             signed_pieces=signed,

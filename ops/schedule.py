@@ -145,7 +145,7 @@ def assess(request, consol, notice, manual):
     if not jobs:
         raise ValidationError("当前无关联业务，可直接编辑集运。")
     stages = {job.stage for job in jobs}
-    if stages & {Stage.CLOSED, Stage.ARRIVED, Stage.DELIVERED, Stage.RELEASED} or (
+    if stages & {*Stage.concluded(), Stage.ARRIVED, Stage.DELIVERED, Stage.RELEASED} or (
         consol.direction == "import" and Stage.CLEARED in stages
     ):
         raise ValidationError("已有到港、签收或结案业务，不能更改历史船期。")

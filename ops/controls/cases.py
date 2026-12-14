@@ -203,7 +203,7 @@ def preview(board, d):
 
 
 def open_job(r):
-    return r.shipment.stage not in (Stage.CLOSED, Stage.CANCELLED)
+    return r.shipment.stage not in Stage.terminal()
 
 
 def working(r):

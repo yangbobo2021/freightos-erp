@@ -238,7 +238,7 @@ def job_plan(request, inputs, item, priced):
     job = workspace_job(request.workspace, pk=item.pk)
     info = job_context(job, request, shared=True)
     actions = []
-    if job.stage not in (Stage.CLOSED, Stage.CANCELLED):
+    if job.stage not in Stage.terminal():
         for candidate in info["followups"]:
             if candidate["tab"] == "charges" and not priced:
                 continue

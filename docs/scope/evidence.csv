@@ -84,6 +84,10 @@ A012,ops/tests/test_airshortage.py::AirShortDelivery.test_split_arrivals_add_mis
 A012,ops/tests/test_airshortage.py::AirShortDelivery.test_terminal_claim_is_not_an_onward_transfer_or_short_shipment
 A012,ops/tests/test_handling.py::GroundTests.test_short_shipped_rebook_and_trace_recovery
 A012,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_damage_and_release
+A012,ops/tests/test_undelivered.py::AirException.test_customer_approval_does_not_override_carrier_order_tasks_or_account_dates
+A012,ops/tests/test_undelivered.py::AirException.test_first_house_has_no_release_and_next_house_can_still_deliver
+A012,ops/tests/test_undelivered.py::AirException.test_last_house_has_no_release_and_does_not_block_the_master
+A012,"web/tests/airshortage.spec.ts::Close an unrecovered import without a release or receipt, then reconcile service measures"
 A012,"web/tests/airshortage.spec.ts::Replace a withdrawn shipper credential, reconcile an import shortage and release only verified pieces"
 A012,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through the assigned task and reconcile the master"
 A013,ops/tests/test_aircharges.py::AirAmounts.test_bill_draft_and_booking_share_evidence_without_changing_the_payable
@@ -218,7 +222,9 @@ F002,ops/tests/test_sea_bills.py::BillTests.test_import_waybill_release_recall_o
 F002,ops/tests/test_seacollection.py::DestinationReleaseTests.test_authorized_transfer_requires_separate_arrival_and_customer_release
 F002,ops/tests/test_seacollection.py::DestinationReleaseTests.test_fcl_requires_destination_and_both_orders_live_at_collection
 F002,ops/tests/test_seaprogress.py::OceanProgressTests.test_actual_arrival_does_not_discharge_individual_boxes_or_clear_jobs
+F002,ops/tests/test_undelivered.py::AirException.test_first_house_has_no_release_and_next_house_can_still_deliver
 F002,"web/tests/00-export.spec.ts::rate an air import by chargeable weight, reconcile cold cargo and clear after arrival"
+F002,"web/tests/airshortage.spec.ts::Close an unrecovered import without a release or receipt, then reconcile service measures"
 F002,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
 F003,ops/tests/test_allocation.py::AllocationTests.test_road_delegate_and_contracted_legs_bind_the_choice
 F003,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
@@ -582,6 +588,7 @@ F075,ops/tests/test_tracking.py::CarrierTracking.test_last_mile_exception_does_n
 F075,ops/tests/test_tracking.py::FlightTracking.test_split_air_shows_partial_confirmations_and_last_eta_with_deferred_review
 F075,ops/tests/test_tracking.py::OceanTracking.test_shared_box_identifies_only_customer_share_and_public_events
 F075,ops/tests/test_tracking.py::TrackingTests.test_selected_scope_search_and_reassignment
+F075,ops/tests/test_undelivered.py::OceanException.test_no_delivery_uses_independent_review_return_and_separate_customer_history
 F075,web/tests/clienthome.spec.ts::one client desk follows live shipments and drops signed invoices from the queue across languages
 F075,"web/tests/shortdelivery.spec.ts::Transit and cross-trade share a truck, split to air and rail and deliver only the authorized outturn"
 F075,"web/tests/tracking.spec.ts::client tracks their own freight across languages, filters and mobile"
@@ -1059,6 +1066,10 @@ G002,ops/tests/test_shortdelivery.py::OceanDelivery.test_total_loss_cannot_be_si
 G002,ops/tests/test_shortdelivery.py::TransferDelivery.test_direct_customer_receipt_does_not_bypass_release_or_disclose_evidence
 G002,ops/tests/test_shortdelivery.py::TransferDelivery.test_reduced_order_requires_amendment_and_actual_signed_quantity
 G002,ops/tests/test_transit_corridor.py::HubsAndCarriers.test_shared_road_air_transfer_dispatch_receipt_carrier_cost_and_closure
+G002,ops/tests/test_undelivered.py::AirException.test_customer_approval_does_not_override_carrier_order_tasks_or_account_dates
+G002,ops/tests/test_undelivered.py::OceanException.test_all_damaged_is_not_a_zero_tally
+G002,ops/tests/test_undelivered.py::OceanException.test_fee_policy_and_changed_costs_prevent_silent_write_off
+G002,ops/tests/test_undelivered.py::OceanException.test_no_delivery_uses_independent_review_return_and_separate_customer_history
 G002,"web/tests/airshortage.spec.ts::Replace a withdrawn shipper credential, reconcile an import shortage and release only verified pieces"
 G002,"web/tests/carriage.spec.ts::Carrier waybill, final mile exception and partial receipts close a parcel job without a fleet"
 G002,"web/tests/shortdelivery.spec.ts::Transit and cross-trade share a truck, split to air and rail and deliver only the authorized outturn"
@@ -1240,6 +1251,7 @@ G010,ops/tests/test_settlement.py::Settlement.test_preview_orders_by_due_date_an
 G010,ops/tests/test_settlement.py::Settlement.test_selection_counts_open_lines_across_bills_and_excludes_paid_lines_after_recheck
 G010,ops/tests/test_settlement.py::Settlement.test_selection_rechecks_even_hidden_bills_by_workspace_and_returns_only_current_totals
 G010,ops/tests/test_statements.py::PeriodTests.test_same_deposit_only_contributes_to_cash_at_receipt_and_refund
+G010,ops/tests/test_undelivered.py::AirException.test_customer_approval_does_not_override_carrier_order_tasks_or_account_dates
 G010,web/tests/billing.spec.ts::Reconcile the selection across bill searches when a colleague collects on a hidden bill
 G010,"web/tests/billing.spec.ts::resolve a dispute, credit one line and reverse a payment across bills"
 G010,web/tests/crosspay.spec.ts::apply a reviewed supplier request using actual foreign cash and the exact approved allocation
@@ -1320,6 +1332,9 @@ G013,ops/tests/test_ocean_cycle.py::OceanBusiness.test_lcl_volume_correction_lat
 G013,ops/tests/test_seaassembly.py::SeaAssemblyTests.test_sold_commitment_survives_the_move_from_inbox_to_space_request
 G013,ops/tests/test_seaprogress.py::OceanProgressTests.test_port_waiting_and_elapsed_units_deduplicate_one_box_with_two_jobs
 G013,ops/tests/test_shortdelivery.py::DeliveryEvidence.test_reporting_counts_only_signed_receipts_and_separates_unquantified_end_events
+G013,ops/tests/test_undelivered.py::AirException.test_first_house_has_no_release_and_next_house_can_still_deliver
+G013,ops/tests/test_undelivered.py::AirException.test_last_house_has_no_release_and_does_not_block_the_master
+G013,"web/tests/airshortage.spec.ts::Close an unrecovered import without a release or receipt, then reconcile service measures"
 G013,web/tests/catalog.spec.ts::Switch from an individual shipment to office metrics without carrying private job scope
 G013,web/tests/goal.spec.ts::Resolve duplicate captions and ask by visible groups from the homepage without preparing an enquiry
 G013,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
@@ -1571,6 +1586,7 @@ G023,ops/tests/test_feeclues.py::Comparable.test_history_requires_independently_
 G023,ops/tests/test_feeclues.py::Orders.test_carrier_commitment_points_back_to_cost_source_without_duplicating_a_payable
 G023,ops/tests/test_feeclues.py::QuoteProof.test_signed_air_quote_items_remain_separate_across_currencies_and_compare_to_live_totals
 G023,ops/tests/test_procurement.py::ProcurementTests.test_delivered_job_points_to_variance_and_unmatched_purchase_without_new_charge
+G023,ops/tests/test_undelivered.py::OceanException.test_fee_policy_and_changed_costs_prevent_silent_write_off
 G023,"web/tests/feecheck.spec.ts::Count one delivered file across charges, ask about missing AP and follow the record"
 G023,web/tests/feecheck.spec.ts::Resolve absent service fees on a delivered air job with a second reviewer and a linked payable
 G024,ops/tests/test_billimpact.py::SharedImpact.test_shared_and_individual_rows_trace_original_and_largest_decline_first
@@ -1945,6 +1961,9 @@ N012,ops/tests/test_turns.py::Conversation.test_boundary
 N012,ops/tests/test_turns.py::Conversation.test_calendar
 N012,ops/tests/test_turns.py::Conversation.test_money
 N012,ops/tests/test_turns.py::Conversation.test_scope
+N012,ops/tests/test_undelivered.py::AirException.test_first_house_has_no_release_and_next_house_can_still_deliver
+N012,ops/tests/test_undelivered.py::OceanException.test_fee_policy_and_changed_costs_prevent_silent_write_off
+N012,ops/tests/test_undelivered.py::OceanException.test_no_delivery_uses_independent_review_return_and_separate_customer_history
 N012,ops/tests/test_variance.py::QuestionScope.test_headline_text_filter_grain_and_amounts_survive_both_directions
 N012,ops/tests/test_variance.py::QuestionScope.test_previous_only_group_outranks_current_first_page_with_both_record_links
 N012,ops/tests/test_variance.py::QuestionScope.test_rate_changes_preserve_percentage_points_and_undetermined_samples
@@ -1953,6 +1972,7 @@ N012,ops/tests/test_wording.py::Wording.test_freight
 N012,ops/tests/test_wording.py::Wording.test_operations
 N012,ops/tests/test_wording.py::Wording.test_selection
 N012,web/tests/00-export.spec.ts::turn a plain language request into an accountable follow-up and preserve feedback
+N012,"web/tests/airshortage.spec.ts::Close an unrecovered import without a release or receipt, then reconcile service measures"
 N012,"web/tests/billflow.spec.ts::Check delivered unbilled amounts across the report, assistant, fee and current billing run"
 N012,web/tests/billplans.spec.ts::An accountant can paste a supplier bill at workbench and review it without an accidental enquiry
 N012,web/tests/branches.spec.ts::Compare manual sea booking shares against the weighted total across two selected branches

@@ -115,7 +115,7 @@ class Pool:
             offers = defaultdict(list)
             busy = Counter()
             for c in records:
-                if c.shipment.stage == Stage.CLOSED or origin(c):
+                if c.shipment.stage in Stage.concluded() or origin(c):
                     busy[c.shipment_id] += 1
                 else:
                     offers[c.shipment_id].append(
@@ -159,7 +159,11 @@ class Pool:
             suggested = None
             if not options:
                 status = (
-                    "closed" if j.stage == Stage.CLOSED else "held" if busy[j.pk] else "missing"
+                    "closed"
+                    if j.stage in Stage.concluded()
+                    else "held"
+                    if busy[j.pk]
+                    else "missing"
                 )
             elif not (names or learned):
                 status = "choose"

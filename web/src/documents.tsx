@@ -5,7 +5,7 @@ import { SheetPanel } from "./loadsheet/panel"
 import { needsNote } from "./loadsheet/data"
 import { Journey } from "./sales/journey"
 import { Prepare } from "./studio"
-import { commercial } from "./labels"
+import { commercial, terminalStage } from "./labels"
 import { useState, useRef, useEffect } from "react"
 import { Options as ScanOptions, Originals, Record as ScanRecord } from "./scan"
 import { compare, type Scan, type Mark } from "./scan/data"
@@ -160,10 +160,7 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
   const changed = revision !== row.version
   const archived = isMail ? row.state === "archived" : !!row.archived_reason
   const active =
-    !archived &&
-    (isMail
-      ? row.state !== "won"
-      : !!context.data && !["cancelled", "closed"].includes(context.data.stage))
+    !archived && (isMail ? row.state !== "won" : !!context.data && !terminalStage(context.data.stage))
   const edit = active && writers[kind].includes(workspace.role)
   const allowModel = edit && workspace.ai && workspace.provider
   const status = isMail ? row.state : archived ? "archived" : row.reviewed_by ? "verified" : "pending"

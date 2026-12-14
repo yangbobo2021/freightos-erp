@@ -117,8 +117,7 @@ def barrier(order, tasks):
             job.workspace_id != order.workspace_id
             or job.consol_id != order.file.consol_id
             or part.house.file_id != order.file_id
-            or job.stage
-            in (Stage.CLOSED, Stage.CANCELLED, Stage.ARRIVED, Stage.DELIVERED, Stage.RELEASED)
+            or job.stage in (*Stage.terminal(), Stage.ARRIVED, Stage.DELIVERED, Stage.RELEASED)
             or part.house.released_at
         ):
             return "closed"

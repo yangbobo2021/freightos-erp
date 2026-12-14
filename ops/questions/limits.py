@@ -5,6 +5,8 @@ import re
 
 from rest_framework.exceptions import ValidationError
 
+from .intents import PATTERNS
+
 OVERVIEW = re.compile(
     r"(?:请问|帮我|看看|查看|显示|打开|给我)?\s*(?:"
     r"(?:今天|今日|现在|当前)?(?:我|我们)?(?:最)?(?:要|需要|应该|该|有什么|有哪些|有)?"
@@ -49,7 +51,12 @@ def check(q, text):
                 "This is a read-only question. Open the relevant record to act. Nothing was submitted.",
             )
         )
-    if EXCLUSIONS.search(text):
+    # These complete measure names include a negation. Any other exclusion
+    # (including one following a known name) still requires manual filtering.
+    remainder = text
+    for code in ("service.undelivered", "service.unquantified", "service.awaiting"):
+        remainder = PATTERNS[code].sub(" ", remainder)
+    if EXCLUSIONS.search(remainder):
         raise ValidationError(
             q.t(
                 "此查询不能可靠处理排除或阈值，请打开报表逐项筛选。",

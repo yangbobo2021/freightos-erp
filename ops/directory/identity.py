@@ -197,7 +197,7 @@ def protection(ws, source):
     if source.subsidiaries.exists() or source.duplicates.exists():
         return "请先核实下级单位与已指向本单位的重复记录。"
     if (
-        source.shipments.exclude(stage__in=(Stage.CLOSED, Stage.CANCELLED)).exists()
+        source.shipments.exclude(stage__in=Stage.terminal()).exists()
         or Enquiry.objects.filter(customer=source).exclude(state__in=["won", "archived"]).exists()
         or Quote.objects.filter(customer=source).exclude(state__in=["won", "void"]).exists()
     ):

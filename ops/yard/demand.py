@@ -201,7 +201,7 @@ def validate(r):
     if r.shipment_id:
         j = r.shipment
         ensure(
-            j.customer_id == r.customer_id and j.stage not in (Stage.CANCELLED, Stage.CLOSED),
+            j.customer_id == r.customer_id and j.stage not in Stage.terminal(),
             "单票客户或状态不符。",
         )
         ensure(j.category == r.category, "预约货类与单票不符。")

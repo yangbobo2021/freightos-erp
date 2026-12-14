@@ -88,9 +88,7 @@ def conditions(u, r, party, day, regime):
         "请选择已封装的有效集装箱和在用往来单位。",
     )
     ensure(
-        not u.contents.filter(
-            voided="", part__shipment__stage__in=(Stage.CANCELLED, Stage.CLOSED)
-        ).exists(),
+        not u.contents.filter(voided="", part__shipment__stage__in=Stage.terminal()).exists(),
         "涉及单票已取消或结案，不能发起计费。",
     )
     ensure(

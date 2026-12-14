@@ -364,7 +364,7 @@ def replies(x, out):
             and (
                 out
                 or f.house.arrival_id is not None
-                and f.house.arrival.stage not in ("cancelled", "closed")
+                and f.house.arrival.stage not in ("cancelled", "closed", "undelivered")
             ),
             "available": (
                 f.item.state in ("accepted", "sent")

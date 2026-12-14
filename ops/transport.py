@@ -32,7 +32,15 @@ from .freight import (
 )
 from .hubs import common as hubs
 from .models import Consol, Container, Document, Milestone, Role, Shipment, Stage
-from .movement import CONTAINERS, LANE_FIELDS, Direction, itinerary, next_step, reached
+from .movement import (
+    CONTAINERS,
+    LANE_FIELDS,
+    Direction,
+    actual_itinerary,
+    itinerary,
+    next_step,
+    reached,
+)
 from .opening.reservations import guard as opening_number
 from .portal import packing, submissions
 from .records import EditRecords, RecordSerializer, ensure_open, text_input
@@ -43,7 +51,7 @@ from .sea.models import Booking as SeaBooking
 from .sea.service import progress as ocean_progress
 from .workflow import trigger
 
-FINAL = (Stage.CLOSED, Stage.CANCELLED)
+FINAL = Stage.terminal()
 STEPS = itinerary(Direction.EXPORT)
 
 
@@ -68,7 +76,7 @@ class ConsolSerializer(DirectorySerializer):
             raise ValidationError("日期顺序应为截关、预计离港、预计抵港。")
         if self.instance:
             jobs = self.instance.shipments.exclude(stage=Stage.CANCELLED)
-            if jobs.filter(stage=Stage.CLOSED).exists():
+            if jobs.filter(stage__in=Stage.concluded()).exists():
                 raise ValidationError("关联业务已结案，集运只读。")
             if jobs.exists() and any(
                 k in attrs and attrs[k] != getattr(self.instance, k) for k in LANE_FIELDS
@@ -200,7 +208,7 @@ class ShipmentSerializer(DirectorySerializer):
         return member
 
     def get_itinerary(self, obj):
-        return itinerary(obj.direction)
+        return actual_itinerary(obj)
 
     def get_requires_boxes(self, obj):
         return obj.equipment in CONTAINERS
@@ -428,11 +436,14 @@ class ShipmentDetail(ShipmentSerializer):
         return sum(not doc.archived_reason for doc in obj.documents.all())
 
 
-def stage_checks(job, target, day=None, *, prospective=False):
+def stage_checks(job, target, day=None, *, prospective=False, without_delivery=False):
     """Use the very same predicates for an inspection and an attempted transition."""
     from .advance import guards as advance
 
-    yield "air", lambda: protect_milestone(job, target, day)
+    if without_delivery:
+        yield "operator", lambda: optional.undelivered(job)
+    else:
+        yield "air", lambda: protect_milestone(job, target, day)
     yield "operator", lambda: optional.guard_step(job, target, day)
     yield "sea", lambda: sea.guard_step(job, target, day)
     yield "dossiers", lambda: trade_papers.guard(job, target, day)
@@ -452,11 +463,11 @@ def stage_checks(job, target, day=None, *, prospective=False):
         if job.funds.filter(state__in=["review", "approved", "available"]).exists():
             raise ValidationError("该票仍有待处理的预款申请或余额。")
 
-    if target in (Stage.CANCELLED, Stage.CLOSED):
+    if target in Stage.terminal():
         yield "funds", funds
 
 
-def settlement_checks(job):
+def settlement_checks(job, *, variance=None):
     def costs():
         if job.charges.exclude(state__in=["paid", "void"]).exists():
             raise ValidationError("仍有未核销费用。")
@@ -466,7 +477,12 @@ def settlement_checks(job):
             raise ValidationError("请先登记还柜。")
 
     def pending():
-        tasks = list(job.tasks.filter(completed_at=None))
+        pending_tasks = job.tasks.filter(completed_at=None)
+        if variance is not None:
+            pending_tasks = pending_tasks.exclude(
+                managed=True, source=outturn.DUTY, work_link=outturn.url(variance)
+            )
+        tasks = list(pending_tasks)
         if any(not product.has_access(job.workspace, t.work_link) for t in tasks):
             raise ValidationError("有未解决的历史业务限制，请联系管理员恢复相关模块办理。")
         if tasks:
@@ -557,6 +573,8 @@ def milestone_checks(job, target, day=None, *, prospective=False):
 
 def validate_step(job, target, day=None, *, prospective=False):
     ensure_open(job)
+    if target == Stage.UNDELIVERED:
+        raise ValidationError("请从短少交付独立复核未交付结案。")
     for _, check in milestone_checks(job, target, day, prospective=prospective):
         check()
 
@@ -589,6 +607,11 @@ def record_stage(request, job, target, day, evidence, *, historical=False):
     verify_day(job, day, target)
     if target == Stage.CANCELLED:
         cancel_related(request, job, evidence)
+    return write_stage(request, job, target, day, evidence, historical=historical)
+
+
+def write_stage(request, job, target, day, evidence, *, historical=False):
+    """Persist a transition after the normal or exceptional path has cleared all its guards."""
     event = Milestone.objects.create(
         workspace=request.workspace,
         shipment=job,
@@ -693,6 +716,16 @@ class Shipments(EditRecords):
                     "continuation__batch__rows",
                     "continuation__batch__summary",
                     "continuation__batch__controls",
+                )
+            )
+        if self.action == "list":
+            return query.prefetch_related(
+                Prefetch(
+                    "milestones",
+                    Milestone.objects.filter(shipment__stage=Stage.UNDELIVERED).only(
+                        "shipment_id", "stage"
+                    ),
+                    to_attr="closure_history",
                 )
             )
         return query

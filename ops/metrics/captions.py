@@ -75,6 +75,7 @@ ENGLISH = {
     },
     "stage": {
         "draft": "Unbooked",
+        "undelivered": "Closed without delivery",
         "cleared": "Goods released",
         "departed": "In transit",
         "released": "Destination release",

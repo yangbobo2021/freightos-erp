@@ -234,6 +234,7 @@ LABELS = {
     "released": ("目的地已放行", "Destination cleared"),
     "delivered": ("已签收", "Delivered"),
     "closed": ("已结案", "Closed"),
+    "undelivered": ("未交付结案", "Closed without delivery"),
     "cancelled": ("已取消", "Cancelled"),
 }
 

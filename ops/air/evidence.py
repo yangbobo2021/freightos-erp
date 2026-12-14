@@ -78,9 +78,7 @@ def times(applied, answered, *, responded):
 def available(order):
     return (
         order.file.state == "open"
-        and not order.loads.filter(
-            house__shipment__stage__in=(Stage.CANCELLED, Stage.CLOSED)
-        ).exists()
+        and not order.loads.filter(house__shipment__stage__in=Stage.terminal()).exists()
     )
 
 

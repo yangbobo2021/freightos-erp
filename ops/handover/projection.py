@@ -33,7 +33,7 @@ class Draft(serializers.Serializer):
 
 
 def house(job, fields):
-    ensure(job.stage not in (Stage.CANCELLED, Stage.CLOSED), "不能发送已取消或已结案的单票。")
+    ensure(job.stage not in Stage.terminal(), "不能发送已取消或已结案的单票。")
     ensure(job.customer.active and not job.customer.duplicate_of_id, "请核实委托方是否有效。")
     ensure(
         job.goods and job.packages and job.weight and job.volume is not None,

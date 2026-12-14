@@ -33,7 +33,7 @@ def current():
         )
     }
     for key, qs in (
-        ("open_shipments", Shipment.objects.exclude(stage__in=(Stage.CLOSED, Stage.CANCELLED))),
+        ("open_shipments", Shipment.objects.exclude(stage__in=Stage.terminal())),
         ("open_receivables", Charge.objects.filter(direction="AR", state="invoiced")),
         ("open_payables", Charge.objects.filter(direction="AP", state="invoiced")),
         ("estimates", Charge.objects.filter(state="estimated")),

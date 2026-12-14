@@ -23,7 +23,7 @@ def candidates(req):
             pass_through=False,
             shipment_id__isnull=False,
         )
-        .exclude(shipment__stage__in=(Stage.CLOSED, Stage.CANCELLED))
+        .exclude(shipment__stage__in=Stage.terminal())
         .exclude(bill_lines__reserved=True)
     )
     if pk := p.get("shipment"):

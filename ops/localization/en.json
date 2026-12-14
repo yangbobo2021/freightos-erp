@@ -1864,7 +1864,7 @@
   "请核对抬头、原币金额、内含税及账期，并填写不超过 300 字的制单依据。": "Check bill-to details, original amounts, included tax and payment terms. Record the basis for preparing the bills in up to 300 characters.",
   "应收缺少费用或已复核的计费依据。": "No AR charge or approved explanation for this job.",
   "应付缺少费用或已复核的计费依据。": "No AP charge or approved explanation for this job.",
-  "仅可核对已签收或已结案的单票。": "Check charges only after delivery or closeout.",
+  "请先完成签收，或核实整票无货可交。": "Confirm delivery or verify that no pieces are available for delivery.",
   "该侧已有费用或待处理的计费依据，请重新核对。": "There is already a charge or an active explanation for this side. Refresh the file.",
   "并票费用有变化，请重新选择。": "The linked charge changed. Select it again.",
   "只有并票计费可关联其他单票的费用。": "Only shared billing can refer to a charge on another shipment.",
@@ -2115,5 +2115,15 @@
   "结算抬头或账单依据已变化，请退回重新制单。": "The settlement name or bill details have changed. Return this allocation for revision.",
   "请先复核本次核收的单证，再确认补件。": "Review the document from this submission before confirming the file.",
   "请用业务查询核对工单或交接号，或明确选择按委托原文处理。": "Look up a service request or file in a business query, or explicitly treat this input as enquiry text.",
-  "请核对追加服务的费用关联。": "Check charges linked to the additional service."
+  "请核对追加服务的费用关联。": "Check charges linked to the additional service.",
+  "请确认逐单点收均已核实且确无可交货物。": "Verify all final tallies and confirm there are no pieces to deliver.",
+  "请先核实运输实际到达与点收记录。": "Confirm actual arrival and tally records first.",
+  "末端委托未撤销或已有签收，不可办理未交付结案。": "An active delivery order or existing receipt prevents closure without delivery.",
+  "请先核对航空拆单及分单放货状态。": "Verify air breakdown and the house release status first.",
+  "请先核对海运装载单元和本票的点收差异。": "Verify the ocean load units and this shipment’s tally discrepancies.",
+  "请先完成计费依据的复核。": "Complete the billing basis review first.",
+  "收付或计费依据已变化，请退回重新核实。": "Balances or billing evidence changed. Return for a new check.",
+  "请从短少交付独立复核未交付结案。": "Closure without delivery requires independent review in Short deliveries.",
+  "未交付结案不能早于本票最后一笔账务变动。": "Closure without delivery cannot predate this shipment’s latest account entry.",
+  "本票仍关联发运批次或出库指令，请先核实关联业务的处置。": "Check the linked dispatch batch or warehouse release before closing without delivery."
 }

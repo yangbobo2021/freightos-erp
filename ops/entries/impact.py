@@ -33,7 +33,7 @@ def affected(req, ids, reference):
     for e in (
         Entry.objects.filter(pk__in=ids, workspace=req.workspace)
         .exclude(state="void")
-        .exclude(shipment__stage__in=(Stage.CLOSED, Stage.CANCELLED))
+        .exclude(shipment__stage__in=Stage.terminal())
         .select_related("shipment")
     ):
         revise(e)

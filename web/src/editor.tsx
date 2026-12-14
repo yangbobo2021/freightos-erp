@@ -3,7 +3,7 @@ import { useState, useEffect, useRef, useId, type ReactNode } from "react"
 import { useNavigate } from "react-router-dom"
 import { ArrowRight, Check, ChevronDown, FileUp, Link2, Plus, Search, X } from "lucide-react"
 import { queryString, useApp, useLang, useQuery, useDebounced, type FormRequest } from "./api"
-import { day, documents, fields, money, nouns, stages, desk, staff, roles, type T } from "./labels"
+import { day, documents, fields, money, nouns, activeStages, desk, staff, roles, type T } from "./labels"
 import { FormFooter, Modal, Flag, Spinner, useSubmit, Lane } from "./ui"
 import type { AnyRow, Customer, Consol, Shipment, Draft, Kind, Page, Rate, RateBasis } from "./types"
 import { bases, modes, directions, categories, fieldLabel, nameOf, unitOptions } from "./movement"
@@ -240,7 +240,7 @@ function fieldList(
     case "rules":
       return [
         { key: "title", label: t("新任务标题", "Task title"), full: true, required: true },
-        { key: "stage", type: "choice", choices: choices(stages, t).slice(0, -2), required: true },
+        { key: "stage", type: "choice", choices: choices(activeStages, t), required: true },
         {
           key: "offset_days",
           type: "number",

@@ -81,8 +81,13 @@ export const stages: Record<string, [string, string]> = {
   released: ["目的地已放行", "Destination release"],
   delivered: ["已签收", "Delivered"],
   closed: ["已结案", "Closed"],
+  undelivered: ["未交付结案", "Closed without delivery"],
   cancelled: ["已取消", "Cancelled"],
 }
+export const terminalStage = (stage: string) => ["closed", "undelivered", "cancelled"].includes(stage)
+export const activeStages = Object.fromEntries(
+  Object.entries(stages).filter(([key]) => !terminalStage(key)),
+)
 export const states: Record<string, [string, string]> = {
   ...stages,
   draft: ["待审批", "In review"],

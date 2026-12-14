@@ -238,7 +238,7 @@ def reconcile(d, g, charges, checks):
         and not same
         and not current
         and not g["changed"]
-        and job.stage not in (Stage.DRAFT, Stage.CLOSED)
+        and job.stage not in (Stage.DRAFT, *Stage.concluded())
     )
     return dict(
         g,

@@ -244,7 +244,7 @@ def service_values(j, marks, initial, today):
     missed_dep = bool(etd and etd < today and not dep)
     missed_arr = bool(eta and eta < today and not arr)
     wait = (end - arr).days if arr and end else None
-    ongoing = (today - arr).days if arr and not end else None
+    ongoing = (today - arr).days if arr and not end and j.stage != Stage.UNDELIVERED else None
     values = dict(
         etd_hit=punctual(dep, first_etd),
         eta_hit=punctual(arr, first_eta),
@@ -391,11 +391,15 @@ SERVICE = Report(
         Measure("delivered", "已签收|Delivered"),
         mean("dwell", "抵港至签收|Arrival to delivery"),
         *RECEIPT_MEASURES,
-        Measure("awaiting", "已抵未签收|Arrived, undelivered"),
+        Measure(
+            "awaiting",
+            "已抵未签收|Arrived, undelivered",
+            note="仅计仍待签收的单票，不含未交付结案。|Only open deliveries. Excludes jobs closed without delivery.",
+        ),
         mean(
             "open_dwell",
             "仍待签收天数|Days awaiting delivery",
-            note="抵达后至今天，尚未签收。|From arrival to today, excluding delivered jobs.",
+            note="抵达后至今天，尚待签收，不含未交付结案。|From arrival to today, for jobs still awaiting receipt.",
         ),
     ),
     service,

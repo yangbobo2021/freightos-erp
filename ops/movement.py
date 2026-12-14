@@ -115,8 +115,17 @@ def itinerary(direction):
     return [*steps, "delivered", "closed"]
 
 
-def reached(job, stage):
+def actual_itinerary(job):
     steps = itinerary(job.direction)
+    if job.stage == "undelivered":
+        history = getattr(job, "closure_history", None)
+        completed = {e.stage for e in (job.milestones.all() if history is None else history)}
+        return [s for s in steps if s == "draft" or s in completed] + ["undelivered"]
+    return steps
+
+
+def reached(job, stage):
+    steps = actual_itinerary(job)
     return stage in steps and job.stage in steps and steps.index(job.stage) >= steps.index(stage)
 
 

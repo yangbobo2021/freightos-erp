@@ -21,8 +21,8 @@ INTENT = re.compile(
 def answer(q, job):
     t = q.t
     require(q.req, (*FINANCE, Role.AUDITOR))
-    if job.stage not in feecheck.SIGNED:
-        raise ValidationError("仅可核对已签收或已结案的单票。")
+    if not feecheck.eligible(job):
+        raise ValidationError("请先完成签收，或核实整票无货可交。")
     sides = feecheck.status(q.ws, job)
     observations = clues.inspect(q.ws, job, sides)
     path = f"/shipments/{job.pk}?tab=charges"

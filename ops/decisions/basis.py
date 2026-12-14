@@ -180,7 +180,7 @@ def observe(job, info):
                 due,
                 alert=due
                 and due <= timezone.now()
-                and job.stage not in (Stage.DELIVERED, Stage.CLOSED),
+                and job.stage not in (Stage.DELIVERED, *Stage.concluded()),
             )
         if sea["claim"]:
             c = sea["claim"]
@@ -205,7 +205,7 @@ def observe(job, info):
             scope["link"],
             labels,
             quantity,
-            alert=scope["amend"] or released is None,
+            alert=scope["state"] != "undelivered" and (scope["amend"] or released is None),
             version=scope["version"],
         )
     # Include changes of the promised arrival even when the job itself did not move.

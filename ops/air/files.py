@@ -69,7 +69,7 @@ def file_status(file):
 
 
 def house_choices(file, only_ready=False):
-    rows = file.houses.filter(released_at=None)
+    rows = file.houses.filter(released_at=None).exclude(shipment__stage=Stage.UNDELIVERED)
     if only_ready:
         rows = rows.filter(reviewed_at__isnull=False)
     return choice("house", "运单|Waybill", {r.pk: r.label for r in rows})
@@ -88,6 +88,7 @@ class AirFiles(Board):
         "open": "作业中|In progress",
         "reconciled": "已拆单|Broken down",
         "released": "已放货|Released",
+        "completed": "已办结（含未交付）|Complete with undelivered freight",
         "cancelled": "已撤销|Cancelled",
     }
     columns = (
@@ -247,7 +248,9 @@ class AirFiles(Board):
                         Amount.of(h).show(),
                         remaining(h).show() if remaining(h).pieces else "—",
                         stamp(h.reviewed_at),
-                        stamp(h.released_at),
+                        label("未交付结案|Closed without delivery")
+                        if h.shipment.stage == Stage.UNDELIVERED
+                        else stamp(h.released_at),
                     ]
                     for h in houses
                 ],
@@ -267,7 +270,7 @@ class AirFiles(Board):
                         h.label,
                         h.pieces,
                         h.pieces - v.basis["maximum"],
-                        v.contents.get("packages") if v.verified else "—",
+                        v.contents.get("packages") if v.state in ("approved", "delivered") else "—",
                         state(v.state, outturn.STATUSES),
                         link(v, outturn.SLUG),
                     ]
@@ -685,8 +688,9 @@ class AirFiles(Board):
             recipient=d["release_to"],
             evidence=d["evidence"],
         )
-        if not r.houses.filter(released_at=None).exists():
-            revise(r, state="released")
+        from .guards import finish_handovers
+
+        finish_handovers(r)
 
     @command(
         "cancel",

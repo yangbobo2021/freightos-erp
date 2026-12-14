@@ -24,7 +24,7 @@ def orders(ctx):
             booking__state__in=("confirmed", "moving", "received"),
         )
         .filter((Q(part=None) & Exists(pending)) | Q(part__active=True))
-        .exclude(part__shipment__stage__in=(Stage.CANCELLED, Stage.DELIVERED, Stage.CLOSED))
+        .exclude(part__shipment__stage__in=(Stage.DELIVERED, *Stage.terminal()))
         .select_related("booking__consol", "part__shipment")
     )
     for bill in records.iterator(chunk_size=250):

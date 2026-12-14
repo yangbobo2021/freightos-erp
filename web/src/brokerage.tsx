@@ -2,7 +2,7 @@
 import { ArrowUpRight, Stamp } from "lucide-react"
 import { Link } from "react-router-dom"
 import { useLang } from "./api"
-import { day, stages, type T } from "./labels"
+import { day, stages, terminalStage, type T } from "./labels"
 import { Card } from "./panels"
 import type { Job } from "./types"
 import type { Phrase } from "./work/types"
@@ -41,7 +41,7 @@ export function brokerNext(t: T, job: Job, next: string) {
 
 export function Brokerage({ job, canEdit }: { job: Job; canEdit: boolean }) {
   const { t } = useLang()
-  const create = canEdit && !["delivered", "cancelled", "closed"].includes(job.stage)
+  const create = canEdit && job.stage !== "delivered" && !terminalStage(job.stage)
   if (!job.broker_cases.length && !create) return null
   return (
     <Card

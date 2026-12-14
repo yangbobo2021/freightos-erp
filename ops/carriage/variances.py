@@ -25,7 +25,7 @@ from ..boards.forms import choice, count, instant, number, proof, ref, text
 from ..boards.freight import JOBS, ensure, lane
 from ..models import Role, Stage
 from ..movement import next_step
-from . import outturn
+from . import outturn, undelivered
 from .models import DeliveryVariance
 
 DESK = (*OPERATIONS, Role.DISPATCH, Role.SERVICE)
@@ -37,6 +37,8 @@ ACTIONS = {
     "recheck": "凭据变动|Source changed",
     "reopen": "重新核实|Reopened",
     "delivered": "签收|Signed",
+    "no-delivery": "申请未交付结案|Request closeout without delivery",
+    "undelivered": "未交付结案|Closed without delivery",
 }
 
 
@@ -58,6 +60,19 @@ def rows(basis):
 
 def contents(c, private):
     if not c:
+        return
+    if "financial_key" in c:
+        if private:
+            return group(
+                "未交付处置依据|Disposition without delivery",
+                [
+                    ("客户同意时间|Customer approval", stamp(c["agreed_at"])),
+                    ("客户书面指示|Customer instructions", c["customer"]),
+                    ("索赔与差异结论|Claim and variance outcome", c["evidence"]),
+                    ("监管与运输单证处置|Controls and transport documents", c["authority"]),
+                    ("收付核对依据|Financial reconciliation", c["accounts"]),
+                ],
+            )
         return
     facts = [
         ("实际可交件数|Pieces for delivery", c["packages"]),
@@ -143,7 +158,7 @@ class Variances(Board):
             j.customer_name,
             j.packages,
             r.basis["maximum"],
-            r.contents.get("packages") if r.verified else "",
+            r.contents.get("packages") if r.state in ("approved", "delivered") else "",
             state(r.state, self.states),
         ]
 
@@ -154,6 +169,7 @@ class Variances(Board):
                 ("待独立核准|Review", q.filter(state="review").count()),
                 ("待交付|Awaiting delivery", q.filter(state="approved").count()),
                 ("已签收|Signed", q.filter(state="delivered").count()),
+                ("未交付结案|Closed without delivery", q.filter(state="undelivered").count()),
             ]
         )
 
@@ -163,10 +179,17 @@ class Variances(Board):
         private = self.req.member.role in (*DESK, Role.AUDITOR)
         order = outturn.destination(j)
         notices = []
-        if not b["maximum"]:
+        if r.state == "undelivered":
             notices.append(
                 note(
-                    "没有可交货物，请跟进索赔及客户处置，保留本票未签收状态。|No pieces to deliver. Follow up the claim and customer instructions. Keep the job unsigned.",
+                    "单票已按未交付结案，原委托和账务记录保留。|Closed without delivery. The original instructions and financial records are retained.",
+                    "info",
+                )
+            )
+        elif not b["maximum"]:
+            notices.append(
+                note(
+                    "无货可交。请核实客户书面指示，关闭差异并结清收付。未交付结案须独立复核。|No pieces to deliver. Confirm written instructions, resolve discrepancies and settle balances. Closing without delivery requires independent review.",
                     "warning",
                 )
             )
@@ -259,7 +282,10 @@ class Variances(Board):
                 ("原委托|Booked", b["booked"]),
                 ("可交下限|Minimum", b["minimum"]),
                 ("可交上限|Maximum", b["maximum"]),
-                ("已核准|Approved", r.contents.get("packages") if r.verified else "—"),
+                (
+                    "已核准|Approved",
+                    r.contents.get("packages") if r.state in ("approved", "delivered") else "—",
+                ),
             ],
             extra={
                 "shipment": j.pk,
@@ -267,7 +293,9 @@ class Variances(Board):
                 "state": r.state,
                 "maximum": b["maximum"],
                 "minimum": b["minimum"],
-                "approved": r.contents.get("packages") if r.verified else None,
+                "approved": r.contents.get("packages")
+                if r.state in ("approved", "delivered")
+                else None,
                 "order": order.pk if order else None,
             },
         )
@@ -315,9 +343,76 @@ class Variances(Board):
             revision=r.edition,
             operation=action,
             status=r.state,
-            approved=r.contents.get("packages") if r.verified else None,
+            approved=r.contents.get("packages") if r.state in ("approved", "delivered") else None,
         )
         outturn.duty(self.req, r, evidence)
+
+    @command(
+        "no-delivery",
+        "申请未交付结案|Request closeout without delivery",
+        [
+            instant("agreed_at", "客户同意时间|Customer approval time"),
+            proof("客户书面指示|Written customer instructions", "customer"),
+            proof("索赔与差异结论|Claim and discrepancy outcome"),
+            proof(
+                "监管及运输单证处置依据|Controls and transport document disposition", "authority"
+            ),
+            proof("收付核对依据|Financial reconciliation reference", "accounts"),
+        ],
+        when=lambda r: r.state == "open" and undelivered.zero(r.basis),
+        help="仅限整票均无实收。请先撤销未执行的末端委托，处理还箱、单证、任务及所有费用。|Only for a verified zero outturn. Cancel unused delivery orders and clear equipment, documents, tasks and charges first.",
+        style="primary",
+    )
+    def no_delivery(self, r, d):
+        c = undelivered.application(r, d)
+        r.edition += 1
+        self.change(
+            r,
+            "no-delivery",
+            d["evidence"],
+            state="review",
+            applicant=self.req.member,
+            contents=c,
+            history=outturn.track(
+                self.req, r, "no-delivery", d["evidence"], effective=c["agreed_at"], contents=c
+            ),
+        )
+
+    @command(
+        "decide-close",
+        "复核未交付结案|Review closeout without delivery",
+        [
+            choice(
+                "decision",
+                "复核结果|Decision",
+                {"approve": "批准并结案|Approve and close", "return": "退回|Return"},
+            ),
+            instant("at", "复核时间|Review time"),
+            proof("复核依据|Review evidence"),
+        ],
+        when=lambda r: r.state == "review" and r.basis["maximum"] == 0,
+        roles=LEADS,
+        style="danger",
+        help="批准会立即结束单票，未交付且未签收。请逐项核实原凭据和账务。|Approval immediately closes the shipment without delivery or a receipt. Check all source records and balances.",
+    )
+    def decide_close(self, r, d):
+        ensure(self.req.member != r.applicant, "请由另一位主管核准交付范围。")
+        ensure(
+            datetime.fromisoformat(r.contents["agreed_at"]) <= d["at"] <= timezone.now(),
+            "请核对客户同意和复核时间。",
+        )
+        if d["decision"] == "approve":
+            undelivered.approve(self, r, d)
+        else:
+            self.change(
+                r,
+                "return",
+                d["evidence"],
+                state="open",
+                history=outturn.track(
+                    self.req, r, "return", d["evidence"], effective=d["at"].isoformat()
+                ),
+            )
 
     @command(
         "propose",
@@ -367,7 +462,7 @@ class Variances(Board):
             instant("at", "复核时间|Review time"),
             proof("复核依据|Review evidence"),
         ],
-        when=lambda r: r.state == "review",
+        when=lambda r: r.state == "review" and r.basis["maximum"] > 0,
         roles=LEADS,
         style="primary",
     )

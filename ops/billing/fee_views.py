@@ -39,8 +39,8 @@ def stamp(data):
 def job_for(req, pk):
     require(req, (*FINANCE, Role.AUDITOR))
     job = scoped(req, Shipment, pk)
-    if job.stage not in feecheck.SIGNED:
-        raise ValidationError("仅可核对已签收或已结案的单票。")
+    if not feecheck.eligible(job):
+        raise ValidationError("请先完成签收，或核实整票无货可交。")
     return job
 
 

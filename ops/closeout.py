@@ -6,8 +6,9 @@ from itertools import chain
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from .access import LEADS, require
+from .access import LEADS, Conflict, require
 from .boards.base import route
+from .carriage import outturn, undelivered
 from .localization import english, error_fields
 from .models import Stage
 from .transport import milestone_checks, verify_day
@@ -66,20 +67,26 @@ def inspect(request, job, day=None):
     result = dict(
         day=day, number=job.number, version=job.version, stage=job.stage, issues=issues, ready=False
     )
-    if job.stage != Stage.DELIVERED:
+    if job.stage == Stage.DELIVERED:
+        checks = chain(
+            milestone_checks(job, Stage.CLOSED, day),
+            [("day", lambda: verify_day(job, day))],
+        )
+    elif (
+        job.stage not in Stage.terminal() and (r := outturn.case(job)) and undelivered.zero(r.basis)
+    ):
+        result["disposition"] = dict(number=r.number, state=r.state, to=outturn.url(r))
+        checks = undelivered.requirements(r, day)
+    else:
         return result
 
     from .billing.feecheck import overview, status
 
     result["fees"] = overview(request.workspace, status(request.workspace, job))
-    checks = chain(
-        milestone_checks(job, Stage.CLOSED, day),
-        [("day", lambda: verify_day(job, day))],
-    )
     for key, check in checks:
         try:
             check()
-        except ValidationError as error:
+        except (ValidationError, Conflict) as error:
             issues.append(
                 dict(
                     key=key,
@@ -88,5 +95,5 @@ def inspect(request, job, day=None):
                     to=destination(job, key),
                 )
             )
-    result["ready"] = not issues
+    result["ready"] = not issues and job.stage == Stage.DELIVERED
     return result

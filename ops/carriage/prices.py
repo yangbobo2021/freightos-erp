@@ -13,7 +13,7 @@ RATING = (*SALES, Role.FINANCE, Role.ACCOUNTANT)
 
 
 def live(r):
-    return r.state not in RETIRED and r.shipment.stage not in (Stage.CLOSED, Stage.CANCELLED)
+    return r.state not in RETIRED and r.shipment.stage not in Stage.terminal()
 
 
 def available(r):

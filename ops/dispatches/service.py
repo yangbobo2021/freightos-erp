@@ -256,7 +256,7 @@ def withdraw(board, n, d):
 
 
 def guard(job, stage):
-    if stage in (Stage.CANCELLED, Stage.CLOSED):
+    if stage in Stage.terminal():
         ensure(
             not job.dispatch_notices.filter(state__in=LIVE).exists(),
             "请先核对未完成的客户或代理通知。",

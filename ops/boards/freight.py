@@ -59,7 +59,7 @@ JOBS = Lookup(
     Shipment,
     ("number", "customer_name", "hbl", "booking", "reference"),
     lambda j: f"{j.number} · {j.customer_name} · {lane(j)}",
-    lambda q, req, obj: q.exclude(stage__in=[Stage.CLOSED, Stage.CANCELLED]),
+    lambda q, req, obj: q.exclude(stage__in=Stage.terminal()),
 )
 MODES = names(Mode, "Ocean/Air/Road/Rail/Inland waterway/Multimodal/Parcel")
 DIRECTIONS = names(Direction, "Export/Import/Domestic/Transit/Cross trade")

@@ -399,12 +399,12 @@ def job_account(q, job, requested=""):
         notes.append(t(f"列出前 10 项，共 {len(rows)} 项。", f"First 10 of {len(rows)} charges."))
     sources = rows[:10]
     prior_amounts(q, job, requested, paragraphs, notes, sources)
-    from ..billing.feecheck import SIGNED
+    from ..billing.feecheck import eligible
     from ..models import Role
 
     checks = (
         [t("核对计费缺项", "Check billing gaps")]
-        if q.req.member.role in (*FINANCE, Role.AUDITOR) and job.stage in SIGNED
+        if q.req.member.role in (*FINANCE, Role.AUDITOR) and eligible(job)
         else []
     )
     return q.result(

@@ -157,6 +157,7 @@ METRICS = {
     "carriage.overdue": r"逾期未完成(?:的)?承运委托|overdue carrier orders",
     "carriage.ontime": r"承运交接准时率|handover punctuality",
     "carriage.issues": r"承运异常|carrier incidents",
+    "service.undelivered": r"(?:多少票|几票|哪些单票)?未交付结案(?:的)?(?:票数|票量|单票)?|(?:jobs?|shipments?) closed without delivery",
     "service.delivery_review": r"交付件数待核(?:票数|的票)?|(?:还有|有)?(?:多少票|几票)交付件数(?:待核|未核准)|delivery quantit(?:y|ies) pending|shipments? (?:awaiting|pending) delivery (?:review|approval)",
     "service.reduced": r"核准减量票数|(?:核准)?短少交付票数|jobs reduced|shipments? with reduced delivery quantit(?:y|ies)",
     "service.shortfall": r"(?:核准|确认|批准)(?:交付)?减量(?:了)?(?:件数|多少件|几件)|核准短少件数|approved (?:quantity )?reduction(?: in pieces)?|approved shortfall",

@@ -48,7 +48,7 @@ STATES = {
 
 
 def guard(job, target):
-    if target in (Stage.CANCELLED, Stage.CLOSED):
+    if target in Stage.terminal():
         ensure(not job.client_papers.filter(state__in=PENDING).exists(), "请先核对或终止客户补件。")
 
 

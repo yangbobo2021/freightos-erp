@@ -25,7 +25,7 @@ JOB = ref("shipment", "单票|Shipment", JOBS)
 
 
 def mutable(c):
-    return c.shipment.stage not in (Stage.CLOSED, Stage.CANCELLED) and c.state != "void"
+    return c.shipment.stage not in Stage.terminal() and c.state != "void"
 
 
 def allow(*states):

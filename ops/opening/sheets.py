@@ -112,7 +112,7 @@ REQUIRED = {
 }
 SHEETS = dict(jobs="单票", masters="主单", events="节点", boxes="货柜", cargo="货物", legs="分段")
 LIMITS = dict(jobs=100, masters=100, events=700, boxes=1000, cargo=1000, legs=1000)
-STAGES = {k: v for k, v in Stage.choices if k not in (Stage.CANCELLED, Stage.CLOSED)}
+STAGES = {k: v for k, v in Stage.choices if k not in Stage.terminal()}
 MAPS = dict(
     mode=dict(Mode.choices),
     direction=dict(Direction.choices),

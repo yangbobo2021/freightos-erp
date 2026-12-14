@@ -248,7 +248,7 @@ def create(board, d):
             ensure(
                 j.destination == d["origin"]
                 and j.direction == "import"
-                and j.stage not in (Stage.CLEARED, Stage.DELIVERED, Stage.CLOSED),
+                and j.stage not in (Stage.CLEARED, Stage.DELIVERED, *Stage.concluded()),
                 "到达后转关须由进口到达地开始，且尚未核放。",
             )
     ensure(

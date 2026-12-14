@@ -54,7 +54,7 @@ LINE = Lookup(
     lambda x: f"{x.shipment.number} · {x.sku} · {x.goods}",
     lambda q, req, c: (
         q.filter(void_reason="", shipment__customer=c.owner, country=c.origin, category=c.category)
-        .exclude(shipment__stage__in=[Stage.CLOSED, Stage.CANCELLED])
+        .exclude(shipment__stage__in=Stage.terminal())
         .select_related("shipment")
     ),
 )

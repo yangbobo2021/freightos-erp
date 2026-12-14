@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { expect } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 import { day } from "../src/labels"
 import {
   test,
+  type Add,
   button,
   dialog,
   field,
@@ -15,11 +16,7 @@ import {
   lookup,
 } from "./support"
 
-test("Replace a withdrawn shipper credential, reconcile an import shortage and release only verified pieces", async ({
-  page: p,
-  add,
-  browser,
-}) => {
+async function importedBooks(p: Page, add: Add, flight: string, prefix: string) {
   const key = unique(),
     date = day(-4)
   const stamp = (hour: string) => date + "T" + hour + ":00+08:00"
@@ -31,10 +28,10 @@ test("Replace a withdrawn shipper credential, reconcile an import shortage and r
     ...lane,
     carrier: "Pine Air",
     vessel: "A330",
-    voyage: "PN761",
+    voyage: flight,
     etd: date,
     eta: date,
-    mbl: "943-12345675",
+    mbl: prefix + "-12345675",
   })
   const j = await add("shipments", {
     ...lane,
@@ -55,7 +52,7 @@ test("Replace a withdrawn shipper credential, reconcile an import shortage and r
     origin: "FRA",
     destination: "PVG",
     carrier: "Pine Air",
-    code: "PN761",
+    code: flight,
     aircraft: "A330",
     cutoff: stamp("06"),
     depart: stamp("09"),
@@ -71,6 +68,26 @@ test("Replace a withdrawn shipper credential, reconcile an import shortage and r
     prealert: key,
   })
   const url = "/shipments/" + j.id
+  async function act(path: string, cmd: string, data: object) {
+    return await add(path.slice(1) + "/" + cmd, data, (await currentRecord(p, path)).version)
+  }
+  async function advance(stage: string, occurred_on = date) {
+    await act(url, "advance", { stage, occurred_on, evidence: "Import record " + stage })
+  }
+  return { key, date, stamp, qty, customer, shipper, j, f, file, url, act, advance }
+}
+
+test("Replace a withdrawn shipper credential, reconcile an import shortage and release only verified pieces", async ({
+  page: p,
+  add,
+  browser,
+}) => {
+  const { key, date, stamp, qty, customer, shipper, f, file, url, act, advance } = await importedBooks(
+    p,
+    add,
+    "PN761",
+    "943",
+  )
   const m = await colleague(browser, add, "manager")
   const next = (hour: string) => day(-3) + "T" + hour + ":00"
   const credential = async (ref: string, expires: string) => {
@@ -99,12 +116,6 @@ test("Replace a withdrawn shipper credential, reconcile an import shortage and r
     await lookup(p, "credential", ref)
     await save(p)
     return link
-  }
-  async function act(path: string, cmd: string, data: object) {
-    return await add(path.slice(1) + "/" + cmd, data, (await currentRecord(p, path)).version)
-  }
-  async function advance(stage: string, occurred_on = date) {
-    await act(url, "advance", { stage, occurred_on, evidence: "Import record " + stage })
   }
   try {
     await credential("EX-" + key, day(-2))
@@ -198,6 +209,97 @@ test("Replace a withdrawn shipper credential, reconcile an import shortage and r
     await fit(p)
     const job = await currentRecord(p, url)
     expect([job.stage, job.packages, job.delivery_variance.released]).toEqual(["delivered", 12, 11])
+  } finally {
+    await m.close()
+  }
+})
+
+test("Close an unrecovered import without a release or receipt, then reconcile service measures", async ({
+  page: p,
+  add,
+  browser,
+}) => {
+  const { key, date, stamp, qty, j, f, file, url, act, advance } = await importedBooks(
+    p,
+    add,
+    "PN764",
+    "963",
+  )
+  const m = await colleague(browser, add, "manager")
+  const next = (h: string) => day(-3) + "T" + h + ":00"
+  try {
+    const house = String((await currentRecord(p, file.link)).content.extra.houses[0].id)
+    await act(file.link, "review", { house, evidence: "Reviewed house waybill" })
+    const b = await act(file.link, "request", {
+      allocations: [{ house, ...qty, pieces: 12 }],
+      flights: [{ flight: f.id }],
+      recorded: true,
+      request_ref: "R-" + key,
+      confirmation: "Confirmed",
+    })
+    await advance("booked")
+    await act(b.link, "pack", { receipt: "Received twelve" })
+    await act(b.link, "receive", { at: stamp("05"), evidence: "Carrier custody" })
+    await act(b.link, "depart", { at: stamp("09"), evidence: "Uplift" })
+    await advance("departed")
+    await p.goto(b.link)
+    await open(p, "航段到货理货", {
+      at: date + "T21:00",
+      "tallies-0-pieces": "0",
+      evidence: "No books found",
+    })
+    await save(p)
+    await p.getByRole("link", { name: /^AIH\d+/ }).click()
+    await open(p, "核对未补回", {
+      at: next("09"),
+      pieces: "12",
+      reply: "Airline trace final",
+      evidence: "Reference 27",
+    })
+    await save(p)
+    await m.goto(p.url())
+    await open(m, "复核未补回", { at: next("10"), evidence: "Checked final status" })
+    await field(dialog(m), "decision").selectOption("approve")
+    await save(m)
+    await act(b.link, "handover", { evidence: "Final tally" })
+    await advance("arrived", day(-3))
+    await act(file.link, "reconcile", { received: next("11") + ":00+08:00", evidence: "Zero received" })
+    await p.goto(url)
+    await p.getByRole("link", { name: "核对未交付处置" }).click()
+    await p.setViewportSize({ width: 390, height: 844 })
+    await open(p, "申请未交付结案", {
+      agreed_at: next("12"),
+      customer: "Letter 412",
+      evidence: "Final claim outcome",
+      authority: "Written disposition",
+      accounts: "Reconciled by finance",
+    })
+    await save(p)
+    await fit(p)
+    await m.goto(p.url())
+    await open(m, "复核未交付结案", {
+      at: next("13"),
+      evidence: "Confirmed disposition and account records",
+    })
+    await field(dialog(m), "decision").selectOption("approve")
+    await save(m)
+    await expect(m.locator("h1 .badge")).toHaveText("未交付结案")
+    await p.goto(file.link)
+    await expect(p.locator("h1 .badge")).toHaveText("已办结（含未交付）")
+    await expect(button(p, "分单放货")).toHaveCount(0)
+    await p.goto(url + "?tab=charges")
+    await expect(p.locator("main")).toContainText("未交付计费核对")
+    await expect(p.locator("main")).not.toContainText("已签收")
+    await fit(p)
+    const current = await currentRecord(p, url)
+    expect(current.itinerary).toEqual(["draft", "booked", "departed", "arrived", "undelivered"])
+    await m.goto("/analytics?report=service&metric=undelivered&by=arrive&q=" + j.number)
+    await expect(m.locator(".mt-kpis [aria-pressed=true] b")).toHaveText("1")
+    await button(m, "追问报表").click()
+    const q = dialog(m).getByLabel("业务问题")
+    await q.fill("近30天未交付结案票数")
+    await q.press("Enter")
+    await expect(dialog(m).locator(".answer-basis").last()).toContainText(j.number)
   } finally {
     await m.close()
   }
