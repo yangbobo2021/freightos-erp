@@ -95,6 +95,52 @@ class BondTests(BondCase):
         self.act(b, "return", actual(), 400)
         self.assertEqual(BondMove.objects.filter(state="closed").count(), 2)
 
+        for source, site, reference, parent, rows in (
+            (
+                lot,
+                "WEST",
+                "A001",
+                None,
+                [
+                    ("admit", None, "10", "0", "0", "100.01"),
+                    ("reserve", a["number"], "10", "3", "0", "100.01"),
+                    ("leave", a["number"], "10", "3", "3", "100.01"),
+                    ("transfer", a["number"], "7", "0", "0", "70.01"),
+                ],
+            ),
+            (
+                child,
+                "EAST",
+                "ARR",
+                lot["number"],
+                [
+                    ("receive", a["number"], "3", "0", "0", "30"),
+                    ("reserve", b["number"], "3", "1", "0", "30"),
+                    ("leave", b["number"], "3", "1", "1", "30"),
+                    ("return", b["number"], "3", "0", "0", "30"),
+                ],
+            ),
+        ):
+            path = source["link"][1:] + "/download/ledger"
+            data = self.call("get", path, {"version": self.view(source)["version"]})
+            self.assertEqual(
+                (data["site"], data["reference"], data["parent"]), (site, reference, parent)
+            )
+            self.assertEqual(
+                (data["number"], data["owner"], data["shipment"], data["currency"]),
+                (source["number"], self.customer["number"], self.j["number"], "GBP"),
+            )
+            transactions = data["transactions"]
+            self.assertEqual(
+                [
+                    (x["kind"], x["movement"], x["stock"], x["reserved"], x["away"], x["exposure"])
+                    for x in transactions
+                ],
+                rows,
+            )
+            for x in transactions:
+                self.assertTrue(x["at"] and x["evidence"] and x["actor"])
+
     def test_shortage_freezes_and_requires_approved_loss_and_independent_recount(self):
         lot = self.stocked()
         self.act(lot, "count", actual(counted=9))

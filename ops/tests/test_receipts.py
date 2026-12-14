@@ -182,3 +182,90 @@ class ReceiptTests(BorderCase):
         with self.assertRaises(ValidationError):
             guard(self.job_model)
         self.assertEqual(Filing.objects.get().state, "cleared")
+
+    def test_release_is_specific_to_each_filing_and_verified_notice(self):
+        profile = self.profile()
+        first = self.approved_filing(p=profile)
+        original = self.job0
+        self.job0 = self.job()
+        self.cargo0 = self.cargo(self.job0)
+        self.bind(self.cls, self.cargo0)
+        second = self.approved_filing(e=self.approved(shipment=self.job0["id"]), p=profile)
+        pair = (first, second)
+        jobs = [Shipment.objects.get(pk=j["id"]) for j in (original, self.job0)]
+        states = ["approved", "approved"]
+        refs = ["", ""]
+        release = [None, None]
+        clearance = [None, None]
+        ids = [[], []]
+
+        def compare():
+            for n, filing in enumerate(pair):
+                result = self.extra(filing)
+                self.assertEqual(result["state"], states[n])
+                self.assertEqual(result["authority_ref"], refs[n])
+                self.assertCountEqual([x["message_id"] for x in result["events"]], ids[n])
+                self.assertEqual(result["released_at"], release[n])
+                self.assertEqual(result["cleared_at"], clearance[n])
+                if release[n]:
+                    guard(jobs[n])
+                else:
+                    with self.assertRaises(ValidationError):
+                        guard(jobs[n])
+                if clearance[n]:
+                    guard_step(jobs[n], Stage.CLOSED, self.today)
+                else:
+                    with self.assertRaises(ValidationError):
+                        guard_step(jobs[n], Stage.CLOSED, self.today)
+
+        compare()
+        for n, f in enumerate(pair):
+            identifier = f"SUB-{n}"
+            self.send(f, identifier)
+            ids[n].append(identifier)
+            states[n] = "sent"
+            compare()
+            for phase, expected in (
+                ("ack", "sent"),
+                ("registered", "registered"),
+                ("accepted", "accepted"),
+                ("held", "held"),
+                ("query", "query"),
+            ):
+                identifier = f"{phase.upper()}-{n}"
+                if phase == "accepted":
+                    refs[n] = f"AUTH-{n}"
+                self.notify(f, phase, identifier, refs[n])
+                ids[n].append(identifier)
+                states[n] = expected
+                compare()
+            self.notify(f, "released", f"BAD-{n}", "", 400)
+            self.notify(f, "combined", f"WRONG-{n}", f"AUTH-{1 - n}", 400)
+            compare()
+
+        for n, phases in ((1, ("combined",)), (0, ("released", "cleared"))):
+            f = pair[n]
+            for phase in phases:
+                identifier = f"{phase.upper()}-{n}"
+                self.notify(f, phase, identifier, refs[n])
+                ids[n].append(identifier)
+                self.act(f, "verify", self.ok, 400)
+                compare()
+                (event,) = [
+                    item for item in self.extra(f)["events"] if item["message_id"] == identifier
+                ]
+                self.assertEqual((event["kind"], event["status"]), (phase, "review"))
+                self.verified(f)
+                if phase in ("released", "combined"):
+                    release[n] = event["at"]
+                if phase in ("cleared", "combined"):
+                    clearance[n] = event["at"]
+                states[n] = "cleared" if clearance[n] else "released"
+                compare()
+
+        for n, f in enumerate(pair):
+            self.notify(f, "held", f"STOP-{n}", refs[n])
+            ids[n].append(f"STOP-{n}")
+            states[n] = "held"
+            release[n] = clearance[n] = None
+            compare()
