@@ -43,6 +43,7 @@ export type Line = {
   reason: string
   note: string
   payments: {
+    bank_share?: { currency: string; amount: string }
     id: number
     reference: string
     paid_on: string

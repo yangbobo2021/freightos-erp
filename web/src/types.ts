@@ -554,6 +554,7 @@ export interface Job extends Shipment {
   documents_count: number
 }
 export interface Payment extends Row {
+  bank_share?: { currency: string; amount: string } | null
   remittance: number | null
   remittance_number: string
   amount: string

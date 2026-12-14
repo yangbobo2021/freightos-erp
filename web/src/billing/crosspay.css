@@ -1,0 +1,33 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.cross-payment fieldset {
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.cross-payment p,
+.cross-payment h3,
+.cross-summary b {
+  overflow-wrap: anywhere;
+}
+.cross-summary {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  align-items: center;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.cross-summary h2 {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  font-size: 1.15rem;
+  margin: 0.3rem 0 0;
+}
+.cross-summary small {
+  display: block;
+}
+.cross-summary b {
+  font-variant-numeric: tabular-nums;
+}

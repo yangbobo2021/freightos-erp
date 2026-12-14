@@ -130,6 +130,7 @@ function Tabular({ result, age, period }: { result: List; age: boolean; period: 
         t("期初迁入净额", "Net carried in"),
         t("本期开立", "Billed"),
         t("冲减", "Credits"),
+        t("异币抵账净额", "Net cross-currency settlement"),
         t("现金净额", "Net cash"),
         t("期末预款", "Advances"),
         t("期末未结", "Closing"),
@@ -137,7 +138,17 @@ function Tabular({ result, age, period }: { result: List; age: boolean; period: 
       ]
   const keys = age
     ? ([...buckets, "overdue", "closing"] as const)
-    : (["opening", "transfer", "booked", "credits", "cash", "available", "closing", "overdue"] as const)
+    : ([
+        "opening",
+        "transfer",
+        "booked",
+        "credits",
+        "fx_applied",
+        "cash",
+        "available",
+        "closing",
+        "overdue",
+      ] as const)
   function cells(r: Summary) {
     return keys.map((k) => (
       <td className={"numeric " + (k === "overdue" && Number(r[k]) > 0 ? "overdue-amount" : "")} key={k}>

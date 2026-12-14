@@ -65,6 +65,7 @@ export function Detail({ data, edition }: { data: Report; edition?: Edition }) {
     [t("账单冲减", "Credits and voids"), s.credits],
     [ar ? t("收款核销", "Bank receipts") : t("付款核销", "Bank payments"), s.bank],
     [t("收付冲回", "Reversed"), s.reversed],
+    ...(s.fx_applied ? [[t("异币抵账净额", "Net cross-currency settlement"), s.fx_applied]] : []),
     [t("预款抵扣", "Advance applied"), s.offset],
     [t("抵扣冲回", "Reinstated"), s.restored],
     [t("期末未结", "Closing balance"), s.closing],
@@ -185,6 +186,12 @@ export function Detail({ data, edition }: { data: Report; edition?: Edition }) {
             <footer>
               {ar ? t("本期现金净流入", "Net cash received") : t("本期现金净流出", "Net cash paid")}{" "}
               <b>{amount(s.cash, c)}</b> ·{" "}
+              {s.fx_cash && (
+                <>
+                  {t("其中异币收付净额", "Including cross-currency cash")} <b>{amount(s.fx_cash, c)}</b>{" "}
+                  ·{" "}
+                </>
+              )}
               {t(
                 "预款仅在抵扣确认后减少未结账款。",
                 "Advances reduce the amount due only when applied.",
@@ -239,6 +246,7 @@ export function Detail({ data, edition }: { data: Report; edition?: Edition }) {
                         t("未结余额", "Due"),
                         t("预款变动", "Advance Δ"),
                         t("预款余额", "Advances"),
+                        ...(s.fx_cash ? [t("异币银行变动", "Cross-currency cash")] : []),
                       ].map((v, i) => (
                         <th key={v} className={i >= 3 ? "numeric" : ""}>
                           {v}
@@ -284,6 +292,9 @@ export function Detail({ data, edition }: { data: Report; edition?: Edition }) {
                             {m(v)}
                           </td>
                         ))}
+                        {s.fx_cash && (
+                          <td className="numeric">{x.cash_delta ? m(x.cash_delta) : "—"}</td>
+                        )}
                       </tr>
                     ))}
                   </tbody>

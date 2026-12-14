@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { RelatedPlans } from "../outcomes/related"
+import { CrossPay } from "../billing/crosspay"
 import { useState } from "react"
 import { Link, useParams } from "react-router-dom"
 import { Search, FilterX } from "lucide-react"
@@ -262,6 +263,9 @@ function RecordView({ o }: { o: Order }) {
                   </button>
                 </>
               )}
+              {o.state === "approved" && o.kind === "payment" && (
+                <CrossPay group={o} order={o} disabled={blocked} />
+              )}
               {o.state === "approved" && (
                 <button className="btn primary" disabled={blocked} onClick={() => ask("record")}>
                   {labels.record}
@@ -444,7 +448,14 @@ function RecordView({ o }: { o: Order }) {
                       </td>
                       <td>{x.paid_on}</td>
                       <td>{x.actor}</td>
-                      <td className="numeric">{amount(x.amount, c)}</td>
+                      <td className="numeric">
+                        {amount(x.amount, c)}
+                        {x.bank_currency !== c && (
+                          <small>
+                            {t("银行实付", "Bank payment")} · {amount(x.bank_amount, x.bank_currency)}
+                          </small>
+                        )}
+                      </td>
                       <td className="numeric">{amount(x.reversed, c)}</td>
                     </tr>
                   ))}

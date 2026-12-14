@@ -59,6 +59,8 @@ export type Order = Request & {
     reference: string
     evidence: string
     amount: string
+    bank_amount: string
+    bank_currency: string
     reversed: string
   }[]
 }

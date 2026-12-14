@@ -14,6 +14,7 @@ from ..models import Payment
 from ..money import formatted
 from .models import CollectionAction as Action
 from .open_balances import open_items
+from .snapshot import bank_share
 
 ZERO = Decimal(0)
 ACTIVE = ("expected", "part", "missed", "reconcile")
@@ -66,7 +67,7 @@ def receipts(ws, actions):
                 charge_id__in=ordered[start : start + 500],
             )
             .exclude(remittance__funds_move__kind="offset")
-            .select_related("remittance")
+            .select_related("remittance", "bank_share")
             .order_by("paid_on", "id")
         )
         for p in payments:
@@ -101,6 +102,7 @@ def result(a, items, bank):
                     amount=formatted(p.amount, a.currency),
                     paid_on=str(p.paid_on),
                     reversed=bool(p.reversed_reason),
+                    **({"bank_share": share} if (share := bank_share(p)) else {}),
                 )
             )
     due = max(amount - valid, ZERO)

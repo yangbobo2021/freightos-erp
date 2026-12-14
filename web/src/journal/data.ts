@@ -86,6 +86,7 @@ export type Report = {
 }
 export const accountNames = (t: T): Record<string, string> => ({
   cash: t("收付资金", "Cash movements"),
+  exchange: t("异币收付过渡", "Cross-currency clearing"),
   receivable: t("客户应收", "Receivables"),
   prepaid: t("供应商预付", "Supplier advances"),
   payable: t("供应商应付", "Payables"),

@@ -78,7 +78,14 @@ test("Recheck a delivered shipment after a finance colleague posts a last charge
     await expect(checks).toContainText("结案待处理 · 1")
     await p.setViewportSize({ width: 375, height: 812 })
     await fit(p)
-    await expect(checks.getByRole("link")).toHaveAttribute("href", file + "?tab=charges")
+    await expect(checks.getByRole("link", { name: /费用核销.*未核销费用/ })).toHaveAttribute(
+      "href",
+      file + "?tab=charges",
+    )
+    await expect(checks.getByRole("link", { name: /应付.*仅提醒/ })).toHaveAttribute(
+      "href",
+      file + "?tab=charges",
+    )
     await button(p, "分析此票").click()
     await button(dialog(p), "这票能结案吗？").click()
     const proof = dialog(p).locator(".answer-basis")

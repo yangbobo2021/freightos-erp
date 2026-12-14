@@ -24,6 +24,8 @@ export type Summary = {
   credits: string
   bank: string
   reversed: string
+  fx_applied?: string
+  fx_cash?: string
   offset: string
   restored: string
   closing: string
@@ -49,6 +51,7 @@ export type Event = {
   transaction: string
   inferred: boolean
   delta: string
+  cash_delta?: string
   funds: string
   tax: string
   balance: string
@@ -93,6 +96,10 @@ export const eventNames = (t: T): Record<string, string> => ({
   opening_return: t("期初转回", "Balance returned"),
   invoice: t("开立", "Invoice"),
   payment: t("收付", "Bank settlement"),
+  fx_payment: t("异币抵账", "Cross-currency settlement"),
+  fx_reversal: t("异币抵账冲回", "Settlement reversed"),
+  fx_cash: t("异币银行收付", "Cross-currency bank transfer"),
+  fx_return: t("异币银行冲回", "Bank transfer reversed"),
   reversal: t("收付冲回", "Reversal"),
   credit: t("冲减", "Credit"),
   void: t("作废", "Void"),

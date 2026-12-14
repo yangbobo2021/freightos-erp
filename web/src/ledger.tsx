@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { amount } from "./billing/data"
 import { useState } from "react"
 import { Link, useSearchParams, useParams } from "react-router-dom"
 import { ArrowRight, Search } from "lucide-react"
@@ -35,8 +36,16 @@ type Entry = {
   paid_on: string
   amount: string
   effective: string
+  applied_currency: string
+  exchange: null | { amount: string; currency: string; rate: string; terms?: string; evidence?: string }
   actor_name: string
-  allocations: (Payment & { charge: number; item: string; invoice: string })[]
+  allocations: (Payment & {
+    charge: number
+    item: string
+    invoice: string
+    currency: string
+    bank_amount: string | null
+  })[]
 }
 
 function sourceLabel(v: Entry["source"], t: ReturnType<typeof useLang>["t"]) {
@@ -326,9 +335,7 @@ export function Remittances() {
                         <td>
                           {r.currency} {money(r.cash, r.currency)}
                         </td>
-                        <td>
-                          {r.currency} {money(r.effective, r.currency)}
-                        </td>
+                        <td>{amount(r.effective, r.applied_currency)}</td>
                         <td>{r.actor_name}</td>
                       </tr>
                     ))}
@@ -365,7 +372,8 @@ function Reverse({ entry: r, close }: { entry: Entry; close: () => void }) {
       <form onSubmit={save.run}>
         <div className="modal-body stack">
           <Flag danger>
-            {r.reference} · {r.currency} {money(r.effective, r.currency)} ·{" "}
+            {r.reference} · {r.exchange && amount(r.cash, r.currency) + " / "}
+            {amount(r.effective, r.applied_currency)} ·{" "}
             {t(
               "本次将冲回所有仍有效的核销。此操作只更正系统记录。",
               "Reverse all active allocations in these records. No funds will be moved.",
@@ -429,10 +437,29 @@ export function RemittanceView() {
               [t("现金金额", "Cash"), data.currency + " " + money(data.cash, data.currency)],
               [t("登记人", "User"), data.actor_name],
               [t("原始金额", "Original"), data.currency + " " + money(data.amount, data.currency)],
-              [t("有效核销", "Applied"), data.currency + " " + money(data.effective, data.currency)],
+              [t("有效核销", "Applied"), amount(data.effective, data.applied_currency)],
             ]}
           />
         </Card>
+        {data.exchange && (
+          <Card title={t("异币收付", "Cross-currency settlement")}>
+            <DetailList
+              items={[
+                [t("原账抵扣", "Bill settlement"), amount(data.exchange.amount, data.applied_currency)],
+                [
+                  t("两端金额折算比", "Implied rate"),
+                  "1 " + data.applied_currency + " ≈ " + data.exchange.rate + " " + data.currency,
+                ],
+                ...(data.exchange.terms
+                  ? [[t("结算约定", "Settlement terms"), data.exchange.terms] as [string, string]]
+                  : []),
+                ...(data.exchange.evidence
+                  ? [[t("银行凭据", "Bank evidence"), data.exchange.evidence] as [string, string]]
+                  : []),
+              ]}
+            />
+          </Card>
+        )}
         <Card title={t("核销分摊", "Allocations")} flush>
           <div className="table-wrap">
             <table>
@@ -442,6 +469,7 @@ export function RemittanceView() {
                   <th>{t("账单号", "Invoice")}</th>
                   <th>{t("项目", "Item")}</th>
                   <th>{t("分摊金额", "Applied")}</th>
+                  {data.exchange && <th>{t("银行分摊", "Bank share")}</th>}
                   <th>{t("冲销原因", "Reversal reason")}</th>
                 </tr>
               </thead>
@@ -457,11 +485,22 @@ export function RemittanceView() {
                     <td>{r.item}</td>
                     <td>
                       {r.reversed_reason ? (
-                        <s>{money(r.amount, data.currency)}</s>
+                        <s>{amount(r.amount, r.currency)}</s>
                       ) : (
-                        money(r.amount, data.currency)
+                        amount(r.amount, r.currency)
                       )}
                     </td>
+                    {data.exchange && (
+                      <td>
+                        {r.bank_amount === null ? (
+                          "—"
+                        ) : r.reversed_reason ? (
+                          <s>{amount(r.bank_amount, data.currency)}</s>
+                        ) : (
+                          amount(r.bank_amount, data.currency)
+                        )}
+                      </td>
+                    )}
                     <td title={r.reversed_reason}>{r.reversed_reason || "—"}</td>
                   </tr>
                 ))}

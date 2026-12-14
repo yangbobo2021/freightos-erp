@@ -218,7 +218,15 @@ function Sections({ bill: b }: { bill: Bill }) {
                         ? t("已冲销", "Reversed") + " · " + p.reversed_reason
                         : t("有效", "Active")}
                     </td>
-                    <td className="numeric">{amount(p.amount, b.currency)}</td>
+                    <td className="numeric">
+                      {amount(p.amount, b.currency)}
+                      {p.bank_share && (
+                        <small>
+                          {t("银行分摊", "Bank share")} ·{" "}
+                          {amount(p.bank_share.amount, p.bank_share.currency)}
+                        </small>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

@@ -543,6 +543,7 @@ F103,ops/tests/test_credit_control.py::AirCredit.test_air_house_hold_does_not_co
 F103,ops/tests/test_credit_control.py::CreditDecisions.test_limit_uses_contract_customer_even_after_name_change
 F103,ops/tests/test_credit_control.py::CreditDecisions.test_waiver_scope_and_revision_are_checked_on_each_commitment
 F103,ops/tests/test_credit_control.py::SeaCredit.test_one_held_customer_stops_joint_sea_request_then_release
+F103,ops/tests/test_crosspay.py::Promises.test_customer_promise_uses_applied_currency_and_separate_bank_share
 F103,ops/tests/test_ledger.py::LedgerTests.test_due_bands_are_disjoint_and_use_the_open_amount
 F103,ops/tests/test_profit.py::Earnings.test_closing_aging_matches_period_statement_after_late_reversal_and_void
 F103,ops/tests/test_statements.py::PeriodTests.test_all_age_cutoffs_per_currency_even_when_paginated
@@ -968,6 +969,7 @@ G010,ops/tests/test_crosspay.py::Movement.test_statement_cash_belongs_only_to_ba
 G010,ops/tests/test_crosspay.py::Movement.test_two_balanced_native_books_one_cash_movement_no_synthetic_profit
 G010,ops/tests/test_crosspay.py::Posting.test_policy_uses_original_approved_payable_and_restores_payable_without_releasing_again
 G010,ops/tests/test_crosspay.py::Posting.test_same_remainder_uses_stable_charge_numbers_and_conserves_both_totals
+G010,ops/tests/test_crosspay.py::Promises.test_customer_promise_uses_applied_currency_and_separate_bank_share
 G010,ops/tests/test_funds.py::Payments.test_customer_deposit_offsets_across_lines_and_reversal_restores_funds
 G010,ops/tests/test_journal.py::FreightJournal.test_deposits_offset_reversal_and_refund_do_not_inflate_cash
 G010,ops/tests/test_journal.py::PeriodControls.test_newer_reversals_keep_closed_original_allocations_and_saved_version
@@ -987,6 +989,9 @@ G010,ops/tests/test_settlement.py::Settlement.test_selection_rechecks_even_hidde
 G010,ops/tests/test_statements.py::PeriodTests.test_same_deposit_only_contributes_to_cash_at_receipt_and_refund
 G010,web/tests/billing.spec.ts::Reconcile the selection across bill searches when a colleague collects on a hidden bill
 G010,"web/tests/billing.spec.ts::resolve a dispute, credit one line and reverse a payment across bills"
+G010,web/tests/crosspay.spec.ts::apply a reviewed supplier request using actual foreign cash and the exact approved allocation
+G010,web/tests/crosspay.spec.ts::apply a yen receipt to two USD jobs and reverse both native legs together
+G010,web/tests/crosspay.spec.ts::switch from a grouped bill without accidentally submitting its original bank form
 G010,web/tests/journal.spec.ts::Lock a reviewed freight register then reopen it without changing the original evidence
 G010,web/tests/questions.spec.ts::Reconcile this week's air receipt against an earlier invoice and the reversed allocation
 G010,"web/tests/remitnotice.spec.ts::client submits proof across two invoices before verification, posting and reversal"

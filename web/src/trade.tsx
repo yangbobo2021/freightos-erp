@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { CrossPay } from "./billing/crosspay"
 import { JobReference } from "./opening/prior"
 import { RelatedPlans } from "./outcomes/related"
 import { PaperLocale, usePaperLanguage } from "./paper-language"
@@ -514,38 +515,53 @@ export function ChargeView({ row, run }: PanelProps<Charge>) {
                 !(payment_review && row.direction === "AP") &&
                 !row.origin?.held &&
                 row.state === "invoiced" && (
-                  <button
-                    className="btn primary"
-                    onClick={() =>
-                      run({
-                        title: pay,
-                        path: base + "pay",
-                        version: row.version,
-                        body: (
-                          <Flag>
-                            {t(
-                              "仅登记已发生的收付款，可部分核销。",
-                              "Record a completed transaction, including a partial payment.",
-                            )}
-                          </Flag>
-                        ),
-                        inputs: [
-                          {
-                            key: "amount",
-                            type: "number",
-                            label: t("本次金额", "Amount") + " · " + row.currency,
-                            min: 0.001,
-                            max: row.outstanding,
-                            initial: row.outstanding,
-                          },
-                          { key: "reference", label: t("流水参考号", "Transaction reference") },
-                          { key: "paid_on", type: "date", initial: day(), max: day() },
-                        ],
-                      })
-                    }
-                  >
-                    {pay}
-                  </button>
+                  <>
+                    <CrossPay
+                      group={row}
+                      lines={[
+                        {
+                          charge: row.id,
+                          number: row.number,
+                          version: row.version,
+                          amount: row.outstanding,
+                          invoice: row.invoice,
+                          item: row.item,
+                        },
+                      ]}
+                    />
+                    <button
+                      className="btn primary"
+                      onClick={() =>
+                        run({
+                          title: pay,
+                          path: base + "pay",
+                          version: row.version,
+                          body: (
+                            <Flag>
+                              {t(
+                                "仅登记已发生的收付款，可部分核销。",
+                                "Record a completed transaction, including a partial payment.",
+                              )}
+                            </Flag>
+                          ),
+                          inputs: [
+                            {
+                              key: "amount",
+                              type: "number",
+                              label: t("本次金额", "Amount") + " · " + row.currency,
+                              min: 0.001,
+                              max: row.outstanding,
+                              initial: row.outstanding,
+                            },
+                            { key: "reference", label: t("流水参考号", "Transaction reference") },
+                            { key: "paid_on", type: "date", initial: day(), max: day() },
+                          ],
+                        })
+                      }
+                    >
+                      {pay}
+                    </button>
+                  </>
                 )}
             </>
           }
@@ -626,11 +642,24 @@ export function ChargeView({ row, run }: PanelProps<Charge>) {
                             p.reference
                           )}
                         </td>
-                        <td>{p.reversed_reason ? <s>{format(p.amount)}</s> : format(p.amount)}</td>
+                        <td>
+                          {p.reversed_reason ? <s>{format(p.amount)}</s> : format(p.amount)}
+                          {p.bank_share && (
+                            <small>
+                              {t("银行分摊", "Bank share")} · {p.bank_share.currency}{" "}
+                              {money(p.bank_share.amount, p.bank_share.currency)}
+                            </small>
+                          )}
+                        </td>
                         <td>{p.actor_name}</td>
                         <td title={p.reversed_reason}>{p.reversed_reason || "—"}</td>
                         <td>
-                          {lead && !p.reversed_reason && (
+                          {lead && !p.reversed_reason && p.bank_share && (
+                            <Link className="link" to={"/remittances/" + p.remittance}>
+                              {t("核对整笔", "Review transfer")}
+                            </Link>
+                          )}
+                          {lead && !p.reversed_reason && !p.bank_share && (
                             <button
                               className="btn tiny negative"
                               onClick={() =>

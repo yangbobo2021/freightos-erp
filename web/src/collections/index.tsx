@@ -200,7 +200,13 @@ function PromiseLine({ promise: p, code }: { promise: PromiseRecord; code: strin
           ) : (
             x.number
           )}
-          　{amount(x.amount, code)} {x.reversed && t("已冲回", "Reversed")}
+          　{amount(x.amount, code)}{" "}
+          {x.bank_share && (
+            <>
+              · {t("银行分摊", "Bank share")} {amount(x.bank_share.amount, x.bank_share.currency)}{" "}
+            </>
+          )}
+          {x.reversed && t("已冲回", "Reversed")}
         </small>
       ))}
     </div>

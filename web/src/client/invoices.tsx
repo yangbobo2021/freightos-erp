@@ -53,6 +53,8 @@ const views: Vocabulary = {
 }
 const events: Vocabulary = {
   payment: ["收款核销", "Receipt applied"],
+  fx_payment: ["异币抵账", "Cross-currency settlement"],
+  fx_reversal: ["异币抵账冲回", "Settlement reversed"],
   reversal: ["收款冲回", "Receipt reversed"],
   offset: ["预款抵扣", "Advance applied"],
   restore: ["抵扣冲回", "Advance restored"],

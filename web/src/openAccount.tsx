@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { CrossPay } from "./billing/crosspay"
 import { useEffect, useRef, useState } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { CheckCheck, Printer, Search } from "lucide-react"
@@ -380,6 +381,13 @@ export function OpenAccount({ party, currency, direction }: Scope) {
                 >
                   {t("申请付款", "Request payment")}
                 </Link>
+              )}
+              {canPay && (
+                <CrossPay
+                  group={data}
+                  disabled={!selected.size || waiting}
+                  lines={chosen.map((l) => ({ ...l, charge: l.id, amount: l.balance }))}
+                />
               )}
               {canPay && (
                 <button

@@ -9,6 +9,7 @@ from . import test_clientstatements as client
 from . import test_postings as performance
 from . import test_statements as statements
 from .test_clientbills import BillingClient
+from .test_collection import FollowCase
 from .test_journal import JournalCase
 from .test_profit import values
 from .test_questions import Ask
@@ -377,3 +378,31 @@ class Presentation(Foreign, Ask, BillingClient):
         other = self.create("customers", dict(name="Another customer"))
         Shipment.objects.filter(pk=self.jobs[0]["id"]).update(customer_id=other["id"])
         self.assertFalse(self.station(item)["original"])
+
+
+class Promises(Foreign, FollowCase):
+    def test_customer_promise_uses_applied_currency_and_separate_bank_share(self):
+        pk = self.issue()
+        self.promise("90")
+
+        def payment(ref, value, bank):
+            data = dict(charge=pk, version=Charge.objects.get(pk=pk).version, amount=value)
+            return self.apply(
+                self.receipt(data, reference=ref, bank_amount=bank, paid_on=self.date())
+            )
+
+        payment("TX-1", "50", "351")
+        state = self.lookup()["promise"]
+        self.assertEqual(
+            (state["paid"], state["remaining"], state["state"]), ("50.00", "40.00", "part")
+        )
+        self.assertEqual(state["receipts"][0]["bank_share"], dict(currency="CNY", amount="351.00"))
+        group = payment("TX-2", "40", "283.69")
+        done = self.lookup()["promise"]
+        self.assertEqual(
+            (done["paid"], done["remaining"], done["state"]), ("90.00", "0.00", "kept")
+        )
+        self.reverse(group)
+        reopened = self.lookup()["promise"]
+        self.assertEqual((reopened["paid"], reopened["remaining"]), ("50.00", "40.00"))
+        self.assertTrue(reopened["receipts"][-1]["reversed"])

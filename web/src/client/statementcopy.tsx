@@ -75,6 +75,7 @@ export function StatementPaper({
     [t("冲减", "Credits"), s.credits],
     [t("收款核销", "Receipts applied"), s.bank],
     [t("收款冲回", "Receipts reversed"), s.reversed],
+    ...(s.fx_applied ? [[t("异币抵账净额", "Net cross-currency settlement"), s.fx_applied]] : []),
     [t("预款抵扣", "Advances applied"), s.offset],
     [t("抵扣冲回", "Advances restored"), s.restored],
     [t("期末未结", "Closing"), s.closing],
@@ -130,6 +131,11 @@ export function StatementPaper({
       <div className="if-ends">
         <span>
           {t("本期现金净额", "Net cash")} · {m(s.cash)}
+          {s.fx_cash && (
+            <small>
+              {t("其中异币收付净额", "Including cross-currency cash")} · {m(s.fx_cash)}
+            </small>
+          )}
         </span>
         <span>
           {t("本期净税额", "Net tax")} · {m(s.tax)}
@@ -195,6 +201,11 @@ export function StatementPaper({
               <div>
                 <b>
                   {t("未结", "Due")} {m(e.delta)} → {m(e.balance)}
+                  {e.cash_delta && (
+                    <small>
+                      {t("银行变动", "Bank change")} · {m(e.cash_delta)}
+                    </small>
+                  )}
                 </b>
                 <small>
                   {t("预款", "Advances")} {m(e.funds)} → {m(e.available)}

@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { CrossPay } from "./crosspay"
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { useApp, useLang } from "../api"
@@ -106,7 +107,7 @@ export function Cash({
           </Flag>
           <div className="form-grid">
             <label>
-              {request ? t("申请金额", "Requested amount") : t("实收付金额", "Amount paid")}
+              {request ? t("申请金额", "Requested amount") : t("本次核销", "Amount to apply")} · {c}
               <input
                 name="amount"
                 required
@@ -217,6 +218,18 @@ export function Cash({
               </table>
             </div>
           )}
+          {!request && plan && (
+            <div>
+              <CrossPay
+                group={first}
+                disabled={submit.busy}
+                paidOn={date}
+                reference={ref}
+                bills={bills.map(({ id, version }) => ({ id, version }))}
+                lines={plan.items.filter((x) => thousandths(x.amount) > 0n)}
+              />
+            </div>
+          )}
           <small>
             {request
               ? t(
@@ -224,8 +237,8 @@ export function Cash({
                   "Oldest due first. Submit for independent review. No money is transferred.",
                 )
               : t(
-                  "先抵扣较早到期的费用。仅登记已经发生的收付款，未付余额保留在原账单。",
-                  "Oldest due first. Record only actual payments. The remainder stays on each bill.",
+                  "按原币抵扣较早到期的费用。银行币种不同时，核对分配后请选择「异币收付」。",
+                  "Apply the bill currency amount to the oldest due items first. Choose Cross-currency settlement after review if the bank currency differs.",
                 )}
           </small>
         </div>

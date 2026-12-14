@@ -12,6 +12,7 @@ export type Advice = {
   reason: string
 }
 type Receipt = {
+  bank_share?: { currency: string; amount: string }
   id: number
   remittance: number | null
   number: string
