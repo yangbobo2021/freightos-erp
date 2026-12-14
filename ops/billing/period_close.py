@@ -8,6 +8,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from ..access import LEADS, Conflict, next_number, record_event, require, revise
+from ..hubs.models import HubClearing, ProfitChange
 from ..opening.models import OpeningBatch, OpeningReturn
 from . import journal, lock
 from .models import BillCredit, FreightBill, JournalPage, PeriodReview
@@ -84,10 +85,33 @@ def blockers(ws, through):
             "line__batch_id", "number", "line__batch__system", "effective_on"
         )[:5]
     ]
-    return dict(
-        count=review.count() + credit.count() + imports.count() + corrections.count(),
-        items=bills + credits + opening + returns,
-    )
+    gateways = []
+    count = review.count() + credit.count() + imports.count() + corrections.count()
+    for kind in (HubClearing, ProfitChange):
+        planned = kind.objects.filter(
+            workspace=ws, state="review", billing__on__lte=through.isoformat()
+        )
+        count += planned.count()
+        for entry in planned.order_by("billing__on", "pk")[:5]:
+            gateways.append(
+                dict(
+                    gateway=entry.pk if kind is HubClearing else entry.clearing_id,
+                    number=entry.number,
+                    party=entry.report["client"],
+                    day=entry.billing["on"],
+                    event="gateway",
+                    bill=None,
+                )
+            )
+    items = bills + credits + opening + returns + gateways
+    for item in items:
+        if "gateway" in item:
+            item["to"] = f"/work/hub-clearing/{item['gateway']}"
+        elif "opening" in item:
+            item["to"] = f"/opening-balances/{item['opening']}"
+        else:
+            item["to"] = f"/bills/{item['bill']}"
+    return dict(count=count, items=items)
 
 
 def require_clear(ws, through):

@@ -327,16 +327,26 @@ F027,ops/tests/test_hubs.py::TransferTests.test_recount_and_cancel_downstream
 F027,ops/tests/test_shortdelivery.py::TransferDelivery.test_direct_customer_receipt_does_not_bypass_release_or_disclose_evidence
 F027,ops/tests/test_shortdelivery.py::TransferDelivery.test_reduced_order_requires_amendment_and_actual_signed_quantity
 F027,"web/tests/shortdelivery.spec.ts::Transit and cross-trade share a truck, split to air and rail and deliver only the authorized outturn"
+F028,ops/tests/test_hubbill.py::GatewayBills.test_borrowed_customer_charge_is_never_reissued_or_reversed
+F028,ops/tests/test_hubbill.py::GatewayBills.test_each_party_has_one_bill_one_charge_and_one_balance_entry
+F028,ops/tests/test_hubbill.py::GatewayBills.test_shared_reference_and_changed_headers_are_checked_before_posting
 F028,ops/tests/test_sharing.py::SharingTests.test_cost_owners_rounding_adjustments_and_reversal
 F028,ops/tests/test_sharing.py::SharingTests.test_loss_existing_income_and_withdraw
 F028,ops/tests/test_sharing.py::SharingTests.test_require_applicable_terms_and_recheck_before_posting
 F028,web/tests/hubs.spec.ts::receive hub freight and independently approve the agent clearing
+F029,ops/tests/test_hubbill.py::GatewayBills.test_borrowed_customer_charge_is_never_reissued_or_reversed
+F029,ops/tests/test_hubbill.py::GatewayBills.test_delta_batch_rejected_withdrawn_and_approved_without_partial_credit
+F029,ops/tests/test_hubbill.py::GatewayBills.test_dispute_restricts_only_its_own_party_and_cash_blocks_the_whole_reversal
+F029,ops/tests/test_hubbill.py::GatewayBills.test_each_party_has_one_bill_one_charge_and_one_balance_entry
+F029,ops/tests/test_hubbill.py::GatewayBills.test_review_windows_block_closure_and_frozen_period_blocks_new_adjustment
+F029,ops/tests/test_hubbill.py::GatewayBills.test_shared_reference_and_changed_headers_are_checked_before_posting
 F029,ops/tests/test_sharing.py::SharingTests.test_cost_owners_rounding_adjustments_and_reversal
 F029,ops/tests/test_sharing.py::SharingTests.test_require_applicable_terms_and_recheck_before_posting
 F029,web/tests/hubs.spec.ts::receive hub freight and independently approve the agent clearing
 F030,ops/tests/test_sharing.py::SharingTests.test_cost_owners_rounding_adjustments_and_reversal
 F030,ops/tests/test_sharing.py::SharingTests.test_loss_existing_income_and_withdraw
 F030,web/tests/hubs.spec.ts::receive hub freight and independently approve the agent clearing
+F031,ops/tests/test_hubbill.py::GatewayBills.test_delta_batch_rejected_withdrawn_and_approved_without_partial_credit
 F031,ops/tests/test_sharing.py::SharingTests.test_cost_owners_rounding_adjustments_and_reversal
 F031,web/tests/hubs.spec.ts::receive hub freight and independently approve the agent clearing
 F032,ops/tests/test_controls.py::TradeTests.test_authorities_aliases_fuzzy_and_review_gate
@@ -1115,6 +1125,10 @@ G008,ops/tests/test_concurrency.py::ConcurrentOperations.test_two_finance_users_
 G008,ops/tests/test_creditnotes.py::Credits.test_failure_on_second_original_rolls_back_first_and_rejection_allows_recheck
 G008,ops/tests/test_creditnotes.py::Credits.test_negative_note_against_partial_payment_has_tax_and_independent_review
 G008,ops/tests/test_creditnotes.py::Credits.test_two_originals_commit_once_and_cannot_split_or_reuse_reference
+G008,ops/tests/test_hubbill.py::GatewayBills.test_delta_batch_rejected_withdrawn_and_approved_without_partial_credit
+G008,ops/tests/test_hubbill.py::GatewayBills.test_dispute_restricts_only_its_own_party_and_cash_blocks_the_whole_reversal
+G008,ops/tests/test_hubbill.py::GatewayBills.test_each_party_has_one_bill_one_charge_and_one_balance_entry
+G008,ops/tests/test_hubbill.py::GatewayBills.test_review_windows_block_closure_and_frozen_period_blocks_new_adjustment
 G008,ops/tests/test_jobresults.py::Results.test_held_receipt_is_a_subset_of_outstanding_and_old_charge_years_stay_accessible
 G008,ops/tests/test_journal.py::CloseAssistance.test_local_close_review_tracks_charge_evidence_and_only_eligible_approvers
 G008,ops/tests/test_journal.py::CloseAssistance.test_pending_bill_has_direct_link_and_future_documents_do_not_block_yesterday
@@ -1136,6 +1150,7 @@ G008,"web/tests/carriage.spec.ts::Carrier waybill, final mile exception and part
 G008,"web/tests/clientbills.spec.ts::recipient confirms a bill, disputes an item and reads only the public resolution"
 G008,web/tests/clienthome.spec.ts::one client desk follows live shipments and drops signed invoices from the queue across languages
 G008,web/tests/creditnotes.spec.ts::match one supplier note to two AP bills and approve the full set independently
+G008,web/tests/hubs.spec.ts::receive hub freight and independently approve the agent clearing
 G008,web/tests/journal.spec.ts::Lock a reviewed freight register then reopen it without changing the original evidence
 G009,ops/tests/test_catalog.py::Names.test_bilingual_groups_in_answers_match_the_live_workbook_labels
 G009,ops/tests/test_clientstatements.py::ClientPeriods.test_client_sheet_ties_frozen_balance_and_links_only_named_bills
@@ -1174,6 +1189,7 @@ G010,ops/tests/test_crosspay.py::Posting.test_policy_uses_original_approved_paya
 G010,ops/tests/test_crosspay.py::Posting.test_same_remainder_uses_stable_charge_numbers_and_conserves_both_totals
 G010,ops/tests/test_crosspay.py::Promises.test_customer_promise_uses_applied_currency_and_separate_bank_share
 G010,ops/tests/test_funds.py::Payments.test_customer_deposit_offsets_across_lines_and_reversal_restores_funds
+G010,ops/tests/test_hubbill.py::GatewayBills.test_dispute_restricts_only_its_own_party_and_cash_blocks_the_whole_reversal
 G010,ops/tests/test_journal.py::FreightJournal.test_deposits_offset_reversal_and_refund_do_not_inflate_cash
 G010,ops/tests/test_journal.py::PeriodControls.test_newer_reversals_keep_closed_original_allocations_and_saved_version
 G010,ops/tests/test_opening.py::CarriedForward.test_partial_legacy_settlements_post_only_the_residual_by_currency
@@ -1196,6 +1212,7 @@ G010,"web/tests/billing.spec.ts::resolve a dispute, credit one line and reverse 
 G010,web/tests/crosspay.spec.ts::apply a reviewed supplier request using actual foreign cash and the exact approved allocation
 G010,web/tests/crosspay.spec.ts::apply a yen receipt to two USD jobs and reverse both native legs together
 G010,web/tests/crosspay.spec.ts::switch from a grouped bill without accidentally submitting its original bank form
+G010,web/tests/hubs.spec.ts::receive hub freight and independently approve the agent clearing
 G010,web/tests/journal.spec.ts::Lock a reviewed freight register then reopen it without changing the original evidence
 G010,web/tests/questions.spec.ts::Reconcile this week's air receipt against an earlier invoice and the reversed allocation
 G010,"web/tests/remitnotice.spec.ts::client submits proof across two invoices before verification, posting and reversal"

@@ -7,6 +7,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from ..access import FINANCE, Conflict, positive_id, require
+from ..models import Role
 from ..records import ReadRecords, text_input
 from ..report_read import consistent_read
 from . import contact, credits, service
@@ -14,7 +15,7 @@ from .models import BillCredit, BillLine, FreightBill
 from .snapshot import header, line_data, totals
 
 
-def bill_data(b, detail=True):
+def bill_data(b, detail=True, *, gateway_access=False):
     current = b.state != "cancelled"
     rows = [line_data(r, b.currency, actual=current, bank=detail) for r in b.current_lines]
     data = dict(
@@ -32,6 +33,14 @@ def bill_data(b, detail=True):
         data["credits"] = credits.list_credits(b)
         linked = getattr(b, "supplier_link", None)
         data["source"] = linked.source_id if linked else None
+        posting = getattr(b, "gateway_posting", None)
+        if posting:
+            item = dict(adjustment=bool(posting.change_id))
+            if gateway_access:
+                item.update(
+                    number=posting.clearing.number, link=f"/work/hub-clearing/{posting.clearing_id}"
+                )
+            data["gateway"] = item
         data["history"] = [dict(edition=v.edition, at=v.created_at) for v in b.history.all()]
     else:
         for key in ("memo", "office", "evidence", "reason", "tax_id", "address"):
@@ -41,7 +50,11 @@ def bill_data(b, detail=True):
 
 class Output(serializers.BaseSerializer):
     def to_representation(self, b):
-        return bill_data(b, detail=self.context["view"].action != "list")
+        return bill_data(
+            b,
+            detail=self.context["view"].action != "list",
+            gateway_access=self.context["request"].member.role in (*FINANCE, Role.AUDITOR),
+        )
 
 
 def bill_query():

@@ -437,6 +437,32 @@ export function BillDetails({ bill: live, updating }: { bill: Bill; updating: bo
           <div className="stack">
             {earlier && <Flag>{t("此为历史版本，不能操作。", "Historical edition, read only.")}</Flag>}
             {b.reason && <Flag danger>{b.reason}</Flag>}
+            {!earlier && live.gateway && (
+              <div className="bill-cart">
+                <span>
+                  <strong>
+                    {live.gateway.adjustment
+                      ? t("代理结算差额", "Agent adjustment")
+                      : t("分方结算", "Gateway billing")}
+                  </strong>
+                  {" · "}
+                  {live.state === "adjusting"
+                    ? t(
+                        "本批冲销已提交。请在分润记录中一并复核。",
+                        "The reversal is pending. Review the entire batch in Hub clearing.",
+                      )
+                    : t(
+                        "金额来自已复核的分润，调整和冲销由原结算统一办理。",
+                        "The approved allocation sets the amount. Adjustments and reversals are managed in Hub clearing.",
+                      )}
+                </span>
+                {live.gateway.link && (
+                  <Link className="btn" to={live.gateway.link}>
+                    {t("核对分润", "Review allocation")} · {live.gateway.number} <ArrowRight size={14} />
+                  </Link>
+                )}
+              </div>
+            )}
             {!earlier && live.source && (editor || workspace.role === "auditor") && (
               <div className="bill-cart">
                 <span>
@@ -519,7 +545,7 @@ export function BillDetails({ bill: live, updating }: { bill: Bill; updating: bo
                         </button>
                       )
                     )}
-                    {Number(b.balance) > 0 && (
+                    {!live.gateway && Number(b.balance) > 0 && (
                       <button className="btn" onClick={() => request(true)}>
                         {t("申请更正", "Request credit")}
                       </button>

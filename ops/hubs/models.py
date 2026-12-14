@@ -164,6 +164,7 @@ class HubClearing(Numbered):
     income = m.ForeignKey("ops.Charge", on_delete=m.PROTECT, null=True, related_name="hub_sources")
     reference = m.CharField(max_length=100)
     due = m.DateField()
+    billing = m.JSONField(default=dict)
     state = m.CharField(max_length=16, default="review")
     evidence = m.CharField(max_length=300)
     author = m.ForeignKey(Membership, on_delete=m.PROTECT, related_name="+")
@@ -188,6 +189,7 @@ class ProfitChange(Numbered):
     clearing = m.ForeignKey(HubClearing, on_delete=m.PROTECT, related_name="changes")
     reference = m.CharField(max_length=100)
     due = m.DateField()
+    billing = m.JSONField(default=dict)
     state = m.CharField(max_length=16, default="review")
     evidence = m.CharField(max_length=300)
     author = m.ForeignKey(Membership, on_delete=m.PROTECT, related_name="+")
@@ -206,6 +208,9 @@ class ProfitChange(Numbered):
 
 
 class HubPosting(Record):
+    bill = m.OneToOneField(
+        "ops.FreightBill", on_delete=m.PROTECT, null=True, related_name="gateway_posting"
+    )
     clearing = m.ForeignKey(HubClearing, on_delete=m.PROTECT, related_name="postings")
     change = m.ForeignKey(ProfitChange, on_delete=m.PROTECT, related_name="postings", null=True)
     party = m.ForeignKey(Customer, on_delete=m.PROTECT, related_name="hub_postings")

@@ -142,6 +142,7 @@ def issue(
     *,
     pass_through=False,
     account=None,
+    issue_on=None,
 ):
     if bool(job) == bool(account):
         raise ValidationError("请指定唯一核算对象。")
@@ -164,7 +165,7 @@ def issue(
         state="invoiced",
         pass_through=pass_through,
     )
-    balance.invoice(board.req, c)
+    balance.invoice(board.req, c, issue_on)
     record_event(
         board.req, c, "invoice", source=source.number, invoice=invoice, due=due, amount=amount
     )

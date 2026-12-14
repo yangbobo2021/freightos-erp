@@ -7,7 +7,7 @@ from ops.models import Charge, Role
 from .test_hubs import HubCase
 
 
-class SharingTests(HubCase):
+class SharingCase(HubCase):
     def setUp(self):
         super().setUp()
         self.manager = self.member(Role.MANAGER)
@@ -75,6 +75,8 @@ class SharingTests(HubCase):
     def form_data(self, t, p, **kwargs):
         return dict(self.preview(t, p, **kwargs), **self.operating)
 
+
+class SharingTests(SharingCase):
     def test_cost_owners_rounding_adjustments_and_reversal(self):
         j, p = self.finish()
         t = self.activate()

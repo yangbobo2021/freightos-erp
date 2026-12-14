@@ -2107,5 +2107,10 @@
   "承运凭据的申请或答复时刻不能晚于现在。": "Request and reply times cannot be in the future.",
   "承运人首次答复时刻早于申请。": "The carrier's first response precedes the request.",
   "申请与答复时刻没有变化。": "Neither request nor reply time changed.",
-  "凭据时刻不能晚于首次登记答复。": "Evidence cannot be dated later than the first logged response."
+  "凭据时刻不能晚于首次登记答复。": "Evidence cannot be dated later than the first logged response.",
+  "请在代理分润中处理同批账单的整组冲销。": "Reverse these bills together in Hub clearing.",
+  "请核对分润账单抬头与当前往来单位。": "Check the settlement name against the current party.",
+  "本次没有需要单独出账的往来。": "There are no new amounts to bill.",
+  "同一批次存在相同往来方和方向，请核对货主与代理。": "Check the client and agents. The same party and direction occur twice.",
+  "结算抬头或账单依据已变化，请退回重新制单。": "The settlement name or bill details have changed. Return this allocation for revision."
 }

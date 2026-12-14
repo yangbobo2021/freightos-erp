@@ -273,7 +273,7 @@ export function Credits({ bill: b }: { bill: Bill }) {
               </Link>
             </div>
           )}
-          {(x.state === "approved" || (x.state === "pending" && !x.source && can)) && (
+          {(x.state === "approved" || (x.state === "pending" && !x.source && !b.gateway && can)) && (
             <div className="card-header">
               {x.state === "approved" ? (
                 <Link className="btn" to={"?credit=" + x.id}>

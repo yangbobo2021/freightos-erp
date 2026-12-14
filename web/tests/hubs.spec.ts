@@ -1,7 +1,20 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { expect } from "@playwright/test"
 import { day } from "../src/labels"
-import { test, open, fill, save, fit, lookup, unique, button, dialog, field, colleague } from "./support"
+import {
+  test,
+  open,
+  fill,
+  save,
+  fit,
+  lookup,
+  unique,
+  button,
+  dialog,
+  field,
+  colleague,
+  printedPage,
+} from "./support"
 
 test("review onward transfers, release booked space and follow the job link", async ({
   page: p,
@@ -81,6 +94,7 @@ test("receive hub freight and independently approve the agent clearing", async (
   browser,
   add,
 }) => {
+  test.slow()
   const key = unique()
   const client = await add("customers", { name: "Consignee " + key })
   const agent = await add("customers", { name: "Transfer " + key })
@@ -188,7 +202,7 @@ test("receive hub freight and independently approve the agent clearing", async (
     await button(dialog(p), "查看方案").click()
     await expect(dialog(p)).toContainText("350.00")
     await button(dialog(p), "核对方案").click()
-    await fill(dialog(p), { reference: "REV" + key, due: day(9), evidence: "Audited" })
+    await fill(dialog(p), { reference: "REV" + key, bill_on: day(), due: day(9), evidence: "Audited" })
     await save(p, "保存")
     await expect(p.locator("h1 .badge")).toHaveText("待复核")
     await review(p.url(), "复核分润", "已出账")
@@ -200,11 +214,80 @@ test("receive hub freight and independently approve the agent clearing", async (
     await button(dialog(p), "查看方案").click()
     await expect(dialog(p)).toContainText("340.00")
     await button(dialog(p), "核对方案").click()
-    await fill(dialog(p), { reference: "DIFF" + key, due: day(8), evidence: "Extra help" })
+    await fill(dialog(p), {
+      reference: "DIFF" + key,
+      bill_on: day(),
+      due: day(8),
+      evidence: "Extra help",
+    })
     await save(p)
     await expect(p.locator("main")).toContainText("调整待复核")
+    const pending = new URL(p.url()).pathname
+    await peer.goto("/periods")
+    const blocked = peer.locator('.jr-blockers a[href="' + pending + '"]')
+    await expect(blocked).toContainText("分润制单")
+    await blocked.click()
+    await expect(peer.locator("main")).toContainText("调整待复核")
     await review(p.url(), "复核差额", "已出账")
     await expect(peer.locator("main")).toContainText("340.00")
+    const source = peer.url()
+    const bills = peer.locator('main a[href^="/bills/"]')
+    await expect(bills).toHaveCount(3)
+    const original = await bills.nth(1).getAttribute("href")
+    const adjustment = await bills.nth(2).getAttribute("href")
+    const clientBill = await bills.nth(0).getAttribute("href")
+    await bills.nth(1).click()
+    await expect(peer.locator(".bill-facts")).toContainText("USD 210.00")
+    await expect(button(peer, "申请更正")).toHaveCount(0)
+    await peer.getByLabel("打印语言").selectOption("en")
+    const copy = await printedPage(peer)
+    expect(copy).toContain("Hub settlement")
+    expect(copy).toContain("Transfer " + key)
+    expect(copy).toContain("USD 210.00")
+    expect(copy).not.toMatch(/Consignee|560\.00|350\.00|340\.00|Signed approval|Audited|Extra help/)
+    await open(peer, "登记异议", { evidence: "Hub dispute", reason: "Receipt check" })
+    await save(peer, "确认记录")
+    await expect(peer.locator(".bill-tag")).toHaveText("有异议")
+    await expect(button(peer, "按账单核销")).toHaveCount(0)
+    await peer.getByRole("link", { name: /核对分润/ }).click()
+    await expect(peer).toHaveURL(source)
+    await expect(
+      peer.locator("tr").filter({ has: peer.locator('a[href="' + original + '"]') }),
+    ).toContainText("有异议")
+    await peer.goto(adjustment!)
+    await expect(peer.locator(".bill-facts")).toContainText("USD 10.00")
+    await peer.getByLabel("打印语言").selectOption("en")
+    const change = await printedPage(peer)
+    expect(change).toContain("Hub adjustment")
+    expect(change).toContain("USD 10.00")
+    expect(change).not.toMatch(/210\.00|340\.00|Extra help|Consignee/)
+    await p.goto(source)
+    await open(p, "撤回最近调整", { evidence: "Correct the handling fee" })
+    await save(p)
+    await expect(p.locator("main")).toContainText("整批冲销待复核")
+    await peer.reload()
+    await expect(peer.locator(".bill-tag")).toHaveText("更正待审")
+    await expect(button(peer, "批准更正")).toHaveCount(0)
+    await review(source, "处理整批冲销", "已出账")
+    await expect(peer.locator("main")).toContainText("已冲销")
+    await peer.goto(original!)
+    await open(peer, "解决异议", { evidence: "Scanned receipt", reason: "Agreed" })
+    await save(peer, "确认记录")
+    await open(peer, "按账单核销", { amount: "160", reference: "Part-" + key })
+    await button(dialog(peer), "核对分配").click()
+    await save(peer, "确认核销")
+    await expect(peer).toHaveURL(/\/remittances\/\d+$/)
+    await peer.goto(source)
+    await expect(
+      peer.locator("tr").filter({ has: peer.locator('a[href="' + original + '"]') }),
+    ).toContainText("50.00")
+    await peer.goto(clientBill!)
+    await peer.getByLabel("打印语言").selectOption("en")
+    const ar = await printedPage(peer)
+    expect(ar).toContain("Consignee " + key)
+    expect(ar).toContain("USD 560.00")
+    expect(ar).not.toMatch(/Transfer |210\.00|340\.00|350\.00|Signed approval/)
+    await peer.setViewportSize({ width: 375, height: 780 })
     await fit(peer)
   } finally {
     await peer.close()

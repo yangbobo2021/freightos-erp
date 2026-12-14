@@ -6,8 +6,13 @@ import { amount, type Bill } from "./data"
 export function Paper({ bill: b, language }: { bill: Bill; language: PaperLanguage }) {
   const text = paperText(language)
   const ar = b.direction === "AR"
-  const title = ar ? "货运费用账单" : "供应商费用核对单"
-  const enTitle = ar ? "Freight bill" : "Supplier bill reconciliation"
+  const [title, enTitle] = b.gateway
+    ? b.gateway.adjustment
+      ? ["联运结算差额单", "Hub adjustment"]
+      : ["联运费用结算单", "Hub settlement"]
+    : ar
+      ? ["货运费用账单", "Freight bill"]
+      : ["供应商费用核对单", "Supplier bill reconciliation"]
   const former = !!b.approved_at
   return (
     <article className="only-print sheet bill-paper" lang={language === "dual" ? undefined : language}>

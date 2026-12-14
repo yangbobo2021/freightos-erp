@@ -13,6 +13,7 @@ from ..charge_sources import issue, withdraw
 from ..models import Charge
 from ..money import cash, distribute, formatted, require_amount
 from ..records import ensure_open
+from . import bills
 from .common import current, touch
 from .models import HubPosting
 
@@ -312,24 +313,28 @@ def post(board, r, change=None):
         if stamp != r.snapshot or check != report:
             raise Conflict("结算依据已变更，请退回重新测算。")
 
-    def book(party, name, item, amount):
-        if not amount:
-            return
+    day = bills.verify(board, r, change)
+    batch = []
+    for party, name, amount in bills.parties(job, report, change=bool(change), income=r.income_id):
         side = "AP" if amount > 0 else "AR"
+        title = "Hub adjustment" if change else "Hub settlement"
         charge = issue(
-            board, src, job, side, name, item, report["code"], abs(amount), src.reference, src.due
+            board,
+            src,
+            job,
+            side,
+            name,
+            title + " · " + src.number,
+            report["code"],
+            abs(amount),
+            src.reference,
+            src.due,
+            issue_on=day,
         )
-        board.add(HubPosting, clearing=r, change=change, charge=charge, party_id=party)
-
-    if not change and not r.income_id:
-        book(job.customer_id, report["client"], "Hub · " + src.number, -Decimal(report["revenue"]))
-    for e in report["shares"][1:]:
-        book(
-            e["id"],
-            e["name"],
-            ("Hub adjustment · " if change else "Hub settlement · ") + src.number,
-            Decimal(e["change" if change else "balance"]),
-        )
+        posting = board.add(HubPosting, clearing=r, change=change, charge=charge, party_id=party)
+        if day:
+            batch.append(bills.bind(board, src, posting, day))
+    bills.finalize(board.req, batch)
     touch(board.req, job, "hub_settled", source=src.number)
     if change:
         record_event(board.req, change, "issued", r.number)
@@ -338,6 +343,8 @@ def post(board, r, change=None):
 
 def reverse(board, r, change, proof):
     src = change or r
+    if src.billing:
+        return bills.request_void(board, r, change, proof)
     ensure_open(r.plan.shipment)
     for p in r.postings.filter(change=change).select_related("charge__shipment"):
         withdraw(board, src, p.charge, proof)

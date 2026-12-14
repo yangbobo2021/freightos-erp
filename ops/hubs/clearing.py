@@ -1,4 +1,6 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
+from django.db.models import Exists, OuterRef
+
 from ..access import FINANCE, LEADS, Conflict, record_event, revise
 from ..boards.base import (
     command,
@@ -13,16 +15,25 @@ from ..boards.base import (
     suggestions,
     table,
 )
-from ..boards.forms import Lookup, day, lines, number, pair, proof, ref, text
+from ..boards.forms import Lookup, choice, day, lines, number, pair, proof, ref, text
 from ..boards.freight import ensure
+from ..ledger import received
 from ..models import Charge, Customer, Role
 from ..money import formatted
 from ..records import ensure_open
+from . import bills
 from .common import HubBoard
-from .models import HubAgreement, HubClearing, HubPlan, ProfitChange
+from .models import HubAgreement, HubClearing, HubPlan, HubPosting, ProfitChange
 from .sharing import STATUS, post, price, report_sections, reverse, settled, split
 from .terms import REVIEW_FIELDS, verify
 
+ENTRY = {
+    "invoiced": "未结|Open",
+    "paid": "已结清|Settled",
+    "held": "有异议|Disputed",
+    "adjusting": "冲销待复核|Reversal pending",
+    "void": "已冲销|Reversed",
+}
 TERMS = Lookup(
     HubAgreement,
     ("number", "label", "origin", "destination", "client__name"),
@@ -57,6 +68,12 @@ SOURCE = [
 CONFIRM = [
     text("reference", "结算批号|Settlement reference", 100),
     day("due", "到期日|Due date"),
+    day(
+        "bill_on",
+        "分方制单日|Separate billing date",
+        False,
+        hint="填写后按批号为每个往来方出具独立账单。留空仅登记外部凭据。|Set to issue separate bills under this reference. Leave blank to record external documents only.",
+    ),
     proof("结算凭据|Evidence"),
 ]
 DIFF = lines(
@@ -80,7 +97,7 @@ def last(r):
 
 
 def adjustable(r):
-    return r.state == "issued" and waiting(r) is None
+    return r.state == "issued" and waiting(r) is None and not bills.pending(r)
 
 
 @register
@@ -116,10 +133,33 @@ class Clearings(HubBoard):
         "plan__shipment__customer_name",
         "terms__label",
         "changes__reference",
+        "postings__bill__number",
+        "postings__charge__number",
         "terms__partners__agent__name",
     )
 
+    def query(self):
+        linked = HubPosting.objects.filter(clearing_id=OuterRef("pk"))
+        return (
+            super()
+            .query()
+            .annotate(
+                reversing=Exists(linked.filter(bill__state="adjusting")),
+                changing=Exists(
+                    ProfitChange.objects.filter(clearing_id=OuterRef("pk"), state="review")
+                ),
+                disputed=Exists(linked.filter(bill__state="held")),
+            )
+        )
+
     def row(self, r):
+        status = state(r.state, self.states)
+        if r.reversing:
+            status = state("adjusting", ENTRY)
+        elif r.changing:
+            status = state("review", {"review": "调整待复核|Change pending"})
+        elif r.disputed:
+            status = state("held", ENTRY)
         code = " " + r.report["code"]
         return [
             link(r, self.slug),
@@ -128,7 +168,7 @@ class Clearings(HubBoard):
             r.report["client"],
             r.report["margin"] + code,
             r.report["retained"] + code,
-            state(r.state, self.states),
+            status,
         ]
 
     def display(self, r):
@@ -140,7 +180,8 @@ class Clearings(HubBoard):
                 ("计划|Plan", link(r.plan, "hub-plans")),
                 ("协议|Agreement", link(r.terms, "hub-terms")),
                 ("单票|Shipment", external(r.plan.shipment, "shipments")),
-                ("沿用应收|Prior revenue", r.income.number if r.income else ""),
+                ("沿用应收|Prior revenue", external(r.income, "charges") if r.income else ""),
+                ("分方制单日|Separate billing date", r.billing.get("on") or "—"),
                 ("参考|Reference", r.reference),
                 ("到期|Due", str(r.due)),
                 ("制单|Author", r.author.user.username),
@@ -155,27 +196,40 @@ class Clearings(HubBoard):
             [
                 "批号|Reference",
                 "费用号|Charge",
+                "分方账单|Bill",
                 "方向|Side",
                 "参与方|Party",
                 "金额|Amount",
+                "未结|Open",
                 "状态|State",
             ],
             [
                 [
                     p.charge.invoice,
-                    p.charge.number,
+                    external(p.charge, "charges"),
+                    external(p.bill, "bills") if p.bill_id else "—",
                     p.charge.direction,
                     p.charge.party,
                     formatted(p.charge.amount, r.terms.currency),
-                    p.charge.state,
+                    formatted(
+                        p.charge.amount - received(p.charge) if p.charge.state == "invoiced" else 0,
+                        r.terms.currency,
+                    ),
+                    state(
+                        p.bill.state if p.bill_id and p.bill.state != "issued" else p.charge.state,
+                        ENTRY,
+                    ),
                 ]
-                for p in r.postings.select_related("charge").order_by("id")
+                for p in r.postings.select_related("charge", "bill")
+                .prefetch_related("charge__payments")
+                .order_by("id")
             ],
         )
         history = table(
             "各次调整|Adjustments",
             [
                 "版本|Change",
+                "分方制单日|Separate billing date",
                 "状态|State",
                 "参考|Ref",
                 "经办|Prepared",
@@ -187,6 +241,7 @@ class Clearings(HubBoard):
             [
                 [
                     x.number,
+                    x.billing.get("on") or "—",
                     state(x.state, STATUS),
                     x.reference,
                     x.author.user.username,
@@ -216,7 +271,17 @@ class Clearings(HubBoard):
             for x in reversed(revisions)
         ]
         sections = [heading, *report_sections(current), charges]
+        pending_reversal = bills.pending(r)
+        draft = waiting(r) or r
+        proof = (
+            bills.proof_table(r)
+            if pending_reversal
+            else bills.header_table(draft)
+            if draft.state == "review" and draft.billing
+            else None
+        )
         return page(
+            proof,
             *sections,
             history,
             *reports,
@@ -226,11 +291,18 @@ class Clearings(HubBoard):
                     "warning",
                 )
             ]
-            if waiting(r)
+            if draft != r
+            else [
+                note(
+                    "整批冲销待复核，相关账单已暂停核销。请逐张核对冲销依据。|Batch reversal pending. Payments on those bills are suspended. Check each proposed credit.",
+                    "warning",
+                )
+            ]
+            if pending_reversal
             else [],
             prints=[
                 {
-                    "title": pair("代理结算核对件|Clearing statement"),
+                    "title": pair("内部核对件 · 含全部参与方|Internal allocation · all parties"),
                     "code": r.number,
                     "sections": sections,
                     "footer": pair(STATUS[r.state]),
@@ -238,10 +310,13 @@ class Clearings(HubBoard):
             ],
             extra={
                 "state": r.state,
+                "billing": r.billing,
+                "pending_reversal": pending_reversal,
                 "original": r.report,
                 "current": current,
                 "changes": [
-                    {"number": x.number, "state": x.state, "report": x.report} for x in revisions
+                    {"number": x.number, "state": x.state, "report": x.report, "billing": x.billing}
+                    for x in revisions
                 ],
             },
         )
@@ -271,7 +346,18 @@ class Clearings(HubBoard):
         report, key = price(d["terms"], d["plan"], d["income"])
         if key != d["snapshot"]:
             raise Conflict("请根据当前依据重新测算。")
-        return self.add(HubClearing, "HC", author=self.req.member, report=report, **d)
+        billing = bills.basis(
+            self.req,
+            d["plan"].shipment,
+            report,
+            d["reference"],
+            d.pop("bill_on"),
+            d["due"],
+            income=d["income"],
+        )
+        return self.add(
+            HubClearing, "HC", author=self.req.member, report=report, billing=billing, **d
+        )
 
     @command(
         "review",
@@ -321,8 +407,23 @@ class Clearings(HubBoard):
             and not r.changes.filter(reference=d["reference"]).exists(),
             "请使用新的调整批号。",
         )
+        billing = bills.basis(
+            self.req,
+            r.plan.shipment,
+            report,
+            d["reference"],
+            d.pop("bill_on"),
+            d["due"],
+            change=True,
+        )
         change = self.add(
-            ProfitChange, "HX", clearing=r, author=self.req.member, report=report, **d
+            ProfitChange,
+            "HX",
+            clearing=r,
+            author=self.req.member,
+            report=report,
+            billing=billing,
+            **d,
         )
         record_event(self.req, change, "proposed", r.number, reference=change.reference)
 
@@ -349,6 +450,7 @@ class Clearings(HubBoard):
         "撤回最近调整|Reverse latest adjustment",
         [proof()],
         roles=LEADS,
+        help="有分方账单时会整批提交冲销复核。仅外部登记时直接撤回。|Separate bills require approval of the full batch reversal. External entries reverse immediately.",
         when=lambda r: adjustable(r) and last(r) is not None,
     )
     def reverse(self, r, d):
@@ -359,7 +461,30 @@ class Clearings(HubBoard):
         "撤回结算|Reverse settlement",
         [proof()],
         roles=LEADS,
+        help="有分方账单时会整批提交冲销复核。仅外部登记时直接撤回。|Separate bills require approval of the full batch reversal. External entries reverse immediately.",
         when=lambda r: adjustable(r) and last(r) is None,
     )
     def void(self, r, d):
         reverse(self, r, None, d["evidence"])
+
+    @command(
+        "resolve",
+        "处理整批冲销|Review batch reversal",
+        [
+            choice(
+                "decision",
+                "决定|Decision",
+                {
+                    "approve": "同意冲销|Approve",
+                    "reject": "退回|Reject",
+                    "withdraw": "撤回我的申请|Withdraw my request",
+                },
+            ),
+            proof("处理依据|Review evidence"),
+        ],
+        roles=LEADS,
+        style="primary",
+        when=bills.pending,
+    )
+    def resolve(self, r, d):
+        bills.resolve(self, r, last(r), d["decision"], d["evidence"])

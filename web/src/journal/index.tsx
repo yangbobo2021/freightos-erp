@@ -243,12 +243,9 @@ function Register({ id }: { id?: string }) {
                 </strong>
                 <div className="jr-blockers">
                   {blocked.items.map((x) => (
-                    <Link
-                      className="link"
-                      to={x.opening ? "/opening-balances/" + x.opening : "/bills/" + x.bill}
-                      key={x.number}
-                    >
-                      {x.day} · {events(t)[x.event]} · {x.number} · {x.party} →
+                    <Link className="link" to={x.to} key={x.number}>
+                      {x.day} · {x.gateway ? t("分润制单", "Hub billing") : events(t)[x.event]} ·{" "}
+                      {x.number} · {x.party} →
                     </Link>
                   ))}
                 </div>

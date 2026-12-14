@@ -120,6 +120,7 @@ export type Credit = {
   }[]
 }
 export type Bill = Summary & {
+  gateway?: { adjustment: boolean; number?: string; link?: string }
   run?: { id: number; number: string } | null
   source: number | null
   credits: Credit[]

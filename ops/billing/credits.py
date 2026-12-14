@@ -113,7 +113,15 @@ def adjustments(b, kind, items, day):
     return results
 
 
-def propose(req, b, *, payload=None, note=None, identity=None):
+def check_gateway(b, posting):
+    origin = getattr(b, "gateway_posting", None)
+    if origin or posting:
+        if not origin or not posting or origin != posting or posting.workspace_id != b.workspace_id:
+            raise ValidationError("请在代理分润中处理同批账单的整组冲销。")
+
+
+def propose(req, b, *, payload=None, note=None, identity=None, posting=None):
+    check_gateway(b, posting)
     check_state(b, ("held", "issued"))
     if b.funds_lines.filter(active=True).exists():
         raise ValidationError("请先撤回该账单的待办付款申请。")
@@ -152,7 +160,8 @@ def propose(req, b, *, payload=None, note=None, identity=None):
     return credit
 
 
-def decide(req, b, decision, reason, *, note_id=None):
+def decide(req, b, decision, reason, *, note_id=None, posting=None):
+    check_gateway(b, posting)
     check_state(b, ("adjusting",))
     credit = b.credits.filter(state="pending").first()
     if not credit:

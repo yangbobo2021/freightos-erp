@@ -177,7 +177,7 @@ def answer(q):
                 label=x["number"],
                 value=str(x["day"]),
                 note=x["party"],
-                to=f"/opening-balances/{x['opening']}" if "opening" in x else f"/bills/{x['bill']}",
+                to=x["to"],
             )
             for x in remaining["items"]
         )

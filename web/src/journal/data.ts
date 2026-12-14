@@ -74,6 +74,8 @@ export type Report = {
       number: string
       bill: number | null
       opening?: number
+      gateway?: number
+      to: string
       party: string
       day: string
       event: string
