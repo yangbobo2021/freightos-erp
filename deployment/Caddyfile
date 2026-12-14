@@ -4,7 +4,11 @@
     skip_install_trust
 }
 
-{$PORTFOLD_HOSTS} {
+http://{$PORTFOLD_HOSTS} {
+    redir {$PORTFOLD_ORIGIN}{uri} permanent
+}
+
+https://{$PORTFOLD_HOSTS} {
     encode zstd gzip
     reverse_proxy app:8000
 }

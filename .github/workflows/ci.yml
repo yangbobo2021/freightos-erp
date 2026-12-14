@@ -71,6 +71,11 @@ jobs:
         run: sudo apt-get install -y postgresql postgresql-client
       - name: Test workflows, launches and recovery
         run: ./scripts/verify.sh --${{ matrix.surface }}-only ${{ matrix.product }}
+      - name: Check separation of server and maintenance database access
+        if: matrix.product == 'base' && matrix.surface == 'postgres'
+        run: |
+          .venv/bin/python manage.py collectstatic --noinput
+          .venv/bin/python scripts/deployment_roles.py
 
   transfer:
     name: Prepare synthetic snapshot

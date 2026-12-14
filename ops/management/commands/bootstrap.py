@@ -13,6 +13,13 @@ from ops.models import LoginAttempt, Workspace
 class Command(BaseCommand):
     help = "Create the first organization and its administrator via an interactive prompt."
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--training",
+            action="store_true",
+            help="Create a separate workspace populated with fictional cases.",
+        )
+
     @transaction.atomic
     def handle(self, *args, **options):
         require_active()
@@ -33,4 +40,8 @@ class Command(BaseCommand):
         except ValidationError as error:
             raise CommandError(str(error.detail)) from error
         initialize(company, user)
+        if options["training"]:
+            from ops.training import populate
+
+            populate(initialize("港序 · 培训空间", user, training=True), user)
         self.stdout.write(self.style.SUCCESS("Workspace ready"))

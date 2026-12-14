@@ -88,6 +88,7 @@ services:
         condition: service_healthy
     environment:
       PORTFOLD_HOSTS: ${PF_HOST:?}
+      PORTFOLD_ORIGIN: https://${PF_HOST:?}:${PF_HTTPS:?}
     ports:
       - "${PF_BIND:?}:${PF_HTTP:?}:80"
       - "${PF_BIND:?}:${PF_HTTPS:?}:443"

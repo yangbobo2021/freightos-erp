@@ -1,0 +1,52 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+name: Rehearse HTTPS deployment
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/deployment.yml"
+      - "deployment/**"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "ops/management/commands/bootstrap.py"
+      - "portfold/settings.py"
+      - "web/https.config.ts"
+      - "web/package-lock.json"
+      - "uv.lock"
+      - "scripts/deployment_roles.py"
+permissions:
+  contents: read
+concurrency:
+  group: deployment-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  rehearsal:
+    name: Production image, TLS, freight operations and recovery
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: /tmp/portfold-rehearsal-browsers
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install the browser and locked dependencies
+        run: |
+          python -m pip install uv==0.11.8
+          uv sync --frozen
+          npm --prefix web ci --no-fund --no-audit
+          web/node_modules/.bin/playwright install --with-deps chromium
+          sudo apt-get install -y fonts-noto-cjk libnss3-tools
+          .venv/bin/ruff check deployment
+          .venv/bin/ruff format --check deployment
+      - name: Serve on loopback, exercise forwarding and prove the restored cutover
+        run: .venv/bin/python -u -m deployment.rehearse
