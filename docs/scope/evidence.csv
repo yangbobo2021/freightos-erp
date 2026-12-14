@@ -479,6 +479,7 @@ F042,ops/tests/test_correspondence.py::Correspondence.test_local_scan_attributio
 F042,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
 F042,ops/tests/test_insights.py::InsightsTests.test_external_model_requires_opt_in_and_preserves_business_data
 F042,ops/tests/test_provenance.py::ProviderChecks.test_bind_evidence_to_source_revision_scope_and_operator
+F042,ops/tests/test_provenance.py::ProviderChecks.test_suggestions_on_distinct_documents_require_a_separate_current_human_review
 F042,ops/tests/test_provenance.py::ProviderChecks.test_validate_quotes_scope_and_reprice_only_after_individual_review
 F042,ops/tests/test_triage.py::RouteReview.test_actor_file_role_scope_and_reassignment_all_rechecked
 F042,web/tests/provenance.spec.ts::Choose an annotated field and keep local measurements without a second provider submission
@@ -1222,6 +1223,7 @@ G006,ops/tests/test_dispatches.py::NoticeTests.test_intent_and_one_recipient_onl
 G006,ops/tests/test_dispatches.py::NoticeTests.test_pack_requires_scope_and_tracks_each_item_separately
 G006,ops/tests/test_dispatches.py::NoticeTests.test_replaced_pack_obsolete_text_and_corrupt_attachment_cannot_be_used
 G006,ops/tests/test_dispatches.py::NoticeTests.test_scoped_intent_address_and_confirmed_language_history
+G006,ops/tests/test_notice_release.py::NoticeRelease.test_each_recipient_and_new_edition_requires_review_before_delivery
 G006,web/tests/delivery.spec.ts::publish reviewed client files and confirm receipt separately from the notice
 G006,web/tests/notices.spec.ts::prepare an English customer notice from a job and record delivery and acknowledgment separately
 G007,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
@@ -2309,6 +2311,7 @@ N014,"web/tests/teamwork.spec.ts::assign a live task, record personal acceptance
 N015,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
 N015,ops/tests/test_insights.py::InsightsTests.test_external_model_requires_opt_in_and_preserves_business_data
 N015,ops/tests/test_provenance.py::ProviderChecks.test_bind_evidence_to_source_revision_scope_and_operator
+N015,ops/tests/test_provenance.py::ProviderChecks.test_suggestions_on_distinct_documents_require_a_separate_current_human_review
 N015,ops/tests/test_provenance.py::ProviderChecks.test_validate_quotes_scope_and_reprice_only_after_individual_review
 N015,ops/tests/test_questions.py::Reporting.test_model_can_name_only_authorized_metrics_without_business_record_context
 N015,web/tests/provenance.spec.ts::Keep provider advice separate from inbox fields and retry locally after interruption
@@ -2324,6 +2327,7 @@ N016,ops/tests/test_provenance.py::ProviderChecks.test_detail_is_not_a_shipment_
 N016,ops/tests/test_provenance.py::ProviderChecks.test_document_proposal_audit_and_inbox_attachment_privacy
 N016,ops/tests/test_provenance.py::ProviderChecks.test_image_suggestions_have_no_verifiable_line_or_automatic_adoption
 N016,ops/tests/test_provenance.py::ProviderChecks.test_incomplete_or_contradictory_output_leaves_only_local_options
+N016,ops/tests/test_provenance.py::ProviderChecks.test_suggestions_on_distinct_documents_require_a_separate_current_human_review
 N016,ops/tests/test_provenance.py::ProviderChecks.test_validate_quotes_scope_and_reprice_only_after_individual_review
 N016,ops/tests/test_questions.py::Clarification.test_unknown_requests_do_not_send_or_return_an_office_summary
 N016,ops/tests/test_reading.py::PricingEvidence.test_model_cannot_resolve_disputes_or_undo_a_reviewed_omission
@@ -2382,9 +2386,11 @@ N018,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_chan
 N018,ops/tests/test_decisions.py::DecisionsTests.test_workbench_scopes_references_and_preserves_multiline_pasted_mail
 N018,ops/tests/test_loadsheet.py::Sheets.test_excel_formula_hidden_multiple_sheets_and_duplicate_headers
 N018,ops/tests/test_loadsheet.py::Transfer.test_roles_rollback_and_mismatched_goods
+N018,ops/tests/test_notice_release.py::NoticeRelease.test_each_recipient_and_new_edition_requires_review_before_delivery
 N018,ops/tests/test_prebill.py::Prebill.test_handover_rechecks_the_office_role_and_recipient
 N018,ops/tests/test_provenance.py::ProviderChecks.test_detail_is_not_a_shipment_total_even_when_located
 N018,ops/tests/test_provenance.py::ProviderChecks.test_incomplete_or_contradictory_output_leaves_only_local_options
+N018,ops/tests/test_provenance.py::ProviderChecks.test_suggestions_on_distinct_documents_require_a_separate_current_human_review
 N018,ops/tests/test_provenance.py::ProviderChecks.test_validate_quotes_scope_and_reprice_only_after_individual_review
 N018,ops/tests/test_questions.py::AccountQuestions.test_duplicate_invoice_reference_asks_for_disambiguation_without_issuing_orders
 N018,ops/tests/test_questions.py::Clarification.test_mixed_asks_must_not_silently_become_inclusive_or_current
