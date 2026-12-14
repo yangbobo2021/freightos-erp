@@ -30,6 +30,11 @@ PORTFOLD_BROWSER=chrome ./scripts/verify.sh --postgres base
 - [验证工作流](../.github/workflows/ci.yml)只从全新临时实例发布合成的归档、清单与两者的摘要。使用 [GitHub Actions 的工作流产物](https://docs.github.com/en/actions/how-tos/writing-workflows/choosing-what-your-workflow-does/storing-and-sharing-data-from-a-workflow) 传递，保留一天。把它视为公开数据。禁止将真实资料或任意备份接到这条流程。
 - 只有同一轮的两个任务都成功，才表明这版代码已通过跨运行环境的合成恢复演练。实际部署还需使用受控的真实备份核对异地副本、容量、恢复时长及外部依赖。
 
+## 服务器版验证
+
+- [开通与恢复指南](deployment.md)说明镜像、维护授权、独立数据卷和发布切换方式。使用完成构建的工作树执行 `.venv/bin/python scripts/deployment_roles.py`，会另建临时 PostgreSQL 集群，分别核对维护账号、日常应用账号、旧库暂停、恢复、授权和独立启用。跨引擎演练见[本机迁入服务器](relocation.md)。
+- [提交 dfedeb5 的 HTTPS 实测记录](https://github.com/yangbobo2021/freightos-erp/actions/runs/49188240458/job/151316955816)中，Ubuntu 运行器通过 Docker 建立 PostgreSQL、应用和本机证书网关。临时浏览器用户目录单独信任本次证书。25 个场景通过，包括海运出口、空运进口、岗位、报价及智能比选、账单争议与冲回、期间核对和运营分析。恢复到新库后核实原应收与应付结清、原会话失效、原库停写并接收新委托。该次检查有两项与域名策略有关的 HSTS 提示，参见开通指南。此记录仅适用于所列提交和合成资料。
+
 ## 独立试用实例
 
 `.venv/bin/python scripts/local.py open --sandbox freight-trial` 会在回环地址启动命名试用实例。名称为 1 至 32 位小写英文字母、数字、下划线或连字符，首字符必须是英文字母。默认端口 8128。同时试用多份可在首次启动另一个名称前指定不同的 `PORTFOLD_PORT`。用相同的 `--sandbox` 和名称执行 `start`、`restart`、`status` 或 `stop`，停止不会删除资料。

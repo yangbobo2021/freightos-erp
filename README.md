@@ -29,7 +29,7 @@ macOS 也可以双击仓库中的 `启动港序.command`。默认打开 [127.0.0
 .venv/bin/python scripts/local.py stop
 ```
 
-本机实例仅监听回环地址，默认数据文件为 `.local/portfold.sqlite3`。保管好整个工作目录，不要将本机资料、密钥、客户附件、备份或真实试单提交到仓库。首次上线需独立配置 PostgreSQL、HTTPS、生产密钥、备份和人员授权。
+本机实例仅监听回环地址，默认数据文件为 `.local/portfold.sqlite3`。保管好整个工作目录，不要将本机资料、密钥、客户附件、备份或真实试单提交到仓库。[服务器开通指南](docs/deployment.md)说明如何构建锁定版本，配置 PostgreSQL、HTTPS、生产密钥、备份和人员授权。
 
 ### 在独立实例试用
 
