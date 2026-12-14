@@ -135,7 +135,8 @@ export type Proposal = {
   next?: string
 }
 export interface BriefRow extends Row {
-  kind: "quote" | "job" | "bill"
+  kind: "quote" | "job" | "bill" | "prebill"
+  run: number | null
   bill: number | null
   payout: number | null
   collection: number | null
@@ -192,6 +193,7 @@ export const strategies: Vocabulary = {
   reliability: ["准点优先", "On-time history"],
 }
 export const briefStates: Vocabulary = {
+  reference: ["仅供核对", "Reference only"],
   review: ["待确认", "In review"],
   done: ["已执行", "Applied"],
   superseded: ["已修订", "Revised"],

@@ -7,15 +7,27 @@ import { Flag, FormFooter, Load, Modal, useSubmit } from "../ui"
 import { Fee, Job, Party, Totals } from "./widgets"
 import type { Proposal, Run, Selection } from "./data"
 
-export function Preview({ input, close }: { input: Selection; close: () => void }) {
+export type FromAdvice = {
+  plan: { id: number; version: number }
+  choice: string
+  deferred: number[]
+  items: Selection["items"]
+}
+
+export function Preview({ input, close }: { input: Selection | FromAdvice; close: () => void }) {
   const { t } = useLang(),
     { api, refresh, notice } = useApp(),
     go = useNavigate()
+  const plan = "plan" in input ? input.plan : null
   const [data, setData] = useState<Proposal>()
   const [failed, fail] = useState("")
   useEffect(() => {
     const c = new AbortController()
-    api<Proposal>("bill-runs/preview", { data: input, signal: c.signal })
+    api<Proposal>(plan ? "briefs/" + plan.id + "/preparation" : "bill-runs/preview", {
+      data: input,
+      signal: c.signal,
+      version: plan?.version,
+    })
       .then((p) => {
         if (!c.signal.aborted) setData(p)
       })
@@ -23,9 +35,20 @@ export function Preview({ input, close }: { input: Selection; close: () => void 
         if (!c.signal.aborted) fail(e.message)
       })
     return () => c.abort()
-  }, [api, input])
+  }, [api, input, plan])
   const { busy, run, error } = useSubmit(async (f, key) => {
     if (!data) return
+    if (plan) {
+      const result = await api<{ run: number }>("briefs/" + plan.id + "/execute", {
+        data: { ...input, digest: data.digest, checked: f.has("checked"), reason: f.get("evidence") },
+        key,
+        version: plan.version,
+      })
+      notice(t("已生成草稿，待逐张核对", "Drafts created for individual review"))
+      refresh()
+      go("/bill-runs/" + result.run)
+      return
+    }
     const created = await api<Pick<Run, "number" | "id">>("bill-runs", {
       data: {
         ...input,
@@ -39,7 +62,7 @@ export function Preview({ input, close }: { input: Selection; close: () => void 
     refresh()
     go("/bill-runs/" + created.id)
   })
-  const submit = input.submit
+  const submit = "submit" in input && input.submit
   return (
     <Modal
       size="large"
@@ -93,8 +116,11 @@ export function Preview({ input, close }: { input: Selection; close: () => void 
                 </Flag>
               )}
               <p className="hint">
-                {t("范围内另有", "Remaining in scope")} {data.remaining}{" "}
-                {t("笔未选，其中本页需核实", "charges · unavailable on this page")}{" "}
+                {plan ? t("本次暂留", "Deferred") : t("范围内另有", "Remaining in scope")}{" "}
+                {data.remaining}{" "}
+                {plan
+                  ? t("笔 · 另需核实", "charges · other exceptions")
+                  : t("笔未选，其中本页需核实", "charges · unavailable on this page")}{" "}
                 {data.blocked_on_page}
               </p>
             </div>
@@ -140,7 +166,7 @@ export function Preview({ input, close }: { input: Selection; close: () => void 
                 )}
               />
             </label>
-            {submit && (
+            {(submit || plan) && (
               <label className="check">
                 <input name="checked" required type="checkbox" />
                 {t(

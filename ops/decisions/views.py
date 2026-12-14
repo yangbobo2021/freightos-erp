@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from ..access import DESK, LEADS, SALES, STAFF, Scoped, record_event, require, revise
+from ..access import DESK, FINANCE, LEADS, SALES, STAFF, Scoped, record_event, require, revise
 from ..extraction import MAIL_KEYS
 from ..models import Brief, Enquiry, Shipment
 from ..reading import provider
@@ -93,7 +93,14 @@ class Briefs(ReadRecords):
     )
     serializer_class = BriefDetail
     write_roles = STAFF
-    action_roles = {"withdraw": STAFF, "assess": LEADS, "reuse": SALES, "price": SALES}
+    action_roles = {
+        "prebill": FINANCE,
+        "preparation": FINANCE,
+        "withdraw": STAFF,
+        "assess": LEADS,
+        "reuse": SALES,
+        "price": SALES,
+    }
     search_fields = (
         "number",
         "title",
@@ -102,6 +109,7 @@ class Briefs(ReadRecords):
         "enquiry__number",
         "task__number",
         "bill__number",
+        "run__number",
         "payout__number",
         "collection__number",
     )
@@ -111,6 +119,7 @@ class Briefs(ReadRecords):
         "shipment": "shipment_id",
         "enquiry": "enquiry_id",
         "bill": "bill_id",
+        "run": "run_id",
         "customer": "customer_id",
     }
 
@@ -123,6 +132,18 @@ class Briefs(ReadRecords):
     def create(self, request):
         plan = propose(request)
         return Response(self.get_serializer(plan).data, status=201)
+
+    @action(detail=False, methods=["post"])
+    def prebill(self, request):
+        from .prebill.analysis import propose
+
+        return Response(self.get_serializer(propose(request)).data, status=201)
+
+    @action(detail=True, methods=["post"])
+    def preparation(self, request, pk=None):
+        from .prebill.service import preview
+
+        return Response(preview(request, self.get_object()))
 
     @action(detail=False, methods=["get"])
     @consistent_read
@@ -191,7 +212,7 @@ class Briefs(ReadRecords):
         plan = self.get_object()
         if plan.state != "review":
             raise ValidationError("只能修订待确认方案。")
-        if plan.kind == "bill" or request.data.get("bill"):
+        if plan.kind in ("bill", "prebill") or request.data.get("bill"):
             raise ValidationError("请在账单方案中按最新依据重算。")
         referrals.authorize(request, plan, "revise")
         new = propose(request, plan)

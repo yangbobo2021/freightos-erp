@@ -83,7 +83,11 @@ export function Receipt({ id }: { id: string }) {
   const can = finance.includes(workspace.role),
     s = d.scope
   const criteria = [
-    s.grouping === "job" ? t("每票单独开", "Separate jobs") : t("同一客户合开", "By customer"),
+    s.grouping === "observed"
+      ? t("按各户历史建议组单", "Grouped using account history")
+      : s.grouping === "job"
+        ? t("每票单独开", "Separate jobs")
+        : t("同一客户合开", "By customer"),
     s.party,
     s.mode && nameOf(t, modes, s.mode),
     s.direction && nameOf(t, directions, s.direction),
@@ -114,7 +118,13 @@ export function Receipt({ id }: { id: string }) {
               <RefreshCw size={16} />
               {t("刷新进度", "Refresh status")}
             </button>
-            {can && (
+            {d.proposal && (
+              <Link to={"/studio/" + d.proposal.id} className="btn primary">
+                {t("方案与复盘", "Decision review")} · {d.proposal.number}
+                <ArrowRight size={16} />
+              </Link>
+            )}
+            {can && !d.advised && (
               <Link to={"/bill-runs?" + queryString({ ...s, page: 1 })} className="btn primary">
                 {t("继续制单", "Continue billing")}
                 <ArrowRight size={16} />

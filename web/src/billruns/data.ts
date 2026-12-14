@@ -87,6 +87,8 @@ export type Run = {
   evidence: string
 }
 export type Overview = Run & {
+  proposal?: { id: number; number: string } | null
+  advised: boolean
   scope: Scope
   office: Bill["office"]
   digest: string

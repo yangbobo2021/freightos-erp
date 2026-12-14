@@ -110,6 +110,7 @@ def source(ws, q):
         by = "cohort"
     fields = (
         "pk",
+        "version",
         "number",
         "shipment_id",
         "item",
@@ -262,7 +263,7 @@ def report_rows(ws, q):
                 filter(None, (c.invoice, c.bill_number, c.shipment__hbl, c.shipment__reference))
             )
         )
-        yield Fact(at, c.number, f"/charges/{c.pk}", dims, data, attrs, ref)
+        yield Fact(at, c.number, f"/charges/{c.pk}", dims, data, attrs, ref, source=c)
 
 
 BILLFLOW = Report(

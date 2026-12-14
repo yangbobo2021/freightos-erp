@@ -12,7 +12,7 @@ from ..dispatches.common import SLUG
 from ..models import Shipment, Stage
 from ..records import text_input
 from . import referrals
-from .actions import propose
+from .actions import persist, propose
 from .basis import show
 from .engine import build, digest
 from .intake import validate_payload
@@ -138,7 +138,7 @@ def next_source(p):
     if p.state != "done":
         return None
     request = {"lang": p.inputs["lang"], "use_history": p.inputs.get("use_history", True)}
-    if p.bill_id:
+    if p.bill_id or p.kind == "prebill":
         return p.inputs
     if p.quote_id:
         # A new edition is a different commercial decision. It must not inherit the old conversion.
@@ -212,22 +212,33 @@ def live_check(req, p):
         return answer, None
     if not inputs.get("shipment") and p.kind == "quote":
         require(req, DESK)
-    payload = validate_payload(inputs)
     # Reproduce the exact original computation before deciding whether a proposal expired.
     try:
-        result = build(
-            req,
-            payload,
-            p.actor if review else req.member,
-            p.priced if review or p.kind == "job" else None,
-        )
+        if p.kind == "prebill":
+            from .prebill.analysis import analyze
+
+            result = analyze(req, inputs)
+        else:
+            result = build(
+                req,
+                validate_payload(inputs),
+                p.actor if review else req.member,
+                p.priced if review or p.kind == "job" else None,
+            )
     except (ValidationError, Http404):
         answer["status"] = "invalid"
         return answer, None
     current = result["brief"]
     old = p.brief
     job = result["shipment"]
-    if p.bill_id:
+    if p.kind == "prebill":
+        from urllib.parse import urlencode
+
+        from .prebill.service import watch
+
+        rows = compare(watch(old), watch(current), req)
+        answer["target"] = dict(to="/analytics?" + urlencode(p.inputs["scope"]), number=p.number)
+    elif p.bill_id:
         from .billplans import changes
 
         rows = compare(changes(old), changes(current), req)
@@ -273,9 +284,12 @@ def live_check(req, p):
             and (p.inputs.get("fields") or "deadline" in p.inputs or p.inputs.get("reading"))
         ):
             return answer, None
-        if (not job and not p.bill_id and p.priced != (req.member.role in SALES)) or (
-            job and p.priced != req.commercial
-        ):
+        if (
+            not job
+            and not p.bill_id
+            and p.kind != "prebill"
+            and p.priced != (req.member.role in SALES)
+        ) or (job and p.priced != req.commercial):
             return answer, None
     elif job and (
         job.stage in (Stage.CANCELLED, Stage.CLOSED) or not rows and not answer["open_actions"]
@@ -299,7 +313,10 @@ def follow(req, p):
     if not result or view["token"] != observed:
         raise Conflict("办理状态或依据有变化，请重新检查。")
     after = p.state == "done"
-    new = propose(req, p, forwarded=result["inputs"], continued=after, priced=result["priced"])
+    if p.kind == "prebill":
+        new = persist(req, result, p, continued=after)
+    else:
+        new = propose(req, p, forwarded=result["inputs"], continued=after, priced=result["priced"])
     if new.signature != result["signature"]:
         raise Conflict("依据已更新，请重新检查。")
     if after:

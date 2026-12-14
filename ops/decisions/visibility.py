@@ -24,7 +24,7 @@ def visible(request):
         if request.member.role not in DESK:
             rows = rows.exclude(kind="quote")
     if request.member.role not in (*FINANCE, Role.AUDITOR):
-        rows = rows.exclude(kind="bill")
+        rows = rows.exclude(kind__in=("bill", "prebill"))
     if not request.commercial:
         rows = rows.filter(priced=False)
     return rows

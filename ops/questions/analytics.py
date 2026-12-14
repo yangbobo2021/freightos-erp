@@ -221,7 +221,8 @@ def render(q, report, metric, group, old, text, mode, *, params=None):
 
     def sample(stat):
         if measure.mode == "ratio":
-            return str(stat.get("denominator") or "—") + " " + measure.ratio_unit
+            unit = t("行", "lines") if measure.key == "posted_share" else measure.ratio_unit
+            return str(stat.get("denominator") or "—") + " " + unit
         return "n=" + str(stat["n"])
 
     route = "/analytics?" if request.commercial else "/performance?"

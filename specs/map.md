@@ -215,3 +215,4 @@ meta.md       规约的规约
 | [scan.md](packages/scan.md) | 扫描凭据与识别核对 |
 | [receivables.md](packages/receivables.md) | 按期批量制单 |
 | [billflow.md](packages/billflow.md) | 签收与应收开立 |
+| [prebill.md](packages/prebill.md) | 签收后制单建议 |

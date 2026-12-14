@@ -941,3 +941,81 @@ class ConcurrentOperations(TransactionTestCase):
         self.assertEqual(BillLine.objects.filter(reserved=True).count(), 2)
         self.assertEqual(Charge.objects.filter(state="estimated").count(), 2)
         self.assertEqual(Audit.objects.filter(action="bill_run").count(), 2)
+
+    def test_identical_delivered_charge_in_manual_and_advised_runs_is_reserved_once(self):
+        from ops.billing.models import BillLine, FreightBill, ReceivableRun
+        from ops.models import Brief, Milestone, Stage
+
+        client = APIClient()
+        client.force_authenticate(self.owner)
+        header = {"HTTP_X_WORKSPACE": str(self.space.pk)}
+        account = self.post(self.owner, "customers", dict(name="Independent")).json()
+        job = self.post(
+            self.owner,
+            "shipments",
+            dict(
+                customer=account["id"],
+                origin="CNSHA",
+                destination="NLRTM",
+                quantity=1,
+                equipment="20GP",
+            ),
+        ).json()
+        c = self.post(
+            self.owner,
+            "charges",
+            dict(
+                party=account["name"],
+                shipment=job["id"],
+                item="Transport",
+                direction="AR",
+                amount="756",
+                currency="USD",
+            ),
+        ).json()
+        Shipment.objects.filter(pk=job["id"]).update(stage=Stage.DELIVERED)
+        Milestone.objects.create(
+            workspace=self.space,
+            shipment_id=job["id"],
+            stage=Stage.DELIVERED,
+            actor=Membership.objects.get(user=self.owner, workspace=self.space),
+            occurred_on=timezone.localdate(),
+            evidence="Signed",
+        )
+        view = client.get("/api/performance/", dict(report="billflow"), **header).json()
+        p = self.post(
+            self.owner,
+            "briefs/prebill",
+            dict(scope={**view["scope"], **view["selection"]}, digest=view["digest"]),
+        ).json()
+        action = dict(choice="observed", items=[dict(id=c["id"], tax="0")], deferred=[])
+        subject = f"briefs/{p['id']}"
+        proposal = self.post(self.owner, subject + "/preparation", action).json()
+        client.force_authenticate(self.peer)
+        listing = client.get("/api/bill-runs/candidates/", **header).json()
+        form = dict(
+            submit=False, scope=listing["scope"], token=listing["token"], items=[dict(id=c["id"])]
+        )
+        manual = self.post(self.peer, "bill-runs/preview", form).json()
+        results = self.race(
+            lambda u: subject + "/execute" if u == self.owner else "bill-runs",
+            [
+                (
+                    self.owner,
+                    dict(
+                        action,
+                        digest=proposal["digest"],
+                        checked=True,
+                        reason="Consolidated AR approval",
+                    ),
+                    None,
+                ),
+                (self.peer, dict(form, digest=manual["digest"], evidence="Monthly cycle"), None),
+            ],
+        )
+        self.assertIn([s for s, _ in results], ([200, 409], [409, 201]), results)
+        self.assertEqual(FreightBill.objects.count(), 1)
+        self.assertEqual(BillLine.objects.filter(reserved=True).count(), 1)
+        self.assertEqual(ReceivableRun.objects.count(), 1)
+        self.assertEqual(Brief.objects.get().run_id is not None, results[0][0] == 200)
+        self.assertEqual(Charge.objects.get().state, "estimated")

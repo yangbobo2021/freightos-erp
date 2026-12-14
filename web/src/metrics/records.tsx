@@ -4,6 +4,7 @@ import { Link } from "react-router-dom"
 import { ChevronRight, ListFilter, X } from "lucide-react"
 import { useApp, useLang } from "../api"
 import { finance } from "../labels"
+import { PrepareDelivered } from "../prebill/launch"
 import { Empty, Modal, Pager } from "../ui"
 import {
   text,
@@ -135,6 +136,7 @@ export function Records({ data: r, change, page }: { data: Result; change: Chang
           </button>
         </div>
       )}
+      {r.report.key === "billflow" && <PrepareDelivered report={r} />}
       {!r.results.length ? (
         <Empty
           action={

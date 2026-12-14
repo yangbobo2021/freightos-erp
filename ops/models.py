@@ -823,6 +823,9 @@ class DecisionReview(Record):
 class Brief(Numbered):
     """A versioned, human-readable decision with source data and a reversible local result."""
 
+    run = models.OneToOneField(
+        "ops.ReceivableRun", on_delete=models.PROTECT, null=True, related_name="originating_brief"
+    )
     bill = models.ForeignKey(
         "ops.FreightBill", on_delete=models.PROTECT, null=True, related_name="proposals"
     )

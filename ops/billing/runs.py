@@ -44,8 +44,12 @@ class Run(serializers.Serializer):
 
 def preview(req, form):
     data = form.validated_data
-    selected = data["items"]
     candidates = ar.gather(req, data["scope"])
+    return summarize(req, data, candidates)
+
+
+def summarize(req, data, candidates):
+    selected = data["items"]
     if data["token"] != candidates["token"]:
         raise Conflict("制单范围、费用、运输或抬头资料已变化，请刷新清单。")
     amounts = defaultdict(lambda: [Decimal(0), Decimal(0)])
@@ -119,6 +123,12 @@ def enqueue(req, form):
     plan = preview(req, form)
     if plan["digest"] != data.get("digest"):
         raise Conflict("制单预览已变化，请重新预览后确认。")
+    run = materialize(req, plan, data["evidence"], data["checked"])
+    return dict(id=run.pk, number=run.number, bills=run.bills_count, lines=run.lines_count)
+
+
+def materialize(req, plan, evidence, checked):
+    """Save an already re-evaluated plan in the current office transaction."""
     info = plan["scope"]
     ws = req.workspace
     run = ReceivableRun.objects.create(
@@ -127,8 +137,8 @@ def enqueue(req, form):
         actor=req.member,
         cutoff=info["cutoff"],
         issue_on=info["issue_on"],
-        submitted=data["submit"],
-        evidence=data["evidence"],
+        submitted=plan["submit"],
+        evidence=evidence,
         criteria=info,
         bills_count=len(plan["documents"]),
         lines_count=plan["lines"],
@@ -140,8 +150,8 @@ def enqueue(req, form):
             remaining=plan["remaining"],
             original=[],
             operator=req.user.username,
-            checked=data["checked"],
-            page_token=data["token"],
+            checked=checked,
+            page_token=plan["token"],
         ),
     )
     bills = []
@@ -180,12 +190,12 @@ def enqueue(req, form):
         run,
         "submit" if run.submitted else "draft",
         digest=run.digest,
-        checked=data["checked"],
+        checked=checked,
         bills=run.bills_count,
         lines=run.lines_count,
         totals=run.totals,
     )
-    return dict(id=run.pk, number=run.number, bills=run.bills_count, lines=run.lines_count)
+    return run
 
 
 def header(run):
@@ -204,7 +214,12 @@ def header(run):
     )
 
 
-def inspect(run):
+def inspect(run, req=None):
+    proposal = None
+    if req is not None and run.criteria.get("brief"):
+        from ..decisions.visibility import visible
+
+        proposal = visible(req).filter(run=run).values("id", "number").first()
     lines = (
         BillLine.objects.filter(edition=F("bill__edition"))
         .select_related("charge__shipment__consol")
@@ -226,7 +241,9 @@ def inspect(run):
         )
     return dict(
         **header(run),
-        scope=run.criteria,
+        proposal=proposal,
+        advised=bool(run.criteria.get("brief")),
+        scope={k: v for k, v in run.criteria.items() if k != "brief"},
         digest=run.digest,
         checked=run.snapshot["checked"],
         office=run.snapshot["office"],
@@ -280,7 +297,7 @@ class Runs(Scoped, APIView):
             .order_by("-pk")
         )
         if pk is not None:
-            return Response(inspect(get_object_or_404(entries, pk=pk)))
+            return Response(inspect(get_object_or_404(entries, pk=pk), request))
         opts = parse(History, request.query_params).validated_data
         if q := opts["q"]:
             bills = FreightBill.objects.filter(

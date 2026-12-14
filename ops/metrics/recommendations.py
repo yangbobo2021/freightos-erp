@@ -7,6 +7,7 @@ from django.db.models import Exists, OuterRef, Subquery
 from django.utils import timezone
 
 from ..access import LEADS
+from ..decisions.prebill.outcome import attributed
 from ..decisions.results import decision
 from ..milestones import converted_arrival
 from ..models import Brief, Charge, DecisionReview, Role, Stage
@@ -15,6 +16,7 @@ from .desk import hours
 
 READERS = (*LEADS, Role.AUDITOR)
 DECISIONS = {
+    "reference": "仅供核对|Reference only",
     "review": "待确认|Pending",
     "adopted": "按推荐执行|Adopted",
     "override": "人工改选|Alternative chosen",
@@ -60,6 +62,7 @@ def observations(ws, q):
         Brief.objects.filter(workspace=ws, **q.window(field, True))
         .select_related(
             "bill",
+            "run",
             "payout",
             "collection",
             "actor__user",
@@ -79,6 +82,7 @@ def observations(ws, q):
             "quote__publication__presentation",
         )
         .annotate(
+            prepared_postings=attributed(ws),
             verdict=Subquery(latest.values("verdict")[:1]),
             factor=Subquery(latest.values("reason")[:1]),
             arrived=converted_arrival(ws),
@@ -128,6 +132,7 @@ def observation(row, day):
             {
                 "quote": "委托研判|Enquiry",
                 "bill": "账单研判|Bill review",
+                "prebill": "签收制单|Delivered AR preparation",
                 "job": "运输跟进|Job follow-up",
             }.get(row.kind, row.kind),
         ),
@@ -147,6 +152,10 @@ def observation(row, day):
         "engine": dim(row.brief.get("engine")),
     }
     values = dict(
+        preparations=row.kind == "prebill",
+        prepared_lines=row.run.lines_count if row.run_id else None,
+        original_postings=(row.prepared_postings or 0) if row.run_id else None,
+        posted_share=(row.prepared_postings or 0) if row.run_id else None,
         finance_reviews=bool(row.bill_id),
         collections=bool(applied and row.collection_id),
         promises=bool(applied and row.collection_id and row.collection.kind == "promise"),
@@ -195,6 +204,7 @@ def observation(row, day):
     refs = []
     for obj, title, path in [
         (row.bill, "账单|Bill", "bills"),
+        (row.run, "制单批次|Billing run", "bill-runs"),
         (row.payout, "付款申请|Payment request", "funds"),
         (row.enquiry, "委托|Enquiry", "inbox"),
         (quote, "本版报价|Quote", "quotes"),
@@ -246,6 +256,26 @@ EFFECTIVENESS = Report(
     ),
     (
         count("plans", "方案数|Plans"),
+        Measure("preparations", "签收制单方案数|Delivered AR proposals"),
+        Measure(
+            "prepared_lines",
+            "建议制单原始行数|Original lines drafted from advice",
+            note="按确认后生成的第一版草稿行计。|First draft lines created on confirmation.",
+        ),
+        Measure(
+            "original_postings",
+            "建议制单已入账行数|Advice lines posted",
+            note="仅统计仍由原账单持有并已实际入账的原始行。|Original lines still attached to their original bill and posted.",
+        ),
+        Measure(
+            "posted_share",
+            "建议制单入账率|Advice line posting rate",
+            "%",
+            mode="ratio",
+            places=2,
+            base="prepared_lines",
+            note="原账单中仍有效且已入账的原始行除以初次草稿行数。排除暂留、新增和另开行。|Live original lines posted on their original bills divided by first draft lines. Deferrals, additions and replacements are excluded.",
+        ),
         Measure("finance_reviews", "账单研判|Bill proposals"),
         Measure("collections", "应收跟进|AR actions"),
         Measure("promises", "登记付款承诺|Promises recorded"),

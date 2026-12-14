@@ -124,6 +124,8 @@ class Fact:
     values: dict
     details: list = field(default_factory=list)
     ref: str = ""
+    # Optional in-process source for a follow-up. Never serialized by the report.
+    source: object = None
 
     def matches(self, term):
         return (

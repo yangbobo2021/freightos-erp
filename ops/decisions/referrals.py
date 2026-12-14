@@ -31,7 +31,7 @@ def roles(p, purpose):
         )
     if purpose != "review" or not any(not a.get("task") for a in p.brief.get("actions", [])):
         return ()
-    if p.kind == "bill":
+    if p.kind in ("bill", "prebill"):
         return FINANCE
     if p.kind == "quote":
         return SALES if p.priced else DESK

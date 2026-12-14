@@ -10,8 +10,9 @@ import { Fee, Job, Party, Totals } from "./widgets"
 import { Preview } from "./preview"
 import type { Blocked, Candidates, Selection } from "./data"
 
-function reason(t: T, why: string) {
+export function reason(t: T, why: string) {
   const whyText: Record<string, [string, string]> = {
+    ineligible: ["请核实单票进度和费用录入日", "Check the job stage and charge date"],
     source: ["由专门核对单办理", "Handled by the source record"],
     unlisted: ["没有同名往来档案", "No matching party profile"],
     inactive: ["往来档案已停用", "Party profile is inactive"],

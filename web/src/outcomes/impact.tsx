@@ -42,6 +42,7 @@ type Impact = {
   impacts: { purpose: string; to: string; records: { to: string; ref: string }[]; total: number }[]
 }
 const kinds: Vocabulary = {
+  charge: ["客户应收", "AR charge"],
   billstate: ["账单及余额", "Bill and balance"],
   line: ["未核销", "Open charge"],
   order: ["付款申请", "Payment request"],
@@ -254,7 +255,7 @@ export function ChangeCheck({ row, check }: { row: Brief; check: ReturnType<type
           </summary>
           <div className="change-content">
             {data.rows.map((r, i) => (
-              <Delta key={i} d={r} mode={row.brief.facts.mode} />
+              <Delta key={i} d={r} mode={row.brief.facts?.mode || ""} />
             ))}
             {data.impacts.map((e) => (
               <div className="change-impact" key={e.purpose}>

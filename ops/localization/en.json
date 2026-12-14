@@ -1862,5 +1862,12 @@
   "请使用有效请求标识确认批量制单。": "Provide a valid request key to confirm the billing run.",
   "请记录批量制单依据，送审前需核实抬头、金额、内含税与账期。": "Enter the reason for the run. Check parties, amounts, included tax and payment terms before submitting.",
   "制单预览已变化，请重新预览后确认。": "The billing preview changed. Preview again before confirming.",
-  "当前往来档案、地址或账期与批次不符，请撤销该账单后重新核对制单。": "The current party, address or terms no longer match the run. Cancel the bill and review the details before preparing a new one."
+  "当前往来档案、地址或账期与批次不符，请撤销该账单后重新核对制单。": "The current party, address or terms no longer match the run. Cancel the bill and review the details before preparing a new one.",
+  "请从制单批次逐张核对并更正原账单。": "Review and correct each original bill from its billing run.",
+  "请从签收与应收开立报表重新选择分析范围。": "Select the analysis scope again in Delivery to billing.",
+  "当前明细中没有已签收待开费用。": "The selected rows contain no unbilled charges for delivered jobs.",
+  "选中了 {0} 笔签收待开费用，一次最多研判 {1} 笔。请按客户、进度或期间缩小范围。": "Selected {0} delivered unbilled charges. Review up to {1} at once. Narrow the scope by customer, phase or period.",
+  "请从签收待开方案办理制单。": "Choose a delivered AR proposal to prepare these bills.",
+  "请逐笔指定本次办理或留后处理的费用。": "Choose to prepare or defer each charge.",
+  "请核对抬头、原币金额、内含税及账期，并填写不超过 300 字的制单依据。": "Check bill-to details, original amounts, included tax and payment terms. Record the basis for preparing the bills in up to 300 characters."
 }

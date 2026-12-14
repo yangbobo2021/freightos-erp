@@ -2,6 +2,7 @@
 import type { ReactNode } from "react"
 import { Link } from "react-router-dom"
 import { ArrowUpRight, CheckCircle2, Info } from "lucide-react"
+import { RunResult } from "../prebill/result"
 import { BillResult } from "./bills"
 import { useLang } from "../api"
 import { states, stages, money, timestamp, type T } from "../labels"
@@ -121,6 +122,7 @@ export function Proof({ fact }: { fact: Outcome }) {
             : t("未评价", "None")}
         </span>
       </div>
+      {fact.run && <RunResult result={fact.run} />}
       {fact.bill && <BillResult fact={fact.bill} />}
       {q && (
         <>

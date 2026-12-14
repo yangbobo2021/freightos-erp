@@ -5,6 +5,7 @@ export const decisions: Vocabulary = {
   adopted: ["按推荐执行", "Recommendation used"],
   override: ["人工改选", "Alternative chosen"],
   review: ["待确认", "In review"],
+  reference: ["仅供核对", "Reference only"],
   superseded: ["已修订", "Revised"],
   declined: ["未采纳", "Declined"],
   withdrawn: ["已撤回", "Withdrawn"],
@@ -49,6 +50,7 @@ type Balance = Fields & {
   pass_through: boolean
 }
 export type Outcome = {
+  run?: import("../prebill/data").Result
   bill?: import("./bills/data").Settlement
   selected: string
   decision: string

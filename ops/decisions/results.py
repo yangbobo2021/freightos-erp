@@ -34,6 +34,8 @@ def decision(plan):
     choice = choice_of(plan)
     if not choice:
         return "unknown"
+    if plan.run_id and plan.run.snapshot["remaining"]:
+        return "override"
     return "adopted" if choice["recommended"] else "override"
 
 
@@ -231,6 +233,10 @@ def current(req, plan):
             state=mail.state,
             reviewed=mail.reviewed_at,
         )
+    if plan.run_id:
+        from .prebill.outcome import evidence as billing_result
+
+        evidence["run"] = billing_result(req, plan)
     if plan.bill_id:
         from .billplans import outcome
 

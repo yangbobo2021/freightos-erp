@@ -29,6 +29,7 @@ import { fields, money, sales, staff, states, timestamp, type T } from "./labels
 import { nameOf, describe, fieldLabel, modeLabel, bases } from "./movement"
 import { OutcomeCard } from "./outcomes"
 import { BillDecision } from "./outcomes/bills"
+import { Prebill } from "./prebill"
 import { ChangeCheck, useImpact } from "./outcomes/impact"
 import { Handover } from "./outcomes/referrals"
 import { BriefBadge } from "./studio"
@@ -751,7 +752,7 @@ function ReviewModal({
   const { api, refresh, notice } = useApp()
   const navigate = useNavigate()
   const b = row.brief
-  const [values, change] = useState(b.facts)
+  const [values, change] = useState(b.facts || {})
   const [checked, record] = useState<Record<string, string>>({})
   const [customer, select] = useState<number | null>(row.customer)
   const [strategy, setPolicy] = useState<Strategy | "">(row.inputs.strategy || "")
@@ -771,7 +772,7 @@ function ReviewModal({
   const submit = useSubmit(async (form, key) => {
     const reason = String(form.get("reason") || "")
     const delta = Object.fromEntries(
-      Object.entries(values).filter(([k, v]) => v !== b.facts[k] || checked[k] === v),
+      Object.entries(values).filter(([k, v]) => v !== b.facts?.[k] || checked[k] === v),
     )
     if (op === "replan" && row.kind === "quote") {
       const pending = Object.entries(b.model_checks ?? {}).find(
@@ -1013,7 +1014,7 @@ function Decision({ row }: { row: Brief }) {
                 <X size={15} />
                 {t("不采纳", "Decline")}
               </button>
-              {row.kind !== "bill" && row.assignment.can_revise && (
+              {row.kind !== "bill" && row.kind !== "prebill" && row.assignment.can_revise && (
                 <button className="btn" onClick={() => show("replan")}>
                   <RotateCw size={15} />
                   {t("修订并重算", "Revise plan")}
@@ -1023,7 +1024,9 @@ function Decision({ row }: { row: Brief }) {
           )
         }
       />
-      {row.kind === "bill" ? (
+      {row.kind === "prebill" ? (
+        <Prebill row={row} check={check} review={show} />
+      ) : row.kind === "bill" ? (
         <BillDecision row={row} review={show} />
       ) : (
         <div className="workbench brief-inspect">

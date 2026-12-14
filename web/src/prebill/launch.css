@@ -1,0 +1,26 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.ar-launch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  background: linear-gradient(90deg, #f0faf7, #f6f9fd);
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.ar-launch b {
+  color: #135553;
+}
+.ar-launch p {
+  font-size: 12px;
+  color: #4e6571;
+  margin: 2px 0 0;
+}
+.ar-launch div:first-child {
+  flex: 1 1 300px;
+}
+.ar-launch [role="alert"] {
+  flex-basis: 100%;
+  color: var(--red);
+}

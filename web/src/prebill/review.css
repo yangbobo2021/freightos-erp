@@ -1,0 +1,228 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.ar-date {
+  white-space: nowrap;
+}
+.ar-decision {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ar-history {
+  margin: 14px 0;
+  padding: 14px;
+  background: #f6f9fa;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 13px;
+}
+.ar-history > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 8px;
+}
+.ar-history > div span {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: #4c6374;
+}
+.ar-history p,
+.ar-principle,
+.ar-help,
+.ar-method p {
+  color: #546876;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.ar-history p {
+  margin: 3px 0;
+}
+.ar-history strong {
+  color: var(--dark);
+  display: block;
+  margin-top: 10px;
+}
+.ar-history summary {
+  color: var(--dark);
+  font-weight: 600;
+  cursor: pointer;
+  margin: 8px 0 4px;
+}
+.ar-history .link {
+  display: flex;
+  width: fit-content;
+  font-size: 12px;
+  margin: 5px 0;
+}
+.ar-method,
+.ar-help {
+  padding: 15px 19px;
+  background: #f7fafb;
+}
+.ar-method > div {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ar-method p {
+  margin-top: 8px;
+}
+.ar-method button[aria-pressed="true"] {
+  border-color: #8ac9bf;
+  background: var(--tint);
+  color: var(--dark);
+}
+.ar-lines {
+  max-height: min(660px, 65vh);
+  overflow: auto;
+}
+.ar-row,
+.ar-prior {
+  padding: 16px 19px;
+  display: grid;
+  align-items: start;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.12fr) minmax(124px, 0.86fr);
+  font-size: 13px;
+  border-top: 1px solid var(--line);
+}
+.ar-row:has(input[type="checkbox"]) {
+  grid-template-columns: 17px minmax(0, 1.3fr) minmax(0, 1.12fr) minmax(124px, 0.86fr);
+}
+.ar-row > div,
+.ar-prior > div {
+  display: grid;
+  gap: 4px;
+}
+.ar-row input[type="checkbox"] {
+  margin: 4px 0;
+  cursor: pointer;
+}
+.ar-decision .ar-gross label {
+  display: flex;
+  align-items: center;
+}
+.ar-decision .ar-gross label input:not([type]) {
+  height: 32px;
+  padding: 5px;
+  width: 78px;
+}
+.ar-row small,
+.ar-prior small,
+.ar-ref div {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ar-row small.ar-slower {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #a05a10;
+}
+.ar-deferred {
+  background: #f7f8fa;
+}
+.ar-deferred .ar-account small:last-child {
+  color: #a05a10;
+}
+.ar-gross {
+  justify-items: end;
+}
+.ar-gross label {
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #516573;
+}
+.ar-gross input:not([type]) {
+  height: 30px;
+  width: 78px;
+  padding: 5px 6px;
+  text-align: right;
+}
+.ar-gross input[aria-invalid="true"] {
+  border-color: var(--red);
+}
+.ar-prepare {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  background: #f1f8f6;
+  border-top: 1px solid #d6e9e2;
+  padding: 16px 19px;
+  color: #42605b;
+  font-size: 13px;
+}
+.ar-prepare .run-totals {
+  margin-top: 5px;
+}
+.ar-prepare .info {
+  flex-basis: 100%;
+}
+@container (max-width:640px) {
+  .ar-row,
+  .ar-prior {
+    padding: 14px;
+  }
+}
+.ar-lines,
+.ar-decision .card {
+  container-type: inline-size;
+}
+@container (max-width:535px) {
+  .ar-row,
+  .ar-prior,
+  .ar-row:has(input[type="checkbox"]) {
+    grid-template-columns: minmax(0, 1fr) minmax(108px, auto);
+    gap: 9px;
+  }
+  .ar-row:has(> input[type="checkbox"]) {
+    grid-template-columns: 16px minmax(0, 1fr) minmax(108px, auto);
+  }
+  .ar-row .ar-account {
+    grid-column: -3 / -1;
+    grid-row: 2;
+    display: flex;
+    gap: 2px 8px;
+    flex-wrap: wrap;
+  }
+  .ar-row .ar-gross {
+    grid-column: -2;
+    grid-row: 1;
+  }
+  .ar-gross label {
+    display: grid;
+    justify-items: end;
+    gap: 3px;
+  }
+  .ar-prior {
+    grid-template-columns: 1fr;
+  }
+  .ar-prior > div:last-child {
+    grid-column: 1/-1;
+  }
+}
+@container (max-width:335px) {
+  .ar-row,
+  .ar-prior,
+  .ar-row:has(input[type="checkbox"]) {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .ar-row .ar-ref {
+    flex: 1 1 70%;
+  }
+  .ar-row > .ar-gross,
+  .ar-row > .ar-account {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .ar-gross label {
+    display: flex;
+  }
+}

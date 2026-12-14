@@ -210,11 +210,17 @@ def amount_rows(charges):
 
 def gather(req, criteria):
     ws = req.workspace
-    today = timezone.localdate()
-    issue = criteria["issue_on"]
-    lock.check(req, issue)
+    lock.check(req, criteria["issue_on"])
     q = visible(ws, criteria)
     ids, pages, total = partition(q, criteria)
+    return assemble(req, criteria, q, ids, pages, total)
+
+
+def assemble(req, criteria, q, ids, pages, total):
+    """Resolve a page or a bounded selection from a verified reporting cohort."""
+    ws = req.workspace
+    today = timezone.localdate()
+    issue = criteria["issue_on"]
     charges = (
         list(with_sources(q.filter(pk__in=ids), ws).select_related("shipment__consol"))
         if ids

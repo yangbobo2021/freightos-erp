@@ -7,7 +7,7 @@ if (!process.env.PORTFOLD_TEST_RUN_PASSWORD || !process.env.NODE_EXTRA_CA_CERTS)
 
 export default defineConfig({
   testDir: "./tests",
-  testMatch: /\/(00-export|billing|billruns|billflow|journal|metrics|scans)\.spec\.ts$/,
+  testMatch: /\/(00-export|billing|billruns|billflow|prebill|journal|metrics|scans)\.spec\.ts$/,
   // This instance has been bootstrapped by the deployment operator.
   grepInvert: /initialize once, inspect training routes/,
   fullyParallel: false,

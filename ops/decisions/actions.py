@@ -18,6 +18,10 @@ from .intake import source_digest, validate_payload
 def propose(request, previous=None, *, forwarded=None, continued=False, priced=None):
     payload = validate_payload(request.data if forwarded is None else forwarded)
     result = build(request, payload, request.member, priced)
+    return persist(request, result, previous, continued=continued)
+
+
+def persist(request, result, previous=None, *, continued=False):
     item = Brief.objects.create(
         workspace=request.workspace,
         number=next_number(request.workspace, "AI"),
@@ -220,7 +224,12 @@ def recheck(request, plan):
     if plan.state != "review":
         raise Conflict("只能执行仍待确认的方案。")
     try:
-        current = build(request, plan.inputs, plan.actor, plan.priced)
+        if plan.kind == "prebill":
+            from .prebill.analysis import analyze
+
+            current = analyze(request, plan.inputs)
+        else:
+            current = build(request, plan.inputs, plan.actor, plan.priced)
     except ValidationError as error:
         raise Conflict("原始业务有变化，请重新规划。") from error
     if plan.signature != current["signature"]:
@@ -246,7 +255,11 @@ def execute(request, plan, key, reason):
         raise ValidationError("本次目标有否定或冲突，请注明核实依据或明确选择策略后重算。")
     if not choice["recommended"] and not reason:
         raise ValidationError("请填写改选方案的依据。")
-    if choice["type"] == "finance":
+    if choice["type"] == "prebill":
+        from .prebill.service import apply
+
+        result = apply(request, plan, choice, reason)
+    elif choice["type"] == "finance":
         from .billplans import apply
 
         result = apply(request, plan, choice, reason)
@@ -269,13 +282,15 @@ def execute(request, plan, key, reason):
         plan,
         "execute",
         choice=key,
-        override=not choice["recommended"],
+        override=not choice["recommended"] or bool(plan.run_id and plan.run.snapshot["remaining"]),
         reason=reason,
         results={k: v.number for k, v in result.items()},
     )
 
 
 def withdraw(request, plan, reason):
+    if plan.run_id:
+        raise ValidationError("请从制单批次逐张核对并更正原账单。")
     if plan.bill_id:
         raise ValidationError("请从资金申请或应收跟进中更正财务记录。")
     if (
