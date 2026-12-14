@@ -12,7 +12,8 @@ from ..air.common import CONFIRMED
 from ..air.models import AirIncident
 from ..air.timetable import facts as flights
 from ..air.timetable import live, plan_day
-from ..carriage.models import CarrierOrder
+from ..carriage import outturn
+from ..carriage.models import CarrierOrder, DeliveryVariance
 from ..milestones import actual_days
 from ..models import Container, Stage, Task
 from ..movement import CONTAINERS, Direction, Mode, itinerary
@@ -60,6 +61,7 @@ def with_facts(req, rows):
     # All EXISTS predicates are correlated to a permitted house, including
     # for holds on shared equipment. No JOIN that can multiply rows or totals.
     here = OuterRef("pk")
+    short = DeliveryVariance.objects.filter(shipment_id=here, state__in=("open", "review"))
     hold = CarrierOrder.objects.filter(shipment_id=here, state="hold")
     sea = SeaClaim.objects.filter(item__part__shipment_id=here, state="open")
     air = AirIncident.objects.filter(house__shipment_id=here, state="open")
@@ -76,6 +78,7 @@ def with_facts(req, rows):
     return (
         rows.select_related("consol")
         .annotate(
+            delivery_review=Exists(short),
             trucking_hold=Exists(hold),
             sea_claim=Exists(sea),
             air_issue=Exists(air),
@@ -89,7 +92,7 @@ def with_facts(req, rows):
 
 
 FINISHED = [Stage.CANCELLED, Stage.CLOSED, Stage.DELIVERED]
-ISSUES = Q(trucking_hold=True) | Q(sea_claim=True) | Q(air_issue=True)
+ISSUES = Q(delivery_review=True) | Q(trucking_hold=True) | Q(sea_claim=True) | Q(air_issue=True)
 UNCERTAIN = (Q(sea_change=True) | Q(air_plan=True, eta__isnull=True)) & ~Q(stage__in=FINISHED)
 VIEWS = {
     "live": ~Q(stage__in=FINISHED),
@@ -168,7 +171,9 @@ def item(j, detail=False):
             if part and part.booking.state == "confirmed":
                 pending |= changed(part.booking)
     etd, eta = planned(j, legs, pending)
-    alerts = [k for k in ("trucking_hold", "sea_claim", "air_issue") if getattr(j, k)]
+    alerts = [
+        k for k in ("trucking_hold", "sea_claim", "air_issue", "delivery_review") if getattr(j, k)
+    ]
     if pending and j.stage not in FINISHED:
         alerts.append("recheck")
     data = dict(
@@ -196,7 +201,15 @@ def item(j, detail=False):
         path = itinerary(j.direction)
         if j.stage == Stage.CANCELLED:
             path = [k for k in path if k in dates] + [j.stage]
+        scope = outturn.case(j)
+        handovers = j.carrier_orders.filter(state__in=("accepted", "moving", "hold", "done"))
+        if scope and (last := outturn.destination(j)) and not outturn.aligned(last, scope):
+            handovers = handovers.exclude(pk=last.pk)
         data.update(
+            approved_pieces=scope.contents["packages"] if scope and scope.verified else None,
+            signed_pieces=scope.contents["packages"]
+            if scope and scope.state == "delivered"
+            else None,
             version=j.version,
             direct=j.direct,
             kg=str(j.weight) if j.weight is not None else None,
@@ -222,9 +235,7 @@ def item(j, detail=False):
                 for leg in legs
             ],
             handovers=list(
-                j.carrier_orders.filter(state__in=("accepted", "moving", "hold", "done"))
-                .order_by("ready_at")
-                .values(
+                handovers.order_by("ready_at").values(
                     "mode",
                     "purpose",
                     "collected_at",

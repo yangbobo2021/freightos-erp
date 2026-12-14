@@ -13,6 +13,7 @@ from .air.models import AirFile
 from .brokerage import guards as brokerage
 from .care import flow as service_cases
 from .carriage import guards as carriage
+from .carriage import outturn
 from .checks import discrepancies
 from .contracts import space
 from .controls import service as controls
@@ -339,6 +340,11 @@ class ShipmentDetail(ShipmentSerializer):
 
         return facts(obj)
 
+    delivery_variance = serializers.SerializerMethodField()
+
+    def get_delivery_variance(self, obj):
+        return outturn.public(obj)
+
     carrier_orders = serializers.SerializerMethodField()
 
     def get_carrier_orders(self, obj):
@@ -437,6 +443,8 @@ def stage_checks(job, target, day=None, *, prospective=False):
     yield "notices", lambda: notices.guard(job, target)
     yield "submissions", lambda: submissions.guard(job, target)
     yield "packing", lambda: packing.guard(job, target)
+    if target == Stage.DELIVERED:
+        yield "delivery", lambda: outturn.guard(job, target, day, prospective)
     yield "carriage", lambda: carriage.guard_step(job, target, day, prospective)
     yield "brokerage", lambda: brokerage.guard_step(job, target, day)
 
@@ -590,6 +598,8 @@ def record_stage(request, job, target, day, evidence, *, historical=False):
         occurred_on=day,
     )
     revise(job, stage=target)
+    if target == Stage.DELIVERED:
+        outturn.signed(request, job, event)
     optional.milestone(request, job, target, day, evidence)
     space.milestone(request, job, target, day, evidence)
     ocean_progress(request, job, target)

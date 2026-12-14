@@ -23,9 +23,31 @@ export type Delegation = {
   received: number
 }
 
+export type DeliveryVariance = {
+  number: string
+  link: string
+  status: Phrase
+  state: string
+  booked: number
+  maximum: number
+  released: number | null
+}
+
 const route = (order: Delegation) => "/work/carrier-orders/" + order.id
 
 export function carrierNext(t: T, job: Job, next: string) {
+  const scope = job.delivery_variance
+  if (
+    next === "delivered" &&
+    scope &&
+    (!scope.released || !job.carrier_orders.some((r) => r.purpose === "last"))
+  )
+    return {
+      title: scope.released
+        ? t("登记实收", "Record signed delivery")
+        : t("核实交付件数", "Check delivery quantity"),
+      to: scope.link,
+    }
   const outstanding = job.carrier_orders.filter((r) => r.state !== "done")
   const segment = job.legs.find((l) => !l.void_reason && !l.arrived_at)
   const pending = outstanding.find((r) => {
@@ -52,7 +74,8 @@ export function Carriage({ job, canEdit }: { job: Job; canEdit: boolean }) {
   const { t } = useLang()
   const create = canEdit && !["delivered", "closed", "cancelled"].includes(job.stage)
   const orders = job.carrier_orders
-  if (!orders.length && !create) return null
+  const scope = job.delivery_variance
+  if (!orders.length && !create && !scope) return null
   return (
     <Card
       title={
@@ -68,13 +91,37 @@ export function Carriage({ job, canEdit }: { job: Job; canEdit: boolean }) {
         </Link>
       }
     >
+      {scope && (
+        <div className="carriage-list">
+          <Link to={scope.link} data-state={scope.released ? "done" : "hold"}>
+            <div>
+              <b>{t("短少交付", "Short delivery")}</b>
+              <small>{scope.number}</small>
+            </div>
+            <div>
+              {scope.booked}
+              <small>{t("原委托件数", "Booked pieces")}</small>
+            </div>
+            <div>
+              {scope.released ?? scope.maximum}
+              <small>
+                {scope.released ? t("核准交付件数", "Approved pieces") : t("可交上限", "Maximum pieces")}
+              </small>
+            </div>
+            <strong>{t(...scope.status)}</strong>
+            <ArrowUpRight size={16} />
+          </Link>
+        </div>
+      )}
       {!orders.length ? (
-        <p className="hint">
-          {t(
-            "可委托取货、派送、干线直运或已有的运输段。承运人回执与签收凭据将关联到本票。",
-            "Arrange collection, delivery, direct carriage or a planned leg. Track confirmations and receipts here.",
-          )}
-        </p>
+        scope ? null : (
+          <p className="hint">
+            {t(
+              "可委托取货、派送、干线直运或已有的运输段。承运人回执与签收凭据将关联到本票。",
+              "Arrange collection, delivery, direct carriage or a planned leg. Track confirmations and receipts here.",
+            )}
+          </p>
+        )
       ) : (
         <div className="carriage-list">
           {orders.map((o) => (

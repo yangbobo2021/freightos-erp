@@ -51,6 +51,8 @@ type Leg = {
   arrived: Time
 }
 type Tracking = Job & {
+  approved_pieces: number | null
+  signed_pieces: number | null
   version: number
   direct: boolean
   service: string
@@ -99,6 +101,7 @@ const alerts: Vocabulary = {
   recheck: ["运输计划待确认", "Schedule under review"],
   air_issue: ["空运货物异常", "Air shipment discrepancy"],
   sea_claim: ["箱货交接异常", "Container discrepancy"],
+  delivery_review: ["交付件数核实中", "Delivery quantity under review"],
   trucking_hold: ["承运交接暂停", "Carrier handover on hold"],
 }
 const progress: Vocabulary = {
@@ -378,9 +381,11 @@ export function Shipment() {
     [t("分单号", "House bill"), j.house],
     [t("直单号", "Direct bill"), j.master],
     [t("运输服务", "Service"), j.service],
-    [t("件数", "Packages"), j.pieces],
-    [t("重量", "Weight"), j.kg && count(j.kg) + " kg"],
-    [t("体积", "Volume"), j.cbm && count(j.cbm) + " m³"],
+    [t("委托件数", "Booked pieces"), j.pieces],
+    [t("委托重量", "Booked weight"), j.kg && count(j.kg) + " kg"],
+    [t("委托体积", "Booked volume"), j.cbm && count(j.cbm) + " m³"],
+    [t("核准交付件数", "Approved for delivery"), j.approved_pieces],
+    [t("实际签收件数", "Signed quantity"), j.signed_pieces],
   ]
   return (
     <section className="portal-page">

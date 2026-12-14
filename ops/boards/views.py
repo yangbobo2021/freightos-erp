@@ -16,6 +16,7 @@ from ..borders import receipts as customs_filings  # noqa: F401
 from ..brokerage import board as broker_cases  # noqa: F401
 from ..care import boards as care_requests  # noqa: F401
 from ..carriage import board as carrier_orders  # noqa: F401
+from ..carriage import variances as delivery_variances  # noqa: F401
 from ..cds import board as cds_transmissions  # noqa: F401
 from ..cds import inbox as cds_notices  # noqa: F401
 from ..contracts import agreements, draws, offices, pools  # noqa: F401

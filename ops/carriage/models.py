@@ -135,3 +135,43 @@ class CarrierPrice(Record):
                 name="carrier_price_posted",
             ),
         ]
+
+
+class DeliveryVariance(Numbered):
+    """A confirmed short outturn changes delivery instructions, never the original consignment."""
+
+    shipment = m.OneToOneField(Shipment, on_delete=P, related_name="delivery_variance")
+    basis = m.JSONField()
+    state = m.CharField(max_length=12, default="open")
+    edition = m.PositiveIntegerField(default=0)
+    contents = m.JSONField(default=dict)
+    applicant = m.ForeignKey(Membership, on_delete=P, related_name="+", null=True)
+    verified = m.DateTimeField(null=True)
+    reviewer = m.ForeignKey(Membership, on_delete=P, related_name="+", null=True)
+    history = m.JSONField(default=list)
+
+    class Meta(Numbered.Meta):
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.CheckConstraint(
+                condition=(
+                    m.Q(state="open", verified__isnull=True, reviewer__isnull=True)
+                    | m.Q(
+                        state="review",
+                        applicant__isnull=False,
+                        reviewer__isnull=True,
+                        verified__isnull=True,
+                    )
+                    | (
+                        m.Q(
+                            state__in=("approved", "delivered"),
+                            applicant__isnull=False,
+                            reviewer__isnull=False,
+                            verified__isnull=False,
+                        )
+                        & ~m.Q(applicant=m.F("reviewer"))
+                    )
+                ),
+                name="verified_delivery_scope",
+            ),
+        ]

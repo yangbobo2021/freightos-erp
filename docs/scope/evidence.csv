@@ -224,8 +224,10 @@ F003,web/tests/hubs.spec.ts::receive hub freight and independently approve the a
 F004,ops/tests/test_hubs.py::TransferTests.test_consolidate_split_and_hold_one_bill
 F004,ops/tests/test_hubs.py::TransferTests.test_missed_connection_reroutes_remainder
 F004,ops/tests/test_movement.py::MovementTests.test_cross_product_directions_and_modes
+F004,ops/tests/test_shortdelivery.py::TransferDelivery.test_review_withdrawal_reapproval_and_stale_order_keep_second_check
 F004,ops/tests/test_transit.py::TransitTests.test_inland_arrival_before_deferred_transit_and_delivery
 F004,"web/tests/hubs.spec.ts::review onward transfers, release booked space and follow the job link"
+F004,"web/tests/shortdelivery.spec.ts::Transit and cross-trade share a truck, split to air and rail and deliver only the authorized outturn"
 F005,ops/tests/test_ocean.py::BookingTests.test_actual_application_amendment_confirmation_and_schedule_reconciliation
 F005,ops/tests/test_ocean.py::BookingTests.test_co_load_proposals_exclude_cutoff_and_full_capacity_and_recheck_versions
 F005,ops/tests/test_ocean.py::BookingTests.test_import_full_container_for_forwarder_cancel_after_booking
@@ -317,6 +319,9 @@ F026,ops/tests/test_supply.py::SupplyTests.test_load_variance_must_release_hub_c
 F026,"web/tests/hubs.spec.ts::review onward transfers, release booked space and follow the job link"
 F027,ops/tests/test_hubs.py::TransferTests.test_consolidate_split_and_hold_one_bill
 F027,ops/tests/test_hubs.py::TransferTests.test_recount_and_cancel_downstream
+F027,ops/tests/test_shortdelivery.py::TransferDelivery.test_direct_customer_receipt_does_not_bypass_release_or_disclose_evidence
+F027,ops/tests/test_shortdelivery.py::TransferDelivery.test_reduced_order_requires_amendment_and_actual_signed_quantity
+F027,"web/tests/shortdelivery.spec.ts::Transit and cross-trade share a truck, split to air and rail and deliver only the authorized outturn"
 F028,ops/tests/test_sharing.py::SharingTests.test_cost_owners_rounding_adjustments_and_reversal
 F028,ops/tests/test_sharing.py::SharingTests.test_loss_existing_income_and_withdraw
 F028,ops/tests/test_sharing.py::SharingTests.test_require_applicable_terms_and_recheck_before_posting
@@ -547,11 +552,13 @@ F073,ops/tests/test_inventory.py::InventoryTests.test_serial_batch_expiry_temper
 F073,ops/tests/test_inventory.py::InventoryTests.test_trace_owner_site_bin_rules_and_visibility
 F073,web/tests/inventory.spec.ts::post opening lots with an independent supervisor and follow the owner ledger
 F075,ops/tests/test_clienthome.py::ClientSummary.test_selected_only_tasks_dates_and_file_handling
+F075,ops/tests/test_shortdelivery.py::TransferDelivery.test_reduced_order_requires_amendment_and_actual_signed_quantity
 F075,ops/tests/test_tracking.py::CarrierTracking.test_last_mile_exception_does_not_turn_arrival_into_delivery
 F075,ops/tests/test_tracking.py::FlightTracking.test_split_air_shows_partial_confirmations_and_last_eta_with_deferred_review
 F075,ops/tests/test_tracking.py::OceanTracking.test_shared_box_identifies_only_customer_share_and_public_events
 F075,ops/tests/test_tracking.py::TrackingTests.test_selected_scope_search_and_reassignment
 F075,web/tests/clienthome.spec.ts::one client desk follows live shipments and drops signed invoices from the queue across languages
+F075,"web/tests/shortdelivery.spec.ts::Transit and cross-trade share a truck, split to air and rail and deliver only the authorized outturn"
 F075,"web/tests/tracking.spec.ts::client tracks their own freight across languages, filters and mobile"
 F076,ops/tests/test_clienthome.py::ClientSummary.test_selected_only_tasks_dates_and_file_handling
 F076,ops/tests/test_delivery.py::DeliveryTests.test_bad_file_prevents_acceptance_but_returns_work_to_office
@@ -984,14 +991,22 @@ G002,ops/tests/test_carriage.py::AirHandover.test_external_handler_must_wait_for
 G002,ops/tests/test_carriage.py::CarrierOrders.test_parcel_direct_booking_through_appointment_and_proof
 G002,ops/tests/test_carriage.py::CarrierOrders.test_transfer_road_rail_waterway_preserves_real_sequence
 G002,ops/tests/test_carriage.py::OriginHandover.test_consolidator_cannot_pack_before_the_first_mile_receipt
+G002,ops/tests/test_shortdelivery.py::OceanDelivery.test_amended_quantity_covered_by_existing_receipts_completes_without_duplicate
+G002,ops/tests/test_shortdelivery.py::OceanDelivery.test_different_articles_cannot_offset_shortages_with_overages
+G002,ops/tests/test_shortdelivery.py::OceanDelivery.test_sealed_container_picked_up_before_destuffing_retains_original_handover
+G002,ops/tests/test_shortdelivery.py::OceanDelivery.test_total_loss_cannot_be_signed_or_dispatched
+G002,ops/tests/test_shortdelivery.py::TransferDelivery.test_direct_customer_receipt_does_not_bypass_release_or_disclose_evidence
+G002,ops/tests/test_shortdelivery.py::TransferDelivery.test_reduced_order_requires_amendment_and_actual_signed_quantity
 G002,ops/tests/test_transit_corridor.py::HubsAndCarriers.test_shared_road_air_transfer_dispatch_receipt_carrier_cost_and_closure
 G002,"web/tests/carriage.spec.ts::Carrier waybill, final mile exception and partial receipts close a parcel job without a fleet"
+G002,"web/tests/shortdelivery.spec.ts::Transit and cross-trade share a truck, split to air and rail and deliver only the authorized outturn"
 G003,ops/tests/test_carriage.py::CarrierOrders.test_import_delivery_requires_release_and_incidents_stop_receipt
 G003,ops/tests/test_carriage.py::CarrierOrders.test_parcel_direct_booking_through_appointment_and_proof
 G003,ops/tests/test_carriage.py::CarrierOrders.test_proposals_recheck_scope_rejection_reassignment_and_cancellation
 G003,ops/tests/test_carriage.py::CarrierOrders.test_transfer_road_rail_waterway_preserves_real_sequence
 G003,ops/tests/test_carriercost.py::CarrierCosts.test_deadline_and_multi_currency_ranking_keep_review_separate_from_handover
 G003,ops/tests/test_carriercost.py::CarrierCosts.test_observed_results_rank_carriers_and_rejected_offers_never_change_instructions
+G003,ops/tests/test_shortdelivery.py::TransferDelivery.test_review_withdrawal_reapproval_and_stale_order_keep_second_check
 G003,ops/tests/test_transit_corridor.py::CrossBorderRelease.test_first_leg_follows_both_collection_and_brokerage_within_the_same_day
 G003,"web/tests/carriage.spec.ts::Carrier waybill, final mile exception and partial receipts close a parcel job without a fleet"
 G003,"web/tests/carriage.spec.ts::Compare provider offers before dispatch, get independent pricing approval and reuse an estimate"

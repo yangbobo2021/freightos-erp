@@ -1,9 +1,10 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 from django.utils import timezone
 
-from ..boards.base import external, group, label, note, page, stamp, table
+from ..boards.base import cell, external, group, label, note, page, stamp, table
 from ..boards.forms import pair
 from ..boards.freight import CATEGORIES, MODES, lane
+from . import outturn
 from .models import FINAL
 from .plans import PURPOSE
 from .prices import sections as price_sections
@@ -92,6 +93,75 @@ def display(board, r):
     j = r.shipment
     events = list(r.history.select_related("actor__user"))
     notes = []
+    entry = outturn.case(j) if r.purpose == "last" else None
+    outdated = entry and not outturn.aligned(r, entry) and r.state not in FINAL
+    if r.purpose == "last" and r.state not in FINAL and outturn.investigating(j):
+        outdated = True
+        notes.append(
+            note(
+                "请先解决点收差异，再核对承运交接。|Resolve the outturn discrepancy before handover.",
+                "warning",
+                f"/work/sea-claims?shipment={j.pk}",
+            )
+        )
+    amended = []
+    if entry and r.state not in ("void", "declined"):
+        if outdated:
+            notes.append(
+                note(
+                    "本票存在交付差异，原委托暂不可用。请按核准范围更正后交接。|Original instructions suspended. Check the approved scope before handover.",
+                    "warning",
+                    outturn.url(entry),
+                )
+            )
+        amended.append(
+            group(
+                "交付核对|Delivery scope",
+                [
+                    ("核对单|Review", cell(entry.number, outturn.url(entry))),
+                    ("原委托件数|Originally booked", entry.basis["booked"]),
+                    (
+                        "核准交付件数|Approved pieces",
+                        entry.contents.get("packages") if entry.verified else "—",
+                    ),
+                    (
+                        "核准毛重 kg|Approved kg",
+                        entry.contents.get("weight") if entry.verified else "—",
+                    ),
+                    (
+                        "核准交付内容|Approved contents",
+                        entry.contents.get("goods") if entry.verified else "—",
+                    ),
+                ],
+            )
+        )
+        if prior := r.basis.get("previous"):
+            amended.append(
+                table(
+                    "更正前记录|Superseded instructions",
+                    [
+                        "更正时间|Replaced at",
+                        "经办|Actor",
+                        "品名|Goods",
+                        "件数|Pieces",
+                        "毛重 kg|Gross kg",
+                        "体积 m³|Volume m³",
+                        "交接要求|Instructions",
+                    ],
+                    [
+                        [
+                            stamp(p["at"]),
+                            p["actor"],
+                            p["goods"],
+                            p["packages"],
+                            p["weight"],
+                            p["volume"],
+                            p["instructions"],
+                        ]
+                        for p in reversed(prior)
+                    ],
+                )
+            )
     if r.state == "hold":
         notes.append(
             note(
@@ -162,7 +232,9 @@ def display(board, r):
                 e.pieces or "",
                 label(ISSUES[e.incident]) if e.incident else "",
                 stamp(e.forecast),
-                e.evidence,
+                e.evidence
+                if e.action != "resize" or board.req.commercial or e.actor_id == board.req.member.pk
+                else "",
                 e.actor.user.first_name or e.actor.user.username,
             ]
             for e in reversed(events)
@@ -173,17 +245,20 @@ def display(board, r):
         purpose=r.purpose,
         leg=r.leg_id,
         shipment=r.shipment_id,
+        needs_scope=bool(outdated),
+        packages=r.basis["packages"],
         received=r.received,
         forecast=r.forecast,
         issues=r.issues,
     )
     return page(
         context,
+        *amended,
         *scope(r),
         *price_sections(board, r, notes, extra),
         history,
         notes=notes,
-        prints=copies(r, events),
+        prints=[] if outdated else copies(r, events),
         extra=extra,
         metrics=[
             ("委托件数|Expected", r.basis["packages"]),

@@ -12,6 +12,7 @@ from ..freight import handoff
 from ..models import Stage
 from ..movement import LANE_FIELDS
 from ..records import ensure_open
+from . import outturn
 from .guards import release_for_delivery, start_haul
 from .models import FINAL, CarrierEvent
 
@@ -26,6 +27,7 @@ STATES = {
     "void": "已撤销|Cancelled",
 }
 EVENTS = {
+    "resize": "更正交付范围|Updated instructions",
     "send": "交付委托|Instructions sent",
     "accept": "确认承运|Accepted",
     "decline": "拒绝承运|Declined",
@@ -94,6 +96,8 @@ def check_time(r, at):
 
 def event(board, r, d, action, state, **changes):
     check_time(r, d["at"])
+    if action in ("send", "accept", "collect", "receive"):
+        outturn.bind(r, d)
     revise(r, last_at=d["at"], state=state, **changes)
     board.add(
         CarrierEvent,
@@ -113,6 +117,58 @@ def event(board, r, d, action, state, **changes):
 
     transition(board, r, d, action)
     follow(board, r, d["evidence"])
+
+
+def can_resize(r):
+    if r.purpose != "last" or r.state not in ("ready", "sent", "accepted", "moving"):
+        return False
+    entry = outturn.instructions(r)
+    return bool(entry and entry.state == "approved" and not outturn.investigating(r.shipment))
+
+
+def resize(board, r, d):
+    entry = outturn.ready(r.shipment)
+    ensure(entry and entry.verified <= d["at"], "更正时间早于交付范围核准。")
+    ensure(
+        entry.contents["packages"] >= r.received and (r.state == "ready" or d.get("person")),
+        "请核对提货状态及承运人回执。",
+    )
+    old = {k: r.basis.get(k) for k in ("packages", "weight", "volume", "goods", "variance")}
+    old.update(
+        at=d["at"].isoformat(),
+        actor=board.req.user.username,
+        instructions=r.instructions,
+        evidence=d["evidence"],
+    )
+    new = r.basis | outturn.assignment(entry) | dict(previous=[*r.basis.get("previous", []), old])
+    complete = r.received == new["packages"]
+    event(
+        board,
+        r,
+        d,
+        "resize",
+        "done" if complete else r.state,
+        basis=new,
+        instructions=d["instructions"],
+        received_at=d["at"] if complete else None,
+    )
+    if complete:
+        # The new scope is entirely covered by signed receipts already on file.
+        # The amendment acknowledges them. Do not create another receipt.
+        from ..transport import record_stage
+
+        record_stage(
+            board.req, r.shipment, Stage.DELIVERED, timezone.localdate(d["at"]), d["evidence"]
+        )
+    record_event(
+        board.req,
+        entry,
+        "resize",
+        order=r.number,
+        version=entry.edition,
+        pieces=new["packages"],
+        before=old["packages"],
+    )
 
 
 def book(board, r, d):

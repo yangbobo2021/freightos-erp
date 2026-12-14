@@ -8,6 +8,7 @@ from ..boards.base import Board, command, external, group, link, page, register,
 from ..boards.duties import request_action, resolve_action
 from ..boards.forms import choice, count, instant, lines, proof, text
 from ..boards.freight import ensure
+from ..carriage import outturn
 from .loads import HANDLERS, active, event
 from .models import SeaClaim
 
@@ -147,6 +148,7 @@ class Exceptions(Board):
                     ("结案|Closed", stamp(r.closed_at)),
                 ],
             ),
+            notes=outturn.notices(i.part.shipment),
             extra={"task": r.task_id, "state": r.state},
         )
 
@@ -189,3 +191,4 @@ class Exceptions(Board):
             recovered=d["recovered"],
             resolution=d["action"],
         )
+        outturn.sync(self.req, i.part.shipment)

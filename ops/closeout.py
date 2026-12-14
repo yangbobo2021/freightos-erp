@@ -24,6 +24,7 @@ AREAS = {
     "notices": ("通知回执", "Notice receipts", "dispatch-notices"),
     "submissions": ("客户补件", "Customer submissions", "client-papers"),
     "packing": ("装载计划", "Packing plans", "packing-plans"),
+    "delivery": ("短少交付", "Short delivery", "delivery-variances"),
     "carriage": ("承运委托", "Carrier orders", "carrier-orders"),
     "brokerage": ("报关委托", "Brokerage", "broker-cases"),
     "funds": ("预收预付", "Advances", ""),

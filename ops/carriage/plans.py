@@ -12,7 +12,9 @@ from ..freight import verify_cargo, verify_legs
 from ..models import Leg, Stage
 from ..movement import Mode, reached
 from ..records import ensure_open
+from . import outturn
 from .guards import conflict, origin_recorded
+from .models import DeliveryVariance
 
 MODAL = {k: MODES[k] for k in (Mode.ROAD, Mode.RAIL, Mode.RIVER, Mode.PARCEL)}
 PURPOSE = {
@@ -27,6 +29,7 @@ PURPOSE = {
 class Move:
     purpose: str
     leg: Leg | None = None
+    variance: DeliveryVariance | None = None
 
     def fields(self, j):
         if self.leg:
@@ -59,6 +62,7 @@ class Move:
             j.pk,
             j.version,
             self.purpose,
+            outturn.marker(self.variance) if self.variance else None,
             [self.leg.pk, self.leg.version] if self.leg else None,
             j.consol_id,
             j.consol.version if j.consol_id else None,
@@ -73,6 +77,16 @@ class Move:
             ("品名|Goods", j.goods),
             ("件数 · kg|Pieces · kg", f"{j.packages} · {j.weight}"),
         ]
+        if self.variance:
+            measured = self.variance.contents
+            facts[2:] = [
+                ("核准交付|Delivery authority", self.variance.number),
+                ("交付内容|Delivery contents", measured["goods"]),
+                (
+                    "核准件数 · kg|Approved pcs · kg",
+                    f"{measured['packages']} · {measured['weight']}",
+                ),
+            ]
         if self.leg:
             title = [t + " " + str(self.leg.sequence) + " · " + lane(self.leg) for t in title]
             facts.extend(
@@ -123,16 +137,17 @@ def available(j):
                 continue
             if not conflict(j, "leg", leg):
                 yield Move("leg", leg)
-    if not reached(j, Stage.DELIVERED) and not conflict(j, "last"):
-        yield Move("last")
+    if not reached(j, Stage.DELIVERED) and not conflict(j, "last") and not outturn.investigating(j):
+        entry = outturn.case(j)
+        if (not entry and not outturn.facts(j)) or (
+            entry and entry.state == "approved" and entry.basis == outturn.facts(j)
+        ):
+            yield Move("last", variance=entry)
 
 
 def prepare(j):
     options = [m.suggestion(j) for m in available(j)]
-    return suggestions(
-        "new",
-        options,
-        "按本票进度列出尚未安排的整票交接。每项单独确认，承运人需另行联系。|Available whole-load handovers. Confirm one at a time and contact the carrier separately.",
+    notes = (
         []
         if options
         else [
@@ -140,7 +155,14 @@ def prepare(j):
                 "没有可委托的交接，请检查已安排的作业及分段。|No eligible handovers. Check existing orders and legs.",
                 "warning",
             )
-        ],
+        ]
+    )
+    notes.extend(outturn.notices(j))
+    return suggestions(
+        "new",
+        options,
+        "按本票进度列出尚未安排的整票交接。每项单独确认，承运人需另行联系。|Available whole-load handovers. Confirm one at a time and contact the carrier separately.",
+        notes,
     )
 
 
@@ -177,6 +199,8 @@ def create(board, d):
         leg=move.leg.sequence if move.leg else None,
         plan=key,
     )
+    if move.purpose == "last" and (entry := outturn.ready(j)):
+        basis.update(outturn.assignment(entry))
     order = board.add(
         CarrierOrder,
         "CT",

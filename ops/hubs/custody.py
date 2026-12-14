@@ -141,6 +141,10 @@ def complete(board, run, p, at, pieces, reason):
         pieces=pieces,
         reason=reason,
     )
+    if not remaining and pieces < job.packages:
+        from ..carriage.outturn import sync
+
+        sync(req, job)
     if not run.passages.exclude(state__in=("done", "void")).exists():
         latest = max(
             x.leg.arrived_at for x in run.passages.filter(state="done").select_related("leg")

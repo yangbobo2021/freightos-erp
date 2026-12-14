@@ -7,7 +7,7 @@ from ..boards.base import cell, command, external, label, page, register, stamp,
 from ..boards.forms import area, choice, count, instant, proof, ref, text
 from ..boards.freight import JOBS, MODES
 from ..models import Role
-from . import plans, service
+from . import outturn, plans, service
 from .models import FINAL, CarrierOrder
 from .panels import display
 from .prices import Prices
@@ -123,11 +123,35 @@ class Carriage(Prices):
     def new(self, r, d):
         return plans.create(self, d)
 
+    def amendment(self, r):
+        return [
+            text(
+                "person",
+                "承运人回执及确认人|Carrier acknowledgement and contact",
+                200,
+                r.state != "ready",
+            ),
+            area("instructions", "更正后交接要求|Revised instructions", 900, required=True),
+            WHEN,
+            proof("更正依据及承运费用核实凭据|Amendment and cost review evidence"),
+        ]
+
+    @command(
+        "resize",
+        "更正交付范围|Update delivery scope",
+        "amendment",
+        when=service.can_resize,
+        style="primary",
+        help="按已核准件重替换交付范围。保留原账单，费用有变化时需单独更正。请先核对承运人确认的更正要求。若已签收全部核准件数，此操作将确认完成交付。|Verify the amended instructions with the carrier. Record cost changes separately. If signed receipts cover the approved quantity, this confirms delivery.",
+    )
+    def resize(self, r, d):
+        service.resize(self, r, d)
+
     @command(
         "send",
         "登记交单|Record dispatch",
         DIRECTION,
-        when=lambda r: r.state == "ready",
+        when=lambda r: r.state == "ready" and not outturn.held(r),
         help="请先自行交付核准的委托书，再登记接收方和交付依据。|Record a handover only after delivering the instructions.",
     )
     def send(self, r, d):
@@ -137,7 +161,7 @@ class Carriage(Prices):
         "accept",
         "承运确认|Record acceptance",
         [text("tracking", "跟踪号或承运确认号|Tracking or acceptance no.", 120), *HISTORY],
-        when=lambda r: r.state == "sent",
+        when=lambda r: r.state == "sent" and not outturn.held(r),
     )
     def accept(self, r, d):
         service.event(self, r, d, "accept", "accepted", tracking=d["tracking"])
@@ -192,7 +216,7 @@ class Carriage(Prices):
         "collect",
         "登记提货|Record pickup",
         [text("person", "交货人|Released by", 200), *HISTORY],
-        when=lambda r: r.state == "accepted" and not service.unbooked(r),
+        when=lambda r: r.state == "accepted" and not service.unbooked(r) and not outturn.held(r),
         help="首段或干线取货将同步登记单票启运。|Collection on the first or main leg also records job departure.",
     )
     def collect(self, r, d):
@@ -212,7 +236,7 @@ class Carriage(Prices):
         "receive",
         "登记签收|Record receipt",
         "receipt",
-        when=lambda r: r.state == "moving",
+        when=lambda r: r.state == "moving" and not outturn.held(r),
         help="按凭单分别登记。收齐后将完成相应交接，末段到达或派送签收将同步单票。|Record each signed receipt separately. The last receipt completes the handover and any related arrival or delivery.",
     )
     def receive(self, r, d):

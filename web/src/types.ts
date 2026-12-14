@@ -551,6 +551,7 @@ export interface Job extends Shipment {
   notices: import("./notices").ContactNotice[]
   broker_cases: import("./brokerage").BrokerCase[]
   carrier_orders: import("./carriage").Delegation[]
+  delivery_variance: import("./carriage").DeliveryVariance | null
   sea_plan: import("./sea/plan").SeaPlan | null
   commitment: ShipmentCommitment | null
   legs: Leg[]

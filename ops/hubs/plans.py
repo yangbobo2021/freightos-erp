@@ -120,7 +120,9 @@ class Plans(HubBoard):
                 "run__start__agent", "run__end__agent", "leg", "resolved_by__user"
             ).order_by("leg__sequence", "id")
         )
-        notices = []
+        from ..carriage import outturn
+
+        notices = outturn.notices(j) if r.state == "done" else []
         if r.state == "missed":
             notices.append(
                 note(
