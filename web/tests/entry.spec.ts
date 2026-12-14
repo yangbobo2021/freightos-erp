@@ -78,9 +78,36 @@ test("Keep an ocean booking reference until another selection is confirmed in En
   await customer.press("ArrowDown")
   await customer.fill(a.number)
   await expect(options.first()).toContainText(a.number)
-  await customer.fill(b.number)
-  await customer.press("Enter")
-  await expect(customer).toHaveAttribute("aria-expanded", "true")
+  // Exercise both the debounce gap and an actual outstanding request.
+  // A new result may otherwise arrive and be legitimately selected before Enter.
+  const target = (url: URL) =>
+    url.pathname === "/api/work/ocean-bookings/0/new/customer/" && url.searchParams.get("q") === b.number
+  let resume!: () => void
+  const held = new Promise<void>((resolve) => {
+    resume = resolve
+  })
+  await p.route(
+    target,
+    async (route) => {
+      await held
+      await route.continue()
+    },
+    { times: 1 },
+  )
+  const sent = p.waitForRequest((request) => target(new URL(request.url())))
+  try {
+    await customer.fill(b.number)
+    await customer.press("Enter")
+    await sent
+    await expect(customer).toHaveAttribute("aria-expanded", "true")
+    await expect(d.locator(".work-options")).toHaveAttribute("aria-busy", "true")
+    await expect(options).toHaveCount(0)
+    await customer.press("Enter")
+    await expect(customer).toHaveValue(b.number)
+    await expect(customer).toHaveAttribute("aria-expanded", "true")
+  } finally {
+    resume()
+  }
   await expect(options.first()).toContainText(b.number)
   await customer.press("Enter")
   await expect(customer).toHaveValue(new RegExp(b.number))
