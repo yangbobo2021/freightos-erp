@@ -20,6 +20,7 @@ from ..metrics.charges import check_tax
 from ..milestones import actual_days
 from ..models import DecisionReview, Role, Shipment, Stage
 from ..money import formatted
+from ..movement import stage_words
 from ..sales.tracking import status
 from .engine import digest, native
 
@@ -164,6 +165,7 @@ def job_facts(job, offer):
             delivered=dates.get(Stage.DELIVERED),
             result="cancelled" if job.stage == Stage.CANCELLED else "",
         )
+    delivery["stage_label"] = stage_words(job)
     arrival = delivery["arrived"]
     forecast = (offer or {}).get("arrival")
     delivery["forecast_delta"] = (

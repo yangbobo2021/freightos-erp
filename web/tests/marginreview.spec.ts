@@ -122,6 +122,7 @@ test("Review a three-decimal loss with no quote on a phone and keep the operatio
     origin: "CNPVG",
     destination: "ATVIE",
     mode: "air",
+    direction: "import",
     quantity: 1,
     equipment: "LOOSE",
   })
@@ -132,6 +133,7 @@ test("Review a three-decimal loss with no quote on a phone and keep the operatio
   const url = "/shipments/" + job.id + "?tab=results&currency=KWD"
   await p.setViewportSize({ width: 360, height: 800 })
   await p.goto(url)
+  await expect(p.locator(".heading h1")).toContainText("待预报")
   await button(p, "个人菜单").click()
   await button(p, "English").click()
   const margin = p.getByRole("region", { name: "Profit breakdown" })
@@ -143,6 +145,7 @@ test("Review a three-decimal loss with no quote on a phone and keep the operatio
   await fit(p)
   await button(margin, "Review margin").click()
   await expect(margin).toContainText("Figures saved at review")
+  await expect(p.locator(".evidence-fields")).toContainText("Awaiting pre-alert")
   await expect(button(p, "Create follow-up")).toBeVisible()
   await fit(p)
   await link(p, "Check current profit").click()

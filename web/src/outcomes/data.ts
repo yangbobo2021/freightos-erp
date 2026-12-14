@@ -93,6 +93,7 @@ export type Outcome = {
   }
   job?: Fields & {
     stage: string
+    stage_label?: [string, string]
     result: string
     delta: number | null
     forecast_delta: number | null

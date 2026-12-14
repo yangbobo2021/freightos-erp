@@ -293,7 +293,7 @@ export function Proof({ fact }: { fact: Outcome }) {
             title={t("实际履约", "Shipment")}
             value={
               <Link to={"/shipments/" + job.id} className="link">
-                {job.number} · {t(...stages[job.stage])} <ArrowUpRight size={13} />
+                {job.number} · {t(...(job.stage_label ?? stages[job.stage]))} <ArrowUpRight size={13} />
               </Link>
             }
           />

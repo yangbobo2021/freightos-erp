@@ -119,7 +119,9 @@ function ProposalEvidence({ row }: { row: Brief }) {
               <div key={key}>
                 <dt>{label(key, t, facts.mode)}</dt>
                 <dd>
-                  {fieldValue(key, String(value), t)}
+                  {key === "stage" && data.stage_label
+                    ? t(...data.stage_label)
+                    : fieldValue(key, String(value), t)}
                   <small>
                     {nameOf(t, origins, data.sources?.[key] || "source")}
                     {data.source &&

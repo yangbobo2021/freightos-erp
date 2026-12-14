@@ -7,9 +7,10 @@ from django.utils.translation import override
 from rest_framework.exceptions import ValidationError
 
 from ..access import LEADS, positive_id, require
-from ..assistant import LABELS, workspace_job
+from ..assistant import workspace_job
 from ..closeout import inspect
 from ..models import Stage
+from ..movement import stage_words
 
 INTENT = re.compile(
     r"结案|结票|关单|关闭(?:这|该|本)?(?:一?票|单票|业务)"
@@ -32,7 +33,7 @@ def answer(q, codes):
     with override("en" if q.en else "zh-hans"):
         report = inspect(req, job)
     issues = report["issues"]
-    status = LABELS[job.stage][q.en]
+    status = stage_words(job)[q.en]
     options = [t("核对本票收付", "Show all payments")]
     if job.stage in Stage.terminal():
         summary = status
@@ -55,8 +56,6 @@ def answer(q, codes):
         options.append(t("再次核对结案", "Recheck closeout"))
     elif job.stage != Stage.DELIVERED:
         summary = t("尚未签收，暂不能结案。", "Delivery is outstanding. Closeout is unavailable.")
-        if job.stage == Stage.DRAFT and job.direction == "import":
-            status = t("待预报", "Awaiting pre-alert")
         summary = status + " · " + summary
     elif report["ready"]:
         summary = t(

@@ -97,6 +97,7 @@ export type Prompt = {
   reading?: number
 }
 export type Proposal = {
+  stage_label?: [string, string]
   margin?: import("./margin").Margin | null
   facts: Record<string, string>
   customer?: { id: number; version?: number; name: string; method?: string } | null

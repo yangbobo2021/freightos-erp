@@ -23,6 +23,7 @@ from .followups import resolve
 from .insights import overview
 from .metrics.profit import native_profit
 from .models import Attachment, Document, Enquiry, Shipment
+from .movement import stage_words
 from .reading import provider
 from .reading.commit import register
 from .records import text_input
@@ -224,21 +225,6 @@ def notice_facts(info):
     return result
 
 
-LABELS = {
-    "draft": ("待订舱", "Awaiting booking"),
-    "booked": ("已订舱", "Booked"),
-    "loaded": ("已装箱", "Loaded"),
-    "cleared": ("已放行", "Cleared"),
-    "departed": ("运输中", "In transit"),
-    "arrived": ("已到达", "Arrived"),
-    "released": ("目的地已放行", "Destination cleared"),
-    "delivered": ("已签收", "Delivered"),
-    "closed": ("已结案", "Closed"),
-    "undelivered": ("未交付结案", "Closed without delivery"),
-    "cancelled": ("已取消", "Cancelled"),
-}
-
-
 def arrival_status(term, en):
     parts = [("Arrival target " if en else "到达要求 ") + term["requested"]]
     if term["arrived"]:
@@ -261,10 +247,10 @@ def arrival_status(term, en):
     return " · ".join(parts)
 
 
-def job_answer(info, question, en):
+def job_answer(info, question, en, *, job):
     stage = info["stage"]
     number = info["number"]
-    status = LABELS[stage][en]
+    status = stage_words(job, stage)[en]
     route = info["origin"] + " → " + info["destination"]
     timing = notice_facts(info) if "itinerary" in info else info
     sailing = timing.get("sailing")
@@ -303,7 +289,7 @@ def job_answer(info, question, en):
             )
     steps = info["itinerary"]
     if stage in steps[:-1]:
-        next_step = LABELS[steps[steps.index(stage) + 1]][en]
+        next_step = stage_words(job, steps[steps.index(stage) + 1])[en]
         lines.append(
             f"Next milestone: {next_step}" if en else f"下一节点为「{next_step}」，请备好对应凭据。"
         )
@@ -523,7 +509,10 @@ class Assistant(Scoped, APIView):
             links.append({"kind": "shipments", "id": target.pk, "number": target.number})
             if NOTICE.search(question):
                 info = notice_facts(info)
-            answer = job_answer(info, question, en)
+            answer = job_answer(info, question, en, job=target)
+            instructions += (
+                " The recorded status for this shipment is " + stage_words(target)[en] + "."
+            )
             if NOTICE.search(question):
                 instructions += " Draft only the customer-facing transport update. Use no facts besides the supplied shipment record. Do not include financial or internal information."
         elif RATE_INTENT.search(question):

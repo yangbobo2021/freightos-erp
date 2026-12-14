@@ -14,7 +14,7 @@ from .care.attention import covered_documents
 from .carriage import outturn
 from .checks import discrepancies
 from .models import Stage
-from .movement import CONTAINERS, next_step
+from .movement import CONTAINERS, Mode, next_step
 
 
 def followups(job):
@@ -55,6 +55,7 @@ def followups(job):
     stage = job.stage
     upcoming = next_step(job)
     voyage = job.consol
+    water = job.mode in (Mode.OCEAN, Mode.RIVER)
     air = facts(job)
     cutoff = air["cutoff"] if air else voyage.cutoff if voyage else None
     eta = air["eta"] if air else voyage.eta if voyage else None
@@ -89,7 +90,9 @@ def followups(job):
     ):
         add(
             "cutoff",
-            "核实截运前的配载与放行" if air else "确认截关前的装箱和放行安排",
+            "确认截关前的装箱和放行安排"
+            if water and job.equipment in CONTAINERS
+            else "核实截运前的配载与放行",
             "Check loading and release before cut-off",
             "overview",
             f"{voyage.number} · {service} · Cut-off {cutoff}",
@@ -124,8 +127,10 @@ def followups(job):
         else:
             add(
                 "booking",
-                "核对并登记订舱结果",
-                "Verify and record the booking",
+                "核对并登记进口预报" if job.direction == "import" else "核对并登记订舱结果",
+                "Verify and record the pre-alert"
+                if job.direction == "import"
+                else "Verify and record the booking",
                 "overview",
                 detail + " · " + job.booking,
             )
@@ -162,12 +167,22 @@ def followups(job):
     if (stage == Stage.LOADED or upcoming == Stage.DEPARTED) and not (
         (job.hbl or job.direct) and voyage and voyage.mbl
     ):
+        house, master = (
+            ("HAWB", "MAWB")
+            if job.mode == Mode.AIR
+            else ("HBL", "MBL")
+            if water
+            else ("House", "Master")
+        )
+        missing = f"{master} {(voyage.mbl if voyage else '') or '—'}"
+        if not job.direct:
+            missing = f"{house} {job.hbl or '—'} · " + missing
         add(
             "bills",
-            "核对分单和主单号",
-            "Check house and master bills",
+            "核对主单号" if job.direct else "核对分单和主单号",
+            "Check master number" if job.direct else "Check house and master numbers",
             "overview",
-            f"HBL {job.hbl or '—'} · MBL {(voyage.mbl if voyage else '') or '—'}",
+            missing,
             due=etd,
         )
     if (
@@ -178,7 +193,7 @@ def followups(job):
     ):
         add(
             "departure",
-            "向承运人核对离港凭据",
+            "向承运人核对离港凭据" if water else "向承运人核对起运凭据",
             "Verify departure with the carrier",
             "overview",
             f"{service} · ETD {etd}",

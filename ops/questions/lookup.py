@@ -7,9 +7,9 @@ from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import ValidationError
 
 from ..access import COMMERCIAL, positive_id, require
-from ..assistant import LABELS
 from ..boards.base import INTERNAL
 from ..models import Shipment, Stage
+from ..movement import stage_words
 from . import accounts, checkpoints, closing, fees, outcomes
 from .references import Reference, connected
 
@@ -37,17 +37,13 @@ WRITE = re.compile(
 
 def stage(job, q, code=None):
     code = code or job.stage
-    if job.direction == "import" and code == Stage.DRAFT:
-        return q.t("待预报", "Awaiting pre-alert")
-    if code == Stage.LOADED and job.mode not in ("ocean", "river"):
-        return q.t("已装载", "Loaded")
     if code == Stage.CLEARED:
         return (
             q.t("进口放行已记录", "Import clearance recorded")
             if job.direction == "import"
             else q.t("起运地放行已记录", "Origin clearance recorded")
         )
-    return q.t(*LABELS[code])
+    return q.t(*stage_words(job, code))
 
 
 def choices(q, ref, page, query, *, check=False, result=""):

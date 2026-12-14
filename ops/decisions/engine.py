@@ -16,7 +16,7 @@ from ..contracts import space
 from ..contracts.calendar import Route
 from ..models import Quote, Rate, Shipment, Stage, Task
 from ..money import unit_text
-from ..movement import LANE_FIELDS, UNITS, Basis, next_step
+from ..movement import LANE_FIELDS, UNITS, Basis, next_step, stage_words
 from ..pricing import breakdown, candidate_values, totals
 from ..sales.offers import replacement_candidate
 from .basis import observe
@@ -296,8 +296,9 @@ def job_plan(request, inputs, item, priced):
         "actions": actions,
         "next": next_step(job),
         "discrepancies": info["discrepancies"],
-        "summary": job_answer(info, "", inputs["lang"] == "en"),
-        "draft": job_answer(notice_facts(info), "draft", inputs["lang"] == "en"),
+        "stage_label": stage_words(job),
+        "summary": job_answer(info, "", inputs["lang"] == "en", job=job),
+        "draft": job_answer(notice_facts(info), "draft", inputs["lang"] == "en", job=job),
         "open_tasks": info["tasks"],
         "scheduled": notice_facts(info).get("sailing"),
         "block": "" if available else "clear",

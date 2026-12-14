@@ -134,3 +134,31 @@ def next_step(job):
     if job.stage in steps[:-1]:
         return steps[steps.index(job.stage) + 1]
     return None
+
+
+STAGE_LABELS = {
+    "draft": ("待订舱", "Awaiting booking"),
+    "booked": ("已订舱", "Booked"),
+    "loaded": ("已装箱", "Loaded"),
+    "cleared": ("已放行", "Cleared"),
+    "departed": ("运输中", "In transit"),
+    "arrived": ("已到达", "Arrived"),
+    "released": ("目的地已放行", "Destination cleared"),
+    "delivered": ("已签收", "Delivered"),
+    "closed": ("已结案", "Closed"),
+    "undelivered": ("未交付结案", "Closed without delivery"),
+    "cancelled": ("已取消", "Cancelled"),
+}
+
+
+def stage_words(job, code=None):
+    """Public meaning of a business milestone, shared by the proposal, draft and evidence."""
+    code = code or job.stage
+    if job.direction == Direction.IMPORT:
+        if code == "draft":
+            return "待预报", "Awaiting pre-alert"
+        if code == "booked":
+            return "已预报", "Pre-alerted"
+    if code == "loaded" and job.equipment not in CONTAINERS:
+        return "已装载", "Loaded"
+    return STAGE_LABELS[code]

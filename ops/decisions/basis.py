@@ -3,7 +3,6 @@
 
 from django.utils import timezone
 
-from ..assistant import LABELS
 from ..boards.base import route
 from ..boards.forms import pair
 from ..care import flow
@@ -12,6 +11,7 @@ from ..carriage.service import ISSUES
 from ..dispatches.common import STATES, TOPICS
 from ..milestones import actual_days
 from ..models import Stage
+from ..movement import stage_words
 from ..portal import submissions
 
 
@@ -45,7 +45,7 @@ def observe(job, info):
         job.pk,
         job.number,
         job_path,
-        LABELS[job.stage],
+        stage_words(job),
         dates.get(job.stage),
         job.booking,
         job.hbl,

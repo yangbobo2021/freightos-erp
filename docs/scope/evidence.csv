@@ -1,4 +1,5 @@
 id,test
+A001,ops/tests/test_airterms.py::ProgressWords.test_export_uses_flight_and_loose_freight_with_no_container_milestone
 A001,ops/tests/test_clientbooking.py::DirectOrders.test_review_correction_opens_shipment_without_booking_or_exposing_notes
 A001,ops/tests/test_loadsheet.py::Sheets.test_air_intake_requires_checked_sheet_for_ai_pricing_and_document
 A001,ops/tests/test_movement.py::MovementTests.test_air_intake_codes_and_operational_handoffs
@@ -80,12 +81,14 @@ A011,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves
 A011,ops/tests/test_airadvice.py::AdviceTests.test_csv_reuse_quoted_job_plus_new_house_without_inventory_or_uplift
 A011,ops/tests/test_airadvice.py::AdviceTests.test_xlsx_direct_chinese_manifest_original_scope_and_integrity
 A011,ops/tests/test_airprogress.py::ProgressTests.test_inbound_several_jobs_one_review_stops_before_clearance_and_triggers_once
+A011,ops/tests/test_airterms.py::ProgressWords.test_air_import_prealert_replaces_booking_in_draft_current_facts_and_change_review
 A011,ops/tests/test_concurrency.py::ConcurrentOperations.test_verified_import_and_manual_booking_do_not_post_same_milestone_twice
 A011,ops/tests/test_handling.py::GroundTests.test_split_import_short_landed_damage_and_release
 A011,ops/tests/test_station.py::StationTests.test_release_honours_each_current_credit_exception_after_arrival
 A011,web/tests/airadvice.spec.ts::receive a partner pre-alert CSV and verify handler evidence through final delivery
 A011,"web/tests/airshortage.spec.ts::Close an unrecovered import without a release or receipt, then reconcile service measures"
 A011,"web/tests/airshortage.spec.ts::Replace a withdrawn shipper credential, reconcile an import shortage and release only verified pieces"
+A011,web/tests/marginreview.spec.ts::Review a three-decimal loss with no quote on a phone and keep the operations view unpriced
 A011,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through the assigned task and reconcile the master"
 A012,ops/tests/test_airshortage.py::AirShortDelivery.test_partial_recovery_never_becomes_a_fictitious_full_receipt
 A012,ops/tests/test_airshortage.py::AirShortDelivery.test_split_arrivals_add_missing_pieces_only_for_the_affected_house
@@ -1494,6 +1497,7 @@ G016,"web/tests/impact.spec.ts::Review a new air rate, recalculate and continue 
 G016,web/tests/loadsheet.spec.ts::review row totals through air pricing and import only the checked cargo
 G016,"web/tests/offers.spec.ts::record an issued offer, reprice with approval and trace customer consent to the shipment"
 G016,"web/tests/results.spec.ts::Compare the accepted air plan against live payments, then revisit the original assessment after a reversal"
+G017,ops/tests/test_airterms.py::ProgressWords.test_air_import_prealert_replaces_booking_in_draft_current_facts_and_change_review
 G017,ops/tests/test_carrierchanges.py::Handling.test_air_and_ocean_follow_their_own_duty_roles_and_unowned_actions
 G017,ops/tests/test_carrierchanges.py::Handling.test_scanned_mail_requires_recheck_and_retains_positions_and_unread_traces
 G017,ops/tests/test_carrierchanges.py::ProtectedBills.test_changed_bill_invalidates_mail_preview_and_approval_prevents_vessel_switch
@@ -1897,6 +1901,7 @@ N007,"web/tests/billplans.spec.ts::Review a payable from the daily queue, reques
 N007,"web/tests/referrals.spec.ts::Hand an unpriced air enquiry from operations to pricing, return and retry, then confirm a private draft"
 N008,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 N008,ops/tests/test_airmatch.py::Assemble.test_first_active_arrival_deadline_controls_ranking_and_invalidates_a_prior_match
+N008,ops/tests/test_airterms.py::ProgressWords.test_air_import_prealert_replaces_booking_in_draft_current_facts_and_change_review
 N008,ops/tests/test_arrivalterms.py::ArrivalTests.test_ai_reads_current_date_without_internal_proof_and_checks_source_on_confirmation
 N008,ops/tests/test_billplans.py::BillDecisions.test_supplier_reservations_dispute_advance_and_roles_block_repeated_payment
 N008,ops/tests/test_carrierchanges.py::Flights.test_active_authority_occurrence_and_changed_review_signature

@@ -73,7 +73,7 @@ class ConsolSerializer(DirectorySerializer):
         etd = self.value(attrs, "etd")
         cutoff = self.value(attrs, "cutoff")
         if self.value(attrs, "eta") < etd or (cutoff and cutoff > etd):
-            raise ValidationError("日期顺序应为截关、预计离港、预计抵港。")
+            raise ValidationError("请按截止日、预计启运日、预计到达日的先后顺序填写。")
         if self.instance:
             jobs = self.instance.shipments.exclude(stage=Stage.CANCELLED)
             if jobs.filter(stage__in=Stage.concluded()).exists():
@@ -86,7 +86,7 @@ class ConsolSerializer(DirectorySerializer):
                 k in attrs and attrs[k] != getattr(self.instance, k)
                 for k in ("etd", "eta", "cutoff")
             ):
-                raise ValidationError("请使用船期变更，先核对受影响的单票。")
+                raise ValidationError("请先通过班期变更核对受影响的单票。")
             if any(
                 k in attrs and attrs[k] != getattr(self.instance, k) for k in ("vessel", "voyage")
             ) and (
@@ -97,7 +97,7 @@ class ConsolSerializer(DirectorySerializer):
                     tasks__source__startswith=f"sailing-{self.instance.pk}-",
                 ).exists()
             ):
-                raise ValidationError("请按船期或班期变更核对船名航次和未完成的通知。")
+                raise ValidationError("请通过班期变更核对运输工具、班次及未完成的通知。")
             if (
                 jobs.filter(milestones__stage=Stage.DEPARTED).exists()
                 and self.value(attrs, "mbl") != self.instance.mbl
@@ -518,7 +518,9 @@ def milestone_checks(job, target, day=None, *, prospective=False):
                 or job.charges.filter(bill_lines__reserved=True).exists()
                 or job.charges.filter(accruals__state="open").exists()
             ):
-                raise ValidationError("仅装箱前且没有已登记、制单中或已预提的费用时可以取消。")
+                raise ValidationError(
+                    "仅可在待订舱、已订舱、待预报或已预报时取消，请先处理已登记、制单中或已预提的费用。"
+                )
 
         yield "cancel", cancel
         return
