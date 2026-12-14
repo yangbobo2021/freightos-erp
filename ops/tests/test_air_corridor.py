@@ -10,7 +10,6 @@ from ops.handover.models import ExchangeHouse
 from ops.models import Milestone, Shipment
 
 from .air import GroundCase
-from .boundary import watch_operations
 from .corridor import PairedOffices
 from .packets import ArrivalCase
 
@@ -91,7 +90,7 @@ class AirCorridor(PairedOffices, ArrivalCase, GroundCase):
 
     def test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books(self):
         self.assertFalse(self.workspace.extensions or self.remote.extensions)
-        touched, operators = watch_operations(self)
+        touched, operators = self.queries
         self.desk(self.workspace, "ops")
         outbound = self.verify_houses(self.file)
         flight = self.flight("PN277", end="LAX", at=-48, eta=-35, aircraft="B777")

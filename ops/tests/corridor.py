@@ -10,8 +10,15 @@ from django.utils import timezone
 
 from ops.models import Membership
 
+from .boundary import watch_operations
+
 
 class PairedOffices:
+    def setUp(self):
+        # Air fixtures open the export jobs before the first test method call.
+        self.queries = watch_operations(self)
+        super().setUp()
+
     def desk(self, ws, role):
         name = f"{ws.code.lower()}_{role}"
         user, new = User.objects.get_or_create(username=name)

@@ -9,7 +9,6 @@ from ops.handover.models import ExchangeHouse
 from ops.models import Shipment
 from ops.sea.models import GrossMass, SeaUnit
 
-from .boundary import watch_operations
 from .containers import BoxCase
 from .corridor import PairedOffices
 from .packets import ArrivalCase
@@ -63,7 +62,7 @@ class OceanCorridor(PairedOffices, ArrivalCase, BoxCase):
         self,
     ):
         self.assertFalse(self.workspace.extensions or self.remote.extensions)
-        touched, operators = watch_operations(self)
+        touched, operators = self.queries
         self.desk(self.workspace, "ops")
         origin = [
             self.job(hbl="LCL-PFA", goods="Desk lamps"),

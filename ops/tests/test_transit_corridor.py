@@ -18,7 +18,7 @@ from .trade import TradeCase
 class HubsAndCarriers(PairedOffices, HubCase, CarrierCostCase):
     def test_shared_road_air_transfer_dispatch_receipt_carrier_cost_and_closure(self):
         self.assertFalse(self.workspace.extensions or self.workspace.retained_extensions)
-        touched, operators = watch_operations(self)
+        touched, operators = self.queries
         jobs = [self.job(), self.job()]
         self.assertEqual(len({j["id"] for j in jobs}), 2)
         plans = [self.plan(j) for j in jobs]
