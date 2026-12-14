@@ -686,6 +686,7 @@ export interface EnquiryReply extends Row {
   previous: Record<string, string>
 }
 export interface Mail extends Row {
+  scan_review?: import("./scan/data").RecordOfScan | null
   client?: {
     contact: string
     number: string
@@ -736,6 +737,7 @@ export interface Mail extends Row {
   customer_matches: { id: number; name: string; number: string }[]
 }
 export interface Doc extends Attachment {
+  scan_review?: import("./scan/data").RecordOfScan | null
   table_notes?: TableNote[]
   shipment: number
   shipment_number: string

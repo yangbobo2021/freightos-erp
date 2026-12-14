@@ -1852,5 +1852,6 @@
   "请确认接手人并填写交接依据。": "Confirm the new assignee and provide a reason.",
   "交接清单、岗位或接手人的工作量已有变化，请重新预览。": "Responsibilities, roles or workloads have changed. Preview again.",
   "本机正在读取其他扫描件，请稍后重试。": "The local reader is processing another scan. Try again shortly.",
-  "该实例已暂停服务，请联系管理员。": "Service is paused. Contact your administrator."
+  "该实例已暂停服务，请联系管理员。": "Service is paused. Contact your administrator.",
+  "请逐项确认扫描差异，修改后需重新核对最终采用值。": "Check each conflicting reading and confirm the final value after any edits."
 }

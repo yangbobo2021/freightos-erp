@@ -60,4 +60,11 @@ def register(request, source, action, *, attachment=None, **facts):
             ).exists():
                 raise Conflict()
             facts.update(attachment=attachment.pk, checksum=attachment.checksum)
-        return record_event(request, source, action, version=source.version, **facts)
+        return record_event(
+            request,
+            source,
+            action,
+            version=source.version,
+            operator_version=request.member.version,
+            **facts,
+        )

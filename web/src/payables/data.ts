@@ -47,7 +47,7 @@ export type Assigned = {
 }
 export type Source = FileInfo & {
   text: string
-  extracted: Fields & { calculated?: string }
+  extracted: Fields & { calculated?: string; scan?: import("../scan/data").ScanMap }
   corrections: Correction[]
   results: {
     number: string

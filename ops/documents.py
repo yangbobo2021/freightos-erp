@@ -22,57 +22,13 @@ from .freight import Cargo
 from .loadsheet.calculation import suggestions
 from .loadsheet.reader import analyze
 from .loadsheet.review import confirmation, rescan
-from .models import Attachment, Audit, Customer, Document, Enquiry, EnquiryReply, Shipment, Task
+from .models import Attachment, Customer, Document, Enquiry, EnquiryReply, Shipment, Task
+from .reading.confirmation import latest, proposal_evidence
 from .reading.grid import mail_notes, notices
 from .recall import recommend, validate_recall
 from .records import ReadRecords, RecordSerializer, ensure_open, text_input
 from .sales.service import protect_mail
 from .sales.tracking import tracing
-
-
-def proposal_evidence(request, record, fields):
-    event_id = request.data.get("proposal")
-    if not event_id:
-        return {}
-    event = scoped(request, Audit, event_id)
-    if (
-        event.user_id != request.user.pk
-        or event.resource != record._meta.model_name
-        or event.target != record.pk
-        or event.action not in ("vision_extract", "model_extract")
-        or event.changes.get("version") != record.version
-    ):
-        raise ValidationError("请对当前版本重新识别，或还原后人工复核。")
-    proposed = event.changes["fields"]
-    scan_decisions = {}
-    for key, options in event.changes.get("readings", {}).items():
-        final = normalize(key, fields.get(key, ""))
-        choice = next((row for row in options if final == normalize(key, row["value"])), None)
-        scan_decisions[key] = dict(
-            state="accepted" if choice else "corrected" if final != "" else "omitted",
-            page=choice["page"] if choice else None,
-            line=choice["line"] if choice else None,
-            offset=choice["offset"] if choice else None,
-        )
-    model_decisions = {}
-    for key, result in event.changes.get("checks", {}).items():
-        final = normalize(key, fields.get(key, ""))
-        if result["status"] in ("unsupported", "detail"):
-            state = "ignored"
-        elif final == normalize(key, record.fields.get(key, "")):
-            state = "kept"
-        elif final == normalize(key, result["value"]):
-            state = "accepted"
-        else:
-            state = "corrected"
-        model_decisions[key] = state
-    return {
-        **({"scan_decisions": scan_decisions} if scan_decisions else {}),
-        **({"model_decisions": model_decisions} if model_decisions else {}),
-        "proposal": event.pk,
-        "matched": [k for k, v in proposed.items() if fields.get(k) == v],
-        "adjusted": [k for k, v in proposed.items() if fields.get(k) != v],
-    }
 
 
 def download(file):
@@ -123,6 +79,11 @@ class ReplyDetail(RecordSerializer):
 
 
 class MailDetail(MailSerializer):
+    scan_review = serializers.SerializerMethodField()
+
+    def get_scan_review(self, obj):
+        return latest(obj)
+
     table_notes = serializers.SerializerMethodField()
 
     def get_table_notes(self, obj):
@@ -388,6 +349,11 @@ class DocumentSerializer(RecordSerializer):
 
 
 class Original(DocumentSerializer):
+    scan_review = serializers.SerializerMethodField()
+
+    def get_scan_review(self, obj):
+        return latest(obj)
+
     table_notes = serializers.SerializerMethodField()
 
     def get_table_notes(self, obj):

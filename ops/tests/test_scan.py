@@ -211,7 +211,11 @@ class ScanProof(BusinessCase):
         self.call(
             "post",
             f"documents/{self.doc['id']}/review",
-            dict(proposal=preview["proposal"], fields=dict(packages="52", weight="850")),
+            dict(
+                proposal=preview["proposal"],
+                fields=dict(packages="52", weight="850"),
+                scan_confirmed=dict(packages="52"),
+            ),
             version=1,
         )
         audit = Audit.objects.get(action="review", resource="document").changes["scan_decisions"]
@@ -251,3 +255,65 @@ class ScanProof(BusinessCase):
             ),
         )
         self.assertFalse(Audit.objects.filter(action="vision_extract").exists())
+
+    def test_multi_attachment_conflicts_keep_every_source_and_require_final_confirmation(self):
+        mail = self.client.post(
+            "/api/inbox/",
+            dict(
+                subject="Confirm air booking",
+                body="AIR EXPORT PVG to LAX",
+                file=[
+                    SimpleUploadedFile("one.png", self.source),
+                    SimpleUploadedFile("two.png", self.source + b"2"),
+                ],
+            ),
+            format="multipart",
+        )
+        self.assertEqual(mail.status_code, 201, mail.data)
+        first = mail.json()
+        self.params.update(id=first["id"], purpose="inbox")
+        scans = []
+        for doc, value in zip(first["attachments"], [10, 12], strict=True):
+            self.params.update(attachment=doc["id"])
+            scans.append(
+                self.read(rows=packet(line(f"Packages: {value}"), line("Gross Weight: 50 KG")))[
+                    "proposal"
+                ]
+            )
+        path = f"inbox/{first['id']}"
+        base = dict(scans=scans, fields=dict(packages="11", weight="50"))
+        for extra in (
+            {},
+            {"scan_confirmed": {"packages": "12"}},
+            {"scans": scans * 2},
+            {"scans": "1"},
+            {"scans": [*scans, 123456]},
+        ):
+            self.call("post", path + "/review", dict(base, **extra), 400, 1)
+        self.assertFalse(self.call("get", path)["reviewed_by"])
+        self.use(self.member("ops"), self.workspace)
+        approved = dict(base, scan_confirmed={"packages": "11"})
+        self.call("post", path + "/review", approved, 400, 1)
+        self.use(self.owner, self.workspace)
+        self.call("post", path + "/review", approved, version=1)
+        after = self.call("get", path)["scan_review"]
+        self.assertEqual(after["confirmed"], ["packages"])
+        self.assertEqual(after["fields"]["packages"], "11")
+        self.assertEqual([r["proposal"] for r in after["sources"]], scans)
+        for r in after["sources"]:
+            self.assertEqual(r["decisions"]["weight"]["state"], "accepted")
+            self.assertEqual(r["decisions"]["packages"]["state"], "corrected")
+        self.call("post", path + "/review", approved, 400, 2)
+
+    def test_extracted_field_from_the_record_also_needs_reconciliation(self):
+        Document.objects.filter(pk=self.doc["id"]).update(fields={"packages": "53"})
+        read = self.read()
+        path = f"documents/{self.doc['id']}"
+        changes = dict(scans=[read["proposal"]], fields={"packages": "42"})
+        self.call("post", path + "/review", changes, 400, 1)
+        self.call(
+            "post", path + "/review", dict(changes, scan_confirmed=dict(packages="42")), 200, 1
+        )
+        review = self.call("get", path)["scan_review"]
+        self.assertEqual(review["confirmed"], ["packages"])
+        self.assertEqual(review["sources"][0]["decisions"]["weight"]["state"], "omitted")

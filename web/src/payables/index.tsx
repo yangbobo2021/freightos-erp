@@ -8,6 +8,7 @@ import type { Page } from "../types"
 import { DownloadButton, Empty, Flag, FormFooter, Heading, Load, Modal, Pager, useSubmit } from "../ui"
 import { LedgerNav } from "../ledgerNav"
 import { states } from "../billing/data"
+import { Lines, Overview as ScanOverview } from "../scan"
 import { mode, names, warnings, type FileInfo, type Source } from "./data"
 import { Reconcile } from "./reconcile"
 import { NoteHistory } from "./credits"
@@ -403,15 +404,15 @@ function Inspect({ x }: { x: Source }) {
               {x.actor} · {timestamp(x.created_at)}
             </small>
           </div>
+          {x.extracted.scan && <ScanOverview data={x.extracted.scan} />}
           {x.text ? (
-            <div className="ap-text" ref={panel} tabIndex={0}>
-              {x.text.split("\n").map((s, i) => (
-                <div className={focus === i + 1 ? "marked" : ""} key={i}>
-                  <small>{i + 1}</small>
-                  <span>{s}</span>
-                </div>
-              ))}
-            </div>
+            <Lines
+              text={x.text}
+              data={x.extracted.scan}
+              marked={focus}
+              panel={panel}
+              className="ap-text"
+            />
           ) : (
             <Empty>
               {t("尚未读取到文字，可下载原件对照。", "Download the original to check it manually.")}

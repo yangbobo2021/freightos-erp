@@ -6,7 +6,9 @@ import { needsNote } from "./loadsheet/data"
 import { Journey } from "./sales/journey"
 import { Prepare } from "./studio"
 import { commercial } from "./labels"
-import { useState } from "react"
+import { useState, useRef, useEffect } from "react"
+import { Options as ScanOptions, Originals, Record as ScanRecord } from "./scan"
+import { compare, type Scan, type Mark } from "./scan/data"
 import { OriginalImage, Thread, AskClient, ReplyButton, AttachmentEvidence } from "./inbound"
 import { Link, useNavigate } from "react-router-dom"
 import { Archive, Check, FileText, Paperclip, Sparkles, ArrowRight, RotateCcw } from "lucide-react"
@@ -120,16 +122,18 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
     setRecall({ signature: memory.signature, keys: [...new Set([...(recall?.keys || []), ...filled])] })
   }
   const [extracting, toggle] = useState(false)
-  const [model, setModel] = useState<Values>()
   const [checks, setChecks] = useState<Record<string, ProviderCheck>>()
   const [confirmed, confirm] = useState<Values>(isMail && row.reviewed_by ? row.fields : {})
   const [proposal, setProposal] = useState<number>()
-  const [scan, setScan] = useState<{
-    scanned: number
-    pages: number
-    text: string
-    truncated: boolean
-  }>()
+  const [scans, read] = useState<Scan[]>([])
+  const [mark, highlight] = useState<Mark>()
+  const [scanChecked, checkedScan] = useState<Values>({})
+  const readings = compare(scans, row, values, scanChecked)
+  const target = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (scans.length && window.matchMedia("(max-width: 850px)").matches)
+      target.current?.scrollIntoView({ block: "center" })
+  }, [scans])
   const [failure, fail] = useState("")
   const changed = revision !== row.version
   const archived = isMail ? row.state === "archived" : !!row.archived_reason
@@ -141,38 +145,42 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
   const edit = active && writers[kind].includes(workspace.role)
   const allowModel = edit && workspace.ai && workspace.provider
   const status = isMail ? row.state : archived ? "archived" : row.reviewed_by ? "verified" : "pending"
-  const merge = (key?: string) => {
-    if (!model) return
-    if (!key) {
-      set({ ...values, ...model })
-      setModel(undefined)
-      return
-    }
-    set({ ...values, [key]: model[key] })
-    const less = { ...model }
-    delete less[key]
-    setModel(Object.keys(less).length ? less : undefined)
+  const pickScan = (key: string, value: string) => {
+    set({ ...values, [key]: value })
+    if (isMail && row.conflicts.includes(key)) confirm({ ...confirmed, [key]: value })
+    checkedScan({ ...scanChecked, [key]: value })
   }
   async function extract(mode: "vision" | "openai", attachment?: number) {
-    if (extracting) return
+    if (extracting || changed) return
+    if (mode === "vision" && scans.length >= 20 && !scans.some((s) => s.attachment === attachment)) {
+      fail(
+        t(
+          "本轮最多核对 20 份扫描件，请先完成现有复核。",
+          "Review up to 20 scans together. Finish this batch first.",
+        ),
+      )
+      return
+    }
     toggle(true)
     fail("")
     try {
-      const data = await api<{
-        fields: Values
-        checks?: Record<string, ProviderCheck>
-        proposal: number
-        scanned: number
-        pages: number
-        text: string
-        truncated: boolean
-      }>("assist", {
+      const data = await api<
+        | (Scan & { mode: "vision" })
+        | { mode: "openai"; checks: Record<string, ProviderCheck>; proposal: number }
+      >("assist", {
         data: { id: row.id, purpose: isMail ? "inbox" : "document", mode, attachment },
       })
-      setChecks(data.checks)
-      setModel(data.checks ? undefined : data.fields)
-      setProposal(data.proposal)
-      setScan(mode === "vision" ? data : undefined)
+      if (data.mode === "vision") {
+        const name = isMail
+          ? row.attachments.find((r) => r.id === attachment)?.filename || row.number
+          : row.filename
+        read((old) => [...old.filter((v) => v.attachment !== attachment), { ...data, attachment, name }])
+        highlight({ proposal: data.proposal, line: 0 })
+        checkedScan({})
+      } else {
+        setChecks(data.checks)
+        setProposal(data.proposal)
+      }
     } catch (e) {
       fail((e as Error).message)
     } finally {
@@ -185,13 +193,22 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
     setProposal(undefined)
     setChecks(undefined)
     setRecall(undefined)
-    setScan(undefined)
     set(next.fields)
     choose("subject" in next ? next.customer : null)
     confirm("subject" in next && next.reviewed_by ? next.fields : {})
-    setModel(undefined)
+    read([])
+    checkedScan({})
+    highlight(undefined)
+    fail("")
   }
   const submit = useSubmit(async (form, key) => {
+    if (readings.pending.size)
+      throw Error(
+        t(
+          "请逐项确认扫描差异，修改后需重新核对最终采用值。",
+          "Check each conflicting reading and confirm the final value after any edits.",
+        ),
+      )
     const checked = isMail ? row.conflicts.filter((k) => confirmed[k] && confirmed[k] === values[k]) : []
     if (isMail && checked.length !== row.conflicts.length)
       throw Error(t("请逐项核实不同来源的差异值。", "Resolve each source mismatch first."))
@@ -203,7 +220,14 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
     const result = await api<Mail | Doc>(path + "/review", {
       version: revision,
       key,
-      data: { ...payload, proposal, checked_sheets: checkedSheets, sheet_note: form.get("note") || "" },
+      data: {
+        ...payload,
+        proposal,
+        scans: scans.map((s) => s.proposal),
+        scan_confirmed: scanChecked,
+        checked_sheets: checkedSheets,
+        sheet_note: form.get("note") || "",
+      },
     })
     revise(result.version)
     checkSheets([])
@@ -212,7 +236,10 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
     setRecall(undefined)
     set(result.fields)
     confirm(result.fields)
-    setModel(undefined)
+    read([])
+    checkedScan({})
+    highlight(undefined)
+    fail("")
     notice(t("已保存复核结果", "Review saved"))
     refresh()
     if (!isMail) {
@@ -436,16 +463,12 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
               {isMail && row.source_name && <div className="file-hash">SHA-256 · {row.source_hash}</div>}
               {!isMail && <div className="file-hash">SHA-256 · {row.checksum}</div>}
             </Card>
-            {scan && (
-              <Card title={t("本机识别文本", "Local OCR") + " · " + scan.scanned + " / " + scan.pages}>
-                {scan.truncated && (
-                  <Flag danger>
-                    {t("仅读取部分内容，请核对原件。", "Partial result. Check the original.")}
-                  </Flag>
-                )}
-                <p className="raw-text">{scan.text}</p>
+            {scans.length > 0 && (
+              <Card title={t("本机识别文本", "Local OCR") + " · " + scans.length}>
+                <Originals scans={scans} mark={mark} focus={highlight} />
               </Card>
             )}
+            {row.scan_review && <ScanRecord report={row.scan_review} />}
             {isMail && row.attachments.length > 0 && (
               <Card
                 title={
@@ -507,7 +530,12 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
             title={t("识别与复核", "Extract & review")}
             actions={
               edit && (
-                <button className="plain link" type="button" onClick={() => reset()}>
+                <button
+                  className="plain link"
+                  disabled={extracting || submit.busy}
+                  type="button"
+                  onClick={() => reset()}
+                >
                   <RotateCcw size={14} />
                   {t("还原", "Reset")}
                 </button>
@@ -536,15 +564,15 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
                       type="button"
                       className="btn ai"
                       onClick={() => extract("vision")}
-                      disabled={extracting}
+                      disabled={extracting || changed || submit.busy}
                     >
                       {extracting ? <Spinner /> : <FileText size={15} />}
                       {t("本机识别文字", "Read text locally")}
                     </button>
                     <small>
                       {t(
-                        "在这台 Mac 上识别，PDF 最多处理前五页。",
-                        "Read on this Mac. Up to five PDF pages.",
+                        "在当前部署环境中识别，PDF 最多读取前五页。",
+                        "Read within this installation. Up to five PDF pages.",
                       )}
                     </small>
                   </div>
@@ -554,7 +582,7 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
                     <button
                       type="button"
                       className="btn ai"
-                      disabled={extracting}
+                      disabled={extracting || changed || submit.busy}
                       onClick={() => extract("openai")}
                     >
                       {extracting ? <Spinner /> : <Sparkles size={15} />}
@@ -583,27 +611,16 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
                     </button>
                   </>
                 )}
-                {model && (
-                  <div className="suggestions">
-                    {Object.entries(model).map(([key, suggestion]) => (
-                      <button type="button" key={key} onClick={() => merge(key)}>
-                        <span>
-                          <small>{t(...fields[key])}</small>
-                          {suggestion}
-                        </span>
-                        <Check size={15} />
-                      </button>
-                    ))}
-                    {!Object.keys(model).length ? (
-                      <p className="muted">{t("没有可用字段。", "No suggestions.")}</p>
-                    ) : (
-                      <button type="button" className="btn ai" onClick={() => merge()}>
-                        {t("将建议填入表单", "Apply suggestions")}
-                      </button>
-                    )}
-                    <button type="button" className="plain link" onClick={() => setModel(undefined)}>
-                      {t("忽略", "Dismiss")}
-                    </button>
+                {scans.length > 0 && (
+                  <div ref={target}>
+                    <ScanOptions
+                      comparison={readings}
+                      values={values}
+                      disabled={changed || extracting || submit.busy}
+                      highlight={highlight}
+                      pick={pickScan}
+                      apply={(picked) => set({ ...values, ...picked })}
+                    />
                   </div>
                 )}
                 {isMail &&
