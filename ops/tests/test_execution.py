@@ -201,6 +201,52 @@ class EvidenceTests(SimpleTestCase):
                 [self.rev, self.run, "browser", "skipped", "G007", self.browser],
             ],
         )
+        extra = "ops/tests/test_fees.py::Fees.test_correction"
+        generic = "ops/tests/test_base.py::Common.test_language"
+        ui = "web/tests/fees.spec.ts::Correct a bill"
+        shared = "web/tests/common.spec.ts::Choose locale"
+        self.refs += [dict(id="G007", test=extra), dict(id="G007", test=ui)]
+        for engine in ("sqlite", "postgres"):
+            self.cases[engine].update({extra, generic})
+            self.write(engine, [[self.backend, "passed"], [extra, "failed"], [generic, "passed"]])
+        self.cases["browser"].update({ui, shared})
+        self.write("browser", [[self.browser, "passed"], [ui, "skipped"]])
+        data, issues = self.read()
+        self.assertEqual(len(issues), 3)
+        grouped = list(matrix(self.goals, self.refs, data))
+        self.assertEqual(grouped[0][1], [(1, 2), (1, 2), (1, 2)])
+        self.assertEqual(grouped[1][1], [(1, 1), (1, 1), (0, 0)])
+        write_report(self.here, self.run, self.rev, self.goals, self.refs, data, issues)
+        combined = (self.here / "summary.md").read_text()
+        self.assertCountEqual(
+            [r for r in combined.splitlines() if r.startswith("| G")],
+            [
+                "| G007 | Billing | 1/2 | 1/2 | 1/2 |",
+                "| G014 | Drill down | 1/1 | 1/1 | — |",
+            ],
+        )
+        for name in ("SQLite", "PostgreSQL"):
+            self.assertIn(f"| {name} | 2 | 1 | 0 | 0 |", combined)
+        self.assertIn("| Playwright | 1 | 0 | 1 | 1 |", combined)
+        with (self.here / "scenarios.csv").open(newline="", encoding="utf-8") as source:
+            _, *rows = csv.reader(source)
+        expected = []
+        for engine in ("sqlite", "postgres"):
+            expected.extend(
+                [
+                    [self.rev, self.run, engine, "passed", "G007 G014", self.backend],
+                    [self.rev, self.run, engine, "failed", "G007", extra],
+                    [self.rev, self.run, engine, "passed", "", generic],
+                ]
+            )
+        expected.extend(
+            [
+                [self.rev, self.run, "browser", "passed", "G007", self.browser],
+                [self.rev, self.run, "browser", "skipped", "G007", ui],
+                [self.rev, self.run, "browser", "missing", "", shared],
+            ]
+        )
+        self.assertCountEqual(rows, expected)
         issues = []
         write_report(self.here, self.run, self.rev, self.goals, self.refs[:1], data, issues)
         self.assertTrue(issues)

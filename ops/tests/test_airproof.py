@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 import json
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from unittest.mock import patch
@@ -208,6 +209,16 @@ class Exchange(GroundCase):
         self.send(row, status=400)
         self.act(self.file, "prepare-proof", d, 409)
 
+    @contextmanager
+    def offline_original(self):
+        with (
+            patch("socket.getaddrinfo", side_effect=OSError("Offline")) as resolve,
+            patch("socket.socket.connect", side_effect=OSError("Offline")) as connect,
+        ):
+            yield
+        resolve.assert_not_called()
+        connect.assert_not_called()
+
     def test_different_house_wrong_graph_and_unreviewed_paper_are_not_accepted(self):
         self.start(n=2)
         self.review(self.allocations[1]["house"], credential=self.credential["id"])
@@ -225,55 +236,70 @@ class Exchange(GroundCase):
             data.replace('"@graph":', '"@graph":[],"@graph":'),
         ):
             self.assertNotEqual(data, broken)
-            with (
-                patch("socket.getaddrinfo", side_effect=OSError("Offline")) as resolve,
-                patch("socket.socket.connect", side_effect=OSError("Offline")) as connect,
-            ):
+            with self.offline_original():
                 self.basis(self.original(broken), 400)
-            resolve.assert_not_called()
-            connect.assert_not_called()
+        self.assertFalse(AirDisclosure.objects.exists())
+        with self.offline_original():
+            self.assertEqual(self.basis(self.original(data))["status"], "NSC")
         self.assertFalse(AirDisclosure.objects.exists())
 
     def test_replaced_transmission_keeps_a_late_response_without_authorizing_new_edition(self):
-        self.start()
-        doc = self.original()
-        row = self.submit(doc)
-        self.approve(row)
-        self.send(row)
-        self.receipt(self.credential, "withdraw")
-        self.assertEqual(self.extra(row)["state"], "invalid")
-        self.download(row, status=404)
-        self.review(credential=self.license("QA-12")["id"])
-        new_doc = self.original("Reissued statement")
-        self.basis(new_doc, 400, gate="record")
-        fresh = self.act(self.file, "prepare-proof", dict(self.basis(new_doc), **self.values("02")))
-        self.assertEqual(self.extra(fresh)["edition"], 2)
-        sent = self.extra(row)["history"]
-        self.assertEqual(
-            [(h["reference"], h["evidence"]) for h in sent if h["event"] == "sent"],
-            [("P-10", "Transmission confirmation")],
-        )
-        self.reply(row)
-        archived = self.extra(row)
-        self.assertFalse(archived["active"])
-        self.assertEqual(archived["edition"], 1)
-        self.assertEqual(archived["history"][:-1], sent)
-        late = archived["history"][-1]
-        self.assertEqual(
-            (late["event"], late["reference"], late["result"], late["evidence"]),
-            ("late", "ANS-P-10", "accepted", "Channel record"),
-        )
-        self.assertEqual(self.extra(fresh)["state"], "review")
-        self.approve(fresh)
-        self.send(fresh, status=400)
-        self.send(fresh, "P-12")
-        self.reply(fresh, "P-12", decision="returned")
-        self.assertEqual(self.extra(fresh)["state"], "returned")
-        self.assertEqual(self.duty(fresh).source, "proof-returned")
-        self.operator(self.manager)
-        self.act(fresh, "cancel", dict(evidence="Written withdrawal and confirmed disposition"))
-        self.assertFalse(self.extra(fresh)["active"])
-        self.assertFalse(Task.objects.filter(work_link=fresh["link"], completed_at=None).exists())
+        saved = []
+        for i, decision in enumerate(("accepted", "returned"), 1):
+            self.operator()
+            self.setup_file()
+            self.credential = self.license(f"QA-{i}1")
+            self.review(credential=self.credential["id"])
+            self.h = House.objects.get(pk=self.allocations[0]["house"])
+            old = f"P-{i}0"
+            proof = f"Transmission through partner {i}"
+            response = f"Channel answer {i}"
+            doc = self.original()
+            row = self.submit(doc)
+            self.approve(row)
+            self.send(row, old, evidence=proof)
+            self.receipt(self.credential, "withdraw")
+            self.assertEqual(self.extra(row)["state"], "invalid")
+            self.download(row, status=404)
+            self.review(credential=self.license(f"QA-{i}2")["id"])
+            new_doc = self.original(f"Reissued statement {i}")
+            self.basis(new_doc, 400, gate="record")
+            fresh = self.act(
+                self.file, "prepare-proof", dict(self.basis(new_doc), **self.values(f"{i}2"))
+            )
+            self.assertEqual(self.extra(fresh)["edition"], 2)
+            sent = self.extra(row)["history"]
+            self.assertEqual(
+                [(h["reference"], h["evidence"]) for h in sent if h["event"] == "sent"],
+                [(old, proof)],
+            )
+            self.reply(row, old, decision=decision, evidence=response)
+            archived = self.extra(row)
+            self.assertFalse(archived["active"])
+            self.assertEqual((archived["edition"], archived["state"]), (1, "invalid"))
+            self.assertEqual(archived["history"][:-1], sent)
+            late = archived["history"][-1]
+            self.assertEqual(
+                (late["event"], late["reference"], late["result"], late["evidence"]),
+                ("late", "ANS-" + old, decision, response),
+            )
+            saved.append((row, archived["history"]))
+            self.assertEqual(self.extra(fresh)["state"], "review")
+            self.approve(fresh)
+            self.send(fresh, old, status=400)
+            new = f"P-{i}2"
+            self.send(fresh, new)
+            self.reply(fresh, new, decision="returned")
+            self.assertEqual(self.extra(fresh)["state"], "returned")
+            self.assertEqual(self.duty(fresh).source, "proof-returned")
+            self.operator(self.manager)
+            self.act(fresh, "cancel", dict(evidence="Written withdrawal and confirmed disposition"))
+            self.assertFalse(self.extra(fresh)["active"])
+            self.assertFalse(
+                Task.objects.filter(work_link=fresh["link"], completed_at=None).exists()
+            )
+        for row, expected in saved:
+            self.assertEqual(self.extra(row)["history"], expected)
 
     def test_acceptance_cutoff_by_recipient_rechecked_on_both_flight_events(self):
         self.start()
@@ -479,16 +505,18 @@ class Exchange(GroundCase):
         self.assertEqual(requirements(self.duty(row)).operation, "send")
 
     def test_independent_direct_graph_preserves_all_approved_terms(self):
-        self.start(direct=True)
-        first = self.check_handoff_graph(True, 0, "NSC")
-        self.setup_file(direct=True)
-        self.review(credential=self.credential["id"])
-        self.check_handoff_graph(True, 0, "SPX")
-        self.recheck_first_download(*first)
+        with self.offline_original():
+            self.start(direct=True)
+            first = self.check_handoff_graph(True, 0, "NSC")
+            self.setup_file(direct=True)
+            self.review(credential=self.credential["id"])
+            self.check_handoff_graph(True, 0, "SPX")
+            self.recheck_first_download(*first)
 
     def test_independent_house_graph_includes_exact_parent_and_one_permitted_shipment(self):
-        self.start(n=2)
-        self.review(self.allocations[1]["house"], credential=self.credential["id"])
-        first = self.check_handoff_graph(False, 0, "NSC")
-        self.check_handoff_graph(False, 1, "SCO")
-        self.recheck_first_download(*first)
+        with self.offline_original():
+            self.start(n=2)
+            self.review(self.allocations[1]["house"], credential=self.credential["id"])
+            first = self.check_handoff_graph(False, 0, "NSC")
+            self.check_handoff_graph(False, 1, "SCO")
+            self.recheck_first_download(*first)
