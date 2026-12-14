@@ -255,6 +255,8 @@ class DecisionsTests(BusinessCase):
         self.assertEqual(again["brief"]["task"]["id"], result["task"])
         second_text = "空运进口 HKG → PVG"
         distinct = self.plan(text=second_text)
+        self.assertEqual(distinct["brief"]["block"], "missing")
+        self.assertIn("customer", distinct["brief"]["missing"])
         self.assertEqual(Task.objects.count(), 1)
         self.assertEqual(Enquiry.objects.count(), 1)
         other = self.execute(distinct)
@@ -273,6 +275,7 @@ class DecisionsTests(BusinessCase):
                 (task.owner.user, task.due_on, task.completed_at), (self.owner, self.day, None)
             )
             self.assertIn(original.number, task.notes)
+            self.assertIn("customer", task.notes)
             repeated = self.plan(text=raw)
             self.assertFalse(repeated["brief"]["actions"])
             self.assertEqual(repeated["brief"]["task"], {"id": task.pk, "number": task.number})

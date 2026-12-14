@@ -3,9 +3,11 @@
 
 import json
 from decimal import Decimal
+from hashlib import sha256
 from unittest.mock import patch
 
 import httpx
+from django.conf import settings
 from django.test import override_settings
 
 from ops.extraction import MAIL_KEYS
@@ -58,6 +60,34 @@ class ProviderChecks(IntakeCase):
         self.provider.side_effect = None
         self.provider.return_value = response(*args, **kwargs)
 
+    def check_packet(self, reading, original, obj, version):
+        request = self.provider.call_args
+        self.assertEqual(request.args[0], "https://api.openai.com/v1/responses")
+        packet = request.kwargs["json"]
+        self.assertIs(packet["store"], False)
+        self.assertEqual(packet["model"], settings.OPENAI_MODEL)
+        self.assertNotIn("tools", packet)
+        self.assertEqual(len(packet["input"]), 1)
+        message = packet["input"][0]
+        self.assertEqual(set(message), {"role", "content"})
+        self.assertEqual(message["role"], "user")
+        self.assertEqual(len(message["content"]), 1)
+        part = message["content"][0]
+        self.assertEqual(set(part), {"type", "text"})
+        self.assertEqual(part["type"], "input_text")
+        self.assertEqual(json.loads(part["text"]), {"source": original})
+        log = Audit.objects.get(pk=reading)
+        self.assertEqual(
+            (log.user_id, log.workspace_id, log.resource, log.target, log.action),
+            (self.owner.pk, self.workspace.pk, obj._meta.model_name, obj.pk, "brief_extract"),
+        )
+        self.assertEqual(log.changes["model"], settings.OPENAI_MODEL)
+        self.assertEqual(log.changes["version"], version)
+        self.assertEqual(
+            log.changes["input"], sha256(("workbench\n" + original.strip()).encode()).hexdigest()
+        )
+        return packet
+
     def test_validate_quotes_scope_and_reprice_only_after_individual_review(self):
         self.call("post", "team", {"action": "ai", "active": False})
         self.call("post", "studio/read", self.payload, 403)
@@ -69,20 +99,7 @@ class ProviderChecks(IntakeCase):
         self.create("rates", dict(self.price, transit_days=2, valid_from=str(self.today)))
         data = self.call("post", "studio/read", self.payload)
         self.assertEqual(self.provider.call_count, 1)
-        request = self.provider.call_args
-        self.assertEqual(request.args[0], "https://api.openai.com/v1/responses")
-        packet = request.kwargs["json"]
-        self.assertFalse(packet["store"])
-        self.assertNotIn("tools", packet)
-        self.assertEqual(len(packet["input"]), 1)
-        message = packet["input"][0]
-        self.assertEqual(set(message), {"role", "content"})
-        self.assertEqual(message["role"], "user")
-        self.assertEqual(len(message["content"]), 1)
-        part = message["content"][0]
-        self.assertEqual(set(part), {"type", "text"})
-        self.assertEqual(part["type"], "input_text")
-        self.assertEqual(json.loads(part["text"]), {"source": self.text})
+        packet = self.check_packet(data["reading"], self.text, self.workspace, None)
         fields = packet["text"]["format"]
         self.assertTrue(fields["strict"])
         schema = fields["schema"]["properties"]["items"]["items"]
@@ -142,6 +159,7 @@ class ProviderChecks(IntakeCase):
         self.assertEqual(review.changes["reading"], data["reading"])
         source = Enquiry.objects.get()
         self.assertEqual(review.target, source.pk)
+        self.assertEqual(source.body, self.text)
         self.assertEqual(
             (source.fields["weight"], source.fields["goods"], source.fields["volume"]),
             ("100", "彩色样本", "1.03"),
@@ -159,7 +177,9 @@ class ProviderChecks(IntakeCase):
         self.assertFalse(Task.objects.exists() or Shipment.objects.exists())
         self.assertEqual(self.provider.call_count, 1)
 
-        saved = self.create("inbox", self.letter)
+        saved = self.send(
+            {**self.letter, "file": [upload("private.txt", "Confidential surcharge 91273 HKD")]}
+        )
         self.call(
             "post",
             f"inbox/{saved['id']}/review",
@@ -177,6 +197,16 @@ class ProviderChecks(IntakeCase):
             )
         )
         read = self.call("post", "studio/read", dict(source=saved["id"], use_model=True))
+        expected = self.letter["subject"] + "\n" + self.letter["body"]
+        second = self.check_packet(
+            read["reading"], expected, Enquiry.objects.get(pk=saved["id"]), 2
+        )
+        for hidden in (self.letter["sender"], "Confidential surcharge", "91273 HKD", "private.txt"):
+            self.assertNotIn(hidden, json.dumps(second, ensure_ascii=False))
+        self.assertEqual(
+            {k: v for k, v in second.items() if k != "input"},
+            {k: v for k, v in packet.items() if k != "input"},
+        )
         result = self.create("briefs", dict(source=saved["id"], reading=read["reading"]))["brief"]
         self.assertEqual(result["facts"]["weight"], "102")
         self.assertNotIn("goods", result["facts"])
@@ -215,20 +245,38 @@ class ProviderChecks(IntakeCase):
         self.assertFalse(Brief.objects.exists())
         valid = self.create("briefs", dict(text=text, reading=pasted["reading"]))
         self.assertIsNone(valid["enquiry"])
+        self.assertIsNone(valid["brief"]["source"])
         self.assertEqual(valid["inputs"]["reading"], pasted["reading"])
         self.assertEqual(valid["brief"]["facts"]["weight"], "100")
 
         self.assertEqual(self.provider.call_count, 2)
-        versions = [(first["id"], 2), (second["id"], 1)]
+        versions = [
+            (first, 2, self.letter["sender"], "reviewed", "verified"),
+            (second, 1, "other@blue.example", "new", "review"),
+        ]
         approved = []
-        for source, version in versions:
+        for letter, version, sender, state, decision in versions:
+            source = letter["id"]
             result = self.call("post", "studio/read", dict(source=source, use_model=True))
             proof = Audit.objects.get(pk=result["reading"])
             self.assertEqual((proof.target, proof.changes["version"]), (source, version))
-            approved.append((source, result["reading"]))
+            approved.append((letter, version, sender, state, decision, result["reading"]))
         self.provider.side_effect = AssertionError("unexpected retry")
-        for source, proof in approved:
+        for letter, version, sender, state, decision, proof in approved:
+            source = letter["id"]
             result = self.create("briefs", dict(source=source, reading=proof))
+            shown = result["brief"]["source"]
+            self.assertEqual(
+                (shown["id"], shown["number"], shown["version"], shown["sender"], shown["state"]),
+                (source, letter["number"], version, sender, state),
+            )
+            self.assertEqual(
+                (shown["subject"], shown["excerpt"]), (self.letter["subject"], self.letter["body"])
+            )
+            self.assertEqual(result["brief"]["model_checks"]["goods"]["decision"], decision)
+            if decision == "review":
+                self.assertEqual(result["brief"]["block"], "model_review")
+                self.assertFalse(result["brief"]["actions"] or result["brief"]["offers"])
             self.assertEqual((result["enquiry"], result["inputs"]["reading"]), (source, proof))
             self.assertEqual(result["brief"]["model_checks"]["goods"]["value"], "样品")
         self.assertEqual(self.provider.call_count, 4)
@@ -264,11 +312,29 @@ class ProviderChecks(IntakeCase):
         self.assertEqual(local["brief"]["facts"]["weight"], "100")
         self.assertFalse(local["brief"]["reading"])
         self.assertEqual(self.provider.call_count, len(bad))
-        saved = self.create("inbox", self.letter)
+        saved = self.create("inbox", dict(self.letter, body=self.letter["body"] + "\n毛重：110 kg"))
+        before = Enquiry.objects.values().get()
+        self.assertEqual(
+            (before["state"], before["version"], before["reviewed_by_id"]), ("new", 1, None)
+        )
+        self.provider.side_effect = [
+            response(self.options, refusal=True),
+            httpx.ReadTimeout("timeout"),
+        ]
+        for _ in range(2):
+            self.call("post", "studio/read", dict(source=saved["id"], use_model=True), 502)
+            self.assertEqual(Enquiry.objects.values().get(), before)
+        pending = self.create("briefs", dict(source=saved["id"]))
+        self.assertEqual(pending["brief"]["conflicts"], ["weight"])
+        self.assertFalse(
+            pending["brief"]["actions"] or pending["brief"]["offers"] or pending["brief"]["reading"]
+        )
+        self.assertEqual(Enquiry.objects.values().get(), before)
+        self.assertEqual(self.provider.call_count, len(bad) + 2)
         self.call(
             "post",
             f"inbox/{saved['id']}/review",
-            dict(fields=dict(saved["fields"], weight="123")),
+            dict(fields=dict(saved["fields"], weight="123"), confirmed=["weight"]),
             200,
             saved["version"],
         )
@@ -280,13 +346,13 @@ class ProviderChecks(IntakeCase):
                 self.assertEqual(Enquiry.objects.values().get(), before)
         self.assertFalse(Audit.objects.filter(action="brief_extract").exists())
         self.assertFalse(Task.objects.exists() or Quote.objects.exists())
-        self.assertEqual(Brief.objects.count(), 1)
+        self.assertEqual(Brief.objects.count(), 2)
         resumed = self.create("briefs", dict(source=saved["id"]))
         self.assertEqual(resumed["enquiry"], saved["id"])
         self.assertEqual(resumed["brief"]["facts"]["weight"], "123")
         self.assertFalse(resumed["brief"]["reading"])
         self.assertEqual(Enquiry.objects.values().get(), before)
-        self.assertEqual(self.provider.call_count, 2 * len(bad))
+        self.assertEqual(self.provider.call_count, 2 * len(bad) + 2)
 
     def test_document_proposal_audit_and_inbox_attachment_privacy(self):
         job = self.create(

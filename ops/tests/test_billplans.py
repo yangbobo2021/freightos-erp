@@ -213,27 +213,35 @@ class BillDecisions(FollowCase):
         # A separate, unchanged balance distinguishes authorization from staleness.
         other = self.open_ar(lines=[self.charge(1, currency="EUR")])
         plan = self.plan(other)
+        alternate = self.member(Role.ACCOUNTANT, "other_accountant")
+        assigned_to = Membership.objects.get(user=alternate)
+        self.assertNotEqual(assigned_to.pk, self.staff.pk)
         transferred = self.route(
             plan,
             "refer",
-            recipient=self.staff.pk,
+            recipient=assigned_to.pk,
             purpose="review",
             due_on=self.date(2),
             note="Verify second account",
         )
         self.assertEqual(plan["brief"]["bill"]["balance"], "165.78")
-        alternate = self.member(Role.ACCOUNTANT, "other_accountant")
-        self.use(alternate, self.workspace)
-        self.execute(transferred, "contact", 404, contacted=True, channel="email")
         self.use(self.peer, self.workspace)
-        self.staff.role = Role.FINANCE
-        self.staff.save(update_fields=["role"])
-        self.execute(transferred, "contact", 404, contacted=True, channel="email")
+        self.execute(
+            transferred, "contact", 404, contacted=True, channel="email", owner=assigned_to.pk
+        )
+        self.use(alternate, self.workspace)
+        assigned_to.role = Role.FINANCE
+        assigned_to.save(update_fields=["role"])
+        self.execute(
+            transferred, "contact", 404, contacted=True, channel="email", owner=assigned_to.pk
+        )
         self.assertFalse(CollectionAction.objects.filter(currency="EUR").exists())
         self.assertEqual(Brief.objects.get(pk=plan["id"]).state, "review")
-        self.staff.role = Role.ACCOUNTANT
-        self.staff.save(update_fields=["role"])
-        accepted = self.execute(transferred, "contact", contacted=True, channel="email")
+        assigned_to.role = Role.ACCOUNTANT
+        assigned_to.save(update_fields=["role"])
+        accepted = self.execute(
+            transferred, "contact", contacted=True, channel="email", owner=assigned_to.pk
+        )
         assigned = Brief.objects.get(pk=plan["id"])
         follow = CollectionAction.objects.get(currency="EUR")
         self.assertEqual(
@@ -241,12 +249,12 @@ class BillDecisions(FollowCase):
             ("done", other["id"], follow.pk, follow.pk),
         )
         self.assertEqual(
-            (follow.actor_id, follow.owner_id, assigned.selected_by_id), (self.staff.pk,) * 3
+            (follow.actor_id, follow.owner_id, assigned.selected_by_id), (assigned_to.pk,) * 3
         )
         audit = assigned.assignments.get()
         self.assertEqual(
             (audit.state, audit.recipient_id, audit.responder_id),
-            ("executed", self.staff.pk, self.staff.pk),
+            ("executed", assigned_to.pk, assigned_to.pk),
         )
         self.assertEqual(CollectionAction.objects.count(), 2)
 

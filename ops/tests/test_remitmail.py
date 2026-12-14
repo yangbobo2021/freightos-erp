@@ -12,6 +12,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase
 from openpyxl import Workbook
 
+from ops.billing.models import CollectionAction
 from ops.models import Payment, Remittance, Role
 from ops.portal.models import AdviceBill, BillDelivery, ReceiptAdvice
 from ops.portal.remit_source import read
@@ -174,10 +175,9 @@ class MailReview(BillingClient):
         self.assertFalse(Remittance.objects.exists())
 
     def test_attachment_allocation_then_posting_rechecks_collection_and_reversals(self):
-        first = self.approved(
-            [self.charge(), self.charge(1)], issue_on=self.date(-13), due_on=self.date(-5)
-        )
-        second = self.approved(issue_on=self.date(-10), due_on=self.date(-2))
+        lines = [self.charge(), self.charge(1), self.charge()]
+        first = self.approved(lines[:2], issue_on=self.date(-13), due_on=self.date(-5))
+        second = self.approved(lines[2:], issue_on=self.date(-10), due_on=self.date(-2))
         old = self.create("briefs", dict(bill=second["id"]))
         self.assertEqual(old["brief"]["actions"][0]["key"], "contact")
         mail = EmailMessage()
@@ -245,7 +245,17 @@ class MailReview(BillingClient):
         )
         self.assertEqual(registered.capture["plan"]["evidence"], "Checked against sender letter")
         self.assertEqual(task["contact"], self.owner.username)
-        self.assertEqual([x["amount"] for x in task["plan"]["items"]], ["165.78", "24.22", "21.10"])
+        self.assertEqual(
+            [
+                (x["charge"], x["bill"], x["job"], x["amount"], x["after"])
+                for x in task["plan"]["items"]
+            ],
+            [
+                (lines[0]["charge"], first["id"], self.jobs[0]["number"], "165.78", "0.00"),
+                (lines[1]["charge"], first["id"], self.jobs[1]["number"], "24.22", "141.56"),
+                (lines[2]["charge"], second["id"], self.jobs[0]["number"], "21.10", "144.68"),
+            ],
+        )
         self.assertEqual(self.bill(first)["balance"], "331.56")
         self.assertEqual(self.bill(second)["balance"], "165.78")
         for lookup in (
@@ -259,6 +269,7 @@ class MailReview(BillingClient):
                 self.call("get", "receipts", dict(**lookup, view="pending"))["count"], 1
             )
         self.assertIn("receipt_advice", str(self.call("get", "decisions", dict(group="money"))))
+        self.assertFalse(CollectionAction.objects.exists())
         self.call(
             "post",
             f"briefs/{old['id']}/execute",
@@ -266,6 +277,7 @@ class MailReview(BillingClient):
             409,
             old["version"],
         )
+        self.assertFalse(CollectionAction.objects.exists())
         now = self.create("briefs", dict(bill=second["id"]))
         self.assertEqual(now["brief"]["actions"][0]["key"], "reconcile")
         self.assertCountEqual(

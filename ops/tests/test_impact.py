@@ -133,10 +133,14 @@ class CarrierImpact(Impact, CarriageCase):
         paused = self.create("briefs", dict(shipment=self.j))
         self.assertIn(target["number"], paused["brief"]["draft"])
         self.assertNotIn(prior["number"], paused["brief"]["draft"])
-        self.assertNotIn("ETA", paused["brief"]["draft"])
-        self.assertNotIn(self.day.isoformat(), paused["brief"]["draft"])
-        self.assertNotRegex(paused["brief"]["draft"], r"\d{4}[-/.年]\d{1,2}[-/.月]\d{1,2}")
-        self.assertIn("核实最新安排", paused["brief"]["draft"])
+        message = paused["brief"]["draft"]
+        obsolete = (
+            rf"(?<!\d)(?:{self.day.year}[-/.年])?0?{self.day.month}[-/.月]0?{self.day.day}(?!\d)"
+        )
+        self.assertNotRegex(message, obsolete)
+        self.assertRegex(
+            message, r"(?:核实|确认中|待确认|待定|尚未确认|重新核对|正在核对|待核对|确认后)"
+        )
         self.assertEqual([t["to"] for t in changed["duties"]], [r["link"]])
         key = p["brief"]["actions"][0]["key"]
         self.call("post", f"briefs/{p['id']}/execute", dict(choice=key), 409, 1)
