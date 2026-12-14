@@ -35,6 +35,7 @@ A004,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, se
 A005,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_booking_lifecycle
 A005,ops/tests/test_airadvice.py::AdviceTests.test_independent_allotment_after_prealert_and_agent_rerouting
 A005,ops/tests/test_aircapacity.py::CapacityTests.test_existing_hold_blocks_a_different_master_until_released
+A005,ops/tests/test_airlimits.py::PendingProof.test_scheduled_flight_needs_confirmation_and_clear_review_before_reminder
 A005,ops/tests/test_concurrency.py::ConcurrentOperations.test_verified_import_and_manual_booking_do_not_post_same_milestone_twice
 A005,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 A006,ops/tests/test_air.py::AirTests.test_waybill_ranges_issue_void_and_access
@@ -70,8 +71,10 @@ A008,web/tests/airshortage.spec.ts::A direct master shows no destination tally u
 A009,ops/tests/test_air_corridor.py::AirCorridor.test_export_to_import_preserves_both_house_waybills_and_settles_only_local_books
 A009,ops/tests/test_aircapacity.py::CapacityTests.test_every_sector_checks_all_dimensions_even_if_space_is_requested_manually
 A009,ops/tests/test_aircapacity.py::CapacityTests.test_existing_hold_blocks_a_different_master_until_released
+A009,ops/tests/test_airlimits.py::SharedEquipment.test_two_masters_compete_for_weight_and_cube_on_one_uld
 A009,ops/tests/test_handling.py::GroundTests.test_pack_units_across_houses_enforce_volume_seals_and_return
 A009,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through the assigned task and reconcile the master"
+A010,ops/tests/test_airlimits.py::SharedEquipment.test_second_house_offload_and_recovery_leave_first_waybill_untouched
 A010,ops/tests/test_airpapers.py::AirCopies.test_show_only_this_waybills_batches_and_count_transfers_once
 A010,ops/tests/test_airprogress.py::ProgressTests.test_split_house_waits_for_final_batch_then_uses_latest_dates
 A010,ops/tests/test_airreceipts.py::ReceiptTests.test_monitor_the_first_open_sector_and_never_call_a_future_or_superseded_flight_late
@@ -106,6 +109,8 @@ A011,"web/tests/airshortage.spec.ts::Close an unrecovered import without a relea
 A011,"web/tests/airshortage.spec.ts::Replace a withdrawn shipper credential, reconcile an import shortage and release only verified pieces"
 A011,web/tests/marginreview.spec.ts::Review a three-decimal loss with no quote on a phone and keep the operations view unpriced
 A011,"web/tests/work.spec.ts::build a ULD, record a shortage, recover through the assigned task and reconcile the master"
+A012,ops/tests/test_airlimits.py::PairedProof.test_partner_and_local_on_one_flight_have_different_acceptance_deadlines
+A012,ops/tests/test_airlimits.py::SharedEquipment.test_second_house_offload_and_recovery_leave_first_waybill_untouched
 A012,ops/tests/test_airshortage.py::AirShortDelivery.test_partial_recovery_never_becomes_a_fictitious_full_receipt
 A012,ops/tests/test_airshortage.py::AirShortDelivery.test_split_arrivals_add_missing_pieces_only_for_the_affected_house
 A012,ops/tests/test_airshortage.py::AirShortDelivery.test_terminal_claim_is_not_an_onward_transfer_or_short_shipment
@@ -928,7 +933,13 @@ F145,ops/tests/test_branches.py::BranchReports.test_same_instant_uses_different_
 F145,ops/tests/test_branches.py::SeaBranches.test_automation_weighted_by_known_requests_and_actual_replies
 F145,web/tests/branches.spec.ts::Compare manual sea booking shares against the weighted total across two selected branches
 F146,ops/tests/test_metrics.py::TrafficReports.test_service_initial_and_revised_schedule_missing_receipt_and_open_dwell
+F146,ops/tests/test_sailings.py::SailingCommitments.test_rejected_original_later_accepted_revisions_and_actual_cancellation
+F146,ops/tests/test_sailings.py::SailingCommitments.test_water_modes_do_not_mix_end_to_end_multimodal_dates_with_ship_calls
+F146,ops/tests/test_sailings.py::VesselEvidence.test_changed_eta_does_not_erase_first_advice_or_late_local_arrival
+F146,ops/tests/test_sailings.py::VesselEvidence.test_chinese_and_english_questions_keep_ship_period_and_observed_denominator
+F146,ops/tests/test_sailings.py::VesselEvidence.test_two_houses_share_one_commitment_missing_both_calls_until_recorded
 F146,web/tests/metrics.spec.ts::switch the operational date basis and retain an empty report without inventing on-time records
+F146,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
 F147,ops/tests/test_ports.py::PortTests.test_actual_sequence_service_negotiation_and_interruption
 F147,ops/tests/test_ports.py::PortTests.test_forecast_separates_estimate_operator_override_and_actual
 F149,ops/tests/test_activity.py::AirActivity.test_prior_confirmation_has_no_response_interval_and_replaced_segment_excluded
@@ -1397,6 +1408,10 @@ G013,ops/tests/test_learning.py::CustomerLearning.test_first_arrival_is_shared_b
 G013,ops/tests/test_metrics.py::TrafficReports.test_service_initial_and_revised_schedule_missing_receipt_and_open_dwell
 G013,ops/tests/test_ocean_corridor.py::OceanCorridor.test_two_lcl_shipments_cross_offices_without_duplicate_equipment_or_imported_clearance
 G013,ops/tests/test_ocean_cycle.py::OceanBusiness.test_lcl_volume_correction_late_arrival_extra_cost_and_recovered_balance
+G013,ops/tests/test_sailings.py::SailingCommitments.test_rejected_original_later_accepted_revisions_and_actual_cancellation
+G013,ops/tests/test_sailings.py::SailingCommitments.test_water_modes_do_not_mix_end_to_end_multimodal_dates_with_ship_calls
+G013,ops/tests/test_sailings.py::VesselEvidence.test_changed_eta_does_not_erase_first_advice_or_late_local_arrival
+G013,ops/tests/test_sailings.py::VesselEvidence.test_two_houses_share_one_commitment_missing_both_calls_until_recorded
 G013,ops/tests/test_seaassembly.py::SeaAssemblyTests.test_sold_commitment_survives_the_move_from_inbox_to_space_request
 G013,ops/tests/test_seaprogress.py::OceanProgressTests.test_port_waiting_and_elapsed_units_deduplicate_one_box_with_two_jobs
 G013,ops/tests/test_servicereview.py::ServiceTests.test_report_issue_follows_real_arrival_and_remains_open_after_a_phone_call
@@ -1439,6 +1454,8 @@ G014,ops/tests/test_profit.py::Earnings.test_line_valuation_and_frozen_exchange_
 G014,ops/tests/test_profit.py::Earnings.test_snapshot_grain_closing_drill_and_missing_dates
 G014,ops/tests/test_questions.py::Reporting.test_new_records_and_single_source_currency_are_recomputed
 G014,ops/tests/test_questions.py::Reporting.test_source_counts_and_filter_corrections_never_reuse_the_previous_total
+G014,ops/tests/test_sailings.py::VesselEvidence.test_chinese_and_english_questions_keep_ship_period_and_observed_denominator
+G014,ops/tests/test_sailings.py::VesselEvidence.test_two_houses_share_one_commitment_missing_both_calls_until_recorded
 G014,ops/tests/test_saved.py::Preferences.test_rolling_dates_across_leap_year_and_fixed_drill
 G014,ops/tests/test_saved.py::Workbooks.test_all_rows_and_groups_include_other_pages_with_preserved_text_and_units
 G014,ops/tests/test_saved.py::Workbooks.test_require_screen_digest_filter_scope_and_live_role
@@ -1523,6 +1540,8 @@ G016,"web/tests/impact.spec.ts::Review a new air rate, recalculate and continue 
 G016,web/tests/loadsheet.spec.ts::review row totals through air pricing and import only the checked cargo
 G016,"web/tests/offers.spec.ts::record an issued offer, reprice with approval and trace customer consent to the shipment"
 G016,"web/tests/results.spec.ts::Compare the accepted air plan against live payments, then revisit the original assessment after a reversal"
+G017,ops/tests/test_airlimits.py::PairedProof.test_partner_and_local_on_one_flight_have_different_acceptance_deadlines
+G017,ops/tests/test_airlimits.py::PendingProof.test_scheduled_flight_needs_confirmation_and_clear_review_before_reminder
 G017,ops/tests/test_airterms.py::ProgressWords.test_air_import_prealert_replaces_booking_in_draft_current_facts_and_change_review
 G017,ops/tests/test_carrierchanges.py::Handling.test_air_and_ocean_follow_their_own_duty_roles_and_unowned_actions
 G017,ops/tests/test_carrierchanges.py::Handling.test_scanned_mail_requires_recheck_and_retains_positions_and_unread_traces
@@ -2070,6 +2089,7 @@ N012,ops/tests/test_questions.py::Clarification.test_mixed_asks_must_not_silentl
 N012,ops/tests/test_questions.py::Clarification.test_unknown_requests_do_not_send_or_return_an_office_summary
 N012,ops/tests/test_questions.py::Reporting.test_new_records_and_single_source_currency_are_recomputed
 N012,ops/tests/test_readiness.py::Inspect.test_answer_next_milestone_reuses_inspection_after_changing_source
+N012,ops/tests/test_sailings.py::VesselEvidence.test_chinese_and_english_questions_keep_ship_period_and_observed_denominator
 N012,ops/tests/test_servicecosts.py::ServiceAccounts.test_service_assistant_refetches_allocations_then_explicitly_opens_the_whole_bill
 N012,ops/tests/test_servicecosts.py::ServiceAccounts.test_supplier_actual_follows_currency_selection_posting_and_reversal
 N012,ops/tests/test_tracequery.py::AirReferences.test_master_has_two_houses_but_individual_booking_covers_one
@@ -2106,6 +2126,7 @@ N012,"web/tests/goal.spec.ts::Read a house, ask for a report and handle long inp
 N012,web/tests/goal.spec.ts::Resolve duplicate captions and ask by visible groups from the homepage without preparing an enquiry
 N012,web/tests/goal.spec.ts::service references stay in local queries on the dashboard and lead back to the right case
 N012,web/tests/jobresults.spec.ts::Reconcile one shipment in each currency and carry the same job and dates to analytics
+N012,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
 N012,"web/tests/questions.spec.ts::Ask for a job share, read the full bill and start a separate plan on a phone"
 N012,web/tests/questions.spec.ts::Ask from a filtered report and detect a posting made after the chart was opened
 N012,web/tests/questions.spec.ts::Clarify country at the point of use then remove one filter without losing the client

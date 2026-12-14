@@ -7,7 +7,7 @@
 
 ## 目录
 
-共 21 张报表、403 个指标。[查询测试](../ops/tests/test_catalog.py)按每张表中最长的选项列表轮换，共 456 次选取，并逐项核对 806 个中英文全称。这里只列出检查规模。运行结果见对应版本的验收记录。
+共 22 张报表、419 个指标。[查询测试](../ops/tests/test_catalog.py)按每张表中最长的选项列表轮换，共 473 次选取，并逐项核对 838 个中英文全称。这里只列出检查规模。运行结果见对应版本的验收记录。
 
 | 报表 | Report | 指标数 | 日期选项 | 分组选项 |
 | --- | --- | --- | --- | --- |
@@ -27,6 +27,7 @@
 | [航司与航班](#flights) | Airline activity | 20 | 4 | 13 |
 | [海运订舱](#ocean) | Sea bookings | 23 | 2 | 19 |
 | [待履行订舱](#forward) | Forward book | 19 | 1 | 17 |
+| [海运和内河船期表现](#sailings) | Sea and river schedule reliability | 16 | 6 | 17 |
 | [到港作业](#porttime) | Port handling | 10 | 6 | 15 |
 | [承运履约](#carriage) | Carrier performance | 15 | 5 | 19 |
 | [承运成本](#carriercost) | Carrier costs | 12 | 7 | 22 |
@@ -609,6 +610,39 @@
 | 逐单历史首复 P90 均值 | Mean reference P90 | h | 平均值 | `lead` | 逐票从至少十份样本中取覆盖九成的时长，再按有足够样本的订舱取平均。 |
 | 有历史对照 | With benchmarks | — | 合计 | `with_history` |  |
 | 历史接受率参考 | Reference acceptance | % | 平均值 | `history` | 以待履行订舱为权重的逐票历史接受率均值。无样本的订舱不参与。 |
+
+[返回目录](#目录)
+
+## sailings
+
+**海运和内河船期表现 · Sea and river schedule reliability**
+
+每份已确认且未撤销的订舱计一次。实船回执按机构当地日与原订及当前计划分别比较。未登记回执的订舱不计入准点率。
+
+可查看的岗位包括管理员、主管、操作、销售、财务、只读、定价、客服、关务、仓储、运输调度、会计、审计。
+
+按**当前计划抵港日**、当前计划离港日、原订抵港日、原订离港日、实船抵港日、实船离港日选取日期。
+
+可按**承运人**、线路、起运地、目的地、起运国家或地区、目的国家或地区、运输方式、业务方向、服务类型、装载单元、办理关系、货类、公司或分支、状态、船名、航次、订舱方分组。
+
+| 指标 | Measure | 单位 | 汇总 | 字段 | 口径提示 |
+| --- | --- | --- | --- | --- | --- |
+| 有确认的订舱数 | Committed bookings | — | 按行计数 | `bookings` |  |
+| 船期与原订不同 | Changed since first confirmation | — | 合计 | `changed` |  |
+| 船名或航次与原订不同 | Different vessel or voyage | — | 合计 | `switched` |  |
+| 计划与最近确认不符 | Plan differs from last confirmation | — | 合计 | `pending` |  |
+| 有实船离港回执 | Departure recorded | — | 合计 | `dep_recorded` |  |
+| 有实船抵港回执 | Arrival recorded | — | 合计 | `arr_recorded` |  |
+| 逾期缺离港回执 | Overdue departure evidence | — | 合计 | `dep_missing` |  |
+| 逾期缺抵港回执 | Overdue arrival evidence | — | 合计 | `arr_missing` |  |
+| 按原订离港准点率 | Departure punctuality vs original ETD | % | 满足条件的样本占比 | `dep_original` | 第一份承运确认或代理预报中的离港日。 |
+| **按原订抵港准点率** | Arrival punctuality vs original ETA | % | 满足条件的样本占比 | `arr_original` | 第一份承运确认或代理预报中的抵港日。 |
+| 按当前计划离港准点率 | Departure punctuality vs current ETD | % | 满足条件的样本占比 | `dep_current` |  |
+| 按当前计划抵港准点率 | Arrival punctuality vs current ETA | % | 满足条件的样本占比 | `arr_current` |  |
+| 较原订平均离港延误 | Mean departure delay vs original ETD | 天 / days | 平均值 | `dep_original_delay` |  |
+| 较原订平均抵港延误 | Mean arrival delay vs original ETA | 天 / days | 平均值 | `arr_original_delay` |  |
+| 较当前计划平均离港延误 | Mean departure delay vs current ETD | 天 / days | 平均值 | `dep_current_delay` |  |
+| 较当前计划平均抵港延误 | Mean arrival delay vs current ETA | 天 / days | 平均值 | `arr_current_delay` |  |
 
 [返回目录](#目录)
 

@@ -27,6 +27,7 @@ NAMES = {
 }
 EARLY = (Stage.BOOKED, Stage.LOADED)
 VOYAGE = (Stage.DEPARTED, Stage.ARRIVED)
+CALL_MODES = ("ocean", "river")
 STOPS = {
     Stage.CLEARED: "核实清关凭证|Check customs clearance",
     Stage.RELEASED: "目的地放行|Destination release",
@@ -93,7 +94,7 @@ def choices(board, r):
 
 
 def allows(r, stage):
-    if stage not in VOYAGE or r.consol.mode not in ("ocean", "river"):
+    if stage not in VOYAGE or r.consol.mode not in CALL_MODES:
         return False
     return (
         r.state in ("confirmed", "moving") if stage == Stage.DEPARTED else r.state == "moving"

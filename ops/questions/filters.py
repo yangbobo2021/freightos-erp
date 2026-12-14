@@ -149,6 +149,9 @@ def attributes(q, text):
                     )
                 )
             value = str(ids[0])
+        elif key in ("船名", "vessel", "航次", "voyage"):
+            column = "vessel" if key in ("船名", "vessel") else "voyage"
+            value = dim(name)[0]
         elif key in ("承运人", "航司", "船公司", "carrier"):
             column = "carrier"
             value = dim(name)[0]
@@ -176,6 +179,8 @@ def criteria(q, text, report, metric, group, old):
         output["by"] = old["by"]
     when = single(intents.matching(intents.BY, markers), q)
     if when:
+        if report.key == "sailings":
+            when = {"arrive": "arrival", "depart": "departure"}.get(when, when)
         output["by"] = when
     elif "by" not in output and report.key == "service":
         if metric in ("signed_pieces", "unquantified"):

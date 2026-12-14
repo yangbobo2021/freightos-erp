@@ -15,6 +15,36 @@ def missing(zh, en):
     )
 
 
+def sea_schedule():
+    """Requests for vessel performance have a booking denominator, unlike job performance."""
+    zh = r"(?:海运(?:船期|订舱船期|实船)?|船期|实船)"
+    en = r"(?:ocean|sea)(?: schedule)? "
+    terms = {
+        "arr_original": rf"(?:海运)?船期准点率|{en}(?:reliability|punctuality)",
+        "changed": rf"{zh}(?:与原订不同|变更数|改期数)|{en}(?:changed schedules?|schedule changes)",
+        "pending": rf"{zh}(?:与最近确认不符|计划待确认)|{en}plans? awaiting confirmation",
+    }
+    for side, phase, event in (
+        ("arr", "(?:抵港|到港)", "arrival"),
+        ("dep", "(?:离港|开航)", "departure"),
+    ):
+        terms[side + "_missing"] = (
+            rf"{zh}(?:逾期缺|逾期未收){phase}回执|{en}overdue {event} evidence"
+        )
+        for basis, ref, english in (
+            ("original", "(?:原订|原定|首次确认)", "original"),
+            ("current", "(?:当前|最新)(?:计划)?", "(?:current|latest)"),
+        ):
+            start = rf"{zh}(?:按|较)?{ref}(?:的)?"
+            terms[side + "_" + basis] = (
+                rf"{start}{phase}(?:准点率|准时率)|{en}{english} {event} punctuality"
+            )
+            terms[side + "_" + basis + "_delay"] = (
+                rf"{start}(?:平均)?{phase}(?:平均)?延误(?:天数)?|{en}{english} (?:mean )?{event} delay"
+            )
+    return {"sailings." + k: v for k, v in terms.items()}
+
+
 # Keep more specific measures above the natural-language defaults.
 METRICS = {
     "contractcost.variance": r"(?:承运)?合同采购(?:成本)?(?:偏差|差额|差异)|(?:carrier )?contract (?:purchase|buy) variance",
@@ -137,6 +167,7 @@ METRICS = {
     "forward.history": r"(?:待履行的?)?(?:海运)?订舱(?:的)?历史(?:首次)?接受率|(?:海运)?历史首次接受率|(?:historical|reference) (?:sea |ocean )?booking acceptance(?: rate)?",
     "forward.confirmed": r"(?:海运)?订舱确认待启运|(?:已)?确认待启运的?(?:海运)?订舱|confirmed (?:sea|ocean) bookings? awaiting departure",
     "forward.bookings": r"(?:海运)?待履行(?:的)?(?:海运)?订舱(?:数|量)?|(?:尚)?未履行的?(?:海运)?订舱|(?:unfulfilled|outstanding) (?:sea|ocean) bookings?|\bforward book\b",
+    **sea_schedule(),
     "ocean.first_response": r"海运订舱(?:平均)?首次(?:响应|回复|回执)(?:平均)?(?:用时|时长|耗时|时间|多久|几小时)?|(?:average )?(?:sea|ocean) booking first (?:response|reply) time",
     "ocean.converted": r"(?:海运)?订舱(?:曾获确认比例|最终获确认比例|曾获确认率|转化率)|(?:sea|ocean) booking conversion(?: rate)?|(?:sea|ocean) bookings? ever confirmed",
     "ocean.rejected": r"海运订舱首次(?:拒绝|被拒)|首次拒绝(?:的)?海运订舱|(?:sea|ocean) bookings? rejected on first request",
@@ -263,6 +294,8 @@ GROUPS = {
     "service": r"服务类型|service",
     "priority": r"优先级|priority",
     "flight": r"航班号|flight code",
+    "vessel": r"船名|vessels?\b",
+    "voyage": r"航次|voyages?\b",
     "leg": r"航段类型|leg type",
     "consol": r"集运|consolidation",
     "aircraft": r"机型|aircraft",
@@ -273,13 +306,17 @@ BY = {
     "effective": r"(?:按|改回|换回|改成|换成)(?:凭证)?生效日|按凭证日期|by (?:effective|voucher) date",
     "issued": r"按开账日|by (?:invoice|issue) date",
     "created": r"按(?:开单|创建|建单|费用登记|费用创建|预估录入)日|by charge (?:entry|creation) date|by creat(?:ion|ed) date",
-    "etd": r"按(?:预计离港|计划离港|ETD)|by ETD",
-    "eta": r"按(?:预计到达|计划到达|ETA)|by ETA",
+    "etd": r"按(?:预计离港|(?:当前)?计划离港|ETD)|by (?:current )?ETD",
+    "eta": r"按(?:预计到达|(?:当前)?计划(?:到达|到港|抵港)|ETA)|by (?:current )?ETA",
+    "original_eta": r"按原[订定](?:抵港日|到港日|ETA)|by original ETA",
+    "original_etd": r"按原[订定](?:离港日|ETD)|by original ETD",
+    "arrival": r"按实船(?:抵港|到港)|by actual vessel arrival",
+    "departure": r"按实船离港|by actual vessel departure",
     "depart": r"按实际(?:离港|出发|起飞)|by actual departure",
     "applied": r"按(?:实际)?申请日|by (?:actual )?request date",
     "answered": r"按(?:实际)?(?:首次|首)?(?:回执|答复|回复|复)日|by (?:first )?(?:response|reply) date",
     "plan": r"按计划起飞日|by scheduled departure",
-    "arrive": r"按实际(?:到港|到达)|by actual arrival",
+    "arrive": r"按实际(?:到港|到达|抵港)|by actual arrival",
     "deliver": r"(?:按|换成|改为|改看|改成)签收日|by delivery date",
     "resolved": r"按(?:结论|工单办结)日|by resolution date",
     "due": r"按(?:账单)?到期日|by due date|按工单跟进日|by case due date",
@@ -302,7 +339,7 @@ GROUP_PREFIX = (
 )
 PATTERNS = {key: re.compile(value, re.I) for key, value in METRICS.items()}
 QUOTED = re.compile(
-    r"""(客户|承运人|航司|船公司|往来方|供应商|负责人|经办人|团队|customer|client|carrier|party|supplier|owner|team)\s*[：:]?\s*["“「]([^"”」]{1,160})["”」]""",
+    r"""(客户|承运人|航司|船公司|往来方|供应商|负责人|经办人|团队|船名|航次|vessel|voyage|customer|client|carrier|party|supplier|owner|team)\s*[：:]?\s*["“「]([^"”」]{1,160})["”」]""",
     re.I,
 )
 

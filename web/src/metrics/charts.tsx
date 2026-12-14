@@ -37,6 +37,7 @@ const highlights: Record<string, string[]> = {
   flights: ["kg", "airborne", "carried", "arr_ontime"],
   ocean: ["acceptance", "converted", "first_response", "automation"],
   forward: ["bookings", "confirmed", "watch", "history"],
+  sailings: ["arr_original", "arr_current", "changed", "arr_missing"],
 }
 type Props = { data: Result; change: Change }
 export function Metrics({ data: r, change }: Props) {

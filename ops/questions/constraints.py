@@ -152,6 +152,13 @@ def remaining(q, text):
         "",
         text.strip(),
     )
+    if re.search(r"船名|航次|(?<!actual )\b(?:vessel|voyage)s?\b", neutral, re.I):
+        raise ValidationError(
+            q.t(
+                "请在船名或航次之后用双引号标出完整名称，也可以按船名或航次分组。",
+                "Quote the full vessel or voyage name, or group by vessel or voyage.",
+            )
+        )
     if AMBIGUOUS_NAME.search(neutral):
         raise ValidationError(
             q.t(

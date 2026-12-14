@@ -65,6 +65,13 @@ PRESETS = {
         "month",
         dict(report="air", group="carrier", metric="waiting", include="positive"),
     ),
+    "sailings": (
+        "海运逾期缺抵港回执|Overdue vessel arrival evidence",
+        "month",
+        dict(
+            report="sailings", by="eta", group="carrier", metric="arr_missing", include="positive"
+        ),
+    ),
     "ocean": (
         "待确认海运预约|Open ocean bookings",
         "next",

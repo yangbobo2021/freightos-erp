@@ -290,6 +290,13 @@ def render(q, report, metric, group, old, text, mode, *, params=None):
                 "Each matching case appears once. Corrections, rework and reassignments may occur repeatedly. Open a case to see its current duty.",
             )
         )
+    elif focused and report.key == "sailings":
+        notes.append(
+            t(
+                "只列命中的订舱，点开可核对承运确认与实船回执。",
+                "Open a matching booking to check the carrier confirmation and vessel events.",
+            )
+        )
     elif focused and report.key == "air":
         notes.append(
             t(
@@ -382,7 +389,17 @@ def render(q, report, metric, group, old, text, mode, *, params=None):
         options.append(t("哪些变化最大？", "Biggest changes?"))
     if args.money and args.money.sheet:
         options.append(t("切回原币", "Use native currency"))
-    for key in ("customer", "carrier", "mode", "party", "owner", "lane", "kind"):
+    for key in (
+        "customer",
+        "carrier",
+        "vessel",
+        "voyage",
+        "mode",
+        "party",
+        "owner",
+        "lane",
+        "kind",
+    ):
         if key != args.group and key in report.dimensions:
             options.append(t("按" + pair(DIMENSIONS[key])[0], "By " + pair(DIMENSIONS[key])[1]))
             if len(options) >= 4:

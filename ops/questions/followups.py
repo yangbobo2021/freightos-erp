@@ -21,6 +21,8 @@ CLEARABLE = (
     "customer",
     "party",
     "carrier",
+    "vessel",
+    "voyage",
     "origin",
     "destination",
     "from_country",

@@ -42,6 +42,8 @@ DIMENSIONS = {
     "aircraft": "机型|Aircraft",
     "leg": "航段类型|Leg type",
     "flight": "航班号|Flight code",
+    "vessel": "船名|Vessel",
+    "voyage": "航次|Voyage",
     "reviewer": "审核人|Reviewer",
     "customer_reply": "客户答复|Customer reply",
     "mode": "运输方式|Mode",

@@ -25,6 +25,7 @@ from .postings import POSTINGS
 from .profit import COSTS, PROFIT
 from .query import parse
 from .recommendations import EFFECTIVENESS
+from .sailings import SAILINGS
 from .valuation import bind
 from .workbook import download
 
@@ -46,6 +47,7 @@ REPORTS = (
     FLIGHTS,
     OCEAN,
     FORWARD,
+    SAILINGS,
     PORT_TIME,
     CARRIAGE,
     CARRIER_COST,

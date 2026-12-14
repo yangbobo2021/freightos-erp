@@ -30,7 +30,20 @@ FORWARD_FOCUS = {
 AIR_FOCUS = {"waiting", "rejected", "untimed", "rebooked", "review", "flagged"}
 
 
+SAILING_FOCUS = {
+    "changed",
+    "switched",
+    "pending",
+    "dep_recorded",
+    "arr_recorded",
+    "dep_missing",
+    "arr_missing",
+}
+
+
 def focused_bookings(report, metric):
+    if report == "sailings":
+        return metric in SAILING_FOCUS
     return (report == "forward" and metric in FORWARD_FOCUS) or (
         report == "air" and metric in AIR_FOCUS
     )
@@ -116,6 +129,21 @@ class Sample:
                 )
                 if row.source["task"]:
                     details.append(row.source["task"])
+            if self.report == "sailings":
+                details.extend([row.dims[key][1] for key in ("carrier", "vessel", "voyage")])
+                if self.measure.key.startswith(("dep_", "arr_")):
+                    dep = self.measure.key.startswith("dep_")
+                    side = "etd" if dep else "eta"
+                    actual = row.source["departure" if dep else "arrival"]
+                    details.extend(
+                        [
+                            q.t("原订 ", "Original ") + str(row.source["original_" + side]),
+                            q.t("现计划 ", "Current ") + str(row.source[side]),
+                            q.t("实船 ", "Actual ") + str(actual)
+                            if actual
+                            else q.t("缺回执", "No event"),
+                        ]
+                    )
             if self.report == "forward":
                 details.extend(ocean_details(row, q))
                 target = row.source["link"]
@@ -165,7 +193,7 @@ class Sample:
                 details.extend((row.dims["job"][1], pair(phase[1])[int(q.en)]))
                 if row.values.get("wait_days") is not None:
                     details.append(f"{row.values['wait_days']}" + q.t(" 天待开", " days unbilled"))
-            if row.ref:
+            if row.ref and self.report != "sailings":
                 details.append(row.ref)
             result.append(
                 dict(
