@@ -139,6 +139,7 @@ def evaluate(
     all_groups=False,
     on_current=None,
     on_selected=None,
+    on_fact=None,
 ):
     spec = query.report
     page_no, limit = page(params)
@@ -207,6 +208,8 @@ def evaluate(
                 groups[key] = Pair(query.metric, label)
             groups[key].add(row.values, before)
             (prev if before else all_totals).add(row.values)
+            if on_fact is not None:
+                on_fact(row, before)
         if before or (not relevant and not query.slice):
             continue
         if on_current is not None and relevant:

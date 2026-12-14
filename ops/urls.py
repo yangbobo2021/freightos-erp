@@ -31,6 +31,7 @@ from .handover.urls import urlpatterns as handover_urls
 from .imports import Imports, SheetPreview
 from .insights import Analytics, Decisions, History, Overview, Ports
 from .ledger import Remittances
+from .metrics.branches import Branches
 from .metrics.saved import SavedViews
 from .metrics.views import Operations
 from .notices.views import Notices
@@ -137,6 +138,7 @@ urlpatterns = (
         path("search/", Search.as_view()),
         path("performance/", Operations.as_view()),
         path("performance/views/", SavedViews.as_view()),
+        path("performance/branches/", Branches.as_view()),
         path("analytics/", Analytics.as_view()),
         path("assist/", Assistant.as_view()),
     ]

@@ -1943,5 +1943,10 @@
   "分摊行需填写核对依据，不能同时指定单笔费用。": "Record evidence for each split. Do not also choose a single charge.",
   "已撤销或整单冲销，请改查有效账单。": "Cancelled or fully reversed. Choose a current bill.",
   "入账时的毛利测算记录不一致，请联系管理员。": "The posting comparison is inconsistent. Contact an administrator.",
-  "毛利测算依据有变化，请刷新账单后重新核对。": "The profit comparison has changed. Refresh the bill and review it again."
+  "毛利测算依据有变化，请刷新账单后重新核对。": "The profit comparison has changed. Refresh the bill and review it again.",
+  "请先核对所选分支和比较条件。": "Check the selected offices and comparison criteria.",
+  "请仅选择同一公司内本人有管理或审计权限的机构。": "Choose offices of one company where you have management or audit access.",
+  "请明确选择 2 至 30 个不同机构。": "Select 2 to 30 different offices.",
+  "分支对照不支持所选筛选条件。": "These filters are unavailable for office comparisons.",
+  "请为分支金额对照明确选择一种原币。": "Select one native currency to compare financial results."
 }

@@ -143,7 +143,7 @@ REQUIRED_CORE = {
         for key, nums in [
             ("forwarding", (*range(1, 7), 20, 22)),
             ("billing", (*range(7, 12), 21, 23, 24)),
-            ("analytics", range(12, 16)),
+            ("analytics", (*range(12, 16), 25)),
             ("intelligence", range(16, 20)),
         ]
         for n in nums
@@ -162,7 +162,7 @@ def selected(targets, scope):
 
 
 REQUIRED = {
-    "G": 24,
+    "G": 25,
     "Y": 16,
     "B": 13,
     "R": 20,
