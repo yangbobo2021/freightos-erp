@@ -10,7 +10,7 @@ from . import test_postings as performance
 from . import test_statements as statements
 from .test_clientbills import BillingClient
 from .test_collection import FollowCase
-from .test_journal import JournalCase
+from .test_journal import JournalCase, assert_voucher
 from .test_profit import values
 from .test_questions import Ask
 
@@ -191,12 +191,26 @@ class Posting(Foreign, Ask, JournalCase):
             )
 
         self.fx_preview(link(order), 409)
-        approved = self.approve(order)
+        first = self.approve(order)
+        stale = link(first)
+        prior = self.fx_preview(stale)
+        self.post(first, "cancel", reason="Authority withdrawn")
+        self.apply(stale, prior, status=409)
+        self.assertEqual(self.order(first)["state"], "cancelled")
+        self.assertFalse(Remittance.objects.exists())
+        self.assertFalse(Payment.objects.exists())
+        approved = self.approve(self.create("funds", self.payout(fee)))
+        self.assertNotEqual(first["id"], approved["id"])
         self.fx_preview(self.receipt(fee), 409)
         d = link(approved)
         self.fx_preview(dict(d, amount="49"), 400)
         self.fx_preview(dict(d, items=[fee]), 400)
-        tx = self.apply(d)
+        consent = self.fx_preview(d)
+        self.apply(dict(d, amount="49"), consent, status=400)
+        self.assertFalse(Remittance.objects.exists())
+        self.assertFalse(Payment.objects.exists())
+        self.assertEqual(self.order(approved)["state"], "approved")
+        tx = self.apply(d, consent)
         self.assertEqual(tx["source"], "payment")
         self.assertEqual(tx["exchange"]["bank_amount"], "6.827")
         actual = self.order(approved)
@@ -208,6 +222,34 @@ class Posting(Foreign, Ask, JournalCase):
         self.reverse(tx)
         self.assertEqual(self.order(approved)["state"], "reversed")
         self.assertEqual(self.balance(side="AP"), "165.78")
+        self.assertEqual(self.order(first)["moves"], [])
+        self.assertEqual([m["remittance"] for m in actual["moves"]], [tx["id"]])
+        source = dict(
+            remittance=tx["id"],
+            funds=approved["id"],
+            charge=fee["charge"],
+            direction="AP",
+            shipment=self.jobs[0]["id"],
+        )
+        ledger = self.journal()
+        self.assertEqual(ledger["count"], 5)
+        assert_voucher(
+            self, ledger, "fx_payment", dict(payable=50, exchange=-50), currency="USD", **source
+        )
+        assert_voucher(
+            self, ledger, "fx_cash", dict(cash="-6.827", exchange="6.827"), currency="KWD", **source
+        )
+        assert_voucher(
+            self, ledger, "fx_reversal", dict(payable=-50, exchange=50), currency="USD", **source
+        )
+        assert_voucher(
+            self,
+            ledger,
+            "fx_return",
+            dict(cash="6.827", exchange="-6.827"),
+            currency="KWD",
+            **source,
+        )
 
     def test_same_currency_entry_points_cannot_silently_discard_the_real_bank_amount(self):
         fee = self.invoice()

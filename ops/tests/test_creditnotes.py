@@ -9,6 +9,7 @@ from ops.billing.models import AccountEntry, BillCredit, FreightBill
 from ops.models import Charge
 from ops.payables.models import SupplierCorrection
 
+from .test_journal import assert_voucher
 from .test_profit import EarningsCase, values
 
 
@@ -101,6 +102,9 @@ class Credits(EarningsCase):
         )
 
     def test_negative_note_against_partial_payment_has_tax_and_independent_review(self):
+        prior = self.billed(index=1, number="EXT00", gross="77", tax="7")
+        other = self.call("get", f"bills/{prior['id']}")
+        job = self.jobs[0]["id"]
         bill = self.billed()
         charge = bill["lines"][0]["charge"]
         self.bank(charge, "50")
@@ -115,7 +119,7 @@ class Credits(EarningsCase):
         self.assertIn("original", winner["options"][0]["factors"])
         self.assertEqual(choice["amended"], [])
         self.send(packet, choice)
-        self.assertEqual(values(self.report())["cost"], "100.00")
+        self.assertEqual(values(self.report(f_job=job))["cost"], "100.00")
         pending = self.packet(packet)
         self.assertTrue(pending["linked"])
         self.assertEqual(pending["corrections"][0]["parts"][0]["changes"][0]["after"], "88.00")
@@ -123,11 +127,44 @@ class Credits(EarningsCase):
         self.step(pending, "archive", 400, reason="Wrong note")
         self.use(self.peer, self.workspace)
         self.vote(pending)
-        self.assertEqual(values(self.report())["cost"], "80.00")
-        costs = values(self.report("costs"))
+        self.assertEqual(values(self.report(f_job=job))["cost"], "80.00")
+        costs = values(self.report("costs", f_job=job))
         self.assertEqual((costs["unpaid_AP"], costs["ap_tax"]), ("38.00", "8.00"))
         self.assertEqual(AccountEntry.objects.get(event="credit").tax_delta, -2)
         self.assertEqual(self.packet(packet)["corrections"][0]["state"], "approved")
+        self.assertEqual(self.call("get", f"bills/{prior['id']}"), other)
+        result = self.call("get", f"bills/{bill['id']}")
+        self.assertEqual(result["credits"][0]["source"], packet["id"])
+        (line,) = result["lines"]
+        self.assertEqual(
+            (
+                line["charge"],
+                line["amount"],
+                line["current"],
+                line["credit"],
+                line["paid"],
+                line["balance"],
+            ),
+            (charge, "110.00", "88.00", "22.00", "50.00", "38.00"),
+        )
+        self.assertEqual(Charge.objects.get(pk=charge).amount, Decimal("88.00"))
+        ledger = self.call("get", "periods/current", dict(through=self.date()))
+        self.assertEqual(
+            [r["charge"] for r in ledger["results"] if r["event"] == "credit"], [charge]
+        )
+        assert_voucher(
+            self,
+            ledger,
+            "credit",
+            dict(cost="-20", cost_tax="-2", payable="22"),
+            direction="AP",
+            currency="USD",
+            shipment=job,
+            bill=bill["id"],
+            charge=charge,
+            reference="CN-1",
+            correction=result["credits"][0]["number"],
+        )
 
     def test_two_originals_commit_once_and_cannot_split_or_reuse_reference(self):
         a, b, p = self.batch()
