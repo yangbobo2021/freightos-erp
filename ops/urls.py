@@ -40,6 +40,7 @@ from .opening import views as opening
 from .payables.views import PacketReader, Packets
 from .portal.receipt_desk import Receipts
 from .portal.urls import urlpatterns as client_urls
+from .ratefiles import service as rate_sources
 from .road.field import FieldUpdates
 from .road.kit import DriverKit
 from .sales.views import Opportunities
@@ -120,6 +121,10 @@ urlpatterns = (
         path("schedule/preview/", SchedulePreview.as_view()),
         path("imports/", Imports.as_view()),
         path("imports/preview/", SheetPreview.as_view()),
+        path("imports/rates/inspect/", rate_sources.Inspect.as_view()),
+        path("imports/rates/files/", rate_sources.History.as_view()),
+        path("imports/rates/files/<int:pk>/", rate_sources.History.as_view()),
+        path("imports/rates/files/<int:pk>/original/", rate_sources.Original.as_view()),
         path("cashflow/", CashFlow.as_view()),
         path("fee-checks/<int:pk>/", fee_views.Checks.as_view()),
         path("fee-checks/<int:pk>/anchors/", fee_views.Anchors.as_view()),

@@ -278,6 +278,35 @@ class Rate(Pricing):
     active = models.BooleanField(default=True)
 
 
+class RateFile(Record):
+    """A confirmed office import. Drafts never store the original."""
+
+    batch = models.OneToOneField(Audit, on_delete=models.PROTECT, related_name="rate_file")
+    filename = models.CharField(max_length=255)
+    checksum = models.CharField(max_length=64)
+    original = models.BinaryField()
+    header_hash = models.CharField(max_length=64)
+    layout = models.JSONField()
+    trial = models.JSONField(default=dict)
+    count = models.PositiveIntegerField()
+
+    class Meta:
+        indexes = [models.Index(fields=["workspace", "header_hash", "-id"])]
+
+
+class RateSource(models.Model):
+    workspace = models.ForeignKey(Workspace, on_delete=models.PROTECT)
+    source = models.ForeignKey(RateFile, on_delete=models.PROTECT, related_name="lines")
+    rate = models.OneToOneField(Rate, on_delete=models.PROTECT, related_name="imported_from")
+    row = models.PositiveIntegerField()
+    details = models.JSONField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["source", "row"], name="one_rate_per_file_row")
+        ]
+
+
 class Quote(Pricing):
     timing = models.JSONField(default=dict, blank=True, editable=False)
     estimated_on = models.DateField(null=True, blank=True)

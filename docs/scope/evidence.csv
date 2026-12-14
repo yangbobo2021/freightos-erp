@@ -1,6 +1,7 @@
 id,test
 A001,ops/tests/test_loadsheet.py::Sheets.test_air_intake_requires_checked_sheet_for_ai_pricing_and_document
 A001,ops/tests/test_movement.py::MovementTests.test_air_intake_codes_and_operational_handoffs
+A001,ops/tests/test_ratefiles.py::RateFiles.test_recheck_normalized_airport_duplicate_and_changed_overlap
 A001,ops/tests/test_scan.py::ScanWorker.test_bilingual_lines_preserve_pages_and_suppress_disagreements
 A001,web/tests/scans.spec.ts::resolve two local scans against one air enquiry and reopen the line evidence
 A001,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
@@ -12,6 +13,8 @@ A003,ops/tests/test_allotments.py::ContractTests.test_kg_allocation_changes_and_
 A003,ops/tests/test_decisions.py::DecisionsTests.test_compare_weight_breaks_persist_chosen_and_hold_billing_basis
 A003,ops/tests/test_decisions.py::DecisionsTests.test_higher_break_not_authorized_and_minimum_not_duplicated
 A003,ops/tests/test_money.py::MoneyTests.test_currency_scale_quote_surcharges_weight_breaks_and_history
+A003,ops/tests/test_ratefiles.py::RateFiles.test_weight_breaks_through_decision_quote_and_both_charges
+A003,ops/tests/test_ratefiles.py::RateFiles.test_wide_requires_pairs_groups_values_and_defaults_to_no_higher
 A003,web/tests/00-export.spec.ts::show each air break and print the applied sales weight without exposing purchase breaks
 A004,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_booking_lifecycle
 A004,ops/tests/test_airmatch.py::Assemble.test_first_active_arrival_deadline_controls_ranking_and_invalidates_a_prior_match
@@ -663,7 +666,15 @@ F119,web/tests/hauling.spec.ts::match road contract and compare each waiting sto
 F120,ops/tests/test_allotments.py::ContractTests.test_contract_only_for_assigned_customer_and_versioned_independent_approval
 F120,ops/tests/test_allotments.py::ContractTests.test_kg_allocation_changes_and_old_quotes_blocked_by_calendar
 F120,ops/tests/test_imports.py::ImportTests.test_rate_rows_permissions_and_date_validation
+F120,ops/tests/test_ratefiles.py::RateFiles.test_mixed_modes_with_wide_columns_minima_and_trials
 F121,ops/tests/test_imports.py::ImportTests.test_rate_rows_permissions_and_date_validation
+F121,ops/tests/test_ratefiles.py::RateFiles.test_incomplete_sheet_links_formula_and_bad_trials_never_write
+F121,ops/tests/test_ratefiles.py::RateFiles.test_inspect_map_reuse_and_history_are_explicit_and_isolated
+F121,ops/tests/test_ratefiles.py::RateFiles.test_mixed_modes_with_wide_columns_minima_and_trials
+F121,ops/tests/test_ratefiles.py::RateFiles.test_recheck_normalized_airport_duplicate_and_changed_overlap
+F121,ops/tests/test_ratefiles.py::RateFiles.test_signed_scenario_replay_and_source_digest
+F121,ops/tests/test_ratefiles.py::RateFiles.test_weight_breaks_through_decision_quote_and_both_charges
+F121,ops/tests/test_ratefiles.py::RateFiles.test_wide_requires_pairs_groups_values_and_defaults_to_no_higher
 F123,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
 F123,ops/tests/test_hauling.py::HaulTests.test_approval_precision_and_matching_scope_do_not_silently_tie_break
 F123,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_and_conversion
@@ -673,6 +684,8 @@ F125,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_iso
 F125,ops/tests/test_money.py::MoneyTests.test_currency_scale_quote_surcharges_weight_breaks_and_history
 F125,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_and_conversion
 F125,ops/tests/test_pricing.py::PricingTests.test_multi_currency_extras_and_per_job_costs
+F125,ops/tests/test_ratefiles.py::RateFiles.test_mixed_modes_with_wide_columns_minima_and_trials
+F125,ops/tests/test_ratefiles.py::RateFiles.test_weight_breaks_through_decision_quote_and_both_charges
 F125,"web/tests/00-export.spec.ts::rate an air import by chargeable weight, reconcile cold cargo and clear after arrival"
 F125,"web/tests/money.spec.ts::preserve the currency scale across a JPY quote preview, KWD fee and approved offer"
 F127,ops/tests/test_ocean.py::BookingTests.test_actual_application_amendment_confirmation_and_schedule_reconciliation

@@ -14,9 +14,10 @@ from .contracts import space
 from .correspondence import require_current
 from .directory.references import DirectorySerializer, on_conversion, price_party
 from .documents import inherit_attachments
-from .models import Charge, Quote, Rate, Shipment
+from .models import Charge, Quote, Rate, RateSource, Shipment
 from .money import digits, unit_text
 from .movement import TARIFF_FIELDS
+from .ratefiles import READERS
 from .records import EditRecords, RecordSerializer, text_input
 from .sales import offers, presentation
 from .sales import service as pipeline
@@ -80,6 +81,20 @@ class Rates(EditRecords):
     }
     search_fields = ("origin", "destination", "carrier", "number")
     order = ("currency", "buy", "id")
+
+    def retrieve(self, request, *args, **kwargs):
+        result = super().retrieve(request, *args, **kwargs)
+        if request.member.role in READERS:
+            result.data["imported_from"] = (
+                RateSource.objects.filter(
+                    workspace=request.workspace,
+                    source__workspace=request.workspace,
+                    rate_id=result.data["id"],
+                )
+                .values("row", "source_id", "source__filename")
+                .first()
+            )
+        return result
 
     def filter_queryset(self, query):
         query = super().filter_queryset(query)

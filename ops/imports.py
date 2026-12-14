@@ -8,120 +8,51 @@ from datetime import datetime
 
 from django.core import signing
 from django.db.models.functions import Lower
-from django.http import HttpResponse
-from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from .access import DESK, SALES, Scoped, record_event, require
-from .commercial import RateSerializer
+from .access import DESK, SALES, Scoped, require
 from .directory.parties import CustomerSerializer
 from .files import limited, open_sheet
 from .localization import english, error_fields
 from .localization import message as localized
-from .models import Audit, Customer, Rate
+from .models import Customer
+from .tables import LIMIT, blank_table, save_rows
 
-LIMIT = 1000
 SALT = "portfold.sheet.preview"
 COLUMNS = {
-    "customers": {
-        "name": "名称",
-        "contact": "联系人",
-        "email": "电子邮箱",
-        "phone": "电话",
-        "address": "地址",
-        "terms_days": "账期（天）",
-        "notes": "备注",
-        "active": "启用",
-        "country": "国家或地区代码",
-        "phone_country": "电话地区代码",
-        "registration": "登记号",
-        "local_name": "本地名称",
-        "locale": "语言偏好",
-    },
-    "rates": {
-        "origin": "起运港",
-        "destination": "目的港",
-        "carrier": "承运人",
-        "equipment": "箱型",
-        "currency": "币种",
-        "buy": "买价",
-        "sell": "卖价",
-        "valid_from": "生效日期",
-        "valid_until": "有效期至",
-        "transit_days": "航程天数",
-        "notes": "备注",
-        "active": "启用",
-    },
+    "name": "名称",
+    "contact": "联系人",
+    "email": "电子邮箱",
+    "phone": "电话",
+    "address": "地址",
+    "terms_days": "账期（天）",
+    "notes": "备注",
+    "active": "启用",
+    "country": "国家或地区代码",
+    "phone_country": "电话地区代码",
+    "registration": "登记号",
+    "local_name": "本地名称",
+    "locale": "语言偏好",
 }
-REQUIRED = {"customers": {"name"}, "rates": set(COLUMNS["rates"]) - {"notes", "active"}}
-COLUMNS["rates"].update(
-    mode="运输方式",
-    direction="业务方向",
-    category="货类",
-    basis="计费方式",
-    divisor="折重除数",
-    increment="计费增量",
-    minimum_buy="最低买价",
-    minimum_sell="最低卖价",
-)
+REQUIRED = {"name"}
 
 
 def category(request, kind):
-    if not isinstance(kind, str) or kind not in COLUMNS:
+    if kind not in ("customers", "rates"):
         raise ValidationError("请选择客户或运价。")
     require(request, SALES if kind == "rates" else DESK)
     return kind
 
 
-def template(kind, en):
-    return blank_table(kind, en, COLUMNS[kind], REQUIRED[kind])
+def template(kind, en, flavor=""):
+    if kind == "rates":
+        from .ratefiles.books import template as price_template
 
-
-def blank_table(kind, en, columns, required):
-    from openpyxl import Workbook
-    from openpyxl.styles import Alignment, Font, PatternFill
-    from openpyxl.utils import get_column_letter
-    from openpyxl.worksheet.datavalidation import DataValidation
-
-    book = Workbook()
-    sheet = book.active
-    sheet.title = kind
-    sheet.freeze_panes = "A2"
-    sheet.row_dimensions[1].height = 27
-    for index, (key, label) in enumerate(columns.items(), 1):
-        col = get_column_letter(index)
-        c = sheet.cell(1, index, key if en else label)
-        c.font = Font(name="Calibri", color="FFFFFF", bold=True)
-        c.fill = PatternFill("solid", fgColor="006D65" if key in required else "536874")
-        c.alignment = Alignment(horizontal="center", vertical="center")
-        sheet.column_dimensions[col].width = (
-            32 if key in ("name", "address", "email", "notes") else 18
-        )
-        sheet.column_dimensions[col].number_format = (
-            "yyyy-mm-dd"
-            if key.startswith("valid_")
-            else "0.00#"
-            if key in ("buy", "sell")
-            else "General"
-            if key in ("transit_days", "terms_days")
-            else "@"
-        )
-        if key == "active":
-            validation = DataValidation(type="list", formula1='"true,false"', allow_blank=True)
-            sheet.add_data_validation(validation)
-            validation.add(f"{col}2:{col}{LIMIT + 1}")
-    sheet.auto_filter.ref = sheet.dimensions
-    out = io.BytesIO()
-    book.save(out)
-    response = HttpResponse(
-        out.getvalue(),
-        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    )
-    response["Content-Disposition"] = f'attachment; filename="portfold-{kind}.xlsx"'
-    return response
+        return price_template(en, flavor)
+    return blank_table(kind, en, COLUMNS, REQUIRED)
 
 
 def read_cells(filename, data):
@@ -150,10 +81,6 @@ def read_cells(filename, data):
             book.close()
     else:
         raise ValidationError("请上传单表 XLSX 或 CSV。")
-
-
-def records(kind, filename, data):
-    return read_table(filename, data, COLUMNS[kind], REQUIRED[kind])
 
 
 def read_table(filename, data, keys, required):
@@ -198,71 +125,28 @@ def read_table(filename, data, keys, required):
     return rows
 
 
-def identity(kind, data):
-    if kind == "customers":
-        return (data["name"].casefold(),)
-    return tuple(
-        str(data.get(k, Rate._meta.get_field(k).get_default())).casefold()
-        for k in (
-            "origin",
-            "destination",
-            "carrier",
-            "equipment",
-            "mode",
-            "direction",
-            "category",
-            "basis",
-            "currency",
-            "valid_from",
-            "valid_until",
-        )
+def customers(request, blob, filename):
+    rows = read_table(filename, blob, COLUMNS, REQUIRED)
+    existing = (
+        Customer.objects.filter(workspace=request.workspace)
+        .annotate(lower_name=Lower("name"))
+        .filter(lower_name__in=[row.get("name", "").lower() for _, row in rows])
+        .values_list("name", flat=True)
     )
-
-
-def analyze(request, kind, blob, filename):
-    rows = records(kind, filename, blob)
-    space = request.workspace
-    if kind == "customers":
-        serializer = CustomerSerializer
-        existing = (
-            Customer.objects.filter(workspace=space)
-            .annotate(lower_name=Lower("name"))
-            .filter(lower_name__in=[row.get("name", "").lower() for _, row in rows])
-            .values("name")
-        )
-    else:
-        serializer = RateSerializer
-        existing = Rate.objects.filter(
-            agreement__isnull=True,
-            workspace=space,
-            origin__in={r.get("origin", "").upper() for _, r in rows},
-        ).values(
-            "origin",
-            "destination",
-            "carrier",
-            "equipment",
-            "mode",
-            "direction",
-            "category",
-            "basis",
-            "currency",
-            "valid_from",
-            "valid_until",
-        )
-    seen = {identity(kind, row) for row in existing}
+    seen = {name.casefold() for name in existing}
     clean = []
     issues = []
     for n, row in rows:
-        form = serializer(data=row, context={"request": request, "sheet": True})
+        form = CustomerSerializer(data=row, context={"request": request, "sheet": True})
         if not form.is_valid():
-            labels = {} if english() else COLUMNS[kind]
+            labels = {} if english() else COLUMNS
             message = " · ".join(
                 f"{labels.get(k, k)} {v[0]}" for k, v in error_fields(form.errors).items()
             )
             issues.append({"row": n, "message": message})
             continue
         values = form.validated_data
-        key = identity(kind, values)
+        key = values["name"].casefold()
         if key in seen:
             issues.append({"row": n, "message": localized("与现有数据或本文件早前记录重复。")})
             continue
@@ -286,7 +170,11 @@ class SheetPreview(Scoped, APIView):
         if not file:
             raise ValidationError("请选择文件。")
         blob = limited(file)
-        rows, issues = analyze(request, kind, blob, file.name)
+        if kind == "rates":
+            from .ratefiles.service import preview
+
+            return preview(request, file.name, blob)
+        rows, issues = customers(request, blob, file.name)
         return Response(
             {
                 "count": len(rows) + len(issues),
@@ -312,6 +200,7 @@ class Imports(Scoped, APIView):
         return template(
             category(request, request.query_params.get("kind")),
             request.query_params.get("lang") == "en",
+            request.query_params.get("template", ""),
         )
 
     def post(self, request):
@@ -320,6 +209,10 @@ class Imports(Scoped, APIView):
         if not file:
             raise ValidationError("请选择文件。")
         blob = limited(file)
+        if kind == "rates":
+            from .ratefiles.service import confirm
+
+            return confirm(request, file.name, blob)
         claim = proof(request, kind, blob)
         try:
             preview = signing.loads(request.data.get("ticket", ""), salt=SALT, max_age=1800)
@@ -327,35 +220,8 @@ class Imports(Scoped, APIView):
             raise ValidationError("预览凭据无效或已过期，请重新预览。") from error
         if claim != preview:
             raise ValidationError("文件或工作空间已变化，请重新预览。")
-        rows, issues = analyze(request, kind, blob, file.name)
+        rows, issues = customers(request, blob, file.name)
         if issues:
             raise ValidationError("数据已变化，请重新预览，未写入任何行。")
-        model, prefix = (Customer, "C") if kind == "customers" else (Rate, "R")
-        space = request.workspace
-        label = f"{prefix}{timezone.localdate():%y}"
-        batch = record_event(
-            request, space, "import_batch", kind, count=len(rows), checksum=claim[-1]
-        )
-        records_to_save = [
-            model(workspace=space, number=label + str(space.sequence + i).zfill(5), **row)
-            for i, (_, row) in enumerate(rows, 1)
-        ]
-        model.objects.bulk_create(records_to_save, batch_size=100)
-        space.sequence += len(rows)
-        space.save(update_fields=["sequence"])
-        Audit.objects.bulk_create(
-            [
-                Audit(
-                    workspace=space,
-                    user=request.user,
-                    action="import",
-                    resource=model._meta.model_name,
-                    target=obj.pk,
-                    label=obj.number,
-                    changes={"batch": batch.pk, "row": n},
-                )
-                for obj, (n, _) in zip(records_to_save, rows, strict=True)
-            ],
-            batch_size=100,
-        )
+        batch, _ = save_rows(request, kind, rows, claim[-1])
         return Response({"created": len(rows), "batch": batch.pk}, status=201)
