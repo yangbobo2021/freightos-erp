@@ -7,11 +7,9 @@ from .supply import SupplyCase
 
 class SupplyTests(SupplyCase):
     def test_inactive_orders_keep_the_actual_reserved_batch_and_deadline(self):
-        import io
-
-        from django.core.management import call_command
-
         from ops.commitments import due, reserved, shipment_dates
+
+        from .profiles import change_scope
 
         s = self.allocate(self.ready(100))
         job = self.extra(s)["job"]
@@ -35,18 +33,7 @@ class SupplyTests(SupplyCase):
                 self.assertEqual(due(planned), batch.deadline)
 
         check()
-        call_command(
-            "product_scope",
-            "--workspace",
-            str(ws.pk),
-            "--set",
-            "--revision",
-            str(ws.version),
-            "--evidence",
-            "Close new purchase orders",
-            stdout=io.StringIO(),
-        )
-        ws.refresh_from_db()
+        change_scope(ws, reason="Close new purchase orders")
         self.assertNotIn("supply", ws.extensions)
         self.assertIn("supply", ws.retained_extensions)
         check()

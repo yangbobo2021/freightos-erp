@@ -167,6 +167,10 @@ class ReferenceTests(CargoCase):
 
 class DeclarationTests(CargoCase):
     def test_air_import_requires_current_edition_exact_entry_and_independent_original(self):
+        from .boundary import watch_operations
+
+        self.assertFalse(self.workspace.extensions or self.workspace.retained_extensions)
+        touched, operators = watch_operations(self)
         j = self.shipment("air")
         c = self.declaration(j)
         original = self.document(j)
@@ -220,6 +224,8 @@ class DeclarationTests(CargoCase):
         self.assertFalse(self.view(c)["content"]["prints"])
         self.act(c, "withdraw", dict(evidence="Confirmed disposition"))
         self.assertEqual(self.extra(c)["state"], "revoked")
+        self.assertIn("ops_certificate", touched)
+        self.assertFalse(touched & operators, touched & operators)
 
     def test_sea_replacement_reopens_an_accepted_packet_and_preserves_issued_evidence(self):
         j = self.shipment(consol=self.service["id"], booking="Reserved")

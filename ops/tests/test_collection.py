@@ -4,9 +4,12 @@ from decimal import Decimal
 from unittest.mock import patch
 from uuid import uuid4
 
-from ops.billing.open_balances import open_items
+from django.test import tag
+
+from ops.billing.open_balances import open_items, operational_items
 from ops.models import Charge, Membership
 
+from .boundary import watch_operations
 from .test_funds import FundsCase
 
 
@@ -79,13 +82,41 @@ class Collections(FollowCase):
     def assert_open_items(self, side="AR", **filters):
         with self.assertNumQueries(1):
             projected = list(open_items(self.workspace, side, **filters))
-        # A retained source must still use the full operational checks.
-        with patch.object(self.workspace, "retained_extensions", ["road"]):
-            actual = list(open_items(self.workspace, side, **filters))
-        self.assertEqual(projected, actual)
+        # Check against the independent item-by-item calculation without faking a product grant.
+        self.assertFalse(self.workspace.extensions or self.workspace.retained_extensions)
+        query = Charge.objects.filter(
+            workspace=self.workspace, direction=side, state="invoiced", **filters
+        ).order_by("due_on", "pk")
+        self.assertEqual(projected, list(operational_items(self.workspace, query)))
         return projected
 
+    @tag("operator")
+    def test_existing_receipts_match_after_deactivating_road_operations(self):
+        from .profiles import change_scope
+
+        bill = self.issue("K11", currency="KWD", amount="146.521")
+        self.bank(bill, "32.445", "PART 01")
+        self.back(self.bank(bill, "1.091", "WRONG"))
+        self.issue("PAY", currency="KWD", direction="AP", amount="39.855")
+
+        def amounts():
+            return [
+                list(open_items(self.workspace, direction, currency="KWD"))
+                for direction in ("AR", "AP")
+            ]
+
+        before = amounts()
+        self.assertEqual([rows[0][1] for rows in before], [Decimal("114.076"), Decimal("39.855")])
+        change_scope(self.workspace, "road", reason="Begin own operations")
+        self.assertEqual(amounts(), before)
+        change_scope(self.workspace, reason="Retire own fleet")
+        self.assertEqual(self.workspace.retained_extensions, ["road"])
+        touched, _ = watch_operations(self)
+        self.assertEqual(amounts(), before)
+        self.assertTrue({"ops_roadposting", "ops_energystatement"} <= touched)
+
     def test_open_balances_match_each_payment_and_exclude_reversals(self):
+        touched, operators = watch_operations(self)
         pk = self.issue("K11", currency="KWD", amount="146.521")
         second = self.issue("K12", currency="KWD", amount="13.028")
         self.bank(pk, "32.445", "PART 01")
@@ -105,6 +136,8 @@ class Collections(FollowCase):
         self.assertEqual(self.assert_open_items("AP")[0][1], Decimal("39.855"))
         self.assertEqual(self.assert_open_items(currency="USD")[0][0].invoice, "LATE")
         self.assertFalse(list(open_items(self.remote)))
+        self.assertTrue({"ops_charge", "ops_payment"} <= touched)
+        self.assertFalse(touched & operators, touched & operators)
 
     def test_drafts_and_queue_exclude_unbilled_paid_ap_disputed_and_current(self):
         self.issue("AP77", direction="AP")

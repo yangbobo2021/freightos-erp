@@ -202,7 +202,7 @@ class DeclarationTests(EntryCase):
         self.act(e, "invoice", dict(d, correction="Correction note on origin verified"))
         self.act(e, "submit", self.note)
 
-    def test_preferential_certificate_scope_and_revocation_reopen_evidence(self):
+    def filed_with_origin_certificate(self):
         from datetime import timedelta
 
         c = self.add(
@@ -253,6 +253,30 @@ class DeclarationTests(EntryCase):
             ],
             "CERT-75",
         )
+        return c, e
+
+    def test_deactivating_customs_preserves_the_filed_declaration_review(self):
+        from .profiles import change_scope
+
+        c, e = self.filed_with_origin_certificate()
+        change_scope(self.workspace, "supply", reason="No new customs work")
+        self.assertEqual(self.workspace.retained_extensions, ["customs"])
+        self.call("get", e["link"].lstrip("/"), status=404)
+        self.act(c, "withdraw", dict(evidence="Issuer confirmed revocation"))
+        self.assertTrue(
+            Task.objects.filter(
+                workspace=self.workspace,
+                work_link=e["link"],
+                source="declaration-evidence",
+                completed_at=None,
+            ).exists()
+        )
+        change_scope(self.workspace, "supply", "customs", reason="Review old filing")
+        self.review(e, 400)
+        self.assertIn("申报依据已变化", str(self.view(e)))
+
+    def test_preferential_certificate_scope_and_revocation_reopen_evidence(self):
+        c, e = self.filed_with_origin_certificate()
         self.act(c, "withdraw", dict(evidence="Revoked"))
         self.review(e, 400)
         self.assertIn("申报依据已变化", str(self.view(e)))
