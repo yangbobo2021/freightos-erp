@@ -35,6 +35,8 @@ DIMENSIONS = {
     "factor": "主要因素|Main factor",
     "strategy": "比选策略|Objective",
     "engine": "建议引擎|Decision engine",
+    "attention": "跟进建议|Follow-up",
+    "history_size": "历史样本|Reference size",
     "booked_by": "订舱方|Booked by",
     "aircraft": "机型|Aircraft",
     "leg": "航段类型|Leg type",

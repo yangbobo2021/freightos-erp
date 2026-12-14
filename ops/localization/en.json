@@ -1991,5 +1991,6 @@
   "本次运单费用核对已过期或被改动，请重新预览。": "This waybill check expired or changed. Preview it again.",
   "仅原核对人或主管可撤回运单费用核对件。": "Only the reviewer or a manager can withdraw this waybill check.",
   "请说明运单差异或更正原因。": "Explain the differences or reason for the revision.",
-  "已撤销的航空档案不能登记运单费用核对件。": "You cannot save a waybill check on a cancelled air file."
+  "已撤销的航空档案不能登记运单费用核对件。": "You cannot save a waybill check on a cancelled air file.",
+  "订舱、待办或历史样本已变，请按当前依据重新核对。": "The booking, open tasks or sample changed. Review the current evidence."
 }

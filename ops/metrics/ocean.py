@@ -1,18 +1,17 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Ocean requests, their channels, and the unfulfilled forward book."""
 
-from collections import defaultdict
-from datetime import timedelta
-from decimal import Decimal
 from types import SimpleNamespace
 
 from django.utils import timezone
 
-from ..sea.models import Booking, CarrierRequest
-from ..sea.service import BOOKING, CHANNELS, RELATION, REPLY, REQUEST, SERVICE
+from ..sea.models import CarrierRequest
+from ..sea.service import BOOKING, CHANNELS, RELATION, REPLY, REQUEST, SERVICE, path
 from .definitions import LANE, Fact, Measure, Report, count, dim, distinct, extra, lane, mean, rate
 from .desk import hours
-from .query import instant
+from .query import chunks
+from .sea_history import EMPTY, MIN_TAIL, history, key
+from .sea_watch import Review, bookings, tasks
 
 WAYS = {**CHANNELS, "verified": "书面补认|Reconciled"}
 DIMS = (
@@ -27,7 +26,6 @@ DIMS = (
     "office",
     "state",
 )
-LIVE = ("requested", "change", "confirmed", "cancelling")
 
 
 def dimensions(ws, b, snapshot=None):
@@ -74,6 +72,7 @@ def requests(ws, q):
             reply_channel=dim(r.replied_via, WAYS[r.replied_via]) if r.reply_time else dim(None),
             owner=dim(r.actor_id, r.actor.user.username),
         )
+        elapsed = hours(r.at, r.reply_time) if answered else None
         values = dict(
             booking=(b.pk,),
             initial=initial,
@@ -87,7 +86,8 @@ def requests(ws, q):
             awaiting=r.reply == "pending",
             supplement=supplement,
             responded=answered,
-            response=hours(r.at, r.reply_time) if answered else None,
+            response=elapsed,
+            first_response=elapsed if initial else None,
             external=via is True,
             manual=via is False,
             unknown=r.submitted_via == "unknown",
@@ -121,68 +121,71 @@ def requests(ws, q):
         )
 
 
-def history(ws, day):
-    # Reference period is by initial submission, never by last amendment.
-    q = CarrierRequest.objects.filter(
-        workspace=ws,
-        kind="book",
-        at__gte=instant(day - timedelta(days=90)),
-        at__lt=instant(day),
-        reply_time__lt=instant(day),
-    )
-    past = defaultdict(dict)
-    for row in q.values("snapshot", "booking_id", "reply"):
-        snap = row["snapshot"]
-        key = (snap["carrier"], snap["origin"], snap["destination"])
-        past[key][row["booking_id"]] = row["reply"] == "accept"
-    return {k: (len(v), sum(v.values()), v) for k, v in past.items()}
-
-
 def future(ws, q):
-    ref = history(ws, q.today)
-    bookings = (
-        Booking.objects.filter(workspace=ws, state__in=LIVE, **q.window("consol__etd"))
-        .select_related("consol")
-        .order_by("consol__etd", "pk")
+    refs = history(ws, q.today)
+    orders = bookings(ws).filter(**q.window("consol__etd")).order_by("consol__etd", "pk")
+    for batch in chunks(orders.iterator(chunk_size=300)):
+        work = tasks(ws, batch)
+        for b in batch:
+            reference = refs.get(key(b), EMPTY)
+            review = Review(b, q.today, reference, work[path(b)])
+            yield projection(ws, review)
+
+
+def projection(ws, review):
+    b = review.booking
+    c = b.consol
+    ref, flags, elapsed, slow = review.evaluate()
+    values = dict(
+        confirmed=b.state == "confirmed",
+        open=b.state != "confirmed",
+        pending=b.state == "requested",
+        change=b.state == "change",
+        cancelling=b.state == "cancelling",
+        confirmed_share=b.state == "confirmed",
+        cutoff="missed" in flags,
+        late="late" in flags,
+        containers=b.slots if b.service != "loose" else 0,
+        with_history=ref.n > 0,
+        history=ref.rate,
+        watch=bool(flags),
+        near="soon" in flags,
+        revision="revision" in flags,
+        slow=slow,
+        waiting=elapsed,
+        median=ref.median,
+        lead=ref.p90,
     )
-    for b in bookings.iterator(chunk_size=300):
-        c = b.consol
-        n, yes, included = ref.get((c.carrier, c.origin, c.destination), (0, 0, {}))
-        if b.pk in included:
-            n -= 1
-            yes -= int(included[b.pk])
-        known = bool(n)
-        values = dict(
-            confirmed=b.state == "confirmed",
-            open=b.state != "confirmed",
-            pending=b.state == "requested",
-            change=b.state == "change",
-            cancelling=b.state == "cancelling",
-            confirmed_share=b.state == "confirmed",
-            cutoff=bool(c.cutoff and c.cutoff < q.today and b.state != "confirmed"),
-            late=c.etd < q.today,
-            containers=b.slots if b.service != "loose" else 0,
-            with_history=known,
-            history=100 * yes / Decimal(n) if known else None,
-        )
-        notes = [
-            extra("集运|Consolidation", c.number, f"/consols/{c.pk}"),
-            extra("航次|Voyage", c.voyage),
-            extra("截点|Cut-off", c.cutoff),
-            extra(
-                "历史首次确认 / 已答复|Past accepts / replies",
-                str(yes) + " / " + str(n) if n else None,
-            ),
-        ]
-        yield Fact(
-            c.etd,
+    dims = dimensions(ws, b)
+    dims.update(
+        booked_by=dim("partner", "代理|Agent")
+        if b.partner_space
+        else dim("desk", "本公司|Our desk"),
+        history_size=dim("tail", "至少 10 份|10 or more")
+        if ref.n >= MIN_TAIL
+        else dim("few", "1–9 份|1–9")
+        if ref.n
+        else dim("none", "无样本|No sample"),
+        attention=dim("watch", "优先跟进|Prioritize")
+        if flags
+        else dim("routine", "按计划|Routine"),
+    )
+    notes = [
+        extra(
+            "历史对照与跟进|Compare and follow up",
             b.number,
-            f"/work/ocean-bookings/{b.pk}",
-            dimensions(ws, b),
-            values,
-            notes,
-            b.service_ref,
-        )
+            f"/booking-review/{b.pk}?signature={review.signature}",
+        ),
+        extra("集运|Consolidation", c.number, f"/consols/{c.pk}"),
+        extra("航次|Voyage", c.voyage),
+        extra("截点|Cut-off", c.cutoff),
+        extra(
+            "历史首次确认 / 已答复|Past accepts / replies",
+            str(ref.yes) + " / " + str(ref.n) if ref.n else None,
+        ),
+        extra("首次拒绝 / 补正|Decline / amend", f"{ref.no} / {ref.change}" if ref.n else None),
+    ]
+    return Fact(c.etd, b.number, path(b), dims, values, notes, b.service_ref)
 
 
 OCEAN = Report(
@@ -213,6 +216,12 @@ OCEAN = Report(
         Measure("awaiting", "待回执|Pending"),
         Measure("supplement", "书面补认|Reconciliations"),
         Measure("responded", "实际答复|Replies"),
+        mean(
+            "first_response",
+            "平均首次响应|Mean first response",
+            "h",
+            "已答复的初次申请，含首次要求补正或拒绝。|Answered initial requests including changes or declines.",
+        ),
         mean(
             "response",
             "平均响应|Mean response",
@@ -254,7 +263,7 @@ FORWARD = Report(
     "待履行订舱|Forward book",
     "按最新预计离港日查看已提交但尚未启运的海运订舱。对照本地过去 90 天同承运人、同起讫地已回复的初次申请，排除本单。|Submitted sea bookings awaiting movement by current ETD. Each reference uses answered initial requests on the same carrier and lane in the prior 90 days, excluding this booking.",
     {"etd": "最新预计离港|Latest ETD"},
-    DIMS,
+    (*DIMS, "booked_by", "history_size", "attention"),
     (
         count("bookings", "待履行|Unfulfilled"),
         Measure("confirmed", "确认待启运|Confirmed"),
@@ -266,6 +275,41 @@ FORWARD = Report(
         Measure("cutoff", "已过截点待确认|Cut-off missed"),
         Measure("late", "已过计划日|Past ETD"),
         Measure("containers", "计划箱位|Container slots"),
+        Measure(
+            "watch",
+            "优先跟进|Priority follow-up",
+            note="计划已过、需补正或变更待核、未确认且已过或接近截点、久候首复，按订舱去重。|Past ETD, amendments, open discrepancies, unconfirmed near or past cut-off and slow first replies. Each booking counts once.",
+        ),
+        Measure(
+            "near",
+            "临近截点待确认|Cut-off approaching",
+            note="未确认且截点在今天或明天，无截点按预计离港日。|Unconfirmed with cut-off today or tomorrow. Uses ETD when no cut-off is on file.",
+        ),
+        Measure("revision", "变更待核|Recheck changes"),
+        Measure(
+            "slow",
+            "久候首次回执|Slow first replies",
+            mode="observed",
+            note="仅待首次回执且有至少 10 份历史样本的申请，截至今日零时的等待时长严格超过历史 P90。|First requests awaiting reply at local midnight longer than the P90 of at least ten historical replies.",
+        ),
+        mean(
+            "waiting",
+            "平均已等时长|Mean wait at midnight",
+            "h",
+            "所有待回复版本含撤舱及变更，按本地今日零时计算，今日申请为零。|All pending revisions including amendments and cancellations. As of local midnight. Same-day requests count as zero.",
+        ),
+        mean(
+            "median",
+            "逐单历史首复中位均值|Mean reference median",
+            "h",
+            "先逐票取同线路同承运人首次回执时长的中位数，再对有样本的预约取平均。|Mean of each comparable booking’s median first response time.",
+        ),
+        mean(
+            "lead",
+            "逐单历史首复 P90 均值|Mean reference P90",
+            "h",
+            "逐票从至少十份样本中取覆盖九成的时长，再按有足够样本的订舱取平均。|Per booking, the nearest-rank P90 with ten or more replies. The total averages those benchmarks.",
+        ),
         Measure("with_history", "有历史对照|With benchmarks"),
         mean(
             "history",

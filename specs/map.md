@@ -225,3 +225,4 @@ meta.md       规约的规约
 | [ratefiles.md](packages/ratefiles.md) | 运价文件与试算 |
 | [recall.md](packages/recall.md) | 历史委托与逐项复核 |
 | [aircharges.md](packages/aircharges.md) | 航空运单费用核对 |
+| [forwardbook.md](packages/forwardbook.md) | 待履行海运订舱与历史依据 |

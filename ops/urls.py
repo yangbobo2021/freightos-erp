@@ -34,6 +34,7 @@ from .insights import Analytics, Decisions, History, Overview, Ports
 from .ledger import Remittances
 from .metrics.branches import Branches
 from .metrics.saved import SavedViews
+from .metrics.sea_view import ForwardDetail
 from .metrics.views import Operations
 from .notices.views import Notices
 from .offices import Geography, Locations, Offices
@@ -90,6 +91,7 @@ urlpatterns = (
     + client_urls
     + handover_urls
     + [
+        path("performance/forward/<int:pk>/", ForwardDetail.as_view()),
         path("air-charges/<int:pk>/", rating_views.AirCharges.as_view()),
         path("air-charges/<int:pk>/preview/", rating_views.Preview.as_view()),
         path("air-charges/<int:pk>/<int:entry>/withdraw/", rating_views.Withdraw.as_view()),

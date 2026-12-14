@@ -32,6 +32,8 @@ class SeaActivity(SeaCase):
         self.assertEqual(values["acceptance"]["value"], "50.00")
         self.assertEqual(values["converted"]["value"], "100.00")
         self.assertEqual(values["response"]["value"], "1.67")
+        self.assertEqual(values["first_response"]["value"], "2.00")
+        self.assertEqual(values["first_response"]["n"], 2)
         self.assertEqual(values["automation"]["value"], "50.00")
         self.assertEqual(values["auto_reply"]["value"], "33.33")
         self.assertEqual(values["manual_share"]["value"], "50.00")

@@ -398,6 +398,31 @@ class SeaBranches(Comparing, SeaCase):
         stats = data["current"]["measures"]
         self.assertEqual(stats["automation"], dict(value="25.00", sum="1", n=4, denominator="4"))
         self.assertEqual(stats["auto_reply"]["value"], "40.00")
+        watch = self.compare(
+            self.workspace,
+            branch,
+            report="forward",
+            metric="watch",
+            from_on=self.date(),
+            through=self.date(1),
+            f_attention="watch",
+            f_booked_by="desk",
+        )
+        self.assertEqual(watch["current"]["measures"]["watch"]["value"], "3")
+        self.assertEqual(watch["current"]["measures"]["change"]["value"], "3")
+        self.assertIsNone(watch["current"]["measures"]["slow"]["value"])
+        self.assertEqual(watch["current"]["measures"]["history"]["value"], "33.33")
+        none = self.compare(
+            self.workspace,
+            branch,
+            report="forward",
+            metric="with_history",
+            from_on=self.date(),
+            through=self.date(1),
+            f_history_size="none",
+        )
+        self.assertEqual(none["current"]["count"], 1)
+        self.assertEqual(none["current"]["measures"]["with_history"]["value"], "0")
         self.assertEqual(stats["manual_share"], dict(value="75.00", sum="3", n=4, denominator="4"))
         self.assertEqual(stats["manual_reply"], dict(value="60.00", sum="3", n=5, denominator="5"))
         self.assertEqual(
