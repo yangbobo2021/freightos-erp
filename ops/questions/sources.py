@@ -61,14 +61,17 @@ class Sample:
         self.observed = []
         self.zeros = []
         self.keys = set()
+        self.positive_rows = 0
 
     def collect(self, row):
+        raw = self.measure.value(row.values)
+        if self.report == "cases" and self.measure.mode == "sum" and raw:
+            self.positive_rows += 1
         if len(self.observed) >= self.limit:
             return
-        raw = self.measure.value(row.values)
         if raw is None:
             return
-        if self.report in ("air", "flights", "ocean") and self.measure.mode == "distinct":
+        if self.report in ("air", "flights", "ocean", "cases") and self.measure.mode == "distinct":
             if self.keys.issuperset(raw):
                 return
             self.keys.update(raw)
@@ -88,7 +91,7 @@ class Sample:
             and not raw
         ):
             return
-        if self.report == "feecheck" and self.measure.mode == "sum" and not raw:
+        if self.report in ("feecheck", "cases") and self.measure.mode == "sum" and not raw:
             return
         # For sparse sums (e.g. late invoices) show nonzero contributions first.
         # Do not bias the mix of successful and missed events in a rate.
@@ -103,6 +106,15 @@ class Sample:
             event = row.dims.get("event")
             details = [str(row.day)]
             target = row.href
+            if self.report == "cases":
+                details.extend(
+                    [
+                        pair(row.dims["state"][1])[int(q.en)],
+                        row.dims["owner"][1] or q.t("无负责人", "No owner"),
+                    ]
+                )
+                if row.source["task"]:
+                    details.append(row.source["task"])
             if self.report == "forward":
                 details.extend(ocean_details(row, q))
                 target = row.source["link"]

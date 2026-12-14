@@ -27,7 +27,7 @@ POINT = re.compile(
     re.I,
 )
 MINE = re.compile(
-    r"我的|(?:由)?我(?:负责|经办|操作)|分派给我|分给我|\b(?:my (?:own )?(?:jobs?|shipments?|tasks?|accounts?|quotes?|imports?|exports?)|(?:assigned to|handled by|owned by) me|mine only)\b",
+    r"我的|(?:由)?我(?:负责|经办|操作)|分派给我|分给我|\b(?:my (?:own )?(?:jobs?|shipments?|tasks?|accounts?|quotes?|imports?|exports?|(?:overdue )?(?:open |completed |unanswered )?(?:portal |service )?cases?)|(?:assigned to|handled by|owned by) me|mine only)\b",
     re.I,
 )
 TERMS = re.compile(r"(?<![a-z0-9])(?:" + "|".join(INCOTERMS) + r")(?![a-z0-9])", re.I)

@@ -203,3 +203,42 @@ class CustomerOriginals(ClientTools, CaseDesk):
         self.retrieve(self.service, 404)
         self.assertEqual(self.retrieve("papers")["count"], 0)
         self.assertEqual(self.retrieve("services")["count"], 0)
+
+    def test_first_public_reply_and_repeated_returns_belong_to_one_service_case(self):
+        self.act(self.ticket, "note", dict(evidence="Need docs soon"))
+        first = self.call("post", "assist", dict(question="近30天门户未首复工单"))
+        self.assertEqual(first["proof"]["report"]["value"], "1")
+        self.assertEqual(first["proof"]["records"][0]["to"], self.ticket["link"])
+        self.ask_file_for_reply_time()
+        for n in (7, 10):
+            self.upload(n)
+            self.act(self.paper, "receive", dict(decision="return", message="Check totals"))
+        during = self.assistant_query("工单文件退补次数按客户")
+        self.assertEqual(during["report"]["value"], "2")
+        self.assertEqual(during["report"]["matched"], 1)
+        self.assertEqual(len(during["records"]), 1)
+        self.assertIn("include=positive", during["report"]["matching"])
+        self.assertIn(self.open_count(self.paper).number, during["records"][0]["note"])
+        self.assertEqual(self.assistant_query("等待客户交件的工单")["report"]["value"], "1")
+        self.upload(11)
+        self.accepted()
+        data = self.call("get", "performance", dict(report="cases"))
+        vals = data["current"]["measures"]
+        self.assertEqual(vals["response"]["value"], "2.50")
+        self.assertEqual(vals["total"]["value"], "1")
+        self.assertEqual(vals["originals"]["value"], "0")
+        self.assertEqual(vals["check"]["value"], "1")
+        self.assertEqual(vals["corrective"]["value"], "2")
+        self.assertEqual(vals["duties"]["value"], "8")
+        self.assertEqual(vals["handovers"]["value"], "0")
+
+    def assistant_query(self, question):
+        return self.call("post", "assist", dict(question=question))["proof"]
+
+    def ask_file_for_reply_time(self):
+        self.ask()
+        e = CaseEvent.objects.get(kind="paper_request")
+        ServiceCase.objects.update(created_at=e.created_at - timedelta(hours=2, minutes=30))
+        answer = self.assistant_query("门户首复时长按负责人")
+        self.assertEqual(answer["report"]["value"], "2.50")
+        self.assertEqual(self.assistant_query("未首复工单")["report"]["value"], "0")

@@ -281,8 +281,16 @@ def render(q, report, metric, group, old, text, mode, *, params=None):
     ]
     contributors = examples.records(q, show)
     notes = [label(q, measure.note or report.note)]
-    focused = focused_bookings(report.key, metric)
-    if focused and report.key == "air":
+    cases = report.key == "cases" and measure.mode == "sum"
+    focused = cases or focused_bookings(report.key, metric)
+    if cases:
+        notes.append(
+            t(
+                "每张命中工单只列一次，退补、返工和改派可以发生多次。可从工单查看在办任务。",
+                "Each matching case appears once. Corrections, rework and reassignments may occur repeatedly. Open a case to see its current duty.",
+            )
+        )
+    elif focused and report.key == "air":
         notes.append(
             t(
                 "展开列出命中批次，点订舱可核对航段与凭据。",
@@ -355,7 +363,9 @@ def render(q, report, metric, group, old, text, mode, *, params=None):
         )
         answer.append(commentary)
         notes.extend(guidance)
-    matches = int(current["value"] or 0) if focused else current["n"]
+    matches = (
+        examples.positive_rows if cases else int(current["value"] or 0) if focused else current["n"]
+    )
     if values["group_count"] > 8 or matches > len(contributors):
         notes.append(
             t(

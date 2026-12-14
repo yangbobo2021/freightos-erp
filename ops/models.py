@@ -567,6 +567,14 @@ class Task(Numbered):
     managed = models.BooleanField(default=False)
     customer_draft = models.JSONField(default=dict, blank=True)
 
+    class Meta(Numbered.Meta):
+        indexes = [
+            models.Index(
+                fields=["workspace", "source", "work_link", "completed_at"],
+                name="task_action_lookup",
+            )
+        ]
+
 
 class Document(Numbered):
     loadsheet = models.JSONField(default=dict, blank=True, editable=False)

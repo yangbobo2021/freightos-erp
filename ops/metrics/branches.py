@@ -40,6 +40,7 @@ REPORT_KEYS = (
     "feecheck",
     "quotes",
     "tasks",
+    "cases",
     "carriage",
     "carriercost",
     "contractcost",

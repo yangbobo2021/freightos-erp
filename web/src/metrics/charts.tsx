@@ -22,6 +22,7 @@ const highlights: Record<string, string[]> = {
   volume: ["jobs", "planned", "kg", "cbm"],
   service: ["eta_hit", "etd_hit", "missing_arr", "dwell"],
   tasks: ["overdue", "pending", "urgent", "ontime"],
+  cases: ["overdue", "active", "response", "punctual"],
   profit: ["profit", "margin_pct", "revenue", "cost"],
   postings: ["cash", "cash_AR", "settled_AR", "settled_AP"],
   contractcost: ["planned", "unmatched", "actual", "variance"],

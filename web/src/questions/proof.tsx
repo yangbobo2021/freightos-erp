@@ -116,7 +116,9 @@ export function EvidencePanel({
             {report ? (
               <>
                 {report.matched != null
-                  ? t("命中订舱", "Matching bookings")
+                  ? report.scope.report === "cases"
+                    ? t("命中工单", "Matching cases")
+                    : t("命中订舱", "Matching bookings")
                   : t("业务来源", "Source records")}{" "}
                 · {proof.records.length} / {report.matched ?? report.sample}
               </>
@@ -156,7 +158,9 @@ export function EvidencePanel({
         )}
         {report?.matching && (
           <Link className="btn" onClick={close} to={report.matching}>
-            {t("查看命中订舱", "View matches")}
+            {report.scope.report === "cases"
+              ? t("查看命中工单", "View matching cases")
+              : t("查看命中订舱", "View matches")}
             <ArrowUpRight size={14} />
           </Link>
         )}

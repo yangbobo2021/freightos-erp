@@ -111,7 +111,28 @@ test("a service request follows one original through mobile upload and staff doc
     await g.getByRole("link", { name: /查看服务申请/ }).click()
     await expect(g).toHaveURL(service)
     await expect(g.locator(".cs-case .cm-entry")).toContainText("货代核收中")
-    await p.reload()
+    const checks = "/analytics?report=cases&metric=check&f_customer=" + customer.id
+    const selected = p.locator(".mt-kpis [aria-pressed=true] b")
+    await p.goto(checks)
+    await expect(selected).toHaveText("1")
+    await expect(p.locator(".mt-records tbody tr")).toHaveCount(1)
+    await button(p, "追问报表").click()
+    const prompt = dialog(p).getByLabel("业务问题")
+    await prompt.fill("待核收或确认单证的工单按客户")
+    await prompt.press("Enter")
+    const answer = dialog(p).locator(".answer-basis").last()
+    await expect(answer).toContainText("命中工单 · 1 / 1")
+    await expect(answer.getByRole("link", { name: "查看命中工单" })).toHaveAttribute(
+      "href",
+      /include=positive/,
+    )
+    await answer.locator('a[href="' + path + '"]').click()
+    await expect(p.locator("h1 .badge")).toHaveText("待核收原件")
+    await p
+      .locator('.work-board a[href="' + new URL(paperwork).pathname + '"]')
+      .first()
+      .click()
+    await expect(p).toHaveURL(paperwork)
     await open(p, "核收客户文件", { message: "已收到文件" })
     await field(dialog(p), "decision").selectOption("accept")
     await save(p)
@@ -139,6 +160,18 @@ test("a service request follows one original through mobile upload and staff doc
     await expect(g.locator(".cs-case .cm-entry")).toContainText("已核收")
     await expect(g.locator("main")).not.toContainText("INTERNAL")
     await fit(g)
+    await p.goto("/work/service-cases?shipment=" + job.id)
+    await link(p, "近30天工单分析").click()
+    await expect(p).toHaveURL(new RegExp("f_job=" + job.id + "(?:&|$)"))
+    await expect(selected).toHaveText("1")
+    await p.getByLabel("分析指标").selectOption("check")
+    await expect(selected).toHaveText("0")
+    await p.getByLabel("分析指标").selectOption("duties")
+    await expect(selected).toHaveText("5")
+    await p.getByLabel("分析指标").selectOption("total")
+    await expect(selected).toHaveText("1")
+    await p.setViewportSize({ width: 375, height: 780 })
+    await fit(p)
   } finally {
     await g.close()
   }

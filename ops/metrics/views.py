@@ -13,6 +13,7 @@ from .aging import AGING, PAYABLE_AGE
 from .air import AIR, FLIGHTS
 from .billflow import BILLFLOW
 from .carriage import CARRIAGE, CARRIER_COST
+from .cases import CASES
 from .contractcost import CONTRACT_COST
 from .desk import QUOTES, TASKS
 from .engine import evaluate
@@ -32,6 +33,7 @@ REPORTS = (
     VOLUME,
     SERVICE,
     TASKS,
+    CASES,
     QUOTES,
     PROFIT,
     COSTS,

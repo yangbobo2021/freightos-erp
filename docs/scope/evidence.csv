@@ -715,10 +715,15 @@ F111,ops/tests/test_postings.py::Activity.test_query_distinguishes_cash_from_app
 F111,"web/tests/funds.spec.ts::prepay from a job, match a later invoice, return a residual and reconcile cash"
 F111,"web/tests/principal.spec.ts::reconcile funds, agency fees and partial principal payments through two desks"
 F112,ops/tests/test_care.py::Requests.test_request_can_be_completed_after_missing_details_and_verified_handover
+F112,ops/tests/test_caseanalysis.py::CaseAnalysis.test_comparison_counts_cases_without_shipment_or_customer_overlap
+F112,ops/tests/test_caseanalysis.py::CaseAnalysis.test_deadline_change_does_not_rewrite_the_promised_date_or_hide_rework
+F112,ops/tests/test_caseanalysis.py::CaseAnalysis.test_new_team_deadline_and_reallocation_count_do_not_duplicate_a_case
+F112,ops/tests/test_caseanalysis.py::CaseAnalysis.test_service_workbook_preserves_drilldown_and_avoids_private_notes
 F112,ops/tests/test_casepapers.py::CustomerOriginals.test_archive_preserves_prior_decision_and_contact_can_replace_the_file
 F112,ops/tests/test_casepapers.py::CustomerOriginals.test_case_and_file_access_remain_separate_after_a_scope_change
 F112,ops/tests/test_casepapers.py::CustomerOriginals.test_customer_replacement_uses_one_task_and_only_current_reviewed_original
 F112,ops/tests/test_casepapers.py::CustomerOriginals.test_expired_owner_releases_task_and_other_contact_cannot_read_either_entry
+F112,ops/tests/test_casepapers.py::CustomerOriginals.test_first_public_reply_and_repeated_returns_belong_to_one_service_case
 F112,ops/tests/test_clientservices.py::ClientServices.test_messages_questions_and_client_boundaries
 F112,ops/tests/test_decisions.py::DecisionsTests.test_missing_data_and_conflicts
 F112,ops/tests/test_submissions.py::SubmissionTests.test_return_upload_new_revision_preserves_receipt_and_staged_document
@@ -1283,6 +1288,9 @@ G013,ops/tests/test_activity.py::SeaActivity.test_written_reconciliation_does_no
 G013,ops/tests/test_airservice.py::AirService.test_confirmed_plan_retains_original_and_counts_delay_from_flight_in_ai
 G013,ops/tests/test_airservice.py::AirService.test_split_connection_compares_last_batch_to_customer_date_and_replans
 G013,ops/tests/test_carriage.py::HandoverKpis.test_followup_estimates_do_not_reset_original_pickup_or_delivery_promises
+G013,ops/tests/test_caseanalysis.py::CaseAnalysis.test_deadline_change_does_not_rewrite_the_promised_date_or_hide_rework
+G013,ops/tests/test_caseanalysis.py::CaseAnalysis.test_new_team_deadline_and_reallocation_count_do_not_duplicate_a_case
+G013,ops/tests/test_casepapers.py::CustomerOriginals.test_first_public_reply_and_repeated_returns_belong_to_one_service_case
 G013,ops/tests/test_catalog.py::Names.test_ambiguous_names_need_a_choice_in_each_language
 G013,ops/tests/test_learning.py::CustomerLearning.test_first_arrival_is_shared_by_offer_progress_review_reports_and_learning
 G013,ops/tests/test_metrics.py::TrafficReports.test_service_initial_and_revised_schedule_missing_receipt_and_open_dwell
@@ -1294,6 +1302,7 @@ G013,ops/tests/test_shortdelivery.py::DeliveryEvidence.test_reporting_counts_onl
 G013,web/tests/catalog.spec.ts::Switch from an individual shipment to office metrics without carrying private job scope
 G013,web/tests/goal.spec.ts::Resolve duplicate captions and ask by visible groups from the homepage without preparing an enquiry
 G013,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
+G013,web/tests/submissions.spec.ts::a service request follows one original through mobile upload and staff document review
 G014,ops/tests/test_billflow.py::DeliveryBilling.test_bilingual_inquiry_matches_charge_workbook_without_exposing_to_operations
 G014,ops/tests/test_billflow.py::DeliveryBilling.test_late_recording_separate_from_issue_and_effective_delivery_with_partial_payments
 G014,ops/tests/test_billflow.py::DeliveryBilling.test_only_current_reservations_keep_their_batch_after_return_replacement_and_cancel
@@ -1302,6 +1311,10 @@ G014,ops/tests/test_billimpact.py::Comparison.test_bilingual_margin_questions_re
 G014,ops/tests/test_billimpact.py::Comparison.test_only_finance_or_auditor_can_view_live_effects_without_changing_history
 G014,ops/tests/test_carriage.py::HandoverKpis.test_followup_estimates_do_not_reset_original_pickup_or_delivery_promises
 G014,ops/tests/test_carriercost.py::CarrierCosts.test_matched_estimate_bill_variance_and_supplier_reversal_keep_both_amounts
+G014,ops/tests/test_caseanalysis.py::CaseAnalysis.test_deadline_change_does_not_rewrite_the_promised_date_or_hide_rework
+G014,ops/tests/test_caseanalysis.py::CaseAnalysis.test_new_team_deadline_and_reallocation_count_do_not_duplicate_a_case
+G014,ops/tests/test_caseanalysis.py::CaseAnalysis.test_service_workbook_preserves_drilldown_and_avoids_private_notes
+G014,ops/tests/test_casepapers.py::CustomerOriginals.test_first_public_reply_and_repeated_returns_belong_to_one_service_case
 G014,ops/tests/test_catalog.py::MetricChoice.test_choose_by_role_and_check_explicit_scope_before_running
 G014,ops/tests/test_catalog.py::Names.test_bilingual_groups_in_answers_match_the_live_workbook_labels
 G014,ops/tests/test_jobresults.py::Results.test_lane_and_customer_month_filters_are_distinct_and_exclude_cancelled
@@ -1347,6 +1360,7 @@ G014,web/tests/questions.spec.ts::Question to report keeps corrected filters and
 G014,web/tests/saved.spec.ts::block export of an obsolete result and refresh before downloading
 G014,web/tests/saved.spec.ts::share an operations preset and re-open its filters as another role without private views
 G014,"web/tests/shortdelivery.spec.ts::Transit and cross-trade share a truck, split to air and rail and deliver only the authorized outturn"
+G014,web/tests/submissions.spec.ts::a service request follows one original through mobile upload and staff document review
 G015,ops/tests/test_allocation.py::AllocationTests.test_air_import_keeps_weight_break_and_capacity_basis_separate
 G015,ops/tests/test_billflow.py::DeliveryBilling.test_bilingual_inquiry_matches_charge_workbook_without_exposing_to_operations
 G015,ops/tests/test_billflow.py::DeliveryBilling.test_late_recording_separate_from_issue_and_effective_delivery_with_partial_payments
@@ -1552,6 +1566,7 @@ G025,ops/tests/test_branches.py::BranchReports.test_original_currency_margin_rec
 G025,ops/tests/test_branches.py::BranchReports.test_other_companies_users_and_expired_memberships_stop_the_entire_read
 G025,ops/tests/test_branches.py::BranchReports.test_same_instant_uses_different_local_days_and_preserves_source_links
 G025,ops/tests/test_branches.py::SeaBranches.test_automation_weighted_by_known_requests_and_actual_replies
+G025,ops/tests/test_caseanalysis.py::CaseAnalysis.test_comparison_counts_cases_without_shipment_or_customer_overlap
 G025,ops/tests/test_procurement.py::ProcurementTests.test_partial_payment_withdrawal_and_branch_comparison_follow_actual_amounts
 G025,web/tests/branches.spec.ts::Compare manual sea booking shares against the weighted total across two selected branches
 G025,"web/tests/branches.spec.ts::Compare selected offices, follow local questions and explicitly switch into the exact shipment report"

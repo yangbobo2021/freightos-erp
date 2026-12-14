@@ -3,6 +3,7 @@ import { lazy, Suspense, useState } from "react"
 import { Link, NavLink, useParams, useSearchParams } from "react-router-dom"
 import {
   Anchor,
+  ChartColumn,
   ArrowUpRight,
   ChevronRight,
   CircleAlert,
@@ -196,6 +197,24 @@ function Commands({ items, select }: { items: Command[]; select: (s: Choice) => 
   )
 }
 
+function CaseAnalysis({ params }: { params: URLSearchParams }) {
+  const { workspace } = useApp()
+  const { t } = useLang()
+  if (params.get("q")) return null
+  const next = new URLSearchParams({ report: "cases", by: "created", metric: "active" })
+  for (const field of ["shipment", "customer", "kind", "state"]) {
+    const value = params.get(field)
+    if (value) next.set("f_" + (field === "shipment" ? "job" : field), value)
+  }
+  const path = commercial.includes(workspace.role) ? "/analytics" : "/performance"
+  return (
+    <Link className="btn" to={path + "?" + next.toString()}>
+      <ChartColumn size={15} />
+      {t("近30天工单分析", "Cases · Last 30 days")}
+    </Link>
+  )
+}
+
 function Listing({ slug }: { slug: string }) {
   const { workspace } = useApp()
   const { t } = useLang()
@@ -238,6 +257,9 @@ function Listing({ slug }: { slug: string }) {
                   {t("智能分配", "Plan capacity")}
                 </Link>
               )}
+            {data && slug === "service-cases" && !data.context?.invalid && (
+              <CaseAnalysis params={params} />
+            )}
             {data && <Commands items={data.commands} select={show} />}
           </>
         }

@@ -107,7 +107,7 @@ class ServiceCases(Board):
         return page(
             metrics=[
                 ("未结工单|Open", counts["active"]),
-                ("已逾期|Overdue", counts["late"]),
+                ("已过工单跟进日|Past case due date", counts["late"]),
                 ("等待客户|Awaiting customer", counts["waiting"]),
                 ("返工|Rework", counts["open_issues"]),
             ]
