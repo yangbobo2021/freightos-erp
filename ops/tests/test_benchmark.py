@@ -57,6 +57,19 @@ class Crosswalk(SimpleTestCase):
             Counter(x["track"] for x in base),
             {"forwarding": 84, "billing": 19, "analytics": 13, "intelligence": 32},
         )
+        # Expand the scope ledger independently of the code selecting and grouping goals.
+        tracks = {"forwarding", "billing", "analytics", "intelligence"}
+        expected = []
+        for rule in scope.read_csv(scope.BASE / "rules.csv"):
+            if rule["track"] not in tracks:
+                continue
+            for span in rule["ids"].split():
+                start, _, end = span[1:].partition("-")
+                for n in range(int(start), int(end or start) + 1):
+                    expected.append((f"{span[0]}{n:03}", rule["track"], rule["type"]))
+        self.assertEqual(len({key for key, _, _ in expected}), 148)
+        self.assertEqual(len(expected), 148)
+        self.assertCountEqual([(r["id"], r["track"], r["type"]) for r in base], expected)
         core = {r["id"] for r in base}
         self.assertEqual(core & {r["id"] for r in self.evidence}, core)
         self.assertTrue({f"G{i:03d}" for i in range(1, 27)} <= core)
@@ -88,16 +101,45 @@ class Crosswalk(SimpleTestCase):
             patch.object(scope, "urlopen", side_effect=AssertionError),
         ):
             # Independent fixtures use the same public page structure but original sample text.
-            for key in INDEX:
-                Path(root, key + ".html").write_text(
-                    '<table class="cvp-table"><tr><td><sup class="info-icon" title="Fee"></sup>Line &amp; tax</td>'
-                    '<td><img alt="Yes"></td><td>No</td></tr></table>'
+            def page(key, mark):
+                return "".join(
+                    f'<table class="cvp-table"><tr><td><sup class="info-icon" title="Fee {i}"></sup>{key} &amp; tax {i}</td>'
+                    f'<td><img alt="Yes"></td><td>{mark if i == 2 else "No"}</td></tr></table>'
+                    for i in (1, 2)
                 )
+
+            for key in INDEX:
+                Path(root, key + ".html").write_text(page(key, "No"))
             records = list(scope.fetch(Path(root)))
-        self.assertEqual({r[0]["source"] for r in records}, set(INDEX))
-        for row, name, tip in records:
-            self.assertEqual((row["row"], row["table"], name, tip), ("1", "1", "Line & tax", "Fee"))
-            self.assertEqual(row["content"], hashlib.sha256(b"line & tax|fee|yes no").hexdigest())
+            Path(root, "land.html").write_text(page("land", "Yes"))
+            updated = [r for r, _, _ in scope.fetch(Path(root))]
+        original = []
+        for k, source in enumerate(INDEX):
+            for i in (1, 2):
+                name = f"{source} & tax {i}"
+                record = dict(
+                    source=source,
+                    table=str(i),
+                    row=str(i),
+                    label=hashlib.sha256(name.encode()).hexdigest(),
+                    content=hashlib.sha256(f"{name}|fee {i}|yes no".encode()).hexdigest(),
+                )
+                self.assertEqual(records[2 * k + i - 1], (record, name, f"Fee {i}"))
+                original.append(dict(record, id=f"F{2 * k + i:03}"))
+        self.assertEqual(len(records), 8)
+        new_digest = hashlib.sha256(b"land & tax 2|fee 2|yes yes").hexdigest()
+        self.assertEqual(
+            updated, [*[r for r, _, _ in records[:-1]], dict(records[-1][0], content=new_digest)]
+        )
+        self.assertEqual(
+            scope.differences(original, updated),
+            [
+                "land: +1 / -1, order/content changed",
+                "  land row 2 is the first differing position",
+                f"  land row 2, fingerprint {new_digest[:12]} needs review",
+                "  previous land row 2 (F008) no exact match",
+            ],
+        )
         new = dict(self.rows[0], label="a" * 64, content="d" * 64)
         changes = scope.differences(self.rows, [new, *self.rows])
         self.assertIn("forward: +1 / -0, order/content changed", changes)
@@ -125,17 +167,33 @@ class Crosswalk(SimpleTestCase):
             rows = [dict(self.rows[0], **edit), *self.rows[1:]]
             with self.assertRaisesRegex(ValueError, error):
                 scope.check_inventory(rows, self.targets, [])
+        for key in INDEX:
+            pos = next(
+                i for i, r in enumerate(self.rows) if r["source"] == key and r["row"] == "17"
+            )
+            wrong = list(self.rows)
+            wrong[pos] = dict(wrong[pos], id="F999")
+            with self.assertRaisesRegex(ValueError, "Unmapped source .*" + key + " 17"):
+                scope.check_inventory(wrong, self.targets, [])
         for value in (
             "ops/tests/test_air.py::Air.test_missing",
             "web/tests/airshortage.spec.ts::Not a registered scenario",
         ):
             with self.assertRaisesRegex(ValueError, "Missing executable test"):
-                scope.check_inventory(self.rows, self.targets, [{"id": "A001", "test": value}])
-        without = [v for v in self.evidence if v["id"] != "A004"]
+                scope.check_inventory(
+                    self.rows, self.targets, [self.evidence[0], {"id": "A001", "test": value}]
+                )
+        one = [v for v in self.evidence if v["id"] != "A004"]
+        first = scope.release_checks(scope.selected(self.targets, "base"), one, [], "revision")
+        self.assertEqual([v for v in first if "lacks a scenario" in v], ["A004 lacks a scenario"])
+        without = [v for v in one if v["id"] != "F005"]
         missing = scope.release_checks(
             scope.selected(self.targets, "base"), without, [], "revision"
         )
-        self.assertEqual([v for v in missing if "lacks a scenario" in v], ["A004 lacks a scenario"])
+        self.assertCountEqual(
+            [v for v in missing if "lacks a scenario" in v],
+            ["A004 lacks a scenario", "F005 lacks a scenario"],
+        )
 
     def test_signoff_demands_one_complete_independent_decision_on_the_same_revision(self):
         goals = [r for r in self.targets if r["id"] in {"A001", "A017"}]
@@ -159,6 +217,8 @@ class Crosswalk(SimpleTestCase):
         self.assertEqual(
             pending(dict(a, outcome="pending"), a, b), ["A001 has multiple review decisions"]
         )
+        self.assertEqual(pending(a, a, b), ["A001 has multiple review decisions"])
+        self.assertEqual(pending(a, b, b), ["A017 has multiple review decisions"])
         for change in (
             dict(outcome="planned"),
             dict(reviewer=" \t"),
@@ -166,6 +226,7 @@ class Crosswalk(SimpleTestCase):
             dict(revision="previous"),
         ):
             self.assertEqual(pending(dict(a, **change), b), ["A001 pending business verification"])
+            self.assertEqual(pending(a, dict(b, **change)), ["A017 pending network verification"])
         self.assertEqual(
             list(scope.release_checks(goals, [], [a, b], "new")), ["A001 lacks a scenario"]
         )
@@ -202,3 +263,74 @@ class Crosswalk(SimpleTestCase):
             start.extend(["--confirmations", str(file)])
             with self.assertRaisesRegex(ValueError, "Unknown outcome"):
                 verify()
+
+    def test_full_inventory_refuses_missing_network_and_stale_review_on_a_clean_commit(self):
+        # Use fictional scope rows in a temporary directory. No decision is made on project data.
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            base = root / "scope"
+            base.mkdir()
+            tracks = [
+                ("forwarding", "business"),
+                ("billing", "business"),
+                ("extension", "regional"),
+                ("external", "network"),
+            ]
+            rows, goals, rules, scenarios = [], [], [], []
+            for n, (source, (track, kind)) in enumerate(zip(INDEX, tracks, strict=True), 1):
+                key = f"F{n:03}"
+                rows.append(f"{source},1,1,{n:064x},{n + 10:064x},{key}\n")
+                goals.append(f"{key},sample,example {n},owner,{track},{kind}\n")
+                rules.append(f"{track},{kind},{key},sample {n}\n")
+                if kind == "business":
+                    scenarios.append(
+                        f"{key},ops/tests/test_benchmark.py::Crosswalk.test_full_inventory_refuses_missing_network_and_stale_review_on_a_clean_commit\n"
+                    )
+            for file, header, body in [
+                ("sources", "source,row,table,label,content,id", rows),
+                ("outcomes", "id,domain,goal,role,track,type", goals),
+                ("rules", "track,type,ids,reason", rules),
+                ("evidence", "id,test", scenarios),
+            ]:
+                (base / (file + ".csv")).write_text(header + "\n" + "".join(body))
+            comparison = [(row, None, None) for row in scope.read_csv(base / "sources.csv")]
+            signoff = root / "synthetic.csv"
+            header = "id,revision,outcome,reviewer,evidence\n"
+            local = [f"F00{i},sample,verified,Fixture,Local {i}\n" for i in range(1, 4)]
+            net = "F004,sample,verified,Fixture,Network fixture\n"
+            args = [
+                "reference_scope.py",
+                "--scope",
+                "all",
+                "--release",
+                "--confirmations",
+                str(signoff),
+            ]
+            with (
+                patch.object(scope, "BASE", base),
+                patch.object(scope, "BASIS", dict.fromkeys(INDEX, 1)),
+                patch.object(scope, "REQUIRED", {"F": 4}),
+                patch.object(scope, "fetch", return_value=comparison),
+                patch.object(run_evidence, "revision", return_value="sample"),
+                redirect_stdout(io.StringIO()),
+            ):
+                with patch("sys.argv", ["reference_scope.py", "--render"]):
+                    scope.main()
+                with patch("sys.argv", args):
+                    for extra in [
+                        "",
+                        net.replace("sample", "old"),
+                        net.replace("verified", "pending"),
+                    ]:
+                        signoff.write_text(header + "".join(local) + extra)
+                        with self.assertRaisesRegex(
+                            ValueError, "^Open checks: 1\\nF004 pending network verification$"
+                        ):
+                            scope.main()
+                    signoff.write_text(header + "".join(local[1:]) + net)
+                    with self.assertRaisesRegex(
+                        ValueError, "^Open checks: 1\\nF001 pending business verification$"
+                    ):
+                        scope.main()
+                    signoff.write_text(header + "".join(local) + net)
+                    self.assertIsNone(scope.main())
