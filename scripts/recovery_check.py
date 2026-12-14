@@ -105,7 +105,7 @@ def fingerprints(name, postgres):
                 n += 1
             result[table] = (n, h.hexdigest())
         for data, checksum in conn.execute(
-            "SELECT data,checksum FROM ops_document UNION ALL SELECT data,checksum FROM ops_attachment"
+            "SELECT data,checksum FROM ops_document UNION ALL SELECT data,checksum FROM ops_attachment UNION ALL SELECT data,checksum FROM ops_paperissue"
         ):
             assert hashlib.sha256(data).hexdigest() == checksum
         transient = [
@@ -241,7 +241,7 @@ def main():
             print(
                 "PASS",
                 ("PostgreSQL + production" if pg else "SQLite"),
-                "restore, original bytes, audit, settlement, no overwrite, no session reuse, damaged file rejected.",
+                "restore, original bytes, audit, settlement, pending file corrections resumed in both offices, no overwrite, no session reuse, damaged file rejected.",
                 f"{len(records)} persistent tables, {sum(v[0] for v in records.values())} rows.",
             )
         finally:

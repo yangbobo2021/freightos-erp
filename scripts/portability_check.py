@@ -137,7 +137,7 @@ def restore(folder, expected):
         command(env, "migrate", "--check")
         command(env, "shell", "-v", "0", "-c", CHECK)
     print(
-        "PASS distinct PostgreSQL clusters, full inventory, paused target, 3 signed-off originals, air and sea settlements, AI reviews and 2 new orders."
+        "PASS distinct PostgreSQL clusters, full inventory, paused target, 3 signed-off originals, air and sea settlements, 2 resumed corrections, AI reviews and 2 new orders."
     )
 
 

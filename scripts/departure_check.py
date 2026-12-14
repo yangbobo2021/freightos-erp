@@ -12,6 +12,7 @@ from django.test import Client, override_settings
 
 from ops.continuity import archive
 from ops.models import InstanceEvent, Membership
+from scripts.recovery_cases import handback
 from scripts.recovery_work import private_instance
 
 
@@ -64,6 +65,7 @@ def exercise(directory, target):
             stdout=StringIO(),
         )
         with ZipFile(output) as z:
+            handback(z, w["name"])
             tables = json.loads(z.read("manifest.json"))["tables"]
             assert all(
                 tables[table]["rows"]

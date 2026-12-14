@@ -12,6 +12,7 @@ from ops.accounts import initialize
 from ops.models import Brief, Membership, Shipment, Workspace
 from ops.tests.test_decision_cycle import ForwardingLoop
 from ops.tests.test_ocean_cycle import OceanBusiness
+from scripts.recovery_cases import Handoff
 
 
 def private_instance():
@@ -71,6 +72,9 @@ def generate():
                 )
         finally:
             case.doCleanups()
+        pending = Handoff()
+        pending.office(case.workspace, case.owner)
+        pending.leave_open()
 
 
 @override_settings(ALLOWED_HOSTS=["testserver"])
@@ -104,6 +108,9 @@ def check():
                 )
                 case.assertEqual(detail["reviews"][0]["verdict"], "partial")
         case.use(case.owner, case.workspace)
+        pending = Handoff()
+        pending.office(case.workspace, case.owner)
+        pending.resume()
         created = case.create(
             "inbox", dict(subject="First new order after drill", body="Air shipment PVG to JFK")
         )

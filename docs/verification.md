@@ -33,6 +33,8 @@ PORTFOLD_BROWSER=chrome ./scripts/verify.sh --postgres base
 
 `.venv/bin/python scripts/portability_check.py` 会先后创建两个仅监听本地套接字的 PostgreSQL 临时集群。源端用测试接口生成两家虚构货代的三票业务，复核原件，暂停服务，导出归档和清单，随后停止并移除源集群。接收端校验针对本次交付的独立摘要，再核对 [PostgreSQL 集群标识](https://www.postgresql.org/docs/current/functions-info.html) 不同。它恢复至全新数据库，检查原有会话失效、服务处于暂停状态、三份签收原件及内容摘要，启用隔离的接收端，核对空运与海运的账款、毛利及智能复盘，再分别收下新委托。
 
+演练还保留每家公司一条进行中的客户请求。客户提交的第一版文件被退回，第二版仍待核收。恢复后重新以测试身份在门户查看两版原件，核实无法跨公司读取请求或补件，检查运营报表、负责人和唯一未完待办。经办人核收第二版、复核归档，再将任务交回请求处理人。重复核收会被拒绝。暂停服务后另行交还的公司归档也会逐版核对原件。演练使用虚构身份，不会签发可用的客户口令或发送通知。
+
 - 本地连续执行只证明跨集群，两个集群可以位于同一台主机。CI 把 `prepare` 和 `restore` 分成两个 [GitHub 托管运行器](https://docs.github.com/en/actions/concepts/runners/github-hosted-runners)任务，分别检出同一提交。第二个任务从上游任务输出取得预期摘要，再检查下载的数据。
 - [验证工作流](../.github/workflows/ci.yml)只从全新临时实例发布合成的归档、清单与两者的摘要。使用 [GitHub Actions 的工作流产物](https://docs.github.com/en/actions/how-tos/writing-workflows/choosing-what-your-workflow-does/storing-and-sharing-data-from-a-workflow) 传递，保留一天。把它视为公开数据。禁止将真实资料或任意备份接到这条流程。
 - 只有同一轮的两个任务都成功，才表明这版代码已通过跨运行环境的合成恢复演练。实际部署还需使用受控的真实备份核对异地副本、容量、恢复时长及外部依赖。
