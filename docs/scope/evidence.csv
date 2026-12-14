@@ -18,6 +18,7 @@ A003,ops/tests/test_capacity_history.py::ContractHistory.test_two_approved_price
 A003,ops/tests/test_decisions.py::DecisionsTests.test_compare_weight_breaks_persist_chosen_and_hold_billing_basis
 A003,ops/tests/test_decisions.py::DecisionsTests.test_higher_break_not_authorized_and_minimum_not_duplicated
 A003,ops/tests/test_money.py::MoneyTests.test_currency_scale_quote_surcharges_weight_breaks_and_history
+A003,ops/tests/test_ratefiles.py::RateFiles.test_trial_and_priced_offer_respect_forbidden_higher_tiers_floors_and_equal_costs
 A003,ops/tests/test_ratefiles.py::RateFiles.test_weight_breaks_through_decision_quote_and_both_charges
 A003,ops/tests/test_ratefiles.py::RateFiles.test_wide_requires_pairs_groups_values_and_defaults_to_no_higher
 A003,web/tests/00-export.spec.ts::show each air break and print the applied sales weight without exposing purchase breaks
@@ -319,6 +320,7 @@ F008,ops/tests/test_seaassembly.py::SeaAssemblyTests.test_proposals_keep_selecte
 F008,web/tests/ocean.spec.ts::combine two shipments for co-loading and record a carrier reply before booking
 F009,ops/tests/test_allocation.py::AllocationTests.test_pins_skips_and_priority_protect_real_customer_reservations
 F009,ops/tests/test_allocation.py::AllocationTests.test_plan_history_keeps_original_hold_and_live_status_after_release_and_resize
+F009,ops/tests/test_allocation.py::AllocationTests.test_ticket_cannot_cross_actor_office_or_revised_evidence
 F009,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
 F009,ops/tests/test_allotments.py::ContractTests.test_kg_allocation_changes_and_old_quotes_blocked_by_calendar
 F009,ops/tests/test_allotments.py::ContractTests.test_shared_balance_guarantees_partial_release_and_consumption
@@ -342,6 +344,7 @@ F012,ops/tests/test_allocation.py::AllocationTests.test_ocean_change_requires_re
 F012,ops/tests/test_allocation.py::AllocationTests.test_pins_skips_and_priority_protect_real_customer_reservations
 F012,ops/tests/test_allocation.py::AllocationTests.test_plan_history_keeps_original_hold_and_live_status_after_release_and_resize
 F012,ops/tests/test_allocation.py::AllocationTests.test_road_delegate_and_contracted_legs_bind_the_choice
+F012,ops/tests/test_allocation.py::AllocationTests.test_ticket_cannot_cross_actor_office_or_revised_evidence
 F012,ops/tests/test_allocation.py::AllocationTests.test_two_customers_trade_a_cheaper_seat_for_total_coverage
 F012,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
 F012,ops/tests/test_concurrency.py::ConcurrentOperations.test_joint_plans_compete_for_the_last_quota
@@ -889,6 +892,7 @@ F121,ops/tests/test_ratefiles.py::RateFiles.test_inspect_map_reuse_and_history_a
 F121,ops/tests/test_ratefiles.py::RateFiles.test_mixed_modes_with_wide_columns_minima_and_trials
 F121,ops/tests/test_ratefiles.py::RateFiles.test_recheck_normalized_airport_duplicate_and_changed_overlap
 F121,ops/tests/test_ratefiles.py::RateFiles.test_signed_scenario_replay_and_source_digest
+F121,ops/tests/test_ratefiles.py::RateFiles.test_trial_and_priced_offer_respect_forbidden_higher_tiers_floors_and_equal_costs
 F121,ops/tests/test_ratefiles.py::RateFiles.test_weight_breaks_through_decision_quote_and_both_charges
 F121,ops/tests/test_ratefiles.py::RateFiles.test_wide_requires_pairs_groups_values_and_defaults_to_no_higher
 F121,"web/tests/ratefiles.spec.ts::map a bilingual air tariff, rate each side and verify the original after a revision"
@@ -903,6 +907,7 @@ F125,ops/tests/test_money.py::MoneyTests.test_currency_scale_quote_surcharges_we
 F125,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_and_conversion
 F125,ops/tests/test_pricing.py::PricingTests.test_multi_currency_extras_and_per_job_costs
 F125,ops/tests/test_ratefiles.py::RateFiles.test_mixed_modes_with_wide_columns_minima_and_trials
+F125,ops/tests/test_ratefiles.py::RateFiles.test_trial_and_priced_offer_respect_forbidden_higher_tiers_floors_and_equal_costs
 F125,ops/tests/test_ratefiles.py::RateFiles.test_weight_breaks_through_decision_quote_and_both_charges
 F125,"web/tests/00-export.spec.ts::rate an air import by chargeable weight, reconcile cold cargo and clear after arrival"
 F125,"web/tests/money.spec.ts::preserve the currency scale across a JPY quote preview, KWD fee and approved offer"

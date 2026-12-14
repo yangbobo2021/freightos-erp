@@ -115,7 +115,21 @@ class BookingTests(SeaCase):
             slots=2,
             customer=self.owner_org["id"],
         )
-        self.attach(r, j, own, code=400)
+        one_slot = self.job(1, equipment="20GP", direct=True, hbl="")
+        single = self.job(2, equipment="20GP")
+        two_slots = self.job(3, equipment="20GP", quantity=2)
+        # Two non-direct houses may share a booking, up to its slot count.
+        for left, right in ((one_slot, own), (two_slots, own), (j, own)):
+            self.attach(r, left, right, code=400)
+            self.assertFalse(SeaPart.objects.filter(booking_id=r["id"]).exists())
+            for entry in (left, right):
+                self.assertIsNone(self.refresh(entry)["consol"])
+        self.attach(r, single, own)
+        self.assertEqual(self.extra(r)["total"]["slots"], 2)
+        parts = list(SeaPart.objects.filter(booking_id=r["id"], active=True))
+        self.assertCountEqual([v.shipment_id for v in parts], [single["id"], own["id"]])
+        for part in parts:
+            self.act(r, "detach", dict(part=part.pk, evidence="Verify direct booking"))
         self.attach(r, j)
         self.request(r)
         self.response(r)
@@ -141,10 +155,15 @@ class BookingTests(SeaCase):
             max_weight=350,
             max_volume=7,
         )
+        heavy = self.job(3, weight="150.001")
+        bulky = self.job(3, volume="3.001")
         excess = self.job(1)
-        self.attach(pair, first, second, excess, code=400)
-        self.assertFalse(SeaPart.objects.filter(booking_id=pair["id"]).exists())
-        self.assertIsNone(self.refresh(second)["consol"])
+        for group in ((heavy, second), (bulky, second), (first, second, excess)):
+            self.attach(pair, *group, code=400)
+            self.assertFalse(SeaPart.objects.filter(booking_id=pair["id"]).exists())
+            self.assertIsNone(self.refresh(second)["consol"])
+            self.assertEqual(self.refresh(first)["consol"], service["id"])
+            self.assertEqual(self.refresh(first)["booking"], "Original 7")
         self.attach(pair, first, second)
         self.request(pair)
         self.response(pair, reference="Confirmed pair")

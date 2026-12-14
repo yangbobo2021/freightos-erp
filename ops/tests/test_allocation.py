@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 from datetime import timedelta
+from decimal import Decimal
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -38,6 +39,13 @@ class AllocationTests(AllocationCase):
         self.assertEqual(first["options"][0]["competing"], [only_open["number"]])
         self.assertEqual(first["options"][0]["difference"], "-43.00")
         self.assertEqual(first["options"][1]["lines"][1]["item"], "Terminal")
+        for option, expected in (
+            (first["options"][0], ["50.00"]),
+            (first["options"][1], ["88.00", "5.00"]),
+            (second["options"][0], ["50.00"]),
+        ):
+            self.assertEqual([line["buy"] for line in option["lines"]], expected)
+            self.assertEqual(Decimal(option["buy"]), sum(map(Decimal, expected)))
         key = uuid4()
         result = self.approve(preview, key=key)
         self.assertEqual(self.approve(preview, key=key), result)
@@ -325,8 +333,14 @@ class AllocationTests(AllocationCase):
         self.assertEqual(self.extra(q)["available"], "0")
         self.assertEqual(AllocationPlan.objects.get().pk, result["id"])
         self.assertCountEqual(
-            list(Draw.objects.values_list("shipment_id", "quota_id", "quantity", "state")),
-            [(job["id"], q["id"], 1, "held") for job in (one, two)],
+            [(entry["id"], entry["number"], entry["shipment"]) for entry in result["draws"]],
+            Draw.objects.values_list("id", "number", "shipment_id"),
+        )
+        self.assertCountEqual(
+            list(
+                Draw.objects.values_list("shipment_id", "quota_id", "quantity", "state", "plan_id")
+            ),
+            [(job["id"], q["id"], 1, "held", result["id"]) for job in (one, two)],
         )
 
     def test_ticket_cannot_cross_actor_office_or_revised_evidence(self):
@@ -355,13 +369,24 @@ class AllocationTests(AllocationCase):
             {"items": [dict(day=self.date(1), working=False, reason="Closure")]},
         )
         self.approve(original, 409)
+        self.assertFalse(AllocationPlan.objects.exists() or Draw.objects.exists())
         old = self.plan(job)
         self.tariff(q, buy=63)
         self.approve(old, 409)
+        self.assertFalse(AllocationPlan.objects.exists() or Draw.objects.exists())
         fresh = self.plan(job)
-        self.reserve(q, self.shipment())
+        alternative = self.shipment()
+        self.reserve(q, alternative)
         self.approve(fresh, 409)
         self.assertFalse(AllocationPlan.objects.exists())
+        self.assertEqual(
+            list(
+                Draw.objects.values_list("shipment_id", "quota_id", "quantity", "state", "plan_id")
+            ),
+            [(alternative["id"], q["id"], 1, "held", None)],
+        )
+        self.assertEqual(self.extra(q)["available"], "1")
+        self.assertFalse(Charge.objects.exists())
 
     def test_underconstrained_cases_do_not_invent_deadlines_or_optimality(self):
         job = self.shipment()

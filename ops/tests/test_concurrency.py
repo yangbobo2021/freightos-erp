@@ -465,8 +465,12 @@ class ConcurrentOperations(TransactionTestCase):
         draw = Draw.objects.get()
         self.assertEqual((draw.shipment_id, draw.quantity, draw.state), (single.pk, 1, "held"))
         self.assertCountEqual(
-            list(Charge.objects.values_list("shipment_id", "direction", "amount")),
-            [(single.pk, "AP", 85), (single.pk, "AR", 99)],
+            list(
+                Charge.objects.values_list(
+                    "shipment_id", "currency", "state", "direction", "amount"
+                )
+            ),
+            [(single.pk, "USD", "estimated", "AP", 85), (single.pk, "USD", "estimated", "AR", 99)],
         )
 
     @tag("operator")

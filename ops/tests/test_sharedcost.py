@@ -150,7 +150,7 @@ class CostCase(SourceCase):
 
 
 class SharedCharges(CostCase):
-    def reconcile(self, offer, basis, code, parts, posted=None):
+    def reconcile(self, offer, basis, code, parts, posted=None, *, factors=None):
         # Expected rows are keyed by the original job and AP item, never the
         # ordering of suggestions or the order in which picks were submitted.
         expected = {}
@@ -183,6 +183,25 @@ class SharedCharges(CostCase):
             self.assertEqual(group["source"], source)
             self.assertEqual(Decimal(group["net"]), net)
             self.assertEqual(read(group["parts"]), expected)
+            estimates = {part["charge"]: Decimal(part["amount"]) for part in self.targets}
+            self.assertEqual(Decimal(group["estimate"]), sum(estimates.values()))
+            self.assertEqual(Decimal(group["variance"]), gross - sum(estimates.values()))
+            for part in group["parts"]:
+                fee = part["charge"]
+                self.assertEqual(Decimal(part["estimate"]), estimates[fee])
+                self.assertEqual(
+                    Decimal(part["variance"]), Decimal(part["amount"]) - estimates[fee]
+                )
+            if factors:
+                by_id = {
+                    c["charge"]: Decimal(x) for c, x in zip(self.targets, factors, strict=True)
+                }
+                self.assertEqual({r["charge"]: Decimal(r["factor"]) for r in group["parts"]}, by_id)
+            if basis == "chargeable":
+                self.assertEqual(group["divisor"], 6000)
+                self.assertEqual(Decimal(group["increment"]), Decimal("0.5"))
+            if basis == "wm":
+                self.assertEqual(Decimal(group["increment"]), Decimal("0.1"))
 
         check(offer)
         if posted is None:
@@ -261,26 +280,39 @@ class SharedCharges(CostCase):
         proposal = self.ask(**params)
         self.assertEqual([Decimal(p["factor"]) for p in proposal["parts"]], [Decimal("300.5"), 450])
         pairs = [("300.500", "0.201", "300.299"), ("450.001", "0.300", "449.701")]
-        self.reconcile(proposal, "chargeable", "KWD", pairs)
+        self.reconcile(proposal, "chargeable", "KWD", pairs, factors=("300.5", 450))
         posted = self.approve(self.send(self.decision(**params)))
-        self.reconcile(proposal, "chargeable", "KWD", pairs, posted)
+        self.reconcile(proposal, "chargeable", "KWD", pairs, posted, factors=("300.5", 450))
         self.assertEqual((posted["currency"], posted["tax"]), ("KWD", "0.501"))
 
     def test_ocean_weight_measurement_zero_digit_currency_and_stable_ties(self):
         self.group()
+        second = Shipment.objects.filter(pk=self.jobs[1]["id"])
+        second.update(weight="2249")
         self.prepare(code="JPY", price="101", tax="100")
         self.ask(400, basis="chargeable", increment="1", divisor=6000)
         wm = self.ask(basis="wm", increment=".1")
         self.assertEqual(
-            [Decimal(p["factor"]) for p in wm["parts"]], [Decimal("1.9"), Decimal("1.2")]
+            [Decimal(p["factor"]) for p in wm["parts"]], [Decimal("1.9"), Decimal("2.3")]
         )
-        self.reconcile(wm, "wm", "JPY", [("62", "61", "1"), ("39", "39", "0")])
+        self.reconcile(
+            wm, "wm", "JPY", [("46", "46", "0"), ("55", "54", "1")], factors=("1.9", "2.3")
+        )
         for basis, pairs in [
             ("pieces", [("40", "40", "0"), ("61", "60", "1")]),
             ("equal", [("51", "50", "1"), ("50", "50", "0")]),
             ("volume", [("61", "60", "1"), ("40", "40", "0")]),
         ]:
             self.reconcile(self.ask(basis=basis), basis, "JPY", pairs)
+        for field, prior in (("weight", "2249"), ("volume", "1.2"), ("packages", 3)):
+            second.update(**{field: None})
+            self.scope = self.read()
+            if field != "packages":
+                self.ask(400, basis="wm", increment=".1")
+            self.ask(400, basis=field)
+            self.assertFalse(FreightBill.objects.exists())
+            second.update(**{field: prior})
+        self.scope = self.read()
         # Updating a cargo value after the preview cannot succeed even if the amounts are unchanged.
         choice = self.decision(basis="equal")
         Shipment.objects.filter(pk=self.jobs[0]["id"]).update(weight="10")
@@ -305,19 +337,20 @@ class SharedCharges(CostCase):
         self.reconcile(preview, "manual", "USD", pairs)
         self.ask(400, basis="equal", picks=[x, y])
         for wrong in (
-            dict(y, amount="73"),
-            dict(y, tax="6.30"),
-            dict(y, tax="-1"),
-            dict(y, amount="73.011"),
-            x,
+            [x, dict(y, amount="73")],
+            [x, dict(y, tax="6.30")],
+            # Keep both totals correct when exercising the per-house rules.
+            [dict(x, tax="11.31"), dict(y, tax="-1")],
+            [dict(x, tax="-1"), dict(y, tax="11.31")],
+            [dict(x, amount="46.999"), dict(y, amount="73.011")],
+            [dict(x, tax="4.001"), dict(y, tax="6.309")],
+            [x, y, x],
+            [x, y, y],
+            [dict(x, amount="1"), dict(y, amount="119.01")],
+            [dict(x, amount="119.01"), dict(y, amount="1")],
         ):
-            self.ask(400, basis="manual", picks=[x, wrong])
-        self.ask(
-            400,
-            basis="manual",
-            picks=[dict(x, amount="4"), dict(y, amount="116.01", tax="0"), dict(x, tax="0")],
-        )
-        self.ask(400, basis="manual", picks=[dict(x, amount="1"), dict(y, amount="119.01")])
+            self.ask(400, basis="manual", picks=wrong)
+            self.assertFalse(FreightBill.objects.exists() or BillLine.objects.exists())
         choice = self.decision(**valid)
         self.send(dict(choice, reason=""), 400)
         self.send(dict(choice, charge=x["charge"]), 400)
@@ -340,12 +373,24 @@ class SharedCharges(CostCase):
     def test_changed_weights_and_added_jobs_must_be_returned_before_reviewing_again(self):
         self.group()
         self.prepare()
+
+        def still_pending(bill):
+            self.assertEqual(FreightBill.objects.get(pk=bill["id"]).state, "review")
+            self.assertCountEqual(
+                Charge.objects.values_list("pk", "state", "amount"),
+                [(x["charge"], "estimated", Decimal(x["amount"])) for x in self.targets],
+            )
+            self.assertCountEqual(
+                BillLine.objects.filter(reserved=True).values_list("bill_id", "charge_id"),
+                [(bill["id"], x["charge"]) for x in self.targets],
+            )
+
         first = self.send(self.decision(basis="volume"))
         j = Shipment.objects.get(pk=self.jobs[0]["id"])
         j.volume = "3.25"
         j.save(update_fields=["volume"])
         self.approve(first, 409)
-        self.assertEqual(Charge.objects.filter(state="estimated").count(), 2)
+        still_pending(first)
         self.use(self.peer, self.workspace)
         returned = self.act(first, "reject", reason="Updated CBM")
         self.use(self.owner, self.workspace)
@@ -359,9 +404,20 @@ class SharedCharges(CostCase):
             document=self.proposal["document"],
         )
         self.act(returned, "cancel", reason="Remeasured")
+        self.assertFalse(BillLine.objects.filter(reserved=True).exists())
         self.proposal = self.match(self.packet)
         self.scope = self.read()
+        next_offer = self.ask(basis="volume")
+        self.assertEqual(
+            {p["shipment"]: Decimal(p["factor"]) for p in next_offer["parts"]},
+            {self.jobs[0]["id"]: Decimal("3.25"), self.jobs[1]["id"]: Decimal("1.2")},
+        )
         second = self.send(self.decision(basis="volume"))
+        self.assertNotEqual(second["id"], first["id"])
+        self.assertEqual(
+            SupplierLink.objects.get(bill_id=second["id"]).assignments[0]["allocation"],
+            next_offer,
+        )
         self.create(
             "shipments",
             dict(
@@ -375,6 +431,7 @@ class SharedCharges(CostCase):
             ),
         )
         self.approve(second, 409)
+        still_pending(second)
         self.assertEqual(SupplierLink.objects.count(), 2)
         self.assertEqual(BillLine.objects.filter(reserved=True).count(), 2)
         self.assertFalse(Charge.objects.filter(state="invoiced").exists())

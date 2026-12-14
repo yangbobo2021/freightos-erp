@@ -1,4 +1,5 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
+from decimal import Decimal
 from uuid import uuid4
 
 from ops.models import Charge, Role, Shipment, Task
@@ -261,7 +262,23 @@ class OfferOrders(OrderTools, ClientQuoteTools, BusinessCase):
             self.call("get", f"shipments/{j.pk}/arrival-term")["terms"]["booking"], self.on(21)
         )
         self.assertEqual(j.reference, "ORDER-01")
+
+        def estimates():
+            self.assertCountEqual(
+                Charge.objects.values_list(
+                    "shipment_id", "currency", "state", "direction", "amount"
+                ),
+                [
+                    (j.pk, "USD", "estimated", "AP", Decimal("411.40")),
+                    (j.pk, "USD", "estimated", "AR", Decimal("635.80")),
+                ],
+            )
+
+        estimates()
+        original = list(Charge.objects.order_by("id").values())
         self.post("bookings", second, 409, key=str(uuid4()))
+        estimates()
+        self.assertEqual(list(Charge.objects.order_by("id").values()), original)
         self.assertEqual(FreightRequest.objects.get().pk, r["id"])
         self.assertEqual(Shipment.objects.get().pk, j.pk)
         self.assertEqual(Charge.objects.count(), 2)

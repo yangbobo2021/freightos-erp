@@ -68,7 +68,21 @@ class ContractHistory(ContractCase):
             )
 
         key1, key2 = str(uuid4()), str(uuid4())
+
+        def estimated(job):
+            self.assertCountEqual(
+                Charge.objects.filter(shipment_id=job["id"]).values_list(
+                    "shipment_id", "currency", "state", "direction", "amount"
+                ),
+                [
+                    (job["id"], "USD", "estimated", "AP", Decimal("600")),
+                    (job["id"], "USD", "estimated", "AR", Decimal("900")),
+                ],
+            )
+
         old = convert(first, key1)
+        estimated(old)
+        first_fees = list(Charge.objects.order_by("pk").values())
         self.assertEqual(convert(first, key1), old)
         self.assertEqual(self.extra(quota)["available"], "249.5")
         self.assertIn("协议剩余不足", str(convert(second, key2, 400)))
@@ -76,10 +90,8 @@ class ContractHistory(ContractCase):
         self.assertEqual(Shipment.objects.count(), 1)
         self.assertEqual(Draw.objects.count(), 1)
         self.assertEqual(Charge.objects.count(), 2)
-        self.assertEqual(
-            dict(Charge.objects.filter(shipment_id=old["id"]).values_list("direction", "amount")),
-            {"AP": Decimal("600"), "AR": Decimal("900")},
-        )
+        estimated(old)
+        self.assertEqual(list(Charge.objects.order_by("pk").values()), first_fees)
 
         path = f"shipments/{old['id']}"
         version = self.call("get", path)["version"]
@@ -98,7 +110,9 @@ class ContractHistory(ContractCase):
         cancelled = cancel()
         self.assertEqual(self.extra(quota)["available"], "500")
         new = convert(second, key2)
+        estimated(new)
         self.assertNotEqual(old["id"], new["id"])
+        after_retry = list(Charge.objects.order_by("pk").values())
         self.assertEqual(cancel(), cancelled)
         self.assertEqual(convert(first, key1), old)
         self.assertEqual(convert(second, key2), new)
@@ -109,7 +123,9 @@ class ContractHistory(ContractCase):
             [(old["id"], "released", Decimal("250.5")), (new["id"], "held", Decimal("250.5"))],
         )
         self.assertEqual(Shipment.objects.count(), 2)
-        self.assertEqual(Charge.objects.filter(shipment_id=new["id"]).count(), 2)
+        estimated(new)
+        self.assertEqual(list(Charge.objects.order_by("pk").values()), after_retry)
+        self.assertEqual(Charge.objects.count(), 4)
 
 
 class FlightHistory(AirCase):

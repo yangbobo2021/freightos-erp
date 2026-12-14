@@ -166,9 +166,12 @@ class RateFiles(BusinessCase):
         self.use(self.member("manager"), self.workspace)
         self.call("post", path + "/review", dict(decision="approved"), version=1)
         job = self.call("post", path + "/accept", dict(evidence="Accepted by client"), 201, 2)
-        self.assertEqual(
-            dict(Charge.objects.filter(shipment_id=job["id"]).values_list("direction", "amount")),
-            {"AP": Decimal("400"), "AR": Decimal("552")},
+        self.assertCountEqual(
+            Charge.objects.values_list("shipment_id", "currency", "state", "direction", "amount"),
+            [
+                (job["id"], "USD", "estimated", "AP", Decimal("400")),
+                (job["id"], "USD", "estimated", "AR", Decimal("552")),
+            ],
         )
 
     def test_mixed_modes_with_wide_columns_minima_and_trials(self):
@@ -336,3 +339,82 @@ class RateFiles(BusinessCase):
         )
         self.assertEqual(self.upload(self.data + self.row.encode())["invalid"], 1)
         self.assertFalse(Rate.objects.exists())
+
+    def test_trial_and_priced_offer_respect_forbidden_higher_tiers_floors_and_equal_costs(self):
+        account = self.create("customers", dict(name="Orchid Freight"))
+        self.use(self.member("pricing"), self.workspace)
+        # Each line has a different destination and condition. At 92 kg the
+        # discounted tier starts at 100 kg. A tied cost keeps the lighter unit.
+        cases = [
+            ("HKG", False, 4, 5, 0, 0, 92, False, False, "460.00", "552.00"),
+            ("JFK", True, 4.6, 5.52, 0, 0, 92, False, False, "460.00", "552.00"),
+            ("LAX", True, 4, 5, 450, 520, 100, True, True, "450.00", "520.00"),
+            ("FRA", True, 4, 5, 490, 640, 92, False, True, "490.00", "640.00"),
+        ]
+        book = self.template()
+        for i, (dest, higher, buy, sell, low, high, *_) in enumerate(cases, 1):
+            values = self.ref.copy()
+            values[0] = f"B{i}"
+            values[2] = dest
+            values[12:14] = [low, high]
+            book["rates"].append(values)
+            book["breaks"].append([values[0], 100, buy, sell, higher])
+        raw = payload(book)
+
+        def check_cost(cost, count, higher, floor, buy, sell):
+            self.assertEqual((cost["buy"], cost["sell"]), (buy, sell))
+            for side, total in (("buy", buy), ("sell", sell)):
+                actual = cost["rated"][side]
+                self.assertEqual(
+                    (Decimal(actual["units"]), actual["higher"], actual["floor"], actual["total"]),
+                    (Decimal(count), higher, floor, total),
+                )
+
+        preview = self.upload(raw, trial=self.trial)
+        self.assertFalse(preview["errors"])
+        self.assertEqual(len(preview["lines"]), len(cases))
+        for index, (line, case) in enumerate(zip(preview["lines"], cases, strict=True), 1):
+            self.assertEqual(line["reference"], f"B{index}")
+            self.assertEqual(line["values"]["destination"][-3:], case[0])
+            check_cost(line["trial"], *case[6:])
+        self.assertFalse(Rate.objects.exists())
+        self.upload(raw, ticket=preview["ticket"], trial=self.trial)
+        self.use(self.member("sales"), self.workspace)
+        for i, case in enumerate(cases, 1):
+
+            def compare(dest, weight, expected):
+                proposal = self.create(
+                    "briefs",
+                    dict(
+                        customer=account["id"],
+                        strategy="cost",
+                        text=f"Orchid Freight 空运出口 PVG → {dest} 普货 1 x LOOSE\n品名：纸样\n毛重 {weight} kg，体积 0.30 CBM",
+                    ),
+                )
+                brief = proposal["brief"]
+                self.assertFalse(brief["missing"])
+                self.assertEqual(len(brief["offers"]), 1)
+                offer = brief["offers"][0]
+                source = RateSource.objects.get(row=i + 1)
+                self.assertEqual(offer["rate_id"], source.rate_id)
+                check_cost(offer, *expected)
+                before = set(Quote.objects.values_list("pk", flat=True))
+                done = self.call(
+                    "post",
+                    f"briefs/{proposal['id']}/execute",
+                    dict(choice=brief["actions"][0]["key"]),
+                    version=proposal["version"],
+                )
+                self.assertNotIn(done["quote"], before)
+                result = self.call("get", f"quotes/{done['quote']}")
+                self.assertEqual((result["rate"], result["state"]), (source.rate_id, "draft"))
+                self.assertEqual(len(result["breakdown"]), 1)
+                check_cost(result["breakdown"][0], *expected)
+
+            compare(case[0], 92, case[6:])
+            if i == 1:
+                # Once actually reached, that tier applies even when advance
+                # comparison was forbidden. Chargeable mass rounds to 100.5 kg.
+                compare(case[0], "100.01", ("100.5", False, False, "402.00", "502.50"))
+        self.assertEqual(Quote.objects.count(), 5)
+        self.assertFalse(Charge.objects.exists())
