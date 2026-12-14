@@ -132,6 +132,15 @@ class ReceiptTests(GroundCase):
         self.receipt(order, "arrive", -34)
         self.assertFalse(self.alerts())
         self.receipt(order, "handover")
+        transfer = self.call("get", f"shipments/{self.jobs[0]['id']}/air-trace")
+        inbound, onward = transfer["batches"][0]["sectors"]
+        self.assertEqual(
+            (inbound["code"], inbound["tally"]["pieces"], inbound["final"]), ("PN841", 12, False)
+        )
+        self.assertEqual((onward["code"], onward["tally"], onward["final"]), ("PN842", None, True))
+        self.assertIsNone(transfer["totals"]["received"])
+        self.assertIsNone(transfer["totals"]["recorded"])
+        self.assertEqual(transfer["totals"]["untallied"], 12)
         (second,) = self.alerts()
         self.assertIn("#2 PN842", second["notes"])
         deadline = (self.base - timedelta(hours=30)).astimezone(ZoneInfo("Asia/Tokyo"))

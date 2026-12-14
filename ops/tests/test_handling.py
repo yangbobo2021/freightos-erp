@@ -172,10 +172,48 @@ class GroundTests(GroundCase):
         def item(r):
             return {"link": f"/work/air-incidents/{r.pk}"}
 
+        def recovered(pieces):
+            trace = self.call("get", f"shipments/{self.jobs[0]['id']}/air-trace")
+            self.assertEqual(
+                trace["totals"],
+                dict(
+                    assigned=12,
+                    untallied=0,
+                    received=9,
+                    recovered=pieces,
+                    lost=0,
+                    missing=3 - pieces,
+                    recorded=9 + pieces,
+                    open=1 if pieces == 3 else 2,
+                ),
+            )
+            by_id = {issue["id"]: issue for issue in trace["issues"]}
+            self.assertEqual(set(by_id), {shortage.pk, damage.pk})
+            partial = by_id[shortage.pk]
+            self.assertEqual((partial["recovered"], partial["outstanding"]), (pieces, 3 - pieces))
+            self.assertEqual(partial["task"]["id"], shortage.task_id)
+            self.assertEqual(bool(partial["task"]["completed"]), pieces == 3)
+            self.assertEqual(partial["state"], "closed" if pieces == 3 else "open")
+            self.assertEqual(
+                [h["pieces"] for h in partial["history"]],
+                [2, 1] if pieces == 3 else [2] if pieces else [],
+            )
+            self.assertEqual(by_id[damage.pk]["task"]["id"], damage.task_id)
+            self.assertIsNone(by_id[damage.pk]["task"]["completed"])
+            self.assertEqual(by_id[damage.pk]["state"], "open")
+            self.assertEqual(
+                Task.objects.get(pk=shortage.task_id).completed_at is not None, pieces == 3
+            )
+            self.assertIsNone(Task.objects.get(pk=damage.task_id).completed_at)
+
         self.receipt(item(shortage), "recover", -6, 400, pieces=2)
+        recovered(0)
         self.receipt(item(shortage), "recover", -4, pieces=2)
+        recovered(2)
         self.receipt(item(shortage), "recover", -3, 400, pieces=2)
+        recovered(2)
         self.receipt(item(shortage), "recover", -3, pieces=1)
+        recovered(3)
         shortage.task.refresh_from_db()
         damage.task.refresh_from_db()
         self.assertIsNotNone(shortage.task.completed_at)
