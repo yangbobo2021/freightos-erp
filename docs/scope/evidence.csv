@@ -2028,6 +2028,7 @@ N004,ops/tests/test_servicereview.py::ServiceTests.test_zero_weight_is_recorded_
 N004,ops/tests/test_triage.py::Classify.test_regression_examples_for_forwarding_and_language_that_requires_clarification
 N004,ops/tests/test_triage.py::RouteReview.test_conflict_and_unread_sections_require_an_explicit_choice_with_a_reason
 N004,"web/tests/00-export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
+N004,"web/tests/carrierchanges.spec.ts::Carrier fields resembling internal codes keep the original notice, while explicit lookups stay local"
 N004,web/tests/goal.spec.ts::Keep the pasted enquiry intact from the dashboard to the plan and explain any reference override
 N004,"web/tests/learning.spec.ts::Use customer evidence, opt out on revision and remove an exceptional case from subsequent ranking"
 N005,ops/tests/test_allocation.py::AllocationTests.test_fixed_consol_honours_sailing_and_latest_arrival_instead_of_earliest_service

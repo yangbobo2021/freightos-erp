@@ -22,17 +22,24 @@ const enquiry =
 const analysis =
   /[?？]|查一下|优先处理|查看|多少|最快|最便宜|哪些|怎么样|怎么办|怎么走|草拟客户|查询|运价对比|\b(?:who|how|where|which|what|when|compare|why|show|check|status|update|cheapest|fastest)\b/i
 
+// A transport document or voyage reference can contain a valid-looking
+// inbox, shipment, service or bill code. Ignore only that labelled field
+// during automatic routing. Keep the unmodified source for every action.
+const externalRef =
+  /^([>\t ]*(?:[mh]\/?b\/?l|[mh]?\/?awb|voy(?:age)?|vessel|flight|flt|container|tracking|主提单|分提单|主运单|分运单|航空主运单|航空分运单|航次|船名|航班|箱号|跟踪号)(?:[ \t]?(?:no\.?|number|ref(?:erence)?|号|编号))?(?:[ \t]*[:#=][ \t]*|[ \t]+))["'“「]?[a-z0-9_\-./]+/gim
+
 export function suggest(text: string, mode: GoalMode, desk: boolean): Route {
   const value = text.trim().normalize("NFKC")
   if (mode === "mail") return "quote"
   if (mode === "query") return "answer"
-  if (serviceRef.test(value)) return "service"
-  if (billRef.test(value)) return "finance"
-  if (jobRef.test(value) && service.test(value)) return "service"
+  const references = mode === "auto" ? value.replace(externalRef, "$1…") : value
+  if (serviceRef.test(references)) return "service"
+  if (billRef.test(references)) return "finance"
+  if (jobRef.test(references) && service.test(value)) return "service"
   if (mode === "work")
     return jobRef.test(value) || !desk ? "job" : mailRef.test(value) ? "inbox" : "quote"
-  if (jobRef.test(value)) return follow.test(value) ? "job" : "freight"
-  if (mailRef.test(value) && desk) return "inbox"
+  if (jobRef.test(references)) return follow.test(value) ? "job" : "freight"
+  if (mailRef.test(references) && desk) return "inbox"
   // Multi-line instructions can themselves include prices or tracking terms.
   if (desk && value.includes("\n") && enquiry.test(value)) return "quote"
   if (metrics.test(value) || reporting.test(value)) return "answer"

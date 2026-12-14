@@ -381,3 +381,38 @@ test("Dispatch must recalculate shared space after a capacity change and can con
     await office.close()
   }
 })
+
+test("Carrier fields resembling internal codes keep the original notice, while explicit lookups stay local", async ({
+  page: p,
+  add,
+}) => {
+  void add
+  await p.goto("/")
+  const goal = field(p, "instruction")
+  const selected = p.locator(".goal-kind option:checked")
+  for (const [source, mode] of [
+    ["MBL: MBL-E7358246\nVessel: Box\nVoyage: E7358246\nATD CNSHA: 2026-12-01T18:00+08:00", "ocean"],
+    ["航次：Ｅ０００００１２\n主提单：BI1234567\n实际到港 DEHAM：2026-12-04T10:00+01:00", "ocean"],
+    ["HAWB: SR12345678\nFlight NT736 PVG-DOH\nRevised ETA: 2026-12-07T20:00Z", "air"],
+    ["分运单号 E2345678\n航班 NT737 改期", "air"],
+  ]) {
+    await goal.fill(source)
+    await expect(selected).toContainText("承运改期或回执")
+    await button(p.locator(".plan-box"), "核对通知").click()
+    await expect(field(dialog(p), "mode")).toHaveValue(mode)
+    await expect(field(dialog(p), "body")).toHaveValue(source)
+    await p.keyboard.press("Escape")
+    await expect(dialog(p)).not.toBeVisible()
+  }
+  for (const [source, label] of [
+    ["E7358246", "来件方案"],
+    ["跟进 S1234567 航班延误", "单票跟进"],
+    ["SR12345678 航班改期", "核对工单与补件"],
+    ["BI12345678 航班延误", "核对账单"],
+    ["航班 NT736 改期了吗？", "查询业务"],
+    ["MBL: MBL-E7358246\nVessel: Box\n查询到港时间？", "查询运输"],
+  ]) {
+    await goal.fill(source)
+    await expect(selected).toContainText(label)
+  }
+})

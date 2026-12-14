@@ -55,6 +55,10 @@
 
 当成员分派、接手或归档承运通知时，系统应在待处理和岗位交接中显示当前尚未完成且有权限的责任。
 
+### carrierchanges-17
+
+当粘贴的承运通知在提运单、跟踪号、船名、航班或航次字段含有形似内部业务编号的运输标识时，自动分流应保留承运原文核对路径，仍应区分字段外的明确查询。
+
 ## 验证
 
 ### carrierchanges-4
@@ -72,3 +76,7 @@
 ### carrierchanges-16
 
 系统测试应验证错分纠正和岗位权限 [[carrierchanges-13](#carrierchanges-13)]、扫描件与版本 [[carrierchanges-14](#carrierchanges-14)]、交接和待处理 [[carrierchanges-15](#carrierchanges-15)]。
+
+### carrierchanges-18
+
+系统测试应核对海空运外部标识与内部编号相同或包含内部编号时的分流、原文和明确查询 [[carrierchanges-17](#carrierchanges-17)]。
