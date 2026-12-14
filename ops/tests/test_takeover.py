@@ -350,7 +350,13 @@ class Continuation(TransferCase):
         )
         draft = self.submit(blob, dict(self.totals, jobs="2", packages="8", weight="91.500"))
 
-        def stop(job, target, day):
+        from ops.transport import sea
+
+        prior = sea.guard_step
+
+        def stop(job, target, day, *, pending_call=None):
+            self.assertIsNone(pending_call)
+            prior(job, target, day, pending_call=pending_call)
             if job.hbl == "H2" and target == "departed":
                 raise ValidationError("Carrier response pending")
 
