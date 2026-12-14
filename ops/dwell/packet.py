@@ -11,6 +11,7 @@ from ..boards.forms import Lookup
 from ..boards.freight import ensure
 from ..payables.models import SupplierLink, SupplierPacket
 from .models import PortInvoice
+from .reading import HEADERS, enrich
 
 
 def available(q, req, assessment):
@@ -35,33 +36,39 @@ ORIGINALS = Lookup(
     lambda p: f"{p.number} · {p.extracted.get('reference', '')} · {p.filename}",
     available,
 )
-HEADERS = {
-    "invoice": "reference",
-    "issued": "issue_on",
-    "due": "due_on",
-    "currency": "currency",
-    "net": "total",
-    "party": "vendor",
-}
 
 
-def readings(p):
+def readings(p, flow, legacy=False):
     doc = p.extracted
     ensure(
         len(doc.get("lines", ())) <= 1, "多项供应商原件请回到应付匹配，本入口只读取一项用箱费用。"
     )
-    return dict(
+    result = dict(
         number=p.number,
         version=p.version,
         method=p.method,
         checksum=p.checksum,
-        values={k: doc[v] for k, v in HEADERS.items() if doc.get(v)},
-        warnings=doc.get("warnings", []),
+        values={k: doc[v] for v, k in HEADERS.items() if doc.get(v)},
+        warnings=list(doc.get("warnings", [])),
     )
+    if legacy:
+        return result
+    return enrich(result, p.scanned or p.text, flow)
 
 
 def same_values(guess, data):
     for k, raw in guess.items():
+        if k == "bands":
+            if len(data[k]) != len(raw):
+                return False
+            for a, b in zip(data[k], raw, strict=True):
+                if (
+                    str(a["first"]) != b["first"]
+                    or str(a["last"] or a["first"]) != b["last"]
+                    or a["rate"] != Decimal(b["rate"])
+                ):
+                    return False
+            continue
         if k == "net":
             try:
                 if Decimal(raw) == data[k]:
@@ -73,7 +80,7 @@ def same_values(guess, data):
     return True
 
 
-def original(req, a, d):
+def original(req, a, d, legacy=False):
     packet = d.get("packet")
     version = d.get("source_version")
     if not packet and not version:
@@ -83,7 +90,7 @@ def original(req, a, d):
     p = ORIGINALS.query(req, a).filter(pk=packet, version=version).first()
     if p is None:
         raise Conflict("应付原件已变化或已用于其他业务，请重新读取。")
-    result = readings(p)
+    result = readings(p, a.tariff.flow, legacy)
     if not same_values(result["values"], d) or result["warnings"]:
         ensure(d["changed"], "请记录更正识别值或核实原件提示的依据。")
     return p, result

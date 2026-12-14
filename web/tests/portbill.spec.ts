@@ -104,6 +104,20 @@ test("review one supplier original against container days and post after correct
         "Currency: USD",
         "D-" + id + " | Demurrage | 150.00 | 0",
         "Grand total: USD 150.00",
+        "Container #: " + code,
+        "提单号：D-" + id,
+        "Port of discharge: USLAX",
+        "Agreement: " + terms.agreement,
+        "费率条款号：" + terms.rule,
+        "Free time: 2 calendar days",
+        "免费起日：" + day(-26),
+        "LFD: " + day(-25),
+        "可提日：" + day(-26),
+        "异议联系方式：billing@example.org",
+        "Dispute URL: https://example.org/rules",
+        "异议期：30天",
+        "Resolution period: Within 30 days",
+        "Charge period: " + day(-24) + " to " + day(-22) + " @ USD 50.00/day",
       ].join("\n"),
     })
     await p.goto(a.link)
@@ -112,34 +126,31 @@ test("review one supplier original against container days and post after correct
     await lookup(p, "packet", packet.number)
     await button(dialog(p), "查看方案").click()
     await expect(dialog(p)).toContainText(invoice)
+    await expect(dialog(p)).toContainText("原文行与候选值")
+    await expect(dialog(p)).toContainText("Container #: " + code)
+    await expect(
+      dialog(p)
+        .getByRole("row")
+        .filter({ hasText: "Container #: " + code }),
+    ).toContainText("8")
     await button(dialog(p), "核对方案").click()
     const form = dialog(p)
     await expect(field(form, "net")).toHaveValue("150.00")
     await expect(field(form, "invoice")).toHaveValue(invoice)
-    await expect(field(form, "unit")).toHaveValue("")
+    await expect(field(form, "unit")).toHaveValue(code)
+    await expect(field(form, "free_end")).toHaveValue(day(-25))
+    await expect(field(form, "bands-0-first")).toHaveValue(day(-24))
+    await expect(field(form, "bands-0-last")).toHaveValue(day(-22))
+    await expect(field(form, "bands-0-rate")).toHaveValue("50.00")
+    await expect(field(form, "liability")).toHaveValue("")
     await fill(form, {
       received: day(-17),
-      unit: code,
-      bills: "D-" + id,
-      port: "USLAX",
       liability: "Agreement 3.2",
-      agreement: terms.agreement,
-      rule: terms.rule,
-      free: "2",
-      free_start: day(-26),
-      free_end: day(-25),
-      earliest: day(-26),
       date_source: "Availability notice",
-      contact: "billing@example.org",
-      procedure: "https://example.org/rules",
-      window: "30",
-      reply: "Contact within 30 days",
       conformity: "Compliance statement on page 2",
       changed: "Source header checked",
       evidence: "Statement received",
     })
-    await button(form, "添加行").click()
-    await fill(form, { "bands-0-first": day(-24), "bands-0-last": day(-22), "bands-0-rate": "50.00" })
     await save(p)
     await expect(p.locator("h1 .badge")).toHaveText("原票待核差异")
     await expect(button(p, "登记账单与分摊")).toHaveCount(0)

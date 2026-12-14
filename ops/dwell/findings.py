@@ -148,7 +148,7 @@ def sections(a, c):
         ["从|From", "至|Through", "每日费率|Rate per day"],
         [[b["first"], b["last"] or b["first"], b["rate"]] for b in last.document["bands"]],
     )
-    return [detail(last), comparisons(last), rates, log], record(last)
+    return [detail(last), comparisons(last), rates, *locate(last.readings), log], record(last)
 
 
 TIMELINESS = {
@@ -346,3 +346,73 @@ def actions(disputes):
             ],
             items,
         )
+
+
+def locate(src):
+    if not src.get("format"):
+        return []
+    conflicts = set(src["ambiguous"])
+    result = []
+    values = src["values"]
+    if src["warnings"]:
+        result.append(
+            group(
+                "请核实识别提示|Check reading warnings",
+                [
+                    ("提示数|Warnings", len(src["warnings"])),
+                    *[
+                        (
+                            TITLES[name],
+                            label(
+                                "冲突或格式不明，未带入|Conflicting or unclear. Left blank.", "high"
+                            ),
+                        )
+                        for name in src["ambiguous"]
+                    ],
+                    *[
+                        (
+                            TITLES[name],
+                            label(
+                                "识别值未定位到文本行|Reading without a matching text line", "high"
+                            ),
+                        )
+                        for name in src["unlocated"]
+                    ],
+                    (
+                        "核实依据|Verification",
+                        label(
+                            "请查阅应付原件及提示，在表中说明。|Check the original and its warnings. Document your review."
+                        ),
+                    ),
+                ],
+            )
+        )
+    if src["lines"]:
+        result.append(
+            table(
+                "原文行与候选值|Original lines and candidates",
+                ["文本行|Line", "项目|Item", "原文片段|Excerpt", "候选|Candidate"],
+                [
+                    [
+                        str(row["line"]),
+                        label(TITLES[row["field"]]),
+                        row["excerpt"],
+                        label("待核|Check", "high")
+                        if row["field"] in conflicts
+                        else label("见收费区间|See periods")
+                        if row["field"] == "bands"
+                        else values.get(row["field"]),
+                    ]
+                    for row in src["lines"]
+                ],
+            )
+        )
+    if values.get("bands"):
+        result.append(
+            table(
+                "识别的收费区间|Extracted charge periods",
+                ["从|From", "至|Through", "每日费率|Rate per day"],
+                [[d["first"], d["last"], d["rate"]] for d in values["bands"]],
+            )
+        )
+    return result

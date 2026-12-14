@@ -42,6 +42,7 @@ TITLES = {
     "missing": "漏列日期|Missing dates",
     "outside": "多列日期|Unexpected dates",
     "rates": "逐日费率|Daily rates",
+    "bands": "收费区间|Charge period",
     "gross": "减免前合计|Gross charges",
     "issue_by": "最迟开票日|Issue by",
     "receipt": "原件核对|Original evidence",

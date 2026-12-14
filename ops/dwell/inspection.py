@@ -10,7 +10,7 @@ from ..billing.identity import check_reference
 from ..boards.base import Board, command, group, option, suggestions
 from ..boards.forms import area, count, proof, ref, text, validate
 from ..boards.freight import canonical_digest, ensure
-from . import observed, packet, portbill
+from . import findings, observed, packet, portbill
 from .engine import snapshot, today
 from .models import PortInvoice
 
@@ -49,9 +49,9 @@ def data_inputs(a):
     return fields
 
 
-def compare(req, a, c, d):
+def compare(req, a, c, d, legacy=False):
     verify(a, c)
-    p, reading = packet.original(req, a, d)
+    p, reading = packet.original(req, a, d, legacy)
     result = portbill.inspect(
         c.snapshot,
         d,
@@ -120,7 +120,7 @@ def release(board, a, c, d):
         if not current or current.version != item.readings["version"] + 1:
             raise Conflict("应付原件已变化或已用于其他业务，请重新读取。")
         clean["source_version"] = current.version
-    _, reading, result, _ = compare(board.req, a, c, clean)
+    _, reading, result, _ = compare(board.req, a, c, clean, legacy=not item.readings.get("format"))
     if item.packet_id:
         reading["version"] = item.readings["version"]
     if (
@@ -174,14 +174,15 @@ class Inspections(Board):
     )
     def read_invoice(self, a, d):
         p = d["packet"]
-        src = packet.readings(p)
+        src = packet.readings(p, a.tariff.flow)
         values = dict(src["values"], packet=p.pk, source_version=p.version)
         evidence = group(
             "识别候选值|Extracted candidates",
             [
                 ("凭据|Source", p.number),
                 ("文件名|File", p.filename),
-                *[(observed.TITLES[k], v) for k, v in src["values"].items()],
+                *[(observed.TITLES[k], v) for k, v in src["values"].items() if k != "bands"],
+                ("已读收费区间|Periods read", len(values.get("bands", []))),
                 ("待核提示数|Warnings", len(src["warnings"])),
             ],
         )
@@ -192,7 +193,7 @@ class Inspections(Board):
                     "按原件逐项核对|Verify the original",
                     "核对后才能保存，发现金额或日期差异时请保留票面实值。|Retain observed differences in the amount and dates.",
                     values,
-                    [evidence],
+                    [evidence, *findings.locate(src)],
                 )
             ],
             "未填字段请对照原件，不会从核定值补齐。|Complete the remaining fields from the invoice. Approved amounts are not copied.",
@@ -232,6 +233,7 @@ class Inspections(Board):
                     "核实更正内容|Verify changes",
                     "沿用上版原票字段，收到新原件请改从新原件核对。|Recheck the same original. Choose a new document when replacing it.",
                     values,
+                    findings.locate(prior.readings),
                 )
             ],
         )

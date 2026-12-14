@@ -39,6 +39,7 @@ class InvoiceTesting(DwellCase):
                         "Currency: USD",
                         f"{x['bills']} | Demurrage | {x['net']} | 0",
                         f"Grand total: USD {x['net']}",
+                        *x.get("extra_lines", []),
                     ]
                 )
             ),
@@ -452,3 +453,76 @@ class InvoiceTesting(DwellCase):
         self.act(ap, "void", dict(evidence="Invoice withdrawn"))
         self.active(ap, None)
         self.active(ar, CLAIM)
+
+    def test_bilingual_conflicts_and_ambiguous_values_never_copy_the_approved_calculation(self):
+        a = self.precheck()
+        d = self.invoice_fields(a)
+        lines = [
+            "箱号：" + d["unit"],
+            "Container number: QHSU6578932",
+            "Free time: 2 calendar days",
+            "免费天数：3 天",
+            "免费起日：03/06/2026",
+            "可提箱日：" + d["earliest"],
+            "Earliest return: " + self.date(-7),
+            "计费区间：" + self.date(-48) + " 至 " + self.date(-47) + " 每日 USD 13.01",
+            "Charge period: " + self.date(-46) + " to " + self.date(-42) + " @ EUR 41.15/day",
+            "Dispute URL: available on request",
+            "Contact: recorded by carrier",
+            "Reply: 30 days",
+            "Dispute period: 30 business days",
+            "Total: USD 10.00",
+            "Non-contribution certification: issuing party's statement",
+        ]
+        original = self.source(d, extra_lines=lines)
+        preview = self.act(a, "read-invoice", dict(packet=original["id"]))["preview"]["options"][0]
+        suggested = preview["values"]
+        unresolved = {"unit", "free", "free_start", "bands", "procedure", "window", "net"}
+        self.assertTrue(unresolved.isdisjoint(suggested))
+        self.assertEqual(suggested["earliest"], d["earliest"])
+        self.assertNotIn("contribution", suggested)
+        self.assertNotIn("agreement", suggested)
+        self.assertIn("QHSU6578932", str(preview["sections"]))
+        data = dict(suggested, **d)
+        self.act(a, "inspect", data, 400)
+        record = self.enter(
+            a, dict(data, changed="Checked conflicting headers, dates, rates and total")
+        )
+        evidence = record["source"]
+        self.assertEqual(set(evidence["ambiguous"]), unresolved)
+        self.assertEqual(evidence["lines"][-1]["excerpt"], "Total: USD 10.00")
+        self.assertEqual(
+            [line["line"] for line in evidence["lines"] if line["field"] == "unit"], [8, 9]
+        )
+        self.assertFalse(record["held"])
+        self.reviewer()
+        self.act(a, "post", self.posting(a, record))
+        self.assertEqual(self.back(a)["inspections"][0]["source"]["lines"], evidence["lines"])
+
+    def test_original_rates_stay_observed_even_when_higher_than_the_contract(self):
+        a = self.precheck()
+        d = self.invoice_fields(a)
+        one = f"收费区间：{self.date(-48)} 至 {self.date(-47)} 每天 15.01"
+        two = f"Rate period: {self.date(-46)} to {self.date(-42)} @ USD 41.15/day"
+        p = self.source(d, extra_lines=[one, two, "免费天数：2 自然日", "Port of discharge: USLAX"])
+        preview = self.act(a, "read-invoice", dict(packet=p["id"]))["preview"]["options"][0][
+            "values"
+        ]
+        self.assertEqual(preview["bands"][0]["rate"], "15.01")
+        self.assertEqual(preview["free"], 2)
+        self.assertEqual(preview["port"], "USLAX")
+        values = dict(d, **preview)
+        seen = self.enter(a, values)
+        self.assertIn("rates", seen["issues"])
+        self.assertIn("gross", seen["issues"])
+        self.assertFalse(Charge.objects.exists())
+        correction = self.act(a, "copy-invoice")["preview"]["options"][0]["values"]
+        replacement = [dict(correction["bands"][0], rate="13.01"), *correction["bands"][1:]]
+        updated = dict(correction, bands=replacement, evidence="Staff verified")
+        self.act(a, "inspect", updated, 400)
+        clean = self.enter(
+            a, dict(updated, changed="Rate verified on original image and issuer amendment")
+        )
+        self.assertFalse(clean["held"])
+        self.assertEqual(clean["source"]["values"]["bands"][0]["rate"], "15.01")
+        self.assertEqual(Decimal(clean["observed"]["bands"][0]["rate"]), Decimal("13.01"))
