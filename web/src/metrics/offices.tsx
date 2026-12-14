@@ -18,8 +18,8 @@ type Unit = {
 }
 export type Comparison = { current: Total; previous: Total }
 export type Office = Unit &
-  Comparison & { today: string; other_currencies: string[]; digest: string; to: string; prior: string }
-export type Group = Comparison & { country: string }
+  Group & { today: string; other_currencies: string[]; digest: string; to: string; prior: string }
+export type Group = Comparison & { country: string; vs_total: Record<string, string | null> }
 export type Menu = { offices: Unit[]; limit: number; filters: string[]; reports: Report[] }
 export type OfficeReport = Comparison & {
   scope: Attr

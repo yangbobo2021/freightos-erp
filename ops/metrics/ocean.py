@@ -92,8 +92,10 @@ def requests(ws, q):
             manual=via is False,
             unknown=r.submitted_via == "unknown",
             automation=via,
+            manual_share=not via if via is not None else None,
             reply_unknown=answered and reply is None,
             auto_reply=reply if answered else None,
+            manual_reply=not reply if answered and reply is not None else None,
         )
         notes = [
             extra("集运|Consolidation", b.consol.number, f"/consols/{b.consol_id}"),
@@ -225,11 +227,21 @@ OCEAN = Report(
             "自动提交比例|Automated submissions",
             "有明确方式的提交中外部自动交换占比。|Among submissions with known channel.",
         ),
+        rate(
+            "manual_share",
+            "人工提交比例|Manual submission share",
+            "已知提交方式中非自动办理的比例，含人工录入外部门户。|Manual entries, including carrier portals, among submissions with known channel.",
+        ),
         Measure("reply_unknown", "回复方式未知|Unknown reply channel"),
         rate(
             "auto_reply",
             "自动回复比例|Automated replies",
             "有明确方式的实际回复中外部自动交换占比。|Among replies with known channel.",
+        ),
+        rate(
+            "manual_reply",
+            "人工回复比例|Manual reply share",
+            "实际回复中方式已知且非自动的占比，排除书面补认。|Manual share of replies with known channel, excluding reconciliations.",
         ),
     ),
     requests,

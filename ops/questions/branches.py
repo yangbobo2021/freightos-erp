@@ -19,7 +19,10 @@ START = re.compile(
     re.I,
 )
 REGION = re.compile(r"地区|区域|所在地|\b(?:location|regions?|countries|country)\b", re.I)
+OVERALL = ("above", "below")
 ORDER = {
+    "above": r"高于(?:所选)?整体|高于总体|\babove (?:the )?(?:overall|total)(?: (?:rate|average|value))?\b",
+    "below": r"低于(?:所选)?整体|低于总体|\bbelow (?:the )?(?:overall|total)(?: (?:rate|average|value))?\b",
     "high": r"最高|最大值|最多(?!变化)|排名第一|\b(?:highest|largest value|greatest value|most jobs)\b",
     "low": r"最低|最少|最小值|\b(?:lowest|fewest)\b",
     "drop": r"降幅|下降|减少|下滑|跌幅|降得|\b(?:drop|drops|declined?|decreases?|declines?|fell|fall)\b",
@@ -38,9 +41,11 @@ COMMON = re.compile(
 )
 SPECIAL = {
     "ocean.automation": r"(?:海运订舱)?自动提交(?:占比|比例|率)|(?:sea |ocean )?(?:booking )?automation rate|automated submissions",
+    "ocean.manual_share": r"(?:海运订舱)?人工提交(?:占比|比例|率)|(?:(?:sea|ocean) booking )?manual submission (?:share|rate)",
+    "ocean.manual_reply": r"(?:海运订舱)?人工回复(?:占比|比例|率)|(?:(?:sea|ocean) booking )?manual reply (?:share|rate)",
     "ocean.manual": r"(?:海运订舱)?人工提交(?:数|量)?|manual submissions",
     "ocean.unknown": r"(?:海运订舱)?提交方式未知|unknown channel",
-    "ocean.auto_reply": r"自动回复(?:比例|率)|automated replies",
+    "ocean.auto_reply": r"(?:海运订舱)?自动回复(?:占比|比例|率)|(?:(?:sea|ocean) booking )?automated repl(?:ies|y (?:share|rate))",
 }
 
 
@@ -147,6 +152,15 @@ def ranking(data, key, regional, order):
     omitted = 0
     for entry in data["regions" if regional else "offices"]:
         old, cur = stats(entry, key)
+        if order in OVERALL:
+            distance = entry["vs_total"][key]
+            if distance is None:
+                omitted += 1
+            else:
+                gap = Decimal(distance)
+                if (order == "above" and gap > 0) or (order == "below" and gap < 0):
+                    rows.append((abs(gap), gap, entry))
+            continue
         if cur["value"] is None or order not in ("high", "low") and old["value"] is None:
             omitted += 1
             continue
@@ -196,6 +210,14 @@ def answer(q, text):
     unit = name(q, metric["unit"])
     title = name(q, metric["title"])
     area = t("地区", "regions") if regional else t("机构", "offices")
+    supported = key in data["offices"][0]["vs_total"]
+    if order in OVERALL and not supported:
+        raise ValidationError(
+            t(
+                "请选择比例或平均数与整体比较。",
+                "Select a rate or mean to compare with the overall result.",
+            )
+        )
     rows, omitted = ranking(data, key, regional, order)
     link = "/analytics/branches?" + urlencode(scope)
     point = t(" 个百分点", " pp") if unit == "%" else (" " + unit if unit else "")
@@ -225,6 +247,8 @@ def answer(q, text):
     order_label = {
         "high": t("本期最高", "Highest this period"),
         "low": t("本期最低", "Lowest this period"),
+        "above": t("高于整体最多", "Furthest above overall"),
+        "below": t("低于整体最多", "Furthest below overall"),
         "change": t("变化幅度最大", "Largest absolute change"),
         "drop": t("降幅最大", "Largest drop"),
         "rise": t("增幅最大", "Largest increase"),
@@ -239,7 +263,9 @@ def answer(q, text):
             dict(
                 label=label(item),
                 value=show(now) if current else signed,
-                note=f"{show(before)} → {show(now)}",
+                note=(show(now) + t(" · 整体 ", " · Overall ") + show(cur))
+                if order in OVERALL
+                else f"{show(before)} → {show(now)}",
                 to=link + "&" + focus,
             )
         )
@@ -266,6 +292,13 @@ def answer(q, text):
             t(
                 "来源已变化，已按最新数据重算。",
                 "Sources changed. Recalculated using current records.",
+            )
+        )
+    if order in OVERALL:
+        notes.append(
+            t(
+                "差距按本期值减去所选机构本期整体值计算。",
+                "Current value minus the current overall value for the selected offices.",
             )
         )
     if omitted:
@@ -311,6 +344,11 @@ def answer(q, text):
         changed=changed,
         options=[
             t("哪些分支下降最多？", "Which offices had the biggest drop?"),
+            *(
+                [t("哪些分支低于整体？", "Which offices are below the overall value?")]
+                if supported
+                else []
+            ),
             t("按地区比较", "Compare by region"),
             t("本期最高？", "Highest this period?"),
             t("刷新对照", "Refresh comparison"),

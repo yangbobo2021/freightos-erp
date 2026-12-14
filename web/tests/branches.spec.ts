@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { expect, type Page } from "@playwright/test"
+import { day } from "../src/labels"
 import {
   test,
   button,
@@ -153,4 +154,96 @@ test("Refresh stale branches before export and review original currency comparis
   await fit(p)
   await button(dialog(p), "Cancel").click()
   await fit(p)
+})
+async function book(local: Add, channel: string) {
+  const id = unique()
+  const lane = { origin: "CNSHA", destination: "DEHAM" }
+  const customer = await local("customers", { name: "Cargo " + id })
+  const sailing = await local("consols", {
+    ...lane,
+    voyage: id,
+    carrier: "Horizon",
+    vessel: "Seabird",
+    etd: day(4),
+    eta: day(20),
+    mbl: "M-" + id,
+  })
+  const job = await local("shipments", {
+    ...lane,
+    quantity: 1,
+    equipment: "20GP",
+    customer: customer.id,
+    goods: "Fittings",
+    packages: 9,
+    weight: "240",
+    volume: 4,
+    hbl: "H-" + id,
+    shipper: "Workshop",
+    consignee: "Buyer",
+    ready_on: day(-3),
+  })
+  const booking = await local("work/ocean-bookings/0/new", {
+    consol: sailing.id,
+    service_ref: "Order " + id,
+    service: "fcl",
+    equipment: "20GP",
+    max_weight: "1000",
+    max_volume: "20",
+    shipper: "Factory",
+    consignee: "Merchants",
+    terms: "Instructions",
+  })
+  const path = booking.link.slice(1)
+  await local(path + "/attach", { items: [{ shipment: job.id }], evidence: "Space booked" }, 1)
+  await local(
+    path + "/request",
+    { at: day(-2) + "T06:00:00+08:00", via: channel, evidence: "Submission receipt " + id },
+    2,
+  )
+}
+
+test("Compare manual sea booking shares against the weighted total across two selected branches", async ({
+  page: p,
+  add,
+}) => {
+  const home = (await currentRecord(p, "/offices")).current
+  const branch = async (code: string, country: string, zone: string, channels: string[]) => {
+    const name = "Service " + code
+    const w = await add(
+      "offices",
+      { action: "branch", code, name, country, time_zone: zone, base_currency: home.base_currency },
+      home.version,
+    )
+    const local = await peerAccess(p, w.id)
+    for (const channel of channels) await book(local, channel)
+    return { label: code + " · " + name, row: p.locator("#office-" + w.id) }
+  }
+  const e = await branch("SG" + unique(), "SG", "Asia/Singapore", ["exchange"])
+  const m = await branch("CN" + unique(), "CN", "Asia/Shanghai", ["portal", "manual", "unknown"])
+  await p.goto("/analytics/branches")
+  await button(p, "清空选择").click()
+  for (const office of [m, e]) await p.getByRole("checkbox", { name: office.label }).check()
+  await field(p, "report").selectOption("ocean")
+  await field(p, "metric").selectOption("manual_share")
+  await button(p, "查看对照").click()
+  await expect(p.locator(".br-summary")).toContainText("66.67%")
+  await expect(p.locator(".br-summary")).toContainText("2 / 3")
+  await expect(m.row).toContainText("较整体 +33.33 个百分点")
+  await expect(e.row).toContainText("较整体 −66.67 个百分点")
+  await p.getByLabel("排序依据").selectOption("gap")
+  await expect(p.locator(".br-table").first().locator("tbody tr").first()).toContainText(e.label)
+  await button(p, "分析变化").click()
+  await button(dialog(p), "哪些分支低于整体？").click()
+  const answer = dialog(p).locator(".answer-basis").last()
+  await expect(answer).toContainText("-66.67 个百分点")
+  await expect(answer).toContainText("0 / 1")
+  await answer.locator("li a").first().click()
+  await expect(e.row).toHaveClass(/br-focus/)
+  await p.setViewportSize({ width: 375, height: 812 })
+  await fit(p)
+  await expect(e.row).toContainText("较整体 −66.67 个百分点")
+  await button(p, e.label + " · 核对本期").click()
+  await button(dialog(p), "切换并核对").click()
+  await expect(p.locator(".mt-records tbody tr")).toHaveCount(1)
+  await expect(p.locator(".mt-kpis [aria-pressed=true]")).toContainText("人工提交比例")
 })

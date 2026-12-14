@@ -38,10 +38,7 @@ function Confirm({
           "Office or role changed. Reload this page before continuing.",
         ),
       )
-    const detail = (prior ? next.prior : next.to).replace(
-      "/analytics?",
-      "/analytics/office/" + office.id + "?",
-    )
+    const detail = prior ? next.prior : next.to
     startTransition(() => {
       navigate(detail, { state: { comparison: queryString({ ...data.scope, focus: office.id }) } })
       if (switched) choose(office.id)

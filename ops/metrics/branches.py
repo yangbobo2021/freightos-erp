@@ -3,6 +3,7 @@
 
 from collections import defaultdict
 from datetime import timedelta
+from decimal import Decimal
 from types import SimpleNamespace
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
@@ -216,13 +217,30 @@ def location(member, args, buckets, facets):
             digest=data["digest"],
             today=data["today"],
             # The destination must use this office. The UI requires an explicit switch.
-            to="/analytics?" + urlencode(scope),
-            prior="/analytics?" + urlencode(previous),
+            to=f"/analytics/office/{office.pk}?" + urlencode(scope),
+            prior=f"/analytics/office/{office.pk}?" + urlencode(previous),
             other_currencies=sorted(set(q.money.native_units) - {q.money.target})
             if q.money
             else [],
         ),
     )
+
+
+def deviations(entry, totals, measures):
+    # Always compare the published values for the same period, including the office itself.
+    result = {}
+    for m in measures:
+        if m["mode"] not in ("mean", "rate", "ratio"):
+            continue
+        key = m["key"]
+        here = entry["current"]["measures"][key]["value"]
+        overall = totals["current"]["measures"][key]["value"]
+        result[key] = (
+            format(Decimal(here) - Decimal(overall), "f")
+            if here is not None and overall is not None
+            else None
+        )
+    return result
 
 
 def compare(req, params):
@@ -236,8 +254,10 @@ def compare(req, params):
         offices.append(office)
         checks.append((member.pk, member.version, member.workspace.version, office["digest"]))
     scope["offices"] = ",".join(str(w["id"]) for w in offices)
-    total = buckets.pop(None)
+    total = buckets.pop(None).result()
     by_country = [dict(country=k, **v.result()) for k, v in sorted(buckets.items())]
+    for place in [*by_country, *offices]:
+        place["vs_total"] = deviations(place, total, report["measures"])
     result = dict(
         scope=scope,
         report=report,
@@ -245,7 +265,7 @@ def compare(req, params):
         regions=by_country,
         previous_from=comparison[0],
         previous_through=comparison[1],
-        **total.result(),
+        **total,
         facets={
             name: [
                 dict(key=k, label=label) for k, label in sorted(menu.items(), key=lambda x: x[1])

@@ -18,7 +18,7 @@ from .lookup import lookup
 from .references import KINDS, Reference, normalized, split
 
 DRAFT = re.compile(
-    r"邮件|通知|回复|写信|客户进度|mail|draft|customer (?:message|update)|update (?:the )?(?:customer|client)",
+    r"邮件|通知|回复(?!占比|比例|率|用时|耗时|时长)|写信|客户进度|mail|draft|customer (?:message|update)|update (?:the )?(?:customer|client)",
     re.I,
 )
 GLOBAL = re.compile(r"全公司|全机构|全部单票|全体|全局|company.wide|all shipments|workspace", re.I)

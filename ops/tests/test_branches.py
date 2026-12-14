@@ -68,6 +68,8 @@ class Comparing:
         origin = self.workspace
         for row in data["offices"]:
             self.use(self.owner, Workspace.objects.get(pk=row["id"]))
+            for k in ("to", "prior"):
+                self.assertEqual(urlsplit(row[k]).path, f"/analytics/office/{row['id']}")
             args = dict(parse_qsl(urlsplit(row["to"]).query))
             q = self.call("get", "performance", args)
             self.assertEqual(q["digest"], row["digest"])
@@ -230,6 +232,7 @@ class BranchReports(Comparing, BusinessCase):
         west = self.branch()
         data = self.compare(self.workspace, west)
         for text in (
+            "哪些分支高于整体？",
             "改看上海分支",
             "改成毛利",
             "改成毛利 USD 和 CNY",
@@ -300,10 +303,19 @@ class BranchReports(Comparing, BusinessCase):
         )
         self.assertTrue(all(x["other_currencies"] == ["JPY"] for x in data["offices"]))
         self.assertEqual(data["current"]["measures"]["margin_pct"]["denominator"], "400.00")
+        self.assertEqual(
+            {r["country"]: r["vs_total"]["margin_pct"] for r in data["regions"]},
+            {"US": "-37.50", "CN": "12.50"},
+        )
+        gap = self.question("哪些地区低于整体？", data)
+        self.assertIn("-37.50 个百分点", gap["answer"])
+        self.assertIn("country=US", gap["proof"]["rows"][0]["to"])
+        self.assertNotIn("country=CN", str(gap["proof"]["rows"]))
         self.reconcile(data)
         yen = self.compare(west, self.workspace, report="profit", currency="JPY", **periods)
         self.assertEqual(amounts(yen)["profit"], "-18000")
         self.assertIsNone(amounts(yen)["margin_pct"])
+        self.assertTrue(all(r["vs_total"]["margin_pct"] is None for r in yen["offices"]))
         self.reconcile(yen)
 
     def test_all_choices_and_current_links_agree_with_single_office_reports(self):
@@ -386,6 +398,32 @@ class SeaBranches(Comparing, SeaCase):
         stats = data["current"]["measures"]
         self.assertEqual(stats["automation"], dict(value="25.00", sum="1", n=4, denominator="4"))
         self.assertEqual(stats["auto_reply"]["value"], "40.00")
+        self.assertEqual(stats["manual_share"], dict(value="75.00", sum="3", n=4, denominator="4"))
+        self.assertEqual(stats["manual_reply"], dict(value="60.00", sum="3", n=5, denominator="5"))
+        self.assertEqual(
+            {w["id"]: w["vs_total"]["manual_share"] for w in data["offices"]},
+            {branch.id: "-75.00", self.workspace.id: "25.00"},
+        )
+        self.assertEqual(data["regions"][0]["vs_total"]["manual_share"], "0.00")
+        distance = self.question("人工提交比例低于整体的分支", data)
+        self.assertIn("SECOND", distance["answer"])
+        self.assertIn("-75.00 个百分点", distance["answer"])
+        self.assertIn("整体 75.00 % (3 / 4)", distance["proof"]["rows"][0]["note"])
+        other = self.question("Which offices are above the overall value?", distance, "en")
+        self.assertIn("+25.00 pp", other["answer"])
+        self.assertNotIn("SECOND", other["answer"])
+        self.assertIn("60.00 % (3 / 5)", self.question("改看人工回复比例", other)["answer"])
+        picked = dict(data["scope"], export="xlsx", lang="en", digest=data["digest"])
+        downloaded = self.client.get("/api/" + PATH + "/", picked)
+        book = load_workbook(BytesIO(b"".join(downloaded.streaming_content)))
+        entries = [
+            r
+            for r in book["Office comparison"].values
+            if r[4] == "Manual submission share" and r[1] == "SECOND"
+        ]
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0][-1], -75)
+        self.assertIn(f"/analytics/office/{branch.pk}?", str(list(book["Sources"].values)))
         self.assertEqual(amounts(data)["acceptance"], "40.00")
         self.assertEqual(amounts(data)["manual"], "3")
         self.assertEqual(amounts(data)["unknown"], "1")

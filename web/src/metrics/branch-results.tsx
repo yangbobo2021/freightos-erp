@@ -24,7 +24,13 @@ function Value({ stat, metric }: { stat: Datum; metric: Measure }) {
   )
 }
 
-function score(v: Comparison, m: Measure, by: string) {
+function score(v: Group, m: Measure, by: string) {
+  if (by === "gap") {
+    const gap = v.vs_total[m.key]
+    if (gap == null) return
+    const n = decimal(gap, m.places)
+    return n < 0n ? -n : n
+  }
   const a = v.current.measures[m.key].value,
     b = v.previous.measures[m.key].value
   if (a === null) return
@@ -89,6 +95,14 @@ export function Headline({
             "Uses local dates. Rates and averages use the underlying records. Handoffs count at both offices.",
           )}
         </p>
+        {Object.hasOwn(data.offices[0].vs_total, m.key) && (
+          <p>
+            {t(
+              "较整体为各处本期值减去所选机构的本期合计。",
+              "Vs overall shows each current value minus the overall figure for the selected offices.",
+            )}
+          </p>
+        )}
         {data.scope.currency && (
           <p>
             {t(
@@ -135,7 +149,9 @@ export function Results({ data, metric: m, focus, country, open }: TableProps) {
   const { t } = useLang(),
     title = useTitles()
   const [order, set] = useState("change")
+  const relative = Object.hasOwn(data.offices[0].vs_total, m.key)
   const names = {
+    ...(relative ? { gap: t("与整体差距", "Gap vs overall") } : {}),
     change: t("变化幅度", "Absolute change"),
     current: t("本期从高到低", "Current, high to low"),
     drop: t("降幅优先", "Declines first"),
@@ -231,6 +247,12 @@ export function Results({ data, metric: m, focus, country, open }: TableProps) {
                   </th>
                   <td data-caption={t("本期", "Current")}>
                     <Value stat={row.current.measures[m.key]} metric={m} />
+                    {relative && (
+                      <small className="br-baseline">
+                        {t("较整体 ", "Vs overall ")}
+                        {difference(m, row.vs_total[m.key], "0", t)}
+                      </small>
+                    )}
                   </td>
                   <td data-caption={t("上期", "Previous")}>
                     <Value stat={row.previous.measures[m.key]} metric={m} />

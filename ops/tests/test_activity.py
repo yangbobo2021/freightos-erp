@@ -34,6 +34,9 @@ class SeaActivity(SeaCase):
         self.assertEqual(values["response"]["value"], "1.67")
         self.assertEqual(values["automation"]["value"], "50.00")
         self.assertEqual(values["auto_reply"]["value"], "33.33")
+        self.assertEqual(values["manual_share"]["value"], "50.00")
+        self.assertEqual(values["manual_reply"]["value"], "66.67")
+        self.assertEqual(values["manual_reply"]["denominator"], "3")
         self.assertEqual(values["unknown"]["value"], "1")
         self.assertEqual(data["group_count"], 3)
         self.assertEqual(self.report("ocean", f_reply="change")["current"]["count"], 1)
@@ -45,6 +48,7 @@ class SeaActivity(SeaCase):
         self.assertEqual((totals["confirmed"]["value"], totals["open"]["value"]), ("2", "1"))
         self.assertEqual(totals["history"]["value"], "50.00")
         self.assertEqual(totals["with_history"]["value"], "3")
+        self.assertEqual(self.report()["current"]["measures"]["manual_reply"]["denominator"], "3")
         self.assertEqual(self.report("ocean", by="answered")["current"]["count"], 3)
         self.response(pending, "reject", reference="")
         self.assertEqual(self.report("forward")["current"]["count"], 2)
@@ -63,6 +67,8 @@ class SeaActivity(SeaCase):
         self.assertEqual(totals["response"]["value"], "2.00")
         self.assertEqual(totals["response"]["n"], 1)
         self.assertIsNone(totals["automation"]["value"])
+        self.assertIsNone(totals["manual_share"]["value"])
+        self.assertIsNone(totals["manual_reply"]["value"])
         self.assertEqual(totals["unknown"]["value"], "1")
 
     def test_operational_work_omits_disabled_extensions_and_tracks_resolution(self):

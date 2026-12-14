@@ -706,6 +706,7 @@ F145,ops/tests/test_activity.py::SeaActivity.test_report_initial_acceptance_auto
 F145,ops/tests/test_activity.py::SeaActivity.test_written_reconciliation_does_not_count_as_instant_reply
 F145,ops/tests/test_branches.py::BranchReports.test_same_instant_uses_different_local_days_and_preserves_source_links
 F145,ops/tests/test_branches.py::SeaBranches.test_automation_weighted_by_known_requests_and_actual_replies
+F145,web/tests/branches.spec.ts::Compare manual sea booking shares against the weighted total across two selected branches
 F146,ops/tests/test_metrics.py::TrafficReports.test_service_initial_and_revised_schedule_missing_receipt_and_open_dwell
 F146,web/tests/metrics.spec.ts::switch the operational date basis and retain an empty report without inventing on-time records
 F147,ops/tests/test_ports.py::PortTests.test_actual_sequence_service_negotiation_and_interruption
@@ -1329,6 +1330,7 @@ G025,ops/tests/test_branches.py::BranchReports.test_original_currency_margin_rec
 G025,ops/tests/test_branches.py::BranchReports.test_other_companies_users_and_expired_memberships_stop_the_entire_read
 G025,ops/tests/test_branches.py::BranchReports.test_same_instant_uses_different_local_days_and_preserves_source_links
 G025,ops/tests/test_branches.py::SeaBranches.test_automation_weighted_by_known_requests_and_actual_replies
+G025,web/tests/branches.spec.ts::Compare manual sea booking shares against the weighted total across two selected branches
 G025,"web/tests/branches.spec.ts::Compare selected offices, follow local questions and explicitly switch into the exact shipment report"
 G025,web/tests/branches.spec.ts::Refresh stale branches before export and review original currency comparisons in English
 K001,ops/tests/test_combinations.py::Combinations.test_all_forwarding_roles_check_finance_analytics_ai_and_cross_office_access
@@ -1631,6 +1633,7 @@ N012,ops/tests/test_wording.py::Wording.test_selection
 N012,web/tests/00-export.spec.ts::turn a plain language request into an accountable follow-up and preserve feedback
 N012,"web/tests/billflow.spec.ts::Check delivered unbilled amounts across the report, assistant, fee and current billing run"
 N012,web/tests/billplans.spec.ts::An accountant can paste a supplier bill at workbench and review it without an accidental enquiry
+N012,web/tests/branches.spec.ts::Compare manual sea booking shares against the weighted total across two selected branches
 N012,"web/tests/branches.spec.ts::Compare selected offices, follow local questions and explicitly switch into the exact shipment report"
 N012,web/tests/branches.spec.ts::Refresh stale branches before export and review original currency comparisons in English
 N012,web/tests/catalog.spec.ts::Find a measure using English words in Chinese and reuse only compatible report filters

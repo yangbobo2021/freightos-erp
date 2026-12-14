@@ -29,12 +29,17 @@ def download(data, en):
         delta = None
         if now["value"] is not None and old["value"] is not None:
             delta = Decimal(now["value"]) - Decimal(old["value"])
-        return (*datum(now), *datum(old), cur["count"], prior["count"], delta)
+        cells = (*datum(now), *datum(old), cur["count"], prior["count"], delta)
+        if row is data:
+            return cells
+        distance = row["vs_total"].get(key)
+        return (*cells, Decimal(distance) if distance is not None else None)
 
     def information(m):
         return (t(m["title"]), t(m["unit"]))
 
     columns = [("指标|Measure", 32), ("单位|Unit", 15), *PAIR, ("变化或百分点|Change or pp", 21)]
+    compare = [*columns, ("本期较整体差距或百分点|Current vs total, units or pp", 32)]
     details = [
         ("地区|Region", 14),
         ("机构代码|Office code", 18),
@@ -48,7 +53,7 @@ def download(data, en):
     )
     tab(
         "机构对比|Office comparison",
-        [*details, *columns],
+        [*details, *compare],
         [
             (w["country"], w["code"], w["name"], w["zone"], *information(m), *line(w, m["key"]))
             for w in data["offices"]
@@ -57,7 +62,7 @@ def download(data, en):
     )
     tab(
         "按地区|Regional comparison",
-        [("地区|Region", 14), *columns],
+        [("地区|Region", 14), *compare],
         [
             (region["country"], *information(m), *line(region, m["key"]))
             for region in data["regions"]
@@ -75,6 +80,12 @@ def download(data, en):
             "统计范围|Scope",
             t(
                 "每处按当地日期，同票交接按各方作业分别统计。金额未换算，未做合并抵销。|Local dates. A handover counts at both offices. No currency conversion or inter-office eliminations."
+            ),
+        ),
+        (
+            "较整体|Vs total",
+            t(
+                "仅比率和平均数。各地本期值减去所选机构本期汇总值，百分比差异为百分点。|Rates and means only. Current value minus the corresponding overall figure for selected offices. Differences in rates are percentage points."
             ),
         ),
         ("核对时刻|As of", data["as_of"]),
