@@ -48,7 +48,6 @@ VSL = re.compile(
 )
 LANE = re.compile(r"(?<![A-Z])([A-Z]{3})\s*(?:to|→|➜|[-/]>?)\s*([A-Z]{3})(?![A-Z])", re.I)
 LOOSE = re.compile(r"(?<![A-Z0-9-])(" + FLIGHT + r")(?![A-Z0-9/-])", re.I)
-KEYWORD = re.compile(r"\b(?:flight|flt|delayed|rescheduled?)\b|航班|延误", re.I)
 LABELS = {
     "cutoff": r"cut[\s-]?off(?:\s+time)?|LAT|(?:承运|交货|收货)截止(?:时间)?|截关(?:日期|时间)?|截货",
     "depart": r"ETD|STD|(?:estimated\s+)?departure(?:\s+time)?|(?:预计|计划)?(?:起飞|离港|开船)(?:日期|时间)?",

@@ -4,6 +4,7 @@
 from django.utils import timezone
 
 from ..handover.desk import matters as exchanges
+from ..notices.intake import pending as carrier_notices
 from ..sales.offers import followups
 from ..sales.service import opportunities
 from .operations import air, cutovers, desk, documents_and_dates, open_tasks, plans
@@ -74,6 +75,7 @@ def entries(ctx):
     yield from cutovers(ctx)
     yield from opportunities(ctx)
     yield from followups(ctx)
+    yield from carrier_notices(ctx)
     yield from air(ctx)
     yield from sea_orders(ctx)
     for row in finance(ctx):

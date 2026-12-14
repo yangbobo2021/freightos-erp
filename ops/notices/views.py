@@ -4,14 +4,17 @@ from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 
-from ..access import Conflict, positive_id, record_event, revise
+from .. import vision
+from ..access import Conflict, check_version, positive_id, record_event, require, revise
 from ..air.common import PLANNING
 from ..documents import download
 from ..models import Audit
+from ..reading.commit import finish
 from ..records import ReadRecords, text_input
 from ..report_read import consistent_read
-from . import intake, matching, reading, review
+from . import intake, matching, reading, review, scan
 from .models import CarrierNotice
 
 
@@ -65,6 +68,7 @@ def open_notice(item):
 class Notices(ReadRecords):
     queryset = CarrierNotice.objects.all()
     serializer_class = NoticeList
+    throttle_scope = "ai"
     write_roles = PLANNING
     search_fields = ("number", "subject", "sender", "filename")
     filters = {"mode": "mode", "state": "state", "owner": "owner_id"}
@@ -98,6 +102,7 @@ class Notices(ReadRecords):
             {
                 **brief(item),
                 "checksum": item.checksum,
+                "can_scan": item.state == "open" and not item.changes and vision.enabled(),
                 "reason": item.reason,
                 "sections": item.sections,
                 "facts": data,
@@ -136,11 +141,43 @@ class Notices(ReadRecords):
         intake.ensure_source(item)
         return download(item)
 
+    @action(
+        detail=True, methods=["post"], readonly_post=True, throttle_classes=[ScopedRateThrottle]
+    )
+    def scan(self, request, pk=None):
+        # Run local OCR outside the company write lock, then recheck access,
+        # original and version before adding text to this notice.
+        item = self.get_object()
+        check_version(request, item)
+        open_notice(item)
+        index, section = scan.extract(item, request.data.get("section"))
+        with finish(request):
+            fresh = self.get_object()
+            check_version(request, fresh)
+            open_notice(fresh)
+            intake.ensure_source(fresh)
+            if fresh.checksum != item.checksum or fresh.sections != item.sections or fresh.changes:
+                raise Conflict()
+            fresh.sections[index] = section
+            revise(fresh, sections=fresh.sections)
+            record_event(
+                request,
+                fresh,
+                "scan",
+                section=index,
+                checksum=section["checksum"],
+                engine=section["engine"],
+                digest=section["digest"],
+                scanned=section["scanned"],
+                pages=section["pages"],
+            )
+            return Response(dict(id=fresh.pk, version=fresh.version))
+
     @action(detail=True, methods=["post"])
     def decide(self, request, pk=None):
         item = self.get_object()
         op = serializers.ChoiceField(
-            choices=("dismiss", "finish", "reopen", "assign")
+            choices=("dismiss", "finish", "reopen", "assign", "reroute")
         ).run_validation(request.data.get("operation"))
         reason = text_input(request, "reason", 300)
         fields, changes = {}, {}
@@ -150,7 +187,16 @@ class Notices(ReadRecords):
             fields["state"] = "open"
         else:
             open_notice(item)
-            if op == "assign":
+            if op == "reroute":
+                mode = serializers.ChoiceField(choices=("air", "ocean")).run_validation(
+                    request.data.get("mode")
+                )
+                require(request, intake.roles(mode))
+                if item.changes or mode == item.mode:
+                    raise Conflict("仅待核对且没有变更记录的来件可以改分到另一种运输方式。")
+                fields.update(mode=mode, owner=request.member)
+                changes.update(previous=item.mode, mode=mode, owner=request.member.user.username)
+            elif op == "assign":
                 from ..models import Membership
 
                 assigned = (

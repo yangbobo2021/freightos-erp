@@ -1908,5 +1908,7 @@
   "机场当地时间重复，请注明时区偏移。": "This local time occurs twice at the airport. Include its UTC offset.",
   "机场当地不存在这一时刻，请重新核对。": "This local time does not exist at the airport. Check it again.",
   "请填写完整的机场当地日期和时刻，必要时注明时区偏移。": "Enter a complete local date and time for the airport. Include a UTC offset if needed.",
-  "仅能单独核对航班停航，不得同时更改日期。": "Only a flight can be cancelled here. Review time changes separately."
+  "仅能单独核对航班停航，不得同时更改日期。": "Only a flight can be cancelled here. Review time changes separately.",
+  "仅待核对且没有变更记录的来件可以改分到另一种运输方式。": "Only an open notice with no posted changes can switch modes.",
+  "只能在首次变更前读取尚未识别的附件。": "Only unread attachments can be scanned, before posting any changes."
 }

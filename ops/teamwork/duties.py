@@ -7,7 +7,7 @@ from datetime import date
 from django.db.models import Case, F, OuterRef, QuerySet, Subquery, When
 from django.utils import timezone
 
-from ..access import DESK, FINANCE, LEADS, SALES, STAFF
+from ..access import DESK, FINANCE, LEADS, OPERATIONS, SALES, STAFF
 from ..air.common import PLANNING
 from ..air.models import AirBooking, Hop
 from ..billing.models import (
@@ -19,6 +19,7 @@ from ..billing.models import (
     PeriodReview,
 )
 from ..models import Rule, Shipment, Stage
+from ..notices.models import CarrierNotice
 from ..opening.models import OpeningBatch, OpeningReturn
 from ..payables.models import SupplierCorrection
 from ..sales.models import OPEN, Opportunity, QuoteRelease
@@ -127,6 +128,21 @@ def registers(ws):
             PLANNING,
             "target_on",
             related=("state", "confirmation", "file__version", "review"),
+        ),
+        *(
+            Register(
+                "notice-" + mode,
+                "direct",
+                CarrierNotice.objects.filter(workspace=ws, state="open", mode=mode).defer(
+                    "data", "sections"
+                ),
+                "/carrier-notices/",
+                "subject",
+                roles,
+                "due_on",
+                related=("mode", "filename", "state"),
+            )
+            for mode, roles in (("air", PLANNING), ("ocean", OPERATIONS))
         ),
         Register(
             "task",

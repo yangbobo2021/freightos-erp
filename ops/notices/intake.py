@@ -87,9 +87,10 @@ def collect(req, d):
         sections.append(part("body", body))
     for file in attachments:
         text = file["text"]
-        sections.append(
-            part("document" if text else "unread", text, file["filename"], file["checksum"])
-        )
+        section = part("document" if text else "unread", text, file["filename"], file["checksum"])
+        if len(text) >= MAX_TEXT:
+            section["truncated"] = True
+        sections.append(section)
     if sum(len(s["text"]) for s in sections) > MAX_TEXT:
         raise ValidationError("承运通知文字合计超过 6 万字，请分开核对。")
     title = subject or (attachments[0]["filename"] if attachments else body.splitlines()[0])
@@ -133,3 +134,25 @@ def register(req):
         req, item, "receive", mode=item.mode, checksum=item.checksum, sections=len(item.sections)
     )
     return item, True
+
+
+def pending(ctx):
+    if ctx.role not in PLANNING:
+        return
+    notices = visible(ctx.req).filter(state="open").defer("sections", "data").order_by("pk")
+    for item in notices.iterator():
+        air = item.mode == "air"
+        yield ctx.signal(
+            item,
+            "carrier-notice",
+            "air" if air else "sea",
+            "核对航班通知|Check flight notice" if air else "核对船期通知|Check sailing notice",
+            f"/carrier-notices/{item.pk}",
+            (item.subject,) * 2,
+            "对照原件核对班次、日期和受影响的业务。|Check the service, timing and affected shipments against the original.",
+            priority=1 if item.due_on <= ctx.today else 2,
+            due=item.due_on,
+            owner=item.owner_id,
+            owner_roles=roles(item.mode),
+            refs=[item.subject, item.sender, item.filename],
+        )

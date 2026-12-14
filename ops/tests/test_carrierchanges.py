@@ -4,6 +4,7 @@
 from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
 from hashlib import sha256
+from unittest.mock import patch
 from uuid import uuid4
 
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -18,6 +19,7 @@ from ops.notices.timing import manual, station_time
 
 from .air import AirCase, GroundCase
 from .containers import BoxCase
+from .test_duties import Coverage
 
 
 class Clocks(SimpleTestCase):
@@ -635,3 +637,124 @@ class ProtectedBills(NoticeClient, BoxCase):
         self.apply(msg, data, after, 400)
         self.edit(msg, "preview", 400, **data)
         self.assertFalse(self.detail(msg)["actions"])
+
+
+class Handling(Coverage, ChangeCase):
+    def test_reroute_keeps_original_and_prevents_duplicate_or_posted_work_from_switching(self):
+        c, _ = self.sea()
+        body = f"MBL GLL-301\nETA {self.day(34)}"
+        m = self.receive(body)
+        before = self.detail(m)
+        self.assertFalse(before["options"]["results"])
+        self.use(self.member("dispatch"), self.workspace)
+        form = dict(operation="reroute", mode="ocean", reason="Ocean team to review")
+        self.edit(m, "decide", 403, **form)
+        self.use(self.owner, self.workspace)
+        changed = self.edit(m, "decide", **form)
+        self.edit(changed, "decide", 409, **form)
+        details = self.detail(m)
+        self.assertEqual(details["history"][0]["action"], "reroute")
+        self.assertEqual(details["mode"], "ocean")
+        self.assertEqual(details["checksum"], before["checksum"])
+        self.assertEqual(self.receive(body, "ocean", status=200)["id"], m["id"])
+        data = self.instruction(changed, c)
+        data.update(more=True)
+        posted = self.apply(changed, data, self.edit(changed, "preview", **data))
+        self.edit(posted, "decide", 409, **dict(form, mode="air"))
+        self.assertEqual(self.detail(m)["mode"], "ocean")
+
+    def test_air_and_ocean_follow_their_own_duty_roles_and_unowned_actions(self):
+        origin = self.member("ops")
+        cover = self.member("ops", "daytime")
+        air = self.member("dispatch")
+        first = self.mid(origin)
+        self.use(origin, self.workspace)
+        flight = self.receive("Flight PN2614 move", due_on=self.day(-1))
+        voyage = self.receive("MBL 12345 change", "ocean", due_on=self.day(5))
+
+        def queue(**filters):
+            return [
+                x
+                for x in self.call("get", "decisions", filters)["results"]
+                if x["kind"] == "carrier-notice"
+            ]
+
+        self.assertEqual(len(queue(scope="mine")), 2)
+        self.use(air, self.workspace)
+        (source,) = queue()
+        self.assertEqual(source["number"], flight["number"])
+        self.assertEqual(source["window"], "late")
+        self.assertEqual(source["path"], "/carrier-notices/" + str(flight["id"]))
+        self.use(self.owner, self.workspace)
+        self.change(first, "ops", False)
+        self.assertEqual(len(queue(scope="unowned")), 2)
+        rows = self.duty(first, missing="1")
+        self.assertEqual({r["kind"] for r in rows}, {"notice-air", "notice-ocean"})
+        plan = self.preview(first, rows, self.mid(cover))
+        self.assertNotIn(self.mid(air), [r["id"] for r in plan["candidates"]])
+        self.complete(plan)
+        self.assertEqual(queue(scope="unowned"), [])
+        self.use(cover, self.workspace)
+        self.assertEqual(len(queue(scope="mine")), 2)
+        item = self.detail(voyage)
+        self.assertEqual(item["due_on"], self.day(5))
+        self.assertEqual(item["owner"], self.mid(cover))
+        self.assertEqual(item["author"], origin.username)
+        self.edit(item, "decide", operation="dismiss", reason="Already received")
+        self.assertEqual(queue(group="sea"), [])
+        self.assertEqual(queue(group="air")[0]["number"], flight["number"])
+
+    def test_scanned_mail_requires_recheck_and_retains_positions_and_unread_traces(self):
+        from ops.vision import decode
+
+        a = self.flight("PN2614")
+        eml = EmailMessage()
+        eml["Subject"] = "Schedule update"
+        eml.set_content("See attached")
+        image = b"\x89PNG\r\n\x1a\nfixture"
+        eml.add_attachment(image, maintype="image", subtype="png", filename="new.png")
+        msg = self.upload(eml.as_bytes())
+        first = self.detail(msg)
+        scan = decode(
+            dict(
+                pages=3,
+                scanned=2,
+                lines=[
+                    dict(page=1, text="Flight PN2614", confidence=0.94),
+                    dict(page=1, text="New ETA " + self.stamp(30), confidence=0.25),
+                ],
+            ),
+            "tesseract",
+        )
+        with patch("ops.vision.recognize", return_value=scan) as reader:
+            self.edit(msg, "scan", 409, section=0)
+            result = self.edit(msg, "scan", section=2)
+            self.assertEqual(reader.call_args[0][0].data, image)
+            self.edit(msg, "scan", 409, section=2)
+            self.edit(result, "scan", 409, section=2)
+            reader.assert_called_once()
+        updated = self.detail(msg)
+        self.assertEqual(updated["checksum"], first["checksum"])
+        self.assertEqual(updated["sections"][2]["positions"][1]["page"], 1)
+        self.assertEqual(updated["sections"][2]["uncertain"], [2])
+        self.assertEqual(updated["sections"][2]["blank"], [2])
+        self.assertEqual(updated["facts"]["warnings"], ["scan", "truncated"])
+        info = self.compare(msg, a)
+        eta = info["fields"][-1]
+        self.assertIsNone(eta["suggested"])
+        d = self.instruction(msg, a)
+        d["choices"]["arrive"] = dict(method="source", index=eta["options"][0]["index"])
+        self.edit(updated, "preview", 400, **d)
+        d["reason"] = "Checked original scan with carrier on first page"
+        self.edit(updated, "preview", **d)
+
+    def test_scan_completion_rechecks_current_version(self):
+        msg = self.upload(b"\x89PNG\r\n\x1a\nimage", "notice.png")
+
+        def delayed(*args, **kwargs):
+            CarrierNotice.objects.filter(pk=msg["id"]).update(version=2)
+            return dict(text="Flight PN500", engine="tesseract")
+
+        with patch("ops.vision.recognize", side_effect=delayed):
+            self.edit(msg, "scan", 409, section=0)
+        self.assertEqual(self.detail(msg)["sections"][0]["kind"], "unread")
