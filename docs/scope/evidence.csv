@@ -8,11 +8,13 @@ A001,ops/tests/test_scan.py::ScanWorker.test_bilingual_lines_preserve_pages_and_
 A001,web/tests/clientbooking.spec.ts::book air freight from instructions and revise the gross weight before the job is opened
 A001,web/tests/scans.spec.ts::resolve two local scans against one air enquiry and reopen the line evidence
 A001,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
+A002,ops/tests/test_capacity_history.py::ContractHistory.test_two_approved_prices_compete_for_the_last_weight_band
 A002,ops/tests/test_movement.py::MovementTests.test_quotation_chargeable_weight_and_conversion
 A002,"web/tests/00-export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
 A002,"web/tests/00-export.spec.ts::rate an air import by chargeable weight, reconcile cold cargo and clear after arrival"
 A002,web/tests/loadsheet.spec.ts::review row totals through air pricing and import only the checked cargo
 A003,ops/tests/test_allotments.py::ContractTests.test_kg_allocation_changes_and_old_quotes_blocked_by_calendar
+A003,ops/tests/test_capacity_history.py::ContractHistory.test_two_approved_prices_compete_for_the_last_weight_band
 A003,ops/tests/test_decisions.py::DecisionsTests.test_compare_weight_breaks_persist_chosen_and_hold_billing_basis
 A003,ops/tests/test_decisions.py::DecisionsTests.test_higher_break_not_authorized_and_minimum_not_duplicated
 A003,ops/tests/test_money.py::MoneyTests.test_currency_scale_quote_surcharges_weight_breaks_and_history
@@ -25,6 +27,7 @@ A004,ops/tests/test_aircapacity.py::CapacityTests.test_every_sector_checks_all_d
 A004,ops/tests/test_airmatch.py::Assemble.test_first_active_arrival_deadline_controls_ranking_and_invalidates_a_prior_match
 A004,ops/tests/test_airmatch.py::Assemble.test_group_quote_and_standalone_jobs_rank_routes_and_link_charges_once
 A004,ops/tests/test_airreceipts.py::ReceiptTests.test_monitor_the_first_open_sector_and_never_call_a_future_or_superseded_flight_late
+A004,ops/tests/test_capacity_history.py::FlightHistory.test_cancel_and_rebook_a_confirmed_connection_then_replay_out_of_order
 A004,ops/tests/test_carrierchanges.py::Flights.test_local_airport_and_business_days_agree_across_the_change_and_recovery
 A004,ops/tests/test_concurrency.py::ConcurrentOperations.test_last_flight_space_between_two_airfiles
 A004,ops/tests/test_concurrency.py::ConcurrentOperations.test_two_planners_assemble_against_the_same_available_space
@@ -36,6 +39,7 @@ A005,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_book
 A005,ops/tests/test_airadvice.py::AdviceTests.test_independent_allotment_after_prealert_and_agent_rerouting
 A005,ops/tests/test_aircapacity.py::CapacityTests.test_existing_hold_blocks_a_different_master_until_released
 A005,ops/tests/test_airlimits.py::PendingProof.test_scheduled_flight_needs_confirmation_and_clear_review_before_reminder
+A005,ops/tests/test_capacity_history.py::FlightHistory.test_cancel_and_rebook_a_confirmed_connection_then_replay_out_of_order
 A005,ops/tests/test_concurrency.py::ConcurrentOperations.test_verified_import_and_manual_booking_do_not_post_same_milestone_twice
 A005,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
 A006,ops/tests/test_air.py::AirTests.test_waybill_ranges_issue_void_and_access
@@ -301,6 +305,7 @@ F006,ops/tests/test_dwell.py::DwellTests.test_split_reversal_dispute_and_reissue
 F006,ops/tests/test_dwell.py::DwellTests.test_tiers_working_days_and_arrival_rules
 F006,"web/tests/fees.spec.ts::compare gate dates before assessment, approve actual days and post a charge"
 F007,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_booking_lifecycle
+F007,ops/tests/test_allocation.py::AllocationTests.test_two_customers_trade_a_cheaper_seat_for_total_coverage
 F007,ops/tests/test_ocean.py::BookingTests.test_co_load_proposals_exclude_cutoff_and_full_capacity_and_recheck_versions
 F007,ops/tests/test_ocean.py::BookingTests.test_master_exclusivity_and_preexisting_assignments
 F007,ops/tests/test_seaassembly.py::SeaAssemblyTests.test_proposals_keep_selected_lcl_and_separate_direct_or_infeasible_jobs
@@ -315,6 +320,7 @@ F009,ops/tests/test_allocation.py::AllocationTests.test_plan_history_keeps_origi
 F009,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
 F009,ops/tests/test_allotments.py::ContractTests.test_kg_allocation_changes_and_old_quotes_blocked_by_calendar
 F009,ops/tests/test_allotments.py::ContractTests.test_shared_balance_guarantees_partial_release_and_consumption
+F009,ops/tests/test_capacity_history.py::ContractHistory.test_two_approved_prices_compete_for_the_last_weight_band
 F009,ops/tests/test_concurrency.py::ConcurrentOperations.test_joint_plans_compete_for_the_last_quota
 F009,ops/tests/test_concurrency.py::ConcurrentOperations.test_last_contract_unit_between_two_approved_quotes
 F009,"web/tests/allocation.spec.ts::plan whole shipments against shared capacity, pin a route, recompute and release"
@@ -323,6 +329,7 @@ F011,ops/tests/test_allocation.py::AllocationTests.test_two_customers_trade_a_ch
 F011,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
 F011,ops/tests/test_allotments.py::ContractTests.test_contract_only_for_assigned_customer_and_versioned_independent_approval
 F011,ops/tests/test_allotments.py::ContractTests.test_shared_balance_guarantees_partial_release_and_consumption
+F011,ops/tests/test_capacity_history.py::ContractHistory.test_two_approved_prices_compete_for_the_last_weight_band
 F011,ops/tests/test_concurrency.py::ConcurrentOperations.test_last_contract_unit_between_two_approved_quotes
 F011,"web/tests/allocation.spec.ts::plan whole shipments against shared capacity, pin a route, recompute and release"
 F011,web/tests/pricing.spec.ts::publish restricted terms with a second reviewer and carry the required service into a quote
@@ -1242,6 +1249,7 @@ G007,ops/tests/test_receivables.py::ReceivableRuns.test_terms_and_identity_are_r
 G007,ops/tests/test_remitnotice.py::PaymentNotices.test_payer_evidence_across_two_bills_post_once_and_report_reversals
 G007,ops/tests/test_servicecosts.py::ServiceAccounts.test_confirmed_service_amounts_exclude_the_rest_of_a_bill_and_track_reversal
 G007,ops/tests/test_settlement.py::Settlement.test_selection_rechecks_even_hidden_bills_by_workspace_and_returns_only_current_totals
+G007,ops/tests/test_sharedcost.py::SharedCharges.test_ocean_master_to_costs_and_margin_requires_an_independent_reviewer
 G007,ops/tests/test_transit_corridor.py::HubsAndCarriers.test_shared_road_air_transfer_dispatch_receipt_carrier_cost_and_closure
 G007,"web/tests/airpapers.spec.ts::review a direct receivable, isolate costs from printed copies and retain withdrawn editions"
 G007,web/tests/billing.spec.ts::Recheck an AR profit change if a supplier cost arrives during review
