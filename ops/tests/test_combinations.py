@@ -1,12 +1,14 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Check combinations through the forwarding APIs. Fixtures do not denote available services."""
 
+from decimal import Decimal
 from itertools import product
 from math import ceil
 
 from django.utils import timezone
 
 from ops import product as offering
+from ops.models import CargoLine, Charge, Shipment
 from ops.movement import UNITS as PROFILES
 from ops.movement import Category, Direction, Mode
 
@@ -87,12 +89,30 @@ class Combinations(BusinessCase):
         cases = list(product(LANES, ROUTES, KINDS))
         units = set()
         expected = {}
+        contents = {}
         for index, (mode, direction, kind) in enumerate(cases):
             with self.subTest(mode=mode, direction=direction, category=kind):
                 self.role(JOBS[index % len(JOBS)])
                 params = self.job(mode, direction, kind)
                 params["equipment"] = PROFILES[mode][index % len(PROFILES[mode])]
+                params.update(
+                    packages=index % 7 + 1,
+                    weight=f"100.{index + 1:03d}",
+                    volume=f"1.{len(cases) - index:03d}",
+                )
                 job = self.create("shipments", params)
+                self.assertNotIn(job["id"], contents)
+                self.assertNotIn(job["number"], expected)
+                for field in (
+                    "mode",
+                    "direction",
+                    "category",
+                    "equipment",
+                    "packages",
+                    "weight",
+                    "volume",
+                ):
+                    self.assertEqual(job[field], params[field])
                 units.add((job["mode"], job["equipment"]))
                 self.role(GOODS[index % len(GOODS)])
                 payload = self.line(job)
@@ -106,10 +126,22 @@ class Combinations(BusinessCase):
                 self.assertEqual(line["country"], params["origin"][:2])
                 self.assertEqual(line["category"], kind)
                 info = self.call("get", f"shipments/{job['id']}")
-                self.assertEqual(
-                    info["cargo_summary"],
-                    dict(lines=1, packages=1, weight="100.000", volume="1.000"),
-                )
+                self.assertEqual((info["id"], info["number"]), (job["id"], job["number"]))
+                amounts = {k: params[k] for k in ("packages", "weight", "volume")}
+                contents[job["id"]] = {
+                    "id": line["id"],
+                    "shipment": job["id"],
+                    "category": kind,
+                    "country": params["origin"][:2],
+                    "clearance_ref": payload.get("clearance_ref", ""),
+                    "void_reason": "",
+                    **amounts,
+                }
+                self.assertEqual(info["cargo_summary"], dict(lines=1, **amounts))
+                self.assertEqual(len(info["cargo_lines"]), 1)
+                for view in (line, info["cargo_lines"][0]):
+                    for k, v in contents[job["id"]].items():
+                        self.assertEqual(view[k], v)
                 expected[job["number"]] = (
                     mode,
                     direction,
@@ -123,12 +155,33 @@ class Combinations(BusinessCase):
             units, {(mode, code) for mode, codes in PROFILES.items() for code in codes}
         )
         self.assertEqual(len(expected), len(cases))
+        persisted = CargoLine.objects.filter(workspace=self.workspace).values(
+            "id",
+            "shipment",
+            "category",
+            "country",
+            "clearance_ref",
+            "void_reason",
+            "packages",
+            "weight",
+            "volume",
+        )
+        self.assertEqual(len(persisted), len(cases))
+        self.assertEqual(
+            {
+                r["shipment"]: {**r, "weight": str(r["weight"]), "volume": str(r["volume"])}
+                for r in persisted
+            },
+            contents,
+        )
         self.role("viewer")
         params = dict(report="volume", group="category", metric="jobs", group_limit=50, limit=100)
         report = self.call("get", "performance", params)
         self.assertEqual(report["current"]["count"], len(cases))
-        self.assertEqual(report["current"]["measures"]["pieces"]["value"], str(len(cases)))
-        self.assertEqual(report["current"]["measures"]["kg"]["value"], f"{len(cases) * 100}.000")
+        totals = report["current"]["measures"]
+        for measure, key in (("pieces", "packages"), ("kg", "weight"), ("cbm", "volume")):
+            amount = sum(Decimal(r[key]) for r in contents.values())
+            self.assertEqual(totals[measure]["value"], str(amount))
         self.assertEqual(
             {g["key"]: g["current"]["value"] for g in report["groups"]},
             dict.fromkeys(KINDS, str(len(LANES) * len(ROUTES))),
@@ -149,6 +202,36 @@ class Combinations(BusinessCase):
     def test_all_forwarding_roles_check_finance_analytics_ai_and_cross_office_access(self):
         job = self.job("air", "import", "general")
         first = self.create("shipments", job)
+        self.use(self.owner, self.remote)
+        other = self.create("customers", {"name": "Cargo South"})
+        remote_job = dict(job, customer=other["id"])
+        second = self.create("shipments", remote_job)
+        self.assertNotEqual(second["id"], first["id"])
+
+        def charges(target, party):
+            return [
+                dict(
+                    shipment=target["id"],
+                    direction=side,
+                    item="Freight",
+                    party=party,
+                    currency="USD",
+                    amount="42.10",
+                )
+                for side in ("AR", "AP")
+            ]
+
+        def remote_records():
+            return [
+                list(model.objects.filter(workspace=self.remote).order_by("id").values())
+                for model in (Shipment, CargoLine, Charge)
+            ]
+
+        # Confirm each write is valid here when made by a member.
+        self.create("cargo", self.line(second))
+        for fee in charges(second, other["name"]):
+            self.create("charges", fee)
+        original = remote_records()
         for role, user in self.users.items():
             with self.subTest(role=role):
                 self.use(user, self.workspace)
@@ -164,21 +247,19 @@ class Combinations(BusinessCase):
                 self.call("post", "assist", dict(question="按往来方看美元应付"), commercial)
                 self.call("post", "shipments", job, 201 if role in JOBS else 403)
                 self.call("post", "cargo", self.line(first), 201 if role in GOODS else 403)
-                for side in ("AR", "AP"):
-                    charge = dict(
-                        shipment=first["id"],
-                        direction=side,
-                        item="Freight",
-                        party="Cargo One",
-                        currency="USD",
-                        amount="42.10",
-                    )
-                    self.call("post", "charges", charge, 201 if role in FINANCE else 403)
+                for fee in charges(first, "Cargo One"):
+                    self.call("post", "charges", fee, 201 if role in FINANCE else 403)
                 self.use(user, self.remote)
-                for path in ("team", "shipments", "bills", "performance"):
+                for path in ("team", "teams", "shipments", "bills", "rates", "quotes", "charges"):
                     self.call("get", path, status=403)
-                self.call("post", "assist", dict(question="本月票量"), 403)
-                self.call("post", "shipments", job, 403)
+                self.call("get", "performance", dict(report="volume"), 403)
+                for question in ("本月票量按流向", "按往来方看美元应付"):
+                    self.call("post", "assist", dict(question=question), 403)
+                self.call("post", "shipments", remote_job, 403)
+                self.call("post", "cargo", self.line(second), 403)
+                for fee in charges(second, other["name"]):
+                    self.call("post", "charges", fee, 403)
+                self.assertEqual(remote_records(), original)
 
     def test_each_role_must_have_explicit_authority_for_each_operational_stage(self):
         today = str(timezone.localdate())
