@@ -43,7 +43,10 @@ class AirTransferTests(ArrivalCase, AirCase):
         self.order([self.flight("PN103", at=28, eta=48)], "Second", self.half)
         x = self.publish(self.draft())
         air = x["data"]["master"]["air"]
-        self.assertEqual([len(item["flights"]) for item in air["batches"]], [2, 1])
+        self.assertEqual(
+            [[f["code"] for f in item["flights"]] for item in air["batches"]],
+            [["PN101", "PN102"], ["PN103"]],
+        )
         self.assertEqual(air["batches"][0]["loads"][0]["pieces"], 6)
         for private in [
             "private carrier",
@@ -62,6 +65,13 @@ class AirTransferTests(ArrivalCase, AirCase):
         self.assertEqual(local.pk, result["arrival"]["created"]["id"])
         self.assertTrue(local.waybill.external)
         self.assertEqual(local.bookings.count(), 2)
+        self.assertEqual(
+            [
+                list(o.hops.order_by("sequence").values_list("flight__code", flat=True))
+                for o in local.bookings.order_by("pk")
+            ],
+            [["PN101", "PN102"], ["PN103"]],
+        )
         self.assertEqual(local.origin_agent, "Origin agency")
         self.assertEqual(Flight.objects.filter(workspace=self.remote, inventory=False).count(), 2)
         self.assertEqual(capacity(Flight.objects.get(pk=known["id"])).pieces, 24)

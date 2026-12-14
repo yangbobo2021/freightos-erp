@@ -69,7 +69,18 @@ class Assemble(AirTargetCase):
         self.assertEqual(AirBooking.objects.get().pieces, 24)
         self.assertFalse(AirBooking.objects.get().confirmation)
         self.assertEqual(AirBooking.objects.get().hops.get().flight.code, "PN111")
-        self.assertEqual(Consol.objects.get().eta.isoformat(), self.day(34))
+        master = Consol.objects.get()
+        self.assertEqual((master.mode, master.direction), ("air", "export"))
+        self.assertEqual(
+            (master.carrier, master.vessel, master.voyage), ("Pine Air", "A330", "PN111")
+        )
+        self.assertEqual((master.origin, master.destination), ("CNPVG", "DEFRA"))
+        self.assertEqual(master.mbl, waybill_code("919", 717))
+        self.assertEqual(master.eta.isoformat(), self.day(34))
+        self.assertEqual(
+            dict(Shipment.objects.values_list("pk", "hbl")), {a["id"]: "L1", b["id"]: "L2"}
+        )
+        self.assertEqual(set(Shipment.objects.values_list("consol_id", flat=True)), {master.pk})
         self.assertEqual({h["label"] for h in self.extra(file)["houses"]}, {"L1", "L2"})
         self.assertEqual(Audit.objects.filter(action="air_assembly").count(), 2)
         self.answer(best, 409)

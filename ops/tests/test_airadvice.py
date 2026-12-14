@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 import base64
 import hashlib
+from decimal import Decimal
 from io import BytesIO
 from uuid import uuid4
 
@@ -151,7 +152,14 @@ class AdviceTests(AdviceCase):
         source = "xlsx:" + base64.b64encode(binary.getvalue()).decode()
         choice = self.receipt(manifest=source)
         file = self.accept(choice)
-        self.assertTrue(Shipment.objects.get().direct)
+        job = Shipment.objects.get()
+        self.assertEqual((job.mode, job.direction, job.equipment), ("air", "import", "LOOSE"))
+        self.assertTrue(job.direct)
+        self.assertEqual(job.hbl, "")
+        self.assertEqual(job.customer_id, self.customer["id"])
+        self.assertEqual((job.packages, job.weight, job.volume), (12, 120, Decimal("1.2")))
+        self.assertEqual(job.consol.mbl, self.data()["mawb"])
+        self.assertEqual((job.shipper, job.consignee), ("安泰", "李氏"))
         self.assertEqual(AirAdvice.objects.get().rows[0]["waybill"], self.data()["mawb"])
         url = "/api" + file["link"] + "/download/manifest/?version=1"
         reply = self.client.get(url)
