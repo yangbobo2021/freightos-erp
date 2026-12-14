@@ -85,6 +85,8 @@ const People = lazy(() => import("./teamwork/people"))
 const Duties = lazy(() => import("./duties"))
 const Teamwork = lazy(() => import("./teamwork"))
 const Performance = lazy(() => import("./metrics"))
+const BranchComparison = lazy(() => import("./metrics/branches"))
+const LinkedReport = lazy(() => import("./metrics/linked"))
 const CashFlow = lazy(() => import("./cashflow"))
 const ReceiptDesk = lazy(() => import("./receipts"))
 const Collections = lazy(() => import("./collections"))
@@ -741,6 +743,22 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                       element={
                         <Suspense fallback={<Load />}>
                           <Performance />
+                        </Suspense>
+                      }
+                    />
+                    <Route
+                      path="/analytics/branches"
+                      element={
+                        <Suspense fallback={<Load />}>
+                          <BranchComparison choose={choose} />
+                        </Suspense>
+                      }
+                    />
+                    <Route
+                      path="/analytics/office/:id"
+                      element={
+                        <Suspense fallback={<Load />}>
+                          <LinkedReport />
                         </Suspense>
                       }
                     />

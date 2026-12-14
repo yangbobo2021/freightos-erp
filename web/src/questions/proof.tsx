@@ -19,6 +19,7 @@ export interface Proof {
   title: string
   shipment?: number
   tracking?: boolean
+  comparison?: boolean
   changed?: boolean
   office: string
   zone: string
@@ -141,7 +142,11 @@ export function EvidencePanel({
         {proof.to && (
           <Link className="btn" onClick={close} to={proof.to}>
             <Files size={14} />
-            {report ? t("打开报表", "Open report") : t("打开原记录", "Open record")}
+            {proof.to.startsWith("/analytics/branches")
+              ? t("打开分支对照", "Open comparison")
+              : report
+                ? t("打开报表", "Open report")
+                : t("打开原记录", "Open record")}
           </Link>
         )}
         {active && proof.plan && <Prepare input={proof.plan} after={close} disabled={busy} />}

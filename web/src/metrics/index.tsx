@@ -4,7 +4,7 @@ import { useStrip, moveOnStrip } from "../navigation"
 import { Link, useSearchParams } from "react-router-dom"
 import { Info, RefreshCw, Sparkles } from "lucide-react"
 import { useApp, useLang, useQuery } from "../api"
-import { commercial } from "../labels"
+import { auditors, commercial } from "../labels"
 import { Heading, Load, Spinner } from "../ui"
 import { type Result, type Report, type Change, measure, text, interval } from "./data"
 import { Metrics, Trend, Groups } from "./charts"
@@ -16,7 +16,19 @@ import "./metrics.css"
 
 export default function Performance() {
   const { t, lang } = useLang(),
-    { workspace, user, ask } = useApp()
+    { workspace, user, ask, session } = useApp()
+  const company = workspace.entity_type === "branch" ? workspace.parent : workspace.id
+  const compareOffices =
+    !workspace.training &&
+    auditors.includes(workspace.role) &&
+    !!company &&
+    session.workspaces?.some(
+      (w) =>
+        w.id !== workspace.id &&
+        !w.training &&
+        auditors.includes(w.role) &&
+        (w.entity_type === "branch" ? w.parent : w.id) === company,
+    )
   const can = commercial.includes(workspace.role)
   const [params, update] = useSearchParams()
   const meta = useQuery<{ reports: Report[] }>("performance?meta=1")
@@ -126,6 +138,11 @@ export default function Performance() {
                 reports={reports}
                 apply={(v) => update(v)}
               />
+            )}
+            {compareOffices && (
+              <Link className="btn" to="/analytics/branches">
+                {t("分支对照", "Office comparison")}
+              </Link>
             )}
             {can && (
               <Link className="btn" to="/analytics/summary">

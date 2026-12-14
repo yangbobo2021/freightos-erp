@@ -1067,6 +1067,7 @@ G012,ops/tests/test_seaprogress.py::OceanProgressTests.test_port_waiting_and_ela
 G012,ops/tests/test_takeover.py::Continuation.test_original_service_dates_followups_and_reference_visibility
 G012,ops/tests/test_variance.py::QuestionScope.test_previous_only_group_outranks_current_first_page_with_both_record_links
 G012,ops/tests/test_volume.py::OfficeVolume.test_office_workload_balances_everyday_views_with_source_records
+G012,"web/tests/branches.spec.ts::Compare selected offices, follow local questions and explicitly switch into the exact shipment report"
 G012,web/tests/catalog.spec.ts::Find a measure using English words in Chinese and reuse only compatible report filters
 G012,web/tests/jobresults.spec.ts::Reconcile one shipment in each currency and carry the same job and dates to analytics
 G012,web/tests/metrics.spec.ts::filter trade flow and trace a data point to its two contributing freight records
@@ -1328,6 +1329,8 @@ G025,ops/tests/test_branches.py::BranchReports.test_original_currency_margin_rec
 G025,ops/tests/test_branches.py::BranchReports.test_other_companies_users_and_expired_memberships_stop_the_entire_read
 G025,ops/tests/test_branches.py::BranchReports.test_same_instant_uses_different_local_days_and_preserves_source_links
 G025,ops/tests/test_branches.py::SeaBranches.test_automation_weighted_by_known_requests_and_actual_replies
+G025,"web/tests/branches.spec.ts::Compare selected offices, follow local questions and explicitly switch into the exact shipment report"
+G025,web/tests/branches.spec.ts::Refresh stale branches before export and review original currency comparisons in English
 K001,ops/tests/test_combinations.py::Combinations.test_all_forwarding_roles_check_finance_analytics_ai_and_cross_office_access
 K001,ops/tests/test_combinations.py::Combinations.test_each_role_must_have_explicit_authority_for_each_operational_stage
 K001,ops/tests/test_counts.py::CountTests.test_restricted_station_blind_rounds_and_release
@@ -1628,6 +1631,8 @@ N012,ops/tests/test_wording.py::Wording.test_selection
 N012,web/tests/00-export.spec.ts::turn a plain language request into an accountable follow-up and preserve feedback
 N012,"web/tests/billflow.spec.ts::Check delivered unbilled amounts across the report, assistant, fee and current billing run"
 N012,web/tests/billplans.spec.ts::An accountant can paste a supplier bill at workbench and review it without an accidental enquiry
+N012,"web/tests/branches.spec.ts::Compare selected offices, follow local questions and explicitly switch into the exact shipment report"
+N012,web/tests/branches.spec.ts::Refresh stale branches before export and review original currency comparisons in English
 N012,web/tests/catalog.spec.ts::Find a measure using English words in Chinese and reuse only compatible report filters
 N012,web/tests/catalog.spec.ts::Switch from an individual shipment to office metrics without carrying private job scope
 N012,web/tests/closeout.spec.ts::Recheck a delivered shipment after a finance colleague posts a last charge

@@ -168,7 +168,7 @@ export function format(m: Measure, v: string | null | undefined, t: T, units = t
   return number(v) + (v != null && units && u ? (u === "%" ? "" : " ") + u : "")
 }
 
-function decimal(n: string, places: number) {
+export function decimal(n: string, places: number) {
   const [a, f = ""] = n.replace(/^-/, "").split(".")
   return BigInt(a + f.padEnd(places, "0")) * (n.startsWith("-") ? -1n : 1n)
 }

@@ -128,22 +128,32 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
   const entry = useRef<HTMLButtonElement>(null)
   const [tracking, setTracking] = useState<TrackingKey>()
   const [scope, setScope] = useState<
-    | (Pick<Proof, "title" | "options" | "context" | "tracking" | "preset" | "report"> & {
+    | (Pick<Proof, "title" | "options" | "context" | "tracking" | "preset" | "report" | "comparison"> & {
         intro?: string
       })
     | undefined
   >(
-    context.report
+    context.comparison
       ? {
-          ...context.report,
+          ...context.comparison,
+          comparison: true,
           options: [
-            t("哪些变化最大？", "Biggest changes?"),
-            t("查看来源", "Show sources"),
-            t("重新核对", "Refresh"),
-            t("换成上月", "Last month instead"),
+            t("哪些分支变化最大？", "Which offices changed most?"),
+            t("本期最高？", "Highest this period?"),
+            t("按地区比较", "Compare by region"),
           ],
         }
-      : undefined,
+      : context.report
+        ? {
+            ...context.report,
+            options: [
+              t("哪些变化最大？", "Biggest changes?"),
+              t("查看来源", "Show sources"),
+              t("重新核对", "Refresh"),
+              t("换成上月", "Last month instead"),
+            ],
+          }
+        : undefined,
   )
   const latest = useRef<HTMLDivElement>(null)
   const bottom = useRef<HTMLDivElement>(null)
@@ -151,7 +161,7 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
   const [job, setJob] = useState(context.shipment ? context : undefined)
   const controller = useRef<AbortController | null>(null)
   const form = useRef<HTMLFormElement>(null)
-  const enabled = ws.ai && staff.includes(ws.role)
+  const enabled = ws.ai && staff.includes(ws.role) && !scope?.comparison
   const prompts = job
     ? [
         t("运输进度", "Shipment status"),
@@ -266,14 +276,22 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
           <button
             disabled={!enabled || busy || !!tracking || scope?.tracking}
             className={remote && enabled && !tracking && !scope?.tracking ? "selected" : ""}
-            title={!enabled ? t("管理员尚未启用或无使用权限", "Disabled or unavailable") : ""}
+            title={
+              scope?.comparison
+                ? t("仅在本地查询分支", "Local office comparison")
+                : !enabled
+                  ? t("管理员尚未启用或无使用权限", "Disabled or unavailable")
+                  : ""
+            }
             onClick={() => enable(!remote)}
           >
-            {tracking || scope?.tracking
-              ? t("本地查件", "Local tracking")
-              : remote && enabled
-                ? ws.model
-                : t("本地规则", "Local rules")}
+            {scope?.comparison
+              ? t("本地对照", "Local comparison")
+              : tracking || scope?.tracking
+                ? t("本地查件", "Local tracking")
+                : remote && enabled
+                  ? ws.model
+                  : t("本地规则", "Local rules")}
             {enabled && !tracking && !scope?.tracking && (
               <span> · {remote ? t("切回本地", "Local") : t("切到 AI", "Use AI")}</span>
             )}
@@ -320,10 +338,15 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
                   <>
                     {scope.intro}
                     <br />
-                    {t(
-                      "沿用报表总计的筛选和计价条件。只影响明细的下钻不会带入。",
-                      "Uses the report filters and valuation. Detail-only selections do not narrow the total.",
-                    )}
+                    {scope.comparison
+                      ? t(
+                          "沿用选定机构和期间，按各处当地日期复核。",
+                          "Use selected offices and dates in each local time zone.",
+                        )
+                      : t(
+                          "沿用报表总计的筛选和计价条件。只影响明细的下钻不会带入。",
+                          "Uses the report filters and valuation. Detail-only selections do not narrow the total.",
+                        )}
                   </>
                 ) : job ? (
                   t(
@@ -403,25 +426,29 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
           ) : (
             <>
               <div className="sources suggested-steps">
-                <button
-                  type="button"
-                  className="source trace-open"
-                  disabled={busy}
-                  onClick={() => setTracking({ kind: "any", value: "" })}
-                >
-                  <PackageSearch size={14} />
-                  {t("按编号查件", "Track by reference")}
-                </button>
-                <button
-                  ref={entry}
-                  type="button"
-                  className="source trace-open"
-                  disabled={busy}
-                  onClick={() => browse(true)}
-                >
-                  <ChartColumn size={14} />
-                  {t("查找指标", "Find a measure")}
-                </button>
+                {!scope?.comparison && (
+                  <>
+                    <button
+                      type="button"
+                      className="source trace-open"
+                      disabled={busy}
+                      onClick={() => setTracking({ kind: "any", value: "" })}
+                    >
+                      <PackageSearch size={14} />
+                      {t("按编号查件", "Track by reference")}
+                    </button>
+                    <button
+                      ref={entry}
+                      type="button"
+                      className="source trace-open"
+                      disabled={busy}
+                      onClick={() => browse(true)}
+                    >
+                      <ChartColumn size={14} />
+                      {t("查找指标", "Find a measure")}
+                    </button>
+                  </>
+                )}
                 {(scope?.options.length || scope?.tracking ? scope.options : prompts).map((text) => (
                   <button className="source" key={text} disabled={busy} onClick={() => request(text)}>
                     {text}
@@ -467,20 +494,25 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
           )}
           <small>
             <ShieldCheck size={14} />
-            {tracking || scope?.tracking
+            {scope?.comparison
               ? t(
-                  "查件仅在本机构进行。不会修改记录或发送通知。",
-                  "Local records only. No changes or notifications.",
+                  "仅在本地复核当前有权限的所选机构，不修改业务。",
+                  "Local read-only checks for selected offices with current access.",
                 )
-              : remote && enabled
+              : tracking || scope?.tracking
                 ? t(
-                    "将向 OpenAI 发送问题和相关资料。报表识别仅发送问题，账单核对在本地进行。",
-                    "OpenAI receives your question and context. Reports send the question only. Bill checks stay local.",
+                    "查件仅在本机构进行。不会修改记录或发送通知。",
+                    "Local records only. No changes or notifications.",
                   )
-                : t(
-                    "仅查询本空间记录。不会修改数据或发送邮件。",
-                    "Read-only workspace analysis. No emails sent.",
-                  )}
+                : remote && enabled
+                  ? t(
+                      "将向 OpenAI 发送问题和相关资料。报表识别仅发送问题，账单核对在本地进行。",
+                      "OpenAI receives your question and context. Reports send the question only. Bill checks stay local.",
+                    )
+                  : t(
+                      "仅查询本空间记录。不会修改数据或发送邮件。",
+                      "Read-only workspace analysis. No emails sent.",
+                    )}
           </small>
         </div>
       </div>
