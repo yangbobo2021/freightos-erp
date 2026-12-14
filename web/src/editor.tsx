@@ -3,7 +3,7 @@ import { useState, useEffect, useRef, useId, type ReactNode } from "react"
 import { useNavigate } from "react-router-dom"
 import { ArrowRight, Check, ChevronDown, FileUp, Link2, Plus, Search, X } from "lucide-react"
 import { queryString, useApp, useLang, useQuery, useDebounced, type FormRequest } from "./api"
-import { day, documents, fields, money, nouns, stages, staff, roles, type T } from "./labels"
+import { day, documents, fields, money, nouns, stages, desk, staff, roles, type T } from "./labels"
 import { FormFooter, Modal, Flag, Spinner, useSubmit, Lane } from "./ui"
 import type { AnyRow, Customer, Consol, Shipment, Draft, Kind, Page, Rate, RateBasis } from "./types"
 import { bases, modes, directions, categories, fieldLabel, nameOf, unitOptions } from "./movement"
@@ -851,7 +851,7 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
     kind,
     t,
     members
-      .filter((m) => m.active && (!initial?.checkpoint || staff.includes(m.role)))
+      .filter((m) => m.active && (kind === "shipments" ? desk : staff).includes(m.role))
       .map((m) => [String(m.id), initial?.checkpoint ? m.name + " · " + t(...roles[m.role]) : m.name]),
     draft,
     (teams.data?.teams || [])

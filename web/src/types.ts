@@ -54,7 +54,7 @@ export type Session = {
   setup: boolean
   csrf: string
 }
-export type Member = User & { user: number; role: Role; active: boolean }
+export type Member = User & { user: number; role: Role; active: boolean; version?: number }
 export type Port = { zh: string; en: string; lon: number; lat: number }
 export type Ports = Record<string, Port>
 export type Kind =

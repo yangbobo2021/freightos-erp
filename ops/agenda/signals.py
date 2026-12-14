@@ -2,12 +2,15 @@
 from collections import Counter
 from dataclasses import dataclass
 from datetime import date, datetime
+from functools import cached_property
 from heapq import nsmallest
 
 from django.utils import timezone
 from rest_framework import serializers
 
+from ..access import STAFF
 from ..boards.forms import pair
+from ..models import Membership
 
 GROUPS = {
     "freight": "运输|Transport",
@@ -38,6 +41,14 @@ class Context:
     def ws(self):
         return self.req.workspace
 
+    @cached_property
+    def serving(self):
+        return dict(
+            Membership.objects.filter(
+                workspace=self.ws, active=True, user__is_active=True, role__in=STAFF
+            ).values_list("pk", "role")
+        )
+
     def signal(
         self,
         obj,
@@ -51,10 +62,13 @@ class Context:
         priority=2,
         due=None,
         owner=None,
+        owner_roles=STAFF,
         review=False,
         refs=(),
         **extra,
     ):
+        if owner and self.serving.get(owner) not in owner_roles:
+            owner = None
         moment = None
         if isinstance(due, datetime):
             moment = timezone.localtime(due)

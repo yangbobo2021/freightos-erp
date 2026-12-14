@@ -21,7 +21,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from . import product, vision
-from .access import Scoped, record_event, require, scoped
+from .access import Scoped, check_version, record_event, require, revise, scoped
 from .localization import message
 from .models import Audit, Invitation, LoginAttempt, Membership, Role, Workspace
 
@@ -207,9 +207,11 @@ class Session(APIView):
             raise PermissionDenied("请先核实当前客户授权或使用独立的员工账号。")
         if Membership.objects.filter(workspace=invite.workspace, user=user, active=True).exists():
             raise ValidationError("你已是该空间的成员。")
-        member, _ = Membership.objects.update_or_create(
+        member, created = Membership.objects.update_or_create(
             workspace=invite.workspace, user=user, defaults={"active": True, "role": invite.role}
         )
+        if not created:
+            revise(member)
         invite.used_at = timezone.now()
         invite.save(update_fields=["used_at"])
         if not request.user.is_authenticated:
@@ -238,6 +240,7 @@ class Team(Scoped, APIView):
             [
                 {
                     "id": m.pk,
+                    "version": m.version,
                     "role": m.role,
                     "active": m.active,
                     "user": m.user_id,
@@ -293,6 +296,8 @@ class Team(Scoped, APIView):
             member = scoped(request, Membership, request.data.get("id"))
             if member.user_id == request.user.pk:
                 raise ValidationError("无法修改自己的管理员权限。")
+            if "If-Match" in request.headers:
+                check_version(request, member)
             previous = {"active": member.active, "role": member.role}
             member.role = serializers.ChoiceField(choices=Role.choices).run_validation(
                 request.data.get("role")
@@ -300,7 +305,7 @@ class Team(Scoped, APIView):
             member.active = serializers.BooleanField().run_validation(request.data.get("active"))
             if member.active:
                 product.check_role(request.workspace, member.role)
-            member.save()
+            revise(member)
             if previous["role"] == Role.GATE and (not member.active or member.role != Role.GATE):
                 from .yard.resources import end_assignments
 

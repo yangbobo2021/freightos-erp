@@ -64,6 +64,7 @@ class Role(models.TextChoices):
 
 
 class Membership(models.Model):
+    version = models.PositiveIntegerField(default=1)
     workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     role = models.CharField(max_length=12, choices=Role)

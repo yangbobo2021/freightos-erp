@@ -45,7 +45,10 @@ function TeamForm({ member, close }: { member?: Member } & Close) {
   const submit = useSubmit(async (form) => {
     const role = form.get("role")
     if (member) {
-      await api("team", { data: { action: "member", role, active: form.has("active"), id: member.id } })
+      await api("team", {
+        version: member.version,
+        data: { action: "member", role, active: form.has("active"), id: member.id },
+      })
       notice(t("权限已更新", "Permissions updated"))
       refresh()
       close()

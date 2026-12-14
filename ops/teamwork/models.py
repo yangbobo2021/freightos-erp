@@ -63,3 +63,19 @@ class TaskAllocation(Record):
             m.Index(fields=["workspace", "team", "-created_at"]),
             m.Index(fields=["workspace", "member", "-created_at"]),
         ]
+
+
+class DutyTransfer(Numbered):
+    """A fixed record of responsibility handed over. Original approvals stay in place."""
+
+    previous = m.ForeignKey(Membership, on_delete=m.PROTECT, related_name="+")
+    recipient = m.ForeignKey(Membership, on_delete=m.PROTECT, related_name="+")
+    supervisor = m.ForeignKey(Membership, on_delete=m.PROTECT, related_name="+")
+    reason = m.CharField(max_length=400)
+    evidence = m.JSONField()
+
+    class Meta(Numbered.Meta):
+        indexes = [
+            m.Index(fields=["workspace", "previous", "-id"]),
+            m.Index(fields=["workspace", "recipient", "-id"]),
+        ]

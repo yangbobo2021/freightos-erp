@@ -39,6 +39,7 @@ from .road.field import FieldUpdates
 from .road.kit import DriverKit
 from .sales.views import Opportunities
 from .schedule import Schedule, SchedulePreview
+from .teamwork import transfer as duties
 from .teamwork import views as team
 from .transport import Consols, Containers, Shipments
 from .workflow import Rules, Tasks
@@ -90,6 +91,11 @@ urlpatterns = (
         path("field/<int:pk>/", FieldUpdates.as_view()),
         path("directory/compare/", Compare.as_view()),
         path("directory/lookup/", DirectoryLookup.as_view()),
+        path("duties/", duties.Roster.as_view()),
+        path("duties/<int:pk>/", duties.Roster.as_view()),
+        path("duty-transfers/preview/", duties.Preview.as_view()),
+        path("duty-transfers/", duties.Transfers.as_view()),
+        path("duty-transfers/<int:pk>/", duties.Evidence.as_view()),
         path("teams/", team.Teams.as_view()),
         path("teams/<int:pk>/queue/", team.Dispatch.as_view()),
         path("teams/<int:pk>/preview/", team.Suggest.as_view()),

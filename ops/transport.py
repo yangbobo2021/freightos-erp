@@ -190,6 +190,11 @@ class ShipmentSerializer(DirectorySerializer):
     itinerary = serializers.SerializerMethodField()
     requires_boxes = serializers.SerializerMethodField()
 
+    def validate_owner(self, member):
+        if member and (member.role not in DESK or not member.user.is_active):
+            raise ValidationError("请选择可办理单票的在岗成员。")
+        return member
+
     def get_itinerary(self, obj):
         return itinerary(obj.direction)
 

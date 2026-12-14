@@ -17,10 +17,16 @@ from .teamwork.models import TaskAllocation
 from .teamwork.planner import route_rule
 
 
+def task_owner(member):
+    if member and (member.role not in STAFF or not member.user.is_active):
+        raise ValidationError("请选择可办理任务的在岗成员。")
+    return member
+
+
 def trigger(request, job, day):
     for rule in Rule.objects.filter(
         workspace=job.workspace, active=True, stage=job.stage
-    ).select_related("owner", "team"):
+    ).select_related("owner__user", "team"):
         team = rule.team
         if team and not in_scope(team, Task(shipment=job, source=f"rule-{rule.pk}")):
             continue
@@ -35,7 +41,13 @@ def trigger(request, job, day):
             number=next_number(request.workspace, "T"),
             title=rule.title,
             team=team,
-            owner=member if not team and member and member.active else None,
+            owner=member
+            if not team
+            and member
+            and member.active
+            and member.user.is_active
+            and member.role in STAFF
+            else None,
             due_on=due_on,
             source=f"rule-{rule.pk}",
         )
@@ -45,6 +57,7 @@ def trigger(request, job, day):
 
 
 class RuleSerializer(RecordSerializer):
+    validate_owner = staticmethod(task_owner)
     team_name = serializers.CharField(source="team.name", read_only=True, default="")
 
     class Meta(RecordSerializer.Meta):
@@ -73,6 +86,7 @@ class Rules(EditRecords):
 
 
 class TaskSerializer(RecordSerializer):
+    validate_owner = staticmethod(task_owner)
     team_name = serializers.CharField(source="team.name", read_only=True, default="")
     accepted_at = serializers.DateTimeField(read_only=True, default=None)
     shipment_number = serializers.CharField(source="shipment.number", read_only=True, default="")

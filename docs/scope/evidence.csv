@@ -1189,6 +1189,12 @@ G022,web/tests/opening.spec.ts::Withdraw a cutover while a manager is reviewing 
 K001,ops/tests/test_combinations.py::Combinations.test_all_forwarding_roles_check_finance_analytics_ai_and_cross_office_access
 K001,ops/tests/test_combinations.py::Combinations.test_each_role_must_have_explicit_authority_for_each_operational_stage
 K001,ops/tests/test_counts.py::CountTests.test_restricted_station_blind_rounds_and_release
+K001,ops/tests/test_duties.py::Flights.test_live_air_booking_keeps_hops_and_deadlines
+K001,ops/tests/test_duties.py::Review.test_bills_preserve_maker_and_flag_loss_of_independent_reviewer
+K001,ops/tests/test_duties.py::Sales.test_quote_and_pipeline_history_preserved_during_followup_reassignment
+K001,ops/tests/test_duties.py::Shift.test_inactive_owner_new_assignee_deadline_and_idempotent_receipt
+K001,ops/tests/test_duties.py::Shift.test_managed_and_queued_items_return_to_original_authority
+K001,ops/tests/test_duties.py::Shift.test_unsupported_owner_rule_failure_and_two_supervisors
 K001,ops/tests/test_firstwork.py::EmptyTeam.test_finance_requires_another_active_eligible_member_and_ordinary_staff_see_no_pricing
 K001,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_local_codes
 K001,ops/tests/test_offices.py::OfficeTests.test_currency_lock_and_role_separation
@@ -1475,6 +1481,8 @@ N012,"web/tests/readiness.spec.ts::Ask about an air import, assign a live blocke
 N013,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
 N013,ops/tests/test_questions.py::Reporting.test_model_can_name_only_authorized_metrics_without_business_record_context
 N014,ops/tests/test_concurrency.py::ConcurrentOperations.test_two_different_tasks_compete_for_last_team_seat
+N014,ops/tests/test_duties.py::Shift.test_inactive_owner_new_assignee_deadline_and_idempotent_receipt
+N014,ops/tests/test_duties.py::Shift.test_managed_and_queued_items_return_to_original_authority
 N014,ops/tests/test_teamwork.py::TeamTests.test_capacity_does_not_double_book_and_explicit_override_recalculates
 N014,ops/tests/test_teamwork.py::TeamTests.test_history_threshold_with_actual_elapsed_and_cancelled_and_late
 N014,ops/tests/test_teamwork.py::TeamTests.test_managed_booking_requires_qualified_operator_and_source_confirmation

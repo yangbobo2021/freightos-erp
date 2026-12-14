@@ -211,3 +211,4 @@ meta.md       规约的规约
 | [relocation.md](packages/relocation.md) | 本机版迁入服务器 |
 | [deployment.md](packages/deployment.md) | 服务器安装与启用 |
 | [opening.md](packages/opening.md) | 在途业务与期初往来 |
+| [responsibility.md](packages/responsibility.md) | 在办责任与岗位交接 |

@@ -80,6 +80,7 @@ def documents_and_dates(ctx):
             customer=job.customer_name,
             shipment=job.pk,
             owner=job.owner_id,
+            owner_roles=DESK,
             proposal={"shipment": job.pk} if ctx.role in STAFF else None,
         )
         issues = document_differences(
@@ -197,6 +198,7 @@ def air_targets(ctx):
             due=deadline,
             priority=0 if overdue or deadline <= ctx.today + timedelta(days=1) else 1,
             owner=j.owner_id,
+            owner_roles=DESK,
             customer=j.customer_name,
             shipment=j.pk,
             refs=[j.hbl, j.consol.mbl, deadline, eta],
@@ -282,6 +284,7 @@ def air(ctx):
             priority=level,
             due=due,
             owner=r.owner_id,
+            owner_roles=PLANNING,
             customer=r.file.waybill.code,
             refs=[r.file.number, r.file.waybill.code, f.code, r.request_ref],
         )
