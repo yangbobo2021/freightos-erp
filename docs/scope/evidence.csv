@@ -774,6 +774,7 @@ F217,ops/tests/test_departure.py::Departure.test_only_handbacks_from_this_pause_
 F217,ops/tests/test_departure.py::Departure.test_paused_instance_blocks_writes_logins_and_customer_reads_without_deleting_records
 F217,ops/tests/test_handback.py::Handback.test_isolated_reader_checks_office_precision_audit_references_and_exact_files
 F217,ops/tests/test_handback.py::Handback.test_offline_verifier_rejects_changed_missing_and_unlisted_files
+F217,ops/tests/test_handback.py::Handback.test_reviewed_cutover_reproduces_source_and_links_without_login_data
 F217,ops/tests/test_handback.py::Handback.test_unresolved_client_link_blocks_mixed_office_export
 F217,ops/tests/test_officefiles.py::DeliveryTests.test_data_return_includes_only_local_houses_visible_versions_and_received_files
 F220,ops/tests/test_agency.py::AgencyTests.test_disbursement_controls_and_fx
@@ -1166,6 +1167,8 @@ G021,ops/tests/test_opening.py::CarriedForward.test_thousand_originals_one_decis
 G021,ops/tests/test_opening.py::CustomerPeriod.test_issue_balance_statement_without_internal_cutover_material
 G021,ops/tests/test_opening.py::CutoverFiles.test_existing_invoice_and_new_source_key_claims_stop_double_posting
 G021,ops/tests/test_opening.py::CutoverFiles.test_validate_every_row_then_bind_original_people_dates_and_totals
+G021,"web/tests/opening.spec.ts::Cut over a residual invoice, review a held return and reproduce the original source"
+G022,ops/tests/test_handback.py::Handback.test_reviewed_cutover_reproduces_source_and_links_without_login_data
 G022,ops/tests/test_takeover.py::ConnectedTransport.test_all_mode_direction_pairs_keep_actual_evidence_and_continue_a_leg
 G022,ops/tests/test_takeover.py::ConnectedTransport.test_sheet_links_times_and_direct_shipment_cross_checks
 G022,ops/tests/test_takeover.py::ConnectedTransport.test_templates_and_reviewer_controls_have_no_side_effects
@@ -1175,6 +1178,8 @@ G022,ops/tests/test_takeover.py::Continuation.test_draft_csv_existing_master_and
 G022,ops/tests/test_takeover.py::Continuation.test_ocean_cold_box_and_multiple_items_need_a_valid_source
 G022,ops/tests/test_takeover.py::Continuation.test_original_service_dates_followups_and_reference_visibility
 G022,ops/tests/test_takeover.py::Continuation.test_two_import_houses_share_one_real_master_and_continue_to_arrival
+G022,"web/tests/opening.spec.ts::Resume an air import from the published workbook, its original milestones and assigned work"
+G022,web/tests/opening.spec.ts::Withdraw a cutover while a manager is reviewing and preserve the audit trail
 K001,ops/tests/test_combinations.py::Combinations.test_all_forwarding_roles_check_finance_analytics_ai_and_cross_office_access
 K001,ops/tests/test_combinations.py::Combinations.test_each_role_must_have_explicit_authority_for_each_operational_stage
 K001,ops/tests/test_counts.py::CountTests.test_restricted_station_blind_rounds_and_release

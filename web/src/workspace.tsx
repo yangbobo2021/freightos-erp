@@ -1,6 +1,15 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { lazy, Suspense } from "react"
-import { leads, finance, commercial, auditors, staff, setOfficeZone, setCurrencyPlaces } from "./labels"
+import {
+  leads,
+  finance,
+  ops,
+  commercial,
+  auditors,
+  staff,
+  setOfficeZone,
+  setCurrencyPlaces,
+} from "./labels"
 import { startTransition, useState, useCallback, useEffect } from "react"
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom"
 import {
@@ -62,6 +71,7 @@ import "./workspace.css"
 import Studio from "./studio"
 import { Decisions } from "./agenda"
 const Details = lazy(() => import("./detail").then((m) => ({ default: m.Details })))
+const Opening = lazy(() => import("./opening"))
 const Settings = lazy(() => import("./settings").then((m) => ({ default: m.Settings })))
 const Remittances = lazy(() => import("./ledger").then((m) => ({ default: m.Remittances })))
 const RemittanceView = lazy(() => import("./ledger").then((m) => ({ default: m.RemittanceView })))
@@ -209,11 +219,13 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
       (billing || !["rates", "quotes", "charges"].includes(kind)),
   )
   const section =
-    /^\/(aging|receipts|remittances|bills|payables|accruals|funds|statements|periods|credit|collections|cashflow)/.test(
+    /^\/(opening-balances|aging|receipts|remittances|bills|payables|accruals|funds|statements|periods|credit|collections|cashflow)/.test(
       pathname,
     )
       ? "charges"
-      : pathname.split("/")[1]
+      : pathname.startsWith("/opening-shipments")
+        ? "shipments"
+        : pathname.split("/")[1]
   const current = groups.flatMap((g) => g[1]).find(([path]) => path === "/" + section)
   const title = personnel
     ? t("团队名录", "Team directory")
@@ -730,6 +742,26 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                       }
                     />
                   </>
+                )}
+                {(ops.includes(workspace.role) || workspace.role === "auditor") && (
+                  <Route
+                    path="/opening-shipments/:id?"
+                    element={
+                      <Suspense fallback={<Load />}>
+                        <Opening key="shipments" kind="shipments" />
+                      </Suspense>
+                    }
+                  />
+                )}
+                {(finance.includes(workspace.role) || workspace.role === "auditor") && (
+                  <Route
+                    path="/opening-balances/:id?"
+                    element={
+                      <Suspense fallback={<Load />}>
+                        <Opening key="balances" kind="balances" />
+                      </Suspense>
+                    }
+                  />
                 )}
                 <Route
                   path="/settings"

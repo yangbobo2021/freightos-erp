@@ -34,6 +34,9 @@ export function LedgerNav() {
         </>
       )}
       <NavLink to="/remittances">{t("收付流水", "Remittances")}</NavLink>
+      {(finance.includes(workspace.role) || workspace.role === "auditor") && (
+        <NavLink to="/opening-balances">{t("期初往来", "Opening balances")}</NavLink>
+      )}
     </nav>
   )
 }

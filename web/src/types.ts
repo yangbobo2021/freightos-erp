@@ -435,6 +435,16 @@ export interface Milestone extends Row {
   actor_name: string
 }
 export interface Shipment extends Row, FreightProfile {
+  continuation?: {
+    opened_on: string
+    cutoff: string
+    link?: string
+    batch?: number
+    source?: string
+    number?: string
+    task?: number | null
+    row?: number
+  } | null
   itinerary: string[]
   requires_boxes: boolean
   direct: boolean

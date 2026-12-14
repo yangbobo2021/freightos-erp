@@ -11,6 +11,7 @@ import {
   leads,
   money,
   nouns,
+  ops,
   stages,
   states,
   timestamp,
@@ -696,6 +697,11 @@ export function Collection({ kind }: { kind: Kind }) {
             )}
             {(kind === "customers" || kind === "rates") && writers[kind].includes(workspace.role) && (
               <ImportButton kind={kind} />
+            )}
+            {kind === "shipments" && (ops.includes(workspace.role) || workspace.role === "auditor") && (
+              <Link className="btn" to="/opening-shipments">
+                {t("在办交接", "Cutover")}
+              </Link>
             )}
             <Export kind={kind} filters={Object.fromEntries(params)} pending={!data} />
             {writers[kind].includes(workspace.role) && (

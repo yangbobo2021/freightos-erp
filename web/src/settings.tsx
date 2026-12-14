@@ -2,7 +2,8 @@
 import { useState } from "react"
 import { Users, UserPlus, Settings2, KeyRound, Sparkles, ShieldCheck } from "lucide-react"
 import { useApp, useLang, useQuery } from "./api"
-import { roles, timestamp } from "./labels"
+import { Link } from "react-router-dom"
+import { roles, timestamp, finance, ops } from "./labels"
 import { Flag, FormFooter, Heading, Modal, Status, useSubmit, Load } from "./ui"
 import { OfficePanel } from "./offices"
 import { Card, Copy } from "./panels"
@@ -184,10 +185,22 @@ export function Settings() {
         title={t("团队与设置", "Team & settings")}
         subtitle={ws.name + " · " + t(...roles[ws.role]) + " · " + ws.time_zone}
         actions={
-          <button className="btn" onClick={() => set("password")}>
-            <KeyRound size={15} />
-            {t("修改密码", "Change password")}
-          </button>
+          <>
+            {(ops.includes(ws.role) || ws.role === "auditor") && (
+              <Link className="btn" to="/opening-shipments">
+                {t("在办单票交接", "Shipment cutover")}
+              </Link>
+            )}
+            {(finance.includes(ws.role) || ws.role === "auditor") && (
+              <Link className="btn" to="/opening-balances">
+                {t("期初往来", "Opening balances")}
+              </Link>
+            )}
+            <button className="btn" onClick={() => set("password")}>
+              <KeyRound size={15} />
+              {t("修改密码", "Change password")}
+            </button>
+          </>
         }
       />
       <div className="stack">

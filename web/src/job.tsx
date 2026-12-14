@@ -399,6 +399,18 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
                 {modeLabel(t, job)} <span>·</span> <Lane from={job.origin} to={job.destination} />
                 <span>·</span>
                 {job.quantity} × {job.equipment}
+                {job.continuation && (
+                  <>
+                    <span>·</span>
+                    {t("原建单", "Opened")} {job.continuation.opened_on} · {t("交接", "Cutover")}{" "}
+                    {job.continuation.cutoff}
+                    {job.continuation.link && (
+                      <Link className="link" to={job.continuation.link}>
+                        {job.continuation.number} · {job.continuation.source}
+                      </Link>
+                    )}
+                  </>
+                )}
               </>
             }
             actions={
