@@ -289,6 +289,7 @@ F014,ops/tests/test_cargodata.py::ReferenceTests.test_authorized_import_independ
 F014,ops/tests/test_cargodata.py::ReferenceTests.test_invalid_columns_duplicates_expired_dates_and_workspace_permissions
 F014,ops/tests/test_controls.py::TradeTests.test_air_qualification_before_acceptance_and_uplift
 F014,ops/tests/test_packets.py::DossierTests.test_special_air_import_checks_expiration_and_stale_sources
+F014,web/tests/cargodata.spec.ts::Recheck an air import against a replacement edition after independent issuance and keep the original
 F015,ops/tests/test_cargodata.py::DeclarationTests.test_cargo_change_after_preview_replaces_unsigned_version_and_disables_stale_print
 F015,ops/tests/test_cargodata.py::DeclarationTests.test_inland_rail_and_ocean_legs_preserve_local_versions_and_coverage
 F015,ops/tests/test_cargodata.py::DeclarationTests.test_new_jurisdiction_overrides_global_and_original_master_is_historical
@@ -1527,6 +1528,7 @@ G026,ops/tests/test_controls.py::TradeTests.test_hs_scope_unknown_expiry_and_rel
 G026,ops/tests/test_packets.py::DossierTests.test_special_air_import_checks_expiration_and_stale_sources
 G026,ops/tests/test_sea_units.py::ContainerTests.test_unreviewed_special_cargo_cannot_enter_physical_load
 G026,ops/tests/test_tariff.py::TariffTests.test_jurisdiction_suffix_direction_and_special_permits
+G026,web/tests/cargodata.spec.ts::Recheck an air import against a replacement edition after independent issuance and keep the original
 G026,"web/tests/cargodata.spec.ts::check an authorized ocean declaration from an original, print it after review and recall the edition"
 K001,ops/tests/test_combinations.py::Combinations.test_all_forwarding_roles_check_finance_analytics_ai_and_cross_office_access
 K001,ops/tests/test_combinations.py::Combinations.test_each_role_must_have_explicit_authority_for_each_operational_stage
