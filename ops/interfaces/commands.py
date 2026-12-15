@@ -78,7 +78,7 @@ class Verify(s.Serializer):
     fields = s.DictField()
     proposal = s.IntegerField(required=False, allow_null=True)
     scans = s.ListField(required=False)
-    scan_confirmed = s.ListField(required=False)
+    scan_confirmed = s.DictField(required=False)
 
 
 class DocumentReview(Verify):

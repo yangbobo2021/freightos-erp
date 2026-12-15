@@ -18,6 +18,7 @@ from ops.models import Attachment, Audit, Document, InstanceEvent, Membership
 from ops.reading import scan_worker
 
 from .base import BusinessCase
+from .test_actions import Act
 
 
 def line(text, page=1, confidence=0.95, **kw):
@@ -154,7 +155,7 @@ class ScanWorker(SimpleTestCase):
         self.assertTrue(read["truncated"])
 
 
-class ScanProof(BusinessCase):
+class ScanProof(Act, BusinessCase):
     def setUp(self):
         super().setUp()
         self.source = image()
@@ -222,6 +223,30 @@ class ScanProof(BusinessCase):
         self.assertEqual(audit["packages"], dict(page=2, offset=1, state="accepted", line=2))
         self.assertEqual(audit["weight"]["state"], "corrected")
         self.assertEqual(bytes(Document.objects.get().data), self.source)
+
+    def test_action_contract_accepts_confirmed_values_per_field_and_retains_both_readings(self):
+        reading = self.read(rows=packet(line("Packages: 42"), line("Packages: 52", 2), pages=2))
+        form = self.call("get", "actions", dict(action="documents.review", target=self.doc["id"]))
+        options = {v["key"]: v["type"] for v in form["parameters"]}
+        self.assertEqual((options["scans"], options["scan_confirmed"]), ("list", "json"))
+        args = dict(scans=[reading["proposal"]], fields=dict(packages="52"))
+        self.preview(
+            "documents.review", self.doc, dict(args, scan_confirmed=["packages"]), status=400
+        )
+        self.preview(
+            "documents.review", self.doc, dict(args, scan_confirmed=dict(packages="42")), status=400
+        )
+        plan = self.preview(
+            "documents.review", self.doc, dict(args, scan_confirmed=dict(packages="52"))
+        )
+        self.assertFalse(Document.objects.get().fields)
+        result = self.confirm(plan)
+        self.assertEqual(result, self.confirm(plan))
+        data = self.call("get", f"documents/{self.doc['id']}")["scan_review"]
+        self.assertEqual(data["confirmed"], ["packages"])
+        (source,) = data["sources"]
+        self.assertEqual(source["decisions"]["packages"]["page"], 2)
+        self.assertEqual(len(source["readings"]["packages"]), 2)
 
     def test_source_change_or_role_revision_rejects_late_scan(self):
         self.read(409, before=lambda: Document.objects.filter(pk=self.doc["id"]).update(version=2))
