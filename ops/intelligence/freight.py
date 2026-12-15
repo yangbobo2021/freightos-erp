@@ -53,11 +53,52 @@ def compare(key, m):
     return clause(key, next(k for k, v in TOKENS.items() if m[1] in v), m[2])
 
 
-def question(text):
+def named(req, text):
+    if not isinstance(text, str) or len(text) > 1500:
+        return
+    from ..explore import concepts
+    from ..explore.publication import readable
+
+    words = concepts.key(text).rstrip("。.!！？?")
+    quoted = re.search(r"[《「“]([^》」”]+)[》」”]", words)
+    lead = re.match(
+        r"^(?:请(?:帮我)?|帮我)?(?:找出|筛选出?|查询|查找|列出|统计|展示|显示|查看|查一下|(?:please )?(?:show|list|query|find) (?:me )?)\s*",
+        words,
+    )
+    if not quoted and not lead:
+        return
+    title = quoted[1].strip() if quoted else words[lead.end() :].strip()
+    if not 2 <= len(title) <= 320:
+        if quoted:
+            raise unsupported()
+        return
+    term = concepts.available(req).filter(name_key=title).first()
+    if not term or not readable(req, term):
+        if quoted:
+            raise unsupported()
+        return
+    base = concepts.initial(term)
+    if not quoted:
+        return base
+    extra = words[: quoted.start()] + " " + words[quoted.end() :]
+    extra = re.sub(
+        r"(?:按照?|使用|应用)?(?:企业口径|企业定义|业务口径|business definition)", " ", extra
+    )
+    extra = extra.strip()
+    if not extra or re.fullmatch(
+        r"(?:查找|查询|列出|展示|统计|应用|查看|显示|show|list|find|apply)", extra
+    ):
+        return base
+    if base["kind"] != "shipments":
+        raise unsupported()
+    return question(extra, base=base)
+
+
+def question(text, *, base=None):
     if not isinstance(text, str) or len(text) > 1500:
         return
     words = text.strip().rstrip("。.!！？?").casefold()
-    if not (
+    if not base and not (
         re.search(MARGIN + r"\s*" + OP, words) or re.search(COST, words) and re.search(BASE, words)
     ):
         return
@@ -91,7 +132,7 @@ def question(text):
         COST + r"\s*" + OP + r"\s*" + PERCENT + r"\s*(?:above|over)\s*" + BASE,
     ):
         words = re.sub(pattern, capture("destination_overrun_pct", DEST), words)
-    if not where:
+    if not where and not base:
         raise unsupported()
 
     # Parse tokens deliberately. Every remaining term is accounted for or the query stops.
@@ -149,6 +190,12 @@ def question(text):
             equal("to_country", countries()[b])
     elif words:
         raise unsupported()
+    if base:
+        if where:
+            base["definition"]["where"] = dict(all=where)
+        if pairs:
+            base["filters"] = pairs
+        return base
     where.append(clause("stage", "ne", "cancelled"))
     sort = "-destination_overrun_pct" if "destination_cost" in columns else "margin_pct"
     return dict(

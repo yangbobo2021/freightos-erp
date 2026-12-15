@@ -35,6 +35,7 @@ from .insights import Analytics, Decisions, History, Overview, Ports
 from .interfaces.actions import Commands, Preview, Proposed
 from .interfaces.ask import WorkAssistant
 from .interfaces.catalogue import Directory, RecordFacts
+from .interfaces.concepts import Concepts
 from .interfaces.evidence import Download, Timeline
 from .interfaces.explore import Explore
 from .interfaces.library import Library, OpenView
@@ -182,6 +183,7 @@ urlpatterns = (
         path("assist/", WorkAssistant.as_view()),
         path("views/adjust/", Adjust.as_view()),
         path("explore/", Explore.as_view()),
+        path("concepts/", Concepts.as_view()),
         path("quality/", Quality.as_view()),
         path("views/library/", Library.as_view()),
         path("views/library/<uuid:uid>/", OpenView.as_view()),

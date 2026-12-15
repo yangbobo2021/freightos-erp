@@ -86,6 +86,7 @@ class Rules(EditRecords):
 
 
 class TaskSerializer(RecordSerializer):
+    concept = serializers.DictField(write_only=True, required=False)
     validate_owner = staticmethod(task_owner)
     team_name = serializers.CharField(source="team.name", read_only=True, default="")
     accepted_at = serializers.DateTimeField(read_only=True, default=None)
@@ -121,6 +122,14 @@ class TaskSerializer(RecordSerializer):
             ensure_open(job)
         key = self.initial_data.get("followup")
         checkpoint = self.initial_data.get("checkpoint")
+        if "concept" in attrs:
+            from .explore.publication import review_assignment
+
+            if not job or self.instance or key is not None or checkpoint is not None:
+                raise ValidationError("请从企业口径中的单票交办。")
+            attrs["source"], self.concept_ref = review_assignment(
+                self.context["request"], job, attrs.pop("concept")
+            )
         if checkpoint is not None:
             from .readiness import verify_assignment
 
@@ -163,6 +172,15 @@ class Tasks(EditRecords):
     def perform_create(self, serializer):
         super().perform_create(serializer)
         task = serializer.instance
+        if task.source.startswith("concept-"):
+            record_event(
+                self.request,
+                task,
+                "concept_review",
+                shipment=task.shipment_id,
+                concept=serializer.concept_ref,
+                owner=task.owner_id,
+            )
         if task.source.startswith("issue-"):
             record_event(
                 self.request,

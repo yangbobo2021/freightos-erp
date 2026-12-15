@@ -25,6 +25,7 @@ from ..commercial import Quotes, Rates
 from ..correspondence import Input
 from ..directory.parties import Customers
 from ..documents import Documents, Inbound
+from ..explore.concepts import Definition as ConceptDefinition
 from ..finance import Charges
 from ..foundation.roles import COMMERCIAL
 from ..freight import Cargo, Legs
@@ -38,8 +39,10 @@ from ..sales import offers
 from ..semantics.catalogue import SUBJECTS
 from ..transport import Consols, Containers, Shipments
 from ..workflow import Tasks
+from .concepts import Concepts
 
 CONTROLLERS = {
+    "concepts": Concepts,
     "customers": Customers,
     "inbox": Inbound,
     "quotes": Quotes,
@@ -190,6 +193,31 @@ MUTATIONS = {
             "shipments.advance",
         ),
         ("void", "撤销报价|Void quote", Explanation, "报价未成交|Not won"),
+    ],
+    "concepts": [
+        (
+            "create",
+            "发布企业口径|Publish concept",
+            ConceptDefinition,
+            "主管核对范围、版本与样本|Lead verifies scope, version and sample",
+            "lead",
+            "concepts.retire",
+        ),
+        (
+            "publish",
+            "修订企业口径|Revise concept",
+            ConceptDefinition,
+            "原版本有效并重核业务口径|Recheck the current version and definition",
+            "lead",
+            "concepts.publish",
+        ),
+        (
+            "retire",
+            "停用企业口径|Retire concept",
+            Explanation,
+            "已发布的当前版本|Current published version",
+            "lead",
+        ),
     ],
     "shipments": [
         (

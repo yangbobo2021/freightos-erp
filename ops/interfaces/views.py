@@ -40,7 +40,7 @@ def interpret(request, thread, view):
         thread and thread.memory.get("scope") and request.data.get("work", {}).get("carry", True)
     )
     text = request.data.get("question")
-    if question := freight.question(text):
+    if question := freight.named(request, text) or freight.question(text):
         return explain(request, question)
     ops = navigation.plan(request, text, view, continuing=continuing)
     if not ops:
@@ -74,7 +74,19 @@ def explain(request, view):
     c = data["counts"]
     interaction["result"] = {k: data[k] for k in ("counts", "reasons", "digest", "totals", "basis")}
     en = request.data.get("lang") == "en"
-    if en:
+    if query.term:
+        term = query.term
+        title = f"{term.title} · v{term.version} · {term.summary}"
+        answer = (
+            title
+            + "\n"
+            + (
+                f"Of {c['population']} records, {c['matched']} matched, {c['missing']} lack evidence and {c['excluded']} were excluded."
+                if en
+                else f"已核对全部 {c['population']} 条，命中 {c['matched']} 条，缺少判断依据 {c['missing']} 条，明确不符 {c['excluded']} 条。"
+            )
+        )
+    elif en:
         answer = f"Reviewed {c['population']} shipments. {c['matched']} matched, {c['missing']} lack evidence and {c['excluded']} were excluded. The opening date uses office time. Profit and destination variance use posted net amounts. Cancelled shipments are excluded."
     else:
         answer = f"已核对全部 {c['population']} 票，命中 {c['matched']} 票，缺少判断依据 {c['missing']} 票，明确不符 {c['excluded']} 票。按机构当地建单日计算，排除已取消单票，毛利与目的地超支按已开账未税金额核对。"
@@ -87,6 +99,12 @@ def explain(request, view):
         ):
             if v.get(f) is not None:
                 parts.append(f"{eg if en else zh} {float(v[f]):.3f}".rstrip("0").rstrip(".") + "%")
+        if v.get("customer.terms_days") is not None:
+            parts.append(
+                ("credit days " if en else "客户账期 ")
+                + str(v["customer.terms_days"])
+                + ("" if en else " 天")
+            )
         if v.get("actual_profit") is not None:
             parts.append(
                 ("profit " if en else "毛利 ") + v["actual_currency"] + " " + v["actual_profit"]
@@ -94,7 +112,7 @@ def explain(request, view):
         if parts:
             answer += "\n" + row.values["number"] + " · " + " · ".join(parts)
     sources = [
-        dict(kind="shipments", id=r.values["id"], number=r.values["number"])
+        dict(kind=query.root.subject.key, id=r.values["id"], number=query.pack(r)["number"])
         for r in query.buckets[True][:8]
     ]
     return Response(

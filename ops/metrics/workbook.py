@@ -124,6 +124,22 @@ class AnalysisBook:
         ]
         for k, value in pairs:
             yield self.t(k), value, ""
+        if q.concept:
+            import json
+
+            item = q.concept
+            yield self.t("企业口径|Business definition"), item["title"], item["token"]
+            yield self.t("定义说明|Description"), item["summary"], item["digest"]
+            yield (
+                self.t("全机构命中及缺证|Office matches and gaps"),
+                item["counts"]["matched"],
+                item["counts"]["missing"],
+            )
+            yield (
+                self.t("已发布参数|Published parameters"),
+                json.dumps(item["parameters"], ensure_ascii=False, sort_keys=True),
+                "",
+            )
         for k, v in sorted(q.filters.items()):
             name = next((x["label"] for x in r["facets"][k]["choices"] if x["key"] == v), v)
             yield self.t(self.dims[k]), self.label(k, name), v

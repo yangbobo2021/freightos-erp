@@ -79,6 +79,19 @@ def find(req, kind, target):
     )
 
 
+def report_key(reply):
+    proof = (reply or {}).get("proof") or {}
+    scope = (proof.get("report") or {}).get("scope") or proof.get("preset") or {}
+    return scope.get("concept") if isinstance(scope, dict) else None
+
+
+def guard_reply(req, reply):
+    if value := report_key(reply):
+        from ..explore.publication import guard_report
+
+        guard_report(req, value)
+
+
 def previous(req, request_key, signature):
     if not request_key:
         return None
@@ -96,6 +109,7 @@ def previous(req, request_key, signature):
         raise PermissionDenied()
     references.grouped(req, [{"kind": r.kind, "id": r.target} for r in turn.references.all()])
     library.guard(req, turn.snapshot.get("view"))
+    guard_reply(req, turn.reply)
     return turn
 
 
@@ -251,15 +265,19 @@ def restored(req, thread, before=None):
 
     checks = {}
 
-    def permitted_view(view):
-        if not view or not view.get("library"):
+    def permitted_view(view, reply=None):
+        term = report_key(reply)
+        if not term and (
+            not view or not (view.get("library") or view.get("definition", {}).get("concept"))
+        ):
             return True
-        key = digest(view["library"])
+        key = digest([view, term])
         if key not in checks:
             try:
                 library.guard(req, view)
+                guard_reply(req, reply)
                 checks[key] = True
-            except (*library.HIDDEN, Conflict):
+            except library.HIDDEN:
                 checks[key] = False
         return checks[key]
 
@@ -267,7 +285,7 @@ def restored(req, thread, before=None):
     for item in reversed(page[:20]):
         frames = list(item.references.all())
         entry = dict(sequence=item.sequence, kind=item.kind, at=item.created_at)
-        if visible(frames) and permitted_view(item.snapshot.get("view")):
+        if visible(frames) and permitted_view(item.snapshot.get("view"), item.reply):
             entry.update(
                 instruction=item.instruction,
                 answer=item.reply,
@@ -286,6 +304,8 @@ def restored(req, thread, before=None):
     active = state(thread)
     if not permitted_view(thread.view):
         active["view"] = {"route": "/explore"}
+        active["draft"] = {}
+        active["proposal"] = None
         active["view_restricted"] = True
     return dict(
         **{**summary(thread), **active},

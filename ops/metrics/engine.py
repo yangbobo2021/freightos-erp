@@ -167,6 +167,8 @@ def evaluate(
         scope,
         selection,
     ]
+    if query.concept:
+        identity.append(query.concept["digest"])
     if query.money:
         identity.append(query.money.basis())
     missing = set()
@@ -236,6 +238,7 @@ def evaluate(
     ranking = sorted_groups(groups, query.sort)
     return dict(
         version=VERSION,
+        **(dict(concept=query.concept) if query.concept else {}),
         finance=query.money.metadata() if query.money else None,
         office=ws.name,
         zone=ws.time_zone,

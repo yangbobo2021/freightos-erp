@@ -2204,5 +2204,18 @@
   "请先切回实时视图，再调整条件。": "Return to the live view before changing its criteria.",
   "不能记录未来的实际工时。": "Reported minutes cannot be in the future.",
   "单人当日人工用时不能超过二十四小时。": "An operator cannot record over 24 hours on one day.",
-  "请核对统计起止日，最多一年且不得晚于今天。": "Check the reporting period. Select up to a year ending no later than today."
+  "请核对统计起止日，最多一年且不得晚于今天。": "Check the reporting period. Select up to a year ending no later than today.",
+  "请使用带有版本的企业口径。": "Select a versioned business definition.",
+  "企业口径已经修订，请重新选择当前版本。": "The business definition has changed. Select the current version.",
+  "请核对口径适用对象，不得嵌套引用。": "Check the object type. Nested definitions are unsupported.",
+  "请使用简短、无书名号和换行的口径名称。": "Choose a short definition name without title marks or line breaks.",
+  "请移除重复的使用岗位。": "Remove duplicate roles.",
+  "机构已有同名业务口径。": "This office already has a definition with this name.",
+  "请使用同一业务对象的独立实时条件发布口径。": "Publish independent live criteria for the same object type.",
+  "请指定业务条件或需要计算的指标。": "Add a business condition or a measure to calculate.",
+  "业务样本已变，请刷新并复核口径。": "Records have changed. Refresh and review the definition.",
+  "请从企业口径中的单票交办。": "Choose a matching shipment from a business definition.",
+  "单票不在当前结果内或数据已变化，请重新核对。": "This shipment is outside the result or the data has changed. Review again.",
+  "本票在该口径下已有待办复核任务。": "An open review already exists for this shipment and definition.",
+  "所选报表没有可复用的单票口径。": "The selected report cannot be scoped to a shipment definition."
 }

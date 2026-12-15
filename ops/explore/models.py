@@ -62,3 +62,28 @@ class ViewPin(Record):
         constraints = [
             m.UniqueConstraint(fields=["definition", "member", "grant"], name="view_pin_per_reader")
         ]
+
+
+class BusinessConcept(Record):
+    """An office-owned, versioned definition. Fact revisions retain prior editions."""
+
+    title = m.CharField(max_length=80)
+    name_key = m.CharField(max_length=320)
+    summary = m.CharField(max_length=320)
+    parameters = m.JSONField()
+    team = m.ForeignKey("ops.DeskTeam", on_delete=m.PROTECT, null=True)
+    roles = m.JSONField(default=list)
+    editor = m.ForeignKey(Membership, on_delete=m.PROTECT)
+    result_hash = m.CharField(max_length=64)
+    counts = m.JSONField()
+    active = m.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(
+                fields=["workspace", "name_key"],
+                condition=m.Q(active=True),
+                name="office_term_name",
+            )
+        ]
+        indexes = [m.Index(fields=["workspace", "active", "title"])]

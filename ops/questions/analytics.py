@@ -248,6 +248,11 @@ def render(q, report, metric, group, old, text, mode, *, params=None):
     basis = label(q, report.dates[args.by])
     period = str(args.end) if report.snapshot else f"{args.start} – {args.end}"
     selections = []
+    if args.concept:
+        term = args.concept
+        selections.append(
+            t("企业口径 ", "Definition ") + term["title"] + " · v" + str(term["version"])
+        )
     if args.q:
         selections.append(t("检索文字 ", "Search ") + args.q)
     for field, value in args.filters.items():

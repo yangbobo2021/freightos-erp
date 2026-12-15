@@ -105,7 +105,11 @@ def jobs(ws, query):
     else:
         fields.extend(["quantity", "packages", "weight", "volume", "direct"])
     rows = q.order_by("-" + order, "-pk").values_list(*dict.fromkeys(fields), named=True)
-    return chunks(rows.iterator(chunk_size=800), size=800)
+    stream = rows.iterator(chunk_size=800)
+    if query.cohort is not None:
+        # Filter before counting, grouping and paging without an unbounded SQL IN list.
+        stream = (row for row in stream if row.pk in query.cohort)
+    return chunks(stream, size=800)
 
 
 def day(j, by):

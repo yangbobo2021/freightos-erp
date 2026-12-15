@@ -10,6 +10,7 @@ from rest_framework.exceptions import NotFound
 from ..access import DESK, FINANCE, LEADS, OPERATIONS, Role, positive_id
 from ..air.models import AirAdvice, AirFile
 from ..billing.models import AccountEntry, BillCredit, BillLine
+from ..explore.models import BusinessConcept
 from ..facts.models import Original
 from ..foundation.roles import STAFF
 from ..models import Attachment, EnquiryReply, Milestone, RateFile
@@ -29,6 +30,11 @@ BOOKKEEPERS = (*FINANCE, Role.AUDITOR)
 
 # Non-catalogue attachments and transaction children retain the rules of the originating endpoint.
 EXTRAS = {
+    "concepts": (
+        BusinessConcept,
+        LEADS,
+        "title summary parameters team roles editor active counts result_hash",
+    ),
     "job-effort": (
         JobEffort,
         (*STAFF, Role.AUDITOR),

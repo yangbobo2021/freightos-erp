@@ -198,6 +198,18 @@ def allowed(params, role):
     )
 
 
+def current_definition(request, params):
+    if "concept" in params:
+        from ..explore.concepts import HIDDEN
+        from ..explore.publication import guard_report
+
+        try:
+            guard_report(request, params["concept"])
+        except HIDDEN:
+            return False
+    return True
+
+
 def accessible(request):
     member = request.member
     access = Q(author=member, owner_role=member.role, audience="")
@@ -287,7 +299,11 @@ class SavedViews(Scoped, APIView):
         visible(request)
         today = timezone.localdate()
         role = request.member.role
-        rows = [detail(r, request, today) for r in accessible(request) if allowed(r.params, role)]
+        rows = [
+            detail(r, request, today)
+            for r in accessible(request)
+            if allowed(r.params, role) and current_definition(request, r.params)
+        ]
         return Response(
             dict(
                 windows=WINDOWS,

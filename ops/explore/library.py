@@ -7,7 +7,6 @@ import unicodedata
 from collections import defaultdict
 
 from django.db.models import Exists, F, OuterRef, Q
-from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers as s
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
@@ -29,19 +28,12 @@ from ..facts.models import Original
 from ..facts.originals import read_bytes, retain
 from ..foundation.fingerprints import native
 from ..metrics.query import chunks
-from ..teamwork.models import DeskSeat, DeskTeam
+from ..teamwork.models import DeskSeat
+from .concepts import HIDDEN, teams
 from .models import BusinessView, ViewPin, ViewSnapshot
 from .service import Query, canonical
 
-HIDDEN = (PermissionDenied, ValidationError, NotFound, Http404)
 UNITS = ("private", "team", "office")
-
-
-def teams(req):
-    qs = DeskTeam.objects.filter(workspace=req.workspace, active=True)
-    if req.member.role not in LEADS:
-        qs = qs.filter(seats__workspace=req.workspace, seats__member=req.member, seats__active=True)
-    return qs.order_by("name", "pk")
 
 
 def visible(req):
@@ -362,6 +354,12 @@ def frozen(req, item, params):
 
 
 def guard(req, view, *, live=False):
+    if (
+        isinstance(view, dict)
+        and isinstance(view.get("definition"), dict)
+        and "concept" in view["definition"]
+    ):
+        Query(req, view)
     if not isinstance(view, dict) or "library" not in view:
         return
     from ..dialogue.schema import Bookmark, valid

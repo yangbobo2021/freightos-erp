@@ -173,6 +173,8 @@ def criteria(q, text, report, metric, group, old):
     old = old or {}
     keep = old.get("report") == report.key
     output = dict(report=report.key, metric=metric)
+    if old.get("concept") and not CLEAR.search(markers):
+        output["concept"] = old["concept"]
     if old.get("q") and not CLEAR.search(markers):
         output["q"] = old["q"]
     if keep and old.get("by"):

@@ -29,6 +29,7 @@ Q_KEYS = (
     "slice",
     "segment",
     "include",
+    "concept",
 )
 TRANSPORT_KEYS = {
     "page",
@@ -94,6 +95,8 @@ class Query:
     today: date
     money: "Valuation | None" = None
     reader: tuple = ()
+    cohort: frozenset | None = None
+    concept: dict | None = None
 
     @property
     def duration(self):
@@ -115,6 +118,7 @@ class Query:
             q=self.q,
             sort=self.sort,
             **(self.money.scope() if self.money else {}),
+            **(dict(concept=self.concept["token"]) if self.concept else {}),
             **{"f_" + k: v for k, v in self.filters.items()},
         )
 

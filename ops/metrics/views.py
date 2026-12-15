@@ -72,6 +72,12 @@ def validated(request, params):
         raise ValidationError("报表不可用。")
     q = parse(reports[key], params)
     q.reader = (request.member.pk, request.member.role)
+    if "concept" in params:
+        if key not in ("volume", "service", "profit"):
+            raise ValidationError("所选报表没有可复用的单票口径。")
+        from ..explore.publication import report_scope
+
+        q.cohort, q.concept = report_scope(request, params["concept"])
     return bind(request, q, params)
 
 

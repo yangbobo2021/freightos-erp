@@ -76,9 +76,7 @@ def display(request, view, op, value):
         view["filters"] = changes
         if op == "reset":
             view["definition"] = {
-                k: v
-                for k, v in view.get("definition", {}).items()
-                if k not in ("where", "as_of", "concept")
+                k: v for k, v in view.get("definition", {}).items() if k not in ("where", "as_of")
             }
     elif op in ("sort", "group", "columns", "add", "remove"):
         if not isinstance(value, list) or any(not isinstance(key, str) for key in value):

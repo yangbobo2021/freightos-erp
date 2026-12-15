@@ -141,12 +141,14 @@ class WorkAssistant(Assistant):
                 raise PermissionDenied()
             thread = service.load(request, uid, writable=True) if uid else None
             guard(request, view)
+            service.guard_reply(request, reply)
             seen = references.references_in_answer(reply)
             if memory.get("shipment"):
                 seen.append({"kind": "shipments", "id": memory["shipment"]})
             if request.data.get("shipment"):
                 seen.append({"kind": "shipments", "id": request.data["shipment"]})
             if adjusted:
+                guard(request, values["view"])
                 if references.freeze(request, selected) != watched:
                     raise Conflict()
                 selected = schema.selected(values["view"])

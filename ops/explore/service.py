@@ -13,7 +13,7 @@ from ..actions.definition import check_keys
 from ..dialogue import schema
 from ..money import formatted
 from ..semantics.fields import scalar
-from . import measures
+from . import concepts, measures
 from .expressions import absent, instant, invalid, predicate
 from .financial import valuation
 from .graph import Node
@@ -38,7 +38,7 @@ DEFAULTS = {
     "tasks": "number title shipment.number priority due_on completed_at",
 }
 SHAPE = ("kind", "columns", "filters", "sort", "group", "layout", "definition")
-FEATURES = ("where", "metrics", "chart", "mark", "as_of", "valuation", "calculations")
+FEATURES = ("where", "metrics", "chart", "mark", "as_of", "valuation", "calculations", "concept")
 
 
 def canonical(v):
@@ -68,6 +68,22 @@ class Query:
         view = self.view = strip(schema.checked(dict(view=raw))["view"])
         d = view.get("definition", {})
         check_keys(d, FEATURES)
+        self.term = None
+        locked = {}
+        rules = {}
+        if "concept" in d:
+            self.term = concepts.resolve(request, d["concept"], view.get("kind"))
+            locked = self.term.parameters
+            rules = locked.get("definition", {})
+            # Check the whole published projection, even if the caller has hidden columns.
+            try:
+                Query(request, locked)
+            except concepts.HIDDEN as error:
+                from rest_framework.exceptions import NotFound
+
+                raise NotFound() from error
+            if "valuation" in d or "as_of" in d:
+                raise invalid("valuation/as_of")
         at = instant(d["as_of"], True) if "as_of" in d else None
         if at and (timezone.localdate(at) > timezone.localdate() or "valuation" in d):
             raise invalid("as_of")
@@ -77,10 +93,17 @@ class Query:
         ):
             raise invalid("chart/mark")
         kind = view.get("kind")
-        node = self.root = Node(request, kind, at, valuation(request, d.get("valuation")))
+        node = self.root = Node(
+            request,
+            kind,
+            at,
+            valuation(request, rules.get("valuation") if self.term else d.get("valuation")),
+        )
         calcs = d.get("calculations", [])
         if not isinstance(calcs, list) or len(calcs) > 12:
             raise invalid("calculations")
+        for item in rules.get("calculations", []):
+            measures.make(node, item)
         for item in calcs:
             measures.make(node, item)
         cols = distinct(view.get("columns") or DEFAULTS[kind].split())
@@ -99,16 +122,20 @@ class Query:
         for f in [*distinct([k.removeprefix("-") for k in self.sort]), *self.group]:
             if node.field(f)["type"] == "json":
                 raise invalid(f)
-        for key, v in view.get("filters", {}).items():
+        for key, v in [*locked.get("filters", {}).items(), *view.get("filters", {}).items()]:
             if key == "q":
                 node.filters.append(node.search(v))
             else:
                 node.filters.append(predicate(node, dict(field=key, op="eq", value=v)))
+        if "where" in rules:
+            node.filters.append(predicate(node, rules["where"]))
         if "where" in d:
             node.filters.append(predicate(node, d["where"]))
         if d.get("mark") == "exceptions":
             node.annotate()
-        self.metrics = measures.prepare(node, d.get("metrics", []))
+        metrics = measures.prepare(node, d.get("metrics", []))
+        baseline = measures.prepare(node, rules.get("metrics", []))
+        self.metrics = list({row[0]: row for row in [*baseline, *metrics]}.values())
 
     def display(self, key, values):
         value = values.get(key)
@@ -155,6 +182,10 @@ class Query:
             valuation=node.fx.basis() if node.fx else None,
             role=self.req.member.role,
         )
+        if self.term:
+            self.basis["concept"] = dict(
+                **concepts.label(self.term), parameters=self.term.parameters
+            )
         sign([self.view, self.basis])
         groups = defaultdict(list)
         reasons = Counter()
