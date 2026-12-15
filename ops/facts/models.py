@@ -68,6 +68,7 @@ class Original(Record):
     archived_at = m.DateTimeField(null=True)
     hold = m.CharField(max_length=400, blank=True)
     retention_until = m.DateTimeField(null=True)
+    pending = m.JSONField(default=dict)
     disposed_at = m.DateTimeField(null=True)
 
     class Meta:

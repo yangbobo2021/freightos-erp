@@ -5,6 +5,7 @@ import io
 
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
+from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -106,8 +107,9 @@ class Timeline(Scoped, APIView):
         ws = request.workspace
         history = versions(ws, source.resource, pk)
         p = request.query_params
-        start = (positive_id(p.get("page", 1)) - 1) * PAGE
-        since = (positive_id(p.get("events", 1)) - 1) * PAGE
+        integer = serializers.IntegerField(min_value=1, max_value=1000000)
+        start = (integer.run_validation(p.get("page", 1)) - 1) * PAGE
+        since = (integer.run_validation(p.get("events", 1)) - 1) * PAGE
         recent = list(history[start : start + PAGE + 1])
         view = (
             get_object_or_404(history, ordinal=positive_id(p["at"]))
@@ -127,7 +129,11 @@ class Timeline(Scoped, APIView):
                 source, check(view), check(against) if against else None, obj, admins
             )
             if view.ordinal == 1:
-                continuity = "baseline" if view.before else "created"
+                continuity = (
+                    "baseline"
+                    if view.before or view.operation.context.get("baseline")
+                    else "created"
+                )
             else:
                 prior = history.get(ordinal=view.ordinal - 1)
                 check(prior)

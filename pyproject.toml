@@ -24,6 +24,11 @@ dependencies = [
     "phonenumberslite>=9,<10",
 ]
 
+[project.optional-dependencies]
+vault = [
+    "boto3>=1.36,<2",
+]
+
 [dependency-groups]
 dev = [
     "ruff>=0.12",

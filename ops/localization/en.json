@@ -2164,5 +2164,9 @@
   "请从本次来件选择一份可以核对的签收记录。": "Select a verifiable delivery record from this notice.",
   "请核对更正内容并注明更正依据。": "Check the corrected values and give the reason for the change.",
   "历史依据校验失败，请联系主管核实。": "The historical record could not be verified. Contact a supervisor.",
-  "原件已处置或校验不通过，不能下载。": "The retained copy is no longer available or failed verification."
+  "原件已处置或校验不通过，不能下载。": "The retained copy is no longer available or failed verification.",
+  "请先在部署环境启用这个归档位置。": "Enable this archive location on the server first.",
+  "不可变归档需要启用对象锁和有限的保留期限。": "Immutable archiving requires Object Lock and a retention period.",
+  "归档日期须早于保留到期日。": "Archive before retention expires.",
+  "原件仍受保护或处置预览已变化。": "The copy is still protected or the disposal preview changed."
 }

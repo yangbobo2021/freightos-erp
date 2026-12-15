@@ -3,7 +3,9 @@ import hashlib
 from datetime import timedelta
 
 from django.utils import timezone
+from rest_framework.exceptions import APIException
 
+from ..adapters import vault
 from .models import Custody, EvidencePolicy, Original
 
 
@@ -47,18 +49,25 @@ def retain(item, field, actor, raw):
     return dict(original=str(entry.uid), size=entry.size, sha256=sha)
 
 
-def unavailable():
-    from rest_framework.exceptions import APIException
+class OriginalUnavailable(APIException):
+    default_detail = "原件已处置或校验不通过，不能下载。"
+    status_code = 409
 
-    error = APIException("原件已处置或校验不通过，不能下载。")
-    error.status_code = 409
-    return error
+
+def unavailable():
+    return OriginalUnavailable()
 
 
 def read_bytes(item):
-    if item.disposed_at or item.payload is None:
+    if item.disposed_at:
         raise unavailable()
-    raw = bytes(item.payload)
+    if item.payload is None:
+        try:
+            raw = vault.get(item.workspace_id, item.uid, item.sha256, item.location)
+        except Exception as exc:
+            raise unavailable() from exc
+    else:
+        raw = bytes(item.payload)
     if len(raw) != item.size or hashlib.sha256(raw).hexdigest() != item.sha256:
         raise unavailable()
     return raw

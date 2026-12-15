@@ -35,6 +35,7 @@ from .imports import Imports, SheetPreview
 from .insights import Analytics, Decisions, History, Overview, Ports
 from .interfaces.catalogue import Directory, RecordFacts
 from .interfaces.evidence import Download, Timeline
+from .interfaces.retention import Inventory, Policy, Retained
 from .ledger import Remittances
 from .metrics.branches import Branches
 from .metrics.saved import SavedViews
@@ -155,6 +156,9 @@ urlpatterns = (
         path("overview/", Overview.as_view()),
         path("decisions/", Decisions.as_view()),
         path("ports/", Ports.as_view()),
+        path("evidence/policy/", Policy.as_view()),
+        path("evidence/retained/", Inventory.as_view()),
+        path("evidence/retained/<uuid:uid>/", Retained.as_view()),
         path("evidence/<slug:kind>/<int:pk>/", Timeline.as_view()),
         path("evidence/<slug:kind>/<int:pk>/originals/<uuid:uid>/", Download.as_view()),
         path("semantics/", Directory.as_view()),
