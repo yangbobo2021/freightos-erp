@@ -244,3 +244,4 @@ meta.md       规约的规约
 | [podmail.md](packages/podmail.md) | 从签收来件确认交接 |
 | [modeluse.md](packages/modeluse.md) | 外部模型调用核对 |
 | [layers.md](packages/layers.md) | 模块边界与自动核对 |
+| [semantics.md](packages/semantics.md) | 货代语义目录 |

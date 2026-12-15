@@ -33,6 +33,7 @@ from .freight import Cargo, Legs
 from .handover.urls import urlpatterns as handover_urls
 from .imports import Imports, SheetPreview
 from .insights import Analytics, Decisions, History, Overview, Ports
+from .interfaces.catalogue import Directory, RecordFacts
 from .ledger import Remittances
 from .metrics.branches import Branches
 from .metrics.saved import SavedViews
@@ -153,6 +154,8 @@ urlpatterns = (
         path("overview/", Overview.as_view()),
         path("decisions/", Decisions.as_view()),
         path("ports/", Ports.as_view()),
+        path("semantics/", Directory.as_view()),
+        path("semantics/<slug:kind>/<int:pk>/", RecordFacts.as_view()),
         path("search/", Search.as_view()),
         path("performance/", Operations.as_view()),
         path("performance/followups/", service_review.Review.as_view()),

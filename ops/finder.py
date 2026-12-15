@@ -34,6 +34,7 @@ from .models import (
 from .opening.models import OpeningBatch
 from .payables.models import SupplierPacket
 from .sales.models import Opportunity
+from .semantics.catalogue import BY_MODEL
 
 
 @dataclass(frozen=True)
@@ -277,6 +278,8 @@ def choices(req, c, terms, start, size):
     query = (
         c.source.objects.filter(workspace=req.workspace) if isinstance(c.source, type) else c.source
     )
+    if (subject := BY_MODEL.get(query.model)) and req.member.role not in subject.roles:
+        query = query.none()
     if c.source is Task:
         query = product.tasks(req.workspace, query)
     predicate = Q()
@@ -345,6 +348,8 @@ class Search(Scoped, APIView):
         matches = []
         for family, hits in buckets.items():
             c = indexes[family]
+            model = c.source if isinstance(c.source, type) else c.source.model
+            source = BY_MODEL.get(model)
             for _, pk, number, label, reference, rank in hits[:size]:
                 matches.append(
                     (
@@ -356,9 +361,9 @@ class Search(Scoped, APIView):
                             number=number,
                             label=label or "",
                             reference=reference or "",
-                            title=pair(c.title),
+                            title=pair(source.title if source else c.title),
                             section=c.section,
-                            path=f"/{family}/{pk}",
+                            path=f"/{source.route if source else family}/{pk}",
                             more=len(hits) > size,
                         ),
                     )
