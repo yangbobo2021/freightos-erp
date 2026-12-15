@@ -121,7 +121,7 @@ def settlement(client):
     return result
 
 
-def model_contract(server):
+def model_contract(server, *, installed=False):
     """Exercise provider changes only inside this disposable rehearsal instance."""
     root = server.folder
     dedicated = root / "keys" / "glm_standard"
@@ -149,6 +149,17 @@ def model_contract(server):
         for service in ("maintenance", "db", "gateway"):
             item = compiled["services"][service]
             assert "optional_model" not in {s["source"] for s in item.get("secrets", [])}
+        if installed and name == "bigmodel":
+            candidate.run(
+                "app",
+                "python",
+                "-c",
+                "from portfold import settings as s; "
+                "assert s.PRODUCTION and not s.LOCAL_GLM; "
+                "assert s.AI_PROVIDER == 'bigmodel' and s.GLM_MODEL == 'glm-5.3-flash'; "
+                "assert s.GLM_API_KEY == 'synthetic-rehearsal-only' and not s.OPENAI_API_KEY; "
+                f"assert s.AI_TRAINING_ONLY is {scope == '1'}",
+            )
 
     def refused(config):
         save(root, config)
@@ -183,7 +194,6 @@ def model_contract(server):
 
 
 def inspect(server):
-    model_contract(server)
     server.apply("validate", [])
     config = server.compose(
         "--profile", "operations", "config", "--format", "json", capture_output=True
@@ -208,6 +218,7 @@ def inspect(server):
         text=True,
     ).strip()
     assert revision == server.revision
+    model_contract(server, installed=True)
     server.apply("db", [])
     server.apply("migrate", [])
     server.run(
