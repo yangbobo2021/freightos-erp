@@ -13,7 +13,10 @@ from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
 from django.core.management.base import CommandError
 from django.db import connection, transaction
 from django.utils import timezone
+from rest_framework.exceptions import APIException
 
+from ops.facts.models import Original
+from ops.facts.originals import read_bytes
 from ops.models import Audit, Membership, Role, Workspace
 from scripts.read_handback import VERSION, verify
 
@@ -25,11 +28,24 @@ from .records import OMIT, datasets
 
 def original(z, model, row, column, totals):
     data = row[column]
+    if model == "original" and row["disposed_at"] is None:
+        try:
+            data = read_bytes(Original(**row))
+        except APIException as exc:
+            raise CommandError(
+                f"Original checksum or archive failed in {model} #{row['id']}."
+            ) from exc
     if data is None:
         return
     checksum = hashlib.sha256(data).hexdigest()
     if ORIGINALS.get("ops_" + model) == column:
-        field = "source_hash" if column == "original" else "checksum"
+        field = (
+            "sha256"
+            if model == "original"
+            else "source_hash"
+            if column == "original"
+            else "checksum"
+        )
         if (column != "original" or not row.get("portal_id")) and row.get(field) != checksum:
             raise CommandError(f"Original checksum differs in {model} #{row['id']}.")
     path = f"originals/{model}/{row['id']}/{column}.bin"

@@ -45,3 +45,20 @@ def retain(item, field, actor, raw):
             details=dict(sha256=sha, size=entry.size, policy=rule.version if rule else None),
         )
     return dict(original=str(entry.uid), size=entry.size, sha256=sha)
+
+
+def unavailable():
+    from rest_framework.exceptions import APIException
+
+    error = APIException("原件已处置或校验不通过，不能下载。")
+    error.status_code = 409
+    return error
+
+
+def read_bytes(item):
+    if item.disposed_at or item.payload is None:
+        raise unavailable()
+    raw = bytes(item.payload)
+    if len(raw) != item.size or hashlib.sha256(raw).hexdigest() != item.sha256:
+        raise unavailable()
+    return raw

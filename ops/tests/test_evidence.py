@@ -84,3 +84,67 @@ class LineCapture(BillCase):
             self.assertTrue(row.before["reserved"])
             self.assertFalse(row.after["reserved"])
             self.assertEqual(row.operation.reasoning, "No longer required")
+
+
+class History(IntakeCase):
+    def test_historical_reconstruction_and_current_rights(self):
+        path, review = self.data()
+        quote = self.quote(review)
+        timeline = self.call("get", "evidence/" + path)
+        self.assertEqual(timeline["current"]["state"], "quoted")
+        self.assertEqual(timeline["continuity"], "continuous")
+        first = self.call("get", "evidence/" + path, {"at": 1})
+        self.assertEqual(first["continuity"], "created")
+        self.assertEqual(first["selected"]["after"]["state"], "new")
+        self.assertEqual(first["selected"]["changed_since"]["state"], ["new", "quoted"])
+        reviewed = self.call("get", "evidence/" + path, {"at": 2, "compare": 1})
+        self.assertEqual(reviewed["selected"]["changes"]["state"], ["new", "reviewed"])
+        self.assertIn("review", [e["action"] for e in reviewed["events"]])
+        self.assertIn("quotes", [v["kind"] for v in reviewed["related"]])
+        self.assertEqual(
+            self.call("get", f"evidence/quotes/{quote['id']}")["current"]["customer"],
+            self.client_org["id"],
+        )
+        self.use(self.member("ops"), self.workspace)
+        visible = self.call("get", "evidence/" + path)
+        self.assertNotIn("quotes", [v["kind"] for v in visible["related"]])
+        self.call("get", f"evidence/quotes/{quote['id']}", status=404)
+        self.use(self.owner, self.remote)
+        self.call("get", "evidence/" + path, status=404)
+
+    def test_archive_download_digest_and_cross_source_check(self):
+        path, review = self.data()
+        source = self.call("get", "evidence/" + path)
+        attachment = next(v for v in source["related"] if v["kind"] == "attachments")
+        key = attachment["records"][0]["id"]
+        record = self.call("get", f"evidence/attachments/{key}")
+        item = record["originals"][0]
+        self.assertEqual(item["name"], "packing.csv")
+        target = f"evidence/attachments/{key}/originals/{item['uid']}"
+        response = self.client.get("/api/" + target + "/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["X-Content-SHA256"], item["sha256"])
+        self.assertEqual(b"".join(response.streaming_content), b"Packages,Volume\n14,1.3\n")
+        self.call("get", f"evidence/{path}/originals/{item['uid']}", status=404)
+        self.use(self.owner, self.remote)
+        self.call("get", target, status=404)
+        self.use(self.owner, self.workspace)
+        Original.objects.filter(uid=item["uid"]).update(payload=b"wrong file")
+        self.call("get", target, status=409)
+
+    def test_missing_preupgrade_and_modified_event(self):
+        older = Customer.objects.create(name="Earlier", workspace=self.workspace, number="LEGACY")
+        key = f"customers/{older.pk}"
+        first = self.call("get", "evidence/" + key)
+        self.assertIsNone(first["selected"])
+        self.assertEqual(first["continuity"], "unknown")
+        self.call("patch", key, {"address": "New"}, version=1)
+        change = self.call("get", "evidence/" + key)
+        self.assertEqual(change["continuity"], "baseline")
+        self.assertEqual(change["selected"]["changes"]["address"], ["", "New"])
+        Customer.objects.filter(pk=older.pk).update(terms_days=8)
+        self.call("patch", key, {"address": "Latest"}, version=2)
+        gap = self.call("get", "evidence/" + key)
+        self.assertEqual(gap["continuity"], "gap")
+        Audit.objects.filter(pk=gap["events"][0]["id"]).update(changes={})
+        self.call("get", "evidence/" + key, status=409)

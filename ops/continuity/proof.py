@@ -14,6 +14,7 @@ from django.core.management.base import CommandError
 CHECK_TABLES = ("ops_workspace", "ops_audit", "ops_document", "ops_charge")
 DISCARD = ("django_session", "ops_invitation", "ops_clientinvite")
 ORIGINALS = {
+    "ops_original": "payload",
     "ops_document": "data",
     "ops_enquiry": "original",
     "ops_enquiryreply": "original",
@@ -113,7 +114,7 @@ def inventory(db, pg, *, restored=False, legacy=False):
             checksum = hashlib.sha256(encode(columns) + b"\n")
             originals = ORIGINALS.get(table)
             mail = originals == "original"
-            field = "source_hash" if mail else "checksum"
+            field = "sha256" if table == "ops_original" else "source_hash" if mail else "checksum"
             verify = originals in columns and field in columns
             portal = columns.index("portal_id") if mail and "portal_id" in columns else None
             count = 0

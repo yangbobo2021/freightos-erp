@@ -20,6 +20,7 @@ OMIT = {"LoginAttempt", "Invitation", "ClientInvite", "ClientWrite", "Receipt", 
 # Both offices' identifiers inhabit the same rows. Only publish the operator-facing views.
 SHARED = {"OfficeLink", "OfficeTransfer", "ExchangeEvent", "ExchangeFile", "ExchangeHouse"}
 THROUGH = {
+    "OperationEvent": ("operation", "event"),
     "ExciseReturn_moves": ("excisereturn", "excisemove"),
     "Screening_controls": ("screening", "tradecontrol"),
     "Screening_editions": ("screening", "screeninglist"),

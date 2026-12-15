@@ -127,6 +127,11 @@ class ArchiveCase(TransactionTestCase):
             self.assertEqual(
                 bytes(db.execute("SELECT data FROM ops_attachment").fetchone()[0]), self.file
             )
+            copies = db.execute("SELECT resource,payload FROM ops_original").fetchall()
+            self.assertEqual(
+                {kind: bytes(raw) for kind, raw in copies},
+                {"enquiry": self.email, "attachment": self.file},
+            )
             for table in ("ops_audit", "ops_receipt"):
                 self.assertGreater(db.execute(f"SELECT count(*) FROM {table}").fetchone()[0], 0)
             self.assertEqual(db.execute("SELECT count(*) FROM django_session").fetchone()[0], 0)
@@ -154,8 +159,8 @@ class Backup(ArchiveCase):
             self.assertIn("Restore to compare", verified)
         meta = archive.verify(self.filepath)
         proof = meta["inventory"]
-        self.assertEqual(proof["files"], 2)
-        self.assertEqual(proof["checked"], 2)
+        self.assertEqual(proof["files"], 4)
+        self.assertEqual(proof["checked"], 4)
         self.assertNotIn("Pre-alert", str(proof))
         target = self.destination()
         result = self.command("restore", self.filepath, "--to", target)

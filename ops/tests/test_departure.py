@@ -125,7 +125,7 @@ class Departure(ArchiveCase):
         make("new")
         plan = self.status()
         self.assertNotEqual(plan["confirm"], paused["confirm"])
-        self.assertEqual(plan["workspaces"][0]["handback"]["files"], 2)
+        self.assertEqual(plan["workspaces"][0]["handback"]["files"], 4)
         receipts = self.root / "receipts.json"
         receipts.write_text("[]")
         with self.assertRaisesMessage(CommandError, "one receipt"):

@@ -99,11 +99,16 @@ class Handback(ArchiveCase):
         info = Audit.objects.get(action="handback_ready")
         self.assertIsNone(info.user)
         self.assertEqual(info.changes["sha256"], self.sha)
-        self.assertEqual(info.changes["files"], 2)
+        self.assertEqual(info.changes["files"], 4)
         charge = json.loads(self.independent("--table", "charge"))
         self.assertEqual((charge["currency"], charge["amount"]), ("KWD", "192.307"))
         with ZipFile(self.archive) as z:
             manifest = json.loads(z.read("manifest.json"))
+            copies = [json.loads(row) for row in z.read("records/original.jsonl").splitlines()]
+            self.assertEqual(
+                {row["resource"]: z.read(row["payload"]["path"]) for row in copies},
+                {"enquiry": self.email, "attachment": self.file},
+            )
             fields = manifest["tables"]["charge"]["fields"]
             self.assertEqual(fields["amount"]["scale"], 3)
             self.assertEqual(fields["service_customer_id"]["references"], "customer")
