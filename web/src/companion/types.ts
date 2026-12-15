@@ -20,7 +20,7 @@ export type Definition = {
   metrics?: string[]
   chart?: string
   as_of?: string
-  concept?: string
+  concept?: { id: number; version: number }
   valuation?: { sheet: number; currency: string; valuation_on: string }
   calculations?: { key: string; title: string; op: string; left: string; right: string }[]
 }

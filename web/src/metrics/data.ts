@@ -62,6 +62,11 @@ export type Finance = {
     | null
 }
 export type Result = {
+  concept?: import("../explore/data").Term & {
+    token: string
+    counts: { matched: number; missing: number }
+    digest: string
+  }
   question_context: string
   finance: Finance | null
   version: string

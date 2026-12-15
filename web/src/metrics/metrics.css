@@ -697,3 +697,45 @@
     justify-content: center;
   }
 }
+
+.mt-definition,
+.mt-definition label,
+.mt-definition button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.mt-definition {
+  border: 1px solid #c9e1df;
+  background: #f1f9f8;
+  border-radius: 10px;
+  color: #255f60;
+  padding: 11px 15px;
+  font-size: 13px;
+  gap: 8px 16px;
+  overflow-wrap: anywhere;
+}
+.mt-definition label {
+  font-weight: 550;
+  max-width: 100%;
+}
+.mt-definition select {
+  max-width: min(285px, 100%);
+  min-width: 0;
+  border: 1px solid #c2d8d6;
+  border-radius: 6px;
+  background: #fff;
+  padding: 6px 9px;
+  font: inherit;
+  color: var(--ink);
+}
+.mt-definition button {
+  margin-left: auto;
+}
+.mt-definition small {
+  width: 100%;
+  font-size: 12px;
+  color: #496b75;
+}

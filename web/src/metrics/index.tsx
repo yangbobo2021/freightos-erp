@@ -12,6 +12,7 @@ import { Valuation } from "./valuation"
 import { Toolbar } from "./controls"
 import { Records } from "./records"
 import { SavedActions } from "./saved"
+import { DefinitionScope, acceptsConcept } from "./concept"
 import "./metrics.css"
 
 export default function Performance() {
@@ -60,6 +61,7 @@ export default function Performance() {
   }
   function switchTo(next: Report) {
     const fresh = new URLSearchParams({ report: next.key })
+    if (acceptsConcept(next.key) && params.has("concept")) fresh.set("concept", params.get("concept")!)
     if (next.future === !!r?.report.future) {
       for (const k of ["from_on", "through", "grain"]) if (params.has(k)) fresh.set(k, params.get(k)!)
       for (const k of [
@@ -210,6 +212,7 @@ export default function Performance() {
         <Load {...result} />
       ) : (
         <div aria-busy={result.loading} className="mt-sheet">
+          {acceptsConcept(r.report.key) && <DefinitionScope data={r} change={change} />}
           <Toolbar data={r} change={change} />
           <Valuation data={r} change={change} />
           <Metrics data={r} change={change} />

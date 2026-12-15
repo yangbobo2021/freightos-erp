@@ -23,6 +23,7 @@ import { useDesk } from "../companion/view"
 import type { Pair, View } from "../companion/types"
 import { pointer, definition, projected, type Answer, type Catalogue, type Subject } from "./data"
 import { Chips } from "./filters"
+import { Concepts } from "./concepts"
 import { Controls, type Menu } from "./tools"
 import { Rollup } from "./chart"
 import { Scope, Records } from "./records"
@@ -180,6 +181,7 @@ function Board({
       />
       <div className="ex-panel">
         <Library answer={answer} current={current} again={again} />
+        <Concepts tools={tools} answer={answer} refresh={refresh} />
         {!frozen && (
           <>
             <div className="ex-bar">
@@ -196,17 +198,19 @@ function Board({
                 ))}
               </select>
               <div className="ex-options">
-                {buttons.map(([key, Icon, pair]) => (
-                  <button
-                    key={key}
-                    className="plain"
-                    aria-expanded={mode === key}
-                    onClick={() => set(mode === key ? undefined : key)}
-                  >
-                    <Icon size={15} />
-                    {t(...pair)}
-                  </button>
-                ))}
+                {buttons
+                  .filter(([key]) => key !== "time" || !view.definition?.concept)
+                  .map(([key, Icon, pair]) => (
+                    <button
+                      key={key}
+                      className="plain"
+                      aria-expanded={mode === key}
+                      onClick={() => set(mode === key ? undefined : key)}
+                    >
+                      <Icon size={15} />
+                      {t(...pair)}
+                    </button>
+                  ))}
               </div>
               <div className="ex-line ex-end">
                 {last && (

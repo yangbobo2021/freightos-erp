@@ -15,7 +15,7 @@ async function query(p: Page, words: string) {
   expect(response.ok(), (await response.text()).slice(0, 350)).toBeTruthy()
   return response.json()
 }
-export async function scene(browser: Browser, add: Add) {
+export async function scene(browser: Browser, add: Add, payable = "970") {
   const party = "景澜科技 " + unique()
   const customer = await add("customers", { name: party, terms_days: 75 })
   const job = await add("shipments", {
@@ -54,7 +54,7 @@ export async function scene(browser: Browser, add: Add) {
           {
             charge: charge.id,
             version: charge.version,
-            amount: expense ? "970" : "1030",
+            amount: expense ? payable : "1030",
             tax: expense ? "10" : "30",
             reason: "Excess distance",
           },
@@ -231,4 +231,92 @@ test("Pin a private view, compare live rows to its snapshot, then publish and wi
   } finally {
     await peer.close()
   }
+})
+
+test("A lead publishes a definition and reuses its exact revision in chat, work and reports", async ({
+  page: p,
+  add,
+  browser,
+}) => {
+  const name = "低质量业务" + unique()
+  const job = await scene(browser, add, "990")
+  const other = await scene(browser, add)
+  await p.setViewportSize({ width: 1480, height: 980 })
+  await p.goto("/shipments")
+  await button(p, "打开助手").click()
+  const result = await query(p, "查询毛利率低于 3% 且客户账期超过 60 天的业务")
+  expect(result.interaction.result.counts.matched).toBeGreaterThan(0)
+  await button(dialog(p), "收起助手").click()
+  const board = p.locator(".ex-page"),
+    box = board.locator(".ex-terms")
+  await expect(board.locator(".ex-grid")).toContainText(job.number)
+  await expect(board.locator(".ex-grid")).not.toContainText(other.number)
+  await button(box, "发布为企业口径").click()
+  await box.getByLabel("口径名称").fill(name)
+  await box.getByLabel("业务含义").fill("实际毛利率低于 3% 且客户账期超过 60 天")
+  await box.getByLabel("变更原因").fill("对账后逐票复核")
+  await button(box, "预览口径").click()
+  await expect(box.locator(".ex-confirm")).toContainText(name + " · v1")
+  await expect(box.locator(".ex-fixed")).toContainText("毛利率")
+  await fit(p)
+  await capture(p, "term-preview")
+  await button(box, "确认发布").click()
+  await expect(box.locator(".ex-line").first()).toContainText(name)
+  await button(box, "移除口径").click()
+  await expect(board.locator(".ex-grid")).toContainText(other.number)
+  await button(p, "打开助手").click()
+  const again = await query(p, "查询" + name)
+  expect(again.interaction.result.basis.concept.version).toEqual(1)
+  await expect(dialog(p)).toContainText(name + " · v1")
+  await button(dialog(p), "收起助手").click()
+  await expect(board.locator(".ex-grid")).toContainText(job.number)
+  await p.setViewportSize({ width: 375, height: 800 })
+  await board
+    .locator(".ex-cards")
+    .getByLabel("选中 " + job.number)
+    .check()
+  await button(box, "交办复核 · " + job.number).click()
+  await box.getByLabel("交办说明").fill("请与客户经理核实结算安排")
+  await button(box, "预览任务").click()
+  await expect(box.locator(".ex-confirm")).toContainText("结算安排")
+  await fit(p)
+  await capture(p, "term-task")
+  await button(box, "确认交办").click()
+  await expect(box.locator(".ex-confirm")).toHaveCount(0)
+  await box.getByRole("link", { name: "按此口径分析" }).click()
+  const report = p.locator(".mt-definition")
+  await expect(report).toContainText("实际毛利率低于 3%")
+  await expect(p.locator(".mt-records")).toContainText(job.number)
+  await expect(p.locator(".mt-records")).not.toContainText(other.number)
+  await fit(p)
+  await p.setViewportSize({ width: 1480, height: 980 })
+  await button(report, "核对企业口径").click()
+  await button(box, "企业口径").click()
+  await box.getByLabel("查找企业口径").fill(name)
+  await button(box, "修订口径").click()
+  await board
+    .locator(".ex-panel > .ex-chips")
+    .getByRole("button", { name: /^实际毛利率/ })
+    .click()
+  await board.locator(".ex-edit input").fill("5")
+  await button(board, "更新条件").click()
+  await expect(board.locator(".ex-grid")).toContainText(other.number)
+  await box.getByLabel("业务含义").fill("毛利率低于 5% 且账期超过 60 天")
+  await box.getByLabel("变更原因").fill("扩大复核范围")
+  await button(box, "预览口径").click()
+  await expect(box.locator(".ex-confirm")).toContainText(name + " · v2")
+  await button(box, "确认发布").click()
+  await expect(box.locator(".ex-line").first()).toContainText(name + " · v2")
+  await button(box, "企业口径").click()
+  await button(box, "版本记录").click()
+  await box.getByRole("button", { name: /^v1 ·/ }).click()
+  await expect(box.locator(".ex-versions")).toContainText("对账后逐票复核")
+  await fit(p)
+  await capture(p, "term-history")
+  await button(box, "返回口径列表").click()
+  await button(box, "停用").click()
+  await box.getByLabel("变更原因").fill("本轮复核已结束")
+  await button(box, "预览口径").click()
+  await button(box, "确认停用").click()
+  await expect(box).not.toContainText(name)
 })

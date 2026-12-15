@@ -399,7 +399,6 @@ export function Chips({ view, fields, all, update }: Tools) {
                 mark: undefined,
                 as_of: undefined,
                 valuation: undefined,
-                concept: undefined,
               },
             })
           }}

@@ -1,0 +1,133 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.ex-terms {
+  border-bottom: 1px solid var(--line);
+  padding: 9px 17px;
+  color: #3f5d68;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: 9px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ex-terms strong,
+.ex-terms .plain,
+.ex-terms .link {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+.ex-terms strong {
+  color: #184c48;
+}
+.ex-terms summary {
+  cursor: pointer;
+  color: var(--teal);
+  padding: 5px 0;
+  font-size: 12px;
+}
+.ex-terms .ex-line {
+  gap: 8px 13px;
+}
+.ex-terms .ex-end {
+  margin-left: auto;
+}
+.ex-terms > .btn {
+  justify-self: start;
+}
+.ex-terms small {
+  display: block;
+  color: #526e79;
+  line-height: 1.5;
+  font-size: 12px;
+}
+.ex-terms p {
+  margin: 0;
+  line-height: 1.6;
+}
+.ex-terms form,
+.ex-term-panel,
+.ex-terms-list,
+.ex-terms-list article,
+.ex-confirm,
+.ex-versions,
+.ex-fixed {
+  display: grid;
+  gap: 11px;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.ex-term-panel,
+.ex-assign {
+  background: #f3f7f8;
+  padding: 14px;
+  border-radius: 8px;
+}
+.ex-terms .ex-assign .ex-form {
+  display: flex;
+}
+.ex-terms [hidden],
+.ex-terms .ex-assign .ex-form[hidden] {
+  display: none;
+}
+.ex-terms .ex-terms-list {
+  max-height: 360px;
+  overflow: auto;
+}
+.ex-terms-list article,
+.ex-versions,
+.ex-confirm {
+  border: 1px solid #d9e5e7;
+  background: white;
+  padding: 12px;
+  border-radius: 7px;
+}
+.ex-confirm {
+  border-left: 3px solid var(--teal);
+}
+.ex-terms .ex-wide {
+  flex: 1 1 260px;
+  max-width: 100%;
+}
+.ex-fixed .ex-chips button:last-child,
+.ex-fixed .ex-chips .link {
+  display: none;
+}
+.ex-fixed {
+  font-size: 12px;
+  color: #486778;
+}
+.ex-fixed .ex-chips button {
+  color: #196e66;
+}
+.ex-fixed-more .ex-fixed {
+  padding: 5px 0;
+}
+.ex-terms .ex-checks {
+  font-size: 13px;
+  padding: 8px 0;
+}
+.ex-terms .ex-checks label {
+  font-weight: 400;
+}
+@container explore (max-width:590px) {
+  .ex-terms {
+    padding: 10px 12px;
+  }
+  .ex-terms .ex-end {
+    margin-left: 0;
+  }
+  .ex-term-panel,
+  .ex-assign {
+    padding: 10px;
+  }
+  .ex-terms .ex-line > .icon {
+    margin-left: auto;
+  }
+  .ex-terms .ex-form label {
+    width: 100%;
+    max-width: 100%;
+  }
+  .ex-terms .ex-form > * {
+    width: 100%;
+  }
+}

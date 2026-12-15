@@ -56,6 +56,14 @@ export type Row = Pointer & {
 export type Datum = { value: string | number | null; n: number; unit: string; missing: number }
 export type Totals = Record<string, Datum[]>
 export type Frame = { values: Facts; metrics: Totals }
+export type Term = {
+  id: number
+  version: number
+  title: string
+  summary: string
+  kind: string
+  parameters: View
+}
 export type Answer = {
   captured?: {
     at: string
@@ -72,7 +80,13 @@ export type Answer = {
   fields: Field[]
   columns: string[]
   digest: string
-  basis: { day: string; at?: string; timezone: string; valuation?: { number: string; version: number } }
+  basis: {
+    concept?: Term
+    day: string
+    at?: string
+    timezone: string
+    valuation?: { number: string; version: number }
+  }
   counts: { matched: number; excluded: number; population: number; missing: number }
   reasons: { reason: Pair; count: number }[]
   rows: Row[]
