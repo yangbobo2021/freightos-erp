@@ -13,6 +13,20 @@ def respond(url, *, json, headers, timeout):
     context = codec.loads(json["input"][0]["content"][0]["text"])
     assert set(context) in ({"source"}, {"text"})
     text = next(iter(context.values()))
+    if "Portfold journey import" in text:
+        raise httpx.ReadTimeout("Simulated offline provider")
+    if "Portfold journey export" in text:
+        # Misread the stated quantity. The signed attachment has a third value.
+        quote = next(line.strip() for line in text.splitlines() if line.startswith("Packages:"))
+        assert quote in ("Packages: 11", "Packages: 4")
+        return completed(
+            url,
+            {
+                "items": [
+                    {"field": "packages", "value": "99", "quote": quote, "certainty": "explicit"}
+                ]
+            },
+        )
     assert "本票装的是彩色样本" in text and "毛重：100 kg" in text
     body = {
         "items": [
@@ -33,6 +47,10 @@ def respond(url, *, json, headers, timeout):
             },
         ]
     }
+    return completed(url, body)
+
+
+def completed(url, body):
     return httpx.Response(
         200,
         request=httpx.Request("POST", url),
