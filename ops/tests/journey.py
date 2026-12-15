@@ -201,7 +201,7 @@ class Forwarder(Act, Intake):
                 HTTP_IDEMPOTENCY_KEY=key,
             )
 
-        self.plan = done = book_offer()
+        self.offer_plan = done = book_offer()
         self.assertEqual(book_offer(), done)
         self.assertEqual(done["enquiry"], mail["id"])
         q = self.call("get", f"quotes/{done['quote']}")
@@ -330,7 +330,7 @@ class Forwarder(Act, Intake):
         self.assertEqual(self.get_file(path + "/original"), self.receipt_file)
         self.assertEqual(self.job_record()["stage"], "delivered")
         self.as_role("manager")
-        self.before = self.call("get", f"briefs/{self.plan['id']}/results")
+        self.before = self.call("get", f"briefs/{self.offer_plan['id']}/results")
         self.assertFalse(self.before["evidence"]["money"]["settled"])
         self.assertEqual(self.before["evidence"]["job"]["id"], self.pk)
         self.as_role("finance")
@@ -416,7 +416,7 @@ class Forwarder(Act, Intake):
         reason = dict(reason="Bank returned customer funds")
         self.preview("remittances.reverse", trial, reason, status=403)
         self.as_role("manager")
-        brief = f"briefs/{self.plan['id']}"
+        brief = f"briefs/{self.offer_plan['id']}"
         self.assertTrue(self.call("get", brief + "/results")["evidence"]["money"]["settled"])
         reverse = self.preview("remittances.reverse", trial, reason, channel="human")
         returned = self.confirm(reverse)
@@ -453,7 +453,7 @@ class Forwarder(Act, Intake):
         facts = latest["evidence"]
         self.assertEqual(
             (facts["source"]["id"], facts["quote"]["id"], facts["job"]["id"]),
-            (self.mail["id"], self.plan["quote"], self.pk),
+            (self.mail["id"], self.offer_plan["quote"], self.pk),
         )
         self.assertTrue(facts["money"]["settled"])
         self.call(
@@ -490,7 +490,7 @@ class Forwarder(Act, Intake):
             dict(report="advice", from_on=self.day_on(), through=self.bill_day),
         )
         self.assertEqual(advice["current"]["measures"]["settled"]["value"], "100.00")
-        self.assertIn(self.plan["number"], [r["number"] for r in advice["results"]])
+        self.assertIn(self.offer_plan["number"], [r["number"] for r in advice["results"]])
         replay = self.call("post", "assist", dict(question=self.job_info["number"] + " 本票毛利"))
         self.assertIn(expected, replay["answer"])
         self.assertEqual(self.provider.call_count, 1)
@@ -512,7 +512,7 @@ class Forwarder(Act, Intake):
         self.assertEqual(won["selected"]["changed_since"]["stage"], ["draft", "closed"])
         self.assertEqual(won["selected"]["context"]["action"], "quotes.accept")
         self.assertEqual(won["selected"]["role"], "pricing")
-        quote = trail(f"quotes/{self.plan['quote']}")
+        quote = trail(f"quotes/{self.offer_plan['quote']}")
         self.assertEqual(quote["current"]["enquiry"], self.mail["id"])
         path = f"inbox/{self.mail['id']}"
         checked = trail(path, at=2, compare=1)
@@ -542,7 +542,7 @@ class Forwarder(Act, Intake):
             self.assertEqual(history["current"]["reversed_reason"], v.reversed_reason)
         self.as_role("ops")
         self.call("get", "evidence/" + self.supplier, status=404)
-        self.call("get", f"evidence/quotes/{self.plan['quote']}", status=404)
+        self.call("get", f"evidence/quotes/{self.offer_plan['quote']}", status=404)
         self.use(self.owner, self.remote)
         self.call("get", "evidence/" + self.url, status=404)
         self.call("get", "evidence/" + path, status=404)
