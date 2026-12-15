@@ -11,6 +11,7 @@ from ..interaction.changes import unsupported
 from ..movement import Category, Direction, Mode
 from ..semantics.catalogue import SUBJECTS
 from ..semantics.fields import label
+from ..semantics.indicators import EXTRA
 
 PAGES = {
     "首页": "home",
@@ -61,7 +62,7 @@ ALIASES = {
     "gross weight": "weight",
 }
 OPEN = r"(?:切换(?:到|至)?|跳转(?:到|至)?|打开|进入|open\s+|switch to\s+|go to\s+)"
-VIEW = r"(?:选择|选中|高亮|只看|筛选|增加列|显示列|只显示|隐藏列|移除列|显示字段|列出字段|添加列|清除(?:所有|全部)?筛选|清空筛选|取消分组|取消排序|展开(?:关联|原始)?(?:凭据|证据|单证|原件)|按.+(?:排序|降序|升序|分组)|切到|select\s|highlight\s|filter\s|sort by\s|group by\s|show columns\s|add columns?\s|hide columns?\s|clear filters|show evidence|expand evidence)"
+VIEW = r"(?:统计|汇总|切换为|用.+图|plot |summarize |sum |选择|选中|高亮|只看|筛选|增加列|显示列|只显示|隐藏列|移除列|显示字段|列出字段|添加列|清除(?:所有|全部)?筛选|清空筛选|取消分组|取消排序|展开(?:关联|原始)?(?:凭据|证据|单证|原件)|按.+(?:排序|降序|升序|分组)|切到|select\s|highlight\s|filter\s|sort by\s|group by\s|show columns\s|add columns?\s|hide columns?\s|clear filters|show evidence|expand evidence)"
 TICKET = r"(?:(?:为|给)?(?:本票|这票|这张单票|当前单票|所选单票)?(?:创建|新建|建立|准备|安排|起草)(?:一个|一条)?(今天|明天|后天)?(?:到期的?)?(紧急)?(?:跟进)?任务|(?:create|draft|prepare)\s+(?:an?\s+)?(urgent\s+)?(?:follow-up )?task(?: due (today|tomorrow))?)[\s:：,，]+(.+)"
 EDIT = r"(?:(?:将|把)?(?:本票|这票|单票|所选单票)?(客户参考号|参考号|贸易条款|订舱号|分单号|备注)(?:修改为|改为|改成|更新为|填为|设为)|(?:change|set|update) (?:the )?(reference|incoterm|booking|notes) to )\s*(.+)"
 
@@ -71,9 +72,29 @@ def names(kind, words):
     if not spec:
         raise unsupported()
     keys = {name.casefold(): k for k in spec.fields for name in [k, *label(spec, k).split("|")]}
+    keys.update(
+        {
+            name.casefold(): item.name
+            for item in EXTRA.get(kind, ())
+            for name in [item.name, *item.title.split("|")]
+        }
+    )
     keys.update(ALIASES)
     if kind == "shipments":
-        keys.update({"客户": "customer_name", "customer": "customer_name", "状态": "stage"})
+        keys.update(
+            {
+                "客户": "customer_name",
+                "customer": "customer_name",
+                "状态": "stage",
+                "客户账期": "customer.terms_days",
+                "毛利率": "margin_pct",
+                "毛利": "actual_profit",
+                "目的港超支率": "destination_overrun_pct",
+                "margin": "margin_pct",
+                "gross profit": "actual_profit",
+                "credit term": "customer.terms_days",
+            }
+        )
     else:
         keys["状态"] = "state"
     result = []
@@ -143,6 +164,30 @@ def fill(text, view, request):
 
 
 def part(text, kind):
+    if hit := re.fullmatch(
+        r"(?:(?:切换为|用|切到|显示|plot )\s*(柱状图|条形图|折线图|环形图|bar chart|line chart|donut chart)(?:展示|显示)?)",
+        text,
+        re.I,
+    ):
+        return [
+            dict(
+                op="chart",
+                value={
+                    "折线图": "line",
+                    "line chart": "line",
+                    "环形图": "donut",
+                    "donut chart": "donut",
+                }.get(hit[1].casefold(), "bar"),
+            )
+        ]
+    if hit := re.fullmatch(r"(汇总|统计|sum |summarize )\s*(平均|average )?\s*(.+)", text, re.I):
+        metric = "avg" if hit[2] else "sum"
+        dims = (
+            []
+            if hit[3] in ("票数", "单票数", "记录数", "count")
+            else [metric + ":" + k for k in names(kind, hit[3])]
+        )
+        return [dict(op="metrics", value=["count", *dims])]
     if hit := re.fullmatch(OPEN + r"(.+?)(?:列表|页面|视图| list| view)?", text, re.I):
         target = hit[1].strip().casefold()
         if target in ("表格", "卡片", "图表", "table", "cards", "chart"):

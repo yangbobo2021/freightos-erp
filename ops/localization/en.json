@@ -2189,5 +2189,11 @@
   "当前位置没有可选的记录。": "There is no row at that position.",
   "请先选中一条业务记录。": "Select a record first.",
   "请保留至少一列。": "Keep at least one column.",
-  "请先选中一张单票，再准备变更。": "Select one shipment before preparing a change."
+  "请先选中一张单票，再准备变更。": "Select one shipment before preparing a change.",
+  "仅可对有效单票的自营费用标记发生环节。": "Classify only active shipment charges that are not pass-throughs.",
+  "费用已列入在办账单，请先完成或退回账单。": "Finish or release the pending bill before classifying this line.",
+  "费用发生环节没有变化。": "The charge stage has not changed.",
+  "统一计价须指定汇率表、币种及估值日。": "Choose a rate sheet, currency and valuation date for conversion.",
+  "无法使用查询条件或字段 {0}，请核对权限、类型和取值。": "Cannot apply condition or field {0}. Check access, type and value.",
+  "此条件没有可验证的历史口径，请移除它或切回实时查询。": "This condition has no verified historical basis. Remove it or use live data."
 }

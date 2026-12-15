@@ -113,6 +113,7 @@ def billed_lines(fees, *, details=False):
         "number",
         "shipment_id",
         "direction",
+        "cost_stage",
         "item",
         "currency",
         "invoice",

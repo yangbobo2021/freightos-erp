@@ -4,6 +4,14 @@
 from django.db import models
 
 
+class CostStage(models.TextChoices):
+    UNCLASSIFIED = "unclassified", "未分类"
+    ORIGIN = "origin", "起运地"
+    CARRIAGE = "carriage", "干线运输"
+    DESTINATION = "destination", "目的地"
+    OTHER = "other", "其他费用"
+
+
 class Mode(models.TextChoices):
     OCEAN = "ocean", "海运"
     AIR = "air", "空运"

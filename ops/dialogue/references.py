@@ -24,7 +24,7 @@ id version number name subject state stage customer customer_name shipment enqui
 booking hbl mbl carrier code party direction origin destination mode goods category incoterm
 weight pieces packages volume currency amount invoice reference item title filename checksum
 issued_on paid_on due_on ready_on review reviewed_at completed_at resolution requested_on
-approved_at due_on valid_until buy sell terms_days owner
+approved_at due_on valid_until buy sell terms_days owner cost_stage
 """.split()
 )
 

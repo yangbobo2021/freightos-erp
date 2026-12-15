@@ -16,6 +16,7 @@ from .directory.references import DirectorySerializer
 from .ledger import received, reverse_allocations, settle
 from .models import Charge, Payment, Role
 from .money import AmountOutput, formatted, require_amount
+from .movement import CostStage
 from .records import CreateRecords, RecordSerializer, ensure_open, text_input
 
 
@@ -204,6 +205,7 @@ class Charges(CreateRecords):
         "direction": "direction",
         "state": "state",
         "currency": "currency",
+        "cost_stage": "cost_stage",
     }
 
     def perform_create(self, serializer):
@@ -239,6 +241,24 @@ class Charges(CreateRecords):
         if not self.detail and self.request.query_params.get("overdue") == "1":
             query = query.filter(state="invoiced", due_on__lt=timezone.localdate())
         return query
+
+    @action(detail=True, methods=["post"])
+    def classify(self, request, pk=None):
+        charge = self.get_object()
+        if not charge.shipment_id or charge.state == "void" or charge.pass_through:
+            raise ValidationError("仅可对有效单票的自营费用标记发生环节。")
+        if charge.state == "estimated" and charge.bill_lines.filter(reserved=True).exists():
+            raise ValidationError("费用已列入在办账单，请先完成或退回账单。")
+        choice = serializers.ChoiceField(choices=CostStage.choices).run_validation(
+            request.data.get("cost_stage")
+        )
+        reason = text_input(request, "reason", 300)
+        previous = charge.cost_stage
+        if previous == choice:
+            raise ValidationError("费用发生环节没有变化。")
+        revise(charge, cost_stage=choice)
+        record_event(request, charge, "classify", before=previous, cost_stage=choice, reason=reason)
+        return self.saved(charge)
 
     @action(detail=True, methods=["post"])
     def invoice(self, request, pk=None):

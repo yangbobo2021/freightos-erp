@@ -10,7 +10,8 @@ from ..access import Conflict, positive_id
 from ..actions.definition import check_keys, check_shape
 from ..application.subjects import current, query_for, subject_for
 from ..dialogue import references, schema
-from ..semantics.catalogue import SUBJECTS, permitted_fields
+from ..explore.service import Query
+from ..semantics.catalogue import SUBJECTS
 
 PAGES = {"home": "/", "reports": "/analytics", "studio": "/studio", "decisions": "/decisions"}
 LISTS = {"select": "selected", "highlight": "highlight", "evidence": "evidence"}
@@ -59,13 +60,12 @@ def targets(request, view, change):
 
 def display(request, view, op, value):
     spec = subject_for(request, view.get("kind"))
-    fields = permitted_fields(spec, request.member.role)
     if op in ("filter", "reset"):
         changes = {} if op == "reset" else deepcopy(view.get("filters", {}))
         if not isinstance(value, dict):
             raise unsupported()
         for k, v in value.items():
-            if k not in fields and k != "q" or isinstance(v, (list, dict)):
+            if isinstance(v, (list, dict)):
                 raise unsupported()
             if v is None or v == "":
                 changes.pop(k, None)
@@ -79,11 +79,7 @@ def display(request, view, op, value):
                 if k not in ("where", "as_of", "concept")
             }
     elif op in ("sort", "group", "columns", "add", "remove"):
-        if not isinstance(value, list) or any(
-            not isinstance(key, str)
-            or (key.removeprefix("-") if op == "sort" else key) not in fields
-            for key in value
-        ):
+        if not isinstance(value, list) or any(not isinstance(key, str) for key in value):
             raise unsupported()
         if op in ("add", "remove"):
             old = view.get("columns") or [spec.identity]
@@ -98,6 +94,14 @@ def display(request, view, op, value):
         view[op] = value
     elif op == "layout":
         view["layout"] = value
+    elif op in ("where", "metrics", "chart", "as_of", "calculations", "valuation"):
+        definition = view.setdefault("definition", {})
+        if value is None:
+            definition.pop(op, None)
+        else:
+            definition[op] = value
+        if op == "chart" and value:
+            view["layout"] = "chart"
     elif op == "mark":
         if value not in ("exceptions", "none"):
             raise unsupported()
@@ -162,6 +166,11 @@ def apply(request, view, draft, operations, contract):
         if op == "open":
             check_keys(change, ("op", "kind"))
             view = state["view"] = page(request, change.get("kind"))
+        elif op == "query":
+            check_keys(change, ("op", "value"))
+            query = Query(request, change.get("value"))
+            view = state["view"] = {**query.view, "route": "/explore"}
+            result["level"] = 2
         elif op in LISTS:
             view[LISTS[op]] = targets(request, view, change)
         elif op == "fill":
@@ -176,6 +185,8 @@ def apply(request, view, draft, operations, contract):
             check_keys(change, ("op", "value"))
             display(request, view, op, change.get("value"))
     state = schema.checked(state)
+    if state["view"].get("route") == "/explore":
+        Query(request, state["view"])
     references.grouped(request, schema.selected(state["view"]))
     result["view"] = state["view"]
     if "form" in result:

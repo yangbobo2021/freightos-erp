@@ -15,7 +15,7 @@ from .foundation.models import Receipt as Receipt
 from .foundation.models import Record as Record
 from .foundation.models import Role as Role
 from .foundation.models import Workspace as Workspace
-from .movement import EQUIPMENT, Basis, Category, Direction, Mode
+from .movement import EQUIPMENT, Basis, Category, CostStage, Direction, Mode
 from .regions import currencies
 
 CURRENCIES = currencies()
@@ -355,6 +355,9 @@ class Container(Record):
 
 
 class Charge(Numbered):
+    cost_stage = models.CharField(
+        max_length=16, choices=CostStage.choices, default=CostStage.UNCLASSIFIED
+    )
     directory = models.JSONField(default=dict, blank=True, editable=False)
     pass_through = models.BooleanField(default=False, editable=False)
     shipment = models.ForeignKey(

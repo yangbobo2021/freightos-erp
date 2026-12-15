@@ -330,7 +330,7 @@ def convert(request, quote, evidence, *, order=None):
         tariff = quote.rate.agreement
         space.draw(request, tariff.quota, job, contract, evidence, tariff)
     record_event(request, job, "conversion", quote=quote.number)
-    for line in pricing.entries(quote):
+    for index, line in enumerate(pricing.entries(quote)):
         for direction, price, party in [
             ("AR", line["sell"], job.customer_name),
             ("AP", line["buy"], line["party"]),
@@ -345,6 +345,7 @@ def convert(request, quote, evidence, *, order=None):
                 party=party,
                 directory=price_party(quote, direction, party),
                 item=line["item"],
+                cost_stage="carriage" if index == 0 else "unclassified",
                 currency=line["currency"],
                 amount=price,
             )

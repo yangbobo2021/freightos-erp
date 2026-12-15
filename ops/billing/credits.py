@@ -233,6 +233,7 @@ def post_credit(req, c, credit, row):
             direction=c.direction,
             party=c.party,
             item=c.item,
+            cost_stage=c.cost_stage,
             currency=c.currency,
             amount=Decimal(row["before"]),
         )

@@ -30,6 +30,7 @@ from ..foundation.roles import COMMERCIAL
 from ..freight import Cargo, Legs
 from ..ledger import AllocationRequest, Remittances
 from ..models import Stage
+from ..movement import CostStage
 from ..payables.service import Commit
 from ..payables.views import Packets
 from ..sales import offers
@@ -107,6 +108,10 @@ class Invoice(s.Serializer):
     invoice = s.CharField(max_length=100)
     due_on = s.DateField()
     issue_on = s.DateField(required=False)
+
+
+class Classification(Explanation):
+    cost_stage = s.ChoiceField(choices=CostStage.choices)
 
 
 class Paid(s.Serializer):
@@ -242,6 +247,14 @@ MUTATIONS = {
         ),
     ],
     "charges": [
+        (
+            "classify",
+            "标记费用环节|Classify charge",
+            Classification,
+            "有效单票费用及分类依据|Live job charge with supporting evidence",
+            "finance",
+            "charges.classify",
+        ),
         (
             "invoice",
             "登记发票|Post invoice",

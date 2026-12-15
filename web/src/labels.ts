@@ -124,7 +124,15 @@ export const documents: Record<string, [string, string]> = {
   pod: ["签收证明", "Proof of delivery"],
   other: ["其他", "Other"],
 }
+export const costStages: Record<string, [string, string]> = {
+  unclassified: ["未分类", "Unclassified"],
+  origin: ["起运地", "Origin"],
+  carriage: ["干线运输", "Main carriage"],
+  destination: ["目的地", "Destination"],
+  other: ["其他费用", "Other charges"],
+}
 export const fields: Record<string, [string, string]> = {
+  cost_stage: ["费用发生环节", "Charge stage"],
   origin: ["起运地", "Origin"],
   destination: ["目的地", "Destination"],
   equipment: ["装载单元", "Equipment"],

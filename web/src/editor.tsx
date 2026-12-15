@@ -3,7 +3,19 @@ import { useState, useEffect, useRef, useId, type ReactNode } from "react"
 import { useNavigate } from "react-router-dom"
 import { ArrowRight, Check, ChevronDown, FileUp, Link2, Plus, Search, X } from "lucide-react"
 import { queryString, useApp, useLang, useQuery, useDebounced, type FormRequest } from "./api"
-import { day, documents, fields, money, nouns, activeStages, desk, staff, roles, type T } from "./labels"
+import {
+  day,
+  documents,
+  costStages,
+  fields,
+  money,
+  nouns,
+  activeStages,
+  desk,
+  staff,
+  roles,
+  type T,
+} from "./labels"
 import { FormFooter, Modal, Flag, Spinner, useSubmit, Lane } from "./ui"
 import type { AnyRow, Customer, Consol, Shipment, Draft, Kind, Page, Rate, RateBasis } from "./types"
 import { bases, modes, directions, categories, fieldLabel, nameOf, unitOptions } from "./movement"
@@ -275,6 +287,7 @@ function fieldList(
           ],
         },
         { key: "item", required: true },
+        { key: "cost_stage", type: "choice", choices: choices(costStages, t), required: true },
         { key: "party", required: true, full: true },
         ccy,
         { key: "amount", required: true, type: "money", min: 0.001 },
@@ -657,6 +670,7 @@ function defaults(kind: Kind) {
     auto_assign: false,
     terms_days: 30,
     direction: kind === "charges" ? "AR" : "export",
+    ...(kind === "charges" ? { cost_stage: "unclassified" } : {}),
     mode: ["rates", "quotes", "shipments", "consols"].includes(kind) ? "ocean" : undefined,
     category: "general",
     basis: "unit",
@@ -1264,6 +1278,7 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
 }
 
 export interface Input {
+  choices?: [string, string][]
   key: string
   label?: string
   type?: "text" | "date" | "number" | "area" | "password"
@@ -1306,7 +1321,15 @@ export function ActionForm({ action, close }: { action: Operation; close: () => 
           {action.inputs?.map((input) => (
             <label key={input.key}>
               {input.label || t(...fields[input.key])}
-              {input.type === "area" ? (
+              {input.choices ? (
+                <select name={input.key} required={!input.optional} defaultValue={input.initial}>
+                  {input.choices.map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              ) : input.type === "area" ? (
                 <textarea
                   name={input.key}
                   required={!input.optional}

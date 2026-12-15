@@ -163,7 +163,7 @@ SUBJECTS = {
             Charge,
             "费用|Charge",
             "估价与记账凭据|Estimate and posting",
-            "shipment service_customer direction item party currency amount state invoice due_on pass_through void_reason",
+            "shipment service_customer direction cost_stage item party currency amount state invoice due_on pass_through void_reason",
             COMMERCIAL,
             "estimated invoiced paid void",
         ),

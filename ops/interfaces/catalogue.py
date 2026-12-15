@@ -4,6 +4,8 @@ from rest_framework.views import APIView
 
 from ..access import Scoped
 from ..application.subjects import current
+from ..explore.service import DEFAULTS
+from ..metrics.views import visible
 from ..semantics.catalogue import allowed
 from ..semantics.fields import describe
 from .commands import for_member
@@ -20,8 +22,15 @@ class Directory(Scoped, APIView):
                 workspace=request.workspace.pk,
                 time_zone=request.workspace.time_zone,
                 role=role,
+                reports=[r.metadata() for r in visible(request).values()]
+                if request.query_params.get("reports") == "1"
+                else [],
                 subjects=[
-                    {**describe(s, role), "actions": actions.get(s.key, [])}
+                    {
+                        **describe(s, role),
+                        "defaults": DEFAULTS[s.key].split(),
+                        "actions": actions.get(s.key, []),
+                    }
                     for s in allowed(role).values()
                 ],
             )

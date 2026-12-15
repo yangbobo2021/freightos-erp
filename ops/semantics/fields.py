@@ -7,6 +7,7 @@ from decimal import Decimal
 from django.db import models
 
 from .catalogue import BY_MODEL, permitted_fields
+from .indicators import available
 
 LABELS = {
     "id": "机构内记录标识|Record ID",
@@ -133,6 +134,7 @@ LABELS = {
     "archived_reason": "归档原因|Archive reason",
     "service_customer": "服务客户|Service customer",
     "item": "费目|Charge item",
+    "cost_stage": "费用发生环节|Charge stage",
     "party": "结算方|Counterparty",
     "amount": "原币金额|Original amount",
     "invoice": "账单或发票号|Invoice reference",
@@ -234,6 +236,7 @@ def describe(subject, role):
         proof=subject.proof.split("|"),
         identity=subject.identity,
         fields=[definition(subject, k, f) for k, f in permitted_fields(subject, role).items()],
+        computed=[item.public(subject) for item in available(subject, role).values()],
     )
 
 

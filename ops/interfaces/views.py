@@ -6,7 +6,8 @@ from rest_framework.views import APIView
 
 from ..access import Scoped
 from ..dialogue import schema
-from ..intelligence import navigation
+from ..explore.service import Query
+from ..intelligence import freight, navigation
 from ..interaction import changes
 from ..report_read import consistent_read
 from . import commands
@@ -38,7 +39,10 @@ def interpret(request, thread, view):
     continuing = request.data.get("context") or (
         thread and thread.memory.get("scope") and request.data.get("work", {}).get("carry", True)
     )
-    ops = navigation.plan(request, request.data.get("question"), view, continuing=continuing)
+    text = request.data.get("question")
+    if question := freight.question(text):
+        return explain(request, question)
+    ops = navigation.plan(request, text, view, continuing=continuing)
     if not ops:
         return
     result = transform(request, view, thread.draft if thread else {}, ops)
@@ -59,4 +63,32 @@ def interpret(request, thread, view):
         )
     return Response(
         dict(mode="local", answer=answer, sources=[], offers=[], followups=[], interaction=result)
+    )
+
+
+@consistent_read
+def explain(request, view):
+    interaction = transform(request, {}, {}, [dict(op="query", value=view)])
+    query = Query(request, interaction["view"]).run()
+    data = query.result
+    c = data["counts"]
+    interaction["result"] = {k: data[k] for k in ("counts", "reasons", "digest", "totals", "basis")}
+    en = request.data.get("lang") == "en"
+    if en:
+        answer = f"Reviewed {c['population']} shipments. {c['matched']} matched, {c['missing']} lack evidence and {c['excluded']} were excluded. The opening date uses office time. Profit and destination variance use posted net amounts. Cancelled shipments are excluded."
+    else:
+        answer = f"已核对全部 {c['population']} 票，命中 {c['matched']} 票，缺少判断依据 {c['missing']} 票，明确不符 {c['excluded']} 票。按机构当地建单日计算，排除已取消单票，毛利与目的地超支按已开账未税金额核对。"
+    sources = [
+        dict(kind="shipments", id=r.values["id"], number=r.values["number"])
+        for r in query.buckets[True][:8]
+    ]
+    return Response(
+        dict(
+            mode="local",
+            answer=answer,
+            sources=sources,
+            offers=[],
+            followups=[],
+            interaction=interaction,
+        )
     )

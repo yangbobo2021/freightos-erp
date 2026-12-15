@@ -9,7 +9,7 @@ import { Link, useNavigate } from "react-router-dom"
 import { Check, ArrowRight, FileText, Mail, Undo2 } from "lucide-react"
 import { useApp, useLang } from "./api"
 import { modeLabel, nameOf, modes } from "./movement"
-import { day, leads, sales, finance, money, timestamp } from "./labels"
+import { day, leads, sales, costStages, finance, money, timestamp } from "./labels"
 import { Heading, Lane, DetailList, ObjectDetails, Flag, Status, Empty } from "./ui"
 import { EditButton, Card, See, Copy, PrintButton, Sheet, type PanelProps } from "./panels"
 import { WeightApplied, QuoteFigures, QuoteLines, clientLines, totalText } from "./prices"
@@ -423,11 +423,35 @@ export function ChargeView({ row, run }: PanelProps<Charge>) {
               ) : (
                 t("独立服务", "Service")
               )}{" "}
-              · {ar ? t("应收", "Receivable") : t("应付", "Payable")} · {row.item}
+              · {ar ? t("应收", "Receivable") : t("应付", "Payable")} · {row.item} ·{" "}
+              {t(...costStages[row.cost_stage || "unclassified"])}
             </>
           }
           actions={
             <>
+              {canPay && row.shipment && row.state !== "void" && (
+                <button
+                  className="btn"
+                  onClick={() =>
+                    run({
+                      title: t("标记费用环节", "Classify charge"),
+                      path: base + "classify",
+                      version: row.version,
+                      body: summary,
+                      inputs: [
+                        {
+                          key: "cost_stage",
+                          initial: row.cost_stage,
+                          choices: Object.entries(costStages).map(([k, v]) => [k, t(...v)]),
+                        },
+                        { key: "reason", type: "area" },
+                      ],
+                    })
+                  }
+                >
+                  {t("标记费用环节", "Classify charge")}
+                </button>
+              )}
               {row.procurement && (
                 <Link className="btn" to={row.procurement.link}>
                   {t("合同采购", "Contract purchase")} · {row.procurement.number} R
