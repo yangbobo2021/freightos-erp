@@ -99,8 +99,8 @@ def entries(ctx):
     yield from exchanges(ctx)
 
 
-def worklist(req, params, size=30, *, observe=None):
-    ctx = Context(req, timezone.localtime())
+def worklist(req, params, size=30, *, observe=None, at=None):
+    ctx = Context(req, at if at is not None else timezone.localtime())
     result = select(entries(ctx), params, size, observe=observe)
     result.update(as_of=ctx.now.isoformat(), zone=ctx.ws.time_zone)
     return result

@@ -241,6 +241,10 @@ export function Decisions() {
   const q = params.get("q") || ""
   const term = useDebounced(q)
   const page = Number(params.get("page")) || 1
+  const from_on = params.get("from_on") || ""
+  const through = params.get("through") || ""
+  const [editingDates, setEditingDates] = useState(false)
+  const datesOpen = !!(from_on || through || editingDates)
   const scope = params.get("scope") || "",
     nature = params.get("nature") || "",
     group = params.get("group") || "",
@@ -249,7 +253,18 @@ export function Decisions() {
     order = params.get("order") || ""
   const path =
     "decisions?" +
-    queryString({ q: term, page, scope, nature, group, window: deadline, priority, order })
+    queryString({
+      q: term,
+      page,
+      scope,
+      nature,
+      group,
+      window: deadline,
+      priority,
+      order,
+      from_on,
+      through,
+    })
   const result = useQuery<Feed>(path)
   const data = result.data
   const narrow = useNarrow()
@@ -283,7 +298,8 @@ export function Decisions() {
     ["1", t("关注", "Priority")],
     ["2", t("常规", "Routine")],
   ]
-  const filtered = scope || nature || group || deadline || priority || q || order || page !== 1
+  const filtered =
+    scope || nature || group || deadline || priority || q || order || from_on || through || page !== 1
   const total = (x: number | undefined) => (x == null ? "" : " · " + x)
   const groupName = (x: Decision) => {
     const row = data?.groups.find((g) => g.code === x.group)
@@ -391,10 +407,53 @@ export function Decisions() {
             <option value="">{t("优先处理", "Priority first")}</option>
             <option value="time">{t("最早到期", "Earliest due")}</option>
           </select>
+          <button
+            className="link"
+            aria-expanded={datesOpen}
+            onClick={() => {
+              setEditingDates(!datesOpen)
+              if (from_on || through) {
+                const next = new URLSearchParams(params)
+                for (const key of ["from_on", "through", "page", "focus"]) next.delete(key)
+                update(next, { replace: true })
+              }
+            }}
+          >
+            <CalendarClock size={14} />
+            {datesOpen ? t("清除日期", "Clear dates") : t("日期范围", "Date range")}
+          </button>
           {filtered && (
-            <button className="link" onClick={() => update({}, { replace: true })}>
+            <button
+              className="link"
+              onClick={() => {
+                setEditingDates(false)
+                update({}, { replace: true })
+              }}
+            >
               {t("清除筛选", "Clear filters")}
             </button>
+          )}
+          {datesOpen && (
+            <div className="agenda-dates">
+              <label>
+                {t("到期日从", "Due from")}
+                <input
+                  type="date"
+                  value={from_on}
+                  max={through || undefined}
+                  onChange={(e) => filter("from_on", e.target.value)}
+                />
+              </label>
+              <label>
+                {t("到期日到", "Due through")}
+                <input
+                  type="date"
+                  value={through}
+                  min={from_on || undefined}
+                  onChange={(e) => filter("through", e.target.value)}
+                />
+              </label>
+            </div>
           )}
         </div>
         {!data ? (

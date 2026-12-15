@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 
 from django.utils import timezone
@@ -148,6 +148,40 @@ class Evidence(Agenda, BusinessCase):
         self.assertEqual(self.listing(scope="mine", q="TUT0001")["results"][0]["window"], "today")
         for params in ({"page": 0}, {"group": "secret"}, {"q": "q" * 121}, {"scope": "you"}):
             self.call("get", "decisions", params, 400)
+
+    def test_inclusive_range_keeps_local_deadlines_and_all_facets_across_pages(self):
+        self.workspace.time_zone = "Asia/Shanghai"
+        self.workspace.save(update_fields=["time_zone"])
+        owner = Membership.objects.get(workspace=self.workspace, user=self.owner)
+        boundary = datetime(2026, 3, 3, 16, tzinfo=UTC)
+        Task.objects.bulk_create(
+            [
+                Task(
+                    workspace=self.workspace,
+                    owner=owner,
+                    title="Booking",
+                    number=f"TZ{i}",
+                    due_on=boundary.date(),
+                    target_at=boundary + timedelta(hours=i),
+                )
+                for i in range(-1, 49)
+            ]
+        )
+        dates = {"from_on": "2026-03-04", "through": "2026-03-05"}
+        first = self.listing(**dates, order="time")
+        second = self.listing(**dates, order="time", page=2)
+        self.assertEqual(first["count"], 48)
+        self.assertEqual(first["scopes"], {"all": 48, "mine": 48})
+        self.assertEqual(second["types"], {"task": 48})
+        self.assertEqual(first["windows"]["all"], 48)
+        self.assertEqual(
+            [row["number"] for row in first["results"] + second["results"]],
+            [f"TZ{i}" for i in range(48)],
+        )
+        self.assertEqual(self.listing(through="2026-03-03")["count"], 1)
+        self.assertEqual(self.listing(from_on="2026-03-06")["count"], 1)
+        self.call("get", "decisions", dict(dates, through="2026-03-03"), 400)
+        self.call("get", "decisions", dict(dates, through="2026-02-29"), 400)
 
     def test_draft_from_inbox_is_visible_only_under_permitted_scope(self):
         self.workspace.training = True

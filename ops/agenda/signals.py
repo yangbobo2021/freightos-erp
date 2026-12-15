@@ -115,6 +115,13 @@ class Filters(serializers.Serializer):
     q = serializers.CharField(max_length=120, allow_blank=True, default="")
     page = serializers.IntegerField(min_value=1, max_value=1000000, default=1)
     order = serializers.ChoiceField(choices=["", "time"], default="")
+    from_on = serializers.DateField(required=False)
+    through = serializers.DateField(required=False)
+
+    def validate(self, attrs):
+        if attrs.get("from_on", date.min) > attrs.get("through", date.max):
+            raise serializers.ValidationError("结束日期不得早于起始日期。")
+        return attrs
 
 
 def score(row, chronological=False):
@@ -169,9 +176,15 @@ def select(stream, params, size=30, *, observe=None):
     levels = Counter()
     types = Counter()
     through_today = f["window"] == "due"
+    start, end = f.get("from_on"), f.get("through")
 
     def passing():
         for row in stream:
+            # The signal already carries the local day of any timed deadline.
+            if (start or end) and (
+                not row["due"] or (start and row["due"] < start) or (end and row["due"] > end)
+            ):
+                continue
             kind = nature(row)
             if (f["nature"] and f["nature"] != kind) or not matches(row, terms):
                 continue
