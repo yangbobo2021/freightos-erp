@@ -1102,8 +1102,10 @@ F208,ops/tests/test_retention.py::Planned.test_damaged_copy_stops_removal_but_a_
 F208,ops/tests/test_retention.py::Planned.test_one_source_and_capture_per_interval_including_concurrent_checks
 F208,ops/tests/test_retention.py::Planned.test_only_a_fresh_successful_restore_advances_the_exercise_deadline
 F208,ops/tests/test_retention.py::Planned.test_retire_only_reviewed_pairs_after_exercise_with_explicit_holds
+F208,web/tests/continuity.spec.ts::switch a paused office to a verified copy and resume its original air enquiry
 F212,ops/tests/test_sandbox.py::LocalTrials.test_named_instances_keep_origins_logins_and_attachments_separate_on_restart
 F212,ops/tests/test_sandbox.py::LocalTrials.test_reject_redirected_storage_and_production_test_startup
+F212,web/tests/continuity.spec.ts::switch a paused office to a verified copy and resume its original air enquiry
 F217,ops/tests/test_cargodata.py::DeclarationTests.test_handback_has_only_the_local_original_and_verified_reference_links
 F217,ops/tests/test_concurrency.py::ConcurrentOperations.test_departure_waits_for_inflight_settlement_and_rejects_old_status
 F217,ops/tests/test_departure.py::Departure.test_only_handbacks_from_this_pause_qualify_and_missing_receipt_fails
@@ -1114,6 +1116,7 @@ F217,ops/tests/test_handback.py::Handback.test_reviewed_cutover_reproduces_sourc
 F217,ops/tests/test_handback.py::Handback.test_unresolved_client_link_blocks_mixed_office_export
 F217,ops/tests/test_officefiles.py::DeliveryTests.test_data_return_includes_only_local_houses_visible_versions_and_received_files
 F217,ops/tests/test_podarchive.py::ProofArchive.test_export_binds_original_ai_review_correction_event_order_and_shipment
+F217,web/tests/continuity.spec.ts::switch a paused office to a verified copy and resume its original air enquiry
 F220,ops/tests/test_agency.py::AgencyTests.test_disbursement_controls_and_fx
 F220,ops/tests/test_agency.py::AgencyTests.test_voyage_costs_service_and_bill_commission_conserve_total
 F220,ops/tests/test_liner.py::LinerTests.test_linked_forwarding_confirmation_and_gate
@@ -1935,6 +1938,7 @@ K005,ops/tests/test_recovery.py::Backup.test_inconsistent_original_stops_publica
 K005,ops/tests/test_recovery.py::Backup.test_legacy_backup_remains_recoverable_with_explicit_verification_limits
 K005,ops/tests/test_recovery.py::Backup.test_reject_overwrite_incomplete_publication_and_damaged_archive
 K005,ops/tests/test_retention.py::Planned.test_only_a_fresh_successful_restore_advances_the_exercise_deadline
+K005,web/tests/continuity.spec.ts::switch a paused office to a verified copy and resume its original air enquiry
 K006,ops/tests/test_airtransfer.py::AirTransferTests.test_split_confirmed_bookings_create_tracking_only_and_reuse_local_service
 K006,ops/tests/test_arrivals.py::ArrivalTests.test_accepted_correction_compares_instead_of_replacing_existing_facts
 K006,ops/tests/test_arrivals.py::ArrivalTests.test_all_transport_modes_support_local_receipt_without_advancing_operations
