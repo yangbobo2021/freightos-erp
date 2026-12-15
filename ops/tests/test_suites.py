@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Check the release runner against mixed Django and browser catalogues."""
 
+from unittest.mock import patch
+
 from django.db import transaction
 from django.test import SimpleTestCase
 from django.test.utils import iter_test_cases
@@ -12,6 +14,22 @@ from .base import BusinessCase
 
 
 class Profiles(SimpleTestCase):
+    def test_unplanned_model_request_is_stopped_before_any_network_transport(self):
+        from ops.assistant import model_response
+
+        with (
+            self.settings(OPENAI_API_KEY="isolated-test"),
+            patch(
+                "httpx.HTTPTransport.handle_request",
+                side_effect=AssertionError("Reached transport"),
+            ) as transport,
+            self.assertRaisesMessage(
+                AssertionError, "Unexpected external model request in the test suite."
+            ),
+        ):
+            model_response("Describe a synthetic field", {"phrase": "Gross weight"})
+        transport.assert_not_called()
+
     def test_mixed_fixture_splits_the_suite_without_duplicate_or_unmatched_cases(self):
         cases = [
             "ops.tests.test_product",

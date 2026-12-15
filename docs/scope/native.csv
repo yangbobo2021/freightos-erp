@@ -119,3 +119,8 @@ N05 N07 N08,ops/tests/test_compose.py::CompositeViews.test_refine_manual_project
 N06 N07,ops/tests/test_compose.py::CompositeViews.test_query_changed_record_source_missing_values_and_related_constraints
 N05 N07,ops/tests/test_compose.py::CompositeViews.test_reject_unknown_units_or_unparsed_conditions_without_returning_part_of_a_query
 N05 N07 N08 N10 N11,web/tests/explore.spec.ts::Combine weight and missing delivery proof then refine a manual edit in the same chart
+N05 N06 N07 N13,ops/tests/test_modeluse.py::FieldSuggestions.test_send_only_one_phrase_and_allowed_options_then_reask_locally
+N05 N07 N13,ops/tests/test_modeluse.py::FieldSuggestions.test_incompatible_choice_and_unavailable_provider_never_drop_a_condition
+N04 N06 N13,ops/tests/test_modeluse.py::FieldSuggestions.test_field_match_in_flight_loses_its_grant
+N13,ops/tests/test_suites.py::Profiles.test_unplanned_model_request_is_stopped_before_any_network_transport
+N05 N07 N08 N13,web/tests/explore.spec.ts::Confirm an authorized model field suggestion by editing the question before any query

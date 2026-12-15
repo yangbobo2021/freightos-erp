@@ -387,3 +387,53 @@ test("Combine weight and missing delivery proof then refine a manual edit in the
   await fit(p)
   await capture(p, "composite-phone")
 })
+
+test("Confirm an authorized model field suggestion by editing the question before any query", async ({
+  page: p,
+  add,
+}) => {
+  const name = "澜湾 " + unique()
+  const customer = await add("customers", { name })
+  const job = await add("shipments", {
+    customer: customer.id,
+    mode: "air",
+    direction: "export",
+    origin: "CNPVG",
+    destination: "USLAX",
+    equipment: "LOOSE",
+    quantity: 1,
+    weight: "315.5",
+    reference: unique(),
+  })
+  const text = "查询空运出口单票，含包装的重量超过 327.85 kg，客户为“" + name + "”，按目的地分组"
+  await add("team", { action: "ai", active: true })
+  try {
+    await p.goto("/shipments")
+    await button(p, "打开助手").click()
+    const chat = dialog(p)
+    await chat.getByRole("button", { name: /切到 AI/ }).click()
+    const before = await query(p, text)
+    expect(before.suggestion).toEqual({
+      phrase: "含包装的重量",
+      title: "毛重",
+      question: text.replace("含包装的重量", "毛重"),
+    })
+    expect(before.interaction).toBeUndefined()
+    await expect(chat).toContainText("本次尚未查询")
+    await expect(p).toHaveURL(/\/shipments$/)
+    await button(chat, "用建议字段编辑问题").click()
+    const input = chat.getByLabel("业务问题")
+    await expect(input).toHaveValue(before.suggestion.question)
+    await expect(input).toBeFocused()
+    await expect(p).toHaveURL(/\/shipments$/)
+    await capture(p, "field-suggestion")
+    const after = await query(p, before.suggestion.question.replace("327.85", "310"))
+    expect(after.mode).toBe("local")
+    expect(after.interaction.result.counts.matched).toBe(1)
+    await expect(p).toHaveURL(/\/explore$/)
+    await expect(p.locator(".ex-grid")).toContainText(job.number)
+    await fit(p)
+  } finally {
+    await add("team", { action: "ai", active: false })
+  }
+})

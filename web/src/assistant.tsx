@@ -530,6 +530,23 @@ export function Assistant({
                     </Flag>
                   )}
                   <p className="prose">{entry.data.answer}</p>
+                  {entry.data.suggestion && (
+                    <div className="actions">
+                      <button
+                        type="button"
+                        className="btn"
+                        disabled={busy || !!query.trim() || task.thread?.state === "done"}
+                        onClick={() => {
+                          setTracking(undefined)
+                          enable(false)
+                          write(entry.data!.suggestion!.question)
+                          requestAnimationFrame(() => form.current?.querySelector("textarea")?.focus())
+                        }}
+                      >
+                        {t("用建议字段编辑问题", "Edit with suggested field")}
+                      </button>
+                    </div>
+                  )}
                   {entry.data.interaction && (
                     <div className="actions">
                       {entry.data.interaction.draft ? (
@@ -667,8 +684,8 @@ export function Assistant({
                   )
                 : remote && enabled
                   ? t(
-                      "将向 OpenAI 发送问题和相关资料。报表识别仅发送问题，账单核对在本地进行。",
-                      "OpenAI receives your question and context. Reports send the question only. Bill checks stay local.",
+                      "OpenAI 可接收问题和相关资料。字段辨认仅发送字段短语和可见选项，报表识别仅发送问题和选项，账单核对在本地完成。",
+                      "OpenAI may receive your question and context. Field matching sends only the phrase and allowed choices. Report selection sends the question and choices. Bill checks stay local.",
                     )
                   : t(
                       "对话和草稿在本机构留存。业务变更需预览确认。",

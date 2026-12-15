@@ -156,6 +156,7 @@ export interface Answer {
   sources: (Decision | Ref)[]
   work: Summary
   interaction?: Interaction
+  suggestion?: { phrase: string; title: string; question: string } | null
   degraded?: boolean
   level?: number
 }

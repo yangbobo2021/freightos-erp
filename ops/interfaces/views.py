@@ -5,9 +5,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from ..access import Scoped
+from ..assistant import ProviderError
 from ..dialogue import schema
 from ..explore.service import Query
-from ..intelligence import compose, freight, navigation
+from ..intelligence import compose, field_choice, freight, navigation
 from ..interaction import changes
 from ..report_read import consistent_read
 from . import commands
@@ -47,7 +48,7 @@ def interpret(request, thread, view):
         if operations := compose.plan(request, text, view):
             return explain(request, operations=operations)
     except compose.UnknownField as unknown:
-        raise compose.invalid(unknown.phrase) from unknown
+        return clarify(request, unknown, text, view)
     if question := freight.question(core):
         return explain(request, question, layout=layout)
     ops = navigation.plan(request, text, view, continuing=continuing)
@@ -71,6 +72,44 @@ def interpret(request, thread, view):
         )
     return Response(
         dict(mode="local", answer=answer, sources=[], offers=[], followups=[], interaction=result)
+    )
+
+
+def clarify(request, problem, text, view):
+    degraded = False
+    try:
+        proposal = field_choice.suggest(
+            request, problem, text, view, lambda ops: transform(request, {}, {}, ops)
+        )
+    except ProviderError:
+        if not request.data["work"].get("fallback"):
+            raise
+        degraded = True
+        proposal = None
+    en = request.data.get("lang") == "en"
+    if proposal:
+        title = proposal["title"]
+        answer = (
+            f"Does “{problem.phrase}” mean “{title}”? Check the wording before asking again. No query has run."
+            if en
+            else f"“{problem.phrase}”是指“{title}”吗？请核对措辞后再提问，本次尚未查询。"
+        )
+    else:
+        answer = (
+            f"Could not identify “{problem.phrase}”. Choose a field from the view and ask again. No query has run."
+            if en
+            else f"无法确定“{problem.phrase}”的含义。请从业务视图选择字段，再次提问。本次尚未查询。"
+        )
+    return Response(
+        dict(
+            mode="local" if degraded else "openai",
+            degraded=degraded,
+            answer=answer,
+            suggestion=proposal,
+            offers=[],
+            sources=[],
+            followups=[],
+        )
     )
 
 

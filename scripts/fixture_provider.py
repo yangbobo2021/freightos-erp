@@ -11,6 +11,13 @@ def respond(url, *, json, headers, timeout):
     assert json["model"] == "offline-browser-fixture" and json["store"] is False
     assert len(json["input"]) == 1 and len(json["input"][0]["content"]) == 1
     context = codec.loads(json["input"][0]["content"][0]["text"])
+    if set(context) == {"phrase", "fields"}:
+        assert context["phrase"] == "含包装的重量"
+        assert context["fields"]["weight"]["unit"] == "kg"
+        assert all(set(meta) == {"title", "unit", "type"} for meta in context["fields"].values())
+        schema = json["text"]["format"]["schema"]
+        assert set(schema["properties"]["field"]["enum"]) == {*context["fields"], "unknown"}
+        return completed(url, {"field": "weight"})
     assert set(context) in ({"source"}, {"text"})
     text = next(iter(context.values()))
     if "Portfold journey import" in text:

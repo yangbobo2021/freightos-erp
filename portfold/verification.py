@@ -3,6 +3,7 @@
 
 import os
 from contextlib import contextmanager
+from unittest.mock import patch
 
 from django.conf import settings
 from django.core.management.base import CommandError
@@ -28,6 +29,10 @@ def forwarding_only():
             yield
     finally:
         pre_save.disconnect(sender=Workspace, dispatch_uid=marker)
+
+
+def no_provider(*args, **kwargs):
+    raise AssertionError("Unexpected external model request in the test suite.")
 
 
 class ProductRunner(DiscoverRunner):
@@ -71,6 +76,7 @@ class ProductRunner(DiscoverRunner):
             return Events
         return super().get_resultclass()
 
+    @patch("ops.assistant.httpx.post", new=no_provider)
     def run_suite(self, suite, **kwargs):
         if self.product == "base":
             with forwarding_only():

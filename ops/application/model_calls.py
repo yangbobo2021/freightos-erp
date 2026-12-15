@@ -21,6 +21,7 @@ PURPOSES = {
     "supplier": "供应商凭据提取|Supplier document extraction",
     "followup": "起草内部任务|Internal task draft",
     "metric": "识别报表问题|Report selection",
+    "field": "辨认查询字段|View field matching",
     "answer": "业务问答|Business question",
 }
 SCOPES = {
@@ -31,6 +32,7 @@ SCOPES = {
     "text": "单份文件文字|One document text",
     "task": "所选任务标题和说明|Selected task wording",
     "question": "问题和允许的报表选项|Question and allowed report options",
+    "fields": "字段短语和获准字段选项|Field phrase and authorized choices",
     "overview": "问题和本机构授权概览|Question and permitted office overview",
     "job": "问题和单票授权信息|Question and permitted shipment summary",
     "notice": "问题和客户可见运输信息|Question and public movement facts",

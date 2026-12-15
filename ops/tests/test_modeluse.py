@@ -281,3 +281,105 @@ class ReceiptCalls(AnnotatedMail):
         self.assertNotIn("Nina", str(entry.changes))
         self.assertFalse(ProofReading.objects.exists())
         self.actual(j, r, 0, "cleared")
+
+
+@override_settings(OPENAI_API_KEY="fixture-credential", OPENAI_MODEL=MODEL)
+class FieldSuggestions(BusinessCase):
+    question = "查询空运出口单票，含包装的重量超过 327.85 kg，客户为“澜湾 X982”，按目的地分组"
+
+    def setUp(self):
+        super().setUp()
+        network = patch(
+            "ops.assistant.httpx.post", side_effect=AssertionError("Unexpected outbound request")
+        )
+        network.start()
+        self.addCleanup(network.stop)
+        flow = patch("ops.assistant.model_response")
+        self.model = flow.start()
+        self.addCleanup(flow.stop)
+        self.model.return_value = {"field": "weight"}
+
+    def enable(self):
+        self.call("post", "team", dict(action="ai", active=True))
+
+    def ask(self, status=200, *, mode="openai", text=None, fallback=False):
+        return self.call(
+            "post",
+            "assist",
+            dict(question=text or self.question, mode=mode, work=dict(fallback=fallback)),
+            status,
+        )
+
+    def test_send_only_one_phrase_and_allowed_options_then_reask_locally(self):
+        self.ask(403)
+        self.enable()
+        self.ask(400, mode="local")
+        self.ask(400, text="查询单票，含保单号X982的重量超过 300 kg")
+        self.model.assert_not_called()
+        self.assertFalse(Audit.objects.filter(action="model_request").exists())
+        self.use(self.member("ops"), self.workspace)
+        with patch("ops.explore.service.Query.run") as execute:
+            data = self.ask()
+            execute.assert_not_called()
+        self.assertEqual(data["mode"], "openai")
+        self.assertNotIn("interaction", data)
+        self.assertEqual(data["sources"], [])
+        self.model.assert_called_once()
+        args, kwargs = self.model.call_args
+        self.assertEqual(set(args[1]), {"fields", "phrase"})
+        self.assertEqual(args[1]["phrase"], "含包装的重量")
+        self.assertIn("weight", args[1]["fields"])
+        self.assertNotIn("actual_profit", args[1]["fields"])
+        self.assertNotIn("margin_pct", str(kwargs))
+        self.assertNotIn("澜湾", str(args))
+        self.assertNotIn("327.85", str(args))
+        corrected = data["suggestion"]["question"]
+        self.assertEqual(corrected, self.question.replace("含包装的重量", "毛重"))
+        view = self.ask(text=corrected, mode="local")["interaction"]["view"]
+        self.assertEqual(view["group"], ["destination"])
+        self.assertEqual(view["definition"]["where"]["all"][0]["value"], "327.85")
+        self.model.assert_called_once()
+        entry = Audit.objects.get(action="model_request")
+        self.assertEqual((entry.changes["purpose"], entry.changes["scope"]), ("field", "fields"))
+        for secret in ("含包装的重量", "澜湾", "327.85", "X982"):
+            self.assertNotIn(secret, str(entry.changes))
+        self.assertEqual(Audit.objects.get(action="model_result").changes["status"], "returned")
+
+    def test_incompatible_choice_and_unavailable_provider_never_drop_a_condition(self):
+        self.enable()
+        for key in ("volume", "unknown"):
+            self.model.return_value = {"field": key}
+            response = self.ask()
+            self.assertIsNone(response["suggestion"])
+            self.assertNotIn("interaction", response)
+        for bad in (
+            {"field": "weight", "execute": "approved"},
+            {"field": "private"},
+            {"field": []},
+            None,
+        ):
+            self.model.return_value = bad
+            self.ask(502)
+        self.model.side_effect = ProviderError()
+        answer = self.ask(fallback=True)
+        self.assertTrue(answer["degraded"])
+        self.assertEqual(answer["mode"], "local")
+        self.assertIsNone(answer["suggestion"])
+        self.assertNotIn("interaction", answer)
+        self.assertEqual(
+            Audit.objects.filter(action="model_result", changes__status="failed").count(), 5
+        )
+
+    def test_field_match_in_flight_loses_its_grant(self):
+        self.enable()
+        user = self.member("ops")
+        self.use(user, self.workspace)
+
+        def revoke(*args, **kwargs):
+            Membership.objects.filter(user=user).update(active=False)
+            return {"field": "weight"}
+
+        self.model.side_effect = revoke
+        response = self.ask(403, fallback=True)
+        self.assertNotIn("suggestion", response)
+        self.assertEqual(Audit.objects.get(action="model_result").changes["status"], "restricted")
