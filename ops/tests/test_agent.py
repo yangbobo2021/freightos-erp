@@ -98,6 +98,7 @@ class OfficeContext(AgentCase):
             dict(open=4, late=1, today=1, future=2, none=0, urgent=0, three_days=2),
         )
         self.assertIn("get_team_workload", preview["tools"])
+        self.assertEqual(preview["labels"]["get_team_workload"], "团队工作量")
         self.assertNotIn("Private", str(preview))
         current = self.ask("今天几月几号？")
         self.assertIn("2026年12月15日，星期二", current["answer"])
@@ -106,8 +107,12 @@ class OfficeContext(AgentCase):
         profile = self.ask("我是谁？", current)
         self.assertIn(self.owner.username, profile["answer"])
         self.assertIn("管理员", profile["answer"])
+        combined = self.ask("我是谁，今天星期几？", profile)
+        self.assertIn("星期二", combined["answer"])
+        self.assertIn(self.owner.username, combined["answer"])
+        self.assertEqual(len(combined["agent"]["steps"]), 2)
         self.assertEqual(
-            self.ask("明天星期几？", profile)["proof"]["calendar"]["weekday"], "星期三"
+            self.ask("明天星期几？", combined)["proof"]["calendar"]["weekday"], "星期三"
         )
         self.remote.time_zone = "America/Los_Angeles"
         self.remote.save()
@@ -116,6 +121,32 @@ class OfficeContext(AgentCase):
         self.assertIn("2026-12-14 (Monday)", info["answer"])
         self.assertEqual(self.call("get", "assist")["counts"]["open"], 0)
         self.ask(AWAY, current, status=404)
+        self.http.assert_not_called()
+
+    def test_preflight_resumes_only_the_current_authorized_plan_and_never_calls_a_provider(self):
+        self.task("T3000130", 2)
+        first = self.ask(PLAN)
+        data = dict(thread=first["work"]["uid"], version=first["work"]["version"])
+        initial = self.call("get", "assist", data)
+        self.assertIn("2026-12-15 至 2026-12-17", initial["plan"])
+        self.assertNotIn("T3000130", str(initial))
+        adjusted = self.ask(AWAY, first)
+        self.call("get", "assist", data, status=409)
+        data["version"] = adjusted["work"]["version"]
+        current = self.call("get", "assist", data)
+        self.assertIn("假设请假日 2026-12-17", current["plan"])
+        en = self.call("get", "assist", {**data, "lang": "en"})
+        self.assertIn("Assumed day off 2026-12-17", en["plan"])
+        self.assertEqual(en["labels"]["get_team_workload"], "Team workload")
+        self.assertNotIn("plan", self.call("get", "assist"))
+        self.call("get", "assist", {"thread": data["thread"]}, status=400)
+        self.use(self.member("ops"), self.workspace)
+        peer = self.call("get", "assist")
+        self.assertNotIn("analyze_profit", peer["labels"])
+        self.assertNotIn("get_team_workload", peer["labels"])
+        self.call("get", "assist", data, status=404)
+        self.use(self.owner, self.remote)
+        self.call("get", "assist", data, status=404)
         self.http.assert_not_called()
 
     def test_schedule_totals_absence_conflict_and_new_evidence_after_reopen(self):

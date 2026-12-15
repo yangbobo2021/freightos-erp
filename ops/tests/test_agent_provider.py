@@ -120,6 +120,26 @@ class AgentProvider(AgentCase):
         self.assertNotIn("my_open_work", self.facts())
         self.http.assert_called_once()
 
+    def test_extra_identity_and_screen_reads_are_not_a_side_effect_of_the_clock(self):
+        task = self.task("T4500091")
+        view = {"kind": "tasks", "selected": [{"kind": "tasks", "id": task.pk}]}
+        for extra in ("get_me", "get_work_context"):
+            self.http.return_value = read("get_business_calendar", extra)
+            reply = self.ask("今天几月几日？", view=view, remote=True)
+            self.assertTrue(reply["degraded"])
+            self.assertIn("星期二", reply["answer"])
+            self.assertNotIn(self.owner.username, reply["answer"])
+            self.assertNotIn(task.number, reply["answer"])
+            self.assertEqual(
+                [row["tool"] for row in reply["agent"]["steps"]], ["get_business_calendar"]
+            )
+        self.http.return_value = read("get_me")
+        combined = self.ask("我是谁，今天几号？", remote=True)
+        self.assertIn(self.owner.username, combined["answer"])
+        self.assertIn("星期二", combined["answer"])
+        self.assertEqual(len(combined["agent"]["steps"]), 2)
+        self.assertEqual(self.http.call_count, 3)
+
     def test_selection_is_not_consent_to_send_a_record_or_ignore_an_explicit_target(self):
         client = self.create("customers", {"name": "Synthetic Client North"})
         common = dict(

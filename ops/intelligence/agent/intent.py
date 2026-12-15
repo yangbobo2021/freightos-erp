@@ -9,7 +9,7 @@ from . import calendar
 
 PERSON = re.compile(
     r"我是谁|我叫什么|我的(?:账号|名字|身份|角色|岗位|职位|权限)|我(?:现在|当前)?(?:是|在)(?:什么|哪个|哪家|哪种)(?:公司|机构|岗位|角色|工作空间|部门)|"
-    r"\b(?:who am i|my (?:name|identity|role|workspace|office|profile)|which (?:office|workspace) am i)\b"
+    r"\b(?:who am i|my (?:name|identity|role|workspace|office|profile|permissions)|which (?:office|workspace) am i)\b"
 )
 CLOCK = re.compile(
     r"几月|几号|星期几|礼拜几|周几|几日|几点|当前时间|现在时间|现在是几|日期是|什么日子|今天是|今天的日期|今天日期|"
@@ -83,6 +83,19 @@ class Intent:
     continuing: bool = False
     problem: str = ""
     personal_only: bool = False
+
+
+def basic_requests(text):
+    words = calendar.words(text)
+    return [
+        key
+        for key, pattern in (
+            ("get_me", PERSON),
+            ("get_business_calendar", CLOCK),
+            ("get_work_context", SCREEN),
+        )
+        if pattern.search(words)
+    ]
 
 
 def problem(text, *, team=False):

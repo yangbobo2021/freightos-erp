@@ -16,6 +16,8 @@ type Profile = {
   weekday: string
   zone: string
   tools: string[]
+  labels: Record<string, string>
+  plan?: string
   counts: Record<string, number>
 }
 
@@ -38,10 +40,14 @@ export function ContextPanel({
 }) {
   const { lang, t } = useLang()
   const { workspace: ws } = useApp()
-  const response = useQuery<Profile>("assist?lang=" + lang)
+  const current = task.current
+  const thread =
+    carry && current.state === "active" && current.uid && current.version
+      ? "&thread=" + encodeURIComponent(current.uid) + "&version=" + current.version
+      : ""
+  const response = useQuery<Profile>("assist?lang=" + lang + thread)
   const { data } = response
   const selection = carry ? view.selected?.length || 0 : 0
-  const current = task.current
   const counts = [
     ["late", t("已逾期", "Overdue")],
     ["today", t("今天到期", "Due today")],
@@ -114,6 +120,15 @@ export function ContextPanel({
               " · " + t("步骤 ", "Step ") + (current.step || 0) + "/" + current.steps.length}
             {current.draft?.action && " · " + t("有待核对草稿", "Draft for review")}
           </p>
+          {data.plan && (
+            <div className="pf-context-plan">
+              <strong>{t("沿用的计划条件", "Plan carried forward")}</strong>
+              <span>{data.plan}</span>
+              <small>
+                {t("下次查询会重新核对当前记录。", "The next query will check live work again.")}
+              </small>
+            </div>
+          )}
           <label className="pf-context-order">
             {t("新计划默认顺序", "New plan order")}
             <select value={preferences.order} onChange={(e) => preferences.prefer(e.target.value)}>
@@ -121,6 +136,24 @@ export function ContextPanel({
               <option value="time">{t("最早到期", "Earliest due")}</option>
             </select>
           </label>
+          <details className="pf-context-tools">
+            <summary>
+              {t("当前岗位可用工具", "Tools for this role")} · {data.tools.length}
+            </summary>
+            <ul>
+              {data.tools.map((name) => (
+                <li key={name}>{data.labels[name]}</li>
+              ))}
+            </ul>
+            <p>
+              {data.tools.includes("prepare_action")
+                ? t(
+                    "交接只能准备草稿，变更需预览确认。其余工具只读。",
+                    "Handovers are drafts for preview and confirmation. Other tools are read-only.",
+                  )
+                : t("以上工具只读。", "These tools are read-only.")}
+            </p>
+          </details>
           <h3>
             <ShieldCheck size={15} />
             {t("资料范围", "Data sharing")}
@@ -168,8 +201,8 @@ export function ContextPanel({
           )}
           <p>
             {t(
-              "业务数据以每次重新核对的结果为准。外发报表选项、字段短语和单证资料按各自的授权范围处理。",
-              "Business facts are checked again on each read. Reports, field matches and document reads keep their own sharing limits.",
+              "业务数据以重新核对的结果为准。委托和单证识别、进度通知、比价、机构概览及报表等单独按各自的授权范围处理。",
+              "Each read checks current data. Intake, documents, customer updates, rate comparisons, office summaries and reports have separate sharing limits.",
             )}
           </p>
           <button className="btn" onClick={close}>

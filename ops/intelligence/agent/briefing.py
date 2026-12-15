@@ -3,8 +3,30 @@
 
 from ...dialogue.references import freeze
 from ...semantics.catalogue import SUBJECTS
+from ..worklist import TYPES
 from .calendar import Unclear, resolve
 from .context import actor, weekday
+from .planning import dates_label
+from .registry import title
+
+
+def plan_label(ctx):
+    conditions = ctx.plan_conditions
+    if not conditions:
+        return ""
+    parts = [
+        ("团队", "Team")[ctx.en] if conditions.get("team") else ("本人", "Personal")[ctx.en],
+        dates_label(conditions, ctx.en),
+        TYPES[conditions.get("nature", "")][ctx.en],
+        ("最早到期", "Earliest due")[ctx.en]
+        if conditions.get("order") == "time"
+        else ("优先级", "Priority")[ctx.en],
+    ]
+    if conditions.get("priority") == "0":
+        parts.append(("只看紧急", "Urgent only")[ctx.en])
+    if day := conditions.get("away"):
+        parts.append(("假设请假日 ", "Assumed day off ")[ctx.en] + day)
+    return " · ".join(parts)
 
 
 def day_text(day, en):
@@ -48,11 +70,15 @@ def calendar(ctx, q):
 def identity(ctx, q):
     person = actor(ctx.req)
     name, office, role = person["name"], person["office"], ctx.role_title()
+    answer = q.t(
+        f"你是 {name}，当前在「{office}」以{role}身份工作。",
+        f"You are {name}, working as {role} in {office}.",
+    )
+    if "权限" in q.text or "permissions" in q.text.lower():
+        answer += "\n" + q.t("当前岗位可在助手中使用 ", "Available in the assistant for this role ")
+        answer += " · ".join(title(key, q.en) for key in ctx.tools)
     return q.result(
-        q.t(
-            f"你是 {name}，当前在「{office}」以{role}身份工作。",
-            f"You are {name}, working as {role} in {office}.",
-        ),
+        answer,
         q.t("当前登录身份", "Signed-in profile"),
         options=[q.t("我可以做什么？", "What can I do?"), q.t("我的待办", "My open items")],
     )
@@ -83,6 +109,8 @@ def work_context(ctx, q):
         answer += q.t(f"已完成 {step}/{steps} 步。", f" {step}/{steps} steps completed.")
     if screen["draft"]:
         answer += q.t("对话中有一份待核对的草稿。", " The conversation has a draft for review.")
+    if conditions := plan_label(ctx):
+        answer += "\n" + q.t("沿用计划 ", "Continuing plan ") + conditions
     return q.result(answer, q.t("当前工作", "Current work"), rows=rows)
 
 

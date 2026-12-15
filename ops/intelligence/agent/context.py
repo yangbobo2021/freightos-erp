@@ -13,7 +13,7 @@ from ...agenda.queue import worklist
 from ...foundation.roles import Role
 from ...report_read import consistent_read
 from ...semantics.catalogue import allowed
-from .registry import TOOLS, available
+from .registry import TOOLS, available, title
 
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 ORDERS = ("priority", "time")
@@ -120,7 +120,23 @@ class Context:
 
     def public(self):
         # Local preflight. Keep private display fields out of projection().
-        return dict(**self.clock, **actor(self.req), tools=list(self.tools), counts=self.counts)
+        return dict(
+            **self.clock,
+            **actor(self.req),
+            tools=list(self.tools),
+            labels={key: title(key, self.en) for key in self.tools},
+            counts=self.counts,
+        )
+
+    @property
+    def plan_conditions(self):
+        if not self.plan:
+            return {}
+        return {
+            k: self.plan[k]
+            for k in ("from_on", "through", "away", "nature", "order", "window", "priority", "team")
+            if self.plan.get(k)
+        }
 
     def projection(self):
         facts = dict(
@@ -133,12 +149,8 @@ class Context:
             recent_tools=[name for name in self.history.get("recent", []) if name in TOPICS][-4:],
             tools=self.tools,
         )
-        if self.plan:
-            facts["previous_plan"] = {
-                k: self.plan[k]
-                for k in ("from_on", "through", "away", "nature", "order", "window")
-                if self.plan.get(k)
-            }
+        if self.plan_conditions:
+            facts["previous_plan"] = self.plan_conditions
         if self.share:
             facts["my_open_work"] = self.counts
         return facts

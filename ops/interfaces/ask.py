@@ -15,8 +15,8 @@ from ..explore.library import guard
 from ..foundation import providers
 from ..foundation.fingerprints import native
 from ..intelligence import guide, worklist
+from ..intelligence.agent import briefing, intent, runtime, tools
 from ..intelligence.agent import context as facts
-from ..intelligence.agent import intent, runtime, tools
 from ..models import Workspace
 from ..questions.context import Question
 from ..questions.router import shipment_codes
@@ -105,9 +105,20 @@ def prior(request, thread, view, carry):
 class WorkAssistant(Assistant):
     def get(self, request):
         # Private preview. Opening the context panel never calls a model.
-        return Response(
-            facts.Context(request, {}, {}).public(), headers={"Cache-Control": "private, no-store"}
-        )
+        thread = None
+        params = request.query_params
+        if "thread" in params or "version" in params:
+            uid = s.UUIDField().run_validation(params.get("thread"))
+            version = s.IntegerField(min_value=1).run_validation(params.get("version"))
+            thread = service.load(request, uid)
+            if thread.state != "active" or thread.version != version:
+                raise Conflict()
+        ctx = facts.Context(request, {}, {}, thread)
+        data = ctx.public()
+        if thread:
+            ctx.check()
+            data["plan"] = briefing.plan_label(ctx)
+        return Response(data, headers={"Cache-Control": "private, no-store"})
 
     def post(self, request):
         if "work" not in request.data:

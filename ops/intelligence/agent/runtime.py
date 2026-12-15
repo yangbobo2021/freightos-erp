@@ -104,6 +104,11 @@ def check(result, options, names, ctx, q):
         if answer or steps:
             raise ProviderError()
         expected = ctx.intent.tool if ctx.intent else None
+        extras = set(selected).intersection({"get_me", "get_work_context"})
+        primary = expected or next((key for key in selected if key not in tools.BASIC), selected[0])
+        extras.discard(primary)
+        if extras.difference(intent.basic_requests(q.text)):
+            raise ProviderError()
         if expected:
             if expected not in selected or set(selected).difference(tools.BASIC, {expected}):
                 raise ProviderError()
@@ -204,6 +209,10 @@ def run(ctx, q, *, remote, topic="unknown"):
             request = intent.Intent(tool, continuing=bool(ctx.plan))
     else:
         reads = [request.tool]
+    if request.tool in tools.BASIC:
+        # A compound question must not lose a fact in local mode or if the
+        # provider only recognizes the first part of a user's request.
+        reads = list(dict.fromkeys([*reads, *intent.basic_requests(q.text)]))
     reply = tools.execute(ctx, q, request)
     supplements = []
     for name in reads:
