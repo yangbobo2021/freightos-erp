@@ -23,6 +23,19 @@ def welcome(
 
 @override_settings(**SETTINGS)
 class Conversation(ProviderCase):
+    def test_offline_rehearsal_of_the_paid_check_is_bounded_to_two_questions(self):
+        from scripts.check_glm import exercise
+
+        self.http.side_effect = [welcome(), welcome()]
+        observed = exercise(self.client, self.workspace.pk)
+        self.assertEqual(self.http.call_count, 2)
+        self.assertEqual(observed["verified_replies"], 2)
+        self.assertEqual(observed["filtered_air_exports"], 1)
+        for wire, text in zip(self.http.call_args_list, ("你好", "我可以做什么？"), strict=True):
+            body = json.loads(wire.kwargs["json"]["messages"][1]["content"])
+            self.assertEqual(set(body), {"question", "options"})
+            self.assertEqual(body["question"], text)
+
     def ask(self, text, previous=None, *, mode="local", lang="zh", status=200, **options):
         data = dict(question=text, mode=mode, lang=lang, **options)
         work = dict(fallback=True)
