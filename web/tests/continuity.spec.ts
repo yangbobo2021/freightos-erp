@@ -77,7 +77,8 @@ test("switch a paused office to a verified copy and resume its original air enqu
       sessions: 0,
       original: createHash("sha256").update(original).digest("hex"),
       nextCopy: null,
-      exercise: { name: moved.archive, files: 1, counts_for_schedule: true },
+      // One live EML and its independently retained revision must survive cutover.
+      exercise: { name: moved.archive, files: 2, counts_for_schedule: true },
       retention: {
         eligible: [],
         blocked: [],

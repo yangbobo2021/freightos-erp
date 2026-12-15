@@ -29,6 +29,9 @@ def serve():
         raise RuntimeError("Expected private browser fixture")
     from portfold.verification import forwarding_only
 
+    if os.environ.get("PORTFOLD_TEST_ASSETS") == "isolated":
+        settings.ASSETS = ROOT / ".local/test-dist/assets"
+        settings.STATICFILES_DIRS = [settings.ASSETS]
     logging.disable(logging.INFO)
 
     with forwarding_only(), ThreadedWSGIServer(("127.0.0.1", 0), WSGIRequestHandler) as server:
@@ -163,6 +166,8 @@ def practice(source, target, quick):
 
     before = environment(source.name, os.environ)
     after = environment(target.name, os.environ)
+    if os.environ.get("PORTFOLD_TEST_ASSETS") == "isolated":
+        before["PORTFOLD_TEST_ASSETS"] = after["PORTFOLD_TEST_ASSETS"] = "isolated"
     os.environ.clear()
     os.environ.update(before)
     django.setup()

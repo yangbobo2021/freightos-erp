@@ -9,7 +9,11 @@ type Destination = { to: string; label: [string, string] }
 
 export function Navigation({ menu }: { menu: Destination[] }) {
   const { t, lang } = useLang()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
+  function destination(key: string) {
+    const path = "/client/" + key
+    return pathname.startsWith(path + "/") ? path + search : path
+  }
   const nav = useRef<HTMLElement>(null)
   const [expanded, set] = useState(false)
   const options: Destination[] = [
@@ -62,7 +66,7 @@ export function Navigation({ menu }: { menu: Destination[] }) {
       </button>
       <nav ref={nav} className="portal-nav" aria-label={t("客户功能", "Client tools")}>
         {options.map((v) => (
-          <NavLink key={v.to} to={"/client/" + v.to}>
+          <NavLink key={v.to} to={destination(v.to)}>
             <span>{t(...v.label)}</span>
           </NavLink>
         ))}
@@ -77,7 +81,7 @@ export function Navigation({ menu }: { menu: Destination[] }) {
                   <h3>{title}</h3>
                   <div>
                     {group.map((v) => (
-                      <NavLink key={v.to} to={"/client/" + v.to} onClick={() => set(false)}>
+                      <NavLink key={v.to} to={destination(v.to)} onClick={() => set(false)}>
                         <span>{t(...v.label)}</span>
                         <ChevronRight size={14} />
                       </NavLink>

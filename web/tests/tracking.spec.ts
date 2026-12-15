@@ -38,6 +38,12 @@ test("client tracks their own freight across languages, filters and mobile", asy
     await expect(p.locator(".ct-route")).toContainText("Booked")
     await expect(p.locator(".ct-route")).toContainText("Expected arrival")
     await fit(p)
+    for (const hit of [link(p, "Track freight").first(), link(p, "Track freight").last()]) {
+      await expect(hit).toHaveAttribute(
+        "href",
+        new RegExp("/client/jobs\\?q=Ref-" + identity + "&mode=ocean"),
+      )
+    }
     await link(p, "Track freight").last().click()
     await expect(field(p, "q")).toHaveValue("Ref-" + identity)
     await expect(field(p, "mode")).toHaveValue("ocean")
