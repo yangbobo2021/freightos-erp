@@ -8,12 +8,18 @@
 | 位置 | 维护责任 |
 | --- | --- |
 | Web、路由和 `ops.interfaces` | 页面、输入与输出，装配助手和应用服务 |
-| `ops.assistant`、`questions`、`decisions`、`reading`、`intents` | 解释、提取、比较与建议 |
-| 各业务应用服务 | 执行已有流程，保留机构和岗位约束 |
+| `ops.intelligence`、`assistant`、`questions`、`decisions`、`reading`、`intents` | 解释、提取、比较与建议 |
+| `ops.actions`、`interaction`、`dialogue`、`explore` 及各业务应用服务 | 组织查询、草稿、预演、实办和移交，保留机构和岗位约束 |
 | `ops.semantics` 与 `policies` | 字段、关系、指标、授权口径与规则 |
 | `ops.kernel`、货代领域模型、金额及费率 | 货代业务约束与复算 |
 | `ops.foundation`、`facts`、区域和本地化基础 | 身份、版本、机构和依据 |
 | `ops.adapters` | 存储及外部服务的具体驱动 |
+
+## 从意图到业务事实
+
+一次[查询](explore.md)先经当前机构的对象目录核对全部条件，再由应用服务返回样本范围、单位和来源。侧栏或卡片保留一份[工作记录](companion.md)，重新打开时对比原依据与实时业务。用户可以继续修改视图、草稿和步骤。
+
+需要改变业务时，助手和常规入口共用[业务规则](business-actions.md)。预览在可回滚的事务中测算，记录被引用的事实及影响，显式确认时复核。正式办理同时保存结果、[变更和留存依据](evidence.md)。已入账的款项若需更正，通过后续冲销保留原交易。对话、业务版本与[模型运行记录](quality.md)分别按各自的用途和权限读取。
 
 ## 维护规则
 
