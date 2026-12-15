@@ -182,7 +182,14 @@ def amend(req, thread, values, *, kind="edit", request_key=None, signature=""):
     if data.get("state") == "done":
         data["proposal"] = None
     if "view" in data and data["view"] != thread.view:
-        data["memory"] = {}
+        # A personal schedule is independent of the page opened to inspect a source.
+        # Never carry record selection, proposals or a report into a different view.
+        memory = thread.memory
+        data["memory"] = (
+            {key: memory[key] for key in ("scope", "agent") if key in memory}
+            if memory.get("scope", {}).get("schedule")
+            else {}
+        )
     if not data:
         raise ValidationError("请指定要更新的任务内容。")
     frames = references.freeze(req, schema.selected(data.get("view", thread.view)))

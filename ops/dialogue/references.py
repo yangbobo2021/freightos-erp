@@ -164,7 +164,9 @@ def references_in_answer(answer):
         ):
             refs.append(dict(kind=kind, id=key))
     proof = answer.get("proof") or {}
-    for entry in [proof, *proof.get("rows", []), *sources]:
+    rows = [*proof.get("rows", []), *(proof.get("schedule") or {}).get("handover", [])]
+    tasks = [dict(to=r["task_to"]) for r in rows if isinstance(r, dict) and r.get("task_to")]
+    for entry in [proof, *rows, *tasks, *sources]:
         if isinstance(entry, dict):
             path = entry.get("to") or entry.get("path") or ""
             if isinstance(path, str) and (

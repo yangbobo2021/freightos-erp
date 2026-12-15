@@ -15,9 +15,18 @@ from ..explore.library import guard
 from ..foundation import providers
 from ..foundation.fingerprints import native
 from ..intelligence import guide, worklist
+from ..intelligence.agent import context as facts
+from ..intelligence.agent import intent, tools
 from ..models import Workspace
+from ..questions.context import Question
 from .threads import identity
-from .views import interpret
+from .views import interpret, transform
+
+
+class Preferences(s.Serializer):
+    version = s.ChoiceField(choices=(1,))
+    order = s.ChoiceField(choices=facts.ORDERS, default="priority")
+    share_counts = s.BooleanField(default=False)
 
 
 class Conversation(s.Serializer):
@@ -27,6 +36,12 @@ class Conversation(s.Serializer):
     label = s.CharField(required=False, max_length=1500)
     carry = s.BooleanField(default=True)
     fallback = s.BooleanField(default=False)
+    agent = s.DictField(required=False)
+
+    def validate_agent(self, value):
+        if "share_counts" in value and type(value["share_counts"]) is not bool:
+            raise ValidationError("请检查动作参数，存在未声明的字段。")
+        return schema.valid(Preferences(), value)
 
 
 def remember(request, answer):
@@ -65,8 +80,12 @@ def prior(request, thread, view, carry):
     if (
         thread
         and carry
-        and all(
-            view.get(k) == thread.view.get(k) for k in ("kind", "selected", "filters", "definition")
+        and (
+            thread.memory.get("scope", {}).get("schedule")
+            or all(
+                view.get(k) == thread.view.get(k)
+                for k in ("kind", "selected", "filters", "definition")
+            )
         )
     ):
         if scope := thread.memory.get("scope"):
@@ -83,6 +102,12 @@ def prior(request, thread, view, carry):
 
 
 class WorkAssistant(Assistant):
+    def get(self, request):
+        # Private preview. Opening the context panel never calls a model.
+        return Response(
+            facts.Context(request, {}, {}).public(), headers={"Cache-Control": "private, no-store"}
+        )
+
     def post(self, request):
         if "work" not in request.data:
             return super().post(request)
@@ -108,6 +133,7 @@ class WorkAssistant(Assistant):
         selected = schema.selected(view)
         watched = references.freeze(request, selected)
         request.conversational = True
+        ctx = None
         question = request.data.get("question")
         topic = ""
         if request.data.get("purpose", "answer") == "answer" and isinstance(question, str):
@@ -129,6 +155,12 @@ class WorkAssistant(Assistant):
                 request.data.pop("shipment", None)
             request.data["question"] = text
             topic = guide.kind(text)
+            if work.get("agent"):
+                ctx = facts.Context(request, work, view, item)
+                ctx.intent = intent.identify(ctx, text)
+                request.assistant_context = ctx
+                if ctx.intent:
+                    topic = "agent"
             # Only a complete read can take precedence over view filters.
             # Ambiguous text must still go through draft and action authorization.
             if not topic:
@@ -155,6 +187,10 @@ class WorkAssistant(Assistant):
             if attempt.get("status") == "returned":
                 reply["mode"] = attempt["provider"]
         memory = remember(request, reply)
+        if ctx and (trace := reply.get("agent")):
+            if ctx.carry and item and trace["tool"] in tools.BASIC and not memory:
+                memory = dict(item.memory)
+            memory["agent"] = ctx.remember(trace["tool"])
         if guidance := reply.get("guidance"):
             if (
                 item
@@ -187,6 +223,8 @@ class WorkAssistant(Assistant):
                 raise PermissionDenied()
             thread = service.load(request, uid, writable=True) if uid else None
             guard(request, view)
+            if ctx and reply.get("agent"):
+                ctx.check()
             service.guard_reply(request, reply)
             seen = references.references_in_answer(reply)
             if memory.get("shipment"):
@@ -228,6 +266,16 @@ class WorkAssistant(Assistant):
     def answer(self, request, thread, view):
         context = request.data.pop("work")
         try:
+            ctx = getattr(request, "assistant_context", None)
+            if ctx and ctx.intent and not providers.selected(request):
+                q = Question(request, request.data["question"], ctx.en)
+                answer = tools.execute(ctx, q, ctx.intent)
+                answer["agent"] = ctx.trace(ctx.intent.tool)
+                if ctx.draft:
+                    answer["interaction"] = transform(
+                        request, view, thread.draft if thread else {}, [ctx.draft]
+                    )
+                return Response(answer)
             return super().post(request)
         finally:
             request.data["work"] = context
