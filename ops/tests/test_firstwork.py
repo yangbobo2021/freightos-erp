@@ -93,6 +93,11 @@ class QuoteStart(Start, QuoteTools, BusinessCase):
     def test_overview_suggestions_do_not_expand_the_question_payload(self, model):
         self.call("post", "team", {"action": "ai", "active": True})
         self.assertTrue(self.ready()["customers"])
-        self.call("post", "assist", dict(question="今天先做什么", mode="openai"))
-        self.assertTrue(model.called)
+        self.call("post", "assist", dict(question="工作概览", mode="openai"))
+        self.assertIn("records", model.call_args.args[1])
+        self.assertNotIn(self.c["number"], str(model.call_args))
+        model.return_value = {"kind": "agenda", "answer": "", "options": ["mine_due_all"]}
+        reply = self.call("post", "assist", dict(question="今天先做什么", mode="openai"))
+        self.assertEqual(reply["proof"]["agenda"]["filters"], {"scope": "mine", "window": "due"})
+        self.assertEqual(set(model.call_args.args[1]), {"question", "options"})
         self.assertNotIn(self.c["number"], str(model.call_args))

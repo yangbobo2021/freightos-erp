@@ -30,7 +30,10 @@ CLARIFY = {
 
 
 def answer(q, text, remote):
-    intent = interpret(text, q.prior.get("agenda"))
+    tracking = bool(
+        q.prior.get("transport") or q.prior.get("matches") or q.req.data.get("shipment")
+    )
+    intent = interpret(text, q.prior.get("agenda"), tracking=tracking)
     if not intent:
         return
     q.text = text

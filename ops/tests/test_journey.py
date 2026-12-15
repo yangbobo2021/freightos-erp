@@ -50,6 +50,13 @@ class AirTransit(Ask, AirCase):
         cases = self.ask("有哪些异常和待办？", revised)
         self.assertIn("待办 1 项", cases["answer"])
         self.assertTrue(any(r["to"].startswith("/tasks/") for r in cases["proof"]["rows"]))
+        for text in ("有哪些任务？", "有哪些待办？", "Which tasks?", "Which exceptions and tasks?"):
+            tasks = self.ask(text, revised)
+            self.assertEqual(tasks["proof"]["shipment"], cases["proof"]["shipment"])
+            self.assertIn("待办 1 项", tasks["answer"])
+        personal = self.ask("今天有哪些任务需要我跟踪处理？", revised)["proof"]
+        self.assertEqual(personal["agenda"]["filters"], {"scope": "mine", "window": "due"})
+        self.assertIn("不限于所选单票", personal["notes"][0])
         public = self.ask("草拟客户进度邮件", cases, mode="openai")
         self.assertIn("正在核实", public["answer"])
         self.ask("改成别的", public, 400, mode="openai")

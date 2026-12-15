@@ -40,10 +40,10 @@ WORDS = {
 }
 TOKEN = re.compile("|".join(f"(?P<{name}>{pattern})(?![a-z])" for name, pattern in WORDS.items()))
 OTHER = re.compile(
-    r"这票|本票|该票|单票|工单|订舱|报表|统计|按.+(?:分组|负责人|客户|运输方式)|任务数|任务量|任务率|"
+    r"这票|本票|该票|单票|工单|订舱|异常|报表|统计|按.+(?:分组|负责人|客户|运输方式)|任务数|任务量|任务率|"
     r"新建|创建|建立|准备任务|起草|修改|任务(?:标题|名称|备注)|改为已|打开|进入|如何|怎么|^什么是|指标|视图|"
     r"^(?:please )?open (?:the )?(?:tasks|view)\b|"
-    r"\b(?:report|group by|by owner|per owner|metric|shipment|booking|create|draft|prepare|change task|how (?:do|can) i|go to)\b",
+    r"\b(?:report|group by|by owner|per owner|metric|shipment|booking|exceptions?|create|draft|prepare|change task|how (?:do|can) i|go to)\b",
     re.I,
 )
 TIMING = re.compile(
@@ -152,12 +152,17 @@ def tokens(words):
     return tags, "".join(rest)
 
 
-def interpret(text, previous=None):
+def interpret(text, previous=None, *, tracking=False):
     """None leaves navigation, job enquiries and analytics to their own routers."""
     words = normalize("NFKC", text).strip().lower().replace("’", "'")
     if not words or len(words) > 300 or OTHER.search(words):
         return
     tags, rest = tokens(words)
+    if tracking and not previous and "mine" not in tags:
+        # "Which tasks?" continues the shipment enquiry unless the user asks
+        # for their own list or for today's priorities.
+        if "today" not in tags or not tags & {"follow", "do"}:
+            return
     subjects = tags & {"task", "formal", "todo", "signal"}
     periods = tags & {"today", "late", "future", "none", "reset"}
     edit = bool(tags & {"only", "change", "reset", "both", "refresh"})

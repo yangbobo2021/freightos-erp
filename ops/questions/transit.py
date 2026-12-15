@@ -39,7 +39,7 @@ RELEASE = re.compile(
     re.I,
 )
 WORK = re.compile(
-    r"异常|待办|风险|跟进|催|接下来|下一步|问题|谁负责|\b(?:exceptions?|tasks?|risks?|next|action|problems?|attention)\b",
+    r"异常|待办|任务|风险|跟进|催|接下来|下一步|问题|谁负责|\b(?:exceptions?|tasks?|risks?|next|action|problems?|attention)\b",
     re.I,
 )
 TIMES = re.compile(

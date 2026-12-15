@@ -24,7 +24,7 @@ STATUS = re.compile(
     re.I,
 )
 AGAIN = re.compile(
-    r"进度|到达|预计|估计|还要多久|几天|多久|截至|时刻|风险|谁负责|跟进|发生什么|异常|延误|待办|接下来|下一步|重查|刷新|凭据|证据|催|问题|收货|交货|分批|情况|动态|更新"
+    r"进度|到达|预计|估计|还要多久|几天|多久|截至|时刻|风险|谁负责|跟进|发生什么|异常|延误|待办|任务|接下来|下一步|重查|刷新|凭据|证据|催|问题|收货|交货|分批|情况|动态|更新"
     r"|\b(?:updates?|progress|status|next|exceptions?|tasks?|risks?|actions?|problems?|attention|delays?|delayed|when|how long|check again|refresh|handover|evidence|batches)\b",
     re.I,
 )
