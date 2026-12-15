@@ -80,9 +80,23 @@ class Releases(OutboundCase):
         self.assertEqual(self.extra(other)["items"][0]["quantity"], "1")
         self.assertEqual(self.extra(child)["items"][0]["quantity"], "6")
         self.reserve(child)
-        self.assertEqual(self.extra(child)["state"], "open")
+
+        def allocation(order, state, quantity, claims):
+            info = self.extra(order)
+            self.assertEqual(info["state"], state)
+            self.assertEqual([x["allocated"] for x in info["items"]], [quantity])
+            self.assertEqual([(x["state"], x["quantity"]) for x in info["claims"]], claims)
+
+        allocation(child, "open", "0", [])
+        allocation(other, "reserved", "1", [("reserved", "1")])
+        allocation(r, "reserved", "10", [("reserved", "10")])
+        self.assertEqual(self.positions().get().available, 0)
         self.act(r, "void", self.proof)
+        self.assertEqual(self.positions().get().available, 10)
         self.reserve(child)
+        allocation(r, "void", "0", [("released", "10")])
+        allocation(other, "reserved", "1", [("reserved", "1")])
+        allocation(child, "reserved", "6", [("reserved", "6")])
         self.assertEqual(self.positions().get().available, 4)
         self.assertEqual(audit(self.workspace)["errors"], 0)
 

@@ -2,7 +2,7 @@
 from datetime import timedelta
 from decimal import Decimal
 
-from ops.fulfilment.models import CaseScan, DeliveryAction
+from ops.fulfilment.models import CartonLine, CaseScan, DeliveryAction
 from ops.warehouse.audit import audit
 from ops.warehouse.models import StockEvent
 
@@ -85,7 +85,12 @@ class Shipping(ShippingCase):
         self.act(r, "ship", self.truck)
         self.assertEqual(self.positions().count(), 0)
         self.assertEqual(StockEvent.objects.filter(kind="ship").count(), 1)
+        posted = StockEvent.objects.get(kind="ship")
         self.act(r, "ship", self.truck, 400)
+        self.assertFalse(self.positions().exists())
+        self.assertEqual(StockEvent.objects.get(kind="ship").pk, posted.pk)
+        self.assertEqual(posted.related, r["id"])
+        self.assertEqual(sum(x.quantity for x in posted.entries.all()), -5)
         self.assertEqual(len(self.view(r)["content"]["prints"]), 1)
         self.act(r, "pod", dict(self.pod, day=str(self.today - timedelta(days=2))), 400)
         self.act(r, "pod", self.pod)
@@ -111,6 +116,7 @@ class Shipping(ShippingCase):
 
     def test_sales_order_from_warehouse_through_signature(self):
         buyer = self.create("customers", dict(name="Paris Shop"))
+        other = self.product("WIRE")
         r = self.add(
             "orders",
             dict(
@@ -126,7 +132,10 @@ class Shipping(ShippingCase):
                 placed=self.date,
                 ready=self.date,
                 due=self.expiry,
-                items=[dict(product=self.prod["id"], quantity=4, line="L1", price="9")],
+                items=[
+                    dict(product=self.prod["id"], quantity=4, line="L1", price="9"),
+                    dict(product=other["id"], quantity=2, line="L2", price="13.75"),
+                ],
                 **self.proof,
             ),
         )
@@ -138,78 +147,116 @@ class Shipping(ShippingCase):
             )
         self.box()
         self.rule()
-        self.opening(self.row(4))
-        order = self.act(r, "outbound", outward(self.contract, self.prod, 4))
+        self.rule(other)
+        self.opening(self.row(4), self.row(2, other))
+        order = self.act(
+            r,
+            "outbound",
+            outward(
+                self.contract, self.prod, items=[self.demand(4), self.demand(2, other, line="L2")]
+            ),
+        )
         self.reserve(order)
-        self.scan(self.wave(), 4)
+        wave = self.wave()
+        steps = self.extra(wave)["steps"]
+        self.assertCountEqual([s["sku"] for s in steps], ["REF", "WIRE"])
+        for i, step in enumerate(steps):
+            self.scan(wave, {"REF": 4, "WIRE": 2}[step["sku"]], i)
         boxes = self.accept_plan(order)
         self.stage_boxes(boxes)
         self.ship(order, boxes)
-        line = self.extra(r)["lines"][0]
-        self.assertEqual((line["loaded"], line["delivered"]), ("4", "0"))
+
+        def check(first, second):
+            self.assertCountEqual(
+                [
+                    (x["line"], x["quantity"], x["loaded"], x["delivered"])
+                    for x in self.extra(r)["lines"]
+                ],
+                [("L1", "4", "4", first), ("L2", "2", "2", second)],
+            )
+
+        check("0", "0")
         self.act(order, "pod", self.pod)
-        self.assertEqual(self.extra(r)["lines"][0]["delivered"], "4")
+        check("4", "2")
         dock = self.bin("RT", "returns")
-        item = self.extra(boxes[0])["layout"]["parts"][0]
-        claim = self.act(
-            order,
-            "return",
-            dict(
-                reference="RR",
-                contract=self.contract["id"],
-                due=self.expiry,
-                remedy="refund",
-                cause="change",
-                items=[dict(line=item["id"], quantity=1)],
-                **self.proof,
-            ),
-        )
-        self.review(claim)
-        item = self.extra(claim)["items"][0]
-        self.act(
-            claim,
-            "receive",
-            actual(
-                item=item["id"],
-                reference="RCV",
-                carton=boxes[0]["number"],
-                scan="REF",
-                bin=dock["id"],
-                target="RT",
-                quantity=1,
-            ),
-        )
-        received = self.extra(claim)["receipts"][0]["id"]
-        self.use(self.keeper, self.workspace)
-        self.act(
-            claim,
-            "grade",
-            actual(
-                receipt=received,
-                scan="REF",
-                grade="restock",
-                eligible=True,
-                bin=self.rack["id"],
-                target="A01",
-                quantity=1,
-            ),
-        )
-        self.use(self.owner, self.workspace)
-        self.act(claim, "finalize", self.proof)
-        data = dict(amount=9, original="SO", currency="EUR", **self.proof)
-        self.act(claim, "refund", dict(data, amount="9.01"), 400)
-        self.act(claim, "refund", dict(data, currency="USD"), 400)
-        self.act(claim, "refund", data)
+        for product, sku, price in [(other, "WIRE", "13.75"), (self.prod, "REF", "9.00")]:
+            part = (
+                CartonLine.objects.filter(
+                    carton__order_id=order["id"], position__lot__product_id=product["id"]
+                )
+                .order_by("pk")
+                .first()
+            )
+            self.assertIsNotNone(part)
+            claim = self.act(
+                order,
+                "return",
+                dict(
+                    reference="RR-" + sku,
+                    contract=self.contract["id"],
+                    due=self.expiry,
+                    remedy="refund",
+                    cause="change",
+                    items=[dict(line=part.pk, quantity=1)],
+                    **self.proof,
+                ),
+            )
+            self.review(claim)
+            item = self.extra(claim)["items"][0]
+            self.act(
+                claim,
+                "receive",
+                actual(
+                    item=item["id"],
+                    reference="RCV",
+                    carton=part.carton.number,
+                    scan=sku,
+                    bin=dock["id"],
+                    target="RT",
+                    quantity=1,
+                ),
+            )
+            received = self.extra(claim)["receipts"][0]["id"]
+            self.use(self.keeper, self.workspace)
+            self.act(
+                claim,
+                "grade",
+                actual(
+                    receipt=received,
+                    scan=sku,
+                    grade="restock",
+                    eligible=True,
+                    bin=self.rack["id"],
+                    target="A01",
+                    quantity=1,
+                ),
+            )
+            self.use(self.owner, self.workspace)
+            self.act(claim, "finalize", self.proof)
+            data = dict(amount=price, original="SO", currency="EUR", **self.proof)
+            self.act(claim, "refund", dict(data, amount=str(Decimal(price) + Decimal("0.01"))), 400)
+            self.act(claim, "refund", dict(data, currency="USD"), 400)
+            refund = self.act(claim, "refund", data)
+            basis = self.extra(refund)["basis"]
+            self.assertEqual(list(basis), [str(product["id"])])
+            self.assertEqual(
+                (basis[str(product["id"])]["sku"], basis[str(product["id"])]["quantity"]),
+                (sku, "1"),
+            )
+            self.assertEqual(self.extra(refund)["amount"], price)
+            check("4", "2")
 
     def test_linked_shipment_carries_carton_totals_and_final_pod(self):
-        r, boxes = self.staged(destination="GBMAN")
+        r, boxes = self.staged(5, destination="GBMAN")
         lane = dict(direction="domestic", mode="road")
         self.act(r, "shipment", dict(**lane, equipment="LTL", **self.proof))
         key = self.extra(r)["shipment"]
         path = f"shipments/{key}"
         job = self.call("get", path)
-        self.assertEqual(job["packages"], 1)
-        self.assertEqual(Decimal(job["weight"]), 5)
+        weights = [Decimal(self.extra(box)["actual"]) for box in boxes]
+        self.assertCountEqual(weights, [2, 5])
+        self.assertEqual(job["packages"], len(boxes))
+        self.assertEqual(Decimal(job["weight"]), sum(weights))
         group = self.create(
             "consols",
             dict(
@@ -238,8 +285,13 @@ class Shipping(ShippingCase):
                 200,
                 self.call("get", path)["version"],
             )
-        self.assertEqual(self.extra(r)["state"], "delivered")
-        self.assertEqual(self.extra(r)["delivered"], self.date)
+            info = self.extra(r)
+            self.assertEqual(info["shipment"], key)
+            if stage != "delivered":
+                self.assertEqual((info["state"], info["delivered"]), ("sent", None))
+                self.assertFalse(DeliveryAction.objects.filter(action="deliver").exists())
+        self.assertEqual((info["state"], info["delivered"]), ("delivered", self.date))
+        self.assertEqual(DeliveryAction.objects.filter(action="deliver").count(), 1)
 
     def test_two_online_orders_require_separate_dispatch_and_delivery_evidence(self):
         self.box()

@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
-from ops.fulfilment.models import StockClaim
+from ops.fulfilment.models import PickScan, StockClaim
 from ops.warehouse.audit import audit
 from ops.warehouse.models import StockRestriction
 
@@ -62,15 +62,53 @@ class Waves(WaveCase):
         for wrong in [dict(bin="C"), dict(target="P2"), dict(scan="NO"), dict(plate="PAL")]:
             self.scan(w, 4, code=400, **wrong)
         self.assertEqual(self.positions().get().reserved, 20)
+        lot = self.positions().get().lot_id
+
+        def packed(left, scans):
+            source = self.positions(condition="free")
+            if left:
+                self.assertEqual(
+                    list(source.values_list("lot_id", "bin_id", "quantity", "reserved")),
+                    [(lot, self.rack["id"], left, left)],
+                )
+            else:
+                self.assertFalse(source.exists())
+            self.assertCountEqual(
+                PickScan.objects.values_list(
+                    "order_id",
+                    "position__plate",
+                    "position__lot_id",
+                    "position__bin_id",
+                    "quantity",
+                ),
+                [
+                    (order["id"], tote, lot, self.pack["id"], quantity)
+                    for order, tote, quantity in scans
+                ],
+            )
+            for order, tote in [(a, "CRATE"), (b, "OTHER")]:
+                stored = self.positions(
+                    bin_id=self.pack["id"], lot_id=lot, plate=tote, condition="picked"
+                )
+                self.assertEqual(
+                    sum(x.quantity for x in stored), sum(q for o, _, q in scans if o == order)
+                )
+                self.assertFalse(stored.exclude(reserved=0).exists())
+            self.assertEqual(sum(x.quantity for x in self.positions()), 20)
+
         self.scan(w, 4, tote="CRATE")
-        self.assertEqual(self.positions(condition="free").get().reserved, 16)
+        scans = [(a, "CRATE", 4)]
+        packed(16, scans)
         self.scan(w, 7, code=400)
         self.scan(w, 6, tote="CRATE")
+        scans.append((a, "CRATE", 6))
+        packed(10, scans)
         self.scan(w, 1, code=400)
         self.scan(w, 10, 1, code=400, tote="CRATE")
         self.assertEqual(self.extra(a)["state"], "picked")
         self.assertEqual(self.extra(b)["state"], "waved")
         self.scan(w, 10, 1, tote="OTHER")
+        packed(0, [*scans, (b, "OTHER", 10)])
         self.assertEqual(self.extra(w)["state"], "closed")
         self.assertEqual(self.extra(b)["state"], "picked")
         self.assertEqual(audit(self.workspace)["errors"], 0)

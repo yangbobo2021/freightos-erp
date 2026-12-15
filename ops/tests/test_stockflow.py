@@ -57,14 +57,27 @@ class StockFlowTests(WarehouseCase):
         self.assertEqual(audit(self.workspace)["errors"], 0)
 
     def test_partial_transfer_scans_and_preserves_original_lot(self):
-        self.opening(self.row(10, plate="P"))
-        src = self.position()
+        self.opening(self.row(4, plate="FIRST"), self.row(10, plate="P"))
+        first = self.position(plate="FIRST")
+        src = self.position(plate="P")
+        untouched = self.positions(plate="FIRST").get().lot_id
+        original = self.positions(plate="P").get().lot_id
+        self.assertLess(untouched, original)
+        self.assertEqual(self.extra(src)["lot_id"], original)
         d = dict(self.args, scan="REF", quantity=3)
         self.act(src, "move", dict(d, plate="P"), 400)
         dest = self.act(src, "move", dict(d, plate="P-2"))
-        self.assertEqual(self.extra(dest)["quantity"], "3")
-        self.assertEqual(self.extra(src)["quantity"], "7")
-        self.assertEqual(self.extra(src)["lot_id"], self.extra(dest)["lot_id"])
+        for position, units, lot in [
+            (src, "7", original),
+            (dest, "3", original),
+            (first, "4", untouched),
+        ]:
+            state = self.extra(position)
+            self.assertEqual((state["quantity"], state["lot_id"]), (units, lot))
+        self.assertCountEqual(
+            self.positions().values_list("lot_id", "plate", "quantity"),
+            [(original, "P", 7), (original, "P-2", 3), (untouched, "FIRST", 4)],
+        )
         self.assertEqual(audit(self.workspace)["errors"], 0)
 
     def test_recall_occupies_existing_and_new_batches_until_all_holds_clear(self):
@@ -82,19 +95,42 @@ class StockFlowTests(WarehouseCase):
         self.assertEqual(self.extra(self.position(lot__batch="B"))["pickable"], "2")
         self.act(p, "move", dict(self.args, scan="REF", quantity=1), 400)
         other = self.act(first, "hold", dict(scope="product", reference="BRAND", **self.proof))
+        b = self.position(lot__batch="B")
+        self.assertEqual(self.extra(b)["pickable"], "0")
         self.opening(self.row(3, batch="A"), ref="NEXT")
+        recent = self.position(lot__batch="A", quantity=3)
+        positions = [p, b, recent]
+
+        def available(*amounts):
+            self.assertEqual([self.extra(x)["pickable"] for x in positions], list(amounts))
+
+        def manifest(record, included):
+            data = self.call(
+                "get",
+                record["link"][1:] + "/download/trace",
+                dict(version=self.view(record)["version"]),
+            )
+            expected = []
+            for item, batch, qty in included:
+                lot = self.positions(pk=item["id"]).get().lot
+                expected.append((lot.number, batch, qty, qty))
+            self.assertCountEqual(
+                [(x["lot"], x["batch"], x["on_hold"], x["remaining"]) for x in data["lots"]],
+                expected,
+            )
+
+        prior = (p, "A", "1")
+        now = (recent, "A", "3")
+        manifest(ref, [prior, now])
+        manifest(other, [prior, (b, "B", "2"), now])
+        available("0", "0", "0")
         self.assertEqual(self.extra(ref)["affected"], 2)
         self.assertEqual(self.extra(other)["affected"], 3)
         self.act(ref, "clear", self.proof, 400)
         self.use(self.supervisor, self.workspace)
         self.act(ref, "clear", self.proof)
-        self.assertEqual(self.extra(p)["pickable"], "0")
-        self.assertEqual(self.extra(self.position(lot__batch="B"))["pickable"], "0")
-        data = self.call(
-            "get", other["link"][1:] + "/download/trace", dict(version=self.view(other)["version"])
-        )
-        self.assertEqual(len(data["lots"]), 3)
+        available("0", "0", "0")
+        manifest(other, [prior, (b, "B", "2"), now])
         self.act(other, "clear", self.proof)
-        self.assertEqual(self.extra(p)["pickable"], "1")
-        self.assertEqual(self.extra(self.position(lot__batch="B"))["pickable"], "2")
+        available("1", "2", "3")
         self.assertEqual(audit(self.workspace)["errors"], 0)

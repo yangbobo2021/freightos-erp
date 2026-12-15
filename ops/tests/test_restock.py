@@ -39,25 +39,39 @@ class CrossTests(ReceivingCase):
     def test_priorities_partial_direct_transfer_and_remainder_storage(self):
         self.act(self.r, "match", self.cmd, 400)
         self.inspect(self.r, 10)
-        self.out()
+        normal = self.out()
         early = self.out(2, priority=1, reference="EXPRESS")
-        self.out(
+        skipped = self.out(
             reference="ONLY",
             items=[dict(product=self.prod["id"], line="1", quantity=2, batch="OTHER")],
         )
+        first = self.extra(early)["items"][0]["id"]
+        second = self.extra(normal)["items"][0]["id"]
         result = self.matches()
-        self.assertEqual(len(result), 2)
+        self.assertEqual([x["values"]["demand"] for x in result], [first, second])
         self.assertIn(early["number"], str(result[0]))
         d = self.transfer()
         self.act(self.r, "cross", dict(d, source="ZZ"), 400)
         self.act(self.r, "cross", d)
         self.assertEqual(self.extra(early)["state"], "reserved")
         self.assertEqual(self.positions(bin_id=self.cross["id"]).get().available, 0)
-        self.assertEqual(len(self.matches()), 1)
+        self.assertEqual([x["values"]["demand"] for x in self.matches()], [second])
+        self.assertEqual(self.extra(normal)["state"], "open")
+        self.assertEqual(self.extra(skipped)["state"], "open")
+        self.act(self.r, "cross", self.transfer())
+        self.assertEqual(self.extra(normal)["state"], "reserved")
+        self.assertEqual(self.extra(skipped)["items"][0]["allocated"], "0")
+        self.assertCountEqual(
+            CrossDock.objects.values_list(
+                "demand_id", "quantity", "claim__demand_id", "claim__quantity", "position__bin_id"
+            ),
+            [(first, 2, first, 2, self.cross["id"]), (second, 4, second, 4, self.cross["id"])],
+        )
+        self.assertEqual(sum(x.reserved for x in self.positions(bin_id=self.cross["id"])), 6)
         self.put(self.r)
-        self.assertEqual(self.positions(bin_id=self.rack["id"]).get().quantity, 8)
+        self.assertEqual(self.positions(bin_id=self.rack["id"]).get().quantity, 4)
         self.act(self.n, "finish", self.proof)
-        self.assertEqual(CrossDock.objects.count(), 1)
+        self.assertEqual(CrossDock.objects.count(), 2)
         self.assertEqual(audit(self.workspace)["errors"], 0)
 
     def test_cross_dock_rechecks_existing_stock_rotation_and_order_version(self):

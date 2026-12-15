@@ -1,10 +1,17 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
-from datetime import timedelta
+from datetime import datetime, timedelta
 
-from ops.fulfilment.models import CartonLine, RefundReview, ReturnGrade
+from ops.fulfilment.models import (
+    CartonLine,
+    Fulfilment,
+    RefundReview,
+    ReturnGrade,
+    ReturnIntake,
+    ReturnItem,
+)
 from ops.models import Role
 from ops.warehouse.audit import audit
-from ops.warehouse.models import StockLot
+from ops.warehouse.models import LotLink, StockLot
 
 from .bonded import actual
 from .outward import ShippingCase
@@ -14,10 +21,6 @@ from .warehouse import ago
 class ReturnTests(ShippingCase):
     def setUp(self):
         super().setUp()
-        self.order, self.boxes_sent = self.staged(4)
-        self.ship(self.order, self.boxes_sent)
-        self.act(self.order, "pod", self.pod)
-        self.line = CartonLine.objects.get(carton__order_id=self.order["id"])
         self.dock = self.bin("RT", "returns")
         self.q = self.bin("Q", "hold")
         self.v = self.bin("V", "value")
@@ -30,6 +33,37 @@ class ReturnTests(ShippingCase):
             tracking="R-001",
             **self.proof,
         )
+
+    def sent(self, pair=False):
+        if pair:
+            other = self.product("CORD")
+            self.box()
+            self.rule()
+            self.rule(other)
+            self.opening(self.row(4, batch="PRINT"), self.row(4, other, batch="BRAID"))
+            self.order = self.reserve(
+                self.release(items=[self.demand(4), self.demand(4, other, line="L2")])
+            )
+            wave = self.wave()
+            self.scan(wave, 4)
+            self.scan(wave, 4, 1)
+            boxes = self.accept_plan(self.order)
+            self.stage_boxes(boxes)
+        else:
+            self.order, boxes = self.staged(4)
+        self.ship(self.order, boxes)
+        self.act(self.order, "pod", self.pod)
+        lines = CartonLine.objects.filter(carton__order_id=self.order["id"]).order_by("pk")
+        if pair:
+            self.first, self.line = lines
+            self.assertNotEqual(self.first.carton_id, self.line.carton_id)
+            self.assertCountEqual(
+                [(x.position.lot.product.sku, x.position.lot.batch, x.packed) for x in lines],
+                [("REF", "PRINT", 4), ("CORD", "BRAID", 4)],
+            )
+        else:
+            self.line = lines.get()
+        self.sku = self.line.position.lot.product.sku
 
     def request(self, n=4, code=200, **kw):
         data = dict(self.claim, items=[dict(line=self.line.pk, quantity=n)])
@@ -45,7 +79,7 @@ class ReturnTests(ShippingCase):
         data = dict(
             item=item,
             carton=self.line.carton.number,
-            scan="REF",
+            scan=self.sku,
             quantity=n,
             bin=self.dock["id"],
             target="RT",
@@ -62,7 +96,7 @@ class ReturnTests(ShippingCase):
         self.use(user or self.keeper, self.workspace)
         data = dict(
             receipt=key,
-            scan="REF",
+            scan=self.sku,
             quantity=n,
             bin=place["id"],
             target=target,
@@ -78,7 +112,7 @@ class ReturnTests(ShippingCase):
         data = dict(
             grade=key,
             source=source,
-            scan="REF",
+            scan=self.sku,
             quantity=n,
             resolution=result,
             reference="GR-RECORD",
@@ -86,6 +120,7 @@ class ReturnTests(ShippingCase):
         self.act(r, "dispose", actual(**dict(data, **kw)), code)
 
     def test_return_balance_reject_cancel_and_independent_review(self):
+        self.sent(pair=True)
         self.request(5, 400)
         r = self.request()
         self.act(r, "review", self.ok, 400)
@@ -95,18 +130,53 @@ class ReturnTests(ShippingCase):
         r = self.approved(reference="R2")
         self.act(r, "cancel", self.proof)
         r = self.approved(reference="R3")
+        self.request(1, 400, reference="BEYOND")
+        self.assertEqual(ReturnItem.objects.get(request_id=r["id"]).line_id, self.line.pk)
         self.receive(r, 5, 400)
+        self.receive(r, 1, 400, carton=self.first.carton.number)
         self.receive(r, 2, 400, carton="OTHER")
         self.receive(r, 1, 400, scan="X")
         self.receive(r, 2)
         self.receive(r, 1, 409)
         self.receive(r, 3, 400, reference="INTAKE-2")
         self.receive(r, 2, reference="INTAKE-2")
+        item = ReturnItem.objects.get(request_id=r["id"])
+        self.assertEqual((item.received, item.quantity), (4, 4))
+        intake = ReturnIntake.objects.filter(item=item).order_by("pk")
+        self.assertEqual(
+            [
+                (
+                    x.item.line_id,
+                    x.reference,
+                    x.quantity,
+                    x.position.quantity,
+                    x.position.lot.batch,
+                    x.position.condition,
+                )
+                for x in intake
+            ],
+            [
+                (self.line.pk, ref, 2, 2, self.line.position.lot.batch, "return")
+                for ref in ("INTAKE-1", "INTAKE-2")
+            ],
+        )
+        self.assertCountEqual(
+            LotLink.objects.filter(result_id__in=[x.position.lot_id for x in intake]).values_list(
+                "origin_id", "result_id"
+            ),
+            [(self.line.position.lot_id, x.position.lot_id) for x in intake],
+        )
         self.assertEqual(self.positions(condition="return").count(), 2)
         self.act(r, "cancel", self.proof, 400)
+        self.request(1, 400, reference="NO-MORE")
+        spare = self.request(reference="SPARE", items=[dict(line=self.first.pk, quantity=4)])
+        line = ReturnItem.objects.get(request_id=spare["id"])
+        self.assertEqual((line.line_id, line.received, line.quantity), (self.first.pk, 0, 4))
+        self.request(code=400, reference="TWICE", items=[dict(line=self.first.pk, quantity=1)])
         self.assertEqual(audit(self.workspace)["errors"], 0)
 
     def test_inspect_in_stages_and_release_only_verified_quantities(self):
+        self.sent()
         r = self.approved()
         key = self.receive(r, 4)
         plan = self.act(r, "assess", dict(receipt=key))["preview"]["options"][0]["values"]
@@ -126,10 +196,24 @@ class ReturnTests(ShippingCase):
         self.dispose(r, scrap, 1)
         self.act(r, "finalize", self.proof)
         self.assertEqual(self.extra(r)["state"], "done")
-        self.assertEqual(self.positions().get().quantity, 2)
+        free = self.positions().get()
+        self.assertEqual(
+            (free.quantity, free.condition, free.bin_id, free.lot.state),
+            (2, "free", self.rack["id"], "active"),
+        )
+        self.assertCountEqual(
+            ReturnGrade.objects.values_list("grade", "quantity", "resolution", "target_id"),
+            [
+                ("restock", 1, "restock", free.pk),
+                ("rework", 1, "restock", free.pk),
+                ("vendor", 1, "vendor", None),
+                ("scrap", 1, "scrap", None),
+            ],
+        )
         self.assertEqual(audit(self.workspace)["errors"], 0)
 
     def test_unexpected_damage_and_inherited_recall_prevent_restock(self):
+        self.sent()
         original = self.line.position.lot
         held = self.act(
             {"link": f"/work/stock-lots/{original.pk}"},
@@ -145,13 +229,26 @@ class ReturnTests(ShippingCase):
         self.grade(r, key, 2, code=400)
         hold = self.grade(r, key, 2, "hold")
         self.dispose(r, hold, 2, result="restock", code=400, bin=self.rack["id"], target="A01")
+        frozen = self.positions().get()
+        self.assertEqual(
+            (frozen.condition, frozen.bin_id, frozen.quantity, frozen.lot.state),
+            ("hold", self.q["id"], 2, "hold"),
+        )
         self.use(self.supervisor, self.workspace)
         self.act(held, "clear", self.proof)
+        self.assertEqual(self.positions().get().condition, "hold")
         self.dispose(r, hold, 2, result="restock", bin=self.rack["id"], target="A01")
         self.act(r, "finalize", self.proof)
+        free = self.positions().get()
+        self.assertEqual(
+            (free.condition, free.bin_id, free.quantity, free.lot.state, free.lot_id),
+            ("free", self.rack["id"], 2, "active", frozen.lot_id),
+        )
+        self.assertEqual(ReturnGrade.objects.get(pk=hold).target_id, free.pk)
         self.assertEqual(audit(self.workspace)["errors"], 0)
 
     def test_short_receipt_refund_authority_and_private_external_match(self):
+        self.sent()
         r = self.approved(remedy="refund")
         key = self.receive(r, 3)
         self.grade(r, key, 2)
@@ -159,6 +256,7 @@ class ReturnTests(ShippingCase):
         self.act(r, "finalize", self.proof, 400)
         self.act(r, "finalize", dict(self.proof, finding="One missing"), 400)
         self.use(self.supervisor, self.workspace)
+        self.act(r, "finalize", self.proof, 400)
         self.act(r, "finalize", dict(self.proof, finding="One missing"))
         self.use(self.owner, self.workspace)
         self.request(2, 400, reference="OVER")
@@ -190,7 +288,8 @@ class ReturnTests(ShippingCase):
         self.use(self.keeper, self.workspace)
         self.call("get", q["link"][1:], status=403)
         self.assertNotIn("123.45", str(self.view(r)))
-        self.use(self.member(Role.FINANCE), self.workspace)
+        finance = self.member(Role.FINANCE)
+        self.use(finance, self.workspace)
         self.act(q, "match", dict(receipt, amount=124), 400)
         self.act(q, "match", dict(receipt, currency="EUR"), 400)
         self.act(q, "match", dict(receipt, reference=""), 400)
@@ -200,16 +299,34 @@ class ReturnTests(ShippingCase):
         self.act(q, "match", receipt, 400)
         row = RefundReview.objects.get(pk=q["id"])
         self.assertEqual((row.reference, row.receipt), ("PROVIDER-310", receipt["evidence"]))
-        self.assertTrue(row.reconciled and row.operator_id)
+        self.assertEqual(
+            (row.operator.user_id, row.operator.workspace_id, row.reconciled),
+            (finance.pk, self.workspace.pk, datetime.fromisoformat(receipt["at"])),
+        )
         self.assertEqual(self.extra(rejected)["state"], "declined")
+        previous = RefundReview.objects.get(pk=rejected["id"])
+        self.assertEqual(
+            (previous.reconciled, previous.operator_id, previous.reference, previous.receipt),
+            (None, None, "", ""),
+        )
         self.assertEqual(self.extra(r)["state"], "done")
         self.assertEqual(self.extra(q)["state"], "done")
 
     def test_replacement_uses_only_accepted_goods_and_releases_on_void(self):
-        r = self.approved(remedy="exchange")
-        key = self.receive(r, 4)
-        self.grade(r, key, 2)
-        self.grade(r, key, 2, eligible=False)
+        self.sent(pair=True)
+        r = self.approved(
+            remedy="exchange", items=[dict(line=x.pk, quantity=4) for x in (self.first, self.line)]
+        )
+        expected = {}
+        for line, allowed in [(self.first, 1), (self.line, 3)]:
+            sku = line.position.lot.product.sku
+            item = ReturnItem.objects.get(request_id=r["id"], line=line)
+            key = self.receive(
+                r, 4, item=item.pk, carton=line.carton.number, scan=sku, reference="INTAKE-" + sku
+            )
+            self.grade(r, key, allowed, scan=sku)
+            self.grade(r, key, 4 - allowed, eligible=False, scan=sku)
+            expected[line.position.lot.product_id] = str(allowed)
         self.act(r, "finalize", self.proof)
         data = dict(
             contract=self.contract["id"],
@@ -219,18 +336,42 @@ class ReturnTests(ShippingCase):
             due=ago(-1440),
             **self.proof,
         )
+
+        def check_order(order, reserved):
+            info = self.extra(order)
+            self.assertEqual(self.extra(r)["state"], "reship")
+            self.assertEqual(info["state"], "reserved" if reserved else "open")
+            self.assertCountEqual(
+                [(x["product"], x["quantity"], x["allocated"]) for x in info["items"]],
+                [(p, q, q if reserved else "0") for p, q in expected.items()],
+            )
+            self.assertEqual(
+                Fulfilment.objects.filter(exchange_for_id=r["id"]).exclude(state="void").get().pk,
+                order["id"],
+            )
+            for p, q in expected.items():
+                self.assertEqual(
+                    sum(x.reserved for x in self.positions(lot__product_id=p)),
+                    int(q) if reserved else 0,
+                )
+
         order = self.act(r, "replace", data)
-        self.assertEqual(self.extra(r)["state"], "reship")
-        self.assertEqual(self.extra(order)["items"][0]["quantity"], "2")
+        check_order(order, False)
+        self.reserve(order)
+        check_order(order, True)
         self.act(r, "replace", data, 400)
         self.act(order, "void", self.proof)
         self.assertEqual(self.extra(r)["state"], "exchange")
+        self.assertFalse(self.positions().exclude(reserved=0).exists())
         again = self.act(r, "replace", data)
+        self.assertNotEqual(order["id"], again["id"])
+        check_order(again, False)
         self.reserve(again)
-        self.assertEqual(self.extra(again)["state"], "reserved")
+        check_order(again, True)
         self.assertEqual(audit(self.workspace)["errors"], 0)
 
     def test_prior_inspections_inform_next_case_without_automatic_grading(self):
+        self.sent()
         for i in range(2):
             r = self.approved(1, reference="B" + str(i))
             self.grade(r, self.receive(r, 1), 1)

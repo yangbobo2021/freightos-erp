@@ -3,7 +3,7 @@ from datetime import timedelta
 
 from ops.models import Membership, Role
 from ops.warehouse.audit import audit
-from ops.warehouse.models import StockEvent, StockLot
+from ops.warehouse.models import StockEvent
 
 from .outbound import outward
 from .warehouse import WarehouseCase
@@ -47,9 +47,19 @@ class CountTests(WarehouseCase):
         )
 
     def test_restricted_station_blind_rounds_and_release(self):
-        self.opening(self.row(83))
+        second = self.product("ROPE")
+        self.opening(self.row(83), self.row(47, second))
         book = self.start()
-        self.assertTrue(self.positions().get().locked)
+
+        def balances(n, m, locked):
+            self.assertCountEqual(
+                self.positions().values_list(
+                    "lot__product__sku", "quantity", "locked", "lot__on_hand"
+                ),
+                [("REF", n, locked, n), ("ROPE", m, locked, m)],
+            )
+
+        balances(83, 47, True)
         self.use(self.counter, self.workspace)
         path = book["link"][1:]
         directory = self.call("get", "work")
@@ -65,29 +75,61 @@ class CountTests(WarehouseCase):
             "work/stock-lots",
         ]:
             self.call("get", url, status=403)
-        content = self.view(book)["content"]
-        self.assertNotIn("expected", str(content))
-        self.assertNotIn("账面", str(content))
-        self.assertNotIn("quantity", str(content["extra"]["entries"]))
-        data = next(x for x in self.form(book, "tally")["fields"] if x["name"] == "items")
-        self.assertEqual(list(data["default"][0]), ["entry"])
-        self.tally(self.counter, book, 2, 400, scan="NO")
-        self.tally(self.counter, book, 80)
+
+        def blind():
+            content = self.view(book)["content"]
+            fields = self.form(book, "tally")["fields"]
+            self.assertNotIn("expected", str(content))
+            self.assertNotIn("账面", str(content))
+            self.assertEqual(set(content["extra"]), {"state", "entries"})
+            entries = content["extra"]["entries"]
+            self.assertCountEqual([v["sku"] for v in entries], ["REF", "ROPE"])
+            for entry in entries:
+                self.assertEqual(set(entry), {"id", "bin", "number", "sku"})
+            data = next(x for x in fields if x["name"] == "items")
+            self.assertCountEqual(data["default"], [{"entry": entry["id"]} for entry in entries])
+            return content, fields
+
+        def pair(user, left, right, wrong=False):
+            self.use(user, self.workspace)
+            quantities = {"REF": left, "ROPE": right}
+            items = [
+                dict(entry=x["id"], bin=x["bin"], scan=x["number"], quantity=quantities[x["sku"]])
+                for x in self.extra(book)["entries"]
+            ]
+            if wrong:
+                items[1]["scan"] = "OTHER"
+            self.act(
+                book,
+                "tally",
+                dict(items=items, evidence="Counted by " + user.username),
+                400 if wrong else 200,
+            )
+
+        first = blind()
+        pair(self.counter, 80, 51, wrong=True)
+        pair(self.counter, 80, 51)
         self.assign(book, self.counter, 400)
         self.assign(book, self.keeper)
         self.use(self.counter, self.workspace)
         self.call("get", path, status=404)
-        self.tally(self.keeper, book, 81)
+        pair(self.keeper, 81, 49)
         self.assertEqual(self.extra(book)["state"], "recount")
         self.assign(book, self.counter)
-        self.tally(self.counter, book, 81)
+        self.use(self.counter, self.workspace)
+        self.assertEqual(blind(), first)
+        balances(83, 47, True)
+        pair(self.counter, 81, 49)
         self.act(book, "review", self.decision, 403)
         self.use(self.owner, self.workspace)
         self.act(book, "review", dict(self.decision, reason=""), 400)
         self.act(book, "review", self.decision)
-        self.assertFalse(self.positions().get().locked)
-        self.assertEqual(self.positions().get().quantity, 81)
-        self.assertEqual(StockLot.objects.get().on_hand, 81)
+        balances(81, 49, False)
+        entries = StockEvent.objects.get(kind="adjust").entries
+        self.assertCountEqual(
+            entries.values_list("position__lot__product__sku", "quantity"),
+            [("REF", -2), ("ROPE", 2)],
+        )
         self.assertEqual(self.extra(book)["rounds"], 3)
         self.assertEqual(self.plan()[0]["sections"][0]["rows"][0][4], "1 / 1")
         self.assertEqual(audit(self.workspace)["errors"], 0)

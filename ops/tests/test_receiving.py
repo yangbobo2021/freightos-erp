@@ -11,22 +11,58 @@ from .warehouse import bin_data, house_data, terms_data
 
 class ReceivingTests(ReceivingCase):
     def test_partial_receipt_quality_putaway_and_short_close(self):
-        n = self.notice()
+        second = self.product("TALLY")
+        n = self.notice(
+            items=[
+                dict(line="1", product=self.prod["id"], quantity=10),
+                dict(line="2", product=second["id"], quantity=5),
+            ]
+        )
+        previous = self.view(n)["version"]
+        lines = {x["line"]: x["pk"] for x in self.extra(n)["lines"]}
         self.receive(n, scan="OTHER", code=400)
         self.receive(n, at=ago(55), code=400)
         self.receive(n, bin=self.rack["id"], code=400)
-        r = self.receive(n, quantity=8)
+        r = self.receive(n, quantity=8, line=lines["1"])
         self.receive(n, quantity=1, code=409)
+        next_data = dict(
+            line=lines["2"],
+            reference="R2",
+            at=ago(39),
+            scan="TALLY",
+            bin=self.dock["id"],
+            quantity=5,
+            **self.proof,
+        )
+        self.act(n, "receive", next_data, 409, version=previous)
+        self.assertEqual(StockLot.objects.count(), 1)
+        other = self.act(n, "receive", next_data)
         self.assertEqual(self.extra(r)["state"], "pending")
-        self.assertEqual(self.extra(self.position())["pickable"], "0")
+        self.assertEqual(self.extra(other)["state"], "pending")
+
+        def quantities(left, right):
+            for item, product, expected in [(r, self.prod, left), (other, second, right)]:
+                pos = self.extra(self.position(lot__product_id=product["id"]))
+                self.assertEqual(pos["lot_id"], self.extra(item)["lot_id"])
+                self.assertEqual(pos["pickable"], str(expected))
+
+        quantities(0, 0)
         self.proposal(r, 400)
         self.act(n, "cancel", self.proof, 400)
         self.act(n, "finish", self.proof, 400)
         self.inspect(r, 8)
-        self.assertEqual(self.extra(self.position())["pickable"], "0")
+        quantities(0, 0)
         self.put(r)
-        self.assertEqual(self.extra(self.position())["pickable"], "8")
+        quantities(8, 0)
         self.assertEqual(self.extra(r)["stowed"], "8")
+        self.inspect(other, 5)
+        quantities(8, 0)
+        self.put(other)
+        quantities(8, 5)
+        self.assertEqual(self.extra(other)["stowed"], "5")
+        self.assertEqual(
+            {x["line"]: str(x["received"]) for x in self.extra(n)["lines"]}, {"1": "8", "2": "5"}
+        )
         self.act(n, "finish", self.proof)
         self.assertEqual(self.extra(n)["state"], "review")
         self.assertEqual(self.extra(n)["flags"], ["short"])

@@ -89,22 +89,56 @@ class CustodyTests(WarehouseCase):
     def test_partial_arrival_and_independent_loss_after_signed_handover(self):
         t = self.reserve()
         a, b = self.dispatch_all(t)
+
+        def transit(first, second):
+            expected = {a: ("B1", first), b: ("B2", second)}
+            rows = self.extra(t)["items"]
+            self.assertCountEqual(
+                [(x["pk"], x["remaining"]) for x in rows],
+                [(pk, str(n)) for pk, (_, n) in expected.items()],
+            )
+            moving = self.positions(condition="transit")
+            self.assertCountEqual(
+                moving.values_list("lot__batch", "quantity"),
+                [(batch, n) for batch, n in expected.values() if n],
+            )
+            for item in rows:
+                batch, n = expected[item["pk"]]
+                if n:
+                    pos = moving.get(lot__batch=batch)
+                    self.assertEqual(pos.pk, item["away_id"])
+                    self.assertEqual(
+                        self.extra(dict(link=f"/work/inventory/{pos.pk}"))["pickable"], "0"
+                    )
+
+        transit(10, 3)
         notice = {"link": "/work/inbound/" + str(self.extra(t)["notice"])}
         self.act(notice, "cancel", self.proof, 400)
         self.act(t, "receive", sign(a, self.inbound, 8, scan="OTHER"), 400)
         received = self.act(t, "receive", sign(a, self.inbound, 8))
         self.assertEqual(self.extra(received)["state"], "pending")
-        self.assertEqual(self.extra(t)["items"][0]["remaining"], "2")
+        transit(2, 3)
         self.act(t, "receive", sign(a, self.inbound, 2), 409)
-        self.assertEqual(self.extra(t)["items"][0]["remaining"], "2")
+        transit(2, 3)
         self.act(t, "receive", sign(a, self.inbound, 2, reference="IN-2"))
+        transit(0, 3)
         self.act(t, "receive", sign(a, self.inbound, 1, reference="IN-3"), 400)
         self.act(t, "receive", sign(b, self.inbound, 2))
+        transit(0, 1)
         self.act(t, "short", actual(item=b), 400)
+        transit(0, 1)
         self.use(self.supervisor, self.workspace)
         self.act(t, "short", actual(item=b))
         self.assertEqual(self.extra(t)["state"], "done")
-        self.assertEqual(self.extra(t)["items"][-1]["lost"], "1")
+        transit(0, 0)
+        self.assertCountEqual(
+            [(x["pk"], x["received"], x["lost"]) for x in self.extra(t)["items"]],
+            [(a, "10", "0"), (b, "2", "1")],
+        )
+        self.assertCountEqual(
+            self.positions(bin_id=self.inbound["id"]).values_list("lot__batch", "quantity"),
+            [("B1", 8), ("B1", 2), ("B2", 2)],
+        )
         self.assertEqual(self.extra(notice)["flags"], ["short"])
         self.assertFalse(self.positions(condition="transit").exists())
         self.assertEqual(self.extra(self.other)["weight"], "12")
