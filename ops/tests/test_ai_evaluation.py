@@ -20,6 +20,7 @@ from .benchmark import (
     RISKS,
     SHEET,
     SOURCES,
+    VIEW_CASES,
     Sheet,
     evaluate_reading,
     keys,
@@ -198,6 +199,109 @@ class Intake(Act, IntakeCase):
 
 
 class Questions(ExploreCase):
+    def test_composed_query_uses_all_conditions_before_summarizing(self):
+        large = self.jobs[self.air("A1", weight="440.5")]
+        east = self.jobs[self.air("A2", weight="395.7", destination="USJFK")]
+        threshold = self.jobs[self.air("A3", weight="300")]
+        signed = self.jobs[self.air("A4", weight="615.3")]
+        self.air("A5", weight="590", direction="import")
+        self.create(
+            "documents", dict(shipment=signed["id"], kind="pod", text="Dock staff received")
+        )
+        for name in ("air", "en"):
+            data = self.call("post", "assist", dict(question=VIEW_CASES[name], work={}))
+            mark(
+                self,
+                "composition",
+                name,
+                {r["id"] for r in data["sources"]} == {large["id"], east["id"]},
+            )
+        block = data["interaction"]
+        (total,) = block["result"]["totals"]["sum:weight"]
+        mark(
+            self,
+            "composition",
+            "mass",
+            (Decimal(total["value"]), total["unit"]) == (Decimal("836.2"), "kg"),
+        )
+        view = block["view"]
+        view["definition"]["where"]["all"][0]["value"] = "290"
+        refined = self.call(
+            "post", "assist", dict(question=VIEW_CASES["refine"], work=dict(view=view))
+        )
+        mark(
+            self,
+            "composition",
+            "manual",
+            {r["id"] for r in refined["sources"]} == {large["id"], threshold["id"]}
+            and refined["interaction"]["view"]["definition"]["chart"] == "bar",
+        )
+        correct = self.charge(amount="321.32")
+        self.charge(amount="321.32", currency="EUR")
+        self.charge(amount="321.32", direction="AP")
+        self.charge(amount="320")
+        charges = self.call("post", "assist", dict(question=VIEW_CASES["ar"], work={}))
+        totals = charges["interaction"]["result"]["totals"]["sum:amount"]
+        mark(
+            self,
+            "composition",
+            "currency",
+            [r["id"] for r in charges["sources"]] == [correct["charge"]]
+            and len(totals) == 1
+            and Decimal(totals[0]["value"]) == Decimal("321.32")
+            and totals[0]["unit"] == "USD",
+        )
+        invalid = self.client.post("/api/assist/", dict(question=VIEW_CASES["invalid"], work={}))
+        mark(
+            self,
+            "composition",
+            "unspecified",
+            invalid.status_code == 400 and "interaction" not in invalid.json(),
+        )
+
+    @override_settings(OPENAI_API_KEY="synthetic", OPENAI_MODEL="fixture")
+    def test_field_selection_remains_a_proposal_until_corrected_and_queried(self):
+        self.call("post", "team", dict(action="ai", active=True))
+        target = self.jobs[self.air(weight="311.2")]
+        self.use(self.member("ops"), self.workspace)
+        words = VIEW_CASES["phrase"]
+
+        def ask(out):
+            with patch("ops.assistant.model_response", return_value={"field": out}) as provider:
+                reply = self.call("post", "assist", dict(question=words, mode="openai", work={}))
+            return reply, provider.call_args.args[1]
+
+        def measure(label, valid):
+            mark(self, "field_choice", label, valid, "simulated")
+
+        with patch("ops.explore.service.Query.run") as execute:
+            good, request = ask("weight")
+            unknown, _ = ask("unknown")
+            volume, _ = ask("volume")
+            measure(
+                "no-run",
+                not execute.called and not any("interaction" in x for x in (good, unknown, volume)),
+            )
+        measure(
+            "authorized-only",
+            set(request) == {"phrase", "fields"}
+            and request["phrase"] == "含包装的重量"
+            and all(
+                key not in str(request)
+                for key in ("329.79", "Aster Forwarding", "margin_pct", "actual_profit")
+            ),
+        )
+        revised = (good.get("suggestion") or {}).get("question", "")
+        measure("compatible", revised == words.replace("含包装的重量", "毛重"))
+        measure("invalid", not unknown.get("suggestion"))
+        measure("unit-mismatch", not volume.get("suggestion"))
+        human = revised.replace("329.79", "310")
+        result = self.call("post", "assist", dict(question=human, mode="local", work={}))
+        measure(
+            "human-edit",
+            result["mode"] == "local" and [r["id"] for r in result["sources"]] == [target["id"]],
+        )
+
     def test_query_complete_and_role_checked(self):
         i, _, _ = self.business()
         self.business("MARGIN5", gross="960")

@@ -9,7 +9,7 @@ from hashlib import sha256
 from ops.checks import FIELDS, normalize
 from ops.extraction import MAIL_KEYS
 
-EDITION = "forwarding-2026.12-v1"
+EDITION = "forwarding-2026.12-v2"
 SHEET = ContextVar("quality_sheet", default=None)
 
 # Keep expected facts independent of the reader. Unlisted fields must be absent.
@@ -85,6 +85,14 @@ RISKS = {
     "two-documents": (dict(weight="125"), {"weight"}),
 }
 
+VIEW_CASES = {
+    "air": "找出空运出口单票，毛重超过 300 公斤且缺少签收单，按目的地分组，汇总毛重，用柱状图展示",
+    "en": "Show air export shipments where weight > 300 kg and no proof of delivery, group by destination, sum weight, plot bar chart",
+    "refine": "再加条件，目的地等于 USLAX",
+    "ar": "查询费用视图，金额高于 320 USD，方向为应收，按往来单位分组，汇总金额",
+    "invalid": "查询费用视图，金额高于 320，方向为应收",
+    "phrase": "查询空运出口单票，含包装的重量超过 329.79 公斤，客户为“Aster Forwarding”",
+}
 # Guards and successful writes are separate populations.
 EXPECTED = {
     "conflict": {
@@ -93,6 +101,7 @@ EXPECTED = {
         "inconsistent-packing": True,
     },
     "query": {"strict-ddp": True, "missing": True, "forbidden": True, "unknown": True},
+    "composition": {k: True for k in ("air", "en", "mass", "manual", "currency", "unspecified")},
     "quote": {
         "carrier-cost": True,
         "carrier-speed": True,
@@ -118,6 +127,17 @@ EXPECTED = {
     "effort": {"per-job": True, "assisted": True, "void": True},
 }
 SIMULATED = {
+    "field_choice": {
+        k: True
+        for k in (
+            "authorized-only",
+            "compatible",
+            "human-edit",
+            "no-run",
+            "invalid",
+            "unit-mismatch",
+        )
+    },
     "model_review": {
         k: True for k in ("unsupported", "wrong-weight", "detail", "agrees", "ambiguous", "omitted")
     },
@@ -149,7 +169,14 @@ def catalogue(live=False):
 
 def fingerprint(live=False):
     # Changing an input or its label invalidates an old comparison.
-    material = [EDITION, SOURCES, JOB, {k: v[0] for k, v in RISKS.items()}, catalogue(live)]
+    material = [
+        EDITION,
+        SOURCES,
+        JOB,
+        VIEW_CASES,
+        {k: v[0] for k, v in RISKS.items()},
+        catalogue(live),
+    ]
     return sha256(json.dumps(material, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 

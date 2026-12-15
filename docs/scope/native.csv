@@ -124,3 +124,5 @@ N05 N07 N13,ops/tests/test_modeluse.py::FieldSuggestions.test_incompatible_choic
 N04 N06 N13,ops/tests/test_modeluse.py::FieldSuggestions.test_field_match_in_flight_loses_its_grant
 N13,ops/tests/test_suites.py::Profiles.test_unplanned_model_request_is_stopped_before_any_network_transport
 N05 N07 N08 N13,web/tests/explore.spec.ts::Confirm an authorized model field suggestion by editing the question before any query
+N05 N07 N08 N13,ops/tests/test_ai_evaluation.py::Questions.test_composed_query_uses_all_conditions_before_summarizing
+N05 N06 N07 N13,ops/tests/test_ai_evaluation.py::Questions.test_field_selection_remains_a_proposal_until_corrected_and_queried
