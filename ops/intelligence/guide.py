@@ -11,9 +11,10 @@ from ..application.model_calls import invocation
 from ..foundation import providers
 from ..foundation.roles import DESK, FINANCE, STAFF, Role
 from ..semantics.catalogue import allowed
+from . import worklist
 
-# A model selects names, never paths, database IDs, filters or executable text.
-# Only a subsequent user choice can open a view or run a predefined local read.
+# These menu steps always require a subsequent user choice. A personal worklist
+# read has its own contract and can never open a view or run a menu step.
 STEPS = {
     "priorities": ("今天优先处理什么？", "What needs attention today?"),
     "volume": ("本月票量按运输方式", "Shipment volume this month by mode"),
@@ -92,7 +93,7 @@ def kind(text):
     ):
         if pattern.fullmatch(words):
             return key
-    if LEARN.search(words) and not LOOKUP.search(words):
+    if LEARN.search(words) and not LOOKUP.search(words) and not worklist.interpret(words):
         return "learn"
     return ""
 
@@ -297,35 +298,70 @@ DANGEROUS = re.compile(
 )
 
 
-def consult(q, options):
+READ_INSTRUCTIONS = """
+For a request to list the user's own open work, select the matching read-only tool instead of
+answering in prose. Return kind 'agenda', an empty answer and exactly one mine_ key in options.
+Default to all dates for 'my tasks'. Use due (overdue plus due today) for today's priorities,
+follow-ups and work to handle today, today for 'due today', late for overdue only. Include both
+assigned tasks and operational reminders for general work or follow-up requests, even when phrased
+as tasks to follow up on. Use task for a simple list of tasks, signal for reminders only.
+For example, use mine_due_all for "what should I follow up on today?". Never use a mine_ key for another person,
+an unsupported date, filter, write request, general advice or ambiguity. Clarify those instead.
+The server obtains all data. Never put facts or additional arguments in a tool selection."""
+
+
+def consult(q, options, *, personal=None, discover=False):
     from ..assistant import ProviderError, model_response
 
+    reads = worklist.options(q.en) if personal or discover and worklist.may_select(q.text) else {}
+    choices = {**options, **reads}
+    kinds = ["clarify"] if personal else ["welcome", "explain", "clarify"]
+    if reads:
+        kinds.append("agenda")
     shape = {
         "type": "object",
         "properties": {
-            "kind": {"type": "string", "enum": ["welcome", "explain", "clarify"]},
+            "kind": {"type": "string", "enum": kinds},
             "answer": {"type": "string"},
-            "options": {"type": "array", "items": {"type": "string", "enum": list(options)}},
+            "options": {"type": "array", "items": {"type": "string", "enum": list(choices)}},
         },
         "required": ["kind", "answer", "options"],
         "additionalProperties": False,
     }
     with invocation(q.req, q.ws, "dialogue", "guidance"):
         result = model_response(
-            INSTRUCTIONS, {"question": q.text, "options": options}, schema=shape
+            INSTRUCTIONS + (READ_INSTRUCTIONS if reads else ""),
+            {"question": q.text, "options": choices},
+            schema=shape,
         )
         if (
             not isinstance(result, dict)
             or set(result) != {"kind", "answer", "options"}
-            or result["kind"] not in ("welcome", "explain", "clarify")
+            or result["kind"] not in kinds
             or not isinstance(result["answer"], str)
+            or not isinstance(result["options"], list)
+            or len(result["options"]) > 3
+            or any(not isinstance(k, str) or k not in choices for k in result["options"])
+            or len(set(result["options"])) != len(result["options"])
+        ):
+            raise ProviderError()
+        keys = result["options"]
+        if result["kind"] == "agenda":
+            if result["answer"] or len(keys) != 1 or keys[0] not in reads:
+                raise ProviderError()
+            chosen = worklist.READS[keys[0]]
+            expected = personal and personal.choice
+            if (expected and chosen != expected) or (
+                not expected and not worklist.compatible(q.text, chosen)
+            ):
+                raise ProviderError()
+        elif (
+            personal
+            and personal.choice
+            or any(key not in options for key in keys)
             or not 1 <= len(result["answer"].strip()) <= 1200
             or DANGEROUS.search(result["answer"])
             or re.search(r"[\x00-\x08\x0b-\x1f\ud800-\udfff]", result["answer"])
-            or not isinstance(result["options"], list)
-            or len(result["options"]) > 3
-            or any(not isinstance(k, str) or k not in options for k in result["options"])
-            or len(set(result["options"])) != len(result["options"])
         ):
             raise ProviderError()
     return result
@@ -337,7 +373,11 @@ def respond(q, topic, remote):
         raise PermissionDenied()
     mode = "local"
     if remote and topic != "identity":
-        result = consult(q, options)
+        result = consult(q, options, discover=topic == "unknown")
+        if result["kind"] == "agenda":
+            from ..questions.worklist import read
+
+            return read(q, worklist.READS[result["options"][0]], mode=settings.AI_PROVIDER)
         answer, steps, purpose = result["answer"].strip(), result["options"], result["kind"]
         mode = settings.AI_PROVIDER
         if not steps and topic in ("hello", "help"):

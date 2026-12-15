@@ -8,6 +8,12 @@ import httpx
 
 def conversation(context):
     assert set(context) == {"question", "options"}
+    if context["question"] in (
+        "今天有哪些任务需要我跟踪处理？",
+        "今天我的工作篮子里压了哪些活儿？",
+    ):
+        assert "mine_due_all" in context["options"]
+        return dict(kind="agenda", answer="", options=["mine_due_all"])
     assert "bills" in context["options"] and "volume" in context["options"]
     if context["question"] == "你好":
         return dict(

@@ -112,6 +112,10 @@ class Conversation(ProviderCase):
                         self.assertIn("interaction", reply)
                     elif key in ("volume", "arrivals"):
                         self.assertIn("report", reply["proof"])
+                    elif key == "priorities":
+                        self.assertEqual(
+                            reply["proof"]["agenda"]["filters"], {"scope": "mine", "window": "due"}
+                        )
                     else:
                         self.assertNotIn("guidance", reply)
                         self.assertNotIn("proof", reply)

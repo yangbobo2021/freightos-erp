@@ -142,8 +142,11 @@ def ask(req, text, codes, en, remote):
         return branches.answer(q, text)
     if not codes and not service.requested(q, codes):
         from .catalog import named
+        from .worklist import answer as personal_work
 
         if result := named(q, text):
+            return result
+        if result := personal_work(q, text, remote):
             return result
     result = resolve(q, codes)
     if result:

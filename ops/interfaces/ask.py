@@ -14,7 +14,7 @@ from ..dialogue import references, schema, service
 from ..explore.library import guard
 from ..foundation import providers
 from ..foundation.fingerprints import native
-from ..intelligence import guide
+from ..intelligence import guide, worklist
 from ..models import Workspace
 from .threads import identity
 from .views import interpret
@@ -129,6 +129,13 @@ class WorkAssistant(Assistant):
                 request.data.pop("shipment", None)
             request.data["question"] = text
             topic = guide.kind(text)
+            # Only a complete read can take precedence over view filters.
+            # Ambiguous text must still go through draft and action authorization.
+            if not topic:
+                prior_scope = (item.memory.get("scope") or {}) if item and work["carry"] else {}
+                plan = worklist.interpret(text, prior_scope.get("agenda"))
+                if plan and plan.choice:
+                    topic = "agenda"
         interaction = None if topic else interpret(request, item, view)
         if interaction is None:
             prior(request, item, view, work["carry"])

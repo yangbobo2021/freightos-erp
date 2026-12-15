@@ -405,8 +405,8 @@ class Clarification(Ask, FollowCase):
         self.assertEqual(outcome["scope"]["f_category"], "mail")
         self.assertEqual(outcome["scope"]["f_mode"], "air")
         for message, language in (
-            ("今天优先处理什么？", "zh"),
-            ("What needs attention today?", "en"),
+            ("工作概览", "zh"),
+            ("Workspace overview", "en"),
         ):
             overview = self.ask(message, lang=language)
             self.assertNotIn("proof", overview)
