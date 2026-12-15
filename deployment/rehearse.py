@@ -15,7 +15,7 @@ from pathlib import Path
 
 import httpx
 
-from .host import KEYS, ROOT, Instance, initialize, require
+from .host import KEYS, ROOT, Instance, initialize, require, save
 
 ORIGIN = "https://localhost:18443"
 TARGET = "portfoldqa_recovered"
@@ -121,7 +121,69 @@ def settlement(client):
     return result
 
 
+def model_contract(server):
+    """Exercise provider changes only inside this disposable rehearsal instance."""
+    root = server.folder
+    dedicated = root / "keys" / "glm_standard"
+    original = server.saved
+    selected = dict(original, ai_provider="bigmodel", model="glm-5.3-flash")
+    marker = "synthetic-rehearsal-only"
+
+    def check(config, name, file, scope):
+        save(root, config)
+        candidate = Instance(root)
+        data = candidate.compose(
+            "--profile", "operations", "config", "--format", "json", capture_output=True
+        ).stdout
+        assert marker.encode() not in data
+        compiled = json.loads(data)
+        env = compiled["services"]["app"]["environment"]
+        assert env["PORTFOLD_AI_PROVIDER"] == name
+        assert env["PORTFOLD_GLM_TRAINING_ONLY"] == scope
+        for k in ("OPENAI", "GLM"):
+            path = env[f"PORTFOLD_{k}_API_KEY_FILE"]
+            assert path == (
+                "/run/secrets/optional_model" if (k == "GLM") == (name == "bigmodel") else ""
+            )
+        assert Path(compiled["secrets"]["optional_model"]["file"]) == root / "keys" / file
+        for service in ("maintenance", "db", "gateway"):
+            item = compiled["services"][service]
+            assert "optional_model" not in {s["source"] for s in item.get("secrets", [])}
+
+    def refused(config):
+        save(root, config)
+        try:
+            Instance(root).apply("validate", [])
+        except SystemExit:
+            return
+        raise AssertionError("Invalid model configuration accepted")
+
+    require(not dedicated.exists(), "Use a fresh synthetic test instance.")
+    try:
+        check(original, "openai", "optional_model", "1")
+        refused(selected)
+        dedicated.symlink_to("optional_model")
+        refused(selected)
+        dedicated.unlink()
+        dedicated.touch()
+        refused(selected)
+        dedicated.unlink()
+        with dedicated.open("x") as source:
+            source.write(marker)
+        dedicated.chmod(0o444)
+        refused(dict(original, model="glm-5.3-flash"))
+        refused(dict(selected, glm_training_only="false"))
+        refused(dict(selected, model="glm-5.3-flashx"))
+        check(selected, "bigmodel", "glm_standard", "1")
+        check(dict(selected, glm_training_only=False), "bigmodel", "glm_standard", "0")
+        check(original, "openai", "optional_model", "1")
+    finally:
+        save(root, original)
+        dedicated.unlink(missing_ok=True)
+
+
 def inspect(server):
+    model_contract(server)
     server.apply("validate", [])
     config = server.compose(
         "--profile", "operations", "config", "--format", "json", capture_output=True

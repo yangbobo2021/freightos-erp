@@ -79,6 +79,44 @@ def validate(config):
     )
     require(re.fullmatch(r"[a-f0-9]{40}", config["revision"]), "Use an exact release commit.")
     require(re.fullmatch(r"[a-zA-Z0-9._-]{1,128}", config["model"]), "Unexpected model name.")
+    provider = config.get("ai_provider", "openai")
+    require(provider in ("openai", "bigmodel"), "Choose openai or bigmodel.")
+    require(
+        type(config.get("glm_training_only", True)) is bool, "Use a boolean for glm_training_only."
+    )
+    if provider == "bigmodel":
+        require(config["model"] == "glm-5.3-flash", "Use glm-5.3-flash for the Zhipu standard API.")
+    else:
+        require(not config["model"].lower().startswith("glm-"), "Select bigmodel for a GLM model.")
+
+
+def require_model_file(folder):
+    path = folder / "keys" / "glm_standard"
+    require(path.is_file(), "Provide a separate keys/glm_standard file.")
+    info = path.lstat()
+    require(
+        stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_size > 0,
+        "Use a dedicated, non-empty keys/glm_standard file.",
+    )
+
+
+def model_environment(config, release_root):
+    """Mount a distinct, fixed host file. Never reuse the previous provider's credential."""
+    provider = config.get("ai_provider", "openai")
+    glm = provider == "bigmodel"
+    if glm:
+        require(
+            "PF_AI_PROVIDER" in (release_root / "compose.yaml").read_text(),
+            "This release does not support Zhipu. Restore the previous model configuration first.",
+        )
+    mount = "/run/secrets/optional_model"
+    return dict(
+        PF_AI_PROVIDER=provider,
+        PF_MODEL_SECRET="glm_standard" if glm else "optional_model",
+        PF_GLM_TRAINING_ONLY="1" if config.get("glm_training_only", True) else "0",
+        PF_OPENAI_FILE="" if glm else mount,
+        PF_GLM_FILE=mount if glm else "",
+    )
 
 
 def private(folder):
@@ -180,6 +218,7 @@ class Instance:
             if not k.startswith(("PF_", "PORTFOLD_", "COMPOSE_"))
         }
         env.update({f"PF_{k.upper()}": str(v) for k, v in config.items()})
+        env.update(model_environment(config, self.root))
         env.update(
             PF_STATE=str(folder),
             PF_IMAGE=self.image,
@@ -188,6 +227,9 @@ class Instance:
         self.env = env
 
     def compose(self, *args, **kw):
+        # A revoked credential must never make it impossible to stop an existing service.
+        if self.env["PF_AI_PROVIDER"] == "bigmodel" and args[:1] not in (("stop",), ("ps",)):
+            require_model_file(self.folder)
         return subprocess.run(
             [
                 "docker",

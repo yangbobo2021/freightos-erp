@@ -48,7 +48,10 @@ services:
       <<: *settings
       PORTFOLD_DATABASE_URL: postgresql://portfold_app@db:5432/${PF_DATABASE:?}
       PORTFOLD_DATABASE_PASSWORD_FILE: /run/secrets/app_password
-      PORTFOLD_OPENAI_API_KEY_FILE: /run/secrets/optional_model
+      PORTFOLD_AI_PROVIDER: ${PF_AI_PROVIDER:?}
+      PORTFOLD_OPENAI_API_KEY_FILE: ${PF_OPENAI_FILE-}
+      PORTFOLD_GLM_API_KEY_FILE: ${PF_GLM_FILE-}
+      PORTFOLD_GLM_TRAINING_ONLY: "${PF_GLM_TRAINING_ONLY:?}"
       PORTFOLD_MODEL: ${PF_MODEL:?}
     secrets: [django, app_password, optional_model]
     healthcheck:
@@ -115,4 +118,4 @@ secrets:
   django:
     file: ${PF_STATE:?}/keys/django
   optional_model:
-    file: ${PF_STATE:?}/keys/optional_model
+    file: ${PF_STATE:?}/keys/${PF_MODEL_SECRET:?}
