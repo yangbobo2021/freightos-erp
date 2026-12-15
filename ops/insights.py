@@ -50,6 +50,16 @@ class History(ReadRecords):
     filters = {"resource": "resource", "target": "target", "action": "action"}
     search_fields = ("label", "user__username", "action")
 
+    def retrieve(self, request, *args, **kwargs):
+        event = self.get_object()
+        data = self.get_serializer(event).data
+        if event.action in ("model_request", "model_result"):
+            from .reading.calls import describe
+
+            if call := describe(event):
+                data["model_call"] = call
+        return Response(data)
+
     def get_queryset(self):
         query = super().get_queryset()
         if not self.request.commercial and self.request.query_params.get("resource") in (

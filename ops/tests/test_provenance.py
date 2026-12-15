@@ -443,6 +443,12 @@ class ProviderChecks(IntakeCase):
         query = dict(id=mail["id"], mode="openai", purpose="inbox")
         found = self.call("post", "assist", query)
         self.assertEqual(found["checks"]["weight"]["status"], "agrees")
+        entries = Audit.objects.filter(action="model_request").order_by("pk")
+        self.assertEqual(
+            [(c.changes["purpose"], c.changes["scope"], c.changes["source_id"]) for c in entries],
+            [("document", "text", doc["id"]), ("inbox", "inbox", mail["id"])],
+        )
+        self.assertNotIn("Internal private instructions", str([c.changes for c in entries]))
         sent = self.provider.call_args.kwargs["json"]["input"][0]["content"]
         self.assertEqual(len(sent), 1)
         self.assertEqual(

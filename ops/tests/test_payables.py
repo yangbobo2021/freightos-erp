@@ -9,7 +9,7 @@ from django.test import override_settings
 from openpyxl import Workbook
 
 from ops.billing.models import FreightBill
-from ops.models import Charge
+from ops.models import Audit, Charge
 from ops.payables.models import SupplierLink, SupplierPacket
 
 from .test_billing import BillCase
@@ -253,6 +253,20 @@ class SupplierBills(SourceCase):
         }
         value = self.act_source(p, "read", method="model", share=True)
         self.assertEqual(value["method"], "model")
+        event = Audit.objects.get(action="model_request")
+        self.assertEqual(
+            (
+                event.changes["purpose"],
+                event.changes["scope"],
+                event.changes["source_id"],
+                event.changes["version"],
+            ),
+            ("supplier", "text", p["id"], p["version"]),
+        )
+        self.assertNotIn(str(self.party), str(event.changes))
+        self.assertEqual(
+            Audit.objects.get(action="model_result", target=event.pk).changes["status"], "returned"
+        )
         self.assertEqual(value["extracted"]["lines"][0]["ref"], "F1")
         payload = http.call_args.kwargs["json"]
         self.assertFalse(payload["store"])

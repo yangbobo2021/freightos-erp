@@ -47,6 +47,13 @@ def sea_schedule():
 
 # Keep more specific measures above the natural-language defaults.
 METRICS = {
+    "modeluse.requests": r"模型(?:调用|请求)(?:次数|了?几次|了?多少次|数|量)|(?:多少次|几次)模型调用|(?<!failed )\bmodel requests?\b(?! (?:with|without))",
+    "modeluse.returned": r"模型响应通过核对次数|validated model responses",
+    "modeluse.failed": r"模型(?:处理|请求|调用)?失败(?:次数|了?几次|了?多少次)|failed model requests",
+    "modeluse.restricted": r"模型授权变化次数|model requests with changed access",
+    "modeluse.stale": r"模型来源变化次数|model requests with changed sources",
+    "modeluse.pending": r"模型尚无结果次数|model requests without a recorded result",
+    "modeluse.response_rate": r"模型响应通过率|model response validation rate",
     "intake.proofs": r"来件(?:已登|已登记|登记)(?:的)?签收凭单数|(?:从)?来件(?:中)?登记了?多少(?:份|张)签收凭单|receipts recorded from notices",
     "intake.assisted": r"采用模型读取的凭单数|receipts using model readings",
     "intake.corrected": r"人工更正的签收凭单数|receipts with corrections",
@@ -269,6 +276,10 @@ METRICS = {
     "aging.balance": r"(?:客户)?(?:还)?欠(?:了)?我们|客户欠款|未结应收|(?:应收)?未收余额|应收账龄|(?:应收)?未收款|(?:clients?|customers?) (?:still )?owe (?:us|our office)|outstanding (?:ar|receivables?)|应收|未收账款|receivable aging|\bar\b|\breceivables?\b",
 }
 GROUPS = {
+    "model_purpose": r"调用目的|request purpose",
+    "model_status": r"响应状态|response status",
+    "model_scope": r"提交范围|data shared",
+    "model_version": r"模型版本|model version",
     "intake_route": r"办理用途|分办用途|chosen workflows?",
     "intake_current": r"当前用途|current workflows?",
     "intake_hint": r"建议用途|suggested workflows?",
@@ -326,6 +337,7 @@ GROUPS = {
     "office": r"公司或分支|分支|office",
 }
 BY = {
+    "requested": r"按调用发起日|by request date",
     "registered": r"按分办登记日|by intake registration date",
     "run": r"按批次制单日|by billing run date",
     "effective": r"(?:按|改回|换回|改成|换成)(?:凭证)?生效日|按凭证日期|by (?:effective|voucher) date",

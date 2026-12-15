@@ -14,6 +14,8 @@ from ..access import DESK, FINANCE, LEADS, SALES, STAFF, Scoped, record_event, r
 from ..extraction import MAIL_KEYS
 from ..models import Brief, Enquiry, Shipment
 from ..reading import provider
+from ..reading.calls import invocation
+from ..reading.commit import finish
 from ..records import ReadRecords, text_input
 from ..report_read import consistent_read
 from . import referrals
@@ -297,18 +299,22 @@ class ReadInstruction(Scoped, APIView):
         text = source_text(inputs, source)
         if len(text) > 12000:
             raise ValidationError("请将本次模型输入控制在 12000 字以内。")
-        result, checks = provider.request_review(text, MAIL_KEYS)
-        proof = record_event(
-            request,
-            source or request.workspace,
-            "brief_extract",
-            model=settings.OPENAI_MODEL,
-            input=source_digest(text),
-            fields=result,
-            checks=checks,
-            schema=provider.REVISION,
-            version=source.version if source else None,
-        )
+        with invocation(
+            request, source or request.workspace, "instruction", "inbox" if source else "pasted"
+        ):
+            result, checks = provider.request_review(text, MAIL_KEYS)
+        with finish(request, external=True):
+            proof = record_event(
+                request,
+                source or request.workspace,
+                "brief_extract",
+                model=settings.OPENAI_MODEL,
+                input=source_digest(text),
+                fields=result,
+                checks=checks,
+                schema=provider.REVISION,
+                version=source.version if source else None,
+            )
         return Response(
             {
                 "reading": proof.pk,

@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { ModelReceipt } from "./metrics/model"
 import { RelatedPlans } from "./outcomes/related"
 import { RelatedWork } from "./work/related"
 import { BandList } from "./prices"
@@ -561,6 +562,7 @@ function AuditView({ row }: PanelProps<EventRow>) {
     consol: "consols",
   }
   const kind = kinds[row.resource]
+  if (row.model_call) return <ModelReceipt entry={row.model_call} event={row} />
   return (
     <>
       <Heading back="/audit" title={row.action} subtitle={timestamp(row.created_at)} />

@@ -7,7 +7,7 @@
 
 ## 目录
 
-共 23 张报表、446 个指标。[查询测试](../ops/tests/test_catalog.py)按每张表中最长的选项列表轮换，共 497 次选取，并逐项核对 892 个中英文全称。这里只列出检查规模。运行结果见对应版本的验收记录。
+共 24 张报表、453 个指标。[查询测试](../ops/tests/test_catalog.py)按每张表中最长的选项列表轮换，共 504 次选取，并逐项核对 906 个中英文全称。这里只列出检查规模。运行结果见对应版本的验收记录。
 
 | 报表 | Report | 指标数 | 日期选项 | 分组选项 |
 | --- | --- | --- | --- | --- |
@@ -34,6 +34,7 @@
 | [合同采购核对](#contractcost) | Contract purchases | 21 | 3 | 21 |
 | [建议成效](#advice) | Decision outcomes | 40 | 3 | 15 |
 | [收件分办](#intake) | Intake decisions | 23 | 1 | 8 |
+| [模型调用](#modeluse) | Model requests | 7 | 1 | 5 |
 
 > 百分比与均值按原始样本汇总。无可用分母时留空。请结合日期口径、样本数和核对明细判断结果。
 
@@ -871,5 +872,29 @@
 | 来件报付全额核销数 | Intake payments fully allocated | — | 合计 | `allocated` | 按当前有效核销金额等于报付金额的报付记录计。 |
 | 来件报付部分核销数 | Intake payments partly allocated | — | 合计 | `partial` |  |
 | 来件报付全额冲回数 | Intake payments reversed | — | 合计 | `reversed` | 已关联收款且现无有效核销金额的报付记录。 |
+
+[返回目录](#目录)
+
+## modeluse
+
+**模型调用 · Model requests**
+
+按本机构发起日统计授权请求。返回后仍需复核，不能据此判断采纳、业务成效或服务商扣费。
+
+可查看的岗位包括管理员、主管、审计。
+
+按**调用发起日**选取日期。
+
+可按**调用目的**、响应状态、提交范围、模型版本、负责人分组。
+
+| 指标 | Measure | 单位 | 汇总 | 字段 | 口径提示 |
+| --- | --- | --- | --- | --- | --- |
+| **模型调用次数** | Model requests | — | 按行计数 | `requests` | 通过本地核对并准备发送的次数，含尚无结果的请求。 |
+| 模型响应通过核对次数 | Validated model responses | — | 合计 | `returned` | 返回时通过程序核对，仍需核实内容。 |
+| 模型处理失败次数 | Failed model requests | — | 合计 | `failed` | 含连接失败、拒绝、无有效响应和返回格式错误。 |
+| 模型来源变化次数 | Model requests with changed sources | — | 合计 | `stale` |  |
+| 模型授权变化次数 | Model requests with changed access | — | 合计 | `restricted` |  |
+| 模型尚无结果次数 | Model requests without a recorded result | — | 合计 | `pending` | 含尚未返回、进程中断或实例停写。 |
+| 模型响应通过率 | Model response validation rate | % | 满足条件的样本占比 | `response_rate` | 通过核对的响应数除以有结果的请求数。失效结果计入分母。 |
 
 [返回目录](#目录)

@@ -138,6 +138,9 @@ export function useTitles() {
     if (field === "priority" && label === "normal") return t("普通", "Normal")
     if (
       [
+        "model_purpose",
+        "model_scope",
+        "model_status",
         "intake_route",
         "intake_current",
         "intake_hint",

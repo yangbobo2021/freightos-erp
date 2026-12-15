@@ -9,6 +9,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from .. import assistant
 from ..access import Conflict, check_version, record_event
+from ..reading.calls import invocation
 from ..reading.commit import finish
 from ..reading.provider import FIELDS, RANGES, schema
 from . import intake, podmatch, podtext, review
@@ -181,8 +182,9 @@ def extract(view, req, item):
     ):
         raise ValidationError("请从本次来件选择一份可以核对的签收记录。")
     text = "\n".join(x["quote"] for x in source["lines"])
-    result = assistant.model_response(GUIDE, {"source": text}, schema=schema(CONTEXT))
-    checks = inspect(result, source)
+    with invocation(req, item, "receipt", "fragment", row=source["key"]):
+        result = assistant.model_response(GUIDE, {"source": text}, schema=schema(CONTEXT))
+        checks = inspect(result, source)
     with finish(req, external=True):
         fresh = view.get_object()
         check_version(req, fresh)

@@ -1542,6 +1542,8 @@ G014,ops/tests/test_jobresults.py::Results.test_unmixed_native_profit_matches_re
 G014,ops/tests/test_metrics.py::TrafficReports.test_invalid_scopes_and_paginated_intersections
 G014,ops/tests/test_metrics.py::TrafficReports.test_local_date_comparison_and_drill_apply_the_same_filters_and_no_money
 G014,ops/tests/test_metrics.py::TrafficReports.test_one_shared_box_distinct_globally_and_within_either_customer
+G014,ops/tests/test_modeluse.py::InvocationLog.test_bilingual_report_queries_use_actual_results_without_an_extra_submission
+G014,ops/tests/test_modeluse.py::InvocationLog.test_office_day_and_workbook_reconcile_independent_requests_without_exposing_input
 G014,ops/tests/test_multioffice.py::OfficeScope.test_office_switch_reads_only_local_parties_jobs_and_money_with_colliding_numbers
 G014,ops/tests/test_podmail.py::DeliveryAnalysis.test_final_receipts_drive_only_their_real_ar_once_not_each_source_or_piece
 G014,ops/tests/test_prebill.py::Prebill.test_fx_drill_down_does_not_mix_native_amounts_and_respects_site_and_file_exceptions
@@ -1586,6 +1588,7 @@ G014,web/tests/payables.spec.ts::One airline charge follows three imports throug
 G014,web/tests/podmail.spec.ts::air delivery receipts preserve ordered preview and show the real unbilled amount
 G014,"web/tests/prebill.spec.ts::Review selected unbilled air freight, hand over to finance, defer one line and follow actual posting"
 G014,web/tests/profit.spec.ts::verify two currencies against a reviewed rate table from one job to charge detail
+G014,web/tests/provenance.spec.ts::reconcile one authorized model request from the workbench to the scoped activity record
 G014,web/tests/questions.spec.ts::Ask from a filtered report and detect a posting made after the chart was opened
 G014,web/tests/questions.spec.ts::Question to report keeps corrected filters and the exact live source rows
 G014,web/tests/saved.spec.ts::block export of an obsolete result and refresh before downloading
@@ -2150,6 +2153,7 @@ N008,ops/tests/test_impact.py::BrokerImpact.test_invalidated_clearance_points_to
 N008,ops/tests/test_impact.py::FollowCommercial.test_price_delta_review_lock_replay_and_no_automatic_business_action
 N008,ops/tests/test_learning.py::CustomerLearning.test_corrected_review_reopens_punctual_support_without_teaching_from_a_failed_quote
 N008,ops/tests/test_marginreview.py::Review.test_recheck_exact_evidence_approve_once_and_measure_again_after_completion
+N008,ops/tests/test_modeluse.py::ReceiptCalls.test_stale_receipt_has_a_request_but_never_a_post_or_a_reading
 N008,ops/tests/test_ocean_cycle.py::OceanBusiness.test_lcl_volume_correction_late_arrival_extra_cost_and_recovered_balance
 N008,ops/tests/test_offers.py::CustomerQuotes.test_deadline_basis_and_suspended_price
 N008,ops/tests/test_podmail.py::GroundedReading.test_author_and_version_rechecked_when_adopting_a_reading_or_a_delayed_response
@@ -2266,6 +2270,7 @@ N012,ops/tests/test_journey.py::Delivery.test_partial_signature_and_pause_never_
 N012,ops/tests/test_journey.py::ReleaseReview.test_broker_signoff_and_credit_hold_are_distinct_no_financials_in_transport_answer
 N012,ops/tests/test_journey.py::SeaTransit.test_expired_delivery_order_and_actual_terminal_exit_are_not_a_delivery
 N012,ops/tests/test_marginreview.py::Drivers.test_ask_discloses_ranked_sides_and_clickable_evidence_without_conflating_currency
+N012,ops/tests/test_modeluse.py::InvocationLog.test_bilingual_report_queries_use_actual_results_without_an_extra_submission
 N012,ops/tests/test_ocean_cycle.py::OceanBusiness.test_lcl_volume_correction_late_arrival_extra_cost_and_recovered_balance
 N012,ops/tests/test_opening.py::CarriedForward.test_management_aging_cash_and_assistant_distinguish_migration_from_trade
 N012,ops/tests/test_periods.py::ReportDates.test_a_route_connector_cannot_join_unrelated_dates_and_invalid_ranges_do_not_default
@@ -2347,21 +2352,33 @@ N014,ops/tests/test_teamwork.py::TeamTests.test_team_ownership_cross_workspace_r
 N014,web/tests/duties.spec.ts::office handovers preserve original deadlines and refresh stale recommendations
 N014,"web/tests/teamwork.spec.ts::assign a live task, record personal acceptance and revisit the decision"
 N015,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
+N015,ops/tests/test_insights.py::InsightsTests.test_assisted_draft_receives_only_the_selected_suggestion
+N015,ops/tests/test_insights.py::InsightsTests.test_explicit_job_overrides_context_and_limits_email_facts
 N015,ops/tests/test_insights.py::InsightsTests.test_external_model_requires_opt_in_and_preserves_business_data
+N015,ops/tests/test_modeluse.py::InvocationLog.test_bilingual_report_queries_use_actual_results_without_an_extra_submission
+N015,ops/tests/test_modeluse.py::InvocationLog.test_office_day_and_workbook_reconcile_independent_requests_without_exposing_input
+N015,ops/tests/test_modeluse.py::InvocationLog.test_only_transmitted_requests_are_logged_before_provider_with_no_raw_values
+N015,ops/tests/test_modeluse.py::InvocationLog.test_service_pause_leaves_one_unresolved_attempt_without_post_pause_writes
+N015,ops/tests/test_modeluse.py::InvocationLog.test_unavailable_invalid_and_role_revoked_record_outcomes_without_an_adoptable_answer
+N015,ops/tests/test_modeluse.py::ReceiptCalls.test_stale_receipt_has_a_request_but_never_a_post_or_a_reading
+N015,ops/tests/test_payables.py::SupplierBills.test_model_per_request_permission_and_schema
 N015,ops/tests/test_podarchive.py::ProofArchive.test_export_binds_original_ai_review_correction_event_order_and_shipment
 N015,ops/tests/test_podmail.py::GroundedReading.test_author_and_version_rechecked_when_adopting_a_reading_or_a_delayed_response
 N015,ops/tests/test_podmail.py::GroundedReading.test_opt_in_selected_fragment_only_never_posts_and_each_correction_is_preserved
 N015,ops/tests/test_provenance.py::ProviderChecks.test_bind_evidence_to_source_revision_scope_and_operator
+N015,ops/tests/test_provenance.py::ProviderChecks.test_document_proposal_audit_and_inbox_attachment_privacy
 N015,ops/tests/test_provenance.py::ProviderChecks.test_suggestions_on_distinct_documents_require_a_separate_current_human_review
 N015,ops/tests/test_provenance.py::ProviderChecks.test_validate_quotes_scope_and_reprice_only_after_individual_review
 N015,ops/tests/test_questions.py::Reporting.test_model_can_name_only_authorized_metrics_without_business_record_context
 N015,web/tests/provenance.spec.ts::Keep provider advice separate from inbox fields and retry locally after interruption
+N015,web/tests/provenance.spec.ts::reconcile one authorized model request from the workbench to the scoped activity record
 N016,ops/tests/test_carrierchanges.py::Flights.test_deliberate_manual_choice_required_for_mixed_clock_evidence
 N016,ops/tests/test_carrierchanges.py::Handling.test_scanned_mail_requires_recheck_and_retains_positions_and_unread_traces
 N016,ops/tests/test_carrierproof.py::VesselInbox.test_missing_house_paper_blocks_before_approval_then_discharge_stays_separate
 N016,ops/tests/test_carrierproof.py::VesselInbox.test_unmatched_port_mixed_references_unresolved_and_out_of_scope
 N016,ops/tests/test_decisions.py::DecisionsTests.test_missing_data_and_conflicts
 N016,ops/tests/test_learning.py::CustomerLearning.test_ambiguous_price_needs_verified_reason_and_latest_reply_outranks_the_first_request
+N016,ops/tests/test_modeluse.py::InvocationLog.test_unavailable_invalid_and_role_revoked_record_outcomes_without_an_adoptable_answer
 N016,ops/tests/test_periods.py::ReportDates.test_a_route_connector_cannot_join_unrelated_dates_and_invalid_ranges_do_not_default
 N016,ops/tests/test_podmail.py::GroundedReading.test_opt_in_selected_fragment_only_never_posts_and_each_correction_is_preserved
 N016,ops/tests/test_podmail.py::GroundedReading.test_unfounded_ambiguous_or_conflicting_output_and_bad_schemas_are_not_authority

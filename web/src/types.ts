@@ -806,6 +806,19 @@ export interface Doc extends Attachment {
   text: string
 }
 export interface EventRow extends Row {
+  model_call?: {
+    id: number
+    actor: string
+    start: string
+    end: string | null
+    purpose: string
+    scope: string
+    status: string
+    model: string
+    source: string
+    source_id: number
+    version: number
+  }
   actor: string
   action: string
   resource: string

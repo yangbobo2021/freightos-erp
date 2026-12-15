@@ -133,6 +133,16 @@ class InsightsTests(BusinessCase):
         ) as model:
             result = self.call("post", "assist", payload)
         self.assertEqual(result["fields"]["title"], "核对装箱单")
+        request = Audit.objects.get(action="model_request")
+        self.assertEqual(
+            (request.changes["source_id"], request.changes["purpose"], request.changes["scope"]),
+            (job, "followup", "task"),
+        )
+        self.assertNotIn(suggestion["notes"], str(request.changes))
+        self.assertEqual(
+            Audit.objects.get(action="model_result", target=request.pk).changes["status"],
+            "returned",
+        )
         self.assertEqual(
             model.call_args.args[1], {"title": suggestion["title"][0], "notes": suggestion["notes"]}
         )
@@ -224,6 +234,12 @@ class InsightsTests(BusinessCase):
         with patch("ops.assistant.model_response", return_value="Draft") as invoke:
             response = self.call("post", "assist", payload)
         self.assertEqual(response["sources"][0]["id"], second.pk)
+        event = Audit.objects.get(action="model_request")
+        self.assertEqual(
+            (event.changes["source_id"], event.changes["purpose"], event.changes["scope"]),
+            (second.pk, "answer", "notice"),
+        )
+        self.assertNotIn(second.number, str(event.changes))
         sent = invoke.call_args.args[1]["records"]
         self.assertEqual(
             set(sent), {"number", "origin", "destination", "stage", "sailing", "milestones"}

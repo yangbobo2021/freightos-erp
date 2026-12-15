@@ -26,6 +26,7 @@ from .metrics.profit import native_profit
 from .models import Attachment, Document, Enquiry, Shipment
 from .movement import stage_words
 from .reading import provider
+from .reading.calls import invocation
 from .reading.commit import register
 from .records import text_input
 from .transport import ShipmentDetail, shipment_evidence
@@ -396,9 +397,10 @@ class Assistant(Scoped, APIView):
                     "Notes under 750 characters. Do not invent facts, dates or approvals."
                 )
                 # The provider receives only the task wording and its displayed evidence.
-                fields = model_response(instructions, fields, keys=("title", "notes"))
-                if not fields.get("title") or len(fields["title"]) > 150:
-                    raise ProviderError()
+                with invocation(request, job, "followup", "task"):
+                    fields = model_response(instructions, fields, keys=("title", "notes"))
+                    if not fields.get("title") or len(fields["title"]) > 150:
+                        raise ProviderError()
                 record_event(
                     request, job, "draft_followup", model=settings.OPENAI_MODEL, source=item["code"]
                 )
@@ -459,7 +461,11 @@ class Assistant(Scoped, APIView):
                 text = source.subject + "\n" + source.body
             if not image and not text:
                 raise ValidationError("没有可读取的文本，请上传图片或使用文本型 PDF。")
-            values, checks = provider.request_review(text, keys, content_key="text", image=image)
+            scope = "inbox" if model is Enquiry else ("image" if image else "text")
+            with invocation(request, source, purpose, scope):
+                values, checks = provider.request_review(
+                    text, keys, content_key="text", image=image
+                )
             event = register(
                 request,
                 source,
@@ -530,16 +536,21 @@ class Assistant(Scoped, APIView):
             answer = workspace_answer(info, question, en)
             links = info["alerts"]
         if remote:
+            if target is workspace:
+                scope = "offers" if "comparison" in info else "overview"
+            else:
+                scope = "notice" if NOTICE.search(question) else "job"
+            with invocation(request, target, "answer", scope):
+                answer = model_response(
+                    instructions,
+                    {
+                        "today": timezone.localdate(),
+                        "question": question,
+                        "records": info,
+                        "language": "en" if en else "zh",
+                    },
+                )
             record_event(request, target, "model_answer", model=settings.OPENAI_MODEL)
-            answer = model_response(
-                instructions,
-                {
-                    "today": timezone.localdate(),
-                    "question": question,
-                    "records": info,
-                    "language": "en" if en else "zh",
-                },
-            )
         return Response(
             {
                 "answer": answer,

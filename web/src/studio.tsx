@@ -773,6 +773,11 @@ export default function Studio() {
                 {t("建议成效分析", "Decision outcomes")} <ArrowUpRight size={15} />
               </Link>
             )}
+            {(leads.includes(workspace.role) || workspace.role === "auditor") && (
+              <Link className="btn" to="/analytics?report=modeluse">
+                {t("模型调用", "Model requests")} <ArrowUpRight size={15} />
+              </Link>
+            )}
             <button className="btn" onClick={() => info.retry()}>
               <RotateCw size={14} />
               {t("刷新", "Refresh")}

@@ -1,0 +1,146 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+"""Minimal dispatch receipts. Never hold a database lock across the provider call."""
+
+from contextlib import contextmanager
+
+from django.conf import settings
+from django.db import transaction
+from rest_framework.exceptions import PermissionDenied
+
+from ..access import Conflict, record_event
+from ..continuity.gate import serving
+from ..models import Audit, Workspace
+from .commit import finish
+
+PURPOSES = {
+    "instruction": "委托解析|Instruction extraction",
+    "document": "单证提取|Document extraction",
+    "inbox": "来件提取|Enquiry extraction",
+    "receipt": "辅助读取回单|Receipt reading",
+    "supplier": "供应商凭据提取|Supplier document extraction",
+    "followup": "起草内部任务|Internal task draft",
+    "metric": "识别报表问题|Report selection",
+    "answer": "业务问答|Business question",
+}
+SCOPES = {
+    "pasted": "本次粘贴的文字|Pasted text",
+    "inbox": "委托主题和正文|Enquiry subject and body",
+    "fragment": "选定的回单片段|Selected receipt fragment",
+    "image": "单份图片和提取文字|One image and extracted text",
+    "text": "单份文件文字|One document text",
+    "task": "所选任务标题和说明|Selected task wording",
+    "question": "问题和允许的报表选项|Question and allowed report options",
+    "overview": "问题和本机构授权概览|Question and permitted office overview",
+    "job": "问题和单票授权信息|Question and permitted shipment summary",
+    "notice": "问题和客户可见运输信息|Question and public movement facts",
+    "offers": "问题和授权运价比较|Question and permitted rate comparison",
+}
+STATUSES = {
+    "returned": "响应通过核对|Response validated",
+    "failed": "处理失败|Failed",
+    "stale": "资料已变|Source changed",
+    "restricted": "授权已变|Access changed",
+    "pending": "尚无结果|No result recorded",
+}
+
+
+def current(request, source, version):
+    if not Workspace.objects.filter(
+        pk=request.workspace.pk, version=request.workspace.version
+    ).exists():
+        raise Conflict()
+    if isinstance(source, Workspace):
+        if source.pk != request.workspace.pk:
+            raise PermissionDenied()
+        return
+    if (
+        not type(source)
+        .objects.filter(pk=source.pk, workspace=request.workspace, version=version)
+        .exists()
+    ):
+        raise Conflict()
+
+
+def outcome(ticket, status):
+    # An outcome is a system observation even if the operator lost access mid-call.
+    Audit.objects.create(
+        workspace_id=ticket.workspace_id,
+        action="model_result",
+        resource="audit",
+        target=ticket.pk,
+        label=f"AI-{ticket.pk}",
+        changes={"status": status},
+    )
+
+
+@contextmanager
+def invocation(request, source, purpose, scope, *, row=None):
+    if purpose not in PURPOSES or scope not in SCOPES or not settings.OPENAI_API_KEY:
+        raise PermissionDenied()
+    version = source.version
+    with finish(request, external=True):
+        current(request, source, version)
+        ticket = record_event(
+            request,
+            request.workspace,
+            "model_request",
+            purpose,
+            purpose=purpose,
+            scope=scope,
+            model=settings.OPENAI_MODEL,
+            member=request.member.pk,
+            operator_version=request.member.version,
+            source=source._meta.model_name,
+            source_id=source.pk,
+            version=version,
+            **({"row": row} if row is not None else {}),
+        )
+    try:
+        yield
+        with finish(request, external=True):
+            current(request, source, version)
+            outcome(ticket, "returned")
+    except Exception as exc:
+        status = "failed"
+        if isinstance(exc, PermissionDenied):
+            status = "restricted"
+        elif isinstance(exc, Conflict):
+            status = "stale"
+        with transaction.atomic():
+            if serving(writer=True):
+                outcome(ticket, status)
+        raise
+
+
+def describe(event):
+    """Pair a scoped audit detail with its counterpart, never with a business payload."""
+    records = Audit.objects.filter(workspace_id=event.workspace_id)
+    ticket = event
+    if event.action == "model_result" and event.resource == "audit":
+        ticket = records.filter(pk=event.target, action="model_request").first()
+    if (
+        not ticket
+        or ticket.action != "model_request"
+        or ticket.resource != "workspace"
+        or ticket.target != ticket.workspace_id
+    ):
+        return None
+    result = (
+        records.filter(resource="audit", target=ticket.pk, action="model_result")
+        .order_by("-pk")
+        .first()
+    )
+    data = ticket.changes
+    return dict(
+        id=ticket.pk,
+        actor=ticket.user.username if ticket.user_id else "",
+        start=ticket.created_at,
+        end=result.created_at if result else None,
+        purpose=PURPOSES.get(data["purpose"], data["purpose"]),
+        scope=SCOPES.get(data["scope"], data["scope"]),
+        status=STATUSES.get(result.changes["status"] if result else "pending", STATUSES["pending"]),
+        model=data["model"],
+        source=data["source"],
+        source_id=data["source_id"],
+        version=data["version"],
+    )

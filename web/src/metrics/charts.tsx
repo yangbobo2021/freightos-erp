@@ -32,6 +32,7 @@ const highlights: Record<string, string[]> = {
   aging: ["balance", "overdue", "late30", "older"],
   payable_age: ["balance", "overdue", "late30", "older"],
   quotes: ["conversion", "offers", "accepted", "turnaround"],
+  modeluse: ["requests", "returned", "failed", "response_rate"],
   intake: ["routed", "originals", "adoption", "waiting"],
   advice: ["adoption", "conversion", "on_time", "settled"],
   air: ["confirmed", "orders", "actual_response", "time_coverage"],

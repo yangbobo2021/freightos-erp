@@ -285,7 +285,7 @@ class PacketReader(Scoped, APIView):
         )
         if mode == "model" and request.data.get("share") is not True:
             raise PermissionDenied("请确认本次提供给模型的原件范围。")
-        text, extraction = reader.read(p, request.workspace, mode)
+        text, extraction = reader.read(p, request, mode)
         with finish(request, external=mode == "model"):
             p = scoped(request, SupplierPacket, pk)
             check_version(request, p)

@@ -120,3 +120,58 @@ test("Keep provider advice separate from inbox fields and retry locally after in
     await add("team", { action: "ai", active: false })
   }
 })
+
+test("reconcile one authorized model request from the workbench to the scoped activity record", async ({
+  page: p,
+  add,
+}) => {
+  await add("team", { action: "ai", active: true })
+  try {
+    const ref = "Review-" + unique()
+    const source = await add("inbox", { subject: ref, body: copy })
+    await p.goto("/inbox/" + source.id)
+    await button(p, "请求 AI 提取").click()
+    await expect(p.locator(".reading-model .check-different")).toContainText("98")
+    const calls = await p.request.get("/api/session/")
+    const ws = (await calls.json()).workspaces.find((w: { name: string }) => w.name === "澜桥物流验收")
+    const response = await p.request.get("/api/audit/?action=model_request", {
+      headers: { "X-Workspace": String(ws.id) },
+    })
+    expect(response.ok()).toBe(true)
+    const entries = (await response.json()).results.filter(
+      (event: { changes: { source: string; source_id: number } }) =>
+        event.changes.source === "enquiry" && event.changes.source_id === source.id,
+    )
+    expect(entries).toHaveLength(1)
+    const call = "AI-" + entries[0].id
+    await p.setViewportSize({ width: 375, height: 818 })
+    await p.goto("/studio")
+    await fit(p)
+    await p.getByRole("link", { name: "模型调用", exact: true }).click()
+    await expect(p.locator(".mt-kpis")).toContainText("模型响应通过率")
+    await fit(p)
+    const row = p
+      .locator(".mt-records tbody tr")
+      .filter({ has: p.getByRole("link", { name: call, exact: true }) })
+    await expect(row).toContainText("来件提取")
+    await button(row, "核对").click()
+    const sheet = dialog(p)
+    for (const item of ["委托主题和正文", "响应通过核对", "offline-browser-fixture"])
+      await expect(sheet).toContainText(item)
+    for (const content of [ref, "彩色样本", "local-browser-fixture", "Unsubstantiated value"])
+      await expect(sheet).not.toContainText(content)
+    await sheet.getByRole("link", { name: "打开原始单据" }).click()
+    await expect(p).toHaveURL(new RegExp("/audit/" + entries[0].id + "$"))
+    const main = p.locator("main")
+    await expect(main).toContainText(call)
+    await expect(main).toContainText("响应通过核对")
+    await expect(main).not.toContainText(ref)
+    await expect(main).not.toContainText("彩色样本")
+    await fit(p)
+    await main.getByRole("link", { name: "客户委托 #" + source.id, exact: true }).click()
+    await expect(p).toHaveURL(new RegExp("/inbox/" + source.id + "$"))
+    await expect(main).toContainText(ref)
+  } finally {
+    await add("team", { action: "ai", active: false })
+  }
+})

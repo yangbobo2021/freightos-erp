@@ -20,6 +20,7 @@ from .engine import evaluate
 from .feecheck import FEECHECK
 from .intake import INTAKE
 from .jobs import SERVICE, VOLUME
+from .modeluse import MODEL_USE
 from .ocean import FORWARD, OCEAN
 from .porttime import PORT_TIME
 from .postings import POSTINGS
@@ -55,6 +56,7 @@ REPORTS = (
     CONTRACT_COST,
     EFFECTIVENESS,
     INTAKE,
+    MODEL_USE,
 )
 
 

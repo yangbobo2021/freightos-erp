@@ -54,7 +54,12 @@ def check(q, text):
     # These complete measure names include a negation. Any other exclusion
     # (including one following a known name) still requires manual filtering.
     remainder = text
-    for code in ("service.undelivered", "service.unquantified", "service.awaiting"):
+    for code in (
+        "service.undelivered",
+        "service.unquantified",
+        "service.awaiting",
+        "modeluse.pending",
+    ):
         remainder = PATTERNS[code].sub(" ", remainder)
     if EXCLUSIONS.search(remainder):
         raise ValidationError(

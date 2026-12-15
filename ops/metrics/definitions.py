@@ -10,6 +10,10 @@ from ..money import formatted, rounded
 
 MISSING = "~"
 DIMENSIONS = {
+    "model_purpose": "调用目的|Request purpose",
+    "model_scope": "提交范围|Data shared",
+    "model_status": "响应状态|Response status",
+    "model_version": "模型版本|Model version",
     "intake_current": "当前用途|Current workflow",
     "intake_route": "办理用途|Chosen workflow",
     "intake_hint": "建议用途|Suggested workflow",
