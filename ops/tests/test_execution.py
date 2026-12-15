@@ -366,3 +366,55 @@ class EvidenceTests(SimpleTestCase):
             )
             self.assertNotIn(run, replay)
             self.assertNotIn("PORTFOLD_OPENAI_API_KEY", summary)
+
+    def test_native_items_require_both_engines_and_all_four_journeys(self):
+        from scripts.native_evidence import CASES, INTENT, bindings
+        from scripts.reference_scope import read_csv
+
+        tests = {row["test"] for row in read_csv(CASES)}
+        backend = {row for row in tests if row.startswith("ops/tests/")}
+        browser = {row for row in tests if row.startswith("web/tests/")}
+        native = bindings(backend, browser)
+        self.assertEqual(len(native[0]), 14)
+        lines = CASES.read_text().splitlines()
+        copy = self.here / "cases.csv"
+        for fragment in (
+            "::A lead publishes",
+            "test_air_export",
+            "::air import follows",
+            "test_ocean_import",
+            "::ocean export follows",
+        ):
+            with self.subTest(fragment=fragment):
+                copy.write_text("\n".join(line for line in lines if fragment not in line))
+                with self.assertRaisesRegex(ValueError, "missing surface|missing journey"):
+                    bindings(backend, browser, cases=copy)
+        copy.write_text("\n".join([*lines, lines[-1]]))
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            bindings(backend, browser, cases=copy)
+        copy.write_text(INTENT.read_text().replace(" 09 P2 ", " 08 P2 "))
+        with self.assertRaisesRegex(ValueError, "checklist"):
+            bindings(backend, browser, intent=copy)
+        with self.assertRaisesRegex(ValueError, "missing basic scenario"):
+            bindings(backend, set())
+
+        # Replay isolated fixture events through the same report generator.
+        self.cases = dict(sqlite=backend, postgres=backend, browser=browser)
+        for surface, names in self.cases.items():
+            self.write(surface, [[key, "passed"] for key in names])
+        air = next(test for test in backend if test.endswith(".test_air_import"))
+        goals = [dict(id="F001", goal="File", track="forwarding")]
+        refs = [dict(id="F001", test=air)]
+        for state in ("passed", "skipped"):
+            self.write("postgres", [[ref, state if ref == air else "passed"] for ref in backend])
+            data, issues = self.read()
+            write_report(self.here, self.run, self.rev, goals, refs, data, issues, native)
+            self.assertEqual(bool(issues), state != "passed")
+            report = (self.here / "summary.md").read_text()
+            self.assertIn("现有引用均成功 " + ("14" if state == "passed" else "13") + " 项", report)
+            self.assertEqual(sum(s.startswith("| N") for s in report.splitlines()), 14)
+            rows = read_csv(self.here / "scenarios.csv")
+            self.assertEqual(len(rows), len(backend) * 2 + len(browser))
+            pair = [row for row in rows if row["test"] == air]
+            self.assertEqual([row["goals"] for row in pair], ["F001 N14"] * 2)
+            self.assertEqual([row["status"] for row in pair], ["passed", state])

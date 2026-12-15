@@ -108,6 +108,7 @@ def main():
 
     django.setup()
     from scripts.measure_catalog import check as catalog_check
+    from scripts.native_evidence import bindings
     from scripts.reference_scope import BASE, check_decisions, delivery_rules, read_csv, selected
     from scripts.responsibilities import check as board_check
 
@@ -142,10 +143,14 @@ def main():
     if args.complete and unrepresented:
         raise SystemExit("Some forwarding goals lack any test references.")
 
+    native = bindings(set(b), set(x))
+    print(
+        f"IR-003: {len(native[0])} items, {len({ref['test'] for ref in native[1]})} distinct basic scenarios"
+    )
     if args.observed:
         from scripts.run_evidence import verify
 
-        verify(args.observed, goals, evidence, set(b), set(x))
+        verify(args.observed, goals, evidence, set(b), set(x), native)
 
 
 if __name__ == "__main__":

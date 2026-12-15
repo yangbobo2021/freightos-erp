@@ -1,0 +1,110 @@
+items,test
+N01,ops/tests/test_layers.py::LayerBoundaries.test_air_rating_in_plain_python_without_framework_or_model
+N01,ops/tests/test_layers.py::LayerBoundaries.test_detect_upward_relative_import_and_foreign_migration
+N01,ops/tests/test_layers.py::LayerBoundaries.test_forwarding_services_can_run_without_model_or_routes
+N02,ops/tests/test_evidence.py::Captured.test_atomic_failure_of_evidence_removes_receipt_business_and_event
+N02,ops/tests/test_evidence.py::Captured.test_versions_role_and_idempotence
+N02,ops/tests/test_evidence.py::History.test_archive_download_digest_and_cross_source_check
+N02,ops/tests/test_evidence.py::History.test_historical_reconstruction_and_current_rights
+N02,ops/tests/test_evidence.py::History.test_local_and_utc_timestamps_verify_the_same_instant
+N02,ops/tests/test_evidence.py::History.test_missing_preupgrade_and_modified_event
+N02,ops/tests/test_evidence.py::LineCapture.test_set_writes_share_the_same_approved_record
+N02,ops/tests/test_retained.py::Vault.test_baseline_marks_unknown_pre_upgrade_values
+N02,ops/tests/test_retained.py::Vault.test_inventory_source_access_and_policy_version_during_review
+N02,ops/tests/test_retained.py::Vault.test_new_policy_must_not_shorten_existing_terms
+N02,ops/tests/test_retained.py::Vault.test_retention_hold_and_explicit_disposal_keep_business_source
+N02,ops/tests/test_retained.py::Vault.test_revoking_authority_after_confirmation_blocks_the_worker
+N02,ops/tests/test_retained.py::Vault.test_simulated_lock_requires_immutable_version_and_readback
+N02,ops/tests/test_shipment_chain.py::CommonBox.test_shared_master_and_unit_cannot_pull_in_another_house_or_its_loading_rows
+N02,ops/tests/test_shipment_chain.py::SharedCash.test_one_cash_movement_and_a_shared_invoice_only_show_this_jobs_allocations
+N02,ops/tests/test_shipment_chain.py::SharedCash.test_stable_sections_paging_and_missing_evidence_do_not_claim_verification
+N02 N10 N11 N12,"web/tests/companion.spec.ts::Trace a shipment from the assistant, resume its verified file on a phone, and scope amounts by role"
+N02 N11,ops/tests/test_scan.py::ScanProof.test_multi_attachment_conflicts_keep_every_source_and_require_final_confirmation
+N02 N12,"web/tests/retention.spec.ts::Office holds, private archive, two-screen conflict, digest and auditor policy"
+N03,ops/tests/test_actions.py::AirActions.test_preview_reserves_no_capacity_then_applies_once
+N03,ops/tests/test_actions.py::ProposalCases.test_all_commands_have_permissions_and_local_bindings
+N03,ops/tests/test_actions.py::ProposalCases.test_changed_target_changed_associated_record_role_revocation_and_scope
+N03,ops/tests/test_actions.py::ProposalCases.test_expired_changed_and_cancelled_proposals_never_post
+N03,ops/tests/test_actions.py::ProposalCases.test_form_schema_roles_and_exact_fields
+N03,ops/tests/test_actions.py::ProposalCases.test_preview_accept_and_open_without_side_effects_or_replay
+N03,ops/tests/test_actions.py::RealAccounts.test_changed_related_charge_rejects_confirmation_without_an_edition
+N03,ops/tests/test_actions.py::RealAccounts.test_financial_approval_allocation_and_reversal_follow_the_same_rules
+N03 N04 N05 N10 N11 N12,"web/tests/companion.spec.ts::Desk stays interactive through selection, an editable draft and a phone confirmation"
+N03 N11,ops/tests/test_scan.py::ScanProof.test_action_contract_accepts_confirmed_values_per_field_and_retains_both_readings
+N04 N05 N11 N12,web/tests/companion.spec.ts::A mobile working note and selection resume with a visible difference and evidence
+N04 N10 N12,ops/tests/test_threads.py::Conversations.test_edited_task_draft_requires_a_new_preview_then_traces_execution
+N04 N10 N12,ops/tests/test_threads.py::Conversations.test_four_scopes_restore_across_devices_and_preserve_observed_values
+N04 N11 N12,ops/tests/test_threads.py::Conversations.test_selective_transfer_reprojects_and_closes_the_old_grant
+N04 N11 N12,web/tests/companion.spec.ts::Transfer a selected air shipment without copying a private note to the next operator
+N04 N12,ops/tests/test_threads.py::Conversations.test_remote_failure_explicit_local_fallback_keeps_model_statistics_separate
+N04 N12,ops/tests/test_threads.py::Conversations.test_report_continuation_reauthorizes_and_recomputes_after_one_hour
+N05,ops/tests/test_interaction.py::ViewCommands.test_change_shows_before_values_and_stale_commands_do_not_auto_update
+N05,ops/tests/test_interaction.py::ViewCommands.test_recall_the_selected_file_without_assuming_the_first_visible_job
+N05,ops/tests/test_interaction.py::ViewCommands.test_unknown_instructions_excluded_fields_and_foreign_sources_are_not_applied
+N05 N08 N10,web/tests/explore.spec.ts::The selected row follows manual sorting after the assistant opens air exports
+N05 N10,ops/tests/test_interaction.py::ViewCommands.test_manual_and_assistant_drafts_require_preview_and_confirmation
+N05 N10,ops/tests/test_interaction.py::ViewCommands.test_switch_filter_group_then_selection_under_manual_sort
+N06,ops/tests/test_semantics.py::Meaning.test_meaning_relation_units_time_and_variants
+N06,ops/tests/test_semantics.py::Meaning.test_search_version_membership_and_unavailable_links
+N06 N07,ops/tests/test_explore.py::Queries.test_directory_and_all_default_projections
+N06 N07,ops/tests/test_explore.py::Queries.test_filter_across_pages_relation_negation_aggregation_currency_and_xlsx
+N06 N07 N08,web/tests/explore.spec.ts::A spoken-style DDP profitability question becomes an editable and evidenced view
+N07,ops/tests/test_explore.py::Destination.test_air_china_us_ddp_question_respects_every_condition_and_strict_bounds
+N07,ops/tests/test_explore.py::Destination.test_mixed_amounts_need_approved_valuation
+N07,ops/tests/test_explore.py::Destination.test_profit_tax_baseline_unclassified_and_credit
+N07,ops/tests/test_explore.py::OriginalSearch.test_mail_text_and_attachment_evidence_missing_index
+N07,ops/tests/test_explore.py::Queries.test_established_criteria_links_and_ternary_results
+N07,ops/tests/test_explore.py::Queries.test_time_travel_event_changes_and_free_text
+N07,ops/tests/test_explore.py::Queries.test_unknown_fields_operators_types_and_temporal_boundaries_even_on_empty_table
+N07 N08,ops/tests/test_explore.py::Destination.test_view_commands_build_valid_grouped_aggregate_and_chart
+N08,ops/tests/test_view_library.py::BusinessViews.test_no_stale_or_tampered_evidence
+N08,ops/tests/test_view_library.py::BusinessViews.test_private_rerun_capture_compare_pin_and_archive
+N08,ops/tests/test_view_library.py::BusinessViews.test_retain_private_history_and_reauthorize_published_fields
+N08,ops/tests/test_view_library.py::BusinessViews.test_team_membership_both_publisher_and_reader
+N08,ops/tests/test_view_library.py::BusinessViews.test_thread_selection_hides_old_shared_view_when_owner_withdraws_it
+N08,"web/tests/explore.spec.ts::Pin a private view, compare live rows to its snapshot, then publish and withdraw access"
+N09,ops/tests/test_concepts.py::Concepts.test_confirmation_uniqueness_access_and_preserved_earlier_version
+N09,ops/tests/test_concepts.py::Concepts.test_derived_indicator_and_guarded_assignment
+N09,ops/tests/test_concepts.py::Concepts.test_quoted_customer_reaches_the_report_even_with_a_matching_definition
+N09,ops/tests/test_concepts.py::Concepts.test_report_defaults_to_a_currency_in_the_matching_cohort
+N09,ops/tests/test_concepts.py::Concepts.test_revoked_team_hides_views_snapshots_and_turns
+N09,ops/tests/test_concepts.py::Concepts.test_strict_thresholds_followups_reports_and_export
+N09,"web/tests/explore.spec.ts::A lead publishes a definition and reuses its exact revision in chat, work and reports"
+N10 N11,"web/tests/companion.spec.ts::Escape respects the foreground form, full task and page even after focus moves"
+N11,ops/tests/test_scan.py::ScanProof.test_extracted_field_from_the_record_also_needs_reconciliation
+N11,ops/tests/test_scan.py::ScanProof.test_replaced_inquiry_image_invalidates_the_proposal_during_read
+N11,ops/tests/test_scan.py::ScanProof.test_review_records_actual_source_choices_and_edits_without_changing_image
+N11,ops/tests/test_scan.py::ScanProof.test_service_pause_keeps_late_reads_out_of_the_snapshot
+N11,ops/tests/test_scan.py::ScanProof.test_source_change_or_role_revision_rejects_late_scan
+N11,ops/tests/test_scan.py::ScanWorker.test_bilingual_lines_preserve_pages_and_suppress_disagreements
+N11,ops/tests/test_scan.py::ScanWorker.test_document_and_process_limits_do_not_turn_fragments_into_numbers
+N11,ops/tests/test_scan.py::ScanWorker.test_linux_pdf_reads_only_five_pages_in_order
+N11,ops/tests/test_scan.py::ScanWorker.test_linux_pixels_tokens_and_weakest_word_are_kept_local
+N11,web/tests/companion.spec.ts::Phone dictation only fills text and a camera document is checked before review
+N12 N14,ops/tests/test_concurrency.py::ConcurrentOperations.test_two_devices_confirm_one_preview_with_distinct_transport_keys
+N13,ops/tests/test_ai_evaluation.py::Intake.test_execution_and_non_execution
+N13,ops/tests/test_ai_evaluation.py::Intake.test_inconsistent_attachments
+N13,ops/tests/test_ai_evaluation.py::Intake.test_simulated_degradation_and_metering
+N13,ops/tests/test_ai_evaluation.py::Pricing.test_entire_recommendation_and_effort_cycle
+N13,ops/tests/test_ai_evaluation.py::Questions.test_query_complete_and_role_checked
+N13,ops/tests/test_ai_evaluation.py::Readers.test_bilingual_evidence_fields_and_spurious_additions
+N13,ops/tests/test_ai_evaluation.py::Readers.test_independent_risk_labels_by_document_and_field
+N13,ops/tests/test_ai_evaluation.py::Readers.test_model_review_does_not_promote_unsupported_values
+N13,ops/tests/test_quality.py::Effort.test_effort_requires_human_confirmation_no_duplicate_and_versioned_correction
+N13,ops/tests/test_quality.py::MeasuredOutcome.test_decision_denominators_stay_in_sync
+N13,ops/tests/test_quality.py::Metering.test_price_and_duration_are_independent_of_missing_usage
+N13,ops/tests/test_quality.py::Metering.test_simulated_usage_only_actual_payload_policy
+N13,ops/tests/test_scorecard.py::Comparisons.test_detect_omissions_extra_writes_regressions_and_incompatible_runs
+N13,ops/tests/test_scorecard.py::Comparisons.test_mocked_online_protocol_only_sends_synthetic_inputs_and_never_fills_gaps
+N13,web/tests/quality.spec.ts::Active minutes follow a reviewed entry from mobile to quality and back to void
+N14,ops/tests/test_jobresults.py::Results.test_actual_vs_projected_margin_mixed_cohort_revision_and_cash_reversal
+N14,ops/tests/test_jobresults.py::Results.test_assistant_traces_the_job_and_rechecks_actual_sources_without_including_money_in_customer_text
+N14,ops/tests/test_jobresults.py::Results.test_other_billed_currency_requires_conversion_for_the_whole_job
+N14,ops/tests/test_native_air.py::AirJourneys.test_air_export
+N14,ops/tests/test_native_air.py::AirJourneys.test_air_import
+N14,ops/tests/test_native_ocean.py::OceanJourneys.test_ocean_export
+N14,ops/tests/test_native_ocean.py::OceanJourneys.test_ocean_import
+N14,"web/tests/native.spec.ts::air export follows one instruction through handover, settlement and review"
+N14,"web/tests/native.spec.ts::air import follows one instruction through handover, settlement and review"
+N14,"web/tests/native.spec.ts::ocean export follows one instruction through handover, settlement and review"
+N14,"web/tests/native.spec.ts::ocean import follows one instruction through handover, settlement and review"

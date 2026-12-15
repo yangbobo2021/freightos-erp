@@ -204,7 +204,7 @@ def next_steps(rev):
     ]
 
 
-def write_report(folder, name, rev, goals, evidence, results, issues):
+def write_report(folder, name, rev, goals, evidence, results, issues, native=None):
     table = list(matrix(goals, evidence, results))
     if not table or any(not any(total for _, total in counts) for _, counts in table):
         issues.append("Unrepresented forwarding goal")
@@ -254,6 +254,28 @@ def write_report(folder, name, rev, goals, evidence, results, issues):
             + " | ".join(columns)
             + " |"
         )
+    if native:
+        items, refs = native
+        states = list(matrix(items, refs, results))
+        passed = sum(supported(counts) for _, counts in states)
+        if passed != len(items):
+            issues.append("Incomplete IR-003 results")
+        overview += [
+            "",
+            "## 第二阶段交付项",
+            "",
+            f"同次基本版场景覆盖 {len(items)} 项，其中现有引用均成功 {passed} 项。分层检查独立于浏览器。交叉引用不重复计入运行总数。",
+            "",
+            f"参阅[十四项核对与外部条件](https://github.com/yangbobo2021/freightos-erp/blob/{rev}/docs/native-acceptance.md)。逐用例记录见 `scenarios.csv` 的 N 编号。",
+            "",
+            "| 项目 | 验证范围 | SQLite | PostgreSQL | 浏览器 |",
+            "|---|---|---:|---:|---:|",
+        ]
+        for item, counts in states:
+            columns = " | ".join(f"{p}/{n}" if n else "—" for p, n in counts)
+            overview.append(f"| {item['id']} | {item['goal']} | {columns} |")
+        goals = [*goals, *items]
+        evidence = [*evidence, *refs]
     overview.extend(next_steps(rev))
     folder.mkdir(exist_ok=True, parents=True)
     (folder / "summary.md").write_text("\n".join(overview) + "\n", encoding="utf-8")
@@ -270,13 +292,13 @@ def write_report(folder, name, rev, goals, evidence, results, issues):
                 out.writerow([rev, name, surface, status, " ".join(sorted(links[ref])), ref])
 
 
-def verify(name, goals, evidence, backend, browser):
+def verify(name, goals, evidence, backend, browser, native):
     folder = location(name)
     rev = revision()
     results, issues = read_results(
         folder, name, rev, dict(sqlite=backend, postgres=backend, browser=browser)
     )
-    write_report(folder, name, rev, goals, evidence, results, issues)
+    write_report(folder, name, rev, goals, evidence, results, issues, native)
     print("Forwarding test evidence:", folder.relative_to(ROOT) / "summary.md")
     if issues:
         raise SystemExit("; ".join(issues))
