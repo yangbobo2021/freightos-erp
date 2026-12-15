@@ -92,10 +92,10 @@ def available_units(ws, report, cohort=None):
 
 
 class Valuation:
-    def __init__(self, request, q, params):
+    def __init__(self, request, q, params, *, cohort=None):
         ws = request.workspace
         self.may_convert = request.member.role in REVIEW
-        self.units = available_units(ws, q.report, q.cohort)
+        self.units = available_units(ws, q.report, cohort)
         self.native_units = tuple(self.units)
         default = (
             ws.base_currency if ws.base_currency in self.units or not self.units else self.units[0]
@@ -199,7 +199,7 @@ def measures_for(report, money):
 def bind(request, q, params):
     if not q.report.financial:
         return q
-    money = q.money = Valuation(request, q, params)
+    money = q.money = Valuation(request, q, params, cohort=q.cohort)
     measures = measures_for(q.report, money)
     q.report = replace(q.report, measures=measures)
     q.metric = next(m for m in measures if m.key == q.metric.key)

@@ -290,6 +290,9 @@ class Destination(ExploreCase):
         raw = self.explore(view)["rows"][0]
         self.assertIsNone(raw["values"]["margin_pct"])
         sid = self.rate()
+        meta = self.call("get", "explore", dict(valuation_on=self.date()))
+        self.assertIn(sid, [rate["id"] for rate in meta["choices"]])
+        self.assertTrue({"USD", "JPY"}.issubset(meta["units"]))
         view["definition"] = dict(
             valuation=dict(currency="USD", sheet=sid, valuation_on=self.date())
         )
