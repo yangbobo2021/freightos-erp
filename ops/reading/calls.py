@@ -10,6 +10,7 @@ from rest_framework.exceptions import PermissionDenied
 from ..access import Conflict, record_event
 from ..continuity.gate import serving
 from ..models import Audit, Workspace
+from ..quality.usage import observe
 from .commit import finish
 
 PURPOSES = {
@@ -61,7 +62,7 @@ def current(request, source, version):
         raise Conflict()
 
 
-def outcome(ticket, status):
+def outcome(ticket, status, measures):
     # An outcome is a system observation even if the operator lost access mid-call.
     Audit.objects.create(
         workspace_id=ticket.workspace_id,
@@ -69,7 +70,7 @@ def outcome(ticket, status):
         resource="audit",
         target=ticket.pk,
         label=f"AI-{ticket.pk}",
-        changes={"status": status},
+        changes={"status": status, **measures},
     )
 
 
@@ -95,11 +96,13 @@ def invocation(request, source, purpose, scope, *, row=None):
             version=version,
             **({"row": row} if row is not None else {}),
         )
+    measures = {}
     try:
-        yield
+        with observe() as measures:
+            yield
         with finish(request, external=True):
             current(request, source, version)
-            outcome(ticket, "returned")
+            outcome(ticket, "returned", measures)
     except Exception as exc:
         status = "failed"
         if isinstance(exc, PermissionDenied):
@@ -108,7 +111,7 @@ def invocation(request, source, purpose, scope, *, row=None):
             status = "stale"
         with transaction.atomic():
             if serving(writer=True):
-                outcome(ticket, status)
+                outcome(ticket, status, measures)
         raise
 
 
@@ -140,6 +143,10 @@ def describe(event):
         scope=SCOPES.get(data["scope"], data["scope"]),
         status=STATUSES.get(result.changes["status"] if result else "pending", STATUSES["pending"]),
         model=data["model"],
+        usage=result.changes.get("usage") if result else None,
+        estimate=result.changes.get("estimate") if result else None,
+        elapsed_ms=result.changes.get("elapsed_ms") if result else None,
+        served_model=result.changes.get("served_model") if result else None,
         source=data["source"],
         source_id=data["source_id"],
         version=data["version"],

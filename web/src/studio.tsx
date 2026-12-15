@@ -769,6 +769,12 @@ export default function Studio() {
               </Link>
             )}
             {(leads.includes(workspace.role) || workspace.role === "auditor") && (
+              <Link className="btn" to="/quality">
+                {t("AI 质量与成效", "AI quality & outcomes")}
+                <ArrowUpRight size={15} />
+              </Link>
+            )}
+            {(leads.includes(workspace.role) || workspace.role === "auditor") && (
               <Link className="btn" to="/analytics?report=advice">
                 {t("建议成效分析", "Decision outcomes")} <ArrowUpRight size={15} />
               </Link>

@@ -77,6 +77,7 @@ OPENAI_API_KEY = "" if SANDBOX else secret("PORTFOLD_OPENAI_API_KEY")
 EVIDENCE_ROOT = "" if SANDBOX else os.environ.get("PORTFOLD_EVIDENCE_ROOT", "")
 EVIDENCE_BUCKET = "" if SANDBOX else os.environ.get("PORTFOLD_EVIDENCE_BUCKET", "")
 OPENAI_MODEL = os.environ.get("PORTFOLD_MODEL", "gpt-6.3-astra")
+MODEL_TARIFFS = os.environ.get("PORTFOLD_MODEL_TARIFFS", "{}")
 VISION_READER = LOCAL_DIR / "portfold-reader"
 INSTALLED_APPS = [
     "django.contrib.auth",

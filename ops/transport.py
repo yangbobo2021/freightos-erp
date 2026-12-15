@@ -7,7 +7,7 @@ from rest_framework.exceptions import ValidationError
 
 from . import operator_hooks as optional
 from . import product
-from .access import DESK, LEADS, OPERATIONS, record_event, require, revise
+from .access import DESK, LEADS, OPERATIONS, STAFF, record_event, require, revise
 from .air.guards import protect_master, protect_milestone, protect_shipment
 from .air.models import AirFile
 from .brokerage import guards as brokerage
@@ -43,6 +43,7 @@ from .movement import (
 )
 from .opening.reservations import guard as opening_number
 from .portal import packing, submissions
+from .quality import effort as inputs
 from .records import EditRecords, RecordSerializer, ensure_open, text_input
 from .report_read import consistent_read
 from .sea import guards as sea
@@ -680,6 +681,8 @@ class Shipments(EditRecords):
     action_roles = {
         "create": DESK,
         "change_term": DESK,
+        "effort": STAFF,
+        "void_effort": STAFF,
         "advance": (*OPERATIONS, Role.WAREHOUSE, Role.CUSTOMS, Role.DISPATCH),
     }
     prefix = "S"
@@ -769,6 +772,21 @@ class Shipments(EditRecords):
         job = self.get_object()
         amend(request, job)
         return Response(details(request, job))
+
+    @action(detail=True, methods=["get", "post"])
+    def effort(self, request, pk=None):
+        from rest_framework.response import Response
+
+        job = self.get_object()
+        return Response(
+            inputs.read(request, job) if request.method == "GET" else inputs.log(request, job)
+        )
+
+    @action(detail=True, methods=["post"], url_path="effort/void")
+    def void_effort(self, request, pk=None):
+        from rest_framework.response import Response
+
+        return Response(inputs.void(request, self.get_object()))
 
     @action(detail=True, methods=["get"], url_path="air-trace")
     @consistent_read

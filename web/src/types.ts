@@ -808,6 +808,10 @@ export interface Doc extends Attachment {
 }
 export interface EventRow extends Row {
   model_call?: {
+    served_model?: string
+    elapsed_ms?: number | null
+    usage?: { input: number; cached: number | null; output: number }
+    estimate?: { currency: string; edition: string; amount: string }
     id: number
     actor: string
     start: string

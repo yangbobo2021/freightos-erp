@@ -34,6 +34,19 @@ export function ModelReceipt({ entry: m, event }: { entry: Call; event: EventRow
             items={[
               [t("经办人", "Requested by"), m.actor],
               [t("模型版本", "Model version"), m.model],
+              [t("实际返回模型", "Served model"), m.served_model || "—"],
+              [t("响应耗时", "Elapsed"), m.elapsed_ms == null ? "—" : m.elapsed_ms + " ms"],
+              [
+                t("输入 / 输出 token", "Input / output tokens"),
+                m.usage ? m.usage.input + " / " + m.usage.output : "—",
+              ],
+              [t("其中读取缓存", "Cached input"), m.usage?.cached?.toString() || "—"],
+              [
+                t("按费率估算的成本", "Estimated token cost"),
+                m.estimate
+                  ? m.estimate.currency + " " + m.estimate.amount + " · " + m.estimate.edition
+                  : t("缺少计价依据", "Unavailable"),
+              ],
               [t("发起时刻", "Started"), timestamp(m.start)],
               [t("结束时刻", "Finished"), m.end ? timestamp(m.end) : "—"],
               [t("提交范围", "Data shared"), text(t, m.scope)],

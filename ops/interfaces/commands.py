@@ -33,6 +33,7 @@ from ..models import Stage
 from ..movement import CostStage
 from ..payables.service import Commit
 from ..payables.views import Packets
+from ..quality import effort
 from ..sales import offers
 from ..semantics.catalogue import SUBJECTS
 from ..transport import Consols, Containers, Shipments
@@ -191,6 +192,20 @@ MUTATIONS = {
         ("void", "撤销报价|Void quote", Explanation, "报价未成交|Not won"),
     ],
     "shipments": [
+        (
+            "effort",
+            "记录单票人工投入|Record job effort",
+            effort.Log,
+            "本人实际工作和依据|Own reported work and basis",
+            "confirm",
+            "shipments.void_effort",
+        ),
+        (
+            "void_effort",
+            "更正人工投入|Void reported effort",
+            effort.Void,
+            "本人或主管并核对版本|Reporter or supervisor and current revision",
+        ),
         (
             "advance",
             "登记运输节点|Post milestone",

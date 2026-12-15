@@ -91,6 +91,7 @@ const Duties = lazy(() => import("./duties"))
 const Teamwork = lazy(() => import("./teamwork"))
 const Performance = lazy(() => import("./metrics"))
 const Explore = lazy(() => import("./explore"))
+const Quality = lazy(() => import("./quality"))
 const BranchComparison = lazy(() => import("./metrics/branches"))
 const LinkedReport = lazy(() => import("./metrics/linked"))
 const CashFlow = lazy(() => import("./cashflow"))
@@ -674,6 +675,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                 />
                 <Route path="/decisions" element={<Decisions />} />
                 <Route path="/explore" element={<Explore />} />
+                {auditors.includes(workspace.role) && <Route path="/quality" element={<Quality />} />}
                 {billing && <Route path="/pipeline/:id?" element={<Pipeline key={pathname} />} />}
                 <Route path="/directory/:kind" element={<Catalogue key={pathname} />} />
                 {leads.includes(workspace.role) && (

@@ -71,6 +71,9 @@ def observations(ws, q):
                 dimensions,
                 values,
                 fields,
+                source=dict(
+                    model=detail["model"], status=status, result=result.changes if result else {}
+                ),
             )
 
 

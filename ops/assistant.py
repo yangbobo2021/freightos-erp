@@ -25,6 +25,7 @@ from .insights import overview
 from .metrics.profit import native_profit
 from .models import Attachment, Document, Enquiry, Shipment
 from .movement import stage_words
+from .quality.usage import accept as observe_usage
 from .reading import provider
 from .reading.calls import invocation
 from .reading.commit import register
@@ -90,6 +91,7 @@ def model_response(instructions, context, *, keys=(), image=None, schema=None):
         )
         result.raise_for_status()
         response = result.json()
+        observe_usage(response)
         if response.get("status") != "completed":
             raise ProviderError()
         chunks = [

@@ -11,11 +11,13 @@ from ..access import DESK, FINANCE, LEADS, OPERATIONS, Role, positive_id
 from ..air.models import AirAdvice, AirFile
 from ..billing.models import AccountEntry, BillCredit, BillLine
 from ..facts.models import Original
+from ..foundation.roles import STAFF
 from ..models import Attachment, EnquiryReply, Milestone, RateFile
 from ..notices import intake
 from ..opening.models import OpeningBatch
 from ..payables.models import SupplierEnvelope, SupplierLink, SupplierPacket
 from ..portal.models import ReceiptAdvice
+from ..quality.models import JobEffort
 from ..ratefiles import READERS
 from ..sea.models import OceanAdvice
 from ..semantics.catalogue import INTERNAL, SUBJECTS, permitted_fields
@@ -27,6 +29,11 @@ BOOKKEEPERS = (*FINANCE, Role.AUDITOR)
 
 # Non-catalogue attachments and transaction children retain the rules of the originating endpoint.
 EXTRAS = {
+    "job-effort": (
+        JobEffort,
+        (*STAFF, Role.AUDITOR),
+        "shipment actor worked_on process assisted minutes basis void_reason voided_by",
+    ),
     "attachments": (Attachment, INTERNAL, "enquiry reply replaced_by filename mime checksum kind"),
     "replies": (
         EnquiryReply,
@@ -113,6 +120,8 @@ def permitted(request, kind):
         raise NotFound()
     model, _, names = EXTRAS[kind]
     qs = model.objects.filter(workspace=request.workspace)
+    if model == JobEffort and role not in AUDITORS:
+        qs = qs.filter(actor=request.member)
     if model == intake.CarrierNotice:
         qs = intake.visible(request)
     if model == OpeningBatch:

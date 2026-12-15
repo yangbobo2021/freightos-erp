@@ -6,6 +6,8 @@ import { MarginBridge, type Explanation } from "./margin"
 import { Prepare } from "./studio"
 import { commercial, money, terminalStage, timestamp } from "./labels"
 import { Card } from "./panels"
+import { EffortEntries } from "./quality/effort"
+import { staff } from "./labels"
 import type { Job } from "./types"
 import { Flag, Load } from "./ui"
 import "./jobresults.css"
@@ -589,6 +591,7 @@ export default function JobResults({ job }: { job: Job }) {
         </div>
       </div>
       <Timing data={data} job={job} />
+      {(staff.includes(workspace.role) || workspace.role === "auditor") && <EffortEntries job={job} />}
       {data.financial && commercial.includes(workspace.role) && (
         <Finance job={job} data={data.financial} />
       )}
