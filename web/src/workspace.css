@@ -214,7 +214,46 @@ kbd {
   background: white;
   z-index: 15;
 }
+.office-options {
+  display: flex;
+  flex-direction: column;
+  width: min(310px, 81vw);
+  max-height: min(510px, calc(100dvh - 90px));
+}
+.office-options input {
+  flex: none;
+  margin: 0 6px 6px;
+  width: auto;
+  min-width: 0;
+}
+.office-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.office-list span {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.office-list small,
+.office-list p {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.office-list p {
+  padding: 8px 10px;
+}
+.office-list button[aria-current] {
+  color: var(--teal);
+  background: #edf8f6;
+}
 .popover.right {
+  overflow-y: auto;
+  max-height: calc(100dvh - 90px);
   left: auto;
   right: 0;
 }

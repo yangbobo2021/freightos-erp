@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { lazy, Suspense } from "react"
+import { lazy, Suspense, useLayoutEffect, useRef } from "react"
 import {
   leads,
   finance,
@@ -193,6 +193,68 @@ function navigation(
       ],
     ],
   ]
+}
+
+function OfficeMenu({
+  options,
+  active,
+  select,
+}: {
+  options: Workspace[]
+  active: number
+  select: (id: number) => void
+}) {
+  const { t } = useLang()
+  const [search, setSearch] = useState("")
+  const activeButton = useRef<HTMLButtonElement>(null)
+  const needle = search.trim().toLowerCase()
+  useLayoutEffect(() => {
+    if (!needle) activeButton.current?.scrollIntoView({ block: "nearest" })
+  }, [active, needle])
+  const detail = (w: Workspace) => [w.code, t(...roles[w.role])].filter(Boolean).join(" · ")
+  const matches = options.filter((w) =>
+    [w.name, w.code].some((value) => value.toLowerCase().includes(needle)),
+  )
+  return (
+    <div className="popover office-options" id="office-options">
+      <h4>{t("切换工作空间", "Workspaces")}</h4>
+      {options.length > 5 && (
+        <input
+          type="search"
+          value={search}
+          aria-label={t("搜索机构名称或代码", "Search by office name or code")}
+          placeholder={t("机构名称或代码", "Office name or code")}
+          onChange={(event) => setSearch(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowDown" && matches.length) {
+              event.preventDefault()
+              event.currentTarget.nextElementSibling?.querySelector("button")?.focus()
+            }
+          }}
+        />
+      )}
+      <div className="office-list">
+        {matches.map((w) => (
+          <button
+            key={w.id}
+            aria-label={w.name}
+            aria-description={detail(w)}
+            ref={w.id === active ? activeButton : undefined}
+            aria-current={w.id === active ? "true" : undefined}
+            onClick={() => select(w.id)}
+          >
+            <Building2 size={16} />
+            <span>
+              {w.name}
+              <small>{detail(w)}</small>
+            </span>
+            {w.id === active && <Check size={16} />}
+          </button>
+        ))}
+        {!matches.length && <p role="status">{t("未找到匹配的机构", "No matching offices")}</p>}
+      </div>
+    </div>
+  )
 }
 
 interface Props {
@@ -483,9 +545,21 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                 <Menu />
               </button>
               <span className="divider" />
-              <div className="relative space-select">
+              <div
+                className="relative space-select"
+                onKeyDown={(event) => {
+                  if (event.key === "Escape" && menu === "spaces") {
+                    event.preventDefault()
+                    event.stopPropagation()
+                    setMenu(null)
+                    event.currentTarget.querySelector("button")?.focus()
+                  }
+                }}
+              >
                 <button
                   className="plain workspace-button"
+                  aria-expanded={menu === "spaces"}
+                  aria-controls={menu === "spaces" ? "office-options" : undefined}
                   onClick={() => setMenu(menu === "spaces" ? null : "spaces")}
                 >
                   <Building2 size={17} />
@@ -493,25 +567,17 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                   <ChevronsUpDown size={14} />
                 </button>
                 {menu === "spaces" && (
-                  <div className="popover">
-                    <h4>{t("切换工作空间", "Workspaces")}</h4>
-                    {session.workspaces?.map((w) => (
-                      <button
-                        key={w.id}
-                        onClick={() => {
-                          setMenu(null)
-                          startTransition(() => {
-                            navigate("/")
-                            choose(w.id)
-                          })
-                        }}
-                      >
-                        <Building2 size={16} />
-                        <span>{w.name}</span>
-                        {w.id === workspace.id && <Check size={16} />}
-                      </button>
-                    ))}
-                  </div>
+                  <OfficeMenu
+                    options={session.workspaces ?? []}
+                    active={workspace.id}
+                    select={(id) => {
+                      setMenu(null)
+                      startTransition(() => {
+                        navigate("/")
+                        choose(id)
+                      })
+                    }}
+                  />
                 )}
               </div>
               <div className="right-tools">

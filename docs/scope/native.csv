@@ -112,3 +112,4 @@ N14,"web/tests/native.spec.ts::air export follows one instruction through handov
 N14,"web/tests/native.spec.ts::air import follows one instruction through handover, settlement and review"
 N14,"web/tests/native.spec.ts::ocean export follows one instruction through handover, settlement and review"
 N14,"web/tests/native.spec.ts::ocean import follows one instruction through handover, settlement and review"
+N11 N14,web/tests/multioffice.spec.ts::Choose the last office on a short phone and return by name or code
