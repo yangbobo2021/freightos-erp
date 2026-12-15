@@ -59,6 +59,21 @@ class ConcurrentOperations(TransactionTestCase):
         with ThreadPoolExecutor(max_workers=len(commands)) as pool:
             return list(pool.map(perform, commands))
 
+    def test_two_devices_confirm_one_preview_with_distinct_transport_keys(self):
+        packet = dict(action="customers.create", arguments={"name": "Reef Logistics"}, channel="ai")
+        request = uuid4()
+        previews = self.race("actions/preview", [(self.owner, packet, request)] * 2)
+        self.assertEqual(previews[0][0], 201, previews)
+        self.assertEqual(previews[0], previews[1])
+        plan = previews[0][1]
+        self.assertFalse(Customer.objects.exists())
+        yes = dict(confirm=True, fingerprint=plan["fingerprint"])
+        posted = self.race("actions/" + plan["uid"], [(self.owner, yes, uuid4()) for _ in range(3)])
+        self.assertTrue(all(value == posted[0] for value in posted), posted)
+        self.assertEqual(posted[0][0], 200)
+        self.assertEqual(Customer.objects.count(), 1)
+        self.assertEqual(Audit.objects.filter(action="action_execute").count(), 1)
+
     def test_repeated_request_and_independent_commands(self):
         key = uuid4()
         requests = [(self.owner, {"name": "Supplier"}, key)] * 4

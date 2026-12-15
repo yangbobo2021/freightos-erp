@@ -246,3 +246,4 @@ meta.md       规约的规约
 | [layers.md](packages/layers.md) | 模块边界与自动核对 |
 | [semantics.md](packages/semantics.md) | 货代语义目录 |
 | [evidence.md](packages/evidence.md) | 业务事实、原件与处置 |
+| [actions.md](packages/actions.md) | 业务动作与确认 |

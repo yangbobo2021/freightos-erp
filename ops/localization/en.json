@@ -2168,5 +2168,11 @@
   "请先在部署环境启用这个归档位置。": "Enable this archive location on the server first.",
   "不可变归档需要启用对象锁和有限的保留期限。": "Immutable archiving requires Object Lock and a retention period.",
   "归档日期须早于保留到期日。": "Archive before retention expires.",
-  "原件仍受保护或处置预览已变化。": "The copy is still protected or the disposal preview changed."
+  "原件仍受保护或处置预览已变化。": "The copy is still protected or the disposal preview changed.",
+  "操作记录已变化，请重新核对预览。": "The proposal changed. Check a fresh preview.",
+  "动作目标与应办业务不一致。": "This operation requires a different target or version.",
+  "请确认当前预览内容后再办理。": "Confirm this exact preview before applying the action.",
+  "相关业务或办理影响已变化，请重新预览。": "A related record or the expected changes have changed. Preview again.",
+  "请检查动作参数，存在未声明的字段。": "Some inputs are not declared for this action.",
+  "该动作没有可核实的业务变化。": "There are no verifiable business changes."
 }

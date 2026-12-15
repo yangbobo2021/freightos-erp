@@ -6,17 +6,24 @@ from ..access import Scoped
 from ..application.subjects import current
 from ..semantics.catalogue import allowed
 from ..semantics.fields import describe
+from .commands import for_member
 
 
 class Directory(Scoped, APIView):
     def get(self, request):
         role = request.member.role
+        actions = {}
+        for cmd in for_member(request):
+            actions.setdefault(cmd.kind, []).append(cmd.code)
         return Response(
             dict(
                 workspace=request.workspace.pk,
                 time_zone=request.workspace.time_zone,
                 role=role,
-                subjects=[describe(s, role) for s in allowed(role).values()],
+                subjects=[
+                    {**describe(s, role), "actions": actions.get(s.key, [])}
+                    for s in allowed(role).values()
+                ],
             )
         )
 

@@ -17,7 +17,10 @@ RELATED = """
     CarrierNotice CarrierDecision CarrierCall ProofReading ProofPosting
     PaperIssue ReceiptAdvice OpeningBatch DeliveryVariance CarrierOrder CarrierEvent CarrierPrice
     ServiceCase ServicePosting DispatchNotice DispatchEdition Handover
-    EvidencePolicy
+    AdvancePolicy AllocationPlan Allotment Assessment BrokerCase CargoEdition CargoReport
+    Certificate ClientLoad Dossier Draw DwellTariff FreightRequest HubAgreement HubClearing
+    HubPlan PaperRequest Quota RateSheet Screening ScreeningList ServiceRun Station TradeControl
+    WorkCalendar EvidencePolicy
 """
 
 

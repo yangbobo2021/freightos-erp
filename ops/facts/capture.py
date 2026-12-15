@@ -5,6 +5,7 @@ import json
 from collections import defaultdict
 from contextlib import contextmanager
 from datetime import datetime
+from uuid import uuid4
 
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import IntegrityError, connection, models
@@ -135,6 +136,7 @@ class Journal:
         self.writes = defaultdict(lambda: defaultdict(dict))
         self.events = defaultdict(list)
         self.context = {}
+        self.uid = uuid4()
         self.reason = ""
 
     def tracks(self, model):
@@ -169,6 +171,7 @@ class Journal:
                 continue
             local = request.workspace.pk == ws
             operation = Operation(
+                uid=self.uid if local else uuid4(),
                 workspace_id=ws,
                 actor=request.user,
                 username=request.user.get_username() if request.user else "",
