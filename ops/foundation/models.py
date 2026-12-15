@@ -2,6 +2,8 @@
 from django.conf import settings
 from django.db import models
 
+from .tracking import TrackedRows
+
 
 class Workspace(models.Model):
     name = models.CharField(max_length=100)
@@ -79,6 +81,7 @@ class LoginAttempt(models.Model):
 
 
 class Audit(models.Model):
+    objects = TrackedRows.as_manager()
     workspace = models.ForeignKey(Workspace, on_delete=models.PROTECT)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT)
     action = models.CharField(max_length=60)
@@ -111,6 +114,7 @@ class Receipt(models.Model):
 
 
 class Record(models.Model):
+    objects = TrackedRows.as_manager()
     workspace = models.ForeignKey(Workspace, on_delete=models.PROTECT)
     version = models.PositiveIntegerField(default=1)
     created_at = models.DateTimeField(auto_now_add=True)

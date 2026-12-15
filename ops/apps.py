@@ -27,6 +27,7 @@ class OpsConfig(AppConfig):
         from .entries import models as customs_entries  # noqa: F401
         from .exchange import models as exchange_models  # noqa: F401
         from .excise import models as excise_models  # noqa: F401
+        from .facts import models as fact_models  # noqa: F401
         from .fulfilment import models as fulfilment_models  # noqa: F401
         from .handover import models as handover_models  # noqa: F401
         from .hubs import models as hub_models  # noqa: F401
@@ -50,3 +51,8 @@ class OpsConfig(AppConfig):
         from .transit import models as transit_models  # noqa: F401
         from .warehouse import models as warehouse_models  # noqa: F401
         from .yard import models as yard_models  # noqa: F401
+
+    def ready(self):
+        from .application.trail import register
+
+        register(self)

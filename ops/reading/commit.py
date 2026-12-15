@@ -8,6 +8,8 @@ from rest_framework.exceptions import APIException, PermissionDenied
 
 from ..access import Conflict, record_event
 from ..continuity.gate import serving
+from ..facts.capture import recording
+from ..foundation.tracking import active_write
 from ..models import Attachment, Document, Membership, Stage, Workspace
 
 
@@ -32,7 +34,12 @@ def finish(request, *, external=False):
             version=request.member.version,
         ).exists() or (external and not ws.ai_enabled):
             raise PermissionDenied()
-        yield
+        if active_write.get():
+            yield
+        else:
+            with recording() as journal:
+                yield
+                journal.finish(request)
 
 
 def register(request, source, action, *, attachment=None, **facts):

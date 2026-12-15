@@ -15,6 +15,7 @@ from rest_framework.views import exception_handler as drf_exception_handler
 
 from . import product
 from .continuity.gate import serving, unavailable
+from .facts.capture import recording
 from .foundation.models import Audit, Membership, Receipt, Role, Workspace
 from .foundation.roles import COMMERCIAL as COMMERCIAL
 from .foundation.roles import DESK as DESK
@@ -139,7 +140,7 @@ class AtomicWork:
         self.mutating = request.method not in SAFE_METHODS and not self.readonly_post
         if not self.mutating:
             return super().dispatch(request, *args, **kwargs)
-        with transaction.atomic():
+        with transaction.atomic(), recording() as journal:
             if not serving(writer=True):
                 return unavailable(request)
             response = super().dispatch(request, *args, **kwargs)
@@ -151,6 +152,8 @@ class AtomicWork:
                     response=json.loads(JSONRenderer().render(response.data)),
                     status=response.status_code,
                 )
+            if not transaction.get_rollback() and (operation := journal.finish(self.request)):
+                response["X-Operation-ID"] = str(operation.uid)
             return response
 
 

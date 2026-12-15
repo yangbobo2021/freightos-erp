@@ -245,3 +245,4 @@ meta.md       规约的规约
 | [modeluse.md](packages/modeluse.md) | 外部模型调用核对 |
 | [layers.md](packages/layers.md) | 模块边界与自动核对 |
 | [semantics.md](packages/semantics.md) | 货代语义目录 |
+| [evidence.md](packages/evidence.md) | 业务事实、原件与处置 |
