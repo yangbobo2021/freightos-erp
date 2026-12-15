@@ -241,6 +241,30 @@ class PersonalWork(ProviderCase):
         self.assertEqual(self.check_queue(reply, window="due")["total"], 1)
         self.http.assert_called_once()
 
+    def test_agenda_probe_keeps_fictional_tasks_local_and_does_not_repeat_the_model_call(self):
+        from scripts.check_glm import exercise
+
+        self.http.return_value = select("mine_due_all")
+        report = exercise(self.client, self.workspace.pk, agenda=True)
+        self.assertEqual((report["synthetic_tasks"], report["due"], report["overdue"]), (3, 2, 1))
+        self.assertEqual(len(report["observations"]), 1)
+        self.http.assert_called_once()
+        wire = self.http.call_args.kwargs["json"]
+        sent = json.loads(wire["messages"][1]["content"])
+        self.assertEqual(set(sent), {"question", "options"})
+        self.assertEqual(sent["question"], ORIGINAL)
+        self.assertNotIn("Fictional check", str(wire))
+        self.assertEqual(WorkTurn.objects.count(), 2)
+
+    def test_agenda_probe_rejects_wrong_scope_without_fallback_or_retry(self):
+        from scripts.check_glm import CheckFailed, exercise
+
+        self.http.return_value = select("mine_any_all")
+        with self.assertRaises(CheckFailed):
+            exercise(self.client, self.workspace.pk, agenda=True)
+        self.http.assert_called_once()
+        self.assertFalse(WorkTurn.objects.exists())
+
     def test_bad_selections_and_timeouts_recover_once_without_scope_changes(self):
         self.enable()
         self.task("T100", -1)

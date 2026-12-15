@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 yangbobo2021
-"""Explicit GLM training smoke test. At most two paid greetings, no saved business data."""
+"""Explicit GLM training smoke test. Two greetings or one worklist read on synthetic data."""
 
 import argparse
 import json
@@ -20,9 +20,7 @@ class CheckFailed(Exception):
     pass
 
 
-def exercise(client, workspace):
-    from ops.models import Audit
-
+def exercise(client, workspace, *, agenda=False):
     def submit(path, body, previous=None, *, create=False):
         headers = {
             "HTTP_X_WORKSPACE": str(workspace),
@@ -49,6 +47,8 @@ def exercise(client, workspace):
         )
 
     submit("team", {"action": "ai", "active": True, "provider": PROVIDER})
+    if agenda:
+        return check_agenda(workspace, submit, question)
     # There is no customer, shipment or financial record while either paid request runs.
     previous = None
     for text in ("你好", "我可以做什么？"):
@@ -84,31 +84,98 @@ def exercise(client, workspace):
             or turn.get("proof", {}).get("report", {}).get("value") != value
         ):
             raise CheckFailed("虚构单票的本地查询未通过。")
-    logs = Audit.objects.filter(workspace_id=workspace)
-    completed = list(logs.filter(action="model_result").order_by("pk"))
-    if (
-        logs.filter(action="model_request").count() != 2
-        or len(completed) != 2
-        or any(
-            row.changes.get("status") != "returned" or row.changes.get("served_model") != MODEL
-            for row in completed
-        )
-    ):
-        raise CheckFailed("调用记录不一致。")
     return dict(
         provider=PROVIDER,
         model=MODEL,
         verified_replies=2,
         synthetic_shipments=2,
         filtered_air_exports=1,
-        observations=[
-            dict(elapsed_ms=row.changes.get("elapsed_ms"), usage=row.changes.get("usage"))
-            for row in completed
-        ],
+        observations=observations(workspace, 2),
     )
 
 
-def isolated():
+def check_agenda(workspace, submit, question):
+    from datetime import timedelta
+    from zoneinfo import ZoneInfo
+
+    from django.utils import timezone
+
+    from ops.models import Membership, Role
+
+    owner = Membership.objects.select_related("workspace").get(
+        workspace_id=workspace, role=Role.ADMIN
+    )
+    today = timezone.localdate(timezone=ZoneInfo(owner.workspace.time_zone))
+    tasks = []
+    for offset in (-1, 0, 1):
+        task = submit(
+            "tasks",
+            dict(
+                title=f"Fictional check {offset}",
+                owner=owner.pk,
+                due_on=str(today + timedelta(days=offset)),
+            ),
+            create=True,
+        )
+        tasks.append(task["number"])
+    turn = question("今天有哪些任务需要我跟踪处理？", external=True)
+    call = turn.get("model_call", {})
+    if (
+        turn.get("mode") != PROVIDER
+        or call.get("status") != "returned"
+        or call.get("scope") != "guidance"
+        or call.get("model") != MODEL
+        or call.get("provider") != PROVIDER
+        or turn.get("degraded")
+    ):
+        raise CheckFailed("未取得有效的模型待办选择。")
+    for window, expected in (("due", tasks[:2]), ("late", tasks[:1])):
+        if window == "late":
+            turn = question("只看已逾期的", turn["work"])
+            if turn.get("mode") != "local" or "model_call" in turn:
+                raise CheckFailed("逾期追问未在本地完成。")
+        proof = turn.get("proof", {})
+        facts = proof.get("agenda", {})
+        if (
+            facts.get("filters") != {"scope": "mine", "window": window}
+            or facts.get("total") != len(expected)
+            or facts.get("late") != 1
+            or facts.get("today") != len(expected) - 1
+            or [row["number"] for row in proof.get("rows", [])] != expected
+        ):
+            raise CheckFailed("待办范围或虚构任务不一致。")
+    return dict(
+        provider=PROVIDER,
+        model=MODEL,
+        verified_replies=1,
+        synthetic_tasks=len(tasks),
+        due=2,
+        overdue=1,
+        observations=observations(workspace, 1),
+    )
+
+
+def observations(workspace, expected):
+    from ops.models import Audit
+
+    logs = Audit.objects.filter(workspace_id=workspace)
+    completed = list(logs.filter(action="model_result").order_by("pk"))
+    if (
+        logs.filter(action="model_request").count() != expected
+        or len(completed) != expected
+        or any(
+            row.changes.get("status") != "returned" or row.changes.get("served_model") != MODEL
+            for row in completed
+        )
+    ):
+        raise CheckFailed("调用记录不一致。")
+    return [
+        dict(elapsed_ms=row.changes.get("elapsed_ms"), usage=row.changes.get("usage"))
+        for row in completed
+    ]
+
+
+def isolated(*, agenda=False):
     """Select a fresh memory-only database before importing the web application."""
     if os.environ.get("PORTFOLD_ENV") == "production" or os.environ.get("PORTFOLD_SANDBOX"):
         raise CheckFailed("请在开发用工作目录运行。")
@@ -156,7 +223,7 @@ def isolated():
     client = APIClient()
     client.force_login(operator)
     try:
-        return exercise(client, office.pk)
+        return exercise(client, office.pk, agenda=agenda)
     except CheckFailed as error:
         from ops.assistant import ProviderError
 
@@ -172,7 +239,12 @@ def isolated():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--live", action="store_true", help="允许发送两次固定问题，可能产生费用")
+    parser.add_argument(
+        "--live", action="store_true", help="允许实调，默认发送两句固定问候，可能产生费用"
+    )
+    parser.add_argument(
+        "--agenda", action="store_true", help="只实调一次个人待办问题，逾期追问在本地完成"
+    )
     args = parser.parse_args()
     if not args.live:
         parser.error("须明确指定 --live 才会联系智谱标准服务。")
@@ -180,13 +252,16 @@ def main():
     os.chdir(ROOT)
     logging.disable(logging.CRITICAL)
     try:
-        report = isolated()
+        report = isolated(agenda=args.agenda)
     except CheckFailed as error:
         raise SystemExit(f"联调未通过。{error}") from None
     except Exception:
         raise SystemExit("联调异常终止。请检查本机运行环境。") from None
     print(json.dumps(report, ensure_ascii=False, allow_nan=False))
-    print("两次问答已由指定模型返回，虚构数据查询从两票筛至一票空运出口。")
+    if args.agenda:
+        print("指定模型选择了个人待办查询。本机核对三项虚构任务，今天需跟进两项，其中一项已逾期。")
+    else:
+        print("两次问答已由指定模型返回，虚构数据查询从两票筛至一票空运出口。")
 
 
 if __name__ == "__main__":
