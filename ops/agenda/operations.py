@@ -13,12 +13,12 @@ from ..access import DESK, LEADS, SALES, STAFF
 from ..air.common import CONFIRMED, GROUND, PLANNING
 from ..air.models import AirBooking, AirLoad, GroundReceipt, Hop
 from ..air.timetable import checkpoint_due, live, overdue_proof, plan_day
+from ..application.advice import visible
 from ..boards.related import permitted_batch
 from ..checks import FIELDS, document_differences
 from ..commitments import due as arrival_due
 from ..commitments import shipment_dates
 from ..decisions.referrals import active as valid_recipient
-from ..decisions.visibility import visible
 from ..models import Enquiry, PlanAssignment, Quote, Shipment, Stage, Task
 from ..opening.models import OpeningBatch
 from ..teamwork.access import disqualified

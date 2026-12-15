@@ -13,10 +13,10 @@ from rest_framework.views import APIView
 
 from . import product
 from .access import FINANCE, OPERATIONS, Scoped
+from .application.advice import visible
 from .billing.models import CreditControl, FreightBill, FundsOrder, StatementEdition
 from .boards.base import BOARDS
 from .boards.forms import pair
-from .decisions.visibility import visible
 from .models import (
     Charge,
     Consol,

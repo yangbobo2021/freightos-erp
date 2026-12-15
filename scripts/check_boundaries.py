@@ -12,8 +12,6 @@ BASELINE = 193
 # Reviewed edges for legacy mixed entry points. Never expand this set to add new features.
 LEGACY = {
     ("ops.agenda.operations", "ops.decisions.referrals"),
-    ("ops.agenda.operations", "ops.decisions.visibility"),
-    ("ops.billing.runs", "ops.decisions.visibility"),
     ("ops.contracts.options", "ops.decisions.scoring"),
     ("ops.dispatches.plans", "ops.decisions.scoring"),
     ("ops.documents", "ops.reading.confirmation"),
@@ -25,7 +23,6 @@ LEGACY = {
     ("ops.extraction", "ops.reading.measures"),
     ("ops.extraction", "ops.reading.profile"),
     ("ops.extraction", "ops.reading.routes"),
-    ("ops.finder", "ops.decisions.visibility"),
     ("ops.insights", "ops.reading.calls"),
     ("ops.metrics.branches", "ops.questions.context"),
     ("ops.metrics.modeluse", "ops.reading.calls"),

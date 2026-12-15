@@ -217,7 +217,7 @@ def header(run):
 def inspect(run, req=None):
     proposal = None
     if req is not None and run.criteria.get("brief"):
-        from ..decisions.visibility import visible
+        from ..application.advice import visible
 
         proposal = visible(req).filter(run=run).values("id", "number").first()
     lines = (

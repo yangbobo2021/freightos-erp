@@ -11,6 +11,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from ..access import DESK, FINANCE, LEADS, SALES, STAFF, Scoped, record_event, require, revise
+from ..application.advice import visible
 from ..extraction import MAIL_KEYS
 from ..models import Brief, Enquiry, Shipment
 from ..reading import provider
@@ -21,7 +22,6 @@ from ..report_read import consistent_read
 from . import referrals
 from .actions import execute, propose, withdraw
 from .intake import resolve_subject, source_digest, source_text, validate_payload
-from .visibility import visible
 
 
 class BriefSummary(serializers.ModelSerializer):
