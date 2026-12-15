@@ -21,6 +21,8 @@ N02,ops/tests/test_shipment_chain.py::SharedCash.test_stable_sections_paging_and
 N02 N10 N11 N12,"web/tests/companion.spec.ts::Trace a shipment from the assistant, resume its verified file on a phone, and scope amounts by role"
 N02 N11,ops/tests/test_scan.py::ScanProof.test_multi_attachment_conflicts_keep_every_source_and_require_final_confirmation
 N02 N12,"web/tests/retention.spec.ts::Office holds, private archive, two-screen conflict, digest and auditor policy"
+N03 N11 N12,web/tests/companion.spec.ts::Phone verifies the currency and remainder before applying a partial receipt
+N03 N04 N05 N10 N12,web/tests/companion.spec.ts::The selected shipment can start work and changed evidence blocks phone confirmation
 N03,ops/tests/test_actions.py::AirActions.test_preview_reserves_no_capacity_then_applies_once
 N03,ops/tests/test_actions.py::ProposalCases.test_all_commands_have_permissions_and_local_bindings
 N03,ops/tests/test_actions.py::ProposalCases.test_changed_target_changed_associated_record_role_revocation_and_scope
@@ -29,6 +31,7 @@ N03,ops/tests/test_actions.py::ProposalCases.test_form_schema_roles_and_exact_fi
 N03,ops/tests/test_actions.py::ProposalCases.test_preview_accept_and_open_without_side_effects_or_replay
 N03,ops/tests/test_actions.py::RealAccounts.test_changed_related_charge_rejects_confirmation_without_an_edition
 N03,ops/tests/test_actions.py::RealAccounts.test_financial_approval_allocation_and_reversal_follow_the_same_rules
+N03 N10 N11,ops/tests/test_actions.py::RealAccounts.test_task_preview_shows_the_real_job_and_checks_the_assignment
 N03 N04 N05 N10 N11 N12,"web/tests/companion.spec.ts::Desk stays interactive through selection, an editable draft and a phone confirmation"
 N03 N11,ops/tests/test_scan.py::ScanProof.test_action_contract_accepts_confirmed_values_per_field_and_retains_both_readings
 N04 N05 N11 N12,web/tests/companion.spec.ts::A mobile working note and selection resume with a visible difference and evidence
@@ -36,6 +39,7 @@ N04 N10 N12,ops/tests/test_threads.py::Conversations.test_edited_task_draft_requ
 N04 N10 N12,ops/tests/test_threads.py::Conversations.test_four_scopes_restore_across_devices_and_preserve_observed_values
 N04 N11 N12,ops/tests/test_threads.py::Conversations.test_selective_transfer_reprojects_and_closes_the_old_grant
 N04 N11 N12,web/tests/companion.spec.ts::Transfer a selected air shipment without copying a private note to the next operator
+N04 N12,ops/tests/test_threads.py::Conversations.test_other_selected_record_changes_on_a_second_device_block_confirmation
 N04 N12,ops/tests/test_threads.py::Conversations.test_remote_failure_explicit_local_fallback_keeps_model_statistics_separate
 N04 N12,ops/tests/test_threads.py::Conversations.test_report_continuation_reauthorizes_and_recomputes_after_one_hour
 N05,ops/tests/test_interaction.py::ViewCommands.test_change_shows_before_values_and_stale_commands_do_not_auto_update

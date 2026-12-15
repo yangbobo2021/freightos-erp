@@ -49,7 +49,27 @@ export type Draft = {
   arguments?: Facts
   purpose?: string
 }
+export type Statement = {
+  owner?: number
+  owner_name?: string
+  charge?: number
+  charge_number?: string
+  shipment?: number
+  shipment_number?: string
+  shipment_version?: number
+  party?: string
+  currency?: string
+  direction?: string
+  amount?: string
+  item?: string
+  reference?: string
+  outstanding?: string
+  origin?: string
+  destination?: string
+  totals?: Record<string, Record<string, string>>
+}
 export type Change = {
+  statement?: Statement
   kind: string
   resource: string
   id?: number
@@ -58,6 +78,7 @@ export type Change = {
   changes: Delta
 }
 export type Proposal = {
+  sources_changed?: boolean
   uid: string
   fingerprint: string
   action: string

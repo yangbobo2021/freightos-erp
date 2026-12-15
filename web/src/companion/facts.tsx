@@ -4,6 +4,7 @@ import { Link } from "react-router-dom"
 import { ArrowLeft, ChevronRight, Download, ExternalLink, FileCheck2, History } from "lucide-react"
 import { saveBlob, useApp, useLang, useQuery } from "../api"
 import { fields, labels } from "../labels"
+import { useDisplay } from "./statement"
 import { Load, Flag } from "../ui"
 import {
   identify,
@@ -13,12 +14,16 @@ import {
   type Facts,
   type Delta,
   type Summary,
+  type Statement,
   type Pair,
 } from "./types"
 import type { Kind } from "../types"
 
 const more: Record<string, Pair> = {
   shipments: ["单票", "Shipments"],
+  tasks: ["任务", "Tasks"],
+  quotes: ["报价", "Quotes"],
+  charges: ["费用", "Charges"],
   bills: ["账单", "Bills"],
   payments: ["核销", "Allocations"],
   remittances: ["收付款", "Payments"],
@@ -162,8 +167,19 @@ export function instant(at: string, zone: string, language: string) {
     hour12: false,
   })
 }
-export function DeltaRows({ items, caption }: { items: Delta; caption?: Pair }) {
+export function DeltaRows({
+  items,
+  caption,
+  kind,
+  statement,
+}: {
+  items: Delta
+  caption?: Pair
+  kind?: string
+  statement?: Statement
+}) {
   const { t } = useLang()
+  const describe = useDisplay()
   const rows = Object.entries(items).filter(
     ([, [before, after]]) => !(before == null && (after == null || after === "")),
   )
@@ -178,11 +194,11 @@ export function DeltaRows({ items, caption }: { items: Delta; caption?: Pair }) 
         <div key={name} className="pf-change">
           <b>{t(...term(name))}</b>
           <div className="pf-pair">
-            <span>{value(a)}</span>
+            <span>{describe(name, a, kind, statement) ?? value(a)}</span>
             <strong>
               {typeof b === "object" && b && "at_execution" in b
                 ? t("执行时记录", "At execution")
-                : value(b)}
+                : (describe(name, b, kind, statement) ?? value(b))}
             </strong>
           </div>
         </div>
@@ -221,7 +237,11 @@ export function Compared({ record }: { record: Observation }) {
           <p className="pf-warning">
             {t("业务记录已变更，请核对最新内容。", "The record changed. Review the current values.")}
           </p>
-          <DeltaRows items={changes} caption={[t("引用时", "As cited"), t("当前", "Current")]} />
+          <DeltaRows
+            items={changes}
+            kind={record.kind}
+            caption={[t("引用时", "As cited"), t("当前", "Current")]}
+          />
         </>
       ) : (
         <small>{t(" · 与当前一致", " · Still current")}</small>

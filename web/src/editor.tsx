@@ -323,12 +323,21 @@ function referenceName(item: Customer | Consol | Shipment) {
 export function ShipmentField({
   value,
   update,
+  locked = false,
+  required = true,
 }: {
+  locked?: boolean
+  required?: boolean
   value: number | null
   update: (v: number | null) => void
 }) {
   return (
-    <FinderField field={jobLink} value={value} update={(v) => update(v ? Number(v) : null)} draft={{}} />
+    <FinderField
+      field={{ ...jobLink, locked, required }}
+      value={value}
+      update={(v) => update(v ? Number(v) : null)}
+      draft={{}}
+    />
   )
 }
 export function ConsolField({

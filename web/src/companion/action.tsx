@@ -4,6 +4,9 @@ import { Check, ClipboardCheck, Undo2 } from "lucide-react"
 import { useApp, useLang, useQuery } from "../api"
 import { day, staff } from "../labels"
 import { Flag, Load } from "../ui"
+import { ShipmentField } from "../editor"
+import { Amounts, choice } from "./statement"
+import { identify } from "./types"
 import { DeltaRows, term, instant } from "./facts"
 import { useDesk } from "./view"
 import type { TaskSession } from "./useTask"
@@ -49,12 +52,15 @@ function Input({
     required: field.required,
     name,
   }
-  const titles: Record<string, [string, string]> = {
-    approved: ["同意", "Approve"],
-    rejected: ["退回", "Reject"],
-    normal: ["普通", "Normal"],
-    high: ["紧急", "Urgent"],
-  }
+  if (name === "shipment")
+    return (
+      <ShipmentField
+        value={raw ? Number(raw) : null}
+        locked={locked}
+        required={field.required}
+        update={change}
+      />
+    )
   const label = term(name)
   return (
     <label>
@@ -75,7 +81,7 @@ function Input({
           <option value="">{t("选择", "Choose")}</option>
           {field.choices.map((key) => (
             <option key={key} value={key}>
-              {titles[key] ? t(...titles[key]) : key}
+              {choice(t, name, key)}
             </option>
           ))}
         </select>
@@ -105,24 +111,35 @@ function Preview({ uid, task }: { uid: string; task: TaskSession }) {
   const [cancel, show] = useState(false)
   const [reason, set] = useState("")
   if (!data) return <Load error={error} retry={retry} />
+  const impact = [...data.impact].sort((a, b) => Number(!!b.statement) - Number(!!a.statement))
+  const charges = new Map(
+    impact
+      .filter((r) => r.kind === "charges" && r.id && r.number && r.statement?.currency)
+      .map((r) => [r.id, { charge: r.id, charge_number: r.number, currency: r.statement?.currency }]),
+  )
   return (
     <div className="pf-preview">
       <h4>
         <ClipboardCheck size={16} /> {t("本次影响", "Proposed changes")} · {data.impact.length}
       </h4>
-      {data.impact.map((row, index) => (
-        <div key={index} className="pf-impact">
-          <b>
-            {row.effect === "create"
-              ? t("新增", "Create")
-              : row.effect === "delete"
-                ? t("移除", "Remove")
-                : t("更新", "Update")}{" "}
-            · {t(...term(row.kind))} {row.number || ""}
-          </b>
-          <DeltaRows items={row.changes} />
-        </div>
-      ))}
+      {impact.map((row, index) => {
+        const charge = row.changes.charge?.[1] ?? row.changes.charge?.[0]
+        const linked = typeof charge === "number" ? charges.get(charge) : undefined
+        return (
+          <div key={index} className="pf-impact">
+            <b>
+              {row.effect === "create"
+                ? t("新增", "Create")
+                : row.effect === "delete"
+                  ? t("移除", "Remove")
+                  : t("更新", "Update")}{" "}
+              · {t(...term(row.kind))} {row.number || ""}
+            </b>
+            <Amounts statement={row.statement} />
+            <DeltaRows items={row.changes} kind={row.kind} statement={row.statement || linked} />
+          </div>
+        )
+      })}
       <small>
         {t("确认有效期至", "Confirm by")} {instant(data.expires_at, workspace.time_zone, lang)} ·{" "}
         {workspace.time_zone}
@@ -133,6 +150,14 @@ function Preview({ uid, task }: { uid: string; task: TaskSession }) {
           "Permission, changes and approval rules will be rechecked.",
         )}
       </small>
+      {data.sources_changed && (
+        <Flag danger>
+          {t(
+            "预览依据已变化，请撤回后重新核对。",
+            "Evidence has changed. Withdraw the preview and review the new facts.",
+          )}
+        </Flag>
+      )}
       {cancel ? (
         <div className="stack">
           <label>
@@ -160,7 +185,7 @@ function Preview({ uid, task }: { uid: string; task: TaskSession }) {
           </button>
           <button
             className="btn primary"
-            disabled={task.saving || task.changed || data.status !== "proposed"}
+            disabled={task.saving || task.changed || data.status !== "proposed" || data.sources_changed}
             onClick={() => void task.decide(data).catch(() => {})}
           >
             <Check size={15} />
@@ -185,11 +210,16 @@ function Form({ task, draft }: { task: TaskSession; draft: Draft }) {
   if (!data) return <Load error={error} retry={retry} />
   const args = draft.arguments || {}
   const expired = draft.version != null && data.current !== draft.version
+  const related = task.thread?.references.find(
+    (ref) => ref.kind === data.kind && ref.id === draft.target,
+  )
+  const identity = related ? identify(related.then, related) : "#" + draft.target
   let fields = data.parameters
   const delta: Delta = {}
   const proposal = task.thread?.proposal && !task.changed
   if (draft.action === "shipments.partial_update")
     fields = fields.filter((v) => ["reference", "booking", "hbl", "incoterm", "notes"].includes(v.key))
+  if (draft.action === "tasks.create") fields = fields.filter((v) => v.key !== "concept")
   if (draft.action === "tasks.partial_update")
     fields = fields.filter((v) => ["title", "owner", "due_on", "priority", "notes"].includes(v.key))
   if (source.data)
@@ -198,7 +228,7 @@ function Form({ task, draft }: { task: TaskSession; draft: Draft }) {
     <>
       <div className="pf-brief">
         <strong>
-          {t(...data.title)} {draft.target ? " · #" + draft.target + " v" + draft.version : ""}
+          {t(...data.title)} {draft.target ? " · " + identity + " v" + draft.version : ""}
         </strong>
         <small>{t(...data.prerequisite)}</small>
         {data.approval === "independent" && (
@@ -227,9 +257,7 @@ function Form({ task, draft }: { task: TaskSession; draft: Draft }) {
             field={f}
             key={f.key}
             raw={args[f.key]}
-            locked={
-              !!proposal || task.thread?.state === "done" || (f.key === "shipment" && !!args.shipment)
-            }
+            locked={!!proposal || task.thread?.state === "done"}
             change={(v) => task.amend({ arguments: { ...args, [f.key]: v } })}
           />
         ))}
@@ -243,7 +271,7 @@ function Form({ task, draft }: { task: TaskSession; draft: Draft }) {
             onChange={(e) => task.amend({ purpose: e.target.value })}
           />
         </label>
-        {Object.keys(delta).length > 0 && !proposal && <DeltaRows items={delta} />}
+        {Object.keys(delta).length > 0 && !proposal && <DeltaRows items={delta} kind={data.kind} />}
         {!proposal && (
           <div className="actions">
             <button

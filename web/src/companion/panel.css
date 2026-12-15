@@ -677,3 +677,144 @@ tr[data-marked="true"] > td {
 .pf-file small.pf-digest {
   color: #126554;
 }
+
+.pf-statement {
+  display: grid;
+  gap: 4px;
+  margin: 9px 0 12px;
+  padding: 12px;
+  background: white;
+  border: 1px solid #d3e3e0;
+  border-radius: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.pf-statement > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.pf-statement dl {
+  display: grid;
+  margin: 2px 0 0;
+  padding-top: 6px;
+  border-top: 1px solid #e3eeed;
+  gap: 6px;
+}
+.pf-statement dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 3px 10px;
+}
+.pf-statement dt {
+  color: var(--muted);
+}
+.pf-statement dd {
+  margin: 0 0 0 auto;
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.pf-statement dl > div:last-child dd {
+  color: var(--teal);
+}
+.pf-action .lookup {
+  min-width: 0;
+}
+.pf-action .lookup-value button > span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.pf-selected-job {
+  padding: 16px;
+  margin: 10px 0 8px;
+  border: 1px solid #d7e5e4;
+  border-radius: 12px;
+  background: linear-gradient(160deg, #f1f9f7 0, #fff 70%);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.pf-selected-job header,
+.pf-selected-job header div,
+.pf-selected-job h2,
+.pf-selected-route,
+.pf-next button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pf-selected-job header {
+  justify-content: space-between;
+  color: var(--teal);
+  flex-wrap: wrap;
+  font-weight: 600;
+}
+.pf-selected-job header span,
+.pf-selected-route span {
+  font-size: 12px;
+  background: var(--tint);
+  border-radius: 6px;
+  font-weight: 500;
+  padding: 4px 7px;
+}
+.pf-selected-job h2 {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  margin: 16px 0 8px;
+}
+.pf-selected-job h2 small,
+.pf-selected-job p {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 400;
+  line-height: 1.6;
+}
+.pf-selected-job p {
+  margin: 6px 0 0;
+}
+.pf-selected-route {
+  font-weight: 600;
+  flex-wrap: wrap;
+}
+.pf-selected-route span {
+  color: #465f6b;
+  background: #edf1f4;
+}
+.pf-next {
+  display: grid;
+  margin-top: 14px;
+}
+.pf-next button {
+  border-top: 1px solid #e0e9e8;
+  text-align: left;
+  padding: 11px 2px;
+  color: #104a47;
+  min-height: 44px;
+  font-weight: 500;
+}
+.pf-next button:hover {
+  background: var(--tint);
+}
+.pf-next button svg {
+  color: var(--teal);
+  flex: none;
+}
+.pf-next button svg:last-child {
+  margin-left: auto;
+}
+@media (max-width: 700px) {
+  .pf-selected-job {
+    padding: 10px;
+    margin: 0;
+  }
+  .pf-selected-job h2 {
+    margin: 8px 0 5px;
+    font-size: 18px;
+  }
+  .pf-next {
+    margin-top: 8px;
+  }
+}

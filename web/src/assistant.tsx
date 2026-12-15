@@ -26,6 +26,7 @@ import { MetricCatalog } from "./questions/catalog"
 import { TrackingForm, type TrackingKey } from "./questions/tracking"
 
 import { Frame } from "./companion/frame"
+import { SelectedJob } from "./companion/selection"
 import { Capture } from "./companion/input"
 import { useTask } from "./companion/useTask"
 import { useDesk } from "./companion/view"
@@ -215,33 +216,38 @@ export function Assistant({
     task.amend({ question: text })
   }
   const enabled = ws.ai && staff.includes(ws.role) && !scope?.comparison
-  const prompts = job
-    ? [
-        t("运输进度", "Shipment status"),
-        t("核实放行和交接", "Check release and handover"),
-        t("下一节点还缺什么？", "Check next milestone"),
-        t("这票还有哪些待办和风险？", "Review this job and its risks"),
-        ...(staff.includes(ws.role) || ws.role === "auditor"
-          ? [t("客户工单和补件等谁跟进？", "Who is handling customer requests?")]
-          : []),
-        ...(leads.includes(ws.role) ? [t("这票能结案吗？", "Can I close this shipment?")] : []),
-        t("草拟客户进度邮件", "Draft a status email"),
-        ...(commercial.includes(ws.role) ? [t("查看全部收付", "Show all payments")] : []),
-      ]
-    : [
-        t("今天优先处理什么？", "What needs attention today?"),
-        t("打开空运出口单票", "Open air export shipments"),
-        t("本月票量按运输方式", "Shipment volume this month by mode"),
-        ...(!commercial.includes(ws.role)
-          ? [t("近30天到达准点率按承运人", "Arrival punctuality by carrier for the last 30 days")]
-          : []),
-        ...(commercial.includes(ws.role)
-          ? [
-              t("本月的预计毛利是多少？", "Margin this month by currency"),
-              t("上海到汉堡 2 × 40HQ 运价对比", "Compare rates Shanghai to Hamburg 2 × 40HQ"),
-            ]
-          : []),
-      ]
+  const picked =
+    carry && !scope && !job && view.selected?.length === 1 && view.selected[0].kind === "shipments"
+      ? view.selected[0]
+      : undefined
+  const prompts =
+    job || picked
+      ? [
+          t("运输进度", "Shipment status"),
+          t("核实放行和交接", "Check release and handover"),
+          ...(picked && !results.length ? [] : [t("下一节点还缺什么？", "Check next milestone")]),
+          t("这票还有哪些待办和风险？", "Review this job and its risks"),
+          ...(staff.includes(ws.role) || ws.role === "auditor"
+            ? [t("客户工单和补件等谁跟进？", "Who is handling customer requests?")]
+            : []),
+          ...(leads.includes(ws.role) ? [t("这票能结案吗？", "Can I close this shipment?")] : []),
+          t("草拟客户进度邮件", "Draft a status email"),
+          ...(commercial.includes(ws.role) ? [t("查看全部收付", "Show all payments")] : []),
+        ]
+      : [
+          t("今天优先处理什么？", "What needs attention today?"),
+          t("打开空运出口单票", "Open air export shipments"),
+          t("本月票量按运输方式", "Shipment volume this month by mode"),
+          ...(!commercial.includes(ws.role)
+            ? [t("近30天到达准点率按承运人", "Arrival punctuality by carrier for the last 30 days")]
+            : []),
+          ...(commercial.includes(ws.role)
+            ? [
+                t("本月的预计毛利是多少？", "Margin this month by currency"),
+                t("上海到汉堡 2 × 40HQ 运价对比", "Compare rates Shanghai to Hamburg 2 × 40HQ"),
+              ]
+            : []),
+        ]
   useEffect(() => {
     if (!busy && latest.current) latest.current.scrollIntoView({ block: "start" })
     else bottom.current?.scrollIntoView({ block: "end" })
@@ -430,7 +436,18 @@ export function Assistant({
               {t("加载更早的记录", "Load earlier activity")}
             </button>
           )}
-          {!results.length && !busy && (
+          {!results.length && !busy && picked && (
+            <SelectedJob
+              key={picked.id}
+              id={picked.id}
+              read={request}
+              evidence={() => task.show("evidence")}
+              assign={
+                staff.includes(ws.role) && !task.current.draft?.action && task.thread?.state !== "done"
+              }
+            />
+          )}
+          {!results.length && !busy && !picked && (
             <div className="greeting">
               <div>
                 <Sparkles size={29} />
@@ -606,7 +623,7 @@ export function Assistant({
                   placeholder={
                     scope?.context
                       ? t("追问业务或更正条件…", "Follow up or change filters…")
-                      : job
+                      : job || picked
                         ? t("询问这票业务…", "Ask about this shipment…")
                         : t("输入业务编号或问题…", "Shipment number or question…")
                   }

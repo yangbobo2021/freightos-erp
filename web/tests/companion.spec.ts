@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { expect, type Browser, type Page } from "@playwright/test"
+import { day } from "../src/labels"
 import { test, button, currentRecord, dialog, field, fit, unique, type Add, colleague } from "./support"
 
 async function job(add: Add) {
@@ -75,6 +76,10 @@ test("Desk stays interactive through selection, an editable draft and a phone co
   await p.getByLabel("运输方式", { exact: true }).selectOption("air")
   await p.getByRole("checkbox", { name: "选中 " + row.number }).check()
   await expect(panel.locator(".context-line")).toContainText("已选 1 条")
+  const selected = panel.getByRole("region", { name: "当前单票" })
+  await expect(selected).toContainText(row.number)
+  await expect(selected).toContainText("PO-" + row.identity)
+  await expect(selected).toContainText("USLAX")
   await fit(p)
   await snapshot(p, "desk")
   await button(panel, "收起助手").click()
@@ -98,6 +103,11 @@ test("Desk stays interactive through selection, an editable draft and a phone co
     await expect(sheet).toHaveClass(/pf-full/)
     await expect(sheet.getByLabel("工作笔记")).toHaveValue("请先核对客户确认的件数")
     await expect(sheet.locator(".pf-preview")).toContainText("目标 48 件")
+    const name = (await (await mobile.request.get("/api/session/")).json()).user.name
+    await expect(sheet.locator(".pf-preview")).toContainText(name)
+    await expect(sheet.locator(".pf-preview")).toContainText(row.number)
+    await expect(sheet.locator(".pf-preview")).toContainText("紧急")
+    await expect(sheet.locator(".pf-preview")).not.toContainText("high")
     await fit(mobile)
     await button(sheet, "确认执行").scrollIntoViewIfNeeded()
     await snapshot(mobile, "phone-confirm")
@@ -410,5 +420,106 @@ test("Trace a shipment from the assistant, resume its verified file on a phone, 
     await expect(proof).not.toContainText("1,024.53")
   } finally {
     await ops.close()
+  }
+})
+
+test("Phone verifies the currency and remainder before applying a partial receipt", async ({
+  page: p,
+  browser,
+  add,
+}) => {
+  const row = await job(add)
+  const ref = "B-" + row.identity
+  const office = "浦东测试分理处 " + row.identity
+  const charge = await add("charges", {
+    shipment: row.id,
+    party: office,
+    direction: "AR",
+    item: "机场货站服务",
+    currency: "KWD",
+    amount: "1245.127",
+  })
+  await add(
+    "charges/" + charge.id + "/invoice",
+    { invoice: "T-" + row.identity, issue_on: day(), due_on: day(15) },
+    charge.version,
+  )
+  const path = "/charges/" + charge.id
+  await p.goto(path)
+  await button(p, "打开助手").click()
+  const panel = dialog(p)
+  await button(panel, "办理").click()
+  await panel.getByLabel("任务名称", { exact: true }).fill(ref)
+  await button(panel, "保存进度").click()
+  await expect(panel.locator(".pf-head")).toContainText(ref)
+  await panel.getByLabel("准备业务操作").selectOption("charges.pay")
+  await field(panel, "amount").fill("1100.113")
+  await field(panel, "paid_on").fill(day())
+  await field(panel, "reference").fill(ref)
+  await button(panel, "预览影响").click()
+  await expect(panel.locator(".pf-statement")).toContainText("KWD 145.014")
+  expect((await currentRecord(p, path)).outstanding).toBe("1245.127")
+  const mobile = await phone(browser)
+  try {
+    await resume(mobile, ref)
+    const sheet = dialog(mobile)
+    await button(sheet, "全屏办理").click()
+    const impact = sheet.locator(".pf-statement")
+    for (const value of [office, "应收", row.number, "KWD 1,245.127", "KWD 1,100.113", "KWD 145.014"])
+      await expect(impact).toContainText(value)
+    await impact.evaluate((el) => el.scrollIntoView({ block: "center" }))
+    await fit(mobile)
+    await snapshot(mobile, "phone-amount")
+    await button(sheet, "确认执行").click()
+    await expect(sheet).toContainText("已执行")
+    const after = await currentRecord(p, path)
+    expect(after.outstanding).toBe("145.014")
+    expect(after.payments.filter((v: { reference: string }) => v.reference === ref)).toHaveLength(1)
+  } finally {
+    await mobile.close()
+  }
+})
+
+test("The selected shipment can start work and changed evidence blocks phone confirmation", async ({
+  page: p,
+  browser,
+  add,
+}) => {
+  const row = await job(add)
+  await p.goto("/shipments?q=" + row.number)
+  await button(p, "打开助手").click()
+  await p.getByRole("checkbox", { name: "选中 " + row.number }).check()
+  const panel = dialog(p)
+  await button(panel, "起草跟进任务").click()
+  await expect(field(panel, "title")).toHaveValue("核对运输节点与单证")
+  const title = "变动复核 " + row.identity
+  await panel.getByLabel("任务名称", { exact: true }).first().fill(title)
+  await button(panel, "预览影响").click()
+  await expect(panel.locator(".pf-preview")).toContainText(row.number)
+  const profile = await (await p.request.get("/api/session/")).json()
+  const result = await p.request.patch("/api/shipments/" + row.id + "/", {
+    headers: {
+      "X-CSRFToken": profile.csrf,
+      "X-Workspace": String(
+        profile.workspaces.find((s: { name: string }) => s.name === "澜桥物流验收").id,
+      ),
+      "If-Match": String(row.version),
+    },
+    data: { reference: "REVISED-" + row.identity },
+  })
+  expect(result.ok()).toBeTruthy()
+  const m = await phone(browser)
+  try {
+    await resume(m, title)
+    const sheet = dialog(m)
+    await button(sheet, "全屏办理").click()
+    await expect(sheet.locator(".pf-preview")).toContainText("预览依据已变化")
+    await expect(button(sheet, "确认执行")).toBeDisabled()
+    await button(sheet, "撤回").click()
+    await sheet.getByLabel("撤回理由").fill("核对最新客户参考号")
+    await button(sheet, "确认撤回").click()
+    await expect(button(sheet, "预览影响")).toBeVisible()
+  } finally {
+    await m.close()
   }
 })
