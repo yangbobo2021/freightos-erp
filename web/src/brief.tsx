@@ -419,6 +419,14 @@ function Offers({
               <p className="prose">{questions}</p>
             </div>
           )}
+          {edit && options.filter((o) => o.recommended).length > 1 && (
+            <Flag>
+              {t(
+                "各币种分别推荐，未按汇率换算。请先选择客户接受的币种和承运方案。",
+                "Suggestions are ranked within each currency. No exchange rate was applied. Choose a currency and service agreed with the customer.",
+              )}
+            </Flag>
+          )}
           {currency.map((code) => (
             <div className="offer-list" key={code}>
               <h3>
@@ -812,6 +820,8 @@ function ReviewModal({
                 <DetailList
                   items={[
                     [t("承运人", "Carrier"), offer.carrier],
+                    [t("预计到达", "Expected arrival"), offer.arrival],
+                    [t("采购成本", "Buy"), offer.currency + " " + money(offer.buy, offer.currency)],
                     [t("报价", "Quote"), offer.currency + " " + money(offer.sell, offer.currency)],
                     [
                       t("预计毛利", "Margin"),
@@ -951,7 +961,8 @@ function Decision({ row, focus }: { row: Brief; focus?: string | null }) {
   const [review, show] = useState<Review>()
   const data = row.brief
   const target = row.kind === "job" && row.state === "review" ? focus : null
-  const requested = data.actions.find((r) => (target ? r.code === target : r.recommended))
+  const proposed = data.actions.filter((r) => (target ? r.code === target : r.recommended))
+  const requested = proposed.length === 1 ? proposed[0] : undefined
   const [selected, choose] = useState(row.action || requested?.key || "")
   const choice = data.actions.find((r) => r.key === selected)
   const can = staff.includes(workspace.role),

@@ -886,7 +886,10 @@ F119,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_iso
 F119,ops/tests/test_hauling.py::HaulTests.test_approval_precision_and_matching_scope_do_not_silently_tie_break
 F119,ops/tests/test_insights.py::InsightsTests.test_select_by_price_and_time_across_currencies
 F119,ops/tests/test_offers.py::CustomerQuotes.test_question_reply_rate_comparison_repricing_and_actual_arrival_trace
+F119,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
 F119,web/tests/hauling.spec.ts::match road contract and compare each waiting stop against its allowance
+F119,"web/tests/learning.spec.ts::Use customer evidence, opt out on revision and remove an exceptional case from subsequent ranking"
+F119,web/tests/ratechoice.spec.ts::sales compares eligible air offers in each currency and chooses the actual quote
 F120,ops/tests/test_allotments.py::ContractTests.test_contract_only_for_assigned_customer_and_versioned_independent_approval
 F120,ops/tests/test_allotments.py::ContractTests.test_kg_allocation_changes_and_old_quotes_blocked_by_calendar
 F120,ops/tests/test_imports.py::ImportTests.test_rate_rows_permissions_and_date_validation
@@ -2069,6 +2072,7 @@ N005,ops/tests/test_insights.py::InsightsTests.test_select_by_price_and_time_acr
 N005,ops/tests/test_offers.py::CustomerQuotes.test_question_reply_rate_comparison_repricing_and_actual_arrival_trace
 N005,"web/tests/00-export.spec.ts::rank three air carriers, exclude a late option, revise, verify and withdraw the untouched quote"
 N005,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
+N005,web/tests/ratechoice.spec.ts::sales compares eligible air offers in each currency and chooses the actual quote
 N006,ops/tests/test_air.py::AirTests.test_delay_impact_tasks_misconnection_and_replan
 N006,ops/tests/test_airreceipts.py::ReceiptTests.test_one_house_uplift_cannot_be_resolved_by_completing_a_task_or_an_unrelated_house
 N006,ops/tests/test_carrierchanges.py::Flights.test_changed_inbound_connection_rechecks_all_houses_then_replans_and_traces_follow_up
@@ -2095,6 +2099,7 @@ N006,"web/tests/ocean.spec.ts::process an FCL export through packing, verified m
 N006,web/tests/podmail.spec.ts::air delivery receipts preserve ordered preview and show the real unbilled amount
 N006,web/tests/podmail.spec.ts::mobile dispatch corrects one signed receipt at a time without commercial links
 N006,web/tests/provenance.spec.ts::Choose an annotated field and keep local measurements without a second provider submission
+N006,web/tests/ratechoice.spec.ts::sales compares eligible air offers in each currency and chooses the actual quote
 N006,web/tests/remitnotice.spec.ts::review a local payment letter against two unshared invoices and post only from bank evidence
 N006,web/tests/servicereview.spec.ts::Assign only the selected air job and revisit the original drill from its decision
 N007,ops/tests/test_agenda.py::Evidence.test_draft_from_inbox_is_visible_only_under_permitted_scope
