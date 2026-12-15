@@ -302,6 +302,44 @@ class GatewayBills(SharingCase):
         self.call("post", f"periods/{close['id']}/decide", vote, 200, close["version"])
         self.use(self.owner, self.workspace)
         self.assertEqual(journal(self.day)["active"]["id"], close["id"])
+
+        def preserved():
+            bills = self.bills()
+            self.assertEqual(len(bills), 3)
+            rows = []
+            for bill, party, side, value in zip(
+                bills,
+                ("Vertex fabrics", "Canyon", "Kerry"),
+                ("AR", "AP", "AP"),
+                ("200.01", "80.00", "46.00"),
+                strict=True,
+            ):
+                posting = bill.gateway_posting
+                charge = posting.charge
+                entry = charge.postings.get()
+                self.assertEqual((posting.clearing_id, posting.change_id), (case["id"], None))
+                self.assertEqual(
+                    (bill.party, bill.direction, bill.reference, bill.state),
+                    (party, side, "CL1", "issued"),
+                )
+                self.assertEqual(
+                    (charge.party, charge.direction, charge.amount), (party, side, Decimal(value))
+                )
+                self.assertEqual(
+                    (bill.lines.get().charge_id, entry.event, entry.delta),
+                    (charge.pk, "invoice", Decimal(value)),
+                )
+                rows.append((bill.pk, posting.pk, charge.pk, entry.pk))
+            archive = self.call("get", f"periods/{close['id']}")
+            self.assertEqual(len(archive["results"]), 3)
+            return (
+                rows,
+                list(AccountEntry.objects.order_by("pk").values()),
+                archive["summary"],
+                archive["results"],
+            )
+
+        original = preserved()
         proposal = self.act(case, "preview", {"targets": [dict(agent=self.a, amount="61")]})[
             "preview"
         ]["options"][0]["values"]
@@ -312,3 +350,4 @@ class GatewayBills(SharingCase):
             400,
         )
         self.assertEqual(AccountEntry.objects.count(), 3)
+        self.assertEqual(preserved(), original)

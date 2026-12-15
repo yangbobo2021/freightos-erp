@@ -16,7 +16,7 @@ from ops.opening import balances
 from ops.opening.models import OpeningBalance, OpeningBatch
 
 from .portal import ClientTools
-from .test_journal import JournalCase
+from .test_journal import JournalCase, assert_voucher
 
 
 class OpeningCase(JournalCase):
@@ -502,15 +502,35 @@ class CarriedForward(OpeningCase):
         order = self.create("funds", self.payout(fee))
         self.undo(item, status=409)
         self.post(order, "cancel", reason="Check cutover first")
-        self.freeze(-5)
+        closed = self.freeze(-5)
+        original = self.copy(closed)
+        source = dict(direction="AP", currency="USD", charge=fee["charge"], reference="INV-802")
+        assert_voucher(
+            self, original, "opening", dict(prior=600, payable=-600), day=self.date(-8), **source
+        )
         self.undo(item, day=-5, status=400)
+        self.assertFalse(self.detail(item)["adjustments"])
+        self.assertFalse(AccountEntry.objects.filter(event="opening_return").exists())
         batch = self.undo(item, day=-4)
         self.assertEqual(
             self.call("get", "cashflow")["totals"][0]["buckets"]["held"]["AP"], "600.00"
         )
         self.call("post", "funds", self.payout(self.fee(batch)), 400)
         self.decide(batch, change=self.detail(batch)["adjustments"][0])
-        self.assertEqual(self.accounts(self.journal())["prior"], "0.00")
+        current = self.journal()
+        self.assertEqual(len(current["results"]), 1)
+        assert_voucher(
+            self,
+            current,
+            "opening_return",
+            dict(prior=-600, payable=600),
+            day=self.date(-4),
+            **source,
+        )
+        self.assertEqual(self.accounts(current), dict(payable="0.00", prior="0.00"))
+        unchanged = self.copy(closed)
+        for key in ("results", "summary"):
+            self.assertEqual(unchanged[key], original[key])
 
     def test_reviewer_inbox_resolves_after_each_decision(self):
         def work(user):

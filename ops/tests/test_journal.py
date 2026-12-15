@@ -871,6 +871,56 @@ class PeriodControls(JournalCase):
         self.assertEqual(self.accounts(current)["payable"], "-165.78")
         self.assertEqual(self.accounts(current)["cash"], "0.00")
 
+    def test_same_currency_receipt_and_payout_reverse_in_the_open_period(self):
+        sources = []
+        for index, (direction, amount, account, cash) in enumerate(
+            [
+                ("AP", "12.34", "payable", Decimal("-12.34")),
+                ("AR", "18.06", "receivable", Decimal("18.06")),
+            ]
+        ):
+            fee = self.invoice(index, f"LOCAL-{direction}", direction)
+            self.pay(fee, -1, amount)
+            reference = f"PAY-{fee['charge']}"
+            transfer = Remittance.objects.get(reference=reference)
+            source = dict(
+                charge=fee["charge"],
+                shipment=self.jobs[index]["id"],
+                direction=direction,
+                currency="USD",
+                reference=reference,
+                remittance=transfer.pk,
+            )
+            sources.append((source, account, cash))
+        closed = self.freeze(-1)
+        original = self.copy(closed)
+        self.assertEqual(len(original["results"]), 4)
+        for source, account, cash in sources:
+            assert_voucher(
+                self,
+                original,
+                "payment",
+                {"cash": cash, account: -cash},
+                day=self.date(-1),
+                **source,
+            )
+            self.call(
+                "post",
+                f"remittances/{source['remittance']}/reverse",
+                dict(reason="Reconcile bank statement"),
+                version=1,
+            )
+        current = self.journal()
+        self.assertEqual(len(current["results"]), 2)
+        for source, account, cash in sources:
+            assert_voucher(
+                self, current, "reversal", {"cash": -cash, account: cash}, day=self.date(), **source
+            )
+        self.assertEqual(self.accounts(current)["cash"], "0.00")
+        saved = self.copy(closed)
+        for key in ("results", "summary"):
+            self.assertEqual(saved[key], original[key])
+
     def test_cross_page_review_finds_last_charge_and_rechecks_archived_vouchers(self):
         for block in range(2):
             lines = [self.charge(item=f"Handling {block}-{i}", amount="0.01") for i in range(84)]

@@ -224,12 +224,19 @@ class SupplierClose(CostCase, NativeBalance):
         for i, fee in enumerate(self.targets):
             postings = [v for v in original["results"] if v["charge"] == fee["charge"]]
             self.assertEqual({v["shipment"] for v in postings}, {self.jobs[i]["id"]})
-            (issue,) = [v for v in postings if v["event"] == "invoice"]
-            self.assertEqual(issue["bill"], approved["id"])
-            debit = {line["account"]: line["debit"] for line in issue["lines"]}
-            self.assertEqual(debit["cost"], ["27.42", "82.28"][i])
-            self.assertEqual(debit["cost_tax"], ["2.58", "7.73"][i])
-            self.assertEqual(debit["cost_tax"], proposal["parts"][i]["tax"])
+            net, tax, credit = [("27.42", "2.58", "-30.00"), ("82.28", "7.73", "-90.01")][i]
+            assert_voucher(
+                self,
+                original,
+                "invoice",
+                dict(cost=net, cost_tax=tax, payable=credit),
+                bill=approved["id"],
+                charge=fee["charge"],
+                shipment=self.jobs[i]["id"],
+                direction="AP",
+                currency="USD",
+            )
+            self.assertEqual(tax, proposal["parts"][i]["tax"])
         self.wire_postings(
             original,
             "AP",

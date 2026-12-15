@@ -196,6 +196,34 @@ class Credits(EarningsCase):
         self.assertEqual(FreightBill.objects.get(pk=a["id"]).state, "issued")
         self.assertEqual(AccountEntry.objects.filter(event="credit").count(), 2)
         self.assertEqual(sum(x.delta for x in AccountEntry.objects.all()), Decimal("88"))
+        ledger = self.call("get", "periods/current", dict(through=self.date()))
+        for i, (bill, gross, tax, net, remaining) in enumerate(
+            [
+                (a, "22.00", "-2.00", "-20.00", "88.00"),
+                (b, "37.15", "-1.40", "-35.75", "0.00"),
+            ]
+        ):
+            detail = self.call("get", f"bills/{bill['id']}")
+            (credit,) = detail["credits"]
+            self.assertEqual(credit["source"], p["id"])
+            (line,) = detail["lines"]
+            self.assertEqual(
+                (line["charge"], line["credit"], line["current"], line["balance"]),
+                (bill["lines"][0]["charge"], gross, remaining, remaining),
+            )
+            assert_voucher(
+                self,
+                ledger,
+                "credit",
+                dict(cost=net, cost_tax=tax, payable=gross),
+                direction="AP",
+                currency="USD",
+                shipment=self.jobs[i]["id"],
+                bill=bill["id"],
+                charge=line["charge"],
+                reference="VCN-55",
+                correction=credit["number"],
+            )
         repeat = self.source(ref="vcn-55")
         self.match(repeat, 409)
         self.assertEqual(values(self.report("payable_age"))["balance"], "88.00")
@@ -206,7 +234,16 @@ class Credits(EarningsCase):
         pending = self.packet(p)
         self.use(self.peer, self.workspace)
         Charge.objects.filter(pk=b["lines"][0]["charge"]).update(version=F("version") + 1)
+        before = list(AccountEntry.objects.order_by("pk").values())
         self.vote(pending, status=409)
+        self.assertEqual(list(AccountEntry.objects.order_by("pk").values()), before)
+        self.assertCountEqual(
+            Charge.objects.values_list("pk", "state", "amount"),
+            [
+                (a["lines"][0]["charge"], "invoiced", Decimal("110")),
+                (b["lines"][0]["charge"], "invoiced", Decimal("37.15")),
+            ],
+        )
         self.assertFalse(AccountEntry.objects.filter(event="credit").exists())
         self.assertEqual(FreightBill.objects.filter(state="adjusting").count(), 2)
         self.assertEqual(BillCredit.objects.filter(state="pending").count(), 2)

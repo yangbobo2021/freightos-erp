@@ -571,8 +571,111 @@ class SharedCharges(CostCase):
         self.send(share, 400, extra=[one])
         ready = self.send(share, extra=[dict(one, reason="Two original rows include delivery")])
         self.assertEqual(ready["items"], 2)
-        self.assertEqual(self.approve(ready)["amount"], "131.01")
+        posted = self.approve(ready)
+        for invoice in (ready, posted, self.call("get", f"bills/{ready['id']}")):
+            keys = ("estimate", "amount", "tax", "net", "variance")
+            self.assertEqual(
+                tuple(invoice[k] for k in keys),
+                ("120.00", "131.01", "10.82", "120.19", "11.01"),
+            )
+            self.assertCountEqual(
+                [
+                    (r["charge"], r["shipment"]["id"], *(r[k] for k in keys))
+                    for r in invoice["lines"]
+                ],
+                [
+                    (
+                        self.targets[0]["charge"],
+                        self.jobs[0]["id"],
+                        "100.00",
+                        "60.01",
+                        "5.16",
+                        "54.85",
+                        "-39.99",
+                    ),
+                    (one["charge"], self.jobs[1]["id"], "20.00", "71.00", "5.66", "65.34", "51.00"),
+                ],
+            )
+        self.assertEqual(BillLine.objects.filter(bill_id=ready["id"]).count(), 2)
+        self.assertEqual(self.profit()["ap_delta"], "0.19")
+        self.assertEqual(self.profit()["profit"], "-120.19")
+        self.assertEqual(self.profit(f_job=self.jobs[1]["id"])["profit"], "-65.34")
         row, second = SupplierLink.objects.get().assignments
         self.assertEqual(row["allocation"]["omitted"][0]["id"], third["id"])
         self.assertEqual(second["charge"], one["charge"])
         self.assertEqual(Charge.objects.get(pk=one["charge"]).amount, Decimal("71.00"))
+        self.assertEqual(
+            [
+                (r["ref"], r["amount"], r["tax"])
+                for r in SupplierLink.objects.get().checked["lines"]
+            ],
+            [(self.main, "120.01", "10.31"), (self.jobs[1]["number"], "11.00", "0.51")],
+        )
+
+    def test_second_charge_revision_alone_invalidates_submission_and_approval(self):
+        self.group()
+        self.prepare()
+        first, second = self.targets
+        old = self.decision(basis="weight")
+
+        def revise_second(offset):
+            # Simulate an intervening revision without changing measures,
+            # candidate amounts, identifiers or any other business field.
+            version = second["version"] + offset
+            changed = Charge.objects.filter(pk=second["charge"], version=version - 1).update(
+                version=version
+            )
+            self.assertEqual(changed, 1)
+
+        def unchanged(offset):
+            self.assertCountEqual(
+                Charge.objects.values_list("pk", "state", "version", "amount"),
+                [
+                    (first["charge"], "estimated", first["version"], Decimal("100")),
+                    (second["charge"], "estimated", second["version"] + offset, Decimal("20")),
+                ],
+            )
+            self.assertEqual(self.profit()["profit"], "-120.00")
+
+        revise_second(1)
+        self.send(old, 409)
+        unchanged(1)
+        self.assertFalse(FreightBill.objects.exists())
+        self.assertFalse(BillLine.objects.exists())
+        self.assertFalse(SupplierLink.objects.exists())
+        self.proposal = self.match(self.packet)
+        self.scope = self.read()
+        fresh = self.decision(basis="weight")
+        bill = self.send(fresh)
+        self.assertEqual(bill["state"], "review")
+
+        def preserved():
+            self.assertEqual(FreightBill.objects.get(pk=bill["id"]).state, "review")
+            self.assertCountEqual(
+                BillLine.objects.filter(bill_id=bill["id"]).values_list(
+                    "charge_id", "charge_version", "reserved", "amount"
+                ),
+                [
+                    (first["charge"], first["version"], True, Decimal("30.00")),
+                    (second["charge"], second["version"] + 1, True, Decimal("90.01")),
+                ],
+            )
+
+        preserved()
+        revise_second(2)
+        self.approve(bill, 409)
+        unchanged(2)
+        preserved()
+        self.use(self.peer, self.workspace)
+        returned = self.act(bill, "reject", reason="Recheck the second estimate")
+        self.assertEqual((returned["id"], returned["state"]), (bill["id"], "returned"))
+        self.use(self.owner, self.workspace)
+        self.act(returned, "cancel", reason="Recalculate both amounts")
+        self.assertFalse(BillLine.objects.filter(reserved=True).exists())
+        self.packet = self.call("get", f"payables/{self.packet['id']}")
+        self.proposal = self.match(self.packet)
+        self.scope = self.read()
+        posted = self.approve(self.send(self.decision(basis="weight")))
+        self.assertNotEqual(posted["id"], bill["id"])
+        self.assertEqual((posted["amount"], posted["tax"]), ("120.01", "10.31"))
+        self.assertEqual(self.profit()["profit"], "-109.70")

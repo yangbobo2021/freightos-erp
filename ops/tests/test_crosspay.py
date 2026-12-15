@@ -80,6 +80,26 @@ class Posting(Foreign, Ask, JournalCase):
         self.assertEqual(group["exchange"]["terms"], d["terms"])
         self.assertEqual({x["currency"] for x in group["allocations"]}, {"USD"})
         self.assertEqual(sum(Decimal(x["bank_amount"]) for x in group["allocations"]), 101)
+        expected = [(row["charge"], share) for row, share in zip(items, (34, 34, 33), strict=True)]
+        self.assertCountEqual(
+            [(r["charge"], Decimal(r["bank_amount"])) for r in group["allocations"]], expected
+        )
+        self.assertCountEqual(
+            BankShare.objects.values_list("payment__charge_id", "bank_amount"), expected
+        )
+        ledger = self.journal()
+        for i, (charge, share) in enumerate(expected):
+            assert_voucher(
+                self,
+                ledger,
+                "fx_cash",
+                dict(cash=share, exchange=-share),
+                charge=charge,
+                remittance=group["id"],
+                currency="JPY",
+                direction="AR",
+                shipment=self.jobs[i % 2]["id"],
+            )
         self.assertEqual(Charge.objects.filter(state="paid").count(), 3)
         self.assertEqual(BankShare.objects.count(), 3)
         self.assertEqual(Conversion.objects.count(), 1)
@@ -131,6 +151,18 @@ class Posting(Foreign, Ask, JournalCase):
         def evidence(reversed):
             ledger = self.journal()
             self.assertEqual(ledger["count"], 8 if reversed else 5)
+            self.assertEqual(len(ledger["results"]), 8 if reversed else 5)
+            for i, fee, original in [(0, a, Decimal("10.001")), (1, b, Decimal("41.999"))]:
+                assert_voucher(
+                    self,
+                    ledger,
+                    "invoice",
+                    dict(receivable=original, sale=-original),
+                    direction="AR",
+                    currency="KWD",
+                    charge=fee["charge"],
+                    shipment=self.jobs[i]["id"],
+                )
             selected = [v for v in ledger["results"] if v["remittance"] == res["id"]]
             self.assertEqual(len(selected), 6 if reversed else 3)
             for n, fee, amount in [(0, a, "10.001"), (1, b, "0.001")]:

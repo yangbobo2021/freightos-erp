@@ -123,9 +123,25 @@ class RateFiles(BusinessCase):
         )
         self.assertEqual(line["values"]["origin"], "CNPVG")
         cost = line["trial"]
-        self.assertEqual((cost["buy"], cost["sell"]), ("400.00", "552.00"))
-        self.assertTrue(cost["rated"]["buy"]["higher"])
-        self.assertFalse(cost["rated"]["sell"]["higher"])
+
+        def check_frankfurt(data):
+            # Buying the next break saves USD 60. Selling it would cost the
+            # customer an extra USD 38. Check each calculation independently.
+            for name, quantity, unit, threshold, higher, total in (
+                ("buy", 100, 4, 100, True, "400.00"),
+                ("sell", 92, 6, 0, False, "552.00"),
+            ):
+                side = data["rated"][name]
+                self.assertEqual(
+                    tuple(Decimal(side[k]) for k in ("units", "unit", "threshold")),
+                    (quantity, unit, threshold),
+                )
+                self.assertEqual(
+                    (side["higher"], side["floor"], side["total"], data[name]),
+                    (higher, False, total, total),
+                )
+
+        check_frankfurt(cost)
         self.assertFalse(RateFile.objects.exists())
         self.upload(raw, ticket=check["ticket"], trial=self.trial)
         self.assertEqual(RateSource.objects.count(), 2)
@@ -150,6 +166,8 @@ class RateFiles(BusinessCase):
         brief = proposal["brief"]
         self.assertEqual(brief["missing"], [])
         self.assertEqual([r["carrier"] for r in brief["offers"]], ["North Air"])
+        self.assertEqual(brief["offers"][0]["rate_id"], sources[3])
+        check_frankfurt(brief["offers"][0])
         self.assertFalse(Quote.objects.exists())
         done = self.call(
             "post",
@@ -160,11 +178,16 @@ class RateFiles(BusinessCase):
         path = f"quotes/{done['quote']}"
         quote = self.call("get", path)
         self.assertEqual(quote["breakdown"], [cost])
+        check_frankfurt(quote["breakdown"][0])
         self.assertEqual(quote["rate"], sources[3])
         self.assertNotEqual(quote["rate"], sources[2])
         self.call("post", path + "/review", dict(decision="approved"), 403, 1)
         self.use(self.member("manager"), self.workspace)
         self.call("post", path + "/review", dict(decision="approved"), version=1)
+        approved = self.call("get", path)
+        self.assertEqual((approved["state"], approved["rate"]), ("approved", sources[3]))
+        self.assertEqual(len(approved["breakdown"]), 1)
+        check_frankfurt(approved["breakdown"][0])
         job = self.call("post", path + "/accept", dict(evidence="Accepted by client"), 201, 2)
         self.assertCountEqual(
             Charge.objects.values_list("shipment_id", "currency", "state", "direction", "amount"),
