@@ -153,5 +153,6 @@ N04 N12 N13,ops/tests/test_agent_provider.py::AgentProvider.test_anonymous_count
 N04 N13,ops/tests/test_agent_provider.py::AgentProvider.test_wrong_read_or_invented_target_falls_back_once_without_writes
 N04 N13,ops/tests/test_agent_provider.py::AgentProvider.test_failures_keep_verified_work_and_do_not_impersonate_a_success
 N04 N12 N13,ops/tests/test_agent_provider.py::AgentProvider.test_in_flight_membership_thread_clock_and_business_changes_invalidate_output
+N04 N07 N12 N13,ops/tests/test_agent_provider.py::AgentProvider.test_advice_rechecks_every_match_and_personal_counts_beyond_the_plan
 N04 N10 N11 N12 N13,"web/tests/agent.spec.ts::an office clock, optional workload review and a private absence plan survive a mobile resume"
 N03 N04 N05 N11,web/tests/agent.spec.ts::a local plan links to the matching dates and prepares a reviewable handover without assigning

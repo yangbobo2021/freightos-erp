@@ -5,6 +5,7 @@ from itertools import chain
 
 from django.utils import timezone
 
+from ..foundation.fingerprints import digest
 from ..handover.desk import matters as exchanges
 from ..notices.intake import pending as carrier_notices
 from ..sales.offers import followups
@@ -99,8 +100,29 @@ def entries(ctx):
     yield from exchanges(ctx)
 
 
-def worklist(req, params, size=30, *, observe=None, at=None):
+class WorkSignature:
+    """Include each eligible row, independent of the chosen page or iteration order."""
+
+    def __init__(self):
+        self.parts = []
+
+    def add(self, row):
+        self.parts.append(digest(row))
+
+    def stamp(self, day):
+        return digest([day, sorted(self.parts)])
+
+
+def worklist(req, params, size=30, *, observe=None, at=None, observe_mine=None):
     ctx = Context(req, at if at is not None else timezone.localtime())
-    result = select(entries(ctx), params, size, observe=observe)
+
+    def stream():
+        for row in entries(ctx):
+            # Personal totals cover all open work, not just the filtered subset.
+            if observe_mine and row["mine"]:
+                observe_mine(row)
+            yield row
+
+    result = select(stream(), params, size, observe=observe)
     result.update(as_of=ctx.now.isoformat(), zone=ctx.ws.time_zone)
     return result

@@ -5,9 +5,8 @@ from urllib.parse import urlencode
 
 from django.conf import settings
 
-from ..agenda.queue import worklist
+from ..agenda.queue import WorkSignature, worklist
 from ..agenda.signals import nature
-from ..foundation.fingerprints import digest
 from ..intelligence import guide
 from ..intelligence.worklist import READS, TYPES, WINDOWS, interpret
 from ..report_read import consistent_read
@@ -116,14 +115,12 @@ def read(q, choice, *, mode):
         terms["window"] = choice.window
     if choice.nature:
         terms["nature"] = choice.nature
-    fingerprints = []
-
-    def observe(row):
-        fingerprints.append(digest(row))
-
-    feed = worklist(q.req, terms, size=PREVIEW, observe=observe)
+    signature = WorkSignature()
+    feed = worklist(q.req, terms, size=PREVIEW, observe=signature.add)
     date = feed["as_of"][:10]
-    stamp = digest([date, sorted(fingerprints)])
+    stamp = signature.stamp(date)
+    if ctx := getattr(q.req, "assistant_context", None):
+        ctx.work_snapshot = (terms, stamp)
     changed = bool(q.prior.get("agenda") == terms and q.prior.get("digest") != stamp)
     items = [evidence(q, r) for r in feed["results"]]
     total = feed["count"]

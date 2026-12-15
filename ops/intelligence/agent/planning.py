@@ -6,10 +6,8 @@ from collections import Counter, defaultdict
 from datetime import date
 from urllib.parse import urlencode
 
-from ...access import Conflict
-from ...agenda.queue import worklist
+from ...agenda.queue import WorkSignature, worklist
 from ...agenda.signals import rank
-from ...foundation.fingerprints import digest
 from ...models import Membership
 from ...questions.worklist import PREVIEW, evidence
 from ...report_read import consistent_read
@@ -112,7 +110,7 @@ def grouped(row, away):
 @consistent_read
 def collect(req, plan, now):
     params = filters(plan)
-    fingerprints = []
+    signature = WorkSignature()
     days = defaultdict(Counter)
     blocks = Counter()
     owners = defaultdict(Counter)
@@ -122,7 +120,7 @@ def collect(req, plan, now):
     conflicts = []
 
     def observe(row):
-        fingerprints.append(digest(row))
+        signature.add(row)
         category = grouped(row, away)
         blocks[category] += 1
         due = str(row["due"] or "")
@@ -145,7 +143,7 @@ def collect(req, plan, now):
                 group["urgent"] += 1
 
     feed = worklist(req, params, size=PREVIEW, observe=observe, at=now)
-    stamp = digest([now.date(), sorted(fingerprints)])
+    stamp = signature.stamp(now.date())
     return dict(
         feed=feed,
         stamp=stamp,
@@ -257,11 +255,7 @@ def read(ctx, q, plan):
     stamp = result["stamp"]
     params = filters(plan)
 
-    def current(now):
-        if collect(q.req, plan, now)["stamp"] != stamp:
-            raise Conflict()
-
-    ctx.checks.append(current)
+    ctx.work_snapshot = (params, stamp)
     items = []
     for row in feed["results"]:
         item = source(q, row)

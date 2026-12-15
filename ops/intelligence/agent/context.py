@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 from django.utils import timezone
 
 from ...access import Conflict
-from ...agenda.queue import worklist
+from ...agenda.queue import WorkSignature, worklist
 from ...foundation.roles import Role
 from ...report_read import consistent_read
 from ...semantics.catalogue import allowed
@@ -36,23 +36,32 @@ def actor(req):
     )
 
 
+class Workload:
+    def __init__(self, at):
+        self.start = at.date()
+        self.end = self.start + timedelta(days=2)
+        self.counts = Counter()
+
+    def add(self, row):
+        self.counts["open"] += 1
+        self.counts[row["window"]] += 1
+        if row["priority"] == 0:
+            self.counts["urgent"] += 1
+        if row["due"] and self.start <= row["due"] <= self.end:
+            self.counts["three_days"] += 1
+
+    def summary(self):
+        return {
+            k: self.counts[k]
+            for k in ("open", "late", "today", "future", "none", "urgent", "three_days")
+        }
+
+
 @consistent_read
 def workload(req, at):
-    counts = Counter()
-    end = at.date() + timedelta(days=2)
-
-    def observe(row):
-        counts[row["window"]] += 1
-        if row["priority"] == 0:
-            counts["urgent"] += 1
-        if row["due"] and at.date() <= row["due"] <= end:
-            counts["three_days"] += 1
-
-    queue = worklist(req, {"scope": "mine"}, 1, observe=observe, at=at)
-    return {
-        "open": queue["count"],
-        **{k: counts[k] for k in ("late", "today", "future", "none", "urgent", "three_days")},
-    }
+    totals = Workload(at)
+    worklist(req, {"scope": "mine"}, 1, observe=totals.add, at=at)
+    return totals.summary()
 
 
 class Context:
@@ -77,6 +86,7 @@ class Context:
             (thread.memory.get("scope") or {}).get("schedule", {}) if thread and self.carry else {}
         )
         self.checks = []
+        self.work_snapshot = None
         self.draft = None
         self.intent = None
 
@@ -173,10 +183,32 @@ class Context:
             .exists()
         ):
             raise Conflict()
-        if self.share and "counts" in self.__dict__ and workload(self.req, now) != self.counts:
-            raise Conflict()
         for check in self.checks:
             check(now)
+        self.check_work(now)
+
+    def check_work(self, now):
+        # Under the authorization lock, verify the full selected set and
+        # any previously shared personal totals in a single pass. Never
+        # cache results across model calls or reuse the visible preview.
+        shared = self.share and "counts" in self.__dict__
+        if not self.work_snapshot:
+            if shared and workload(self.req, now) != self.counts:
+                raise Conflict()
+            return
+        params, stamp = self.work_snapshot
+        totals = Workload(now) if shared else None
+        signature = WorkSignature()
+        worklist(
+            self.req,
+            params,
+            1,
+            at=now,
+            observe=signature.add,
+            observe_mine=totals.add if totals else None,
+        )
+        if signature.stamp(now.date()) != stamp or totals and totals.summary() != self.counts:
+            raise Conflict()
 
     def remember(self, name):
         return dict(recent=[*self.history.get("recent", []), name][-4:])

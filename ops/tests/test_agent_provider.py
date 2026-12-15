@@ -324,3 +324,43 @@ class AgentProvider(AgentCase):
         self.ask("我是谁？", remote=True, status=403)
         self.assertEqual(self.logs("model_result").last().changes["status"], "restricted")
         self.assertEqual(WorkTurn.objects.count(), 1)
+
+    def test_advice_rechecks_every_match_and_personal_counts_beyond_the_plan(self):
+        for index in range(14):
+            self.task(f"T47000{index:02d}")
+        hidden = self.task("T4700022", 2)
+        later = self.task("T4700033", 4)
+        other = Membership.objects.get(workspace=self.workspace, user=self.member("ops"))
+        colleague = self.task("T4700044", owner=other)
+
+        def during_review(task, **updates):
+            self.http.reset_mock()
+
+            def reply(*args, **kwargs):
+                if self.http.call_count == 1:
+                    return read("get_my_tasks")
+                Task.objects.filter(pk=task.pk).update(**updates)
+                return advise("today", "future")
+
+            self.http.side_effect = reply
+
+        # No change in counts. A row beyond the twelve displayed items changed.
+        during_review(hidden, title="Revised synthetic terms")
+        self.ask(PLAN, remote=True, prefs=self.share, status=409)
+        self.assertEqual(self.http.call_count, 2)
+        self.assertEqual(self.logs("model_result").last().changes["status"], "stale")
+        # No change in the plan. The overall count sent on the first pass changed.
+        during_review(later, completed_at=NOW)
+        self.ask(PLAN, remote=True, prefs=self.share, status=409)
+        self.assertEqual(self.http.call_count, 2)
+        self.assertEqual(self.logs("model_result").last().changes["status"], "stale")
+        self.assertFalse(WorkTurn.objects.exists())
+        # A colleague's unrelated work belongs to neither scope.
+        during_review(colleague, completed_at=NOW)
+        plan = self.ask(PLAN, remote=True, prefs=self.share)
+        self.assertEqual(self.facts(0)["my_open_work"]["open"], 15)
+        self.assertEqual(plan["proof"]["agenda"]["total"], 15)
+        self.assertEqual(len(plan["proof"]["rows"]), 12)
+        self.assertNotIn(hidden.number, str(plan["proof"]["rows"]))
+        self.assertNotIn(colleague.number, str(plan))
+        self.assertEqual(WorkTurn.objects.count(), 1)

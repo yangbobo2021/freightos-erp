@@ -127,8 +127,16 @@ def check(result, options, names, ctx, q):
 def choose(ctx, q):
     options = guide.choices(q.req, q.en)
     names = offered(ctx, q)
-    facts = ctx.projection()
-    facts.update(tools=names, constraints=binding(ctx, q))
+    facts = {}
+
+    def verify():
+        ctx.check()
+        if not facts:
+            # Build the initial projection once under the pre-dispatch
+            # authorization check, never while waiting for the provider.
+            facts.update(ctx.projection())
+            facts.update(tools=names, constraints=binding(ctx, q))
+
     schema = {
         "type": "object",
         "properties": {
@@ -140,12 +148,12 @@ def choose(ctx, q):
         "additionalProperties": False,
     }
     scope = "context_counts" if ctx.share else "context"
-    instructions = (
-        CONTRACT
-        + "\nVerified system context\n"
-        + json.dumps(facts, ensure_ascii=False, separators=(",", ":"))
-    )
-    with invocation(q.req, q.ws, "assistant_tools", scope, verify=ctx.check):
+    with invocation(q.req, q.ws, "assistant_tools", scope, verify=verify):
+        instructions = (
+            CONTRACT
+            + "\nVerified system context\n"
+            + json.dumps(facts, ensure_ascii=False, separators=(",", ":"))
+        )
         decision = model_response(
             instructions, {"question": q.text, "options": options}, schema=schema
         )
