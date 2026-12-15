@@ -131,6 +131,11 @@ jobs:
           digest-mismatch: error
       - name: Compare actual events with clean discovery for this commit
         run: .venv/bin/python scripts/check_suites.py --complete --observed "ci-${{ github.run_id }}"
+      - name: Run synthetic AI regression without any provider calls
+        if: always() && !cancelled()
+        run: |
+          install -d -m 700 "$RUNNER_TEMP/summary"
+          .venv/bin/python scripts/evaluate_forwarding.py --report "$RUNNER_TEMP/summary/quality.json"
       - name: Publish only the goal table and scenario results
         if: always() && !cancelled()
         run: |
