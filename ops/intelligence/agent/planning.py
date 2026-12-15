@@ -23,6 +23,7 @@ def terms(ctx, q, request):
     text = calendar.words(q.text)
     span = calendar.resolve(text, ctx.today)
     old = (ctx.plan or q.prior.get("agenda", {})) if request.continuing else {}
+    choice = request.personal.choice if request.personal else None
     team = request.tool == "get_team_workload"
     plan = {k: old[k] for k in (*FILTERS, "away") if k in old}
     if team:
@@ -32,14 +33,19 @@ def terms(ctx, q, request):
             raise calendar.Unclear()
     else:
         plan["scope"] = "mine"
-    if span.start:
+    # "What should I handle today?" includes overdue work, even when
+    # users prefer chronological order or are coming from a dated plan.
+    if choice and choice.window == "due" and not request.continuing:
+        plan["window"] = "due"
+        plan["nature"] = choice.nature
+    elif span.start:
         plan.pop("window", None)
         plan.update(span.terms())
-    elif request.personal and (choice := request.personal.choice):
-        if choice.window or re.search(r"全部时限|all dates", text):
+    elif choice:
+        if re.search(r"不限时限|全部时限|所有时限|all dates|any date", text):
             plan.pop("from_on", None)
             plan.pop("through", None)
-            plan["window"] = choice.window
+        plan["window"] = choice.window
         plan["nature"] = choice.nature
     elif not old and not team and request.tool != "get_exceptions":
         if request.tool == "get_upcoming_deadlines":
@@ -59,7 +65,7 @@ def terms(ctx, q, request):
         and not re.search(r"提醒|工作|优先|跟[进踪]|安排|计划|prioriti|follow|plan|reminder", text)
     ):
         plan["nature"] = "task"
-    if request.tool == "get_exceptions" or re.search(r"只看紧急|urgent only", text):
+    if request.tool == "get_exceptions" or intent.URGENT.search(text):
         plan["priority"] = "0"
     if span.away:
         plan["away"] = str(span.away)
@@ -166,10 +172,12 @@ def team_members(q, owners):
 
 
 def dates_label(plan, en):
+    window = WINDOWS[plan.get("window", "")][en]
     if plan.get("from_on"):
         start, end = plan["from_on"], plan["through"]
-        return start if start == end else start + (" to " if en else " 至 ") + end
-    return WINDOWS[plan.get("window", "")][en]
+        days = start if start == end else start + (" to " if en else " 至 ") + end
+        return days + " · " + window if plan.get("window") else days
+    return window
 
 
 def absence(q, ctx, plan, count):

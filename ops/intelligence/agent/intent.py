@@ -62,8 +62,11 @@ FORBIDDEN = re.compile(
     r"\b(?:someone|others?|customer|client|exclude|except|without|completed|finished|import|export|air|sea|ocean|not)\b"
 )
 OUTSIDE = re.compile(
-    r"未来几天|接下来几天|工作日|节假日|周末|月底|月初|小时|几周|这几天|\b(?:few days|weekend|hours?)\b"
+    r"未来几天|接下来几天|工作日|节假日|周末|月底|月初|小时|几周|这几天|几点|\b(?:few days|weekend|hours?|what time)\b"
 )
+NARROW = re.compile(r"只(?:看|查|显示|列出|要)|仅(?:看|查|显示|列出)|筛选|\bonly\b")
+URGENT = re.compile(r"(?:只看|仅看|只查|只要|只显示)?紧急(?!程度)(?:事项)?|\burgent(?: items?)?\b")
+SELF = re.compile(r"我自己|我的|本人|分配给我|指派给我|我负责|\b(?:my|mine|assigned to me)\b")
 PLANNERS = (
     "get_my_tasks",
     "get_upcoming_deadlines",
@@ -80,6 +83,30 @@ class Intent:
     continuing: bool = False
     problem: str = ""
     personal_only: bool = False
+
+
+def problem(text, *, team=False):
+    """Do not drop an owner, a time condition or a qualifier on an edit."""
+    value = TEAM.sub(" ", text) if team else text
+    if FORBIDDEN.search(value) or worklist.OWNER.search(value):
+        return "filter"
+    if OUTSIDE.search(value) or calendar.UNSUPPORTED.search(value):
+        return "date"
+    if NARROW.search(value):
+        for pattern in (
+            calendar.DURATION,
+            calendar.AFTER,
+            calendar.POINT,
+            calendar.PERIOD,
+            CHRONO,
+            PRIORITY,
+            URGENT,
+        ):
+            value = pattern.sub(" ", value)
+        _, unknown = worklist.tokens(value)
+        if unknown.strip("?!。"):
+            return "filter"
+    return ""
 
 
 def identify(ctx, question):
@@ -126,12 +153,16 @@ def identify(ctx, question):
     if PERSON.search(text) and not WORK.search(text):
         return Intent("get_me")
     if TEAM.search(text) and (WORK.search(text) or DUE.search(text)):
-        return Intent("get_team_workload")
+        return Intent(
+            "get_team_workload",
+            continuing=bool(prior.get("team") and FOLLOW.search(text)),
+            problem=problem(text, team=True),
+        )
     leave = bool(calendar.CLEAR.search(text) or calendar.AWAY.search(text))
     if CLOCK.search(text) and not (WORK.search(text) or leave):
         return Intent("get_business_calendar")
     if ISSUE.search(text) and re.search(r"我|本人|\bmy\b", text):
-        return Intent("get_exceptions", personal_only=True)
+        return Intent("get_exceptions", personal_only=True, problem=problem(text))
     previous = prior or (
         ctx.thread.memory.get("scope", {}).get("agenda") if ctx.carry and ctx.thread else None
     )
@@ -149,6 +180,7 @@ def identify(ctx, question):
     personal = worklist.interpret(
         text, previous, tracking=bool(selected or ctx.req.data.get("shipment"))
     )
+    continuing = continuing or bool(personal and personal.followup)
     if leave and not previous and not WORK.search(text):
         return Intent("get_my_tasks", problem="missing")
     if not (personal or continuing or WORK.search(text)):
@@ -171,10 +203,8 @@ def identify(ctx, question):
         return
     if worklist.OTHER.search(text) and not leave:
         return
-    if FORBIDDEN.search(text) or worklist.OWNER.search(text):
-        return Intent("get_my_tasks", problem="filter")
-    if OUTSIDE.search(text):
-        return Intent("get_my_tasks", problem="date")
+    if issue := problem(text):
+        return Intent("get_my_tasks", problem=issue)
     if (
         personal
         and personal.clarify == "filter"
@@ -182,6 +212,6 @@ def identify(ctx, question):
     ):
         return Intent("get_my_tasks", problem="filter")
     tool = "get_upcoming_deadlines" if DUE.search(text) and not continuing else "get_my_tasks"
-    if continuing and prior.get("team"):
+    if continuing and prior.get("team") and not SELF.search(text):
         tool = "get_team_workload"
     return Intent(tool, personal=personal, continuing=continuing)

@@ -209,6 +209,70 @@ class OfficeContext(AgentCase):
         Membership.objects.filter(pk=colleague.pk).update(role="finance", version=2)
         self.ask(AWAY, private, status=404)
 
+    def test_changes_to_one_facet_keep_the_other_planning_conditions(self):
+        for offset in range(-1, 5):
+            self.task(f"T420000{offset + 1}", offset)
+        prefs = {"order": "time"}
+        due = self.ask("今天有哪些任务需要我跟踪处理？", prefs=prefs)
+        self.assertEqual(self.listing(due)["count"], 2)
+        self.assertEqual(due["proof"]["agenda"]["late"], 1)
+        first = self.ask("未来 3 个自然日我有哪些待办？", prefs=prefs)
+        self.assertEqual(self.listing(first)["count"], 3)
+        narrowed = self.ask("只看跟进任务", first)
+        self.assertEqual(
+            narrowed["proof"]["agenda"]["filters"],
+            dict(
+                scope="mine",
+                from_on="2026-12-15",
+                through="2026-12-17",
+                nature="task",
+                order="time",
+            ),
+        )
+        self.assertEqual(self.listing(narrowed)["count"], 3)
+        late = self.ask("只看已逾期的", narrowed)
+        self.assertEqual(self.listing(late)["count"], 0)
+        self.assertEqual(late["proof"]["agenda"]["filters"]["from_on"], "2026-12-15")
+        self.assertEqual(late["proof"]["agenda"]["filters"]["window"], "late")
+        reset = self.ask("全部时限", late)
+        self.assertEqual(self.listing(reset)["count"], 6)
+        changed = self.ask("那明天呢？", reset)
+        self.assertEqual(self.listing(changed)["count"], 1)
+        self.assertEqual(changed["proof"]["agenda"]["filters"]["nature"], "task")
+        self.assertEqual(changed["proof"]["schedule"]["order"], "time")
+        again = self.ask("重新查询", changed)
+        self.assertEqual(self.listing(again)["count"], 1)
+        self.assertFalse(again["proof"]["changed"])
+        self.http.assert_not_called()
+
+    def test_imprecise_or_disjoint_conditions_do_not_widen_a_plan(self):
+        self.task("T4300001")
+        self.task("T4300002", 2)
+        current = self.ask(PLAN)
+        for text in (
+            "只看小李的",
+            "只看三个工作日内的",
+            "只看未来六小时",
+            "那本月20号呢？",
+            "我的待办只看今天和后天",
+            "明天下午我有哪些待办？",
+            "哪几项是我未来 2 天和下周的待办？",
+            "我的待办今天 15:00 之前的",
+            "团队未来三天的空运出口任务",
+            "查看团队周末的工作量",
+        ):
+            with self.subTest(text=text):
+                answer = self.ask(text, current)
+                self.assertNotIn("agenda", answer["proof"])
+                self.assertNotIn("T4300001", answer["answer"])
+                current = self.ask("重新查询", answer)
+                self.assertEqual(self.listing(current)["count"], 2)
+        week = self.ask("What weekday is tomorrow?", lang="en")
+        self.assertEqual(week["proof"]["calendar"]["weekday"], "Wednesday")
+        consecutive = self.ask("明天和后天我有哪些待办？")
+        self.assertEqual(self.listing(consecutive)["count"], 1)
+        self.http.assert_not_called()
+
     def test_business_records_and_amounts_use_the_original_permission_boundary(self):
         customer = self.create("customers", {"name": "Specimen", "terms_days": 35})
         job = self.create(

@@ -51,7 +51,8 @@ def execute(ctx, q, request):
         and (
             OBJECT.search(calendar.words(q.text))
             or REFERENCE.search(calendar.words(q.text))
-            or records.chosen(ctx, "shipments") and not request.personal_only
+            or records.chosen(ctx, "shipments")
+            and not request.personal_only
         )
     ):
         return records.read(ctx, q, tool)

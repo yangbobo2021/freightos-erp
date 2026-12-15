@@ -107,10 +107,7 @@ def check(result, options, names, ctx, q):
         if expected:
             if expected not in selected or set(selected).difference(tools.BASIC, {expected}):
                 raise ProviderError()
-        elif (set(selected) & set(intent.PLANNERS)) and (
-            intent.FORBIDDEN.search(calendar.words(q.text))
-            or intent.OUTSIDE.search(calendar.words(q.text))
-        ):
+        elif (set(selected) & set(intent.PLANNERS)) and intent.problem(calendar.words(q.text)):
             raise ProviderError()
         return
     if (

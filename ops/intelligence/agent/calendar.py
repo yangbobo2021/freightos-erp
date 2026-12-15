@@ -33,7 +33,7 @@ NUMBER = (
 DURATION = re.compile(
     rf"(?:(?:从)?(?P<anchor>今天|今日|明天|明日)(?:起|开始|算起)?[，, ]*)?"
     rf"(?:(?:未来|接下来(?:的)?|往后|今后|之后|连续|最近的?|近|next |coming |upcoming |following )"
-    rf"(?P<count>{NUMBER})\s*(?:个)?(?P<unit>天|日|周|days?\b|weeks?\b))"
+    rf"\s*(?P<count>{NUMBER})\s*(?:个)?(?P<unit>自然日|天|日|周|days?\b|weeks?\b))"
 )
 AFTER = re.compile(rf"(?:({NUMBER})\s*天(?:之)?后|in ({NUMBER}) days?\b)")
 WEEKDAY = (
@@ -44,7 +44,7 @@ WEEKDAY = (
 ISO = r"(?<!\d)(?:\d{4}[-/.年])?\d{1,2}[-/.月]\d{1,2}(?:日|号)?(?!\d)"
 POINT = re.compile(ISO + "|" + WEEKDAY + "|" + "|".join(sorted(OFFSET, key=len, reverse=True)))
 PERIOD = re.compile(r"(?:[这本下上](?:个)?(?:星期|周|月)|(?:this|next|last) (?:week|month)\b)")
-JOIN = re.compile(r"\s*(?:起?到|至|和|~|—|–|-|through|to|until)\s*")
+JOIN = re.compile(r"\s*(?:起?到|至|~|—|–|-|through|to|until)\s*")
 AWAY = re.compile(
     r"请假|休假|调休|休息|不在岗|不在办公室|不上班|没空|不能上班|不能到岗|不在公司|出差|"
     r"\b(?:off|on leave|vacation|away|absent|unavailable|out of (?:the )?office)\b"
@@ -55,7 +55,14 @@ CLEAR = re.compile(
 )
 UNSUPPORTED = re.compile(
     r"工作日|节假日|法定假|营业日|每(?:天|周|月)|季度|今年|去年|明年|上半月|下半月|小时内|今晚|上午|下午|早上|晚上|"
-    r"\b(?:working days?|business days?|holidays?|weekdays?|each week|every|quarter|year|morning|afternoon|tonight)\b"
+    r"周末|月底|月初|明早|明晚|中午|凌晨|后半夜|上旬|中旬|下旬|分钟前|分钟内|"
+    r"\b(?:working days?|business days?|holidays?|weekdays|weekends?|each week|every|quarter|year|morning|afternoon|tonight|evening)\b"
+)
+UNBOUND = re.compile(
+    rf"{NUMBER}\s*(?:个)?(?:自然日|天|日|号|个月|月|周|星期|小时|分钟|点|时|年)|"
+    r"\d{1,2}:\d{2}|未来几天|接下来几天|这几天|今天以前|以来|之前|之后|以外|"
+    r"\b(?:few days|[0-9]+ (?:weeks?|days?|months?|minutes?|hours?)|"
+    r"january|february|march|april|may \d|june|july|august|september|october|november|december)\b"
 )
 
 
@@ -136,6 +143,10 @@ def resolve(text, today):
     if UNSUPPORTED.search(text):
         raise Unclear()
     clear = bool(CLEAR.search(text))
+    if clear:
+        text = CLEAR.sub(" ", text)
+        if AWAY.search(text):
+            raise Unclear()
     away = None
     start = end = None
     # Consume durations before single days so "从明天开始未来三天" has one anchor.
@@ -165,21 +176,25 @@ def resolve(text, today):
         away = point(points.pop()[0], today)
         if away < today:
             raise Unclear()
-    if clear:
-        points.clear()
     if points:
         if start or len(points) > 2:
             raise Unclear()
         start = end = point(points[0][0], today)
         if len(points) == 2:
-            if not JOIN.fullmatch(text[points[0].end() : points[1].start()]):
-                raise Unclear()
+            join = text[points[0].end() : points[1].start()].strip()
             end = point(points[1][0], today)
-    other = PERIOD.findall(POINT.sub(" ", text))
+            if not JOIN.fullmatch(join) and not (
+                join in ("和", "及", "and") and end - start == DAY
+            ):
+                raise Unclear()
+    remaining = POINT.sub(" ", text)
+    other = PERIOD.findall(remaining)
     if other:
         if start or len(other) != 1:
             raise Unclear()
         start, end = period(other[0], today)
+    if UNBOUND.search(PERIOD.sub(" ", remaining)):
+        raise Unclear()
     if start and not 0 <= (end - start).days < 90:
         raise Unclear()
     return Dates(start, end, away, clear)
