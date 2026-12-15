@@ -133,3 +133,25 @@ N03 N05 N06,ops/tests/test_interaction.py::StatedPayments.test_stated_receipt_an
 N03 N05 N13,ops/tests/test_interaction.py::StatedPayments.test_malformed_inconsistent_and_old_receipts_stop_before_any_draft
 N03 N04 N05 N12,ops/tests/test_interaction.py::StatedPayments.test_next_instruction_cannot_replace_a_reviewed_or_edited_draft
 N03 N04 N05 N10 N11 N12,web/tests/companion.spec.ts::A stated EUR receipt stays a draft through a human edit and a phone verifies its balance
+N04,ops/tests/test_agent.py::OfficeContext.test_private_preview_and_time_are_bound_to_office_and_actor
+N04 N12,ops/tests/test_agent.py::OfficeContext.test_preflight_resumes_only_the_current_authorized_plan_and_never_calls_a_provider
+N04 N07 N12,ops/tests/test_agent.py::OfficeContext.test_schedule_totals_absence_conflict_and_new_evidence_after_reopen
+N04 N07,ops/tests/test_agent.py::OfficeContext.test_time_ranges_preferences_and_unknown_conditions
+N04 N07,ops/tests/test_agent.py::OfficeContext.test_team_and_private_work_are_distinct_and_grant_bound
+N04 N07,ops/tests/test_agent.py::OfficeContext.test_changes_to_one_facet_keep_the_other_planning_conditions
+N04 N07,ops/tests/test_agent.py::OfficeContext.test_first_action_tracks_live_ranking_and_high_priority_cover_beyond_the_preview
+N04 N07,ops/tests/test_agent.py::OfficeContext.test_imprecise_or_disjoint_conditions_do_not_widen_a_plan
+N04 N06 N07,ops/tests/test_agent.py::OfficeContext.test_business_records_and_amounts_use_the_original_permission_boundary
+N03 N04 N05,ops/tests/test_agent.py::OfficeContext.test_a_handover_is_an_editable_draft_only
+N13,ops/tests/test_agent_provider.py::AgentProvider.test_planning_probe_limits_anonymous_evidence_and_fails_closed
+N13,ops/tests/test_agent_provider.py::AgentProvider.test_planning_probe_stops_at_the_first_failed_call
+N04 N13,ops/tests/test_agent_provider.py::AgentProvider.test_clock_identity_and_opaque_view_context_use_verified_tools
+N04 N13,ops/tests/test_agent_provider.py::AgentProvider.test_free_conversation_can_choose_tools_without_a_known_local_phrase
+N04 N13,ops/tests/test_agent_provider.py::AgentProvider.test_extra_identity_and_screen_reads_are_not_a_side_effect_of_the_clock
+N04 N05 N13,ops/tests/test_agent_provider.py::AgentProvider.test_selection_is_not_consent_to_send_a_record_or_ignore_an_explicit_target
+N04 N12 N13,ops/tests/test_agent_provider.py::AgentProvider.test_anonymous_counts_two_receipts_retry_replay_and_revoke
+N04 N13,ops/tests/test_agent_provider.py::AgentProvider.test_wrong_read_or_invented_target_falls_back_once_without_writes
+N04 N13,ops/tests/test_agent_provider.py::AgentProvider.test_failures_keep_verified_work_and_do_not_impersonate_a_success
+N04 N12 N13,ops/tests/test_agent_provider.py::AgentProvider.test_in_flight_membership_thread_clock_and_business_changes_invalidate_output
+N04 N10 N11 N12 N13,"web/tests/agent.spec.ts::an office clock, optional workload review and a private absence plan survive a mobile resume"
+N03 N04 N05 N11,web/tests/agent.spec.ts::a local plan links to the matching dates and prepares a reviewable handover without assigning
