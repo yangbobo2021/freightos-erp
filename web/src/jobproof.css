@@ -1,0 +1,306 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.job-proof {
+  container: proof / inline-size;
+  scroll-margin-top: 68px;
+  font-size: 13px;
+  line-height: 1.56;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.job-proof :is(button, summary, pre):focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: -3px;
+}
+.job-proof
+  :is(
+    header,
+    nav,
+    header h2,
+    .jp-options button,
+    .jp-pages,
+    .jp-caption,
+    .jp-kind,
+    .jp-file,
+    .jp-back,
+    .jp-note,
+    .plain,
+    .actions,
+    .pf-trail h4
+  ) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.job-proof header,
+.job-proof nav {
+  padding: 14px 18px;
+}
+.job-proof header {
+  justify-content: space-between;
+  padding-bottom: 2px;
+}
+.job-proof header h2 {
+  font-size: 15px;
+}
+.job-proof header span,
+.job-proof nav span {
+  font-size: 12px;
+  opacity: 0.75;
+  font-weight: 400;
+}
+.job-proof nav {
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.job-proof nav button {
+  padding: 6px 10px;
+  border-radius: 7px;
+  outline-offset: -2px;
+  font-size: 12.5px;
+  color: #45606c;
+  background: #f4f7f8;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.job-proof nav button:hover {
+  background: #edf4f4;
+  color: #123d44;
+}
+.job-proof nav button[aria-pressed="true"] {
+  background: #135b59;
+  color: white;
+}
+.job-proof header button[aria-pressed="true"] {
+  background: #e2f4ed;
+  color: #135b59;
+  border-color: #99c5be;
+}
+.job-proof :is(.jp-list, .jp-pane, .jp-options, .jp-data, .pf-trail, .pf-trail section) {
+  min-width: 0;
+}
+.jp-body {
+  display: grid;
+  grid-template-columns: minmax(277px, 36%) minmax(0, 1fr);
+  height: clamp(500px, 71dvh, 830px);
+}
+.jp-list {
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.jp-pane,
+.jp-options {
+  overflow: auto;
+  scrollbar-width: thin;
+  position: relative;
+  scrollbar-gutter: stable;
+  scroll-margin-top: 76px;
+}
+.jp-options {
+  flex: 1;
+}
+.jp-options h3 {
+  color: #516772;
+  background: #f2f6f7;
+  padding: 6px 16px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.035em;
+}
+.jp-options button {
+  text-align: left;
+  width: 100%;
+  padding: 13px 11px 13px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: white;
+  cursor: pointer;
+  color: var(--ink);
+  flex-wrap: nowrap;
+  font-size: 13px;
+}
+.jp-options button:hover {
+  background: #f6f9fa;
+}
+.jp-options button[aria-current] {
+  background: #eef9f6;
+  box-shadow: inset 3px 0 var(--teal);
+}
+.jp-options button > svg {
+  color: #77939b;
+  flex-shrink: 0;
+}
+.jp-data {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+.jp-kind b {
+  font-size: 12.5px;
+  font-weight: 550;
+  color: #345b65;
+}
+.jp-kind small.jp-file {
+  margin-left: auto;
+  gap: 3px;
+  color: #14675e;
+}
+.jp-caption {
+  justify-content: space-between;
+  gap: 3px 12px;
+}
+.jp-caption strong {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--dark);
+}
+.jp-caption span,
+.jp-money {
+  font-size: 12.5px;
+  color: #136a5b;
+  font-weight: 550;
+}
+.job-proof small,
+.jp-hint {
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.jp-hint {
+  font-size: 12px;
+  color: #41535d;
+}
+.jp-alert {
+  font-size: 12px;
+  color: #935a24;
+}
+.jp-pages {
+  padding: 10px;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+.jp-pane {
+  padding: 18px 22px;
+}
+.jp-note {
+  padding: 10px 13px;
+  font-size: 12px;
+  border-radius: 7px;
+  background: #f1f6f8;
+  color: #405864;
+  margin: 0 0 15px;
+}
+.jp-note strong {
+  color: #1a494c;
+  white-space: nowrap;
+}
+.job-proof .jp-pane .jp-back {
+  display: none;
+}
+.jp-pane .pf-trail summary {
+  cursor: pointer;
+  font-weight: 550;
+  color: #345b65;
+  padding: 6px 0;
+}
+.jp-pane .pf-trail code {
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+  color: #425866;
+}
+.jp-pane .pf-trail p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.jp-pane .pf-trail h4 {
+  font-size: 14px;
+}
+.jp-pane .pf-trail .pf-file {
+  gap: 8px;
+}
+.jp-pane .pf-trail .pf-file code {
+  display: block;
+}
+.jp-pane .pf-trail select {
+  width: 100%;
+  min-width: 0;
+}
+.jp-pane .pf-trail label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+.jp-empty,
+.jp-missing {
+  padding: 24px;
+  color: var(--muted);
+}
+.jp-missing {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+}
+
+@container proof (max-width: 660px) {
+  .job-proof header {
+    padding: 13px;
+  }
+  .job-proof nav {
+    padding: 0 12px 12px;
+  }
+  .job-proof nav button {
+    padding: 8px 10px;
+  }
+  .jp-body {
+    display: block;
+    height: auto;
+  }
+  .jp-list {
+    border: 0;
+    display: block;
+  }
+  .jp-data {
+    gap: 4px;
+  }
+  .jp-options button {
+    padding: 14px;
+  }
+  .jp-options button[aria-current] {
+    box-shadow: none;
+    background: white;
+  }
+  .jp-pane {
+    display: none;
+    padding: 0 14px 12px;
+    overflow: visible;
+  }
+  .job-proof[data-selected="true"] :is(.jp-list, nav, header) {
+    display: none;
+  }
+  .job-proof[data-selected="true"] .jp-pane {
+    display: block;
+  }
+  .job-proof .jp-pane .jp-back {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 0 10px;
+  }
+  .jp-back button {
+    min-height: 42px;
+  }
+  .jp-pane .pf-file button {
+    min-height: 38px;
+  }
+  .jp-pane .pf-trail select {
+    font-size: 16px;
+  }
+  .jp-pages {
+    padding: 12px;
+  }
+}

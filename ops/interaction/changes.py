@@ -166,6 +166,20 @@ def apply(request, view, draft, operations, contract):
         if op == "open":
             check_keys(change, ("op", "kind"))
             view = state["view"] = page(request, change.get("kind"))
+        elif op == "trail":
+            check_keys(change, ("op", "files"))
+            selected = view.get("selected", [])
+            if len(selected) != 1 or selected[0]["kind"] != "shipments":
+                raise ValidationError("请先选中一张单票，再回查凭据。")
+            files = change.get("files", False)
+            if not isinstance(files, bool):
+                raise unsupported()
+            view = state["view"] = dict(
+                kind="shipments",
+                route=f"/shipments/{selected[0]['id']}",
+                selected=selected,
+                filters={"tab": "proof", **({"files": "1"} if files else {})},
+            )
         elif op == "query":
             check_keys(change, ("op", "value"))
             query = Query(request, change.get("value"))

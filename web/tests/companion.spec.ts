@@ -321,3 +321,94 @@ test("Escape respects the foreground form, full task and page even after focus m
   await p.keyboard.press("Escape")
   await expect(pane).not.toBeVisible()
 })
+
+test("Trace a shipment from the assistant, resume its verified file on a phone, and scope amounts by role", async ({
+  page: p,
+  browser,
+  add,
+}) => {
+  const row = await job(add)
+  const path = "/shipments/" + row.id
+  const title = "查验装箱凭据 " + row.identity
+  const ref = "PKG-" + row.identity
+  await add("documents", {
+    shipment: row.id,
+    kind: "invoice",
+    filename: "commercial-invoice",
+    text: "Invoice 2026 " + row.identity,
+  })
+  const doc = await add("documents", {
+    shipment: row.id,
+    kind: "packing",
+    filename: "装箱单-" + row.identity,
+    text: "Packing list · " + ref + "\nPVG → LAX\n12 CTNS · 468.25 KG\n变频控制器",
+  })
+  await add("charges", {
+    shipment: row.id,
+    party: "机场货站",
+    direction: "AP",
+    item: "货站操作费",
+    currency: "USD",
+    amount: "1024.53",
+  })
+  await p.goto(path)
+  await button(p, "打开助手").click()
+  const result = await ask(p, "回查本票原件")
+  expect(result.interaction.view.filters).toEqual({ tab: "proof", files: "1" })
+  const pane = p.getByRole("region", { name: "本票业务凭据" })
+  const second = pane.locator(".jp-options button").filter({ hasText: doc.number })
+  await second.click()
+  await expect(pane.locator(".pf-trail")).toContainText(doc.number)
+  await button(pane, "查看原件").click()
+  await expect(pane.locator("pre")).toContainText(ref)
+  await expect(pane.locator(".pf-digest")).toContainText("原件指纹核验通过")
+  await fit(p)
+  await button(dialog(p), "办理").click()
+  await dialog(p).getByLabel("任务名称", { exact: true }).fill(title)
+  await button(dialog(p), "保存进度").click()
+  await expect(dialog(p).locator(".pf-head")).toContainText(title)
+  await button(dialog(p), "收起助手").click()
+  await pane.evaluate((e) => e.scrollIntoView({ block: "start" }))
+  await snapshot(p, "job-proof")
+  const saved = await currentRecord(p, "/threads/" + result.work.uid)
+  expect(saved.view.evidence[0]).toMatchObject({ kind: "documents", id: doc.id })
+  expect(
+    saved.references.some(
+      (r: { kind: string; id: number }) => r.kind === "documents" && r.id === doc.id,
+    ),
+  ).toBeTruthy()
+  const mobile = await phone(browser)
+  try {
+    await resume(mobile, title)
+    await button(dialog(mobile), "关闭").click()
+    const proof = mobile.getByRole("region", { name: "本票业务凭据" })
+    await expect(proof.locator(".pf-trail")).toContainText(doc.number)
+    await expect(proof.locator(".jp-list")).not.toBeVisible()
+    await button(proof, "查看原件").click()
+    await expect(proof.locator("pre")).toContainText(ref)
+    await proof.evaluate((e) => e.scrollIntoView({ block: "start" }))
+    await fit(mobile)
+    await snapshot(mobile, "job-proof-phone")
+    await button(proof, "返回清单").click()
+    await expect(proof.locator(".jp-options button").filter({ hasText: doc.number })).toBeFocused()
+    await proof.getByRole("button", { name: /仅含原件/ }).click()
+    await proof.getByRole("button", { name: /费用与账单/ }).click()
+    await expect(proof.locator(".jp-options")).toContainText("USD 1,024.53")
+    await proof.locator(".jp-options button").filter({ hasText: "货站操作费" }).click()
+    await expect(proof.locator(".pf-trail")).toContainText("1024.53")
+    await fit(mobile)
+  } finally {
+    await mobile.close()
+  }
+  const ops = await colleague(browser, add, "ops")
+  try {
+    await ops.goto(path + "?tab=results")
+    await ops.getByRole("link", { name: "回查本票凭据" }).click()
+    const proof = ops.getByRole("region", { name: "本票业务凭据" })
+    await expect(proof).toContainText(doc.number)
+    await expect(proof).not.toContainText("费用与账单")
+    await expect(proof).not.toContainText("1,024.53")
+  } finally {
+    await ops.close()
+  }
+})

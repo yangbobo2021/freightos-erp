@@ -27,6 +27,72 @@ const more: Record<string, Pair> = {
   "ocean-bookings": ["海运订舱", "Ocean bookings"],
   "bill-lines": ["账单行", "Bill lines"],
   attachments: ["附件", "Attachments"],
+  replies: ["客户回复", "Customer replies"],
+  briefs: ["办理方案", "Plans"],
+  assessments: ["决策复核", "Decision reviews"],
+  "air-advice": ["空运预报", "Air pre-alert"],
+  "air-houses": ["空运分单", "House air waybill"],
+  "air-loads": ["分单配载", "House load"],
+  "air-packing": ["装机记录", "Packing record"],
+  "air-sectors": ["航段履约", "Flight leg"],
+  "air-incidents": ["空运异常", "Air incident"],
+  "air-units": ["集装器", "Air unit"],
+  flights: ["航班", "Flight"],
+  "sea-parts": ["订舱分票", "Booking share"],
+  "sea-requests": ["船司往来", "Carrier exchange"],
+  "sea-units": ["海运箱", "Sea container"],
+  "sea-events": ["箱动态", "Container movement"],
+  "sea-claims": ["海运异常", "Ocean claim"],
+  "gross-mass": ["核实总重", "Verified gross mass"],
+  stuffing: ["装拆箱", "Stuffing and discharge"],
+  voyages: ["航次动态", "Voyage events"],
+  "ocean-advice": ["海运预报", "Ocean pre-alert"],
+  "ocean-bills": ["海运提单", "Bills of lading"],
+  "carrier-orders": ["承运委派", "Carrier orders"],
+  "carrier-notices": ["承运来件", "Carrier messages"],
+  "carrier-events": ["交接记录", "Handover"],
+  "signed-receipts": ["签收回执", "Signed receipts"],
+  funds: ["收付申请", "Funds request"],
+  credits: ["账单调整", "Bill adjustment"],
+  matches: ["对账依据", "Reconciliation"],
+  payables: ["供应商账单", "Supplier invoices"],
+  "supplier-mails": ["供应商邮件", "Supplier mail"],
+  postings: ["入账记录", "Postings"],
+  "job-effort": ["作业工时", "Time entries"],
+  concepts: ["企业口径", "Business concept"],
+  reversed_reason: ["冲销原因", "Reversal reason"],
+  reference: ["参考号", "Reference"],
+  charge: ["费用编号", "Charge"],
+  remittance: ["收付款", "Remittance"],
+  party: ["往来方", "Counterparty"],
+  bill: ["账单", "Bill"],
+  edition: ["版次", "Edition"],
+  sequence: ["序号", "Sequence"],
+  reserved: ["占用费用", "Charge reserved"],
+  estimate: ["原估金额", "Estimated amount"],
+  recorded: ["登记时间", "Recorded"],
+  actor_name: ["经办人", "Operator"],
+  fields: ["识别与核准字段", "Extracted and reviewed fields"],
+  method: ["方式", "Method"],
+  text: ["原文", "Original text"],
+  filename: ["文件名", "File name"],
+  mime: ["文件类型", "Content type"],
+  source_name: ["原件名称", "Original name"],
+  delta: ["入账变动", "Posting change"],
+  tax_delta: ["税额变动", "Tax change"],
+  payment: ["核销", "Allocation"],
+  event: ["事件", "Event"],
+  effective_on: ["生效日", "Effective date"],
+  incident: ["异常", "Incident"],
+  receipt: ["回执", "Receipt"],
+  pieces: ["件数", "Pieces"],
+  flight: ["航班", "Flight"],
+  house: ["分单", "House"],
+  plan: ["方案", "Plan"],
+  vessel: ["船名", "Vessel"],
+  voyage: ["航次", "Voyage"],
+  verdict: ["复核结论", "Verdict"],
+  worked_on: ["作业日", "Work date"],
   milestones: ["运输节点", "Milestones"],
   legs: ["运输段", "Legs"],
   cargo: ["货物", "Cargo"],
@@ -226,6 +292,13 @@ function Original({ path, row }: { path: string; row: FileInfo }) {
   const { api } = useApp()
   const { t } = useLang()
   const [url, setUrl] = useState("")
+  const [excerpt, setExcerpt] = useState<string | null>(null)
+  const [verified, verify] = useState(false)
+  const limit = 64 * 1024
+  const text =
+    /^(?:text\/(?:csv|plain)|message\/rfc822)\b/i.test(row.mime) ||
+    /\.(?:txt|csv|eml|edi|xml|json)$/i.test(row.name)
+  const open = !!url || excerpt !== null
   const [busy, start] = useState(false)
   const [issue, error] = useState("")
   useEffect(
@@ -236,6 +309,7 @@ function Original({ path, row }: { path: string; row: FileInfo }) {
   )
   async function get(preview = false) {
     start(true)
+    verify(false)
     error("")
     try {
       const file = await api<Blob>(path + "/originals/" + row.uid, { download: true })
@@ -243,8 +317,10 @@ function Original({ path, row }: { path: string; row: FileInfo }) {
       const hash = [...new Uint8Array(digest)].map((n) => n.toString(16).padStart(2, "0")).join("")
       if (hash !== row.sha256)
         throw Error(t("原件指纹不一致，已停止打开。", "Digest mismatch. File not opened."))
-      if (preview) setUrl(URL.createObjectURL(new Blob([file], { type: row.mime })))
-      else saveBlob(file, row.name)
+      verify(true)
+      if (!preview) saveBlob(file, row.name)
+      else if (text) setExcerpt(await file.slice(0, limit).text())
+      else setUrl(URL.createObjectURL(new Blob([file], { type: row.mime })))
     } catch (e) {
       error((e as Error).message)
     } finally {
@@ -270,12 +346,36 @@ function Original({ path, row }: { path: string; row: FileInfo }) {
             <Download size={13} />
             {t("核验并下载", "Verify & download")}
           </button>
-          {(image || row.mime === "application/pdf") && (
-            <button className="btn tiny" disabled={busy} onClick={() => (url ? setUrl("") : get(true))}>
-              {url ? t("收起原件", "Hide original") : t("查看原件", "View original")}
+          {(image || row.mime === "application/pdf" || text) && (
+            <button
+              className="btn tiny"
+              disabled={busy}
+              onClick={() => {
+                if (open) {
+                  setUrl("")
+                  setExcerpt(null)
+                } else void get(true)
+              }}
+              aria-expanded={open}
+            >
+              {open ? t("收起原件", "Hide original") : t("查看原件", "View original")}
             </button>
           )}
         </div>
+      )}
+      {verified && (
+        <small className="pf-digest">{t("原件指纹核验通过", "Original digest verified")}</small>
+      )}
+      {excerpt !== null && (
+        <>
+          <small>
+            {t("原始文本", "Raw text")}
+            {row.size > limit && t(" · 仅显示前 64 KiB", " · First 64 KiB only")}
+          </small>
+          <pre className="pf-file-text" tabIndex={0}>
+            {excerpt}
+          </pre>
+        </>
       )}
       {url &&
         (image ? (
@@ -333,6 +433,14 @@ export function Evidence({
             </Link>
           )}
         </div>
+        {target.version && data.current.version !== target.version && (
+          <Flag danger>
+            {t(
+              "记录已变更。下方显示最新资料，请重新核对。",
+              "Record changed. Review the latest facts below.",
+            )}
+          </Flag>
+        )}
         <details>
           <summary>{t("全部当前字段", "Current fields")}</summary>
           <Properties items={data.current} />
@@ -344,7 +452,7 @@ export function Evidence({
             {t("原始凭据", "Original files")} · {data.originals.length}
           </h4>
           {data.originals.map((row) => (
-            <Original key={row.uid} path={path} row={row} />
+            <Original key={row.uid + "." + row.version} path={path} row={row} />
           ))}
         </section>
       )}

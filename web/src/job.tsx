@@ -191,6 +191,7 @@ function ArrivalLink({ job }: { job: Job }) {
   )
 }
 
+const JobProof = lazy(() => import("./jobproof"))
 const JobResults = lazy(() => import("./jobresults"))
 const SpacePlanner = lazy(() => import("./work/space"))
 function Sailing({ job, canEdit }: { job: Job; canEdit: boolean }) {
@@ -390,6 +391,7 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
       "results",
       commercial.includes(role) ? t("业务结果", "Job results") : t("履约结果", "Service results"),
     ],
+    ["proof", t("凭据回查", "Evidence")],
     ["cargo", t("货物明细", "Cargo") + " · " + job.cargo_summary.lines],
     ["legs", t("运输分段", "Legs") + " · " + job.legs.filter((l) => !l.void_reason).length],
     ...(job.requires_boxes
@@ -599,6 +601,11 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
         </div>
         {(current === "results" || current === "overview") && (
           <RelatedPlans kind="shipments" row={job} />
+        )}
+        {current === "proof" && (
+          <Suspense fallback={<Load />}>
+            <JobProof key={job.id} job={job} />
+          </Suspense>
         )}
         {current === "results" && (
           <Suspense fallback={<Load />}>

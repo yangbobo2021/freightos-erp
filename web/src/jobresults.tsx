@@ -1,5 +1,12 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { ArrowUpRight, CalendarClock, ChartNoAxesCombined, RefreshCw, Sparkles } from "lucide-react"
+import {
+  ArrowUpRight,
+  Files,
+  CalendarClock,
+  ChartNoAxesCombined,
+  RefreshCw,
+  Sparkles,
+} from "lucide-react"
 import { Link, useSearchParams } from "react-router-dom"
 import { useApp, useLang, useQuery } from "./api"
 import { MarginBridge, type Explanation } from "./margin"
@@ -584,6 +591,10 @@ export default function JobResults({ job }: { job: Job }) {
           <span>
             {timestamp(data.as_of)} · {workspace.time_zone}
           </span>
+          <Link className="link" to={"?tab=proof"}>
+            <Files size={14} />
+            {t("回查本票凭据", "Trace shipment evidence")}
+          </Link>
           <button className="plain link" type="button" onClick={retry}>
             <RefreshCw size={14} />
             {t("刷新结果", "Refresh results")}

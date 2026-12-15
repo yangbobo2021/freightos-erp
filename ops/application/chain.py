@@ -307,7 +307,7 @@ def details(req, records, catalog):
     return results
 
 
-def chain(req, pk, *, page, section="", stamp=""):
+def chain(req, pk, *, page, section="", stamp="", focus="", files=False):
     job = permitted(req, "shipments").get(pk)
     catalog, index = indexed(req, job)
     # Include actor and current grant so continuation after reassignment requires a refresh.
@@ -316,10 +316,20 @@ def chain(req, pk, *, page, section="", stamp=""):
     )
     if (stamp or page > 1) and stamp != current:
         raise Conflict("业务或可见范围已变化，请刷新凭据清单。")
-    totals = Counter(catalog[key][0].section for _, _, key, *_ in index)
+    # File disposition changes the cursor too. Disposed originals remain
+    # discoverable with their disposition, never as downloadable copies.
+    document_count = sum(bool(r[-1]) for r in index)
+    visible = [r for r in index if r[-1]] if files else index
+    totals = Counter(catalog[key][0].section for _, _, key, *_ in visible)
     if section and section not in totals:
         raise NotFound()
-    take = [r for r in index if not section or catalog[r[2]][0].section == section]
+    take = [r for r in visible if not section or catalog[r[2]][0].section == section]
+    if focus:
+        # Resume by verified identity instead of trusting a page from another device.
+        pos = next((i for i, r in enumerate(take) if f"{r[2]}.{r[0]}" == focus), None)
+        if pos is None:
+            raise NotFound()
+        page = pos // PAGE + 1
     start = (page - 1) * PAGE
     return dict(
         shipment=job.pk,
@@ -328,6 +338,7 @@ def chain(req, pk, *, page, section="", stamp=""):
         stamp=current,
         sections=totals,
         total=len(index),
+        with_files=document_count,
         count=len(take),
         page=page,
         limit=PAGE,

@@ -115,6 +115,8 @@ class JobChain(Scoped, APIView):
                 page=page,
                 section=params.get("section", ""),
                 stamp=params.get("stamp", ""),
+                focus=params.get("focus", ""),
+                files=serializers.BooleanField().run_validation(params.get("files", False)),
             )
         )
 

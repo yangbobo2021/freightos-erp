@@ -118,6 +118,16 @@ class SharedCash(BillCase):
         params = dict(section="documents", stamp=first["stamp"], page=2)
         second = self.call("get", path(job), params)
         self.assertEqual(len(second["results"]), 2)
+        last = second["results"][-1]
+        recovered = self.call(
+            "get", path(job), dict(section="documents", focus=f"documents.{last['id']}")
+        )
+        self.assertEqual(recovered, second)
+        self.call("get", path(job), dict(section="documents", focus="shipments.1"), 404)
+        filtered = self.call("get", path(job), dict(files=True, section="documents"))
+        self.assertEqual(filtered["count"], first["limit"] + 1)
+        self.assertEqual(filtered["with_files"], filtered["count"])
+        self.assertTrue(all(r["files"] and r["caption"] != "LEGACY" for r in filtered["results"]))
         self.assertFalse(set(ids(first, "documents")) & set(ids(second, "documents")))
         self.assertTrue(all(r["revision"] == 1 for r in second["results"]))
         touched = Original.objects.filter(

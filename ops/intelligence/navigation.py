@@ -261,6 +261,13 @@ def plan(request, text, view, *, continuing=False):
         .strip()
         .rstrip("。.!！")
     )
+    if hit := re.fullmatch(
+        r"(?:回查|查阅|追溯|查看|打开|核对|展开)(?:本票|这票|这张单票|当前单票|所选单票)的?(?:全部|所有)?(?:业务|关联|原始)?(凭据|证据|原件|凭据清单|证据链)"
+        r"|(?:show|trace|review|open) (?:all )?(?:this |the )?(?:shipment|job)(?:'s)? (evidence|originals|sources)",
+        words,
+        re.I,
+    ):
+        return [dict(op="trail", files=(hit[1] or hit[2]).casefold() in ("原件", "originals"))]
     if op := fill(words, view, request):
         return [op]
     if continuing and re.match(

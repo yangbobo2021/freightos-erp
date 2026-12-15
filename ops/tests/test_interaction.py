@@ -22,6 +22,18 @@ class ViewCommands(BillCase):
             work["version"] if work else None,
         )
 
+    def test_recall_the_selected_file_without_assuming_the_first_visible_job(self):
+        self.ask("回查本票原件", {}, status=400)
+        self.ask("Trace shipment evidence", dict(selected=[self.ref(), self.ref(1)]), status=400)
+        for question, files in (("查看本票凭据", False), ("Open job originals", True)):
+            data = self.ask(question, dict(selected=[self.ref(1)], visible=[self.ref()]))
+            result = data["interaction"]
+            self.assertEqual(result["level"], 1)
+            view = result["view"]
+            self.assertEqual(view["route"], f"/shipments/{self.jobs[1]['id']}")
+            self.assertEqual(view["selected"], [self.ref(1)])
+            self.assertEqual(view["filters"], {"tab": "proof", **({"files": "1"} if files else {})})
+
     def test_switch_filter_group_then_selection_under_manual_sort(self):
         data = self.ask(
             "打开空运出口单票，按毛重降序，只显示编号、客户、目的地，按目的地分组，高亮异常", {}

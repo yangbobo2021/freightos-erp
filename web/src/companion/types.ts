@@ -167,9 +167,25 @@ export function pagePath(r: Pointer) {
       "rates",
       "remittances",
       "payables",
+      "carrier-notices",
+      "funds",
     ].includes(r.kind)
   )
     return "/" + r.kind + "/" + r.id
-  if (["air-files", "air-bookings", "ocean-bookings"].includes(r.kind))
+  if (r.kind === "briefs") return "/studio/" + r.id
+  if (
+    [
+      "air-files",
+      "air-bookings",
+      "ocean-bookings",
+      "flights",
+      "air-incidents",
+      "air-units",
+      "ocean-bills",
+      "sea-units",
+      "sea-claims",
+      "carrier-orders",
+    ].includes(r.kind)
+  )
     return "/work/" + r.kind + "/" + r.id
 }

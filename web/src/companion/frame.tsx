@@ -56,8 +56,8 @@ export function Frame({ task, busy, children, close, collapse, resume, hidden }:
     set([])
   }, [thread?.uid, view.route, view.evidence])
   useEffect(() => {
-    if (view.evidence?.length) show("evidence")
-  }, [view.evidence])
+    if (view.evidence?.length && view.filters?.tab !== "proof") show("evidence")
+  }, [view.evidence, view.filters?.tab])
   useEffect(() => {
     if (hidden) return
     // A quick action can remove its own button. The focus then returns to the page.

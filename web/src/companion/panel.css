@@ -660,3 +660,20 @@ tr[data-marked="true"] > td {
     padding-block: 3px;
   }
 }
+.pf-file-text {
+  max-height: 42dvh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font:
+    12px/1.65 ui-monospace,
+    monospace;
+  margin: 2px 0;
+  padding: 10px;
+  background: #fff;
+  border: 1px solid #d8e9e5;
+  border-radius: 6px;
+}
+.pf-file small.pf-digest {
+  color: #126554;
+}
