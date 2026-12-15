@@ -7,8 +7,8 @@ from django.db.models import Exists, OuterRef, Subquery
 from django.utils import timezone
 
 from ..access import LEADS
-from ..decisions.prebill.outcome import attributed
-from ..decisions.results import decision
+from ..application.advice import collection_path, decision
+from ..billing.batch_outcome import attributed
 from ..milestones import converted_arrival
 from ..models import Brief, Charge, DecisionReview, Role, Stage
 from .definitions import Fact, Measure, Report, count, dim, extra, mean, rate, who
@@ -215,8 +215,6 @@ def observation(row, day):
             refs.append(obj.number)
             details.append(extra(title, obj.number, f"/{path}/{obj.pk}"))
     if row.collection_id:
-        from ..decisions.billplans import collection_path
-
         details.append(
             extra("应收跟进|Collections", row.collection.number, collection_path(row.bill))
         )

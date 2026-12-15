@@ -11,10 +11,10 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from ..air import timetable
+from ..application.reliability import reliability
 from ..boards.freight import amount_text as fmt
 from ..boards.freight import ensure
 from ..commitments import due, shipment_dates
-from ..decisions.scoring import reliability
 from ..models import Quote, Shipment, Stage
 from ..money import formatted, unit_text
 from ..movement import LANE_FIELDS

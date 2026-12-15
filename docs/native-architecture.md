@@ -19,6 +19,6 @@
 
 - 由 `ops/<模块>/models.py` 声明本模块的结构。基础货代模型沿用 `ops/models.py`，迁移归属为 `freight`。
 - 基线迁移 0193 后的结构变更按 `编号_模块名_用途` 分步迁移。跨模块关系由声明关系的一方负责。数据迁移内容另行评审。
-- `.venv/bin/python scripts/check_boundaries.py` 解析静态导入和直接使用常量的动态导入，核对依赖方向及结构归属。现有应用层中 36 条向智能层的历史耦合在工具内逐对列明。移除时必须同步删去旧例外，新增逆向引用会失败。
+- `.venv/bin/python scripts/check_boundaries.py` 解析静态导入和直接使用常量的动态导入，核对依赖方向及结构归属。现有应用层中 23 条向智能层的历史耦合在工具内逐对列明。移除时必须同步删去旧例外，新增逆向引用会失败。
 - 仅依赖 Python 标准库的计费内核用无第三方模块的进程独立复算。传入的计费方式、合同除数、进位、精度和档位由原有运价逻辑校验。实际报价与导入预览使用同一计算。
 - 本地运行 `.venv/bin/python manage.py test ops.tests.test_layers ops.tests.test_ratefiles --product base` 复验分层及空运计价。结构检查进入持续集成，另由 Django 检测未生成的迁移。

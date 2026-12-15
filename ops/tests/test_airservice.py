@@ -194,7 +194,7 @@ class AirService(AirTargetCase):
         totals = self.report("eta", self.day(-30))["measures"]
         self.assertEqual(totals["eta_hit"]["value"], "0.00")
         self.assertEqual(totals["current_eta_hit"]["value"], "100.00")
-        from ops.decisions.scoring import reliability
+        from ops.application.reliability import reliability
 
         source = reliability(self.workspace, self.route, ["Pine Air"])["Pine Air"]
         self.assertEqual((source["n"], source["late"]), (1, 0))

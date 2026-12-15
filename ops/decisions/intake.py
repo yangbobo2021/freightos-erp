@@ -10,6 +10,7 @@ from rest_framework.exceptions import ValidationError
 
 from ..access import scoped
 from ..airports import airport_code
+from ..application.clarify import REQUIRED
 from ..checks import normalize
 from ..directory.match import identify as identify_customer
 from ..documents import conflicts
@@ -26,16 +27,6 @@ from .scoring import POLICIES, identify
 
 NUMBER = re.compile(r"(?<![A-Z0-9])([SE]\d{7,20})(?![A-Z0-9])", re.I)
 EMAIL = re.compile(r"(?<![\w.])([A-Za-z0-9_+.-]{1,64}@[A-Za-z0-9.-]+\.[A-Za-z]{2,})(?![a-zA-Z])")
-REQUIRED = (
-    "mode",
-    "direction",
-    "origin",
-    "destination",
-    "category",
-    "equipment",
-    "quantity",
-    "goods",
-)
 
 
 def validate_payload(payload):

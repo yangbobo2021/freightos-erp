@@ -11,9 +11,6 @@ from pathlib import Path
 BASELINE = 193
 # Reviewed edges for legacy mixed entry points. Never expand this set to add new features.
 LEGACY = {
-    ("ops.agenda.operations", "ops.decisions.referrals"),
-    ("ops.contracts.options", "ops.decisions.scoring"),
-    ("ops.dispatches.plans", "ops.decisions.scoring"),
     ("ops.documents", "ops.reading.confirmation"),
     ("ops.documents", "ops.reading.grid"),
     ("ops.documents", "ops.reading.intake"),
@@ -24,12 +21,7 @@ LEGACY = {
     ("ops.extraction", "ops.reading.profile"),
     ("ops.extraction", "ops.reading.routes"),
     ("ops.insights", "ops.reading.calls"),
-    ("ops.metrics.branches", "ops.questions.context"),
     ("ops.metrics.modeluse", "ops.reading.calls"),
-    ("ops.metrics.recommendations", "ops.decisions.prebill.outcome"),
-    ("ops.metrics.recommendations", "ops.decisions.results"),
-    ("ops.metrics.recommendations", "ops.decisions.billplans"),
-    ("ops.metrics.views", "ops.questions.context"),
     ("ops.notices.podai", "ops.assistant"),
     ("ops.notices.podai", "ops.reading.calls"),
     ("ops.notices.podai", "ops.reading.commit"),
@@ -40,8 +32,6 @@ LEGACY = {
     ("ops.payables.reader", "ops.reading.calls"),
     ("ops.payables.views", "ops.reading.commit"),
     ("ops.payables.views", "ops.reading.intake"),
-    ("ops.portal.inquiries", "ops.decisions.clarify"),
-    ("ops.portal.inquiries", "ops.decisions.intake"),
     ("ops.portal.remit_mail", "ops.reading.intake"),
     ("ops.vision", "ops.reading"),
 }

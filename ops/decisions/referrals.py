@@ -18,6 +18,7 @@ from ..access import (
     revise,
     scoped,
 )
+from ..application.advice import valid_recipient
 from ..models import Membership, PlanAssignment
 from ..records import text_input
 
@@ -40,10 +41,6 @@ def roles(p, purpose):
 
 def pending(p):
     return p.assignments.filter(state="open").select_related("recipient__user").first()
-
-
-def active(x):
-    return x.recipient.active and x.recipient.user.is_active and x.recipient.role == x.role
 
 
 def may_send(req, p):
@@ -71,8 +68,8 @@ def summary(req, p):
         if x.state == "open":
             current = dict(
                 **data,
-                available=active(x),
-                mine=active(x) and x.recipient_id == req.member.pk,
+                available=valid_recipient(x),
+                mine=valid_recipient(x) and x.recipient_id == req.member.pk,
                 recall=may_send(req, p),
             )
         else:
@@ -153,7 +150,7 @@ def release(req, p):
         and may_send(req, p)
         or action == "returned"
         and req.member.pk == x.recipient_id
-        and active(x)
+        and valid_recipient(x)
     ):
         raise PermissionDenied("请由移交方收回，或由当前接收人退回。")
     close(req, p, x, action, text_input(req, "reason", 600))
@@ -167,7 +164,7 @@ def authorize(req, p, operation):
             raise Conflict("本次移交已结束。")
         return None
     if (
-        not active(x)
+        not valid_recipient(x)
         or x.recipient_id != req.member.pk
         or operation == "revise"
         or operation != x.purpose

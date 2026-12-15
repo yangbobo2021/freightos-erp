@@ -12,6 +12,7 @@ from rest_framework.exceptions import ValidationError
 
 from .. import pricing
 from ..access import LEADS, Conflict, record_event, require, revise
+from ..application.advice import choice_of, decision
 from ..assistant import workspace_job
 from ..billing.models import AccountEntry
 from ..followups import followups
@@ -23,21 +24,6 @@ from ..money import formatted
 from ..movement import stage_words
 from ..sales.tracking import status
 from .engine import digest, native
-
-
-def choice_of(plan):
-    return next((x for x in plan.brief.get("actions", []) if x["key"] == plan.action), None)
-
-
-def decision(plan):
-    if plan.state != "done":
-        return plan.state
-    choice = choice_of(plan)
-    if not choice:
-        return "unknown"
-    if plan.run_id and plan.run.snapshot["remaining"]:
-        return "override"
-    return "adopted" if choice["recommended"] else "override"
 
 
 def finances(job):
@@ -241,7 +227,7 @@ def current(req, plan):
             reviewed=mail.reviewed_at,
         )
     if plan.run_id:
-        from .prebill.outcome import evidence as billing_result
+        from ..billing.batch_outcome import evidence as billing_result
 
         evidence["run"] = billing_result(req, plan)
     if plan.bill_id:

@@ -1,4 +1,6 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
+from urllib.parse import urlencode
+
 from django.db.models import Q
 
 from ..access import DESK, FINANCE, LEADS, STAFF
@@ -28,3 +30,26 @@ def visible(request):
     if not request.commercial:
         rows = rows.filter(priced=False)
     return rows
+
+
+def valid_recipient(x):
+    return x.recipient.active and x.recipient.user.is_active and x.recipient.role == x.role
+
+
+def choice_of(plan):
+    return next((x for x in plan.brief.get("actions", []) if x["key"] == plan.action), None)
+
+
+def decision(plan):
+    if plan.state != "done":
+        return plan.state
+    choice = choice_of(plan)
+    if not choice:
+        return "unknown"
+    if plan.run_id and plan.run.snapshot["remaining"]:
+        return "override"
+    return "adopted" if choice["recommended"] else "override"
+
+
+def collection_path(b):
+    return "/collections?" + urlencode(dict(party=b.party, code=b.currency))

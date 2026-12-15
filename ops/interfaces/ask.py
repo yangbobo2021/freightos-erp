@@ -7,12 +7,12 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from ..access import Conflict, revise
+from ..application.scopes import SALT, principal, token
 from ..assistant import Assistant, ProviderError
 from ..dialogue import references, schema, service
 from ..explore.library import guard
 from ..foundation.fingerprints import native
 from ..models import Workspace
-from ..questions.context import SALT, principal, token
 from ..reading.commit import finish
 from .threads import identity
 from .views import interpret

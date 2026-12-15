@@ -8,6 +8,8 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from ..access import DESK, SALES, STAFF, require
+from ..application.clarify import questions
+from ..application.reliability import reliability
 from ..assistant import job_answer, job_context, notice_facts, workspace_job
 from ..contracts import space
 from ..contracts.calendar import Route
@@ -20,9 +22,8 @@ from ..movement import LANE_FIELDS, UNITS, Basis, next_step, stage_words
 from ..pricing import breakdown, candidate_values, totals
 from ..sales.offers import replacement_candidate
 from .basis import observe
-from .clarify import questions
 from .intake import extract_intake, resolve_subject, source_digest
-from .scoring import rank, reliability
+from .scoring import rank
 
 ENGINE = "portfold/decision-5"
 

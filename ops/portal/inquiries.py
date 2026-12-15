@@ -14,9 +14,8 @@ from rest_framework.throttling import ScopedRateThrottle
 
 from .. import correspondence
 from ..access import Conflict, check_version, next_number, positive_id, record_event, revise
+from ..application.clarify import REQUIRED, questions
 from ..boards.freight import ensure
-from ..decisions.clarify import questions
-from ..decisions.intake import REQUIRED
 from ..documents import conflicts
 from ..models import Enquiry
 from ..records import text_input

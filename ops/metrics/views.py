@@ -6,8 +6,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from ..access import STAFF, Conflict, Scoped, require
+from ..application.scopes import report_token
 from ..models import Role
-from ..questions.context import report_token
 from ..report_read import consistent_read
 from .aging import AGING, PAYABLE_AGE
 from .air import AIR, FLIGHTS

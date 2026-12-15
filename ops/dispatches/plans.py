@@ -4,9 +4,9 @@
 from collections import Counter
 
 from ..access import Conflict
+from ..adapters.similarity import classify
 from ..boards.base import group, label, note, option, suggestions, table
 from ..boards.freight import canonical_digest, ensure
-from ..decisions.scoring import classify
 from ..directory.models import DirectorySite
 from ..dossiers.models import Dossier
 from ..models import Customer, Shipment, Stage

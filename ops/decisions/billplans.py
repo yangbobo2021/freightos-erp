@@ -3,7 +3,6 @@
 
 from datetime import date
 from decimal import Decimal
-from urllib.parse import urlencode
 
 from django.db.models import Exists, OuterRef, Q
 from django.shortcuts import get_object_or_404
@@ -11,6 +10,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from ..access import FINANCE, require
+from ..application.advice import collection_path
 from ..billing import allocation, collection, collection_views, funds
 from ..billing.models import FundsOrder, ReservedPayment
 from ..billing.snapshot import line_data, totals
@@ -36,10 +36,6 @@ TITLES = {
 def resolve(req, pk):
     require(req, FINANCE)
     return get_object_or_404(bill_query(), workspace=req.workspace, pk=pk)
-
-
-def collection_path(b):
-    return "/collections?" + urlencode(dict(party=b.party, code=b.currency))
 
 
 def client_reports(b):

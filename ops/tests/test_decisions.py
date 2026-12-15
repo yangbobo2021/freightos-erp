@@ -418,7 +418,7 @@ class DecisionsTests(BusinessCase):
         self.fields = dict(self.fields, **self.lane, equipment="LCL")
         self.observed_service(5, [0, 1], "001N", "Example Bay")
         self.observed_service(5, [0], "001N", "Example Crest")
-        from ops.decisions.scoring import reliability
+        from ops.application.reliability import reliability
 
         sea = reliability(self.workspace, self.lane, ["Alto"])["Alto"]
         self.assertEqual((sea["n"], sea["late"], sea["runs"]), (3, 1, 2))

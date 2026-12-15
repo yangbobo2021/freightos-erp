@@ -7,10 +7,9 @@ from rest_framework.exceptions import NotFound
 
 from .. import product
 from ..access import COMMERCIAL, FINANCE, LEADS, Conflict, positive_id, require
-from ..application.advice import visible
+from ..application.advice import choice_of, visible
 from ..billing.models import FreightBill, FundsOrder
 from ..models import DecisionReview, Enquiry, Quote, Role, Shipment, Task
-from .results import choice_of
 
 TARGETS = {
     "inbox": (Enquiry, "enquiry_id"),

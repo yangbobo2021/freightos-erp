@@ -15,9 +15,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from ..access import COMMERCIAL, LEADS, Conflict, Scoped, positive_id, require
+from ..application.scopes import token
 from ..foundation.fingerprints import digest
 from ..models import Membership, Role
-from ..questions.context import token
 from ..report_read import consistent_read
 from .definitions import Totals
 from .engine import evaluate

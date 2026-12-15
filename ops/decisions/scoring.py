@@ -1,18 +1,10 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Local intent retrieval, ETA risk and cost-time comparisons with inspectable evidence."""
 
-import math
 import re
-import unicodedata
-from collections import Counter
-from datetime import timedelta
 from decimal import Decimal
 
-from django.db.models import OuterRef, Subquery
-from django.utils import timezone
-
-from ..air.timetable import plan_day
-from ..models import Milestone, Stage
+from ..adapters.similarity import classify
 from ..reading.labels import DATE
 
 # Short, deliberately bilingual seed utterances. User corrections remain inside the account.
@@ -31,18 +23,6 @@ EXAMPLES = {
     ],
 }
 POLICIES = (*EXAMPLES, "balanced")
-
-
-def tokenize(text):
-    words = []
-    for word in re.findall(
-        r"[a-z]{2,}|[\u3400-\u9fff]{2,}", unicodedata.normalize("NFKC", text.lower())
-    ):
-        if word.isascii():
-            words.append(word)
-        else:
-            words.extend(word[i : i + 2] for i in range(len(word) - 1))
-    return Counter(words)
 
 
 NEGATIVE = re.compile(
@@ -74,40 +54,6 @@ def recognize(text):
         key = next(iter(positive))
         return key, sorted(positive[key])
     return "balanced", sorted(uncertain.union(*positive.values()))
-
-
-def classify(text, examples, fallback):
-    """Compare the user's instruction to example utterances using TF-IDF cosine similarity."""
-    supported = []
-    query = tokenize(text[:4096])
-    corpus = [(strategy, tokenize(doc)) for strategy, docs in examples.items() for doc in docs]
-    count = Counter(token for _, bag in corpus for token in bag)
-
-    def vector(bag):
-        raw = {
-            k: math.log(1 + n) * math.log(1 + len(corpus) / count[k])
-            for k, n in bag.items()
-            if k in count
-        }
-        norm = math.sqrt(sum(v * v for v in raw.values())) or 1
-        return {k: v / norm for k, v in raw.items()}
-
-    target = vector(query)
-    for key, bag in corpus:
-        v = vector(bag)
-        score = sum(w * target.get(k, 0) for k, w in v.items())
-        if score:
-            supported.append((round(score, 4), key, sorted(v.keys() & target.keys())))
-    supported.sort(reverse=True)
-    if not supported or supported[0][0] < 0.11:
-        return fallback, []
-    if (
-        len(supported) > 1
-        and supported[0][1] != supported[1][1]
-        and supported[0][0] - supported[1][0] < 0.06
-    ):
-        return fallback, sorted(set(supported[0][2] + supported[1][2]))
-    return supported[0][1], supported[0][2]
 
 
 def identify(text, strategy, customer, fields, *, actor, subject, use_history, latest=""):
@@ -146,86 +92,6 @@ def identify(text, strategy, customer, fields, *, actor, subject, use_history, l
         "history": history,
         "learning": learning,
     }
-
-
-def departure(mode, etd, vessel, voyage):
-    """One scheduled service may carry multiple masters and many houses."""
-
-    def normalized(value):
-        return "".join(unicodedata.normalize("NFKC", value).casefold().split())
-
-    return (etd, normalized(voyage), "" if mode == "air" else normalized(vessel))
-
-
-def reliability(workspace, fields, carriers, *, current=None):
-    """Equal weight per scheduled service, not per event, house or master."""
-    today = timezone.localdate()
-    mode = fields["mode"]
-    skip = departure(mode, current.etd, current.vessel, current.voyage) if current else None
-    # Match the service report's first actual arrival per job, including the date
-    # boundary. A later duplicate may not bring an old arrival back into scope.
-    first = Milestone.objects.filter(
-        workspace=workspace, stage=Stage.ARRIVED, shipment_id=OuterRef("shipment_id")
-    ).order_by("occurred_on", "pk")
-    reports = (
-        Milestone.objects.filter(
-            workspace=workspace,
-            pk=Subquery(first.values("pk")[:1]),
-            stage=Stage.ARRIVED,
-            occurred_on__range=(today - timedelta(days=364), today),
-            shipment__mode=mode,
-            shipment__origin=fields["origin"],
-            shipment__destination=fields["destination"],
-            shipment__consol__carrier__in=carriers,
-        )
-        .exclude(shipment__stage=Stage.CANCELLED)
-        .annotate(effective_eta=plan_day("eta", "shipment__"))
-        .order_by("-occurred_on", "-id")
-        .values(
-            "shipment_id",
-            "shipment__number",
-            "shipment__consol__carrier",
-            "shipment__consol__etd",
-            "shipment__consol__vessel",
-            "shipment__consol__voyage",
-            "effective_eta",
-            "occurred_on",
-        )
-    )
-    trips = {name: {} for name in carriers}
-    for r in reports.iterator():
-        if r["effective_eta"] is None:
-            continue
-        key = departure(
-            mode,
-            r["shipment__consol__etd"],
-            r["shipment__consol__vessel"],
-            r["shipment__consol__voyage"],
-        )
-        if key == skip:
-            continue
-        grouped = trips[r["shipment__consol__carrier"]]
-        trip = grouped.setdefault(key, {"n": 0, "late": 0})
-        gap = (r["occurred_on"] - r["effective_eta"]).days
-        trip["n"] += 1
-        trip["late"] += int(gap > 0)
-        # Link to the largest delay in each recent service, keeping the counts visible.
-        if "days" not in trip or gap > trip["days"]:
-            trip.update(id=r["shipment_id"], number=r["shipment__number"], days=gap)
-    samples = {}
-    for name, grouped in trips.items():
-        groups = list(grouped.values())
-        runs = len(groups)
-        weighted = sum(Decimal(g["late"]) / g["n"] for g in groups)
-        samples[name] = dict(
-            n=sum(g["n"] for g in groups),
-            late=sum(g["late"] for g in groups),
-            runs=runs,
-            weighted_late=float(round(weighted, 6)),
-            risk=float(round(100 * (weighted + 1) / (runs + 2), 1)) if runs >= 5 else None,
-            examples=groups[:4],
-        )
-    return samples
 
 
 def rank(options, strategy):

@@ -1,6 +1,18 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Draft questions only for unresolved customer facts."""
 
+REQUIRED = (
+    "mode",
+    "direction",
+    "origin",
+    "destination",
+    "category",
+    "equipment",
+    "quantity",
+    "goods",
+)
+
+
 ASK = {
     "mode": ("运输方式", "transport mode"),
     "direction": ("进出口方向或境内、中转安排", "direction or transit arrangement"),
