@@ -1,20 +1,19 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """A bounded decision engine. Alternatives carry evidence, effects and non-negotiable gates."""
 
-import hashlib
-import json
 from datetime import date, timedelta
 from decimal import Decimal
 
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
-from rest_framework.renderers import JSONRenderer
 
 from ..access import DESK, SALES, STAFF, require
 from ..assistant import job_answer, job_context, notice_facts, workspace_job
 from ..contracts import space
 from ..contracts.calendar import Route
 from ..followups import selected_issue
+from ..foundation.fingerprints import digest as digest
+from ..foundation.fingerprints import native as native
 from ..models import Quote, Rate, Shipment, Stage, Task
 from ..money import unit_text
 from ..movement import LANE_FIELDS, UNITS, Basis, next_step, stage_words
@@ -26,16 +25,6 @@ from .intake import extract_intake, resolve_subject, source_digest
 from .scoring import rank, reliability
 
 ENGINE = "portfold/decision-5"
-
-
-def native(data):
-    return json.loads(JSONRenderer().render(data))
-
-
-def digest(data):
-    return hashlib.sha256(
-        json.dumps(native(data), sort_keys=True, separators=(",", ":")).encode()
-    ).hexdigest()
 
 
 def compare(workspace, report):

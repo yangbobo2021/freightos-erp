@@ -8,7 +8,7 @@ from django.db.models import Q
 from django.http import Http404
 from rest_framework.exceptions import PermissionDenied
 
-from .models import Role
+from .foundation.models import Role
 
 # A new board must be assigned to one scope before it is exposed.
 BASE = frozenset(

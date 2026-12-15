@@ -13,7 +13,7 @@ from ..billing import credits
 from ..billing.identity import check_reference, identity
 from ..billing.models import AccountEntry
 from ..billing.views import bill_query
-from ..decisions.engine import digest
+from ..foundation.fingerprints import digest
 from ..ledger import received
 from ..localization import message as localized
 from ..money import formatted

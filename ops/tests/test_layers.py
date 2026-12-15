@@ -1,0 +1,68 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+"""Run the same entry points as contributors, using a separate Python interpreter."""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from django.test import SimpleTestCase
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class LayerBoundaries(SimpleTestCase):
+    def run_check(self, *args):
+        return subprocess.run(
+            [sys.executable, "scripts/check_boundaries.py", *args],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            env={"PATH": os.environ["PATH"]},
+        )
+
+    def test_detect_upward_relative_import_and_foreign_migration(self):
+        clean = self.run_check()
+        self.assertEqual(clean.returncode, 0, clean.stdout + clean.stderr)
+        self.assertIn("ownership", clean.stdout)
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for file, body in {
+                "ops/contracts/models.py": "class Agreement(Model): pass",
+                "ops/kernel/amount.py": "def invalid():\n    from .. import assistant",
+                "ops/assistant.py": "from .kernel.amount import invalid",
+                "ops/foundation/record.py": "import ops.contracts.models",
+                "ops/migrations/0194_warehouse_foreign.py": "from django.db import migrations\nclass Migration:\n    operations=[migrations.CreateModel(name='Agreement',fields=[])]",
+            }.items():
+                p = root / file
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(body)
+            bad = self.run_check("--root", d)
+            self.assertNotEqual(bad.returncode, 0)
+            for v in (
+                "ops.kernel.amount:2",
+                "ops.assistant",
+                "ops.foundation.record:1",
+                "0194_warehouse_foreign",
+                "contracts",
+            ):
+                self.assertIn(v, bad.stdout + bad.stderr)
+
+    def test_air_rating_in_plain_python_without_framework_or_model(self):
+        script = """
+import json
+from decimal import Decimal as D
+from ops.kernel.rates import measure,choose
+qty=measure('chargeable',D('180'),D('1.501'),6000,D('0.5'))
+def tier(side,rate):
+    amount=choose(D('92'),D(rate),D('0'),[dict(threshold='100',buy='4',sell='5.9',higher=True)],side,2)
+    return [str(amount.units),str(amount.total)]
+print(json.dumps([str(qty),tier("buy","5"),tier("sell","6")]))
+"""
+        result = subprocess.run(
+            [sys.executable, "-S", "-c", script], cwd=ROOT, env={}, text=True, capture_output=True
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), ["250.5", ["100", "400.00"], ["92", "552.00"]])

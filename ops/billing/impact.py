@@ -8,7 +8,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from ..access import Conflict, require
-from ..decisions.engine import digest
+from ..foundation.fingerprints import digest
 from ..metrics.charges import billed_lines
 from ..metrics.outcome import Native, report
 from ..metrics.profit import job_values

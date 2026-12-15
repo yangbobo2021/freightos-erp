@@ -2,10 +2,11 @@
 """Canonical price calculation used for approval, display, and conversion."""
 
 from datetime import date
-from decimal import ROUND_CEILING, Decimal, localcontext
+from decimal import Decimal
 
 from rest_framework import serializers
 
+from .kernel.rates import choose, measure
 from .localization import message as localized
 from .models import CURRENCIES
 from .money import digits, require_amount, rounded, unit_text
@@ -91,17 +92,7 @@ def quantity(quote):
         raise serializers.ValidationError({"weight": "该计费方式需要毛重。"})
     if quote.basis != Basis.KG and (cube is None or (not cube and quote.basis == Basis.CBM)):
         raise serializers.ValidationError({"volume": "该计费方式需要体积。"})
-    with localcontext() as ctx:
-        ctx.prec = 48
-        if quote.basis == Basis.CBM:
-            raw = cube
-        elif quote.basis == Basis.KG:
-            raw = gross
-        elif quote.basis == Basis.WM:
-            raw = max(gross / 1000, cube)
-        else:
-            raw = max(gross, cube * 1000000 / quote.divisor)
-        return (raw / quote.increment).to_integral_value(rounding=ROUND_CEILING) * quote.increment
+    return measure(quote.basis, gross, cube, quote.divisor, quote.increment)
 
 
 def places(quote, code):
@@ -109,40 +100,32 @@ def places(quote, code):
     return precision.get(code, precision.get("*", digits(code)))
 
 
-def extended(rate, units, minimum=0, precision=2):
-    total = rounded(max(Decimal(minimum), Decimal(rate) * units), precision)
+def checked_total(total):
     if total >= Decimal(10) ** 14:
         raise serializers.ValidationError("单项费用超限，请核对单价和计费量。")
     return total
 
 
+def extended(rate, units, minimum=0, precision=2):
+    return checked_total(rounded(max(Decimal(minimum), Decimal(rate) * units), precision))
+
+
 def rated(quote, base, side):
-    """Choose each side separately. Surcharges retain the physical billing basis."""
-    minimum = getattr(quote, "minimum_" + side)
-    current = (base, Decimal(getattr(quote, side)), Decimal(0))
-    alternatives = []
-    for tier in quote.breaks:
-        threshold = Decimal(tier["threshold"])
-        unit = Decimal(tier[side])
-        if threshold <= base:
-            current = (base, unit, threshold)
-        elif tier["higher"]:
-            alternatives.append((threshold, unit, threshold))
-
-    # A very distant break may exceed the ledger range even though the winner fits.
-    def key(item):
-        units, unit, _ = item
-        value = rounded(max(units * unit, Decimal(minimum)), places(quote, quote.currency))
-        return value, units
-
-    units, unit, threshold = min([current, *alternatives], key=key)
+    rate = choose(
+        base,
+        getattr(quote, side),
+        getattr(quote, "minimum_" + side),
+        quote.breaks,
+        side,
+        places(quote, quote.currency),
+    )
     return {
-        "units": format(units, "f"),
-        "unit": unit_text(unit),
-        "threshold": format(threshold, "f"),
-        "higher": units > base,
-        "floor": units * unit < minimum,
-        "total": str(extended(unit, units, minimum, places(quote, quote.currency))),
+        "units": format(rate.units, "f"),
+        "unit": unit_text(rate.unit),
+        "threshold": format(rate.threshold, "f"),
+        "higher": rate.units > base,
+        "floor": rate.floor,
+        "total": str(checked_total(rate.total)),
     }
 
 

@@ -243,3 +243,4 @@ meta.md       规约的规约
 | [triage.md](packages/triage.md) | 按原件和岗位分办来件 |
 | [podmail.md](packages/podmail.md) | 从签收来件确认交接 |
 | [modeluse.md](packages/modeluse.md) | 外部模型调用核对 |
+| [layers.md](packages/layers.md) | 模块边界与自动核对 |

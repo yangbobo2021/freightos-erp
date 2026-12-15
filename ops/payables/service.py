@@ -10,7 +10,7 @@ from rest_framework.exceptions import ValidationError
 
 from ..access import Conflict, record_event, revise
 from ..billing import service as billing
-from ..decisions.engine import digest
+from ..foundation.fingerprints import digest
 from ..localization import message as localized
 from ..models import Charge
 from ..money import formatted, require_amount

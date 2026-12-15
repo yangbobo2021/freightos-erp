@@ -15,16 +15,15 @@ from rest_framework.views import exception_handler as drf_exception_handler
 
 from . import product
 from .continuity.gate import serving, unavailable
+from .foundation.models import Audit, Membership, Receipt, Role, Workspace
+from .foundation.roles import COMMERCIAL as COMMERCIAL
+from .foundation.roles import DESK as DESK
+from .foundation.roles import FINANCE as FINANCE
+from .foundation.roles import LEADS as LEADS
+from .foundation.roles import OPERATIONS as OPERATIONS
+from .foundation.roles import SALES as SALES
+from .foundation.roles import STAFF as STAFF
 from .localization import error_fields
-from .models import Audit, Membership, Receipt, Role, Workspace
-
-LEADS = (Role.ADMIN, Role.MANAGER)
-SALES = (*LEADS, Role.SALES, Role.PRICING)
-OPERATIONS = (*LEADS, Role.OPS)
-COMMERCIAL = (*SALES, Role.FINANCE, Role.ACCOUNTANT, Role.AUDITOR)
-DESK = (*OPERATIONS, Role.SALES, Role.PRICING, Role.SERVICE)
-FINANCE = (*LEADS, Role.FINANCE, Role.ACCOUNTANT)
-STAFF = (*DESK, Role.FINANCE, Role.ACCOUNTANT, Role.WAREHOUSE, Role.DISPATCH, Role.CUSTOMS)
 
 
 class Conflict(APIException):

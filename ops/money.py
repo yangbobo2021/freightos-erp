@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Currency precision and exact, conserving allocations shared by all posting sources."""
 
-from decimal import ROUND_HALF_UP, Decimal, localcontext
+from decimal import Decimal
 from fractions import Fraction
 from itertools import groupby
 from operator import itemgetter
@@ -10,6 +10,7 @@ from django.db import connections
 from django.db.models import Sum
 from rest_framework.exceptions import ValidationError
 
+from .kernel.rates import rounded as rounded
 from .localization import message as localized
 from .regions import master_data
 
@@ -19,12 +20,6 @@ def digits(code):
     if not info:
         raise ValidationError("请核对币种。")
     return info["precision"]
-
-
-def rounded(value, places):
-    with localcontext() as ctx:
-        ctx.prec = 56
-        return Decimal(value).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
 
 
 def cash(value, code):

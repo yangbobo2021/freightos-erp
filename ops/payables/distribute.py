@@ -9,7 +9,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
 from ..access import Conflict
-from ..decisions.engine import digest
+from ..foundation.fingerprints import digest
 from ..localization import message as localized
 from ..money import distribute, formatted, require_amount
 from ..movement import Basis

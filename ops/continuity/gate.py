@@ -5,7 +5,7 @@ from django.core.management.base import CommandError
 from django.db import connection
 from django.http import HttpResponse, JsonResponse
 
-from ..models import InstanceEvent
+from ..foundation.models import InstanceEvent
 
 
 def lock(*, transition=False):

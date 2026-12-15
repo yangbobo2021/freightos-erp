@@ -8,7 +8,7 @@ from rest_framework.exceptions import ValidationError
 
 from ..access import Conflict
 from ..charge_sources import origin, with_sources
-from ..decisions.engine import digest
+from ..foundation.fingerprints import digest
 from ..models import Charge, Consol, Shipment, Stage
 from ..money import formatted
 from .match import canonical, history, normalize
