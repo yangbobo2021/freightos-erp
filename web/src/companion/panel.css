@@ -561,6 +561,12 @@ tr[data-marked="true"] > td {
     height: 100dvh;
     border-radius: 0;
   }
+  .pf-side:not(.pf-full):has([data-worklist="active"]) {
+    min-height: min(570px, 100dvh - 60px);
+  }
+  .engaged:has([data-worklist="active"]) .surface {
+    padding-bottom: max(min(67dvh, 590px), min(570px, 100dvh - 60px));
+  }
   .pf-side .pf-phone {
     display: inline-flex;
   }

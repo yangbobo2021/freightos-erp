@@ -13,10 +13,24 @@ type Evidence = {
   to?: string
   ask?: string
   prior?: string
+  window?: "late" | "today" | "future" | "none"
+  nature?: "task" | "signal"
+  deadline?: string
+  step?: string
+  priority?: number
 }
 
 export interface Proof {
   title: string
+  agenda?: {
+    total: number
+    summary: string
+    date: string
+    tasks: number
+    reminders: number
+    today: number
+    late: number
+  }
   shipment?: number
   tracking?: boolean
   comparison?: boolean
@@ -48,6 +62,54 @@ export interface Proof {
   plan: Prompt | null
 }
 
+function Worklist({ proof, leave }: { proof: Proof; leave: () => void }) {
+  const { t } = useLang()
+  const { agenda, rows } = proof
+  if (!agenda) return null
+  return (
+    <section className="answer-basis pf-worklist" aria-label={t("我的待办", "My worklist")}>
+      <div className="pf-worklist-top">
+        <b>{proof.title}</b>
+        <Link to={proof.to} onClick={leave}>
+          {agenda.total
+            ? t("查看全部 " + agenda.total + " 项", "View all " + agenda.total)
+            : t("打开待处理事项", "Open action center")}
+          <ArrowUpRight size={14} />
+        </Link>
+      </div>
+      <p className="basis-at">
+        {proof.office} · {proof.as_of.slice(0, 16).replace("T", " ")} · {proof.zone}
+      </p>
+      {proof.notes.map((note, i) => (
+        <p className={proof.changed && !i ? "change-note" : ""} key={i}>
+          {note}
+        </p>
+      ))}
+      {!!rows.length && (
+        <ol>
+          {rows.map((row, i) => (
+            <li key={i}>
+              <Link to={row.to!} onClick={leave}>
+                <span className="pf-item-meta">
+                  <span className={"pf-due-" + row.window}>{row.deadline}</span>
+                  {row.note && <time>{row.note}</time>}
+                  {row.priority === 0 && <b>{t("紧急", "Urgent")}</b>}
+                </span>
+                <span className="pf-item-title">{row.value}</span>
+                <span className="pf-item-ref">
+                  {row.nature === "task" ? t("任务", "Task") : t("提醒", "Reminder")} · {row.label}
+                </span>
+                <ArrowUpRight size={15} />
+              </Link>
+              {row.nature === "signal" && row.step && <p>{row.step}</p>}
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  )
+}
+
 export function EvidencePanel({
   proof,
   active,
@@ -63,6 +125,7 @@ export function EvidencePanel({
 }) {
   const { t } = useLang()
   const { refresh } = useApp()
+  if (proof.agenda) return <Worklist proof={proof} leave={close} />
   const go = () => {
     if (proof.attention) refresh()
     close()

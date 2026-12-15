@@ -114,7 +114,9 @@ export function Origin({ reply }: { reply: Answer }) {
     return (
       <small>
         <HardDrive size={14} />
-        {t("本地规则", "Local rules")}
+        {reply.proof?.agenda
+          ? t("本地查询 · 待处理事项", "Local query · Action center")
+          : t("本地规则", "Local rules")}
       </small>
     )
   if (!call)
@@ -131,7 +133,10 @@ export function Origin({ reply }: { reply: Answer }) {
         {providerTitle(call.provider, t)} · {call.model}
         {call.scope === "question" && t(" · 意图识别，数据本地核算", " · Interpretation, local figures")}
         {call.scope === "fields" && t(" · 字段建议", " · Field suggestion")}
-        {call.scope === "guidance" && t(" · 对话指引", " · Guidance")}
+        {call.scope === "guidance" &&
+          (reply.proof?.agenda
+            ? t(" · 识别意图，本地查待办", " · Interpretation, local worklist")
+            : t(" · 对话指引", " · Guidance"))}
       </span>
     </small>
   )

@@ -193,6 +193,73 @@
   border-radius: 6px;
   padding: 8px 10px;
 }
+.pf-worklist-top,
+.pf-worklist-top a,
+.pf-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.pf-worklist-top {
+  color: var(--dark);
+  justify-content: space-between;
+}
+.pf-worklist-top a {
+  min-height: 32px;
+  color: var(--teal);
+  gap: 3px;
+  font-weight: 650;
+}
+.pf-worklist .basis-at {
+  margin: 2px 0 10px;
+}
+.pf-worklist ol {
+  list-style: none;
+  border: 1px solid var(--line);
+  margin: 10px 0 0;
+  padding: 0;
+  border-radius: 9px;
+  overflow: hidden;
+  background: #fff;
+}
+.pf-worklist li > a {
+  grid-template-columns: minmax(0, 1fr) 15px;
+  line-height: 1.45;
+}
+.pf-worklist li a svg {
+  grid-column: 2;
+  grid-row: 1 / 4;
+}
+.pf-worklist li > p {
+  margin: 0;
+  padding: 0 12px 10px;
+}
+.pf-worklist a:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: -2px;
+}
+.pf-item-meta,
+.pf-item-ref {
+  font-size: 11px;
+  color: #546870;
+  font-variant-numeric: tabular-nums;
+}
+.pf-item-meta > span {
+  font-weight: 650;
+}
+.pf-item-meta b,
+.pf-due-late {
+  color: var(--red);
+}
+.pf-due-today {
+  color: #875411;
+}
+.pf-item-title {
+  font-size: 13px;
+  color: var(--dark);
+  font-weight: 600;
+}
 @media (max-width: 410px) {
   .copilot .tracking-form .tracking-fields {
     grid-template-columns: minmax(0, 1fr) auto;

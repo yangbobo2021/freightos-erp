@@ -142,6 +142,9 @@ export function Assistant({
       .then(onCollapse)
       .catch(() => {})
   }
+  const leaveWorklist = () => {
+    if (window.matchMedia("(max-width: 999px)").matches) collapse()
+  }
   const [query, set] = useState(context.question || "")
   const [results, record] = useState<Entry[]>([])
   const [remote, enable] = useState(false)
@@ -149,7 +152,10 @@ export function Assistant({
   const entry = useRef<HTMLButtonElement>(null)
   const [tracking, setTracking] = useState<TrackingKey>()
   const [scope, setScope] = useState<
-    | (Pick<Proof, "title" | "options" | "context" | "tracking" | "preset" | "report" | "comparison"> & {
+    | (Pick<
+        Proof,
+        "title" | "options" | "context" | "tracking" | "preset" | "report" | "comparison" | "agenda"
+      > & {
         intro?: string
       })
     | undefined
@@ -210,7 +216,8 @@ export function Assistant({
     if (previous.current === pageKey) return
     previous.current = pageKey
     setJob(undefined)
-    setScope(undefined)
+    // A personal agenda is independent of the page opened to check its source.
+    setScope((last) => (last?.agenda ? last : undefined))
   }, [pageKey])
   function write(text: string) {
     set(text)
@@ -360,6 +367,17 @@ export function Assistant({
       toggle(false)
     }
   }
+  const suggestions = (
+    scope?.options.length || scope?.tracking
+      ? scope.options
+      : results.at(-1)?.data?.guidance?.options.length
+        ? []
+        : prompts
+  ).map((text) => (
+    <button className="source" key={text} disabled={busy} onClick={() => request(text)}>
+      {text}
+    </button>
+  ))
   return (
     <Frame task={task} busy={busy} close={close} collapse={collapse} hidden={hidden} resume={resume}>
       {catalog && (
@@ -551,7 +569,7 @@ export function Assistant({
                     <Copy value={entry.data.answer} />
                   </div>
                   {entry.data.degraded && <Fallback reply={entry.data} />}
-                  <p className="prose">{entry.data.answer}</p>
+                  <p className="prose">{entry.data.proof?.agenda?.summary ?? entry.data.answer}</p>
                   {i === results.length - 1 && (
                     <NextReads
                       reply={entry.data}
@@ -595,7 +613,7 @@ export function Assistant({
                       busy={busy}
                       active={entry.data.proof === scope}
                       ask={request}
-                      close={close}
+                      close={entry.data.proof.agenda ? leaveWorklist : close}
                     />
                   )}
                   {entry.data.offers.map((rate) => (
@@ -628,7 +646,12 @@ export function Assistant({
             <TrackingForm current={tracking} busy={busy} change={setTracking} submit={request} />
           ) : (
             <>
-              <div className="sources suggested-steps">
+              <div
+                key={scope?.agenda ? "agenda-" + results.length : "general"}
+                className="sources suggested-steps"
+                data-worklist={scope?.agenda ? "active" : undefined}
+              >
+                {scope?.agenda && suggestions}
                 {trial && (
                   <button
                     type="button"
@@ -664,16 +687,7 @@ export function Assistant({
                     </button>
                   </>
                 )}
-                {(scope?.options.length || scope?.tracking
-                  ? scope.options
-                  : results.at(-1)?.data?.guidance?.options.length
-                    ? []
-                    : prompts
-                ).map((text) => (
-                  <button className="source" key={text} disabled={busy} onClick={() => request(text)}>
-                    {text}
-                  </button>
-                ))}
+                {!scope?.agenda && suggestions}
               </div>
               <form
                 ref={form}

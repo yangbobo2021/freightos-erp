@@ -150,6 +150,16 @@ test("An office selects its provider, verifies a greeting and follows a suggesti
     expect(filtered.proof.report.scope.f_mode).toBe("air")
     expect(filtered.proof.report.scope.f_direction).toBe("export")
     await picture(p, "local-data")
+    const work = await ask(p, "今天有哪些任务需要我跟踪处理？")
+    expect(work.mode).toBe(provider)
+    expect(work.model_call.model).toBe(model)
+    expect(work.proof.agenda.filters).toEqual({ scope: "mine", window: "due" })
+    await expect(chat.locator(".pf-model-origin").last()).toContainText("本地查待办")
+    const late = await ask(p, "只看逾期的")
+    expect(late.mode).toBe("local")
+    expect(late.proof.agenda.filters).toEqual({ scope: "mine", window: "late" })
+    expect(late.model_call).toBeUndefined()
+    await expect(chat.locator(".answer").last()).toContainText("本地查询 · 待处理事项")
   } finally {
     await add("team", { action: "ai", active: false })
   }
