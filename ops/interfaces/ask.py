@@ -157,7 +157,8 @@ class WorkAssistant(Assistant):
             topic = guide.kind(text)
             if work.get("agent"):
                 ctx = facts.Context(request, work, view, item)
-                ctx.intent = intent.identify(ctx, text)
+                if topic not in ("hello", "help", "identity", "thanks"):
+                    ctx.intent = intent.identify(ctx, text)
                 request.assistant_context = ctx
                 if selected:
 

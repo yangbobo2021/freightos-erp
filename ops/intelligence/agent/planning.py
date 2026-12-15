@@ -298,6 +298,14 @@ def read(ctx, q, plan):
         notes.append(
             q.t("工作清单不限于当前选择的记录。", "This list extends beyond the current selection.")
         )
+    # An empty calendar date is useful in a short plan. Never turn an
+    # empty date into evidence that a person is free or the office is open.
+    if plan.get("from_on"):
+        start_date = date.fromisoformat(plan["from_on"])
+        length = (date.fromisoformat(plan["through"]) - start_date).days + 1
+        if length <= 14:
+            for offset in range(length):
+                result["days"][str(start_date + calendar.DAY * offset)].setdefault("count", 0)
     days = [
         dict(
             date=key,

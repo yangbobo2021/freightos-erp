@@ -4,6 +4,7 @@ import { Link } from "react-router-dom"
 import { useApp, useLang } from "../api"
 import type { Prompt } from "../decisions"
 import { Prepare } from "../studio"
+import { WorkPlan, type Plan } from "../companion/plan"
 import "./proof.css"
 
 type Evidence = {
@@ -18,10 +19,14 @@ type Evidence = {
   deadline?: string
   step?: string
   priority?: number
+  reason?: string
+  away?: boolean
+  overlap?: boolean
 }
 
 export interface Proof {
   title: string
+  schedule?: Plan
   agenda?: {
     total: number
     summary: string
@@ -62,12 +67,23 @@ export interface Proof {
   plan: Prompt | null
 }
 
-function Worklist({ proof, leave }: { proof: Proof; leave: () => void }) {
+function Worklist({
+  proof,
+  leave,
+  adjust,
+}: {
+  proof: Proof
+  leave: () => void
+  adjust?: (text: string) => void
+}) {
   const { t } = useLang()
   const { agenda, rows } = proof
   if (!agenda) return null
   return (
-    <section className="answer-basis pf-worklist" aria-label={t("我的待办", "My worklist")}>
+    <section
+      className="answer-basis pf-worklist"
+      aria-label={proof.schedule?.team ? t("团队工作量", "Team workload") : t("我的待办", "My worklist")}
+    >
       <div className="pf-worklist-top">
         <b>{proof.title}</b>
         <Link to={proof.to} onClick={leave}>
@@ -80,6 +96,14 @@ function Worklist({ proof, leave }: { proof: Proof; leave: () => void }) {
       <p className="basis-at">
         {proof.office} · {proof.as_of.slice(0, 16).replace("T", " ")} · {proof.zone}
       </p>
+      {proof.schedule && (
+        <WorkPlan
+          plan={proof.schedule}
+          leave={leave}
+          ask={(text) => adjust?.(text)}
+          disabled={!adjust}
+        />
+      )}
       {proof.notes.map((note, i) => (
         <p className={proof.changed && !i ? "change-note" : ""} key={i}>
           {note}
@@ -94,6 +118,8 @@ function Worklist({ proof, leave }: { proof: Proof; leave: () => void }) {
                   <span className={"pf-due-" + row.window}>{row.deadline}</span>
                   {row.note && <time>{row.note}</time>}
                   {row.priority === 0 && <b>{t("紧急", "Urgent")}</b>}
+                  {row.away && <b>{t("需核对交接", "Check cover")}</b>}
+                  {row.overlap && <b>{t("同一时刻", "Coincident")}</b>}
                 </span>
                 <span className="pf-item-title">{row.value}</span>
                 <span className="pf-item-ref">
@@ -101,6 +127,7 @@ function Worklist({ proof, leave }: { proof: Proof; leave: () => void }) {
                 </span>
                 <ArrowUpRight size={15} />
               </Link>
+              {row.reason && <p>{row.reason}</p>}
               {row.nature === "signal" && row.step && <p>{row.step}</p>}
             </li>
           ))}
@@ -115,17 +142,20 @@ export function EvidencePanel({
   active,
   busy,
   ask,
+  planAction,
   close,
 }: {
   proof: Proof
   active: boolean
   busy: boolean
   ask: (text: string) => void
+  planAction?: (text: string) => void
   close: () => void
 }) {
   const { t } = useLang()
   const { refresh } = useApp()
-  if (proof.agenda) return <Worklist proof={proof} leave={close} />
+  if (proof.agenda)
+    return <Worklist proof={proof} leave={close} adjust={active && !busy ? planAction : undefined} />
   const go = () => {
     if (proof.attention) refresh()
     close()

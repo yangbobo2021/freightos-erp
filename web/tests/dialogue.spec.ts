@@ -137,7 +137,8 @@ test("An office selects its provider, verifies a greeting and follows a suggesti
     const hello = await ask(p, "你好")
     expect(hello.mode).toBe(provider)
     expect(hello.model_call.model).toBe(model)
-    expect(hello.model_call.scope).toBe("guidance")
+    expect(hello.model_call.scope).toBe("context")
+    expect(hello.agent.shared_counts).toBe(false)
     await expect(chat.locator(".pf-model-origin").last()).toContainText(model)
     await expect(chat.getByRole("link", { name: "回执 AI-" + hello.model_call.id })).toHaveAttribute(
       "href",

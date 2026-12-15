@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react"
 import { useApp, useLang } from "../api"
 import { useDesk } from "./view"
 import { pagePath } from "./types"
+import type { AgentOptions } from "./preferences"
 import type { Scope, Draft, Thread, View, Pointer, Proposal, Answer, Tab } from "./types"
 
 type Parts = Pick<Thread, "draft" | "view" | "scope" | "title" | "steps" | "step" | "state">
@@ -146,6 +147,7 @@ export function useTask() {
     active: View,
     carry: boolean,
     signal: AbortSignal,
+    preferences?: AgentOptions,
     stillSelected?: () => boolean,
   ) {
     window.clearTimeout(timer.current)
@@ -169,6 +171,7 @@ export function useTask() {
         carry,
         label,
         fallback: true,
+        agent: preferences,
       }
       // A queued autosave can outlive the choice in another tab.
       if (stillSelected && !stillSelected())

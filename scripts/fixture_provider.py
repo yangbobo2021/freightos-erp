@@ -41,7 +41,7 @@ def respond(url, *, json, headers, timeout, **transport):
         system, user = json["messages"]
         assert system["role"] == "system" and user["role"] == "user"
         schema = codec.loads(system["content"].splitlines()[-1])
-        body = answer(codec.loads(user["content"]), schema)
+        body = answer(codec.loads(user["content"]), schema, system["content"])
         return httpx.Response(
             200,
             json={
@@ -63,10 +63,49 @@ def respond(url, *, json, headers, timeout, **transport):
     assert len(json["input"]) == 1 and len(json["input"][0]["content"]) == 1
     context = codec.loads(json["input"][0]["content"][0]["text"])
     schema = json["text"]["format"]["schema"]
-    return completed(url, answer(context, schema))
+    return completed(url, answer(context, schema, json["instructions"]))
 
 
-def answer(context, schema):
+def contextual(context, schema, system):
+    assert set(context) == {"question", "options"}
+    facts = codec.loads(system.split("Verified system context\n")[1].splitlines()[0])
+    assert set(facts["tools"]) == set(schema["properties"]["tools"]["items"]["enum"])
+    assert facts["now"].startswith(facts["today"]) and facts["weekday"] and facts["zone"]
+    assert facts["user"] == "self"
+    assert not {"name", "office", "history", "selected"} & set(facts)
+    question = context["question"]
+    if question in ("你好", "我可以做什么？", "你能做什么？"):
+        reply = conversation(context)
+        return dict(tools=[], answer=reply["answer"], options=reply["options"])
+    if question == "今天几月几号？":
+        assert "my_open_work" not in facts
+        tool = "get_business_calendar"
+    elif question == "我是谁？":
+        tool = "get_me"
+    elif question in (
+        "今天有哪些任务需要我跟踪处理？",
+        "今天我的工作篮子里压了哪些活儿？",
+        "未来三天我有哪些事情需要处理？帮我安排一下优先级。",
+        "取消请假假设",
+        "安排我未来三天的工作",
+    ) or question.startswith("如果我 "):
+        if question.startswith("如果我 "):
+            assert facts["previous_plan"]["through"] and facts["constraints"]["away"]
+        tool = "get_my_tasks"
+    else:
+        raise AssertionError("Unexpected contextual prompt")
+    assert tool in facts["tools"]
+    return dict(tools=[tool], answer="", options=[])
+
+
+def answer(context, schema, instructions=""):
+    if schema and "tools" in schema["properties"]:
+        return contextual(context, schema, instructions)
+    if set(context) == {"counts", "options"}:
+        assert set(context["counts"]) == set(context["options"])
+        assert all(type(v) is int and v > 0 for v in context["counts"].values())
+        key = "away" if context["counts"].get("away") else next(iter(context["counts"]))
+        return dict(focus=[key], reason="先与责任人核对时限和交接凭据。")
     if set(context) == {"question", "options"}:
         return conversation(context)
     if set(context) == {"phrase", "fields"}:

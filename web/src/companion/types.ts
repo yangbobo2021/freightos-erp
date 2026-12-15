@@ -147,16 +147,30 @@ export type Thread = Summary & {
   turns: Turn[]
   more: boolean
 }
+export type ModelAttempt = {
+  id?: number
+  provider: string
+  model: string
+  scope: string
+  purpose: string
+  status: "returned" | "failed"
+  failure?: string
+  usage?: { input: number; output: number }
+  elapsed_ms?: number
+  estimate?: { amount: string; currency: string }
+}
 export interface Answer {
   guidance?: { kind: string; options: { key: string; title: string }[] }
-  model_call?: {
-    id?: number
-    provider: string
-    model: string
-    scope: string
-    purpose: string
-    status: "returned" | "failed"
-    failure?: string
+  model_call?: ModelAttempt
+  model_calls?: ModelAttempt[]
+  agent?: {
+    tool: string
+    now: string
+    weekday: string
+    zone: string
+    shared_counts: boolean
+    steps: { tool: string; title: string }[]
+    supplements?: { tool: string; text: string }[]
   }
   proof?: Proof
   offers: RateOffer[]

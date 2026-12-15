@@ -9,6 +9,7 @@ import {
   ChartColumn,
   PackageSearch,
   Ship,
+  SlidersHorizontal,
   Sparkles,
   ShieldCheck,
   X,
@@ -25,7 +26,9 @@ import { EvidencePanel, type Proof } from "./questions/proof"
 import { MetricCatalog } from "./questions/catalog"
 import { TrackingForm, type TrackingKey } from "./questions/tracking"
 
-import { availability, Fallback, NextReads, Origin, providerTitle } from "./companion/model"
+import { availability, Fallback, NextReads, Origin, providerTitle, ToolTrace } from "./companion/model"
+import { ContextPanel } from "./companion/context"
+import { useAgentPreferences } from "./companion/preferences"
 import { useChatMode } from "./companion/chatMode"
 import { Frame } from "./companion/frame"
 import { SelectedJob } from "./companion/selection"
@@ -149,6 +152,8 @@ export function Assistant({
   const [query, set] = useState(context.question || "")
   const [results, record] = useState<Entry[]>([])
   const mode = useChatMode()
+  const preferences = useAgentPreferences()
+  const [profile, displayProfile] = useState(false)
   const [localEdit, editLocally] = useState(false)
   const [catalog, browse] = useState(false)
   const entry = useRef<HTMLButtonElement>(null)
@@ -191,6 +196,7 @@ export function Assistant({
   const controller = useRef<AbortController | null>(null)
   const form = useRef<HTMLFormElement>(null)
   function resume(item?: Thread) {
+    displayProfile(false)
     const messages: Entry[] = []
     for (const turn of item?.turns || []) {
       if (turn.kind === "answer" && turn.answer && turn.instruction)
@@ -263,6 +269,7 @@ export function Assistant({
         ]
       : [
           t("今天优先处理什么？", "What needs attention today?"),
+          t("安排我未来三天的工作", "Plan my work for the next three days"),
           t("打开空运出口单票", "Open air export shipments"),
           t("本月票量按运输方式", "Shipment volume this month by mode"),
           ...(!commercial.includes(ws.role)
@@ -308,7 +315,7 @@ export function Assistant({
     text: string,
     key?: TrackingKey,
     metric?: { selection: Record<string, string>; carry: boolean },
-    source: "chat" | "choice" | "local" = "chat",
+    source: "chat" | "choice" | "local" | "plan" = "chat",
   ) {
     const question = text.trim()
     if (busy || !question || task.thread?.state === "done") return
@@ -319,6 +326,15 @@ export function Assistant({
     try {
       const localChoice = source === "choice"
       const external = modelSelected && source === "chat" && !key && !metric
+      const prefs =
+        !key &&
+        !metric &&
+        (source === "chat" || source === "plan") &&
+        !scope?.tracking &&
+        !scope?.comparison &&
+        !localEdit
+          ? preferences.options(external)
+          : undefined
       const include = metric ? metric.carry : !key && carry && !localChoice
       const active =
         job?.shipment && !view.selected?.length && !metric && !key
@@ -347,7 +363,8 @@ export function Assistant({
         active,
         include,
         ctrl.signal,
-        external ? mode.current : undefined,
+        prefs,
+        external ? () => mode.current() && (!prefs?.share_counts || preferences.allowed()) : undefined,
       )
       if (!ctrl.signal.aborted) {
         continueWith(true)
@@ -416,6 +433,7 @@ export function Assistant({
             }
             onClick={() => {
               editLocally(false)
+              if (modelSelected) preferences.share(false)
               mode.choose(!modelSelected)
             }}
           >
@@ -465,8 +483,33 @@ export function Assistant({
                 : ws.name}
             </span>
           )}
+          {!tracking && !scope?.tracking && !scope?.comparison && (
+            <button
+              type="button"
+              disabled={busy}
+              className="pf-context-toggle"
+              aria-expanded={profile}
+              aria-label={t("问答上下文", "Chat context")}
+              title={t("核对身份、时间和资料范围", "Check identity, time and data sharing")}
+              onClick={() => displayProfile(!profile)}
+            >
+              <SlidersHorizontal size={14} />
+              <span>{t("上下文", "Context")}</span>
+            </button>
+          )}
         </div>
-        {!modelSelected && !tracking && !scope?.tracking && !scope?.comparison && (
+        {profile && (
+          <ContextPanel
+            task={task}
+            preferences={preferences}
+            remote={modelSelected}
+            provider={provider}
+            view={view}
+            carry={carry}
+            close={() => displayProfile(false)}
+          />
+        )}
+        {!profile && !modelSelected && !tracking && !scope?.tracking && !scope?.comparison && (
           <div className="pf-model-state">
             <span>
               {localReason ||
@@ -481,7 +524,7 @@ export function Assistant({
             )}
           </div>
         )}
-        <div className="chatlog" role="log">
+        <div className="chatlog" role="log" hidden={profile}>
           {task.thread?.more && (
             <button
               className="plain link"
@@ -584,6 +627,7 @@ export function Assistant({
                   </div>
                   {entry.data.degraded && <Fallback reply={entry.data} />}
                   <p className="prose">{entry.data.proof?.agenda?.summary ?? entry.data.answer}</p>
+                  <ToolTrace reply={entry.data} />
                   {i === results.length - 1 && (
                     <NextReads
                       reply={entry.data}
@@ -627,6 +671,11 @@ export function Assistant({
                       busy={busy}
                       active={entry.data.proof === scope}
                       ask={request}
+                      planAction={
+                        i === results.length - 1 && !query.trim() && task.thread?.state !== "done"
+                          ? (text) => void request(text, undefined, undefined, "plan")
+                          : undefined
+                      }
                       close={entry.data.proof.agenda ? leaveWorklist : close}
                     />
                   )}
@@ -655,7 +704,7 @@ export function Assistant({
           )}
           <div ref={bottom} />
         </div>
-        <div className="chat-footer">
+        <div className="chat-footer" hidden={profile}>
           {tracking ? (
             <TrackingForm current={tracking} busy={busy} change={setTracking} submit={request} />
           ) : (
@@ -761,9 +810,13 @@ export function Assistant({
                 : modelSelected
                   ? t(
                       provider +
-                        " 可接收问题及相关摘要。普通对话和报表识别只发本次问题与选项，字段辨认只发短语和选项。账单本地核对。本浏览器记住问答选择。",
+                        " 可接收问题、时间、岗位、视图和计划摘要。" +
+                        (preferences.sharing ? "已共享工作量计数。" : "工作量计数留在本地。") +
+                        "可在上方核对上下文。",
                       provider +
-                        " may receive questions and summaries. Chat and report routing send the question and options only. Field matching sends the phrase and options. Bills stay local. This browser remembers your choice.",
+                        " receives questions, time, role, view and plan context. " +
+                        (preferences.sharing ? "Counts shared." : "Counts stay local.") +
+                        " Review in Context.",
                     )
                   : t(
                       "对话和草稿在本机构留存。业务变更需预览确认。",

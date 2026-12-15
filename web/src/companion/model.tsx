@@ -112,11 +112,16 @@ export function Origin({ reply }: { reply: Answer }) {
   const { t } = useLang()
   const { workspace } = useApp()
   const call = reply.model_call
-  const receipt = call?.id && auditors.includes(workspace.role) && (
-    <Link className="link pf-model-receipt" to={"/audit/" + call.id}>
-      {t("回执", "Receipt")} AI-{call.id}
-    </Link>
-  )
+  const receipt =
+    auditors.includes(workspace.role) &&
+    (reply.model_calls ?? (call ? [call] : [])).map(
+      (item) =>
+        item.id && (
+          <Link key={item.id} className="link pf-model-receipt" to={"/audit/" + item.id}>
+            {t("回执", "Receipt")} AI-{item.id}
+          </Link>
+        ),
+    )
   if (reply.mode === "local")
     return (
       <small className="pf-reply-source">
@@ -126,7 +131,9 @@ export function Origin({ reply }: { reply: Answer }) {
             ? t("本地查询 · 待处理事项", "Local query · Action center")
             : t("本地规则", "Local rules")}
           {reply.degraded || call
-            ? t(" · 模型未成功返回", " · Model call failed")
+            ? reply.model_calls?.length === 2
+              ? t(" · 意图已核对，模型建议不可用", " · Intent verified, advice unavailable")
+              : t(" · 模型未成功返回", " · Model call failed")
             : t(" · 未调用模型", " · No model call")}
         </span>
         {receipt}
@@ -146,13 +153,69 @@ export function Origin({ reply }: { reply: Answer }) {
         {providerTitle(call.provider, t)} · {call.model}
         {call.scope === "question" && t(" · 意图识别，数据本地核算", " · Interpretation, local figures")}
         {call.scope === "fields" && t(" · 字段建议", " · Field suggestion")}
-        {call.scope === "guidance" &&
+        {call.scope === "plan_counts" &&
+          t(" · 工作量建议，本地查待办", " · Workload advice, local worklist")}
+        {["guidance", "context", "context_counts"].includes(call.scope) &&
           (reply.proof?.agenda
             ? t(" · 识别意图，本地查待办", " · Interpretation, local worklist")
-            : t(" · 模型答复", " · Model reply"))}
+            : reply.agent?.steps.length
+              ? t(" · 调用本地工具", " · Local tool read")
+              : t(" · 模型答复", " · Model reply"))}
       </span>
       {receipt}
     </small>
+  )
+}
+
+export function ToolTrace({ reply }: { reply: Answer }) {
+  const { t } = useLang()
+  const agent = reply.agent
+  if (!agent) return null
+  const calls = reply.model_calls || []
+  const tools = agent.steps.map((s) => s.title).join(" · ")
+  return (
+    <>
+      {reply.proof?.agenda && agent.supplements?.map((s) => <p key={s.tool}>{s.text}</p>)}
+      <details className="pf-tool-trace">
+        <summary>
+          {t("核对依据", "Check sources")} · {tools || t("对话上下文", "Conversation context")}
+        </summary>
+        <div>
+          <span>
+            {agent.now.slice(0, 16).replace("T", " ")} · {agent.weekday} · {agent.zone}
+          </span>
+          {calls.map((call) => (
+            <section key={call.id}>
+              <strong>
+                AI-{call.id} ·{" "}
+                {call.scope === "plan_counts"
+                  ? t("工作量建议", "Workload advice")
+                  : call.scope === "context_counts"
+                    ? t("本次问题、上下文和本人工作量计数", "Question, context and my workload counts")
+                    : t("本次问题和基础上下文", "Question and basic context")}
+              </strong>
+              <span>
+                {call.status === "returned" ? t("校验通过", "Validated") : t("未通过", "Failed")}
+                {call.elapsed_ms != null && " · " + (call.elapsed_ms / 1000).toFixed(2) + " s"}
+                {call.usage
+                  ? " · " + (call.usage.input + call.usage.output) + " tokens"
+                  : t(" · 用量未知", " · Usage unknown")}
+                {call.estimate
+                  ? " · " + t("估算 ", "Est. ") + call.estimate.currency + " " + call.estimate.amount
+                  : t(" · 费用未知", " · Cost unknown")}
+              </span>
+            </section>
+          ))}
+          <span>
+            {!calls.length
+              ? t("本轮没有向外部模型发送资料。", "No data sent to an external model this turn.")
+              : agent.shared_counts
+                ? t("仅共享本人工作分类计数，未附加任务原文。", "Counts shared without task text.")
+                : t("未附加工作量计数或历史原文。", "No workload counts or raw chat history attached.")}
+          </span>
+        </div>
+      </details>
+    </>
   )
 }
 
