@@ -80,8 +80,19 @@ class RoutingTests(PlanningCase):
         self.reserve(option, 400)
         self.reserve(option, partial=True)
         self.assertEqual(RoadOrder.objects.get(state="planned").reference, "HOT")
-        self.assertEqual(RoadOrder.objects.filter(state="open").count(), 2)
-        self.assertEqual(len(RoadPlan.objects.get().summary["skipped"]), 2)
+        unfinished = [
+            (orders[i]["id"], orders[i]["number"], ref) for i, ref in [(0, "SLOW"), (2, "WHOLE")]
+        ]
+        self.assertCountEqual(
+            RoadOrder.objects.filter(state="open").values_list("pk", "number", "reference"),
+            unfinished,
+        )
+        decisions = RoadPlan.objects.get().summary["skipped"]
+        self.assertCountEqual(
+            [(r["order"], r["number"], r["reference"]) for r in decisions], unfinished
+        )
+        for row in decisions:
+            self.assertTrue(row["reason"].strip())
         self.assertIn("已有未结束", str(self.solve(m, [orders[0]], [self.team(duty)])))
 
     def test_multiple_teams_objectives_and_pinned_crew(self):

@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from ops.fulfilment.models import Fulfilment
 from ops.fulfilment.packing import boxes
 from ops.fulfilment.shipping import measures
-from ops.models import Task
+from ops.models import Container, Task
 from ops.road.models import RoadPlace
 from ops.road.places import ranges
 
@@ -167,8 +167,10 @@ class CartageTests(RoadCase):
         self.act(a, "void", self.proof)
 
     def test_empty_and_loaded_boxes_do_not_consume_same_cargo_or_release_early(self):
-        j = self.job(direction="import")
+        j = self.job(direction="import", quantity=2)
         b = self.create("containers", dict(shipment=j["id"], code="CSQU3054383"))
+        peer = self.create("containers", dict(shipment=j["id"], code="MSCU6639870"))
+        link = f"containers/{b['id']}/release"
         data = dict(
             shipment=j["id"],
             container=b["id"],
@@ -181,6 +183,9 @@ class CartageTests(RoadCase):
         self.create_move(400, **dict(data, equipment="20GP"))
         self.create_move(400, **dict(data, kind="export"))
         loaded = self.create_move(**data)
+        self.create_move(**dict(data, container=peer["id"], reference="PEER"))
+        self.call("post", link, {"reason": "Depot"}, 400, b["version"])
+        self.assertFalse(Container.objects.filter(returned=True).exists())
         self.create_move(400, **dict(data, reference="SECOND"))
         self.create_move(400, **dict(data, reference="E", purpose="empty", kind="empty"))
         empty = self.create_move(
@@ -189,10 +194,16 @@ class CartageTests(RoadCase):
             )
         )
         self.act(loaded, "void", self.proof)
-        link = f"containers/{b['id']}/release"
         self.call("post", link, {"reason": "Depot"}, 400, b["version"])
         self.act(empty, "void", self.proof)
         self.call("post", link, {"reason": "Depot"}, 200, b["version"])
+        self.assertEqual(
+            list(Container.objects.filter(returned=True).values_list("id", flat=True)), [b["id"]]
+        )
+        self.call(
+            "post", f"containers/{peer['id']}/release", {"reason": "Depot"}, 400, peer["version"]
+        )
+        self.assertFalse(Container.objects.get(pk=peer["id"]).returned)
         self.create_move(400, **data)
 
     def test_chassis_and_special_goods_require_matching_actuals(self):

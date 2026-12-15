@@ -7,7 +7,7 @@ class TripCase(PlanningCase):
         self.duty, self.order, self.road, self.schedule, self.trip = self.stage(**kw)
 
     def do(self, action, minute, code=200, **kw):
-        return self.act(self.trip, action, dict(at=self.t(minute), **self.proof, **kw), code)
+        return self.act(self.trip, action, dict(self.proof, at=self.t(minute), **kw), code)
 
     def point(self, action, index, minute, code=200, **kw):
         return self.do(

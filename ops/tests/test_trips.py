@@ -1,8 +1,9 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
+from datetime import datetime
 from uuid import uuid4
 
 from ops.models import Role
-from ops.road.models import RoadEvent, RoadRun, RoadStop
+from ops.road.models import RoadEvent, RoadReceipt, RoadRun, RoadStop
 
 from .trips import TripCase
 
@@ -18,14 +19,14 @@ class TripTests(TripCase):
         self.point("work", 1, -134, 400)
         self.point("work", 1, -129)
         self.batch(1, -128, code=400, order="WRONG")
-        self.batch(1, -128, pieces=2)
+        self.batch(1, -128, pieces=2, witness="A clerk", evidence="Collection 01")
         self.activity(self.duty, -127, "drive", "driver", 400)
         self.batch(1, -122, ref="receipt", pieces=1, code=400)
         self.assertEqual(self.extra(self.trip)["pieces"], 2)
         self.assertEqual(self.extra(self.order)["state"], "released")
         self.batch(1, -122, ref="TWO", pieces=4, code=400)
         self.point("leave", 1, -120, 400)
-        self.batch(1, -119, ref="TWO", pieces=3)
+        self.batch(1, -119, ref="TWO", pieces=3, witness="A lead", evidence="Collection 02")
         self.assertEqual(self.extra(self.order)["state"], "collected")
         self.point("leave", 1, -117)
         self.assertEqual(self.extra(self.duty)["activity"], "drive")
@@ -34,10 +35,10 @@ class TripTests(TripCase):
         self.assertEqual(self.extra(self.duty)["activity"], "work")
         self.point("work", 2, -101, 400)
         self.point("work", 2, -98)
-        self.batch(2, -96, pieces=3)
+        self.batch(2, -96, pieces=3, witness="B clerk", evidence="Delivery 01")
         self.assertEqual(self.extra(self.order)["accepted"], 3)
         self.assertEqual(self.extra(self.order)["state"], "collected")
-        self.batch(2, -89, "FINAL", 2)
+        self.batch(2, -89, "FINAL", 2, witness="B lead", evidence="Delivery 02")
         self.assertEqual(self.extra(self.order)["disposition"], "signed")
         self.point("leave", 2, -87)
         self.point("arrive", 3, -75, km=32024)
@@ -49,7 +50,31 @@ class TripTests(TripCase):
             ("24", "14", 28, 6),
         )
         self.assertEqual(RoadStop.objects.get(sequence=2).details["observed_drive"], 16)
-        self.assertEqual(RoadEvent.objects.filter(kind="batch").count(), 4)
+        batches = RoadEvent.objects.filter(kind="batch").order_by("at")
+        self.assertEqual(batches.count(), 4)
+        self.assertEqual(RoadReceipt.objects.count(), 4)
+        for event, (index, station, minute, count, reference, witness, basis) in zip(
+            batches,
+            [
+                (1, self.a, -128, 2, "RECEIPT", "A clerk", "Collection 01"),
+                (1, self.a, -119, 3, "TWO", "A lead", "Collection 02"),
+                (2, self.b, -96, 3, "RECEIPT", "B clerk", "Delivery 01"),
+                (2, self.b, -89, 2, "FINAL", "B lead", "Delivery 02"),
+            ],
+            strict=True,
+        ):
+            self.assertEqual(
+                (event.run_id, event.stop.order_id, event.stop.sequence, event.stop.place_id),
+                (self.trip["id"], self.order["id"], index, station["id"]),
+            )
+            self.assertEqual(
+                (event.at, event.pieces, event.reference, event.witness, event.evidence),
+                (datetime.fromisoformat(self.t(minute)), count, reference, witness, basis),
+            )
+            receipt = RoadReceipt.objects.get(event=event)
+            self.assertEqual(
+                (receipt.reference, receipt.witness, receipt.state), (reference, witness, "active")
+            )
         self.finish(self.duty, 400, km=32022)
         self.finish(self.duty, km=32024)
         self.assertEqual(self.extra(self.duty)["elapsed"]["driven"], 28)
@@ -109,23 +134,55 @@ class TripTests(TripCase):
         self.assertEqual(self.extra(self.order)["state"], "open")
 
     def test_atomic_reassignment_rechecks_new_team_before_releasing_old(self):
-        self.mount()
+        self.duty = self.plan()
+        self.order = self.move("EARLY", collect_by=self.t(24))
+        late = self.move("LATER", collect_by=self.t(47))
+        pair = [self.order, late]
+        self.road = self.matrix()
+        option = self.solve(self.road, pair, [self.team(self.duty)])[0]
+        self.schedule = self.reserve(option)
+        run = self.extra(self.schedule)["runs"][0]
+        self.trip = dict(id=run, link=f"/work/road-runs/{run}")
         self.offer()
         duty = self.second_shift()
+
+        def owners(active, shift, state):
+            target = RoadRun.objects.get(pk=active)
+            self.assertEqual(target.shift_id, shift["id"])
+            self.assertCountEqual(
+                RoadStop.objects.filter(run=target, order__isnull=False).values_list(
+                    "order_id", "kind"
+                ),
+                [(row["id"], kind) for row in pair for kind in ("pickup", "drop")],
+            )
+            for record in pair:
+                self.assertEqual(self.extra(record)["state"], state)
+
+        incomplete = self.act(
+            self.trip,
+            "swap",
+            dict(matrix=self.road["id"], teams=[self.team(duty, depart=self.t(28))]),
+        )["preview"]["options"]
+        self.assertEqual(len(incomplete), 1)
+        self.assertFalse(incomplete[0]["values"])
+        self.assertIn(self.order["number"], str(incomplete))
+        owners(run, self.duty, "released")
         self.act(self.trip, "swap", dict(matrix=self.road["id"], teams=[self.team(self.duty)]), 400)
         data = dict(matrix=self.road["id"], teams=[self.team(duty)])
         opt = self.act(self.trip, "swap", data)["preview"]["options"][0]
         self.accept(duty)
         self.act(self.trip, "reassign", dict(opt["values"], **self.proof), 409)
         self.assertEqual(self.extra(self.trip)["state"], "offered")
-        self.assertEqual(self.extra(self.order)["state"], "released")
+        owners(run, self.duty, "released")
+        self.assertEqual(RoadRun.objects.count(), 1)
         opt = self.act(self.trip, "swap", data)["preview"]["options"][0]
         other = self.act(self.trip, "reassign", dict(opt["values"], **self.proof))
         self.assertEqual(self.extra(self.trip)["state"], "void")
         self.assertEqual(other["slug"], "route-plans")
-        self.assertEqual(RoadRun.objects.get(state="planned").shift_id, duty["id"])
-        self.assertEqual(self.extra(self.order)["state"], "planned")
-        self.assertEqual(RoadStop.objects.filter(kind="pickup", state="planned").count(), 1)
+        fresh = RoadRun.objects.get(state="planned")
+        self.assertNotEqual(fresh.pk, run)
+        owners(fresh.pk, duty, "planned")
+        self.assertEqual(RoadStop.objects.filter(kind="pickup", state="planned").count(), 2)
 
     def test_weak_connection_replayed_receipt_does_not_duplicate_parts(self):
         self.dispatched()
