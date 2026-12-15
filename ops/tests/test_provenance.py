@@ -242,6 +242,14 @@ class ProviderChecks(IntakeCase):
         self.assertEqual(self.provider.call_count, 3)
 
     def test_bind_evidence_to_source_revision_scope_and_operator(self):
+        self.letter = dict(self.letter, body=self.letter["body"] + "\n体积：1.0 CBM")
+        # Force the matching rate to have a different id even on an empty database.
+        self.create(
+            "rates",
+            dict(self.price, destination="NLAMS", transit_days=4, valid_from=str(self.today)),
+        )
+        rate = self.create("rates", dict(self.price, transit_days=2, valid_from=str(self.today)))
+        price_key = "price-" + str(rate["id"])
         first = self.create("inbox", self.letter)
         second = self.create("inbox", dict(self.letter, sender="other@blue.example"))
         self.reply(dict(items=[item("goods", "样品", "展示样品")]))
@@ -286,9 +294,12 @@ class ProviderChecks(IntakeCase):
             self.assertEqual((proof.target, proof.changes["version"]), (source, version))
             approved.append((letter, version, sender, state, decision, result["reading"]))
         self.provider.side_effect = AssertionError("unexpected retry")
+        offered = None
         for letter, version, sender, state, decision, proof in approved:
             source = letter["id"]
-            result = self.create("briefs", dict(source=source, reading=proof))
+            result = self.create(
+                "briefs", dict(source=source, reading=proof, customer=self.client_org["id"])
+            )
             shown = result["brief"]["source"]
             self.assertEqual(
                 (shown["id"], shown["number"], shown["version"], shown["sender"], shown["state"]),
@@ -298,11 +309,27 @@ class ProviderChecks(IntakeCase):
                 (shown["subject"], shown["excerpt"]), (self.letter["subject"], self.letter["body"])
             )
             self.assertEqual(result["brief"]["model_checks"]["goods"]["decision"], decision)
+            if decision == "verified":
+                self.assertEqual(result["brief"]["block"], "")
+                (offer,) = result["brief"]["offers"]
+                self.assertEqual(
+                    (offer["rate_id"], offer["key"], offer["eligible"]),
+                    (rate["id"], price_key, True),
+                )
+                (action,) = result["brief"]["actions"]
+                self.assertEqual(
+                    (action["key"], action["type"], action["reference"]),
+                    (price_key, "quote", rate["number"]),
+                )
+                offered = action["key"]
             if decision == "review":
+                self.assertEqual(offered, price_key)
                 self.assertEqual(result["brief"]["block"], "model_review")
                 self.assertFalse(result["brief"]["actions"] or result["brief"]["offers"])
                 before = Enquiry.objects.values().get(pk=source)
-                for choice in ("collect", "price-1"):
+                plan_before = Brief.objects.values().get(pk=result["id"])
+                self.assertEqual(plan_before["state"], "review")
+                for choice in ("collect", offered):
                     self.call(
                         "post",
                         f"briefs/{result['id']}/execute",
@@ -310,11 +337,11 @@ class ProviderChecks(IntakeCase):
                         400,
                         result["version"],
                     )
-                self.assertEqual(Enquiry.objects.values().get(pk=source), before)
-                self.assertEqual(Brief.objects.get(pk=result["id"]).state, "review")
-                self.assertFalse(
-                    Task.objects.exists() or Quote.objects.exists() or Shipment.objects.exists()
-                )
+                    self.assertEqual(Enquiry.objects.values().get(pk=source), before)
+                    self.assertEqual(Brief.objects.values().get(pk=result["id"]), plan_before)
+                    self.assertFalse(
+                        Task.objects.exists() or Quote.objects.exists() or Shipment.objects.exists()
+                    )
             self.assertEqual((result["enquiry"], result["inputs"]["reading"]), (source, proof))
             self.assertEqual(result["brief"]["model_checks"]["goods"]["value"], "样品")
         self.assertEqual(self.provider.call_count, 4)

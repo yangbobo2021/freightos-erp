@@ -129,6 +129,18 @@ class EvidenceTests(SimpleTestCase):
             data = self.write("sqlite", [row], **mod)
             with self.assertRaises(ValueError):
                 inspect(data, self.run, self.rev, "sqlite", {self.backend})
+            # Read the written file with the independently selected release and run.
+            rejected, issues = self.read()
+            self.assertEqual(issues, ["sqlite: missing or invalid result file"], mod)
+            self.assertEqual(
+                rejected,
+                {
+                    "sqlite": {self.backend: "missing"},
+                    "postgres": {self.backend: "passed"},
+                    "browser": {self.browser: "passed"},
+                },
+                mod,
+            )
         for events in ([row, row], [[self.browser, "passed"]], [[self.backend, "unknown"]]):
             self.write("sqlite", events)
             self.assertTrue(self.read()[1])
@@ -311,12 +323,15 @@ class EvidenceTests(SimpleTestCase):
             self.assertIn(f"| PostgreSQL | {2 - index} | {index} | 0 | 0 |", observed)
             self.assertIn(f"| Playwright | {2 - index} | 0 | {index} | 0 |", observed)
             self.assertIn("scenarios.csv", observed)
-            self.assertIn("外部模型", pending)
-            self.assertIn("模拟", pending)
-            self.assertIn("承运人", pending)
-            self.assertIn("独立验收", pending)
-            self.assertIn("恢复", pending)
             base = "https://github.com/yangbobo2021/freightos-erp/blob/" + rev + "/"
+            self.assertEqual(
+                [s for s in pending.splitlines() if s.strip() and not s.startswith("#")],
+                [
+                    f"- [智能作业]({base}docs/intelligence.md)中的外部模型调用使用模拟响应。启用真实模型前须确认处理范围、授权与实测质量。",
+                    f"- 承运人、海关、银行等真实连接和各地资格须由对应机构核实。查看[对标范围与独立验收条件]({base}docs/benchmark.md)。",
+                    f"- 生产环境须另行验证[部署与切换]({base}docs/deployment.md)，并在隔离环境使用受控备份进行[恢复演练]({base}docs/recovery.md)。",
+                ],
+            )
             for section, paths in (
                 (
                     pending,
