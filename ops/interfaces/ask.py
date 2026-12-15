@@ -16,7 +16,7 @@ from ..foundation import providers
 from ..foundation.fingerprints import native
 from ..intelligence import guide, worklist
 from ..intelligence.agent import context as facts
-from ..intelligence.agent import intent, tools
+from ..intelligence.agent import intent, runtime, tools
 from ..models import Workspace
 from ..questions.context import Question
 from .threads import identity
@@ -159,6 +159,13 @@ class WorkAssistant(Assistant):
                 ctx = facts.Context(request, work, view, item)
                 ctx.intent = intent.identify(ctx, text)
                 request.assistant_context = ctx
+                if selected:
+
+                    def check_selection(now):
+                        if references.freeze(request, selected) != watched:
+                            raise Conflict()
+
+                    ctx.checks.append(check_selection)
                 if ctx.intent:
                     topic = "agent"
             # Only a complete read can take precedence over view filters.
@@ -184,13 +191,11 @@ class WorkAssistant(Assistant):
         reply = native(result.data)
         if attempt := getattr(request, "model_attempt", None):
             reply["model_call"] = attempt
+            if ctx:
+                reply["model_calls"] = request.model_attempts
             if attempt.get("status") == "returned":
                 reply["mode"] = attempt["provider"]
         memory = remember(request, reply)
-        if ctx and (trace := reply.get("agent")):
-            if ctx.carry and item and trace["tool"] in tools.BASIC and not memory:
-                memory = dict(item.memory)
-            memory["agent"] = ctx.remember(trace["tool"])
         if guidance := reply.get("guidance"):
             if (
                 item
@@ -202,6 +207,10 @@ class WorkAssistant(Assistant):
             ):
                 memory = dict(item.memory)
             memory["menu"] = [option["key"] for option in guidance["options"]]
+        if ctx and (trace := reply.get("agent")):
+            if ctx.carry and item and trace["tool"] in tools.BASIC and not memory:
+                memory = dict(item.memory)
+            memory["agent"] = ctx.remember(trace["tool"])
         adjusted = reply.get("interaction")
         if adjusted:
             values["view"] = adjusted["view"]
@@ -267,10 +276,9 @@ class WorkAssistant(Assistant):
         context = request.data.pop("work")
         try:
             ctx = getattr(request, "assistant_context", None)
-            if ctx and ctx.intent and not providers.selected(request):
+            if ctx and ctx.intent:
                 q = Question(request, request.data["question"], ctx.en)
-                answer = tools.execute(ctx, q, ctx.intent)
-                answer["agent"] = ctx.trace(ctx.intent.tool)
+                answer = runtime.run(ctx, q, remote=providers.selected(request))
                 if ctx.draft:
                     answer["interaction"] = transform(
                         request, view, thread.draft if thread else {}, [ctx.draft]

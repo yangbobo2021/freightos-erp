@@ -40,6 +40,10 @@ def answer(q, text, remote):
     choice = intent.choice
     mode = "local"
     if remote and not intent.clarify and not intent.followup:
+        if ctx := getattr(q.req, "assistant_context", None):
+            from ..intelligence.agent.runtime import run
+
+            return run(ctx, q, remote=True)
         # Never send previous turns, materialized work, an identity or a selected job.
         proposal = guide.consult(q, {}, personal=intent)
         mode = settings.AI_PROVIDER

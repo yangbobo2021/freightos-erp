@@ -70,6 +70,7 @@ class Context:
         self.carry = work.get("carry", True)
         self.view = view
         self.prefs = work.get("agent", {})
+        self.fallback = work.get("fallback", False)
         self.history = (thread.memory.get("agent") or {}) if thread and self.carry else {}
         self.scope = work.get("scope", thread.scope if thread else "global")
         self.plan = (
@@ -77,6 +78,7 @@ class Context:
         )
         self.checks = []
         self.draft = None
+        self.intent = None
 
     @property
     def share(self):
@@ -145,6 +147,19 @@ class Context:
         # Called within the same access check as the dispatch or saved reply.
         now = local_clock(self.req)
         if now.date() != self.today:
+            raise Conflict()
+        if (
+            self.thread
+            and not type(self.thread)
+            .objects.filter(
+                pk=self.thread.pk,
+                version=self.thread.version,
+                owner=self.req.member,
+                workspace=self.req.workspace,
+                state="active",
+            )
+            .exists()
+        ):
             raise Conflict()
         if self.share and "counts" in self.__dict__ and workload(self.req, now) != self.counts:
             raise Conflict()

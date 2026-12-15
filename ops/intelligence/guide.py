@@ -368,6 +368,10 @@ def consult(q, options, *, personal=None, discover=False):
 
 
 def respond(q, topic, remote):
+    if remote and topic != "identity" and (ctx := getattr(q.req, "assistant_context", None)):
+        from .agent.runtime import run
+
+        return run(ctx, q, remote=True, topic=topic)
     options = choices(q.req, q.en)
     if not options:
         raise PermissionDenied()

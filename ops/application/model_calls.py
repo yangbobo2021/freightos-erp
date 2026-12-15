@@ -15,6 +15,8 @@ from ..quality.usage import observe
 from .review import finish
 
 PURPOSES = {
+    "assistant_tools": "对话与工具选择|Conversation and tool selection",
+    "work_priority": "工作安排建议|Planning advice",
     "dialogue": "对话与办理指引|Conversation and guidance",
     "instruction": "委托解析|Instruction extraction",
     "document": "单证提取|Document extraction",
@@ -27,6 +29,9 @@ PURPOSES = {
     "answer": "业务问答|Business question",
 }
 SCOPES = {
+    "context": "本次问题、机构时钟、岗位、视图类别、计划条件与可用工具|Question, office clock, role, view type, planning conditions and available tools",
+    "context_counts": "问答上下文及本人工作分类计数|Conversation context and personal work counts",
+    "plan_counts": "计划分类计数与可选建议|Planning counts and available recommendations",
     "guidance": "本次问题和可用功能选项|Current question and available features",
     "pasted": "本次粘贴的文字|Pasted text",
     "inbox": "委托主题和正文|Enquiry subject and body",
@@ -80,13 +85,15 @@ def outcome(ticket, status, measures):
 
 
 @contextmanager
-def invocation(request, source, purpose, scope, *, row=None):
+def invocation(request, source, purpose, scope, *, row=None, verify=None):
     if purpose not in PURPOSES or scope not in SCOPES or not providers.enabled(request.workspace):
         raise PermissionDenied()
     providers.check_recipient(request)
     version = source.version
     with finish(request, external=True):
         current(request, source, version)
+        if verify is not None:
+            verify()
         ticket = record_event(
             request,
             request.workspace,
@@ -116,6 +123,8 @@ def invocation(request, source, purpose, scope, *, row=None):
             yield
         with finish(request, external=True):
             current(request, source, version)
+            if verify is not None:
+                verify()
             outcome(ticket, "returned", measures)
             request.model_attempt["status"] = "returned"
     except Exception as exc:
@@ -132,6 +141,10 @@ def invocation(request, source, purpose, scope, *, row=None):
             if serving(writer=True):
                 outcome(ticket, status, measures)
         raise
+    finally:
+        if not hasattr(request, "model_attempts"):
+            request.model_attempts = []
+        request.model_attempts.append({**request.model_attempt, **measures})
 
 
 def describe(event):
