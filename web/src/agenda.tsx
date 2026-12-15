@@ -242,12 +242,14 @@ export function Decisions() {
   const term = useDebounced(q)
   const page = Number(params.get("page")) || 1
   const scope = params.get("scope") || "",
+    nature = params.get("nature") || "",
     group = params.get("group") || "",
     deadline = params.get("window") || "",
     priority = params.get("priority") || "",
     order = params.get("order") || ""
   const path =
-    "decisions?" + queryString({ q: term, page, scope, group, window: deadline, priority, order })
+    "decisions?" +
+    queryString({ q: term, page, scope, nature, group, window: deadline, priority, order })
   const result = useQuery<Feed>(path)
   const data = result.data
   const narrow = useNarrow()
@@ -269,6 +271,7 @@ export function Decisions() {
   ]
   const windows = [
     ["", t("全部时限", "All dates")],
+    ["due", t("逾期及今天到期", "Due through today")],
     ["late", t("已逾期", "Past due")],
     ["today", t("今天到期", "Due today")],
     ["future", t("以后到期", "Upcoming")],
@@ -280,7 +283,7 @@ export function Decisions() {
     ["1", t("关注", "Priority")],
     ["2", t("常规", "Routine")],
   ]
-  const filtered = scope || group || deadline || priority || q || order || page !== 1
+  const filtered = scope || nature || group || deadline || priority || q || order || page !== 1
   const total = (x: number | undefined) => (x == null ? "" : " · " + x)
   const groupName = (x: Decision) => {
     const row = data?.groups.find((g) => g.code === x.group)
@@ -345,13 +348,27 @@ export function Decisions() {
             ))}
           </select>
           <select
+            value={nature}
+            aria-label={t("事项类型", "Item type")}
+            onChange={(e) => filter("nature", e.target.value)}
+          >
+            <option value="">{t("全部事项", "All items")}</option>
+            <option value="task">{t("跟进任务", "Tasks")}</option>
+            <option value="signal">{t("业务提醒", "Reminders")}</option>
+          </select>
+          <select
             value={deadline}
             aria-label={t("时限", "Due")}
             onChange={(e) => filter("window", e.target.value)}
           >
             {windows.map(([k, label]) => (
               <option key={k} value={k}>
-                {label + total(data?.windows[k || "all"] || 0)}
+                {label +
+                  total(
+                    k === "due"
+                      ? (data?.windows.late || 0) + (data?.windows.today || 0)
+                      : data?.windows[k || "all"] || 0,
+                  )}
               </option>
             ))}
           </select>

@@ -106,7 +106,10 @@ class Context:
 
 class Filters(serializers.Serializer):
     scope = serializers.ChoiceField(choices=["", "mine", "review", "unowned"], default="")
-    window = serializers.ChoiceField(choices=["", "late", "today", "future", "none"], default="")
+    window = serializers.ChoiceField(
+        choices=["", "due", "late", "today", "future", "none"], default=""
+    )
+    nature = serializers.ChoiceField(choices=["", "task", "signal"], default="")
     group = serializers.ChoiceField(choices=["", *GROUPS], default="")
     priority = serializers.ChoiceField(choices=["", "0", "1", "2"], default="")
     q = serializers.CharField(max_length=120, allow_blank=True, default="")
@@ -149,7 +152,12 @@ def matches(row, terms):
     return all(t in text for t in terms)
 
 
-def select(stream, params, size=30):
+def nature(row):
+    # A risk and its open follow-up already share one entry in the queue.
+    return "task" if row["kind"] == "task" or row.get("task") else "signal"
+
+
+def select(stream, params, size=30, *, observe=None):
     form = Filters(data=params)
     form.is_valid(raise_exception=True)
     f = form.validated_data
@@ -159,17 +167,24 @@ def select(stream, params, size=30):
     scopes = Counter()
     windows = Counter()
     levels = Counter()
+    types = Counter()
+    through_today = f["window"] == "due"
 
     def passing():
         for row in stream:
-            if not matches(row, terms):
+            kind = nature(row)
+            if (f["nature"] and f["nature"] != kind) or not matches(row, terms):
                 continue
             scope = [k for k in ("mine", "review") if row[k]]
             if not row["owner"] and not row["review"]:
                 scope.append("unowned")
-            basic = (not f["priority"] or str(row["priority"]) == f["priority"]) and (
-                not f["window"] or row["window"] == f["window"]
+            in_window = (
+                not f["window"]
+                or row["window"] == f["window"]
+                or (through_today and row["window"] in ("late", "today"))
             )
+            in_level = not f["priority"] or str(row["priority"]) == f["priority"]
+            basic = in_window and in_level
             group = not f["group"] or row["group"] == f["group"]
             personal = not f["scope"] or f["scope"] in scope
             if basic and group:
@@ -177,20 +192,28 @@ def select(stream, params, size=30):
             if basic and personal:
                 groups.update(["all", row["group"]])
             if group and personal:
-                if not f["priority"] or str(row["priority"]) == f["priority"]:
+                if in_level:
                     windows.update(["all", row["window"]])
-                if not f["window"] or row["window"] == f["window"]:
+                if in_window:
                     levels.update(["all", row["priority"]])
                 if basic:
+                    types[kind] += 1
+                    if observe:
+                        observe(row)
                     yield row
 
-    results = nsmallest(stop, passing(), key=lambda r: score(r, f["order"] == "time"))
+    def ranking(row):
+        by_time = f["order"] == "time"
+        return (through_today and not by_time and row["window"] != "late", score(row, by_time))
+
+    results = nsmallest(stop, passing(), key=ranking)
     return dict(
         results=results[stop - size :],
         count=groups[f["group"] or "all"],
         scopes=dict(scopes),
         windows=dict(windows),
         levels=dict(levels),
+        types=dict(types),
         groups=[
             dict(code=k, label=pair(name), count=groups[k])
             for k, name in GROUPS.items()
