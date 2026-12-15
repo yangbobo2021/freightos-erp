@@ -29,6 +29,7 @@ meta.md       规约的规约
 | [DR-000](decisions/000-spec-structure-format.md) | 000-spec-structure-format.md | 规约结构、格式和命名约定 |
 | [DR-001](decisions/001-workspaces.md) | 001-workspaces.md | 工作空间与人工授权边界 |
 | [DR-002](decisions/002-forwarder-scope.md) | 002-forwarder-scope.md | 货代基本能力与经营扩展分离 |
+| [DR-003](decisions/003-native-work.md) | 003-native-work.md | 货代业务内核与跨端协作 |
 
 ## 规约包
 
