@@ -9,12 +9,12 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from ..access import record_event
 from ..advice import RATE_INTENT
+from ..application.model_calls import invocation
 from ..boards.forms import pair
 from ..metrics.captions import caption
 from ..metrics.definitions import DIMENSIONS
 from ..metrics.engine import evaluate
 from ..metrics.views import validated, visible
-from ..reading.calls import invocation
 from ..report_read import consistent_read
 from . import filters, finance, followups, intents, limits, periods, variance
 from .sources import Sample, focused_bookings

@@ -54,7 +54,7 @@ class History(ReadRecords):
         event = self.get_object()
         data = self.get_serializer(event).data
         if event.action in ("model_request", "model_result"):
-            from .reading.calls import describe
+            from .application.model_calls import describe
 
             if call := describe(event):
                 data["model_call"] = call

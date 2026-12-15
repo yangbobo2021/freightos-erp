@@ -9,12 +9,12 @@ from rest_framework.throttling import ScopedRateThrottle
 from .. import vision
 from ..access import Conflict, check_version, positive_id, record_event, require, revise
 from ..air.common import PLANNING
+from ..application.review import finish
 from ..documents import download
 from ..models import Audit
-from ..reading.commit import finish
 from ..records import ReadRecords, text_input
 from ..report_read import consistent_read
-from . import intake, matching, movements, podai, proofs, reading, review, scan, vessel
+from . import intake, matching, movements, proofs, reading, review, scan, vessel
 from .models import CarrierNotice
 
 
@@ -95,7 +95,7 @@ class Notices(ReadRecords):
         return queryset.order_by(*self.order)
 
     def create(self, request):
-        from ..reading.intake import trace
+        from ..application.inbound import trace
 
         notice, new = intake.register(request)
         if new:
@@ -159,19 +159,6 @@ class Notices(ReadRecords):
         item = self.get_object()
         schedule(item)
         return Response(review.apply(request, item), status=201)
-
-    @action(
-        detail=True,
-        methods=["post"],
-        url_path="read-pod",
-        readonly_post=True,
-        throttle_classes=[ScopedRateThrottle],
-    )
-    def read_pod(self, request, pk=None):
-        item = self.get_object()
-        open_notice(item)
-        proofs.ensure(request, item)
-        return Response(podai.extract(self, request, item))
 
     @action(detail=True, methods=["post"], url_path="check-pod")
     def check_pod(self, request, pk=None):

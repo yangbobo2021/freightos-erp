@@ -14,6 +14,7 @@ from . import correspondence, product, reuse
 from . import operator_hooks as optional
 from .access import DESK, next_number, record_event, revise, scoped
 from .air import disclosure as air_exchange
+from .application.confirmation import latest, proposal_evidence
 from .checks import FIELDS, normalize
 from .directory.match import by_mail
 from .dossiers.service import on_document
@@ -24,8 +25,7 @@ from .loadsheet.calculation import suggestions
 from .loadsheet.reader import analyze
 from .loadsheet.review import confirmation, rescan
 from .models import Attachment, Customer, Document, Enquiry, EnquiryReply, Shipment, Task
-from .reading.confirmation import latest, proposal_evidence
-from .reading.grid import mail_notes, notices
+from .parsing.grid import mail_notes, notices
 from .recall import examine, validate_recall
 from .records import ReadRecords, RecordSerializer, ensure_open, text_input
 from .sales.service import protect_mail
@@ -208,7 +208,7 @@ class Inbound(ReadRecords):
         )
 
     def create(self, request):
-        from .reading.intake import trace
+        from .application.inbound import trace
 
         data, files = correspondence.packet(request)
         correspondence.available(request.workspace, data)

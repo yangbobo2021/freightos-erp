@@ -13,9 +13,9 @@ from PIL import Image
 from rest_framework.exceptions import ValidationError
 
 from ops import vision
+from ops.adapters import scan_worker
 from ops.extraction import MAIL_KEYS
 from ops.models import Attachment, Audit, Document, InstanceEvent, Membership
-from ops.reading import scan_worker
 
 from .base import BusinessCase
 from .test_actions import Act

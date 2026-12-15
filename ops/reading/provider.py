@@ -8,7 +8,7 @@ from rest_framework.exceptions import ValidationError
 from ..checks import NUMERIC, normalize
 from ..extraction import normalize_fields, observations
 from ..movement import UNITS, Category, Direction, Mode
-from .grid import scan
+from ..parsing.grid import scan
 
 REVISION = 1
 RANGES = ("explicit", "uncertain")

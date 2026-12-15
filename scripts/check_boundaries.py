@@ -9,32 +9,6 @@ from pathlib import Path
 
 # Shared history up to the forwarding baseline predates per-module migration names.
 BASELINE = 193
-# Reviewed edges for legacy mixed entry points. Never expand this set to add new features.
-LEGACY = {
-    ("ops.documents", "ops.reading.confirmation"),
-    ("ops.documents", "ops.reading.grid"),
-    ("ops.documents", "ops.reading.intake"),
-    ("ops.extraction", "ops.reading"),
-    ("ops.extraction", "ops.reading.grid"),
-    ("ops.extraction", "ops.reading.labels"),
-    ("ops.extraction", "ops.reading.measures"),
-    ("ops.extraction", "ops.reading.profile"),
-    ("ops.extraction", "ops.reading.routes"),
-    ("ops.insights", "ops.reading.calls"),
-    ("ops.metrics.modeluse", "ops.reading.calls"),
-    ("ops.notices.podai", "ops.assistant"),
-    ("ops.notices.podai", "ops.reading.calls"),
-    ("ops.notices.podai", "ops.reading.commit"),
-    ("ops.notices.podai", "ops.reading.provider"),
-    ("ops.notices.views", "ops.reading.commit"),
-    ("ops.notices.views", "ops.reading.intake"),
-    ("ops.payables.reader", "ops.assistant"),
-    ("ops.payables.reader", "ops.reading.calls"),
-    ("ops.payables.views", "ops.reading.commit"),
-    ("ops.payables.views", "ops.reading.intake"),
-    ("ops.portal.remit_mail", "ops.reading.intake"),
-    ("ops.vision", "ops.reading"),
-}
 
 
 def layer(module):
@@ -75,8 +49,20 @@ def imports(tree, module, package, modules):
                 isinstance(f, ast.Attribute) and f.attr == "import_module"
             ):
                 value = node.args[0].value
-                if isinstance(value, str) and value and not value.startswith("."):
-                    yield node.lineno, value
+                if not isinstance(value, str) or not value:
+                    continue
+                if value.startswith("."):
+                    anchor = next((k.value for k in node.keywords if k.arg == "package"), None)
+                    if len(node.args) > 1:
+                        anchor = node.args[1]
+                    if isinstance(anchor, ast.Name) and anchor.id == "__package__":
+                        base = module if package else module.rpartition(".")[0]
+                    elif isinstance(anchor, ast.Constant) and isinstance(anchor.value, str):
+                        base = anchor.value
+                    else:
+                        continue
+                    value = resolve_name(value, base)
+                yield node.lineno, value
 
 
 def owner(module):
@@ -146,17 +132,13 @@ def check(root):
             if layer(module) < layer(target):
                 edge = (module, target)
                 edges.add(edge)
-                if edge not in LEGACY:
-                    errors.append(
-                        f"{module}:{line}: L{layer(module)} imports {target} L{layer(target)}"
-                    )
-    if root.resolve() == Path(__file__).resolve().parents[1]:
-        for module, target in sorted(LEGACY - edges):
-            errors.append(f"Remove obsolete exception: {module} -> {target}")
+                errors.append(
+                    f"{module}:{line}: L{layer(module)} imports {target} L{layer(target)}"
+                )
     for path in sorted((root / "ops/migrations").glob("*.py")):
         errors.extend(structure(path, owners))
     print(
-        f"Checked {len(paths)} modules, {len(owners)} model declarations for ownership and {len(edges)} legacy edges."
+        f"Checked {len(paths)} modules, {len(owners)} model declarations for ownership and {len(edges)} upward dependencies."
     )
     return errors
 

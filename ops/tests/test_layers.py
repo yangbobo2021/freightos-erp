@@ -27,6 +27,7 @@ class LayerBoundaries(SimpleTestCase):
         clean = self.run_check()
         self.assertEqual(clean.returncode, 0, clean.stdout + clean.stderr)
         self.assertIn("ownership", clean.stdout)
+        self.assertIn(" 0 upward dependencies", clean.stdout)
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             for file, body in {
@@ -34,6 +35,7 @@ class LayerBoundaries(SimpleTestCase):
                 "ops/kernel/amount.py": "def invalid():\n    from .. import assistant",
                 "ops/assistant.py": "from .kernel.amount import invalid",
                 "ops/foundation/record.py": "import ops.contracts.models",
+                "ops/application/review.py": "from importlib import import_module\nimport_module('..assistant', __package__)\nimport_module('.assistant', package='ops')",
                 "ops/migrations/0194_warehouse_foreign.py": "from django.db import migrations\nclass Migration:\n    operations=[migrations.CreateModel(name='Agreement',fields=[])]",
             }.items():
                 p = root / file
@@ -45,6 +47,8 @@ class LayerBoundaries(SimpleTestCase):
                 "ops.kernel.amount:2",
                 "ops.assistant",
                 "ops.foundation.record:1",
+                "ops.application.review:2",
+                "ops.application.review:3",
                 "0194_warehouse_foreign",
                 "contracts",
             ):
@@ -66,3 +70,29 @@ print(json.dumps([str(qty),tier("buy","5"),tier("sell","6")]))
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout), ["250.5", ["100", "400.00"], ["92", "552.00"]])
+
+    def test_forwarding_services_can_run_without_model_or_routes(self):
+        script = """
+import django, json, sys
+django.setup()
+from ops.extraction import observations
+from ops import documents
+from ops.payables import reader
+from ops.notices import podai
+from ops.metrics import profit
+line = observations('Gross weight (lbs): 1,000')['weight'][0]
+excluded = {'assistant', 'questions', 'decisions', 'reading', 'intents', 'intelligence', 'interfaces', 'urls'}
+loaded = {name.split('.')[1] for name in sys.modules if name.startswith('ops.')}
+print(json.dumps([sorted(loaded & excluded), line["value"], line["unit"], line["fragment"]]))
+"""
+        result = subprocess.run(
+            [sys.executable, "-c", script],
+            cwd=ROOT,
+            env={"PATH": os.environ["PATH"], "DJANGO_SETTINGS_MODULE": "portfold.test_settings"},
+            text=True,
+            capture_output=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            json.loads(result.stdout), [[], "453.592", "lbs", "Gross weight (lbs): 1,000"]
+        )

@@ -4,8 +4,8 @@
 from django.utils import timezone
 
 from ..access import LEADS
+from ..application.model_calls import PURPOSES, SCOPES, STATUSES
 from ..models import Audit, Role
-from ..reading.calls import PURPOSES, SCOPES, STATUSES
 from .definitions import Fact, Measure, Report, count, dim, extra, rate
 from .query import chunks
 

@@ -40,6 +40,7 @@ from .interfaces.evidence import Download, JobChain, Timeline
 from .interfaces.explore import Explore
 from .interfaces.library import Library, OpenView
 from .interfaces.quality import Quality
+from .interfaces.readers import Notices, PacketReader
 from .interfaces.retention import Inventory, Policy, Retained
 from .interfaces.threads import Prepare, Thread, Threads, Transfer
 from .interfaces.views import Adjust
@@ -48,10 +49,9 @@ from .metrics.branches import Branches
 from .metrics.saved import SavedViews
 from .metrics.sea_view import ForwardDetail
 from .metrics.views import Operations
-from .notices.views import Notices
 from .offices import Geography, Locations, Offices
 from .opening import views as opening
-from .payables.views import PacketReader, Packets
+from .payables.views import Packets
 from .portal.receipt_desk import Receipts
 from .portal.urls import urlpatterns as client_urls
 from .ratefiles import service as rate_sources

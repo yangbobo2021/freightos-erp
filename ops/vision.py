@@ -19,12 +19,12 @@ from rest_framework.exceptions import ValidationError
 from .checks import FIELDS, normalize
 from .extraction import read_parts
 from .files import MAX_BYTES, MAX_TEXT
-from .reading import MAX_CHOICES
+from .parsing import MAX_CHOICES
 
 SUPPORTED = ("application/pdf", "image/png", "image/jpeg")
 LANGUAGES = ("eng", "chi_sim")
 SET = Path("/usr/share/tesseract-ocr/5/tessdata")
-WORKER = Path(__file__).parent / "reading" / "scan_worker.py"
+WORKER = Path(__file__).parent / "adapters" / "scan_worker.py"
 SLOTS = BoundedSemaphore(1)
 TIMEOUT = 45
 MIN_SCORE = {"vision": 50, "tesseract": 70}

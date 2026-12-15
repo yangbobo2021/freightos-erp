@@ -8,7 +8,7 @@ from rest_framework.exceptions import ValidationError
 from .airports import airport_code
 from .checks import FIELDS, NUMERIC
 from .movement import EQUIPMENT, Category, Direction, Mode
-from .reading import Evidence, grid, labels, measures, profile, routes
+from .parsing import Evidence, grid, labels, measures, profile, routes
 
 MAIL_KEYS = (
     "mode",

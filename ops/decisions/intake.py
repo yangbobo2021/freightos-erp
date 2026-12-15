@@ -17,9 +17,9 @@ from ..documents import conflicts
 from ..extraction import MAIL_KEYS, extract, normalize_fields, observations
 from ..models import Audit, Customer, Enquiry, Shipment
 from ..money import digits
+from ..parsing.grid import mail_notes, notices
 from ..questions.accounts import BILL, EXTERNAL
 from ..questions.references import SERVICE_CODE
-from ..reading.grid import mail_notes, notices
 from ..reading.provider import REVISION, decisions
 from ..recall import context as recall_customer
 from ..recall import examine

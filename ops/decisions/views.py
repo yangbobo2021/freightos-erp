@@ -12,11 +12,11 @@ from rest_framework.views import APIView
 
 from ..access import DESK, FINANCE, LEADS, SALES, STAFF, Scoped, record_event, require, revise
 from ..application.advice import visible
+from ..application.model_calls import invocation
+from ..application.review import finish
 from ..extraction import MAIL_KEYS
 from ..models import Brief, Enquiry, Shipment
 from ..reading import provider
-from ..reading.calls import invocation
-from ..reading.commit import finish
 from ..records import ReadRecords, text_input
 from ..report_read import consistent_read
 from . import referrals

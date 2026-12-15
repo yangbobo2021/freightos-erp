@@ -9,7 +9,6 @@ from functools import lru_cache
 
 from ..notices.reading import REPLY
 
-VERSION = "intake-4"
 ROUTES = ("inbox", "air", "ocean", "remit", "payable", "pod")
 # Short, authored phrases. No customer text is used to train this index.
 EXAMPLES = {

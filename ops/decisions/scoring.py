@@ -5,7 +5,7 @@ import re
 from decimal import Decimal
 
 from ..adapters.similarity import classify
-from ..reading.labels import DATE
+from ..parsing.labels import DATE
 
 # Short, deliberately bilingual seed utterances. User corrections remain inside the account.
 EXAMPLES = {

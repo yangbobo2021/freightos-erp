@@ -11,7 +11,7 @@ from ..access import Conflict, record_event
 from ..continuity.gate import serving
 from ..models import Audit, Workspace
 from ..quality.usage import observe
-from .commit import finish
+from .review import finish
 
 PURPOSES = {
     "instruction": "委托解析|Instruction extraction",

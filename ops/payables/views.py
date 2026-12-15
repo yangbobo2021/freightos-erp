@@ -1,29 +1,23 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
-from django.conf import settings
 from django.db.models import Exists, OuterRef
 from rest_framework import serializers
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
-from rest_framework.views import APIView
 
 from ..access import (
     FINANCE,
     Conflict,
-    Scoped,
-    check_version,
     next_number,
     record_event,
     require,
     revise,
-    scoped,
 )
+from ..application.inbound import trace
 from ..dwell.models import PortInvoice
 from ..localization import message as localized
 from ..models import Role
-from ..reading.commit import finish
-from ..reading.intake import trace
 from ..records import ReadRecords, text_input
 from . import credits, distribute, envelope, extract, reader, service
 from .models import SupplierCorrection, SupplierLink, SupplierPacket
@@ -266,45 +260,3 @@ class Packets(ReadRecords):
         revise(p, archived_reason="" if p.archived_reason else reason)
         record_event(request, p, action, reason=reason)
         return self.saved(p)
-
-
-class PacketReader(Scoped, APIView):
-    # OCR and provider calls run outside the company transaction.
-    readonly_post = True
-    commercial_only = True
-    throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "ai"
-
-    def post(self, request, pk):
-        require(request, FINANCE)
-        p = scoped(request, SupplierPacket, pk)
-        check_version(request, p)
-        service.unlocked(p)
-        mode = serializers.ChoiceField(choices=("vision", "local", "model")).run_validation(
-            request.data.get("method")
-        )
-        if mode == "model" and request.data.get("share") is not True:
-            raise PermissionDenied("请确认本次提供给模型的原件范围。")
-        text, extraction = reader.read(p, request, mode)
-        with finish(request, external=mode == "model"):
-            p = scoped(request, SupplierPacket, pk)
-            check_version(request, p)
-            service.unlocked(p)
-            revise(
-                p,
-                method=mode,
-                scanned=text,
-                extracted=extraction,
-                kind="credit" if extraction.get("credit") else p.kind,
-            )
-            record_event(
-                request,
-                p,
-                "extract",
-                method=mode,
-                model=settings.OPENAI_MODEL if mode == "model" else "",
-                checksum=p.checksum,
-                scan={k: v for k, v in extraction.get("scan", {}).items() if k != "positions"},
-                version=p.version,
-            )
-            return Response(describe(packets().defer(None).get(pk=p.pk)))
