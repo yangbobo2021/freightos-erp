@@ -159,6 +159,12 @@ def matches(row, terms):
     return all(t in text for t in terms)
 
 
+def rank(row, params):
+    by_time = params.get("order") == "time"
+    late_first = params.get("window") == "due" and not by_time
+    return (late_first and row["window"] != "late", score(row, by_time))
+
+
 def nature(row):
     # A risk and its open follow-up already share one entry in the queue.
     return "task" if row["kind"] == "task" or row.get("task") else "signal"
@@ -215,11 +221,7 @@ def select(stream, params, size=30, *, observe=None):
                         observe(row)
                     yield row
 
-    def ranking(row):
-        by_time = f["order"] == "time"
-        return (through_today and not by_time and row["window"] != "late", score(row, by_time))
-
-    results = nsmallest(stop, passing(), key=ranking)
+    results = nsmallest(stop, passing(), key=lambda row: rank(row, f))
     return dict(
         results=results[stop - size :],
         count=groups[f["group"] or "all"],

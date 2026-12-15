@@ -89,7 +89,10 @@ export function ContextPanel({
             <>
               <div className="pf-context-counts">
                 {counts.map(([key, label]) => (
-                  <div key={key}>
+                  <div
+                    key={key}
+                    className={key === "late" && data.counts[key] ? "pf-has-late" : undefined}
+                  >
                     <strong>{data.counts[key]}</strong>
                     <span>{label}</span>
                   </div>

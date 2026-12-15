@@ -8,6 +8,7 @@ type Counts = { count: number; late?: number; urgent?: number }
 export type Plan = {
   order: "time" | "priority"
   team: boolean
+  first?: { value: string; deadline: string; reason: string; to: string }
   days: (Counts & { date: string; weekday: string; to: string })[]
   away: string
   affected: number
@@ -41,6 +42,17 @@ export function WorkPlan({
   const [day, setDay] = useState(plan.away)
   return (
     <div className="pf-schedule" aria-label={t("工作安排", "Work plan")} role="group">
+      {plan.first && (
+        <Link className="pf-plan-first" to={plan.first.to} onClick={leave}>
+          <span>
+            {plan.affected ? t("先核对交接", "Check cover") : t("先核对", "Check first")}
+            {plan.first.deadline && <time>{plan.first.deadline}</time>}
+          </span>
+          <b>{plan.first.value}</b>
+          <small>{plan.first.reason}</small>
+          <ArrowUpRight size={16} />
+        </Link>
+      )}
       <div className="pf-schedule-heading">
         <span>
           <CalendarDays size={15} />

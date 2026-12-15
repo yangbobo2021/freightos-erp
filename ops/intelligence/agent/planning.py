@@ -8,6 +8,7 @@ from urllib.parse import urlencode
 
 from ...access import Conflict
 from ...agenda.queue import worklist
+from ...agenda.signals import rank
 from ...foundation.fingerprints import digest
 from ...models import Membership
 from ...questions.worklist import PREVIEW, evidence
@@ -130,8 +131,11 @@ def collect(req, plan, now):
             hours[row["at"][:16]] += 1
         if due and due == away:
             totals["affected"] += 1
-            if len(conflicts) < 6:
-                conflicts.append(row)
+            # Retain the first matching work in the same order as its linked
+            # day, even when the overall preview ends before that day.
+            conflicts.append(row)
+            conflicts.sort(key=lambda item: rank(item, params))
+            del conflicts[6:]
         key = "review" if row["review"] else row["owner"] or "unassigned"
         for group in (days[due], owners[key]):
             group["count"] += 1
@@ -224,6 +228,27 @@ def source(q, row):
         item["task_number"] = task["number"]
         item["task_to"] = f"/tasks/{task['id']}"
     return item
+
+
+def first_item(q, plan, items, handover):
+    if plan.get("team") or not items:
+        return None
+    first = handover[0] if handover else items[0]
+    if handover:
+        why = q.t("假设请假日到期，提前核实交接", "Due on the assumed day off. Check cover early.")
+    elif first["window"] == "late":
+        why = q.t("已逾期，核实当前进度", "Overdue. Check progress.")
+    elif first["window"] == "none":
+        why = q.t("未设时限，核实截止时间", "No deadline. Confirm the cutoff.")
+    elif plan["order"] == "time":
+        why = q.t("按时限排序，最早到期", "Earliest deadline in this plan.")
+    elif first["priority"] == 0:
+        why = q.t("工作台已标为紧急", "Flagged as urgent in the action center.")
+    elif first["window"] == "today":
+        why = q.t("今天到期，核对剩余时间", "Due today. Check the remaining time.")
+    else:
+        why = q.t("按工作台优先级和时限排序", "Ranked by action center priority and deadline.")
+    return dict(value=first["value"], deadline=first["note"], to=first["to"], reason=why)
 
 
 def read(ctx, q, plan):
@@ -340,8 +365,18 @@ def read(ctx, q, plan):
     )
     if totals["affected"]:
         forecast["affected_to"] = dated(params, plan["away"])
+    if first := first_item(q, plan, items, forecast["handover"]):
+        forecast["first"] = first
     answer = "\n".join(
-        [summary, *(" · ".join(x for x in (r["note"], r["label"], r["value"]) if x) for r in items)]
+        [
+            summary,
+            *(
+                [q.t("先核对 ", "Check first ") + first["value"] + " · " + first["reason"]]
+                if first
+                else []
+            ),
+            *(" · ".join(x for x in (r["note"], r["label"], r["value"]) if x) for r in items),
+        ]
     )
     reply = q.result(
         answer,

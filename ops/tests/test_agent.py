@@ -276,6 +276,37 @@ class OfficeContext(AgentCase):
         self.assertFalse(again["proof"]["changed"])
         self.http.assert_not_called()
 
+    def test_first_action_tracks_live_ranking_and_high_priority_cover_beyond_the_preview(self):
+        tomorrow = self.task("T4210000", 1)
+        for offset in range(14):
+            self.task(f"T42101{offset:02}", 1)
+        for offset in range(8):
+            self.task(f"T42102{offset:02}", 2)
+        priority = self.task("T4210999", 2, priority="high")
+        ranked = self.ask(PLAN)
+        self.assertEqual(self.listing(ranked)["count"], 24)
+        first = ranked["proof"]["schedule"]["first"]
+        self.assertEqual(first["to"], f"/tasks/{priority.pk}")
+        self.assertIn("优先级", first["reason"])
+        chronological = self.ask("按到期时间重排", ranked)
+        self.assertEqual(self.listing(chronological)["count"], 24)
+        first = chronological["proof"]["schedule"]["first"]
+        self.assertEqual(first["to"], f"/tasks/{tomorrow.pk}")
+        self.assertIn("最早到期", first["reason"])
+        self.assertNotIn(priority.number, str(chronological["proof"]["rows"]))
+        scenario = self.ask(AWAY, chronological)
+        self.assertEqual(scenario["proof"]["schedule"]["affected"], 9)
+        first = scenario["proof"]["schedule"]["first"]
+        self.assertEqual(first["to"], f"/tasks/{priority.pk}")
+        self.assertIn("交接", first["reason"])
+        self.assertIn(priority.number, scenario["answer"])
+        empty = self.ask("下周我有哪些待办？")
+        self.assertEqual(self.listing(empty)["count"], 0)
+        self.assertNotIn("first", empty["proof"]["schedule"])
+        team = self.ask("查看团队未来三天的工作量")
+        self.assertNotIn("first", team["proof"]["schedule"])
+        self.http.assert_not_called()
+
     def test_imprecise_or_disjoint_conditions_do_not_widen_a_plan(self):
         self.task("T4300001")
         self.task("T4300002", 2)
