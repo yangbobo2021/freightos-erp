@@ -212,6 +212,12 @@ export function Settings() {
         subtitle={ws.name + " · " + t(...roles[ws.role]) + " · " + ws.time_zone}
         actions={
           <>
+            {(admin || ws.role === "auditor") && (
+              <Link className="btn" to="/settings/retention">
+                <ShieldCheck size={15} />
+                {t("原件留存", "Evidence retention")}
+              </Link>
+            )}
             {(ops.includes(ws.role) || ws.role === "auditor") && (
               <Link className="btn" to="/opening-shipments">
                 {t("在办单票交接", "Shipment cutover")}

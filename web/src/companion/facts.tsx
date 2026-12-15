@@ -249,7 +249,7 @@ type Revision = {
   operation: string
   seal: string
 }
-type FileInfo = {
+export type FileInfo = {
   uid: string
   version: number
   name: string
@@ -288,8 +288,16 @@ type Trail = {
   threads: Summary[]
 }
 
-function Original({ path, row }: { path: string; row: FileInfo }) {
-  const { api } = useApp()
+export function Original({
+  path,
+  row,
+  inventory = false,
+}: {
+  path?: string
+  row: FileInfo
+  inventory?: boolean
+}) {
+  const { api, workspace } = useApp()
   const { t } = useLang()
   const [url, setUrl] = useState("")
   const [excerpt, setExcerpt] = useState<string | null>(null)
@@ -308,6 +316,7 @@ function Original({ path, row }: { path: string; row: FileInfo }) {
     [url],
   )
   async function get(preview = false) {
+    if (!path) return
     start(true)
     verify(false)
     error("")
@@ -338,8 +347,15 @@ function Original({ path, row }: { path: string; row: FileInfo }) {
       </small>
       {row.held && <small>{t("已冻结", "On hold")}</small>}
       {row.archived && <small>{t("已归档", "Archived")}</small>}
+      {!inventory && workspace.role === "admin" && (
+        <Link className="link" to={"/settings/retention?item=" + row.uid}>
+          {t("核对留存记录", "Review retention")}
+        </Link>
+      )}
       {row.disposed ? (
         <small>{t("按保留策略已处置", "Disposed under retention policy")}</small>
+      ) : !path ? (
+        <small>{t("当前无法读取业务来源", "Business source unavailable")}</small>
       ) : (
         <div className="actions">
           <button className="btn tiny" disabled={busy} onClick={() => get()}>

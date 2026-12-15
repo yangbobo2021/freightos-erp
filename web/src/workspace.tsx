@@ -79,6 +79,7 @@ import { Decisions } from "./agenda"
 const Assistant = lazy(() => import("./assistant").then((m) => ({ default: m.Assistant })))
 const Details = lazy(() => import("./detail").then((m) => ({ default: m.Details })))
 const Opening = lazy(() => import("./opening"))
+const Retention = lazy(() => import("./retention"))
 const Settings = lazy(() => import("./settings").then((m) => ({ default: m.Settings })))
 const Remittances = lazy(() => import("./ledger").then((m) => ({ default: m.Remittances })))
 const RemittanceView = lazy(() => import("./ledger").then((m) => ({ default: m.RemittanceView })))
@@ -894,6 +895,16 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                     element={
                       <Suspense fallback={<Load />}>
                         <Opening key="balances" kind="balances" />
+                      </Suspense>
+                    }
+                  />
+                )}
+                {["admin", "auditor"].includes(workspace.role) && (
+                  <Route
+                    path="/settings/retention"
+                    element={
+                      <Suspense fallback={<Load />}>
+                        <Retention />
                       </Suspense>
                     }
                   />

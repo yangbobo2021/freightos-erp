@@ -55,6 +55,26 @@ class Vault(IntakeCase):
             item["version"],
         )
 
+    def test_inventory_source_access_and_policy_version_during_review(self):
+        self.data()
+        item = self.item()
+        self.assertEqual(item["source"], "attachments")
+        self.assertEqual(item["events"][0]["action"], "retain")
+        self.assertEqual(item["target"], Attachment.objects.get().pk)
+        self.assertEqual(self.call("get", "evidence/retained", {"q": "PACKING"})["count"], 1)
+        self.assertEqual(self.call("get", "evidence/retained", {"q": "other"})["count"], 0)
+        rule = self.rule("database", retention_days=None)
+        self.change(item, "hold", 409)
+        self.assertEqual(self.item()["version"], item["version"])
+        self.assertFalse(self.item()["held"])
+        self.use(self.member("auditor"), self.workspace)
+        self.assertEqual(self.call("get", "evidence/policy"), rule)
+        self.rule("database", version=1, status=403)
+        self.call("get", "evidence/retained", status=403)
+        self.call("get", self.path, status=403)
+        self.change(item, "archive", 403)
+        self.assertEqual(Custody.objects.count(), 1)
+
     def test_new_policy_must_not_shorten_existing_terms(self):
         self.rule()
         self.data()

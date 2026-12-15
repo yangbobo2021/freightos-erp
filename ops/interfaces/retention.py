@@ -7,6 +7,7 @@ from rest_framework.views import APIView
 from ..access import Role, Scoped, check_version, require
 from ..adapters import vault
 from ..application import retention
+from ..application.history import resources
 from ..facts.models import Original
 from ..report_read import consistent_read
 from .evidence import describe
@@ -53,6 +54,7 @@ def detail(item, rule):
         target=item.target,
         hold=item.hold,
         pending=bool(item.pending),
+        pending_policy=item.pending.get("policy"),
         deadline=retention.deadline(item, rule),
         policy=rule.version,
         due=retention.due(item, rule),
@@ -75,7 +77,22 @@ class Retained(Scoped, APIView):
                 .order_by("-id")
                 .values("actor__username", "reason", "created_at", "action", "details")
             )
-            return Response(dict(**detail(item, rule), events=list(records)))
+            kind = next(
+                (
+                    source.kind
+                    for source in resources(request)
+                    if source.resource == item.resource
+                    and source.qs.filter(pk=item.target).exists()
+                ),
+                None,
+            )
+            return Response(
+                dict(
+                    **detail(item, rule),
+                    source=kind,
+                    events=list(records),
+                )
+            )
         page = serializers.IntegerField(min_value=1, max_value=1000000).run_validation(
             request.query_params.get("page", 1)
         )
