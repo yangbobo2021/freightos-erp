@@ -36,7 +36,29 @@ def configured():
     return None
 
 
-def store(value):
+def available():
+    """Check the private file without opening it during a session refresh."""
+    try:
+        path = configured()
+        return bool(path and 1 < path.stat().st_size <= 513)
+    except (OSError, ValueError):
+        return False
+
+
+def read():
+    """Resolve the current key only after the caller has checked authorization."""
+    try:
+        if path := configured():
+            with path.open("rb") as source:
+                data = source.read(514)
+            if len(data) <= 513:
+                return validate(data.decode("ascii").rstrip("\r\n"))
+    except (OSError, ValueError):
+        pass
+    return ""
+
+
+def validate(value):
     if (
         not value.isascii()
         or not value.isprintable()
@@ -46,6 +68,11 @@ def store(value):
         raise ValueError("输入应为单行密钥，请勿包含空格、变量名或引号。")
     if any(c in value for c in ("'", '"', "=", ":", "/")):
         raise ValueError("请只粘贴密钥本身。")
+    return value
+
+
+def store(value):
+    validate(value)
     path = location()
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     check(path.parent, directory=True)

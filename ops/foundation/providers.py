@@ -4,8 +4,6 @@
 from django.conf import settings
 from rest_framework.exceptions import PermissionDenied
 
-from portfold import local_glm
-
 EXTERNAL = ("openai", "bigmodel")
 
 
@@ -16,14 +14,7 @@ def model():
 def glm_key():
     if settings.AI_PROVIDER != "bigmodel" or settings.SANDBOX:
         return ""
-    if not settings.LOCAL_GLM:
-        return settings.GLM_API_KEY
-    try:
-        if path := local_glm.configured():
-            return path.read_text(encoding="ascii").strip()
-    except (ValueError, OSError):
-        pass
-    return ""
+    return settings.LOCAL_GLM_READ() if settings.LOCAL_GLM else settings.GLM_API_KEY
 
 
 def configured():
@@ -31,11 +22,7 @@ def configured():
         return False
     if settings.AI_PROVIDER == "bigmodel":
         if settings.LOCAL_GLM:
-            try:
-                path = local_glm.configured()
-                return bool(path and path.stat().st_size > 1)
-            except (OSError, ValueError):
-                return False
+            return settings.LOCAL_GLM_AVAILABLE()
         return bool(settings.GLM_API_KEY)
     return settings.AI_PROVIDER == "openai" and bool(settings.OPENAI_API_KEY)
 

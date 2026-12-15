@@ -7,6 +7,7 @@ from pathlib import Path
 import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
 
+from . import local_glm
 from .sandbox import directory as sandbox_directory
 
 
@@ -78,6 +79,8 @@ AI_PROVIDER = "openai" if SANDBOX or TEST_ENV else os.environ.get("PORTFOLD_AI_P
 if AI_PROVIDER not in ("openai", "bigmodel"):
     raise ImproperlyConfigured("Unknown PORTFOLD_AI_PROVIDER")
 GLM_MODEL = "glm-5.3-flash"
+LOCAL_GLM_AVAILABLE = local_glm.available
+LOCAL_GLM_READ = local_glm.read
 LOCAL_GLM = (
     AI_PROVIDER == "bigmodel"
     and os.environ.get("PORTFOLD_ENV") == "local"
