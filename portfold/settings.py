@@ -90,7 +90,9 @@ GLM_API_KEY = secret("PORTFOLD_GLM_API_KEY") if AI_PROVIDER == "bigmodel" and no
 AI_TRAINING_ONLY = AI_PROVIDER == "bigmodel" and (
     LOCAL_GLM or os.environ.get("PORTFOLD_GLM_TRAINING_ONLY", "1") != "0"
 )
-OPENAI_API_KEY = "" if SANDBOX or AI_PROVIDER != "openai" else secret("PORTFOLD_OPENAI_API_KEY")
+OPENAI_API_KEY = (
+    "" if SANDBOX or TEST_ENV or AI_PROVIDER != "openai" else secret("PORTFOLD_OPENAI_API_KEY")
+)
 EVIDENCE_ROOT = "" if SANDBOX else os.environ.get("PORTFOLD_EVIDENCE_ROOT", "")
 EVIDENCE_BUCKET = "" if SANDBOX else os.environ.get("PORTFOLD_EVIDENCE_BUCKET", "")
 OPENAI_MODEL = os.environ.get("PORTFOLD_MODEL", "gpt-6.3-astra")

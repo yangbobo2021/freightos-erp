@@ -18,6 +18,7 @@ interface Invite {
   expires_at: string
 }
 type Close = { close: () => void }
+const configureGlm = ".venv/bin/python -I scripts/configure_glm.py"
 
 function RolePicker({ role }: { role: Role }) {
   const { t } = useLang()
@@ -404,20 +405,42 @@ export function Settings() {
                     )}
                   </p>
                 )}
-                {!session.sandbox && !ws.provider && !ws.ai_training_only && admin && (
-                  <p className="hint pf-config-help">
-                    {t(
-                      "由维护者在服务端选择服务商并配置密钥。智谱使用标准 API，编程套餐不适用。请勿在对话里粘贴密钥。",
-                      "Configure the provider and key on the server. Zhipu requires the standard API. Keep credentials out of chat.",
-                    )}
-                    <br />
-                    <code>PORTFOLD_AI_PROVIDER=bigmodel</code>
-                    <br />
-                    <code>PORTFOLD_GLM_API_KEY_FILE</code>
-                    {t(" 或 ", " or ")}
-                    <code>PORTFOLD_OPENAI_API_KEY_FILE</code>
-                  </p>
+                {admin && ws.ai_local_setup && !ws.model && (
+                  <div className="pf-config-help">
+                    <p className="hint">
+                      {t(
+                        "在运行港序的电脑上，从项目目录执行下方命令，按提示输入智谱标准 API Key。请勿使用编程套餐密钥或把密钥发给助手。",
+                        "Run this command from the project folder on the host computer and enter a Zhipu standard API key. Keep it out of chat. Coding Plan keys are ineligible.",
+                      )}
+                    </p>
+                    <code>{configureGlm}</code>{" "}
+                    <Copy value={configureGlm} label={t("复制命令", "Copy command")} />
+                    <p className="hint">
+                      {t(
+                        "保存后刷新页面，在培训空间启用 glm-5.3-flash。仅使用虚构资料。",
+                        "After saving, refresh the page and enable glm-5.3-flash in the training workspace. Use fictional data only.",
+                      )}
+                    </p>
+                  </div>
                 )}
+                {!session.sandbox &&
+                  !ws.ai_local_setup &&
+                  !ws.provider &&
+                  !ws.ai_training_only &&
+                  admin && (
+                    <p className="hint pf-config-help">
+                      {t(
+                        "由维护者在服务端选择服务商并配置密钥。智谱使用标准 API，编程套餐不适用。请勿在对话里粘贴密钥。",
+                        "Configure the provider and key on the server. Zhipu requires the standard API. Keep credentials out of chat.",
+                      )}
+                      <br />
+                      <code>PORTFOLD_AI_PROVIDER=bigmodel</code>
+                      <br />
+                      <code>PORTFOLD_GLM_API_KEY_FILE</code>
+                      {t(" 或 ", " or ")}
+                      <code>PORTFOLD_OPENAI_API_KEY_FILE</code>
+                    </p>
+                  )}
               </div>
               {admin && ws.ai && <ModelCheck key={ws.ai_provider + ":" + ws.model} />}
               {admin && ws.provider && (

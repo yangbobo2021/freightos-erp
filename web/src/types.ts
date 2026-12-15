@@ -47,6 +47,7 @@ export type Workspace = {
   provider: boolean
   ai_provider: ModelProvider | ""
   ai_training_only: boolean
+  ai_local_setup: boolean
   ai_reconfirm: boolean
   model: string
 }

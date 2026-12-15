@@ -168,6 +168,27 @@ def local(request, topic, text, en):
             "不客气！需要继续时，直接告诉我下一步想查什么。",
             "You're welcome! Tell me what you'd like to check next.",
         ), options
+    if topic == "hello":
+        question = t(
+            "想查哪票货，还是先看看本月的票量？",
+            "Would you like to look up a shipment or check this month’s volume?",
+        )
+        if options[0] == "priorities":
+            question = t(
+                "想先看今天要跟进的事，还是查一票货的进度？",
+                "Shall we start with today’s priorities or check on a shipment?",
+            )
+        elif options[0] == "bills":
+            question = t(
+                "要核对一张账单，还是先看收付款？",
+                "Would you like to check a bill or look at payments first?",
+            )
+        elif options[0] == "inbox":
+            question = t(
+                "想从客户的委托开始，还是查看报价？",
+                "Shall we start with an enquiry or look at quotes?",
+            )
+        return t("你好，我是港序助手。", "Hi, I’m the Portfold assistant. ") + question, options
     if topic == "learn":
         if (
             re.search(
@@ -189,10 +210,14 @@ def local(request, topic, text, en):
             "当前使用本地规则，可以核对系统里的记录。这个问题需要进一步解释，请说明想查看哪张单票、哪份单证或哪项指标。",
             "Local mode can check recorded facts. For this question, specify a shipment, document or measure to inspect.",
         ), options
-    intro = t("你好！我是港序的货代助手。", "Hi! I’m Portfold’s forwarding assistant. ")
+    intro = (
+        t("我是港序的货代助手。", "I’m Portfold’s forwarding assistant. ")
+        if re.search(r"你是谁|你叫什么|自己|who are you|yourself", text, re.I)
+        else t("在港序，", "In Portfold, ")
+    )
     if role in (Role.ADMIN, Role.MANAGER):
         action = t(
-            "我可以帮你排出今天要跟进的事项，按海空运拆分票量，或从毛利追查到单票和费用。",
+            "我可以帮你排出今天要跟进的事项，按运输方式统计票量，或从毛利追查到单票和费用。",
             "I can help prioritize today’s work, break down volume by transport mode or trace margin to shipments and charges.",
         )
     elif role in FINANCE or role == Role.AUDITOR:
@@ -215,9 +240,12 @@ def local(request, topic, text, en):
             "我可以帮你查看有权访问的单票、运输节点和单证，核对票量和到达情况。",
             "I can check shipments, milestones and documents you can access, including volume and arrivals.",
         )
-    suffix = t(
-        "可以直接说单号，或选下面的一项继续。", " Give me a shipment number or choose a step below."
-    )
+    suffix = t("选一项，或直接告诉我单号。", " Choose a step or give me a shipment number.")
+    if options[1] == "volume":
+        suffix = t(
+            "比如，选第二项看本月票量，再说“只看空运出口”。",
+            " Try the second option, then ask “Air exports only”.",
+        )
     return intro + action + suffix, options
 
 

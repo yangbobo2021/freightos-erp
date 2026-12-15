@@ -94,7 +94,9 @@ class Conversation(ProviderCase):
             ("service", "sea", "charges"),
         ]:
             self.use(self.member(role), self.workspace)
-            reply = self.ask("我可以做什么？")
+            hello = self.ask("你好")
+            reply = self.ask("我可以做什么？", hello)
+            self.assertNotEqual(hello["answer"], reply["answer"])
             choices = [o["key"] for o in reply["guidance"]["options"]]
             self.assertIn(visible, choices)
             self.assertNotIn(hidden, choices)

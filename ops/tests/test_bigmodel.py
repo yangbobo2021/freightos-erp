@@ -95,7 +95,12 @@ class BigmodelAPI(ProviderCase):
             def state():
                 return self.call("get", "session")["workspaces"]
 
-            self.assertFalse(state()[0]["provider"])
+            office = state()[0]
+            self.assertTrue(office["ai_local_setup"])
+            self.assertFalse(office["provider"])
+            self.use(self.member("viewer"), self.workspace)
+            self.assertFalse(state()[0]["ai_local_setup"])
+            self.use(self.owner, self.workspace)
             local_glm.store("first.test-credential")
             first, real = state()
             self.assertTrue(first["provider"])

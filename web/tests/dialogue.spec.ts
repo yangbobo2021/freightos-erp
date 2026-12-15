@@ -25,6 +25,58 @@ async function ask(p: Page, text: string) {
   return response.json()
 }
 
+test("An unconnected assistant supports greetings and a spoken menu choice on desktop and phone", async ({
+  page: p,
+  add,
+}) => {
+  await add("team", { action: "ai", active: false })
+  const buyer = await add("customers", { name: "演练货主 " + unique() })
+  await add("shipments", {
+    customer: buyer.id,
+    origin: "CNPVG",
+    destination: "USLAX",
+    mode: "air",
+    direction: "export",
+    equipment: "LOOSE",
+    quantity: 1,
+    weight: "42",
+  })
+  await p.goto("/tasks")
+  await button(p, "打开助手").click()
+  const chat = dialog(p)
+  if (process.env.PORTFOLD_BROWSER_PROVIDER === "none") {
+    await expect(chat.locator(".pf-model-state")).toContainText("服务器未配置外部模型")
+    await chat.getByRole("link", { name: "连接设置" }).click()
+    await expect(p.locator(".pf-config-help")).toContainText("scripts/configure_glm.py")
+    await expect(button(p, "测试模型连接")).toHaveCount(0)
+    await expect(button(p, "启用外部模型")).toHaveCount(0)
+    await picture(p, "local-setup")
+    await p.goto("/tasks")
+    await button(p, "打开助手").click()
+  }
+  const hello = await ask(p, "你好")
+  expect(hello.mode).toBe("local")
+  expect(hello.answer).toContain("港序")
+  const options = await ask(p, "我可以做什么？")
+  expect(options.answer).not.toBe(hello.answer)
+  expect(options.guidance.options[1].key).toBe("volume")
+  await picture(p, "local-welcome")
+  await p.setViewportSize({ width: 375, height: 812 })
+  await button(chat, "全屏办理").click()
+  await picture(p, "local-phone")
+  const volume = await ask(p, "第二个")
+  expect(Number(volume.proof.report.value)).toBeGreaterThan(0)
+  const filtered = await ask(p, "只看空运出口")
+  expect(filtered.proof.report.scope.f_mode).toBe("air")
+  expect(filtered.proof.report.scope.f_direction).toBe("export")
+  expect(Number(filtered.proof.report.value)).toBeGreaterThan(0)
+  for (const reply of [hello, options, volume, filtered]) {
+    expect(reply.mode).toBe("local")
+    expect(reply.model_call).toBeUndefined()
+  }
+  await picture(p, "local-phone-data")
+})
+
 test("An office selects its provider, verifies a greeting and follows a suggestion into a live report", async ({
   page: p,
   add,
