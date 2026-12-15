@@ -15,29 +15,22 @@ import {
 } from "lucide-react"
 import { useApp, useLang, type MenuRequest } from "./api"
 import { money, sales } from "./labels"
-import { Flag, Modal, Spinner } from "./ui"
+import { Flag, Spinner } from "./ui"
 import { Copy } from "./panels"
 import { rateDraft } from "./editor"
 import { Followups } from "./followups"
-import type { Followup, Decision, Ref, RateOffer } from "./types"
+import type { Decision, Ref, RateOffer } from "./types"
 import "./assistant.css"
 import { EvidencePanel, type Proof } from "./questions/proof"
 import { MetricCatalog } from "./questions/catalog"
 import { TrackingForm, type TrackingKey } from "./questions/tracking"
 
-interface Answer {
-  proof?: Proof
-  offers: RateOffer[]
-  mode: string
-  followups: Followup[]
-  answer: string
-  sources: (Decision | Ref)[]
-}
-interface Entry {
-  query: string
-  data?: Answer
-  error?: string
-}
+import { Frame } from "./companion/frame"
+import { Capture } from "./companion/input"
+import { useTask } from "./companion/useTask"
+import { useDesk } from "./companion/view"
+import type { Entry, Thread } from "./companion/types"
+
 function Source({ item, close }: { item: Ref | Decision; close: () => void }) {
   const { t } = useLang()
   const isDecision = (source: Ref | Decision): source is Decision => "path" in source
@@ -118,9 +111,35 @@ function RateOption({ row, close }: { row: RateOffer; close: () => void }) {
   )
 }
 
-export function Assistant({ context, close }: { context: MenuRequest; close: () => void }) {
+export function Assistant({
+  context,
+  close: onClose,
+  collapse: onCollapse,
+  hidden,
+}: {
+  context: MenuRequest
+  close: () => void
+  collapse: () => void
+  hidden: boolean
+}) {
   const { t, lang } = useLang(),
-    { workspace: ws, api } = useApp()
+    { workspace: ws } = useApp()
+  const task = useTask()
+  const desk = useDesk()
+  const [carry, continueWith] = useState(true)
+  const view = desk.view
+  const close = () => {
+    void task
+      .flush()
+      .then(onClose)
+      .catch(() => {})
+  }
+  const collapse = () => {
+    void task
+      .flush()
+      .then(onCollapse)
+      .catch(() => {})
+  }
   const [query, set] = useState(context.question || "")
   const [results, record] = useState<Entry[]>([])
   const [remote, enable] = useState(false)
@@ -161,6 +180,40 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
   const [job, setJob] = useState(context.shipment ? context : undefined)
   const controller = useRef<AbortController | null>(null)
   const form = useRef<HTMLFormElement>(null)
+  function resume(item?: Thread) {
+    const messages: Entry[] = []
+    for (const turn of item?.turns || []) {
+      if (turn.kind === "answer" && turn.answer && turn.instruction)
+        messages.push({ query: turn.instruction, data: turn.answer })
+      if (turn.kind === "handoff" && turn.instruction) messages.push({ query: turn.instruction })
+    }
+    const last = messages.at(-1)?.data
+    record(messages)
+    set(item?.draft.question || "")
+    continueWith(true)
+    setScope(last?.proof)
+    setJob(undefined)
+    enable(false)
+    setTracking(undefined)
+    browse(false)
+  }
+  const activeThread = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (activeThread.current && !task.thread) resume()
+    activeThread.current = task.thread?.uid
+  }, [task.thread?.uid])
+  const pageKey = JSON.stringify([view.kind, view.route, view.selected, view.filters])
+  const previous = useRef(pageKey)
+  useEffect(() => {
+    if (previous.current === pageKey) return
+    previous.current = pageKey
+    setJob(undefined)
+    setScope(undefined)
+  }, [pageKey])
+  function write(text: string) {
+    set(text)
+    task.amend({ question: text })
+  }
   const enabled = ws.ai && staff.includes(ws.role) && !scope?.comparison
   const prompts = job
     ? [
@@ -177,6 +230,7 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
       ]
     : [
         t("今天优先处理什么？", "What needs attention today?"),
+        t("打开空运出口单票", "Open air export shipments"),
         t("本月票量按运输方式", "Shipment volume this month by mode"),
         ...(!commercial.includes(ws.role)
           ? [t("近30天到达准点率按承运人", "Arrival punctuality by carrier for the last 30 days")]
@@ -193,6 +247,15 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
     else bottom.current?.scrollIntoView({ block: "end" })
   }, [results, busy])
   useEffect(() => {
+    if (context.evidence) task.show("evidence")
+    if (context.resume)
+      void task
+        .restore(context.resume)
+        .then((item) => {
+          resume(item)
+          if (item.proposal || item.steps.length || item.draft.action) task.show("work")
+        })
+        .catch(() => {})
     if (context.runLocally && context.question) void request(context.question)
     return () => controller.current?.abort()
   }, [])
@@ -205,15 +268,19 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
     metric?: { selection: Record<string, string>; carry: boolean },
   ) {
     const question = text.trim()
-    if (busy || !question) return
+    if (busy || !question || task.thread?.state === "done") return
     toggle(true)
     if (!key && !metric) set("")
     const ctrl = new AbortController()
     controller.current = ctrl
     try {
-      const data = await api<Answer>("assist", {
-        signal: ctrl.signal,
-        data: metric
+      const include = metric ? metric.carry : !key && carry
+      const active =
+        job?.shipment && !view.selected?.length && !metric && !key
+          ? { ...view, selected: [{ kind: "shipments", id: job.shipment }] }
+          : view
+      const data = await task.ask(
+        metric
           ? {
               selection: metric.selection,
               lang,
@@ -230,20 +297,30 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
                 shipment: job?.shipment,
                 mode: remote && enabled && !scope?.tracking ? "openai" : "local",
               },
-      })
+        question,
+        active,
+        include,
+        ctrl.signal,
+      )
       if (!ctrl.signal.aborted) {
+        continueWith(true)
+        if (data.interaction?.draft) task.show("work")
+        else if (data.interaction?.view.evidence?.length) task.show("evidence")
         record((items) => [...items, { query: question, data }])
         if (metric) browse(false)
         setScope(data.proof)
         setTracking(undefined)
         const match = data.sources.find((s) => s.kind === "shipments" && !("path" in s))
-        if (data.proof) {
+        if (data.interaction) setJob(undefined)
+        else if (data.proof) {
           const shipment = data.proof.shipment ?? data.proof.plan?.shipment
           setJob(shipment ? { shipment, number: data.proof.title } : undefined)
         } else if (match) setJob({ shipment: match.id, number: match.number })
       }
     } catch (e) {
+      task.fail("")
       if (metric) throw e
+      if (!key && !ctrl.signal.aborted) set(question)
       if (!ctrl.signal.aborted)
         record((items) => [...items, { query: question, error: (e as Error).message }])
     } finally {
@@ -251,16 +328,7 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
     }
   }
   return (
-    <Modal
-      size="assistant"
-      title={
-        <>
-          <Sparkles size={18} />
-          {t("港序助手", "Portfold assistant")}
-        </>
-      }
-      close={close}
-    >
+    <Frame task={task} busy={busy} close={close} collapse={collapse} hidden={hidden} resume={resume}>
       {catalog && (
         <MetricCatalog
           busy={busy}
@@ -308,6 +376,7 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
               disabled={busy}
               onClick={() => {
                 setScope(undefined)
+                continueWith(false)
                 setJob(undefined)
               }}
             >
@@ -315,15 +384,52 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
               <X size={14} />
             </button>
           ) : job ? (
-            <button className="selected" disabled={busy} onClick={() => setJob(undefined)}>
+            <button
+              className="selected"
+              disabled={busy}
+              onClick={() => {
+                continueWith(false)
+                setJob(undefined)
+              }}
+            >
               <Ship size={14} />
               {job.number} ×
             </button>
           ) : (
-            <span>{ws.name}</span>
+            <span>
+              {view.selected?.length
+                ? t("已选 " + view.selected.length + " 条", view.selected.length + " selected")
+                : ws.name}
+            </span>
           )}
         </div>
         <div className="chatlog" role="log">
+          {task.thread?.more && (
+            <button
+              className="plain link"
+              onClick={() =>
+                void task
+                  .more()
+                  .then((item) => {
+                    if (item)
+                      record([
+                        ...item.turns
+                          .filter(
+                            (r) =>
+                              r.sequence < (task.thread?.turns[0]?.sequence || 0) &&
+                              r.kind === "answer" &&
+                              r.answer,
+                          )
+                          .map((r) => ({ query: r.instruction || "", data: r.answer })),
+                        ...results,
+                      ])
+                  })
+                  .catch((e) => task.fail(e.message))
+              }
+            >
+              {t("加载更早的记录", "Load earlier activity")}
+            </button>
+          )}
           {!results.length && !busy && (
             <div className="greeting">
               <div>
@@ -390,7 +496,28 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
                     </small>
                     <Copy value={entry.data.answer} />
                   </div>
+                  {entry.data.degraded && (
+                    <Flag>
+                      {t(
+                        "外部模型不可用，已用本地业务规则重新核对。",
+                        "Model unavailable. Rechecked with local rules.",
+                      )}
+                    </Flag>
+                  )}
                   <p className="prose">{entry.data.answer}</p>
+                  {entry.data.interaction && (
+                    <div className="actions">
+                      {entry.data.interaction.draft ? (
+                        <button className="btn" onClick={() => task.show("work")}>
+                          {t("核对草稿", "Review draft")}
+                        </button>
+                      ) : (
+                        <button className="btn" onClick={() => desk.go(entry.data!.interaction!.view)}>
+                          {t("重开视图", "Reopen view")}
+                        </button>
+                      )}
+                    </div>
+                  )}
                   {entry.data.proof && (
                     <EvidencePanel
                       proof={entry.data.proof}
@@ -475,7 +602,7 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
                     }
                   }}
                   maxLength={1500}
-                  onChange={(e) => set(e.target.value)}
+                  onChange={(e) => write(e.target.value)}
                   placeholder={
                     scope?.context
                       ? t("追问业务或更正条件…", "Follow up or change filters…")
@@ -484,11 +611,17 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
                         : t("输入业务编号或问题…", "Shipment number or question…")
                   }
                 />
+                <div className="pf-capture">
+                  <Capture
+                    onText={(text) => write((query ? query + " " : "") + text)}
+                    disabled={busy || task.thread?.state === "done"}
+                  />
+                </div>
                 <button
                   type="submit"
                   className="btn primary"
                   aria-label={t("提问", "Ask")}
-                  disabled={busy || !query.trim()}
+                  disabled={busy || !query.trim() || task.thread?.state === "done"}
                 >
                   <ArrowUp size={18} />
                 </button>
@@ -513,12 +646,12 @@ export function Assistant({ context, close }: { context: MenuRequest; close: () 
                       "OpenAI receives your question and context. Reports send the question only. Bill checks stay local.",
                     )
                   : t(
-                      "仅查询本空间记录。不会修改数据或发送邮件。",
-                      "Read-only workspace analysis. No emails sent.",
+                      "对话和草稿在本机构留存。业务变更需预览确认。",
+                      "Chats and drafts are saved in this workspace. Changes need review.",
                     )}
           </small>
         </div>
       </div>
-    </Modal>
+    </Frame>
   )
 }

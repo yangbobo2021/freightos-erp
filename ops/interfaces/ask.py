@@ -56,6 +56,8 @@ def response(turn):
 
 def prior(request, thread, view, carry):
     data = request.data
+    if data.get("purpose", "answer") != "answer":
+        return
     selected = view.get("selected", [])
     if (
         thread
@@ -69,7 +71,8 @@ def prior(request, thread, view, carry):
         if thread.memory.get("shipment") and not data.get("shipment") and not data.get("context"):
             data["shipment"] = thread.memory["shipment"]
     if (
-        len(selected) == 1
+        carry
+        and len(selected) == 1
         and selected[0]["kind"] == "shipments"
         and not (data.get("context") or data.get("shipment"))
     ):
@@ -152,7 +155,9 @@ class WorkAssistant(Assistant):
                 thread.memory = memory
                 thread.save(update_fields=["memory"])
             else:
-                draft = {k: v for k, v in thread.draft.items() if k != "question"}
+                draft = dict(thread.draft)
+                if request.data.get("purpose", "answer") == "answer":
+                    draft.pop("question", None)
                 if "draft" in values:
                     values["proposal"] = None
                 values.setdefault("draft", draft)
@@ -170,4 +175,8 @@ class WorkAssistant(Assistant):
         return response(turn)
 
     def answer(self, request, thread, view):
-        return super().post(request)
+        context = request.data.pop("work")
+        try:
+            return super().post(request)
+        finally:
+            request.data["work"] = context

@@ -1,0 +1,171 @@
+// SPDX-FileCopyrightText: 2026 yangbobo2021
+import type { Decision, Followup, Ref, RateOffer } from "../types"
+import type { Proof } from "../questions/proof"
+
+export type Scope = "global" | "view" | "record" | "task"
+export type Pointer = { kind: string; id: number; version?: number }
+export type Observation = Pointer & {
+  changed: boolean
+  then: Facts
+  current: Facts
+  originals: { uid: string; filename: string; sha256: string }[]
+  seal: string
+}
+export type Facts = Record<string, unknown>
+export type Delta = Record<string, [unknown, unknown]>
+export type Pair = [string, string]
+export type Definition = {
+  mark?: "exceptions" | "none"
+  where?: Facts
+  metrics?: string[]
+  chart?: string
+  as_of?: string
+  concept?: string
+}
+export type View = {
+  route?: string
+  kind?: string
+  filters?: Record<string, string | number | boolean>
+  columns?: string[]
+  sort?: string[]
+  group?: string[]
+  visible?: Pointer[]
+  selected?: Pointer[]
+  highlight?: Pointer[]
+  evidence?: Pointer[]
+  layout?: "table" | "cards" | "chart" | "record"
+  definition?: Definition
+}
+export type Draft = {
+  question?: string
+  note?: string
+  action?: string
+  target?: number | null
+  version?: number | null
+  arguments?: Facts
+  purpose?: string
+}
+export type Change = {
+  kind: string
+  resource: string
+  id?: number
+  number?: string
+  effect: string
+  changes: Delta
+}
+export type Proposal = {
+  uid: string
+  fingerprint: string
+  action: string
+  expires_at: string
+  status: string
+  impact: Change[]
+  result?: { number?: string; id?: number }
+  operation?: string
+}
+export type Parameter = {
+  key: string
+  title: Pair
+  type: string
+  required: boolean
+  choices?: string[]
+  nullable?: boolean
+  max_length?: string
+}
+export type Contract = {
+  code: string
+  kind: string
+  title: Pair
+  current?: number
+  prerequisite: Pair
+  approval: string
+  parameters: Parameter[]
+  target: boolean
+}
+export type Interaction = {
+  level: number
+  view: View
+  draft?: Draft
+  form?: { contract: Contract; diff: { key: string; before: unknown; after: unknown; known: boolean }[] }
+}
+export type Summary = {
+  uid: string
+  version: number
+  scope: Scope
+  title: string
+  state: "active" | "done"
+  owner: number
+  updated_at: string
+  step: number
+  count: number
+}
+export type Turn = {
+  sequence: number
+  at: string
+  role?: string
+  actor?: string
+  kind: string
+  instruction?: string
+  answer?: Answer
+  proposal?: string
+  operation?: string
+  references?: Observation[]
+  restricted?: boolean
+  snapshot?: { draft: Draft; view: View; step: number; steps: string[] }
+}
+export type Thread = Summary & {
+  draft: Draft
+  steps: string[]
+  view: View
+  proposal?: string
+  references: Observation[]
+  turns: Turn[]
+  more: boolean
+}
+export interface Answer {
+  proof?: Proof
+  offers: RateOffer[]
+  mode: string
+  followups: Followup[]
+  answer: string
+  sources: (Decision | Ref)[]
+  work: Summary
+  interaction?: Interaction
+  degraded?: boolean
+  level?: number
+}
+export type Entry = { query: string; data?: Answer; error?: string }
+export type Tab = "chat" | "work" | "history" | "evidence"
+export const same = (a: Pointer, b: Pointer) => a.id === b.id && a.kind === b.kind
+export function identify(values: Facts, ref: Pointer) {
+  return String(
+    values.number ||
+      values.name ||
+      values.code ||
+      values.title ||
+      values.filename ||
+      ref.kind + " #" + ref.id,
+  )
+}
+export function pagePath(r: Pointer) {
+  if (
+    [
+      "shipments",
+      "consols",
+      "containers",
+      "tasks",
+      "quotes",
+      "customers",
+      "inbox",
+      "documents",
+      "charges",
+      "bills",
+      "rates",
+      "remittances",
+      "payables",
+    ].includes(r.kind)
+  )
+    return "/" + r.kind + "/" + r.id
+  if (["air-files", "air-bookings", "ocean-bookings"].includes(r.kind))
+    return "/work/" + r.kind + "/" + r.id
+}

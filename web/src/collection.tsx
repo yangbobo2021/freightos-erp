@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { modeLabel, modes, directions, categories, bases, nameOf, stageName, icons } from "./movement"
 import { useState, useEffect, type ReactNode } from "react"
+import { useListDesk, records } from "./companion/view"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { Search, Download, X, ArrowRight, ChevronDown } from "lucide-react"
 import { queryString, saveBlob, useApp, useDebounced, useLang, useQuery } from "./api"
@@ -404,6 +405,8 @@ export function RecordsTable({
   const { t } = useLang(),
     { members } = useApp()
   const navigate = useNavigate()
+  const desk = useListDesk()
+  const selecting = desk?.active && desk.view.kind === kind && !compact && records.includes(kind)
   const [expanded, set] = useState<number[]>([])
   const { badge, show } = summaryFields[kind]
   if (!rows.length) return <Empty>{t("没有符合条件的记录", "No matching records")}</Empty>
@@ -427,8 +430,17 @@ export function RecordsTable({
               <tr
                 key={row.id}
                 data-expanded={shown}
+                data-marked={
+                  !!(selecting && desk?.view.highlight?.some((v) => v.kind === kind && v.id === row.id))
+                }
+                data-picked={
+                  !!(selecting && desk?.view.selected?.some((v) => v.kind === kind && v.id === row.id))
+                }
                 onClick={(e) => {
-                  if (!(e.target as Element).closest("a,button") && !window.getSelection()?.toString())
+                  if (
+                    !(e.target as Element).closest("a,button,input") &&
+                    !window.getSelection()?.toString()
+                  )
                     navigate(url)
                 }}
               >
@@ -444,7 +456,27 @@ export function RecordsTable({
                       }
                     >
                       {i === 0 ? (
-                        <Link to={url}>{String(txt)}</Link>
+                        <>
+                          {selecting && desk && (
+                            <input
+                              type="checkbox"
+                              className="pf-pick"
+                              aria-label={t("选中 ", "Select ") + String(txt)}
+                              checked={
+                                desk.view.selected?.some((v) => v.kind === kind && v.id === row.id) ||
+                                false
+                              }
+                              onChange={() =>
+                                desk.select({
+                                  kind,
+                                  id: row.id,
+                                  version: rows.find((r) => r.id === row.id)?.version,
+                                })
+                              }
+                            />
+                          )}
+                          <Link to={url}>{String(txt)}</Link>
+                        </>
                       ) : Array.isArray(cell) ? (
                         cell[0]
                       ) : txt === "" || txt == null ? (
@@ -667,6 +699,14 @@ export function Collection({ kind }: { kind: Kind }) {
   const pending = input !== search
   const response = useQuery<Page<AnyRow>>(pending ? null : kind + "?" + params.toString())
   const data = !pending && !response.loading ? response.data : undefined
+  const showRows = useListDesk()?.showRows
+  useEffect(() => {
+    if (showRows && records.includes(kind) && data)
+      showRows(
+        kind,
+        data.results.slice(0, 100).map((r) => ({ kind, id: r.id, version: r.version })),
+      )
+  }, [showRows, kind, data])
   const action =
     kind === "documents"
       ? t("上传单证", "Upload document")

@@ -1,0 +1,302 @@
+// SPDX-FileCopyrightText: 2026 yangbobo2021
+import { expect, type Browser, type Page } from "@playwright/test"
+import { test, button, currentRecord, dialog, field, fit, unique, type Add, colleague } from "./support"
+
+async function job(add: Add) {
+  const identity = unique()
+  const customer = await add("customers", { name: "晨港电气 " + identity, terms_days: 75 })
+  const shipment = await add("shipments", {
+    customer: customer.id,
+    origin: "CNPVG",
+    destination: "USLAX",
+    mode: "air",
+    direction: "export",
+    equipment: "LOOSE",
+    quantity: 1,
+    reference: "PO-" + identity,
+    goods: "变频控制器",
+    incoterm: "DDP",
+    weight: "468.25",
+  })
+  return { ...shipment, identity }
+}
+async function phone(browser: Browser) {
+  const p = await browser.newPage({
+    viewport: { width: 375, height: 812 },
+    isMobile: true,
+    hasTouch: true,
+  })
+  const session = await (await p.request.get("/api/session/")).json()
+  const login = await p.request.post("/api/session/", {
+    headers: { "X-CSRFToken": session.csrf },
+    data: { username: "lin.test", password: process.env.PORTFOLD_TEST_RUN_PASSWORD, action: "login" },
+  })
+  expect(login.ok()).toBeTruthy()
+  return p
+}
+async function ask(p: Page, text: string) {
+  const input = dialog(p).getByLabel("业务问题")
+  await input.fill(text)
+  const network = p.waitForResponse(
+    (r) => r.url().endsWith("/api/assist/") && r.request().method() === "POST",
+  )
+  await input.press("Enter")
+  const result = await network
+  expect(result.ok(), (await result.text()).slice(0, 240)).toBeTruthy()
+  await expect(dialog(p).locator(".pf-head")).not.toContainText("正在保存")
+  return result.json()
+}
+async function snapshot(p: Page, name: string) {
+  if (process.env.PORTFOLD_ACCEPTANCE_IMAGES === "1")
+    await p.screenshot({ path: "../.local/companion-" + name + ".png", animations: "disabled" })
+}
+async function resume(p: Page, text: string) {
+  await p.goto("/tasks")
+  await button(p, "打开助手").click()
+  await button(dialog(p), "记录").click()
+  await dialog(p).getByLabel("搜索对话").fill(text)
+  await dialog(p).locator(".pf-history .pf-row").filter({ hasText: text }).first().click()
+  await expect(dialog(p).locator(".pf-head")).toContainText(text)
+}
+test("Desk stays interactive through selection, an editable draft and a phone confirmation", async ({
+  page: p,
+  browser,
+  add,
+}) => {
+  const row = await job(add)
+  const title = "核对主分单 " + row.identity
+  await p.goto("/shipments?q=" + row.number)
+  await button(p, "打开助手").click()
+  const panel = dialog(p)
+  await expect(panel).toHaveAttribute("aria-modal", "false")
+  const width = await panel.evaluate((e) => e.clientWidth)
+  await panel.getByRole("separator").press("ArrowLeft")
+  await expect.poll(() => panel.evaluate((e) => e.clientWidth)).toBeGreaterThan(width)
+  await p.getByLabel("运输方式", { exact: true }).selectOption("air")
+  await p.getByRole("checkbox", { name: "选中 " + row.number }).check()
+  await expect(panel.locator(".context-line")).toContainText("已选 1 条")
+  await fit(p)
+  await snapshot(p, "desk")
+  await button(panel, "收起助手").click()
+  await expect(panel).not.toBeVisible()
+  await button(p, "打开助手").click()
+  const result = await ask(p, "为这票创建明天到期的紧急任务：" + title)
+  expect(result.interaction.level).toBe(3)
+  await expect(field(panel, "title")).toHaveValue(title)
+  await panel.getByLabel("工作笔记").fill("请先核对客户确认的件数")
+  await field(panel, "notes").fill("目标 48 件")
+  await button(panel, "生成核对步骤").click()
+  await button(panel, "预览影响").click()
+  await expect(panel.locator(".pf-preview")).toContainText("目标 48 件")
+  await snapshot(p, "desk-preview")
+  const mobile = await phone(browser)
+  try {
+    await resume(mobile, title)
+    const sheet = dialog(mobile)
+    expect(await sheet.evaluate((e) => e.getBoundingClientRect().top)).toBeGreaterThan(60)
+    await button(sheet, "全屏办理").click()
+    await expect(sheet).toHaveClass(/pf-full/)
+    await expect(sheet.getByLabel("工作笔记")).toHaveValue("请先核对客户确认的件数")
+    await expect(sheet.locator(".pf-preview")).toContainText("目标 48 件")
+    await fit(mobile)
+    await button(sheet, "确认执行").scrollIntoViewIfNeeded()
+    await snapshot(mobile, "phone-confirm")
+    await button(sheet, "确认执行").click()
+    await expect(sheet).toContainText("已执行")
+    await button(panel, "确认执行").click()
+    await expect(panel).toContainText("已执行")
+    const saved = await currentRecord(p, "/threads/" + result.work.uid)
+    expect(saved.turns.filter((v: { kind: string }) => v.kind === "executed")).toHaveLength(1)
+    expect(saved.step).toBe(1)
+    const ref = saved.references.find((v: { kind: string }) => v.kind === "tasks")
+    expect((await currentRecord(p, "/tasks/" + ref.id)).notes).toBe("目标 48 件")
+    await button(sheet, "底部助手").click()
+    await button(sheet, "关闭").click()
+    await expect(sheet).not.toBeVisible()
+    await fit(mobile)
+  } finally {
+    await mobile.close()
+  }
+})
+
+test("A mobile working note and selection resume with a visible difference and evidence", async ({
+  browser,
+  page: p,
+  add,
+}) => {
+  const row = await job(add)
+  const mobile = await phone(browser)
+  const title = "核查更正 " + row.identity
+  try {
+    await mobile.goto("/shipments/" + row.id)
+    await button(mobile, "打开助手").click()
+    const panel = dialog(mobile)
+    await button(panel, "办理").click()
+    await panel.getByLabel("任务名称", { exact: true }).fill(title)
+    await panel.getByLabel("工作笔记").fill("等仓库回执")
+    await button(panel, "保存进度").click()
+    await expect(panel.locator(".pf-head")).toContainText(title)
+    await button(panel, "对话").click()
+    await panel.getByLabel("业务问题").fill("到货差异是否已解决")
+    await button(panel, "关闭").click()
+    await expect(panel).not.toBeVisible()
+  } finally {
+    await mobile.close()
+  }
+  const profile = await (await p.request.get("/api/session/")).json()
+  const result = await p.request.patch("/api/shipments/" + row.id + "/", {
+    headers: {
+      "X-CSRFToken": profile.csrf,
+      "X-Workspace": String(
+        profile.workspaces.find((s: { name: string }) => s.name === "澜桥物流验收").id,
+      ),
+      "If-Match": String(row.version),
+    },
+    data: { reference: "NEW-" + row.identity },
+  })
+  expect(result.ok()).toBeTruthy()
+  await resume(p, title)
+  const panel = dialog(p)
+  await expect(panel.getByLabel("业务问题")).toHaveValue("到货差异是否已解决")
+  await button(panel, "证据").click()
+  await expect(panel.locator(".pf-snapshot")).toContainText("PO-" + row.identity)
+  await expect(panel.locator(".pf-snapshot")).toContainText("NEW-" + row.identity)
+  await expect(panel.locator(".pf-trail")).toContainText("校验通过")
+  await expect(panel.locator(".pf-trail")).toContainText(title)
+  await snapshot(p, "differences")
+  await panel.getByLabel("读取版本").selectOption("1")
+  await expect(panel.locator(".pf-trail")).toContainText("与最新记录的差异")
+  await fit(p)
+})
+test("Transfer a selected air shipment without copying a private note to the next operator", async ({
+  browser,
+  page: p,
+  add,
+}) => {
+  const row = await job(add)
+  const next = await colleague(browser, add, "ops")
+  const note = "请核对航班 " + row.identity
+  try {
+    await p.goto("/shipments/" + row.id)
+    await button(p, "打开助手").click()
+    const panel = dialog(p)
+    await button(panel, "办理").click()
+    await panel.getByLabel("工作笔记").fill("不转交的备忘")
+    await button(panel, "保存进度").click()
+    await panel.locator(".pf-handoff summary").click()
+    const name = (await (await next.request.get("/api/session/")).json()).user.username
+    const members = await currentRecord(p, "/team")
+    await panel
+      .getByLabel("接收同事")
+      .selectOption(String(members.find((v: { username: string }) => v.username === name).id))
+    await panel.getByRole("checkbox", { name: row.number }).check()
+    await panel.getByLabel("交接说明").fill(note)
+    await button(panel, "确认移交").click()
+    await expect(p.getByRole("status").filter({ hasText: "接收人可" })).toBeVisible()
+    await resume(next, note)
+    await expect(dialog(next)).toContainText(row.number)
+    await expect(dialog(next)).not.toContainText("不转交的备忘")
+  } finally {
+    await next.close()
+  }
+})
+
+test("Phone dictation only fills text and a camera document is checked before review", async ({
+  page: p,
+  browser,
+  add,
+}) => {
+  test.setTimeout(100000)
+  const row = await job(add)
+  await p.setViewportSize({ width: 375, height: 812 })
+  const fixture = await browser.newPage({ viewport: { width: 1080, height: 670 } })
+  let photo: Buffer
+  try {
+    await fixture.setContent(
+      '<main style="padding:60px;font:36px/1.75 Arial,sans-serif"><h2>PACKING LIST</h2><div>Packages: 48 CTNS</div><div>Gross Weight: 468.25 KG</div><div>Volume: 2.5 CBM</div></main>',
+    )
+    photo = await fixture.screenshot()
+  } finally {
+    await fixture.close()
+  }
+  // Simulate the browser dictation interface only. No microphone or external speech service.
+  await p.addInitScript(() => {
+    let permission = false
+    class Dictation {
+      onerror = () => {}
+      onend = () => {}
+      onresult = (r: unknown) => void r
+      start() {
+        if (!permission) {
+          permission = true
+          this.onerror()
+        } else this.onresult({ results: [[{ transcript: "帮我检查装箱单" }]] })
+        this.onend()
+      }
+      stop() {
+        this.onend()
+      }
+      abort() {
+        this.onend()
+      }
+    }
+    Object.defineProperty(window, "SpeechRecognition", { value: Dictation, configurable: true })
+  })
+  const sent: string[] = []
+  p.on("request", (req) => {
+    if (req.url().endsWith("/api/assist/")) sent.push(req.url())
+  })
+  await p.goto("/shipments/" + row.id)
+  await button(p, "打开助手").click()
+  const panel = p.getByRole("dialog", { name: "港序助手" })
+  await button(panel, "语音输入").click()
+  await button(panel, "开始听写").click()
+  await expect(panel).toContainText("无法使用语音")
+  await button(panel, "继续打字").click()
+  await panel.getByLabel("业务问题").fill("这票")
+  await button(panel, "语音输入").click()
+  await button(panel, "开始听写").click()
+  await expect(panel.getByLabel("业务问题")).toHaveValue("这票 帮我检查装箱单")
+  expect(sent).toEqual([])
+  await button(panel, "拍照采集单证").click()
+  const modal = p.locator("dialog[open]")
+  await expect(field(modal, "file")).toHaveAttribute("capture", "environment")
+  await button(modal, "改用已有文件").click()
+  await expect(field(modal, "file")).not.toHaveAttribute("capture", "environment")
+  await button(modal, "用相机拍照").click()
+  await field(modal, "file").setInputFiles({ name: "flight.png", mimeType: "image/png", buffer: photo })
+  await button(modal, "保存").click()
+  await expect(p).toHaveURL(/\/documents\/\d+$/)
+  const path = new URL(p.url()).pathname
+  await button(panel, "证据").click()
+  await expect(panel.locator(".pf-file")).toContainText("flight.png")
+  await button(panel, "查看原件").click()
+  await expect(panel.locator(".pf-file img")).toBeVisible()
+  await fit(p)
+  await snapshot(p, "phone-source")
+  await button(panel, "关闭").click()
+  await expect(panel).not.toBeVisible()
+  const record = await currentRecord(p, path)
+  expect(record.reviewed_by).toBeFalsy()
+  const session = await (await p.request.get("/api/session/")).json()
+  const available = session.workspaces.find((w: { name: string }) => w.name === "澜桥物流验收").vision
+  if (process.env.PORTFOLD_REQUIRE_OCR === "1") expect(available).toBe(true)
+  if (available) {
+    await button(p, "本机识别文字").click()
+    await expect(button(p, "将建议填入表单")).toBeVisible({ timeout: 50000 })
+    await expect(field(p, "weight")).toHaveValue("")
+    await button(p, "将建议填入表单").click()
+    await expect(field(p, "weight")).toHaveValue("468.25")
+    await expect(field(p, "packages")).toHaveValue("48")
+  } else {
+    await field(p, "weight").fill("468.25")
+    await field(p, "packages").fill("48")
+  }
+  await field(p, "note").fill("按托运人提供的装箱单核对")
+  await button(p, "确认复核").click()
+  await expect(p).toHaveURL(new RegExp("/shipments/" + row.id))
+  const checked = await currentRecord(p, path)
+  expect(checked.fields.packages).toBe("48")
+  expect(checked.reviewed_by).toBeTruthy()
+  if (available) expect(checked.scan_review.sources).toHaveLength(1)
+})

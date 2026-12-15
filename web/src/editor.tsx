@@ -841,6 +841,7 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
     edit && "surcharges" in edit ? edit.surcharges : JSON.parse(String(initial?.contractFees || "[]")),
   )
   const [batch, setBatch] = useState(kind === "inbox" && request.enquiryFiles === true)
+  const [camera, capture] = useState(!!request.camera)
   const [fileMode, fileToggle] = useState(kind === "documents")
   const navigate = useNavigate()
   const fileInput = kind === "inbox" || kind === "documents"
@@ -1167,6 +1168,26 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
               />
             )}
           </div>
+          {kind === "documents" && fileMode && (
+            <div className="actions">
+              <button
+                className="btn"
+                type="button"
+                aria-pressed={camera}
+                onClick={() => capture(!camera)}
+              >
+                {camera ? t("改用已有文件", "Use existing file") : t("用相机拍照", "Use camera")}
+              </button>
+              {camera && (
+                <span>
+                  {t(
+                    "请拍全四角，留意金额、件数和单位。",
+                    "Keep all corners, amounts, quantities and units visible.",
+                  )}
+                </span>
+              )}
+            </div>
+          )}
           {fileInput && fileMode && (
             <label className="upload">
               <FileUp size={20} />
@@ -1186,10 +1207,15 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
                 required
                 type="file"
                 name="file"
+                key={camera ? "camera" : "file"}
+                capture={camera ? "environment" : undefined}
                 accept={
-                  kind === "inbox"
-                    ? ".eml"
-                    : ".pdf,.xlsx,.txt,.csv,.png,.jpg,.jpeg" + (draft.kind === "other" ? ",.jsonld" : "")
+                  camera
+                    ? "image/jpeg,image/png"
+                    : kind === "inbox"
+                      ? ".eml"
+                      : ".pdf,.xlsx,.txt,.csv,.png,.jpg,.jpeg" +
+                        (draft.kind === "other" ? ",.jsonld" : "")
                 }
               />
             </label>

@@ -35,7 +35,7 @@ function explain(error: unknown, lang: Lang): string {
   return String(error)
 }
 export type Options = {
-  method?: "PATCH" | "POST"
+  method?: "PATCH" | "POST" | "PUT"
   data?: unknown
   version?: number
   key?: string
@@ -113,9 +113,12 @@ export interface FormRequest {
   edit?: AnyRow
   stay?: boolean
   enquiryFiles?: boolean
+  camera?: boolean
   onSave?: (row: AnyRow) => void
 }
 export type MenuRequest = {
+  resume?: string
+  evidence?: boolean
   runLocally?: boolean
   question?: string
   shipment?: number

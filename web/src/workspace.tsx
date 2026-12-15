@@ -62,7 +62,8 @@ import {
 } from "./api"
 import type { Session, Workspace, Overview, Ports, Member, Kind } from "./types"
 import { labels, roles, type T } from "./labels"
-import { Brand, Load, Modal } from "./ui"
+import { Brand, Load } from "./ui"
+import { DeskProvider } from "./companion/view"
 import { sectionOf, useRail } from "./rail"
 import { Finder } from "./finder"
 import { Dashboard, Analytics, NetworkPage } from "./overview"
@@ -207,7 +208,15 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
   const [menu, setMenu] = useState<"profile" | "spaces" | null>(null)
   const [editor, open] = useState<FormRequest>()
   const [assistant, setAssistant] = useState<MenuRequest>()
-  const ask = (item?: MenuRequest) => setAssistant(item || {})
+  const [hidden, collapse] = useState(false)
+  const [panel, resetPanel] = useState(0)
+  const ask = (item?: MenuRequest) => {
+    if (item || !assistant) {
+      setAssistant(item || {})
+      resetPanel((n) => n + 1)
+    }
+    collapse(false)
+  }
   const [toast, setToast] = useState<Notice>()
   const notice = useCallback((text: string, error = false) => setToast({ text, error }), [])
   setOfficeZone(workspace.time_zone)
@@ -277,7 +286,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
       if (
         (e.metaKey || e.ctrlKey) &&
         e.key.toLowerCase() === "k" &&
-        !document.querySelector("dialog[open]")
+        !document.querySelector("dialog[open]:not(.assistant)")
       ) {
         e.preventDefault()
         setMobile(false)
@@ -385,7 +394,10 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
           )}
         </div>
       ) : (
-        <div className={"shell " + (fold ? "fold " : "") + (mobile ? "mobile-open" : "")}>
+        <DeskProvider
+          active={!!assistant && !hidden}
+          className={"shell " + (fold ? "fold " : "") + (mobile ? "mobile-open" : "")}
+        >
           {mobile && (
             <button
               aria-hidden="true"
@@ -507,19 +519,19 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                   <span>{t("搜索单号、客户、功能", "Search or go to")}</span>
                   <kbd>⌘ K</kbd>
                 </button>
-                {pathname !== "/" &&
-                  !pathname.startsWith("/studio") &&
-                  !["charges", "bills", "analytics", "performance", "decisions"].includes(section) && (
-                    <button
-                      className="icon assistant-trigger"
-                      title={t("打开助手", "Assistant")}
-                      type="button"
-                      aria-label={t("打开助手", "Assistant")}
-                      onClick={() => ask()}
-                    >
-                      <Sparkles size={19} />
-                    </button>
-                  )}
+                {reporting && (
+                  <button
+                    className="icon assistant-trigger"
+                    title={t("打开助手", "Assistant")}
+                    type="button"
+                    aria-label={
+                      pathname === "/" ? t("打开助手", "Open assistant") : t("打开助手", "Assistant")
+                    }
+                    onClick={() => ask()}
+                  >
+                    <Sparkles size={19} />
+                  </button>
+                )}
                 <button className="icon lang" title={t("English", "简体中文")} onClick={toggle}>
                   <Globe2 />
                   <span>{lang === "zh" ? "EN" : "中"}</span>
@@ -918,12 +930,18 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
           {assistant && (
             <Suspense
               fallback={
-                <Modal title={t("业务问答", "Business questions")} close={() => setAssistant(undefined)}>
+                <aside className="pf-side">
                   <Load />
-                </Modal>
+                </aside>
               }
             >
-              <Assistant context={assistant} close={() => setAssistant(undefined)} />
+              <Assistant
+                key={panel}
+                context={assistant}
+                hidden={hidden}
+                collapse={() => collapse(true)}
+                close={() => setAssistant(undefined)}
+              />
             </Suspense>
           )}
           {toast && (
@@ -939,7 +957,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
               </button>
             </div>
           )}
-        </div>
+        </DeskProvider>
       )}
     </AppState.Provider>
   )
