@@ -36,7 +36,7 @@ from .interfaces.actions import Commands, Preview, Proposed
 from .interfaces.ask import WorkAssistant
 from .interfaces.catalogue import Directory, RecordFacts
 from .interfaces.concepts import Concepts
-from .interfaces.evidence import Download, Timeline
+from .interfaces.evidence import Download, JobChain, Timeline
 from .interfaces.explore import Explore
 from .interfaces.library import Library, OpenView
 from .interfaces.quality import Quality
@@ -166,6 +166,7 @@ urlpatterns = (
         path("actions/", Commands.as_view()),
         path("actions/preview/", Preview.as_view()),
         path("actions/<uuid:uid>/", Proposed.as_view()),
+        path("evidence/shipments/<int:pk>/chain/", JobChain.as_view()),
         path("evidence/policy/", Policy.as_view()),
         path("evidence/retained/", Inventory.as_view()),
         path("evidence/retained/<uuid:uid>/", Retained.as_view()),

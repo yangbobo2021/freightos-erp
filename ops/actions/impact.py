@@ -44,7 +44,7 @@ def column_values(obj, fields, aliases):
 
 
 def projection(req, journal):
-    sources = {s.model: s for s in resources(req)}
+    sources = {s.model: s for s in resources(req, history=False)}
     inserts = {}
     rows = []
     checks = []

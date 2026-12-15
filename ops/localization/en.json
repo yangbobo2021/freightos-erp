@@ -2217,5 +2217,6 @@
   "请从企业口径中的单票交办。": "Choose a matching shipment from a business definition.",
   "单票不在当前结果内或数据已变化，请重新核对。": "This shipment is outside the result or the data has changed. Review again.",
   "本票在该口径下已有待办复核任务。": "An open review already exists for this shipment and definition.",
-  "所选报表没有可复用的单票口径。": "The selected report cannot be scoped to a shipment definition."
+  "所选报表没有可复用的单票口径。": "The selected report cannot be scoped to a shipment definition.",
+  "业务或可见范围已变化，请刷新凭据清单。": "Records or access have changed. Refresh the evidence list."
 }

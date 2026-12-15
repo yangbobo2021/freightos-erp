@@ -13,7 +13,6 @@ from ..application.history import EXTRAS, Source, permitted
 from ..boards.base import BOARDS, resolve
 from ..facts.capture import heads
 from ..facts.models import Original
-from ..models import Rate
 from ..semantics.catalogue import SUBJECTS
 from ..semantics.fields import scalar
 from .models import WorkReference
@@ -55,9 +54,7 @@ def normalize(refs):
 def source(request, kind):
     if kind in SUBJECTS or kind in EXTRAS:
         return permitted(request, kind)
-    if kind == "rates" and request.commercial:
-        qs = Rate.objects.filter(workspace=request.workspace)
-    elif kind in BOARDS:
+    if kind in BOARDS:
         qs = resolve(request, kind).query().select_related(None).prefetch_related(None)
     else:
         raise NotFound()

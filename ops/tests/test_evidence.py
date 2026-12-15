@@ -110,6 +110,8 @@ class History(IntakeCase):
         self.use(self.member("ops"), self.workspace)
         visible = self.call("get", "evidence/" + path)
         self.assertNotIn("quotes", [v["kind"] for v in visible["related"]])
+        self.assertNotIn(quote["number"], str(visible))
+        self.assertIsNone(next(e for e in visible["events"] if e["action"] == "quote")["changes"])
         self.call("get", f"evidence/quotes/{quote['id']}", status=404)
         self.use(self.owner, self.remote)
         self.call("get", "evidence/" + path, status=404)

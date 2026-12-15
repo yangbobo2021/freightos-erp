@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from ..access import Conflict, Scoped, positive_id
+from ..application.chain import chain
 from ..application.history import AUDITORS, audit_fields, originals, permitted, related
 from ..dialogue import service as threads
 from ..facts.history import delta, validate, versions
@@ -100,6 +101,24 @@ def selected_record(source, row, compare, live, full):
     )
 
 
+class JobChain(Scoped, APIView):
+    @consistent_read
+    def get(self, request, pk):
+        params = request.query_params
+        page = serializers.IntegerField(min_value=1, max_value=1000000).run_validation(
+            params.get("page", 1)
+        )
+        return Response(
+            chain(
+                request,
+                pk,
+                page=page,
+                section=params.get("section", ""),
+                stamp=params.get("stamp", ""),
+            )
+        )
+
+
 class Timeline(Scoped, APIView):
     @consistent_read
     def get(self, request, kind, pk):
@@ -146,7 +165,6 @@ class Timeline(Scoped, APIView):
             .order_by("-pk")
         )
         log = list(events[since : since + PAGE + 1])
-        show = audit_fields(request, source)
         return Response(
             dict(
                 kind=kind,
@@ -157,7 +175,7 @@ class Timeline(Scoped, APIView):
                 continuity=continuity,
                 versions=[header(row) for row in recent[:PAGE]],
                 more=len(recent) > PAGE,
-                events=[describe_event(e, show) for e in log[:PAGE]],
+                events=[describe_event(e, audit_fields(request, source, e)) for e in log[:PAGE]],
                 more_events=len(log) > PAGE,
                 originals=[
                     describe(o)

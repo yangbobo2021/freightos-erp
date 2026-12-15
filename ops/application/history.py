@@ -12,7 +12,7 @@ from ..air.models import AirAdvice, AirFile
 from ..billing.models import AccountEntry, BillCredit, BillLine
 from ..explore.models import BusinessConcept
 from ..facts.models import Original
-from ..foundation.roles import STAFF
+from ..foundation.roles import COMMERCIAL, STAFF
 from ..models import Attachment, EnquiryReply, Milestone, RateFile
 from ..notices import intake
 from ..opening.models import OpeningBatch
@@ -23,6 +23,8 @@ from ..ratefiles import READERS
 from ..sea.models import OceanAdvice
 from ..semantics.catalogue import INTERNAL, SUBJECTS, permitted_fields
 from ..semantics.fields import scalar
+from .advice import visible
+from .proofs import PROOFS
 from .subjects import query_for
 
 AUDITORS = (*LEADS, Role.AUDITOR)
@@ -30,6 +32,7 @@ BOOKKEEPERS = (*FINANCE, Role.AUDITOR)
 
 # Non-catalogue attachments and transaction children retain the rules of the originating endpoint.
 EXTRAS = {
+    **PROOFS,
     "concepts": (
         BusinessConcept,
         LEADS,
@@ -59,7 +62,11 @@ EXTRAS = {
         (*BOOKKEEPERS, Role.SALES, Role.PRICING),
         "bill edition sequence charge shipment item estimate amount tax reason note reserved",
     ),
-    "postings": (AccountEntry, BOOKKEEPERS, "charge payment"),
+    "postings": (
+        AccountEntry,
+        BOOKKEEPERS,
+        "charge payment actor event effective_on inferred reference delta tax_delta",
+    ),
     "credits": (BillCredit, BOOKKEEPERS, "bill number kind state reason"),
     "payables": (
         SupplierPacket,
@@ -126,6 +133,12 @@ def permitted(request, kind):
         raise NotFound()
     model, _, names = EXTRAS[kind]
     qs = model.objects.filter(workspace=request.workspace)
+    if kind == "briefs":
+        qs = visible(request)
+    if kind == "assessments":
+        qs = qs.filter(plan__in=visible(request))
+    if kind == "signed-receipts":
+        qs = qs.filter(notice__in=intake.visible(request))
     if model == JobEffort and role not in AUDITORS:
         qs = qs.filter(actor=request.member)
     if model == intake.CarrierNotice:
@@ -139,13 +152,13 @@ def permitted(request, kind):
     return Source(kind, qs, fields)
 
 
-def resources(request):
+def resources(request, *, history=True):
     role = request.member.role
     for kind, spec in SUBJECTS.items():
         if role in spec.roles:
             yield permitted(request, kind)
     for kind, (_, roles, _) in EXTRAS.items():
-        if role in roles:
+        if role in roles and (history or kind not in PROOFS):
             yield permitted(request, kind)
 
 
@@ -182,10 +195,16 @@ def originals(request, source, pk):
     return Original.objects.filter(workspace=request.workspace, resource=source.resource, target=pk)
 
 
-def audit_fields(request, source):
+def audit_fields(request, source, event):
     role = request.member.role
     if role in AUDITORS:
         return True
+    # A public operational record can also have events about a private
+    # decision or a commercial conversion. Never re-expose hidden references.
+    if role not in COMMERCIAL and event.action in ("quote", "conversion"):
+        return False
+    if source.kind in ("shipments", "tasks", "consols"):
+        return role in COMMERCIAL and "plan" not in event.changes
     if source.kind in ("inbox", "documents"):
         return role in DESK
-    return source.kind in ("charges", "quotes", "bills", "shipments", "tasks", "consols")
+    return source.kind in ("charges", "quotes", "bills")

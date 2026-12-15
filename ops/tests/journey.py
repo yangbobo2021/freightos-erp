@@ -501,6 +501,34 @@ class Forwarder(Act, Intake):
     def retrace(self):
         self.as_role("manager")
 
+        chain_path = "evidence/" + self.url + "/chain"
+        page = self.call("get", chain_path)
+        records = page["results"].copy()
+        while len(records) < page["total"]:
+            page = self.call("get", chain_path, dict(page=page["page"] + 1, stamp=page["stamp"]))
+            self.assertTrue(page["results"])
+            records.extend(page["results"])
+        by_kind = {}
+        for row in records:
+            by_kind.setdefault(row["kind"], []).append(row["id"])
+        self.assertEqual(len(records), sum(page["sections"].values()))
+        self.assertEqual(by_kind["shipments"], [self.pk])
+        self.assertEqual(by_kind["quotes"], [self.offer_plan["quote"]])
+        self.assertEqual(by_kind["inbox"], [self.mail["id"]])
+        self.assertEqual(by_kind["payables"], [int(self.supplier.split("/")[-1])])
+        self.assertEqual(by_kind["carrier-notices"], [int(self.pod_path.split("/")[-1])])
+        self.assertEqual(len(by_kind["payments"]), 3)
+        self.assertEqual(len(by_kind["assessments"]), 1)
+        self.assertTrue(
+            all(row["revision"] for row in records),
+            [r["kind"] for r in records if not r["revision"]],
+        )
+        mode = self.route["mode"]
+        self.assertIn("air-incidents" if mode == "air" else "sea-claims", by_kind)
+        self.assertIn(mode + "-bookings", by_kind)
+        if self.route["direction"] == "import":
+            self.assertIn(mode + "-advice", by_kind)
+
         def trail(path, **args):
             data = self.call("get", "evidence/" + path, args)
             self.assertTrue(data["versions"], path)
