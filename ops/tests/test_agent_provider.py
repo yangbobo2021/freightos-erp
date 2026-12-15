@@ -120,6 +120,49 @@ class AgentProvider(AgentCase):
         self.assertNotIn("my_open_work", self.facts())
         self.http.assert_called_once()
 
+    def test_selection_is_not_consent_to_send_a_record_or_ignore_an_explicit_target(self):
+        client = self.create("customers", {"name": "Synthetic Client North"})
+        common = dict(
+            customer=client["id"],
+            mode="air",
+            direction="export",
+            equipment="LOOSE",
+            quantity=1,
+            destination="USLAX",
+        )
+        first = self.create("shipments", dict(common, origin="CNPVG"))
+        other = self.create("shipments", dict(common, origin="CNCAN"))
+        view = {"kind": "shipments", "selected": [{"kind": "shipments", "id": first["id"]}]}
+        self.http.return_value = read(answer="可以先核对目的地的收货要求。")
+        reply = self.ask("判断资料是否齐全有什么窍门？", view=view, remote=True)
+        self.assertEqual(reply["model_call"]["scope"], "context")
+        self.assertNotIn("records", self.packets()[1])
+        self.assertEqual(self.facts()["screen"]["selection"], 1)
+        for value in (first["number"], "CNPVG", "USLAX", client["name"]):
+            self.assertNotIn(value, str(self.packets()))
+        self.http.return_value = read("get_shipment_details")
+        # Fullwidth characters are normalized before binding the reference.
+        number = "Ｓ" + other["number"][1:]
+        detail = self.ask("查一下单票 " + number + " 的状态", view=view, remote=True)
+        self.assertIn("CNCAN", detail["answer"])
+        self.assertNotIn(first["number"], detail["answer"])
+        for value in (first["number"], "CNCAN", "CNPVG", "USLAX", client["name"]):
+            self.assertNotIn(value, str(self.packets()))
+        self.http.reset_mock()
+        for query in ("查找单票 ", "客户资料 ", "状态 "):
+            self.ask(query + first["number"] + " 和 " + number, view=view, remote=True, status=400)
+        no_target = self.ask("这票有哪些异常？")
+        self.assertNotIn("agenda", no_target["proof"])
+        self.assertIn("选中", no_target["answer"])
+        unknown = self.ask(
+            "S0000000000000000 的客户资料",
+            view={"kind": "customers", "selected": [{"kind": "customers", "id": client["id"]}]},
+        )
+        self.assertNotIn(client["name"], unknown["answer"])
+        mine = self.ask("我今天有哪些紧急事项？", view=view)
+        self.assertEqual(mine["proof"]["agenda"]["filters"]["scope"], "mine")
+        self.http.assert_not_called()
+
     def test_anonymous_counts_two_receipts_retry_replay_and_revoke(self):
         self.task("T4500003")
         self.task("T4500004", 2)

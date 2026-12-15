@@ -79,6 +79,7 @@ class Intent:
     personal: worklist.Request | None = None
     continuing: bool = False
     problem: str = ""
+    personal_only: bool = False
 
 
 def identify(ctx, question):
@@ -94,7 +95,16 @@ def identify(ctx, question):
     if (
         OBJECT.search(text)
         or REFERENCE.search(text)
-        or (selected and (CUSTOMER.search(text) or PROFIT.search(text) or ISSUE.search(text)))
+        or (
+            selected
+            and (
+                CUSTOMER.search(text)
+                or PROFIT.search(text)
+                or "shipments" in selected
+                and ISSUE.search(text)
+                and not re.search(r"我|本人|\bmy\b", text)
+            )
+        )
     ):
         if PROFIT.search(text):
             return Intent("analyze_profit")
@@ -121,7 +131,7 @@ def identify(ctx, question):
     if CLOCK.search(text) and not (WORK.search(text) or leave):
         return Intent("get_business_calendar")
     if ISSUE.search(text) and re.search(r"我|本人|\bmy\b", text):
-        return Intent("get_exceptions")
+        return Intent("get_exceptions", personal_only=True)
     previous = prior or (
         ctx.thread.memory.get("scope", {}).get("agenda") if ctx.carry and ctx.thread else None
     )

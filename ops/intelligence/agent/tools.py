@@ -5,7 +5,7 @@ from rest_framework.exceptions import PermissionDenied
 
 from ...questions import worklist
 from . import briefing, calendar, planning, records
-from .intent import REFERENCE
+from .intent import OBJECT, REFERENCE
 
 BASIC = {
     "get_me": briefing.identity,
@@ -48,11 +48,15 @@ def execute(ctx, q, request):
     if (
         tool in BUSINESS
         or tool == "get_exceptions"
-        and (records.chosen(ctx, "shipments") or REFERENCE.search(q.text))
+        and (
+            OBJECT.search(calendar.words(q.text))
+            or REFERENCE.search(calendar.words(q.text))
+            or records.chosen(ctx, "shipments") and not request.personal_only
+        )
     ):
         return records.read(ctx, q, tool)
     if tool == "prepare_action":
-        if records.chosen(ctx, "tasks") or records.TASK.search(q.text):
+        if records.chosen(ctx, "tasks") or records.TASK.search(calendar.words(q.text)):
             return records.prepare(ctx, q)
         if not ctx.plan or ctx.plan.get("team"):
             return records.missing(q)

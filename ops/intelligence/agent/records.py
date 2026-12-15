@@ -14,8 +14,10 @@ from ...assistant import job_answer, job_context, profit_lines, workspace_job
 from ...foundation.roles import LEADS
 from ...metrics.profit import native_profit
 from ...movement import stage_words
+from ...questions.router import shipment_codes
 from ...questions.worklist import PREVIEW, evidence
 from ...report_read import consistent_read
+from .calendar import words
 from .intent import REFERENCE
 
 TASK = re.compile(r"(?<![a-z0-9])t\d{7,20}(?![a-z0-9])", re.I)
@@ -31,7 +33,7 @@ def chosen(ctx, kind):
 
 
 def shipments(ctx, q):
-    codes = set(REFERENCE.findall(q.text.upper()))
+    codes = shipment_codes(q.text, q.en)
     if codes:
         return list(permitted(q.req, "shipments").qs.filter(number__in=codes).order_by("number"))
     keys = chosen(ctx, "shipments")
@@ -52,12 +54,13 @@ def missing(q):
 
 def profile(ctx, q, jobs):
     ids = chosen(ctx, "customers")
-    codes = set(CUSTOMER.findall(q.text.upper()))
-    if len(codes) == 1 and not REFERENCE.search(q.text):
+    text = words(q.text).upper()
+    codes = set(CUSTOMER.findall(text))
+    if len(codes) == 1 and not REFERENCE.search(text):
         where = dict(number=codes.pop())
     elif codes:
         return missing(q)
-    elif len(ids) == 1 and not jobs:
+    elif len(ids) == 1 and not jobs and not REFERENCE.search(text):
         where = dict(pk=ids[0])
     elif len(jobs) == 1:
         where = dict(pk=jobs[0].customer_id)
@@ -108,10 +111,10 @@ def read(ctx, q, tool):
     if tool == "get_customer_profile":
         return profile(ctx, q, jobs)
     if tool == "search_shipments":
-        if not jobs and not REFERENCE.search(q.text):
+        if not jobs and not REFERENCE.search(words(q.text)):
             return missing(q)
         return matches(q, jobs)
-    if len(jobs) != 1 or len(set(REFERENCE.findall(q.text.upper()))) > 1:
+    if len(jobs) != 1:
         return missing(q)
     job = jobs[0]
     path = f"/shipments/{job.pk}"
@@ -150,7 +153,7 @@ def read(ctx, q, tool):
 def prepare(ctx, q):
     # No target supplied by a model. The recipient must be chosen in the editable form.
     ids = chosen(ctx, "tasks")
-    codes = set(TASK.findall(q.text.upper()))
+    codes = set(TASK.findall(words(q.text).upper()))
     if len(codes) == 1:
         where = {"number": codes.pop()}
     elif len(ids) == 1 and not codes:

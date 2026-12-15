@@ -19,6 +19,7 @@ from ..intelligence.agent import context as facts
 from ..intelligence.agent import intent, runtime, tools
 from ..models import Workspace
 from ..questions.context import Question
+from ..questions.router import shipment_codes
 from .threads import identity
 from .views import interpret, transform
 
@@ -168,6 +169,7 @@ class WorkAssistant(Assistant):
 
                     ctx.checks.append(check_selection)
                 if ctx.intent:
+                    shipment_codes(text, ctx.en)
                     topic = "agent"
             # Only a complete read can take precedence over view filters.
             # Ambiguous text must still go through draft and action authorization.

@@ -71,7 +71,11 @@ def offered(ctx, q):
     if not ctx.intent:
         names.pop("get_team_workload", None)
         names.pop("analyze_profit", None)
-        if not ctx.screen["selection"]:
+        if not (
+            ctx.screen["selection"]
+            or q.req.data.get("shipment")
+            or intent.REFERENCE.search(calendar.words(q.text))
+        ):
             for name in tools.BUSINESS:
                 names.pop(name, None)
         if intent.BLOCK.search(q.text) or worklist.OWNER.search(calendar.words(q.text)):

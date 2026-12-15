@@ -124,6 +124,15 @@ def without_names(text):
     return intents.QUOTED.sub(" ", filters.cleaned(text))
 
 
+def shipment_codes(text, en):
+    codes = set(re.findall(r"(?<![A-Z0-9])S\d{7,20}(?![A-Z0-9])", without_names(text).upper()))
+    if len(codes) > 1:
+        raise ValidationError(
+            "Please ask about one shipment at a time." if en else "请每次只查询一个单票编号。"
+        )
+    return codes
+
+
 def ask(req, text, codes, en, remote):
     routed = without_names(text)
     q = Question(req, routed, en)

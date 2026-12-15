@@ -547,17 +547,20 @@ class Assistant(Scoped, APIView):
         topic = guide.kind(question)
         if topic and (topic != "learn" or getattr(request, "conversational", False)):
             return Response(guide.respond(Question(request, question, en), topic, remote))
-        from .questions.router import ask, without_names
+        from .questions.router import ask, shipment_codes
 
-        codes = set(
-            re.findall(r"(?<![A-Z0-9])S\d{7,20}(?![A-Z0-9])", without_names(question).upper())
-        )
-        if len(codes) > 1:
-            raise ValidationError(
-                "Please ask about one shipment at a time." if en else "请每次只查询一个单票编号。"
-            )
+        codes = shipment_codes(question, en)
         if scoped_answer := ask(request, question, codes, en, remote):
             return Response(scoped_answer)
+        # Page selection alone never authorizes attaching a shipment to ordinary
+        # model chat. Customer communications still use their separate projection.
+        if (
+            remote
+            and getattr(request, "assistant_context", None)
+            and (codes or request.data.get("shipment"))
+            and not NOTICE.search(question)
+        ):
+            return Response(guide.respond(Question(request, question, en), "unknown", remote))
         if NOTICE.search(question):
             if not (codes or request.data.get("shipment")):
                 raise ValidationError(
