@@ -4,6 +4,7 @@ import type { Mode, Stage } from "./types"
 export const modes = (t: T): Record<Mode, string> => ({
   air: t("空运", "Air"),
   ocean: t("海运", "Ocean"),
+  pod: t("签收回单", "Receipt"),
 })
 export const progress = (t: T): Record<Stage, string> => ({
   open: t("待核对", "Open"),
@@ -32,6 +33,11 @@ export function field(t: T, key: string): string {
 export const issue = (t: T, k: string): string =>
   (
     ({
+      overflow: t("签收记录超过 100 行，请分批核实。", "More than 100 receipts. Check smaller batches."),
+      caution: t(
+        "原件中有否定、待核实或异常表述",
+        "Check negative, pending or exception wording in the original",
+      ),
       field: t("有多种读法或缺项，请逐项选择", "Conflicting or incomplete readings. Check each value"),
       manual_match: t(
         "仅凭补充的编号定位，请核对承运人证明",

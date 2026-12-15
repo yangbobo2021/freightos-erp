@@ -16,7 +16,9 @@ from ..files import MAX_TEXT, limited, parse_email, read_file
 from ..records import text_input
 from . import triage
 
-ROLES = dict(inbox=DESK, air=PLANNING, ocean=OPERATIONS, remit=FINANCE, payable=FINANCE)
+ROLES = dict(
+    inbox=DESK, air=PLANNING, ocean=OPERATIONS, pod=PLANNING, remit=FINANCE, payable=FINANCE
+)
 SALT = "portfold.inbound.review"
 
 

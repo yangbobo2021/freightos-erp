@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import type { T } from "../labels"
 
-export type Route = "inbox" | "air" | "ocean" | "remit" | "payable"
+export type Route = "inbox" | "air" | "ocean" | "remit" | "payable" | "pod"
 export type Section = {
   kind: "subject" | "body" | "document"
   filename: string
@@ -39,6 +39,13 @@ export const routes = (t: T): Record<Route, [string, string]> => ({
   ocean: [
     t("水运承运通知", "Ocean notice"),
     t("核对船期、提单与实际到离港回执。", "Review the sailing, B/L and actual port calls."),
+  ],
+  pod: [
+    t("承运签收回单", "Proof of delivery"),
+    t(
+      "匹配委托和凭单，核对实收件数及交接时间。",
+      "Match orders and receipts. Verify the quantity and actual handover time.",
+    ),
   ],
   remit: [
     t("客户报付", "Payment advice"),
@@ -91,6 +98,9 @@ export const evidence = (t: T): Record<string, string> => ({
   ocean: t("水运信息", "Vessel"),
   changed: t("变更说明", "Change"),
   actual: t("实船动态", "Actual call"),
+  receipt: t("签收凭单", "Delivery receipt"),
+  signed: t("实收记录", "Handover record"),
+  tracking: t("委托或跟踪号", "Order or tracking"),
   paid: t("已付款说明", "Payment statement"),
   payment: t("付款信息", "Payment details"),
   invoice: t("账单引用", "Bill reference"),

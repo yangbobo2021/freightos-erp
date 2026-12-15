@@ -23,6 +23,10 @@
 
 当其他岗位查看履约时，系统应隔离金额报表及核价依据。
 
+### carriermetrics-7
+
+当核对承运履约时，系统应逐委托分别统计签收凭单、签收来件对应的凭单和明确实收件数，并在签收记录中仅向有权查阅来件的岗位提供原件入口。
+
 ## 验证
 
 ### carriermetrics-3
@@ -32,3 +36,7 @@
 ### carriermetrics-6
 
 集成测试应验证账单前后及冲销的金额口径 [[carriermetrics-4](#carriermetrics-4)] 和岗位可见性 [[carriermetrics-5](#carriermetrics-5)]。
+
+### carriermetrics-8
+
+集成测试应区分手工及来件签收、取货及末端，核实分批汇总和不同岗位的原件入口 [[carriermetrics-7](#carriermetrics-7)]。

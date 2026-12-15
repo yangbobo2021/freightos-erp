@@ -13,6 +13,7 @@ export const labels = (t: T) => ({
   job: t("在办单票", "Shipment"),
   air: t("航空订舱", "Air booking"),
   "notice-air": t("航班改期", "Flight change"),
+  "notice-pod": t("签收回单", "Proof of delivery"),
   "notice-ocean": t("船期调整", "Sailing change"),
   task: t("一般任务", "Task"),
   rule: t("固定派单", "Milestone rule"),

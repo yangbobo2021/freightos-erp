@@ -4,6 +4,7 @@
 from django.db.models import Exists, F, FilteredRelation, OuterRef, Q, Subquery
 from django.utils import timezone
 
+from ..carriage.models import CarrierEvent
 from ..models import Charge, Milestone, Stage
 from ..opening.models import OpeningBalance
 from .charges import JOB_COLUMNS, job_ref
@@ -66,7 +67,21 @@ def source(ws, q):
         fees = fees.filter(currency=q.money.target)
     # Each charge can have a single reserved edition and a single original invoice entry.
     # Joining all bill versions, credits or payments would multiply the estimate.
+    # Only the event that completed an actual last-mile handover qualifies.
+    # One earlier emailed receipt and a subsequent manual handover is a different cohort.
+    last = CarrierEvent.objects.filter(
+        workspace=ws,
+        order__workspace=ws,
+        order__shipment_id=OuterRef("shipment_id"),
+        order__purpose="last",
+        order__state="done",
+        action="receive",
+        state="done",
+        proof__workspace=ws,
+    ).order_by("-pk")
     fees = fees.annotate(
+        proof_order=Subquery(last.values("order_id")[:1]),
+        proof_number=Subquery(last.values("order__number")[:1]),
         reserved=FilteredRelation(
             "bill_lines", condition=Q(bill_lines__reserved=True, bill_lines__workspace=ws)
         ),
@@ -124,6 +139,8 @@ def source(ws, q):
         "shipment__reference",
         "shipment__hbl",
         "delivery",
+        "proof_order",
+        "proof_number",
         "proposed",
         "bill_id",
         "bill_number",
@@ -195,6 +212,7 @@ def report_rows(ws, q):
             submitted_bills=(c.bill_id,) if phase == "review" else None,
             pending=waits,
             unbilled=gross if waits else 0,
+            proof_pending=gross if waits and c.proof_order else 0,
             proposed=proposed,
             wait_days=days,
             delivered_AR=gross if delivered else 0,
@@ -234,6 +252,14 @@ def report_rows(ws, q):
         ]
         if c.delivery:
             attrs.append(extra("签收日|Delivered", c.delivery))
+            if c.proof_order:
+                attrs.append(
+                    extra(
+                        "回单签妥委托|Order completed by receipt",
+                        c.proof_number,
+                        f"/work/carrier-orders/{c.proof_order}",
+                    )
+                )
         if c.shipment__hbl:
             attrs.append(extra("分单号|House reference", c.shipment__hbl))
         if c.bill_id:
@@ -322,6 +348,11 @@ BILLFLOW = Report(
             "仅统计已有内部账单的费用。|Includes linked internal bills only.",
         ),
         Measure("pending", "签收待开笔数|Delivered unbilled lines"),
+        amount(
+            "proof_pending",
+            "回单签妥待开金额|Unbilled AR after delivery by receipt",
+            "签收待开金额中，通过承运来件实收凭单完成末端签收的应收预估。每笔费用只计一次，不另行相加。|Subset of unbilled AR on jobs whose final delivery was completed by a receipt from a carrier notice. Each charge counts once.",
+        ),
         amount("unassigned", "签收未制单金额|Delivered AR without drafts"),
         amount("draft", "签收草稿金额|Delivered AR in draft"),
         amount("review", "签收待复核金额|Delivered AR in review"),

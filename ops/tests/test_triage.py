@@ -363,13 +363,13 @@ class RouteReview(Intake, BusinessCase):
     def test_destinations_follow_the_current_desk_without_leaking_existing_financial_records(self):
         raw = "Payment reference: P11\nInvoice: D2 USD 17.00"
         for role, permitted in {
-            "ops": ["inbox", "ocean", "air"],
+            "ops": ["inbox", "ocean", "air", "pod"],
             "service": ["inbox"],
             "sales": ["inbox"],
             "pricing": ["inbox"],
             "finance": ["remit", "payable"],
             "accountant": ["remit", "payable"],
-            "dispatch": ["air"],
+            "dispatch": ["air", "pod"],
             "manager": ROUTES,
         }.items():
             self.use(self.member(role), self.workspace)

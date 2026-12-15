@@ -21,6 +21,7 @@ def extract(item, index):
     if (
         item.actions.exists()
         or item.calls.exists()
+        or item.proofs.exists()
         or part["kind"] != "unread"
         or not part["checksum"]
     ):

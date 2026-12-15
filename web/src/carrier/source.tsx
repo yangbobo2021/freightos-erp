@@ -71,6 +71,13 @@ function Part({ part, index, item }: { part: Section; index: number; item: Detai
   const { facts } = item
   ;[...facts.refs, ...facts.fields, ...facts.alerts].forEach(register)
   item.vessel?.rows.forEach(register)
+  item.pod?.rows.forEach((r) => {
+    register(r)
+    for (const loc of Object.values(r.marks)) register(loc)
+    if (!r.table && r.lines.length <= 80)
+      r.lines.forEach((l) => register({ section: r.section, line: l.line }))
+  })
+  item.pod?.posted.forEach((p) => Object.values(p.decision.marks).forEach(register))
   item.calls.forEach((event) => register(event.plan.line))
   item.actions.forEach((action) =>
     action.proposal.decisions.forEach((d) => {

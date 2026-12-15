@@ -268,6 +268,7 @@ F002,ops/tests/test_ocean.py::BookingTests.test_import_full_container_for_forwar
 F002,ops/tests/test_oceanadvice.py::OceanAdviceTests.test_agent_lcl_split_and_shared_mixed_containers_without_local_events
 F002,ops/tests/test_oceanadvice.py::OceanAdviceTests.test_each_unit_reconciles_real_origin_evidence_and_protects_order_of_events
 F002,ops/tests/test_oceanadvice.py::OceanAdviceTests.test_original_xlsx_direct_and_fcl_recovers_assigned_boxes
+F002,ops/tests/test_podmail.py::MailHandover.test_air_import_two_real_receipts_in_one_email_require_confirmation
 F002,ops/tests/test_sea_bills.py::BillTests.test_import_waybill_release_recall_on_expired_order
 F002,ops/tests/test_seacollection.py::DestinationReleaseTests.test_authorized_transfer_requires_separate_arrival_and_customer_release
 F002,ops/tests/test_seacollection.py::DestinationReleaseTests.test_fcl_requires_destination_and_both_orders_live_at_collection
@@ -277,6 +278,7 @@ F002,"web/tests/00-export.spec.ts::rate an air import by chargeable weight, reco
 F002,"web/tests/airshortage.spec.ts::Close an unrecovered import without a release or receipt, then reconcile service measures"
 F002,web/tests/arrivalterms.spec.ts::Check the customer's arrival target on mobile and preserve evidence across roles and a stale edit
 F002,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
+F002,web/tests/podmail.spec.ts::air delivery receipts preserve ordered preview and show the real unbilled amount
 F003,ops/tests/test_allocation.py::AllocationTests.test_road_delegate_and_contracted_legs_bind_the_choice
 F003,ops/tests/test_carrier_routes.py::CarrierRoutes.test_air_and_ocean_groupage_need_live_house_and_master_references_in_each_direction
 F003,ops/tests/test_carrier_routes.py::CarrierRoutes.test_direct_carriers_reconcile_every_direction_to_documents_and_final_receipts
@@ -510,6 +512,8 @@ F045,ops/tests/test_goods_profiles.py::GoodsProfiles.test_project_cargo_keeps_de
 F045,ops/tests/test_movement.py::MovementTests.test_attachments_integrity_and_handoffs
 F045,ops/tests/test_ocean_corridor.py::OceanCorridor.test_two_lcl_shipments_cross_offices_without_duplicate_equipment_or_imported_clearance
 F045,ops/tests/test_oceanadvice.py::OceanAdviceTests.test_each_unit_reconciles_real_origin_evidence_and_protects_order_of_events
+F045,ops/tests/test_podmail.py::DeliveryAnalysis.test_collection_and_main_handover_are_not_delivery_or_ar_even_with_actual_receipts
+F045,ops/tests/test_podmail.py::MailHandover.test_partial_receipt_competes_with_manual_desk_and_preserves_remaining
 F045,ops/tests/test_ports.py::PortTests.test_loading_transit_discharge_and_discrepancy_hold
 F045,ops/tests/test_sea_bills.py::BillTests.test_draft_refresh_before_proof_approval_is_independent
 F045,ops/tests/test_sea_units.py::ContainerTests.test_cross_house_outturn_shortage_and_damage_workflow
@@ -687,8 +691,10 @@ F082,ops/tests/test_clientrates.py::PriceAccess.test_estimate_uses_higher_breaks
 F082,ops/tests/test_clientrates.py::PriceAccess.test_read_role_cannot_open_or_view_after_reduced_authority
 F082,ops/tests/test_inquiries.py::LinkedInquiry.test_quote_request_checks_current_tariff_and_carries_selected_route
 F082,web/tests/clientrates.spec.ts::client uses released tariff with live estimates and old visibility ends on withdrawal
+F084,ops/tests/test_clientpacking.py::ClientPacking.test_absolute_temperature_and_piece_volume_rechecked_before_submit
 F084,ops/tests/test_clientpacking.py::ClientPacking.test_mismatch_correction_adoption_and_printing_preserve_actual_stage
 F084,ops/tests/test_clientpacking.py::ClientPacking.test_totals_dimensions_sources_and_piece_ranges
+F084,web/tests/clientpacking.spec.ts::a shipper can correct dimensioned pieces on a phone and reopen the recalculated draft
 F084,web/tests/clientpacking.spec.ts::a shipper revises an air packing list and prints only the requested package labels
 F086,ops/tests/test_clientpacking.py::ClientPacking.test_mismatch_correction_adoption_and_printing_preserve_actual_stage
 F086,web/tests/clientpacking.spec.ts::a shipper revises an air packing list and prints only the requested package labels
@@ -1009,6 +1015,8 @@ F151,ops/tests/test_directory.py::DirectoryTests.test_lookup_retains_contact_sna
 F151,ops/tests/test_directory.py::DirectoryTests.test_product_scope_dimensions_and_per_job_review
 F151,ops/tests/test_directory.py::DirectoryTests.test_quote_rate_job_charge_and_bill_share_original_party_and_goods
 F151,ops/tests/test_goods_profiles.py::GoodsProfiles.test_available_geographies_and_currency_scales_roundtrip_independently
+F151,ops/tests/test_goodsmeasure.py::CheckMeasures.test_directory_products_cannot_reintroduce_an_out_of_range_temperature
+F151,ops/tests/test_goodsmeasure.py::CheckMeasures.test_explicit_volume_must_agree_with_dimensions_on_create_edit_and_recalculation
 F151,web/tests/directory.spec.ts::reuse a customer site and saved cargo on a shipment from the directory
 F153,ops/tests/test_allotments.py::ContractTests.test_shared_balance_guarantees_partial_release_and_consumption
 F153,ops/tests/test_tracequery.py::AirReferences.test_master_has_two_houses_but_individual_booking_covers_one
@@ -1102,6 +1110,7 @@ F217,ops/tests/test_handback.py::Handback.test_offline_verifier_rejects_changed_
 F217,ops/tests/test_handback.py::Handback.test_reviewed_cutover_reproduces_source_and_links_without_login_data
 F217,ops/tests/test_handback.py::Handback.test_unresolved_client_link_blocks_mixed_office_export
 F217,ops/tests/test_officefiles.py::DeliveryTests.test_data_return_includes_only_local_houses_visible_versions_and_received_files
+F217,ops/tests/test_podarchive.py::ProofArchive.test_export_binds_original_ai_review_correction_event_order_and_shipment
 F220,ops/tests/test_agency.py::AgencyTests.test_disbursement_controls_and_fx
 F220,ops/tests/test_agency.py::AgencyTests.test_voyage_costs_service_and_bill_commission_conserve_total
 F220,ops/tests/test_liner.py::LinerTests.test_linked_forwarding_confirmation_and_gate
@@ -1167,6 +1176,12 @@ G002,ops/tests/test_carriage.py::AirHandover.test_external_handler_must_wait_for
 G002,ops/tests/test_carriage.py::CarrierOrders.test_parcel_direct_booking_through_appointment_and_proof
 G002,ops/tests/test_carriage.py::CarrierOrders.test_transfer_road_rail_waterway_preserves_real_sequence
 G002,ops/tests/test_carriage.py::OriginHandover.test_consolidator_cannot_pack_before_the_first_mile_receipt
+G002,ops/tests/test_podmail.py::DeliveryAnalysis.test_collection_and_main_handover_are_not_delivery_or_ar_even_with_actual_receipts
+G002,ops/tests/test_podmail.py::DeliveryAnalysis.test_final_receipts_drive_only_their_real_ar_once_not_each_source_or_piece
+G002,ops/tests/test_podmail.py::GroundedReading.test_opt_in_selected_fragment_only_never_posts_and_each_correction_is_preserved
+G002,ops/tests/test_podmail.py::MailHandover.test_air_import_two_real_receipts_in_one_email_require_confirmation
+G002,ops/tests/test_podmail.py::MailHandover.test_partial_receipt_competes_with_manual_desk_and_preserves_remaining
+G002,ops/tests/test_podmail.py::ReceiptReview.test_spreadsheet_selection_and_actual_confirmation_across_two_jobs_roll_back_together
 G002,ops/tests/test_shortdelivery.py::FinalReceipts.test_partial_receipts_visible_but_not_counted_twice_on_completion
 G002,ops/tests/test_shortdelivery.py::OceanDelivery.test_amended_quantity_covered_by_existing_receipts_completes_without_duplicate
 G002,ops/tests/test_shortdelivery.py::OceanDelivery.test_different_articles_cannot_offset_shortages_with_overages
@@ -1181,6 +1196,8 @@ G002,ops/tests/test_undelivered.py::OceanException.test_fee_policy_and_changed_c
 G002,ops/tests/test_undelivered.py::OceanException.test_no_delivery_uses_independent_review_return_and_separate_customer_history
 G002,"web/tests/airshortage.spec.ts::Replace a withdrawn shipper credential, reconcile an import shortage and release only verified pieces"
 G002,"web/tests/carriage.spec.ts::Carrier waybill, final mile exception and partial receipts close a parcel job without a fleet"
+G002,web/tests/podmail.spec.ts::air delivery receipts preserve ordered preview and show the real unbilled amount
+G002,web/tests/podmail.spec.ts::mobile dispatch corrects one signed receipt at a time without commercial links
 G002,"web/tests/shortdelivery.spec.ts::Transit and cross-trade share a truck, split to air and rail and deliver only the authorized outturn"
 G003,ops/tests/test_carriage.py::CarrierOrders.test_import_delivery_requires_release_and_incidents_stop_receipt
 G003,ops/tests/test_carriage.py::CarrierOrders.test_parcel_direct_booking_through_appointment_and_proof
@@ -1191,6 +1208,7 @@ G003,ops/tests/test_carrier_routes.py::CarrierRoutes.test_direct_carriers_reconc
 G003,ops/tests/test_carrier_routes.py::CarrierRoutes.test_three_carriers_handoff_the_same_goods_to_the_next_leg_in_five_directions
 G003,ops/tests/test_carriercost.py::CarrierCosts.test_deadline_and_multi_currency_ranking_keep_review_separate_from_handover
 G003,ops/tests/test_carriercost.py::CarrierCosts.test_observed_results_rank_carriers_and_rejected_offers_never_change_instructions
+G003,ops/tests/test_podmail.py::DeliveryAnalysis.test_road_rail_river_legs_record_actual_arrivals_without_prematurely_completing_the_job
 G003,ops/tests/test_shortdelivery.py::TransferDelivery.test_review_withdrawal_reapproval_and_stale_order_keep_second_check
 G003,ops/tests/test_transit_corridor.py::CrossBorderRelease.test_first_leg_follows_both_collection_and_brokerage_within_the_same_day
 G003,"web/tests/carriage.spec.ts::Carrier waybill, final mile exception and partial receipts close a parcel job without a fleet"
@@ -1525,6 +1543,7 @@ G014,ops/tests/test_metrics.py::TrafficReports.test_invalid_scopes_and_paginated
 G014,ops/tests/test_metrics.py::TrafficReports.test_local_date_comparison_and_drill_apply_the_same_filters_and_no_money
 G014,ops/tests/test_metrics.py::TrafficReports.test_one_shared_box_distinct_globally_and_within_either_customer
 G014,ops/tests/test_multioffice.py::OfficeScope.test_office_switch_reads_only_local_parties_jobs_and_money_with_colliding_numbers
+G014,ops/tests/test_podmail.py::DeliveryAnalysis.test_final_receipts_drive_only_their_real_ar_once_not_each_source_or_piece
 G014,ops/tests/test_prebill.py::Prebill.test_fx_drill_down_does_not_mix_native_amounts_and_respects_site_and_file_exceptions
 G014,ops/tests/test_procurement.py::ProcurementTests.test_released_plan_with_existing_bill_cannot_be_a_saving
 G014,ops/tests/test_profit.py::Earnings.test_closing_aging_matches_period_statement_after_late_reversal_and_void
@@ -1564,6 +1583,7 @@ G014,web/tests/metrics.spec.ts::switch the operational date basis and retain an 
 G014,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
 G014,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
 G014,web/tests/payables.spec.ts::One airline charge follows three imports through weight allocation and independent review
+G014,web/tests/podmail.spec.ts::air delivery receipts preserve ordered preview and show the real unbilled amount
 G014,"web/tests/prebill.spec.ts::Review selected unbilled air freight, hand over to finance, defer one line and follow actual posting"
 G014,web/tests/profit.spec.ts::verify two currencies against a reviewed rate table from one job to charge detail
 G014,web/tests/questions.spec.ts::Ask from a filtered report and detect a posting made after the chart was opened
@@ -1588,6 +1608,7 @@ G015,ops/tests/test_jobresults.py::Results.test_unmixed_native_profit_matches_re
 G015,ops/tests/test_ledger.py::LedgerTests.test_large_account_line_filters_export_and_stale_print
 G015,ops/tests/test_marginreview.py::Drivers.test_bridge_from_contract_to_both_bills_and_a_credit_ties_back_in_original_currency
 G015,ops/tests/test_opening.py::CarriedForward.test_management_aging_cash_and_assistant_distinguish_migration_from_trade
+G015,ops/tests/test_podmail.py::DeliveryAnalysis.test_final_receipts_drive_only_their_real_ar_once_not_each_source_or_piece
 G015,ops/tests/test_prebill.py::Prebill.test_fx_drill_down_does_not_mix_native_amounts_and_respects_site_and_file_exceptions
 G015,ops/tests/test_procurement.py::ProcurementTests.test_two_payables_bill_separately_then_credit_keeps_original_estimate
 G015,ops/tests/test_profit.py::Earnings.test_incomplete_rate_is_rejected_before_totals_for_current_and_previous
@@ -1606,6 +1627,7 @@ G015,"web/tests/billflow.spec.ts::Check delivered unbilled amounts across the re
 G015,"web/tests/care.spec.ts::review extra services, check the customer copy and hand work off before finance can bill"
 G015,"web/tests/carriage.spec.ts::Compare provider offers before dispatch, get independent pricing approval and reuse an estimate"
 G015,web/tests/jobresults.spec.ts::Reconcile one shipment in each currency and carry the same job and dates to analytics
+G015,web/tests/podmail.spec.ts::air delivery receipts preserve ordered preview and show the real unbilled amount
 G015,web/tests/profit.spec.ts::verify two currencies against a reviewed rate table from one job to charge detail
 G016,ops/tests/test_airmatch.py::Assemble.test_group_quote_and_standalone_jobs_rank_routes_and_link_charges_once
 G016,ops/tests/test_airservice.py::AirService.test_split_connection_compares_last_batch_to_customer_date_and_replans
@@ -1736,6 +1758,7 @@ G019,ops/tests/test_marginreview.py::Review.test_no_quote_currency_specific_loss
 G019,ops/tests/test_marginreview.py::Review.test_recheck_exact_evidence_approve_once_and_measure_again_after_completion
 G019,ops/tests/test_ocean_cycle.py::OceanBusiness.test_lcl_volume_correction_late_arrival_extra_cost_and_recovered_balance
 G019,ops/tests/test_origins.py::Origins.test_crew_feedback_separate_from_supervisor_and_scope_rechecked
+G019,ops/tests/test_podmail.py::DeliveryAnalysis.test_final_receipts_drive_only_their_real_ar_once_not_each_source_or_piece
 G019,ops/tests/test_prebill.py::Prebill.test_assessment_only_counts_first_lines_actually_posted_on_the_original_bill
 G019,ops/tests/test_prebill.py::Prebill.test_retired_and_reissued_fees_are_not_an_outcome_of_the_first_plan
 G019,ops/tests/test_procurement.py::ProcurementTests.test_released_plan_with_existing_bill_cannot_be_a_saving
@@ -1885,11 +1908,13 @@ K002,ops/tests/test_multioffice.py::Invitations.test_join_and_rejoin_returns_the
 K002,ops/tests/test_multioffice.py::OfficeScope.test_local_days_and_authority_follow_each_switch_revoke_and_retry
 K002,ops/tests/test_opening.py::CarriedForward.test_thousand_originals_one_decision_keeps_invoice_amounts_exact
 K002,ops/tests/test_opening.py::CutoverFiles.test_validate_every_row_then_bind_original_people_dates_and_totals
+K002,ops/tests/test_podmail.py::ReceiptReview.test_spreadsheet_selection_and_actual_confirmation_across_two_jobs_roll_back_together
 K002,ops/tests/test_pricing.py::PricingTests.test_approval_snapshot_duplicate_requests_and_conversion
 K002,ops/tests/test_product.py::ProfileTests.test_profiles_are_independent_and_closing_blocks_old_replay_and_invites
 K002,ops/tests/test_takeover.py::Continuation.test_approval_rechecks_for_changes_and_rolls_back_all_if_one_guard_fails
 K002,web/tests/billruns.spec.ts::Keep a stale draft selection visible and show how to refresh it in English
 K002,web/tests/opening.spec.ts::Withdraw a cutover while a manager is reviewing and preserve the audit trail
+K002,web/tests/podmail.spec.ts::mobile dispatch corrects one signed receipt at a time without commercial links
 K004,ops/tests/test_air.py::AirTests.test_local_flight_clocks_resolve_exact_airports_for_registration_and_changes
 K004,ops/tests/test_air.py::AirTests.test_timed_routes_capacity_recheck_and_booking_lifecycle
 K004,ops/tests/test_multioffice.py::OfficeScope.test_local_days_and_authority_follow_each_switch_revoke_and_retry
@@ -1897,6 +1922,7 @@ K004,ops/tests/test_offices.py::OfficeTests.test_company_scope_calendar_and_loca
 K004,ops/tests/test_takeover.py::ConnectedTransport.test_all_mode_direction_pairs_keep_actual_evidence_and_continue_a_leg
 K004,web/tests/stationtime.spec.ts::Use the airport clock at both ends and disambiguate a repeated hour
 K004,"web/tests/work.spec.ts::assemble two airwaybills, preview cargo labels, search from capacity and reserve space"
+K005,ops/tests/test_podarchive.py::ProofArchive.test_export_binds_original_ai_review_correction_event_order_and_shipment
 K005,ops/tests/test_recovery.py::Backup.test_an_inventory_from_another_point_in_time_never_passes_restore
 K005,ops/tests/test_recovery.py::Backup.test_concurrent_copy_includes_originals_but_not_an_update_committed_during_capture
 K005,ops/tests/test_recovery.py::Backup.test_inconsistent_original_stops_publication_without_overwriting_other_backups
@@ -2047,6 +2073,7 @@ N006,ops/tests/test_carrierproof.py::VesselInbox.test_missing_house_paper_blocks
 N006,ops/tests/test_carrierproof.py::VesselInbox.test_one_mail_and_two_calls_keep_each_house_and_the_actual_followup
 N006,ops/tests/test_decisions.py::DecisionsTests.test_cost_time_and_currency_isolation
 N006,ops/tests/test_insights.py::InsightsTests.test_actionable_suggestions_have_live_evidence_and_no_implicit_writes
+N006,ops/tests/test_podmail.py::MailHandover.test_air_import_two_real_receipts_in_one_email_require_confirmation
 N006,ops/tests/test_remitmail.py::MailReview.test_attachment_allocation_then_posting_rechecks_collection_and_reversals
 N006,ops/tests/test_remitmail.py::MailReview.test_byte_identical_export_and_invalidated_original
 N006,ops/tests/test_remitmail.py::MailReview.test_manual_resolution_preserves_original_suggestions_and_never_guesses_money
@@ -2062,6 +2089,8 @@ N006,"web/tests/carrierchanges.spec.ts::Ocean email follows the original sailing
 N006,web/tests/loadsheet.spec.ts::review row totals through air pricing and import only the checked cargo
 N006,web/tests/marginreview.spec.ts::Trace a change from the quote to its bill and recheck the approved job against current profit
 N006,"web/tests/ocean.spec.ts::process an FCL export through packing, verified mass, master and house release, return and closeout"
+N006,web/tests/podmail.spec.ts::air delivery receipts preserve ordered preview and show the real unbilled amount
+N006,web/tests/podmail.spec.ts::mobile dispatch corrects one signed receipt at a time without commercial links
 N006,web/tests/provenance.spec.ts::Choose an annotated field and keep local measurements without a second provider submission
 N006,web/tests/remitnotice.spec.ts::review a local payment letter against two unshared invoices and post only from bank evidence
 N006,web/tests/servicereview.spec.ts::Assign only the selected air job and revisit the original drill from its decision
@@ -2081,6 +2110,7 @@ N007,ops/tests/test_insights.py::InsightsTests.test_actionable_suggestions_have_
 N007,ops/tests/test_marginreview.py::Review.test_priced_evidence_is_restricted_during_proposal_execution_and_result_lookup
 N007,ops/tests/test_marginreview.py::Review.test_recheck_exact_evidence_approve_once_and_measure_again_after_completion
 N007,ops/tests/test_ocean_cycle.py::OceanBusiness.test_lcl_volume_correction_late_arrival_extra_cost_and_recovered_balance
+N007,ops/tests/test_podmail.py::MailHandover.test_air_import_two_real_receipts_in_one_email_require_confirmation
 N007,ops/tests/test_proofdesk.py::AirProofDesk.test_shared_flight_restricts_handling_and_keeps_tasks_distinct_across_houses
 N007,ops/tests/test_referrals.py::Referrals.test_only_a_distinct_local_recipient_can_review_and_a_role_change_releases_access
 N007,ops/tests/test_referrals.py::Referrals.test_operations_handoff_preserves_facts_but_hides_restricted_replacement_and_its_output
@@ -2122,6 +2152,8 @@ N008,ops/tests/test_learning.py::CustomerLearning.test_corrected_review_reopens_
 N008,ops/tests/test_marginreview.py::Review.test_recheck_exact_evidence_approve_once_and_measure_again_after_completion
 N008,ops/tests/test_ocean_cycle.py::OceanBusiness.test_lcl_volume_correction_late_arrival_extra_cost_and_recovered_balance
 N008,ops/tests/test_offers.py::CustomerQuotes.test_deadline_basis_and_suspended_price
+N008,ops/tests/test_podmail.py::GroundedReading.test_author_and_version_rechecked_when_adopting_a_reading_or_a_delayed_response
+N008,ops/tests/test_podmail.py::MailHandover.test_partial_receipt_competes_with_manual_desk_and_preserves_remaining
 N008,ops/tests/test_proofdesk.py::AirProofDesk.test_two_batches_follow_the_selected_house_and_hop_after_chasing_or_actual_arrival
 N008,ops/tests/test_recall.py::RecallTests.test_future_reuse_has_independent_permissions_versions_and_audit
 N008,ops/tests/test_recall.py::RecallTests.test_impact_preserves_goods_separators_in_both_languages
@@ -2316,6 +2348,9 @@ N014,web/tests/duties.spec.ts::office handovers preserve original deadlines and 
 N014,"web/tests/teamwork.spec.ts::assign a live task, record personal acceptance and revisit the decision"
 N015,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
 N015,ops/tests/test_insights.py::InsightsTests.test_external_model_requires_opt_in_and_preserves_business_data
+N015,ops/tests/test_podarchive.py::ProofArchive.test_export_binds_original_ai_review_correction_event_order_and_shipment
+N015,ops/tests/test_podmail.py::GroundedReading.test_author_and_version_rechecked_when_adopting_a_reading_or_a_delayed_response
+N015,ops/tests/test_podmail.py::GroundedReading.test_opt_in_selected_fragment_only_never_posts_and_each_correction_is_preserved
 N015,ops/tests/test_provenance.py::ProviderChecks.test_bind_evidence_to_source_revision_scope_and_operator
 N015,ops/tests/test_provenance.py::ProviderChecks.test_suggestions_on_distinct_documents_require_a_separate_current_human_review
 N015,ops/tests/test_provenance.py::ProviderChecks.test_validate_quotes_scope_and_reprice_only_after_individual_review
@@ -2328,6 +2363,8 @@ N016,ops/tests/test_carrierproof.py::VesselInbox.test_unmatched_port_mixed_refer
 N016,ops/tests/test_decisions.py::DecisionsTests.test_missing_data_and_conflicts
 N016,ops/tests/test_learning.py::CustomerLearning.test_ambiguous_price_needs_verified_reason_and_latest_reply_outranks_the_first_request
 N016,ops/tests/test_periods.py::ReportDates.test_a_route_connector_cannot_join_unrelated_dates_and_invalid_ranges_do_not_default
+N016,ops/tests/test_podmail.py::GroundedReading.test_opt_in_selected_fragment_only_never_posts_and_each_correction_is_preserved
+N016,ops/tests/test_podmail.py::GroundedReading.test_unfounded_ambiguous_or_conflicting_output_and_bad_schemas_are_not_authority
 N016,ops/tests/test_prebill.py::Prebill.test_history_votes_once_per_bill_omitting_unrelated_addresses_currency_and_unreviewed
 N016,ops/tests/test_provenance.py::ProviderChecks.test_detail_is_not_a_shipment_total_even_when_located
 N016,ops/tests/test_provenance.py::ProviderChecks.test_document_proposal_audit_and_inbox_attachment_privacy

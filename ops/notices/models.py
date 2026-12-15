@@ -26,7 +26,9 @@ class CarrierNotice(Numbered):
     class Meta(Numbered.Meta):
         constraints = [
             *Numbered.Meta.constraints,
-            m.CheckConstraint(condition=m.Q(mode__in=("air", "ocean")), name="notice_service"),
+            m.CheckConstraint(
+                condition=m.Q(mode__in=("air", "ocean", "pod")), name="notice_service"
+            ),
             m.CheckConstraint(
                 condition=m.Q(state__in=("open", "posted", "dismissed")), name="notice_stage"
             ),
@@ -72,3 +74,31 @@ class CarrierCall(Record):
     plan = m.JSONField()
     tasks = m.JSONField(default=list)
     digest = m.CharField(max_length=64)
+
+
+class ProofReading(Record):
+    """Optional, explicit extraction of a single record, never an instruction to post."""
+
+    notice = m.ForeignKey(CarrierNotice, on_delete=P, related_name="proof_readings")
+    author = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    row = m.CharField(max_length=40)
+    revision = m.PositiveIntegerField()
+    engine = m.CharField(max_length=120)
+    digest = m.CharField(max_length=64)
+    checks = m.JSONField()
+
+
+class ProofPosting(Record):
+    """Immutable audit trail from one source record to one actual handover."""
+
+    notice = m.ForeignKey(CarrierNotice, on_delete=P, related_name="proofs")
+    reading = m.ForeignKey(ProofReading, null=True, on_delete=P, related_name="+")
+    row = m.CharField(max_length=40)
+    event = m.OneToOneField("ops.CarrierEvent", on_delete=P, related_name="proof")
+    decision = m.JSONField()
+    digest = m.CharField(max_length=64)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(fields=["notice", "row"], name="one_handover_per_source_row")
+        ]

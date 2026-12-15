@@ -142,7 +142,7 @@ def registers(ws):
                 "due_on",
                 related=("mode", "filename", "state"),
             )
-            for mode, roles in (("air", PLANNING), ("ocean", OPERATIONS))
+            for mode, roles in (("air", PLANNING), ("ocean", OPERATIONS), ("pod", PLANNING))
         ),
         Register(
             "task",

@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """One movement per order and one cost per active payable link."""
 
+from django.db.models import Count, Q
 from django.utils import timezone
 
 from ..carriage.models import RETIRED, CarrierOrder, CarrierPrice
@@ -72,6 +73,15 @@ def movements(ws, q):
     rows = (
         CarrierOrder.objects.filter(workspace=ws, **q.window(q.by, True))
         .select_related(*RELATIONS)
+        .annotate(
+            receipts=Count("history", filter=Q(history__workspace=ws, history__action="receive")),
+            from_notice=Count(
+                "history__proof",
+                filter=Q(
+                    history__workspace=ws, history__action="receive", history__proof__workspace=ws
+                ),
+            ),
+        )
         .order_by("-" + q.by, "pk")
     )
     for r in rows.iterator(chunk_size=300):
@@ -81,6 +91,9 @@ def movements(ws, q):
         actual = r.collected_at
         data = dict(
             jobs=(r.shipment_id,),
+            receipts=r.receipts,
+            from_notice=r.from_notice,
+            signed_pieces=r.received,
             declined=r.state == "declined",
             cancelled=r.state == "void",
             received=bool(completed),
@@ -121,6 +134,17 @@ CARRIAGE = Report(
         Measure("received", "已收齐|Complete"),
         Measure("open", "待交接|Open"),
         Measure("partial", "部分签收|Partial receipts"),
+        Measure(
+            "receipts",
+            "签收凭单数|Receipt count",
+            note="按本委托实际签收记录逐张计数，含分批和已收齐。|Individual receipts, including partial handovers.",
+        ),
+        Measure("from_notice", "来自回单的签收凭单数|Receipts from notices"),
+        Measure(
+            "signed_pieces",
+            "交接实收件数|Pieces handed over",
+            note="按委托累计实收。跨多个运输段时同一件货可多次交接。|Signed pieces per order. A piece can be handed over on several legs.",
+        ),
         Measure("declined", "拒单|Declined"),
         Measure("cancelled", "撤销|Cancelled"),
         Measure("holds", "异常暂停|On hold"),

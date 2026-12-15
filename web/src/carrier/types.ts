@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-export type Mode = "air" | "ocean"
+import type { Receipts } from "./proof-types"
+export type Mode = "air" | "ocean" | "pod"
 export type Stage = "open" | "posted" | "dismissed"
 export type Notice = {
   id: number
@@ -258,6 +259,7 @@ export type Detail = Notice & {
   }[]
   actions: Action[]
   calls: PostedCall[]
+  pod: Receipts | null
   vessel: VesselEvidence | null
 }
 export const root = "carrier-notices"

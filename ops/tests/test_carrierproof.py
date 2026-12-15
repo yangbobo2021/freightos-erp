@@ -178,6 +178,7 @@ class VesselInbox(NoticeClient, OceanAdviceCase):
         self.assertEqual(arrival["tasks"][0]["id"], Task.objects.get(source="discharge").pk)
         self.assertIsNone(arrival["tasks"][0]["done"])
         for call, metric, day in ((departure, "dep_recorded", -341), (arrival, "arr_recorded", -8)):
+            self.assertEqual(urlsplit(call["analysis"]).path, "/performance")
             params = dict(parse_qsl(urlsplit(call["analysis"]).query))
             self.assertEqual(
                 (params["metric"], params["from_on"], params["through"]),

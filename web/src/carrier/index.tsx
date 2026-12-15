@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { useState } from "react"
 import { Link, useParams } from "react-router-dom"
-import { ChevronRight, FilePlus2, Plane, Ship, Search } from "lucide-react"
+import { ChevronRight, FilePlus2, ClipboardCheck, Plane, Ship, Search } from "lucide-react"
 import { useApp, useLang, useQuery, useDebounced, queryString } from "../api"
 import { ops, timestamp } from "../labels"
 import type { Page } from "../types"
@@ -26,7 +26,7 @@ function Queue() {
     root + "?" + queryString({ state, page, mode, q, owner }),
   )
   const hint = t("按编号、主题、发件人或文件名查找", "Search reference, subject, sender or file")
-  const airOnly = workspace.role === "dispatch"
+  const dispatch = workspace.role === "dispatch"
   const start = (
     <button type="button" className="btn primary" onClick={() => setAdding(true)}>
       <FilePlus2 size={16} />
@@ -38,14 +38,14 @@ function Queue() {
       <Heading
         title={t("承运通知", "Carrier notices")}
         subtitle={
-          airOnly
+          dispatch
             ? t(
-                "从航班通知核对分批订舱和转机安排。",
-                "Check flight changes against split bookings and connections.",
+                "核实航班改期、转机安排和承运签收回单。",
+                "Check flight changes, connections and proof of delivery.",
               )
             : t(
-                "核对航班改期、船期变更和实船回执，跟进受影响的分单。",
-                "Review flight and sailing changes, actual vessel movements and affected shipments.",
+                "核对航班、船期、实船回执和签收回单，跟进受影响的分单。",
+                "Review flight changes, sailings, vessel movements and proof of delivery.",
               )
         }
         actions={start}
@@ -82,23 +82,23 @@ function Queue() {
               </option>
             ))}
           </select>
-          {!airOnly && (
-            <select
-              aria-label={t("运输方式", "Mode")}
-              value={mode}
-              onChange={(e) => {
-                setMode(e.target.value)
-                setPage(1)
-              }}
-            >
-              <option value="">{t("全部方式", "All modes")}</option>
-              {Object.entries(modes(t)).map(([k, v]) => (
+          <select
+            aria-label={t("来件用途", "Workflow")}
+            value={mode}
+            onChange={(e) => {
+              setMode(e.target.value)
+              setPage(1)
+            }}
+          >
+            <option value="">{t("全部用途", "All workflows")}</option>
+            {Object.entries(modes(t))
+              .filter(([k]) => !dispatch || k !== "ocean")
+              .map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
                 </option>
               ))}
-            </select>
-          )}
+          </select>
           <select
             aria-label={t("经办人", "Owner")}
             value={owner}
@@ -126,7 +126,7 @@ function Queue() {
                 {data.results.map((n) => (
                   <Link key={n.id} to={"/" + path(n.id)}>
                     <span className={"chg-symbol " + n.mode}>
-                      {n.mode === "air" ? <Plane /> : <Ship />}
+                      {n.mode === "pod" ? <ClipboardCheck /> : n.mode === "air" ? <Plane /> : <Ship />}
                       {modes(t)[n.mode]}
                     </span>
                     <span className="chg-summary">

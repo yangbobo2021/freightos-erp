@@ -189,7 +189,7 @@ def confirm(req, item):
 def analysis(event):
     departure = event.stage == Stage.DEPARTED
     day = timezone.localdate(event.at)
-    return "/analytics?" + urlencode(
+    return "/performance?" + urlencode(
         dict(
             report="sailings",
             by="departure" if departure else "arrival",

@@ -7,7 +7,7 @@
 
 ## 目录
 
-共 23 张报表、437 个指标。[查询测试](../ops/tests/test_catalog.py)按每张表中最长的选项列表轮换，共 491 次选取，并逐项核对 874 个中英文全称。这里只列出检查规模。运行结果见对应版本的验收记录。
+共 23 张报表、446 个指标。[查询测试](../ops/tests/test_catalog.py)按每张表中最长的选项列表轮换，共 497 次选取，并逐项核对 892 个中英文全称。这里只列出检查规模。运行结果见对应版本的验收记录。
 
 | 报表 | Report | 指标数 | 日期选项 | 分组选项 |
 | --- | --- | --- | --- | --- |
@@ -18,7 +18,7 @@
 | [报价转化](#quotes) | Quote conversion | 21 | 5 | 15 |
 | [业务毛利](#profit) | Job profitability | 21 | 6 | 16 |
 | [费用核销与差异](#costs) | Charge reconciliation | 19 | 3 | 23 |
-| [签收与应收开立](#billflow) | Delivery to billing | 24 | 6 | 24 |
+| [签收与应收开立](#billflow) | Delivery to billing | 25 | 6 | 24 |
 | [签收后计费核对](#feecheck) | Billing after delivery | 16 | 4 | 18 |
 | [账款发生与收付](#postings) | Billing and settlement activity | 30 | 1 | 22 |
 | [应收账龄](#aging) | AR aging | 9 | 1 | 23 |
@@ -29,11 +29,11 @@
 | [待履行订舱](#forward) | Forward book | 19 | 1 | 17 |
 | [海运和内河船期表现](#sailings) | Sea and river schedule reliability | 16 | 6 | 17 |
 | [到港作业](#porttime) | Port handling | 10 | 6 | 15 |
-| [承运履约](#carriage) | Carrier performance | 15 | 5 | 19 |
+| [承运履约](#carriage) | Carrier performance | 18 | 5 | 19 |
 | [承运成本](#carriercost) | Carrier costs | 12 | 7 | 22 |
 | [合同采购核对](#contractcost) | Contract purchases | 21 | 3 | 21 |
 | [建议成效](#advice) | Decision outcomes | 40 | 3 | 15 |
-| [收件分办](#intake) | Intake decisions | 18 | 1 | 8 |
+| [收件分办](#intake) | Intake decisions | 23 | 1 | 8 |
 
 > 百分比与均值按原始样本汇总。无可用分母时留空。请结合日期口径、样本数和核对明细判断结果。
 
@@ -313,6 +313,7 @@
 | 涉及单票数 | Related shipments | — | 去重计数 | `jobs` |  |
 | 关联账单数 | Linked bills | — | 去重计数 | `bills` | 仅统计已有内部账单的费用。 |
 | 签收待开笔数 | Delivered unbilled lines | — | 合计 | `pending` |  |
+| 回单签妥待开金额 | Unbilled AR after delivery by receipt | 报表币种 | 合计 | `proof_pending` | 签收待开金额中，通过承运来件实收凭单完成末端签收的应收预估。每笔费用只计一次，不另行相加。 |
 | 签收未制单金额 | Delivered AR without drafts | 报表币种 | 合计 | `unassigned` |  |
 | 签收草稿金额 | Delivered AR in draft | 报表币种 | 合计 | `draft` |  |
 | 签收待复核金额 | Delivered AR in review | 报表币种 | 合计 | `review` |  |
@@ -696,6 +697,9 @@
 | 已收齐 | Complete | — | 合计 | `received` |  |
 | 待交接 | Open | — | 合计 | `open` |  |
 | 部分签收 | Partial receipts | — | 合计 | `partial` |  |
+| 签收凭单数 | Receipt count | — | 合计 | `receipts` | 按本委托实际签收记录逐张计数，含分批和已收齐。 |
+| 来自回单的签收凭单数 | Receipts from notices | — | 合计 | `from_notice` |  |
+| 交接实收件数 | Pieces handed over | — | 合计 | `signed_pieces` | 按委托累计实收。跨多个运输段时同一件货可多次交接。 |
 | 拒单 | Declined | — | 合计 | `declined` |  |
 | 撤销 | Cancelled | — | 合计 | `cancelled` |  |
 | 异常暂停 | On hold | — | 合计 | `holds` |  |
@@ -856,7 +860,12 @@
 | 待续办来件数 | Open intake registrations | — | 合计 | `waiting` | 含待核委托、未办完通知、待匹配或待审批凭据、暂停及更正中账单和待核报付。冲回另列。 |
 | 来件已核委托数 | Checked intake enquiries | — | 合计 | `enquiries` | 当前为已核、已报价或已成交的委托，不含归档。 |
 | 承运通知改分差异数 | Notices on a different desk | — | 合计 | `rerouted` | 当前运输方式与登记时的办理用途不同。曾改分后又改回不计。 |
-| 来件已执行通知数 | Intake notices acted on | — | 合计 | `notices` | 至少执行一项变更或实船登记即计一次，部分执行的通知也计入待续办。 |
+| 来件已执行通知数 | Intake notices acted on | — | 合计 | `notices` | 至少执行一项变更、实船登记或凭单签收即计一次，部分执行的通知也计入待续办。 |
+| 来件已登签收凭单数 | Receipts recorded from notices | — | 合计 | `proofs` | 同一来件可关联多份凭单。不含手工登记及仅预览。 |
+| 采用模型读取的凭单数 | Receipts using model readings | — | 合计 | `assisted` | 显式选用读取结果并已登记的凭单，包含核对后更正的记录。 |
+| 人工更正的签收凭单数 | Receipts with corrections | — | 合计 | `corrected` |  |
+| 来件完成交接数 | Handovers completed from notices | — | 去重计数 | `handovers` | 仅计本次凭单使对应委托收齐的交接，跨记录按委托去重。 |
+| 来件完成末端签收票数 | Final deliveries from notices | — | 去重计数 | `deliveries` | 仅含凭单直接完成末端签收的单票。 |
 | 来件应付入账数 | Intake payables posted | — | 合计 | `posted` | 只含当前有实效的已审批账单，含暂停和更正中，不含取消或作废。 |
 | 来件已批贷项数 | Intake credits approved | — | 合计 | `credited` |  |
 | 来件报付全额核销数 | Intake payments fully allocated | — | 合计 | `allocated` | 按当前有效核销金额等于报付金额的报付记录计。 |

@@ -1,0 +1,230 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.chg-symbol.pod {
+  color: #85561b;
+  background: #fcf4df;
+}
+.pod-review,
+.pod-stored,
+.pod-row,
+.pod-impact {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.pod-review p {
+  margin: 0;
+  line-height: 1.6;
+}
+.pod-review > p,
+.pod-review small {
+  color: var(--muted);
+}
+.pod-review pre {
+  background: #f4f7f8;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  max-height: 34dvh;
+  overflow: auto;
+  white-space: pre-wrap;
+  font: inherit;
+  line-height: 1.6;
+}
+.pod-row,
+.pod-impact {
+  gap: 10px;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  container-type: inline-size;
+}
+.pod-row.chosen {
+  border-color: #439d8c;
+  box-shadow: 0 0 0 1px #439d8c;
+}
+.pod-heading,
+.pod-related,
+.pod-foot,
+.pod-model-check > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  min-width: 0;
+}
+.pod-related {
+  justify-content: flex-start;
+}
+.pod-heading strong,
+.pod-heading b {
+  font-weight: 650;
+  font-size: 15px;
+  letter-spacing: 0.015em;
+}
+.pod-heading label {
+  max-width: 100%;
+  min-height: 28px;
+}
+.pod-heading .check > input {
+  flex: 0 0 auto;
+}
+.pod-heading span {
+  font-weight: 600;
+  color: var(--dark);
+}
+.pod-values,
+.pod-sums {
+  display: grid;
+  grid-template-columns: 0.8fr 1fr 1.8fr;
+  align-items: start;
+  gap: 10px;
+  padding: 10px 0;
+  border-block: 1px solid #edf1f3;
+  font-variant-numeric: tabular-nums;
+}
+.pod-values small,
+.pod-sums small {
+  display: block;
+  margin-bottom: 3px;
+}
+.pod-impact {
+  background: #f6faf9;
+  border-color: #d6e8e3;
+}
+.pod-sums {
+  grid-template-columns: 1fr 1fr auto 1fr 1fr;
+  align-items: center;
+  border-color: #deebe7;
+}
+.pod-sums b {
+  font-size: 18px;
+  font-weight: 600;
+}
+.pod-sums svg,
+.pod-sums div:nth-child(4) b {
+  color: var(--dark);
+}
+.pod-related .link,
+.pod-foot .link,
+.pod-tools .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+}
+.pod-tools {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.pod-tools details[open] {
+  width: 100%;
+}
+.pod-evidence summary,
+.pod-edit summary {
+  color: #426473;
+  cursor: pointer;
+  line-height: 2;
+}
+.pod-edit .form-grid {
+  margin: 9px 0;
+}
+.pod-quotes {
+  display: grid;
+  gap: 10px;
+  padding: 10px 0;
+}
+.pod-quotes > div {
+  display: grid;
+  gap: 3px 8px;
+  grid-template-columns: minmax(80px, 0.5fr) 1fr auto;
+  align-items: center;
+}
+.pod-quotes q {
+  grid-column: 1/-1;
+  white-space: pre-wrap;
+  line-height: 1.55;
+  font-size: 12px;
+  color: #435968;
+}
+.pod-change,
+.pod-problems {
+  padding: 9px 12px;
+  line-height: 1.6;
+  border-radius: 7px;
+  background: #fff7e7;
+  color: #855914;
+}
+.pod-submit {
+  padding-top: 4px;
+}
+.pod-foot {
+  font-variant-numeric: tabular-nums;
+}
+.pod-stored + .pod-stored {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.pod-model-check > div {
+  padding-block: 5px;
+  border-bottom: 1px solid var(--line);
+}
+@container (max-width:390px) {
+  .pod-values {
+    grid-template-columns: 1fr 1fr;
+  }
+  .pod-values > div:last-child {
+    grid-column: 1/-1;
+  }
+  .pod-sums {
+    grid-template-columns: 1fr 1fr;
+  }
+  .pod-sums svg {
+    display: none;
+  }
+  .pod-quotes > div {
+    grid-template-columns: 1fr 1fr;
+  }
+  .pod-quotes .chg-cite {
+    grid-column: 1/-1;
+    justify-self: start;
+  }
+}
+@media (max-width: 540px) {
+  .pod-row,
+  .pod-impact {
+    padding: 12px;
+  }
+  .pod-row .link,
+  .pod-foot .link,
+  .pod-evidence summary,
+  .pod-edit summary,
+  .pod-row .check {
+    min-height: 36px;
+    line-height: 1.55;
+    align-content: center;
+  }
+  .pod-review .btn {
+    min-height: 42px;
+  }
+  .pod-foot {
+    row-gap: 8px;
+  }
+  .pod-foot button {
+    flex: auto;
+  }
+  .pod-quotes > div {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .pod-quotes q {
+    width: 100%;
+  }
+}

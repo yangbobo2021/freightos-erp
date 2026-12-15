@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom"
 import {
   ArrowRight,
   FileSearch,
+  ClipboardCheck,
   Files,
   FileUp,
   Inbox,
@@ -23,7 +24,14 @@ import Source from "./source"
 import "./styles.css"
 
 const Payment = lazy(() => import("../receipts/mail"))
-const icons = { inbox: Inbox, air: Plane, ocean: Ship, remit: WalletCards, payable: ReceiptText }
+const icons = {
+  inbox: Inbox,
+  air: Plane,
+  ocean: Ship,
+  remit: WalletCards,
+  payable: ReceiptText,
+  pod: ClipboardCheck,
+}
 
 type Props = { initial: string; dropped?: File; close: () => void; batch?: () => void }
 type Original = { file?: File; text: string }
@@ -123,8 +131,8 @@ export default function Triage({ initial, close, batch, dropped }: Props) {
                   }}
                   aria-invalid={long}
                   placeholder={t(
-                    "粘贴完整委托、承运人通知、客户付款说明或供应商账单。",
-                    "Paste the full enquiry, carrier notice, payment advice or supplier invoice.",
+                    "粘贴委托、承运通知、签收回单、客户付款说明或供应商账单。",
+                    "Paste the enquiry, carrier notice, delivery receipt, payment advice or supplier invoice.",
                   )}
                 />
               </label>
@@ -191,7 +199,7 @@ function Review({
     route_reason: reason.trim(),
   }
   const needsPart = plan.eml && route === "payable"
-  const timetable = route === "air" || route === "ocean"
+  const timetable = route === "air" || route === "ocean" || route === "pod"
   const requiresTitle = route === "inbox" && !file
   const ready =
     !!route &&

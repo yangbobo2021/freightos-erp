@@ -47,6 +47,12 @@ def sea_schedule():
 
 # Keep more specific measures above the natural-language defaults.
 METRICS = {
+    "intake.proofs": r"来件(?:已登|已登记|登记)(?:的)?签收凭单数|(?:从)?来件(?:中)?登记了?多少(?:份|张)签收凭单|receipts recorded from notices",
+    "intake.assisted": r"采用模型读取的凭单数|receipts using model readings",
+    "intake.corrected": r"人工更正的签收凭单数|receipts with corrections",
+    "intake.handovers": r"来件完成交接数|handovers completed from notices",
+    "intake.deliveries": r"来件完成末端签收票数|final deliveries from notices",
+    "billflow.proof_pending": r"(?:承运)?回单签妥(?:后)?(?:仍|还)?(?:待|未|没)开(?:票|账)?(?:的)?(?:应收)?金额|unbilled (?:ar|receivables) after delivery by receipt",
     "intake.rerouted": r"承运通知改分差异数|notices on a different desk",
     "intake.originals": r"(?:统一收件|来件)(?:原件数|去重数|去重原件)|收到多少份原件|unique intake (?:sources?|documents?)",
     "intake.routed": r"来件(?:办理|分办)(?:数|量)|收件分办(?:数|量|情况)?|(?:办理|分办)了?多少(?:份|笔|条)?来件|intake (?:decisions?|registrations?|volume)",

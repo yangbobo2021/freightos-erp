@@ -9,7 +9,7 @@ from django.utils import timezone
 from ..access import LEADS
 from ..dwell.models import PortInvoice
 from ..models import Audit, Enquiry, Membership, Payment
-from ..notices.models import CarrierCall, CarrierDecision, CarrierNotice
+from ..notices.models import CarrierCall, CarrierDecision, CarrierNotice, ProofPosting
 from ..payables.models import SupplierCorrection, SupplierLink, SupplierPacket
 from ..portal.models import ReceiptAdvice
 from .definitions import Fact, Measure, Report, count, dim, distinct, extra, rate, who
@@ -19,6 +19,7 @@ ROUTES = {
     "inbox": ("enquiry", "inbox", "客户委托|Customer enquiry"),
     "air": ("carriernotice", "carrier-notices", "空运通知|Air notice"),
     "ocean": ("carriernotice", "carrier-notices", "水运通知|Ocean notice"),
+    "pod": ("carriernotice", "carrier-notices", "签收回单|Proof of delivery"),
     "payable": ("supplierpacket", "payables", "供应商凭据|Supplier document"),
     "remit": ("receiptadvice", "receipts", "客户报付|Payment advice"),
 }
@@ -154,12 +155,45 @@ def current(ws, resource, ids):
     elif resource == "carriernotice":
         actions = CarrierDecision.objects.filter(workspace=ws, notice_id=OuterRef("pk"))
         calls = CarrierCall.objects.filter(workspace=ws, notice_id=OuterRef("pk"))
+        records = defaultdict(list)
+        contributions = (
+            ProofPosting.objects.filter(
+                workspace=ws,
+                notice_id__in=ids,
+                event__workspace=ws,
+                event__order__workspace=ws,
+                event__order__shipment__workspace=ws,
+                event__action="receive",
+            )
+            .order_by("id")
+            .values(
+                "notice_id",
+                "reading_id",
+                "decision__edits",
+                "event__state",
+                "event__order_id",
+                "event__order__number",
+                "event__order__purpose",
+                "event__order__shipment_id",
+            )
+        )
+        for proof in contributions:
+            records[proof["notice_id"]].append(proof)
         for notice in (
             CarrierNotice.objects.filter(workspace=ws, pk__in=ids)
             .only("number", "state", "mode")
             .annotate(acted=Exists(actions) | Exists(calls))
         ):
-            yield notice, "more" if notice.acted and notice.state == "open" else notice.state, []
+            notice.proofs_received = records.get(notice.pk, [])
+            notice.acted = notice.acted or bool(notice.proofs_received)
+            orders = {
+                e["event__order_id"]: e["event__order__number"] for e in notice.proofs_received
+            }
+            links = [
+                extra("承运委托|Carrier order", number, f"/work/carrier-orders/{pk}")
+                for pk, number in orders.items()
+            ]
+            yield notice, "more" if notice.acted and notice.state == "open" else notice.state, links
 
 
 def observations(ws, q):
@@ -215,7 +249,19 @@ def observation(event, route, actor, item, state, links):
         owner=who(actor),
         engine=dim(log.get("version_used")),
     )
+    received = getattr(item, "proofs_received", ())
+    completed = [row for row in received if row["event__state"] == "done"]
     values = dict(
+        proofs=len(received),
+        assisted=sum(row["reading_id"] is not None for row in received),
+        corrected=sum(bool(row["decision__edits"]) for row in received),
+        handovers=[row["event__order_id"] for row in completed] or None,
+        deliveries=[
+            row["event__order__shipment_id"]
+            for row in completed
+            if row["event__order__purpose"] == "last"
+        ]
+        or None,
         originals=[log["source"]] if log.get("source") else None,
         offered=offered,
         adopted=decision == "accepted",
@@ -226,7 +272,7 @@ def observation(event, route, actor, item, state, links):
         qualifiers="qualifier" in flags,
         waiting=state in WAITING,
         enquiries=state in ("reviewed", "quoted", "won"),
-        notices=route in ("air", "ocean") and item.acted,
+        notices=route in ("air", "ocean", "pod") and item.acted,
         rerouted=route != now,
         posted=state in ("ap_issued", "ap_adjusting", "ap_held"),
         credited=state == "credit_approved",
@@ -300,7 +346,28 @@ INTAKE = Report(
         Measure(
             "notices",
             "来件已执行通知数|Intake notices acted on",
-            note="至少执行一项变更或实船登记即计一次，部分执行的通知也计入待续办。|At least one applied change or actual port call. Partly processed notices are also open.",
+            note="至少执行一项变更、实船登记或凭单签收即计一次，部分执行的通知也计入待续办。|At least one applied change, actual port call or recorded receipt. Partly processed notices are also open.",
+        ),
+        Measure(
+            "proofs",
+            "来件已登签收凭单数|Receipts recorded from notices",
+            note="同一来件可关联多份凭单。不含手工登记及仅预览。|Multiple receipts can belong to a notice. Excludes manual entries and previews.",
+        ),
+        Measure(
+            "assisted",
+            "采用模型读取的凭单数|Receipts using model readings",
+            note="显式选用读取结果并已登记的凭单，包含核对后更正的记录。|Recorded receipts with an explicitly selected model reading, including corrected receipts.",
+        ),
+        Measure("corrected", "人工更正的签收凭单数|Receipts with corrections"),
+        distinct(
+            "handovers",
+            "来件完成交接数|Handovers completed from notices",
+            "仅计本次凭单使对应委托收齐的交接，跨记录按委托去重。|Distinct orders completed by these receipts.",
+        ),
+        distinct(
+            "deliveries",
+            "来件完成末端签收票数|Final deliveries from notices",
+            "仅含凭单直接完成末端签收的单票。|Distinct jobs where these receipts completed final delivery.",
         ),
         Measure(
             "posted",

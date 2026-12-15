@@ -7,6 +7,15 @@ export function noticeAccess(role: Role) {
   return ops.includes(role) || role === "dispatch"
 }
 export function carrierMode(value: string): Mode | undefined {
+  if (
+    /签收(?:单号|凭单|回单|证明)|凭单号|\b(?:proof of delivery|delivery receipt|pod (?:no|number|ref))\b/i.test(
+      value,
+    ) &&
+    /签收(?:人|时间)|实收件数|\b(?:signed by|received by|received pieces|pieces received|delivered at|signed at)\b/i.test(
+      value,
+    )
+  )
+    return "pod"
   const air =
     /(?:航班|航空主运单|主运单|分运单|\b(?:flt|flight|[mh]?\/?awb)\b)|(?:[a-z0-9]{2,3}[ -]?\d{1,5}[a-z]?\s+[A-Z]{3}\s*[-→/]\s*[A-Z]{3})/i.test(
       value,
@@ -21,6 +30,12 @@ export function carrierMode(value: string): Mode | undefined {
 // tracking, pricing and reporting questions and allow an explicit override.
 export function isChange(value: string, role: Role) {
   if (
+    noticeAccess(role) &&
+    carrierMode(value) === "pod" &&
+    !/[?？]|询价|报价|查询|查一下|多少|what|when|how|why|where/i.test(value)
+  )
+    return true
+  if (
     !noticeAccess(role) ||
     !value ||
     /[?？]|询价|报价|查件|查询|查一下|委托|\b(?:track|quote|RFQ|quotation|what|when|why|how|where)\b/i.test(
@@ -29,7 +44,7 @@ export function isChange(value: string, role: Role) {
   )
     return false
   const mode = carrierMode(value)
-  if (!mode || (mode === "ocean" && role === "dispatch")) return false
+  if (!mode || mode === "pod" || (mode === "ocean" && role === "dispatch")) return false
   if (
     mode === "ocean" &&
     /^\s*(?:(?:ship|vessel)\s+)?(?:AT[AD]\b|actual (?:time of |vessel )?(?:departure|sailing|arrival)\b|实际(?:开航|离港|开船|启航|到港|抵港)).{0,65}20\d\d/im.test(

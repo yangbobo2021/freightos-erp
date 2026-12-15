@@ -14,7 +14,7 @@ from ..models import Audit
 from ..reading.commit import finish
 from ..records import ReadRecords, text_input
 from ..report_read import consistent_read
-from . import intake, matching, movements, reading, review, scan, vessel
+from . import intake, matching, movements, podai, proofs, reading, review, scan, vessel
 from .models import CarrierNotice
 
 
@@ -65,6 +65,12 @@ def open_notice(item):
         raise Conflict("此承运通知已处理，请核对历史记录。")
 
 
+def schedule(item):
+    open_notice(item)
+    if item.mode == "pod":
+        raise serializers.ValidationError("请先核对来件的运输方式。")
+
+
 class Notices(ReadRecords):
     queryset = CarrierNotice.objects.all()
     serializer_class = NoticeList
@@ -78,7 +84,11 @@ class Notices(ReadRecords):
         queryset = (
             intake.visible(self.request)
             .select_related("owner__user", "creator__user")
-            .annotate(changes=Count("actions", distinct=True) + Count("calls", distinct=True))
+            .annotate(
+                changes=Count("actions", distinct=True)
+                + Count("calls", distinct=True)
+                + Count("proofs", distinct=True)
+            )
         )
         if self.action == "list":
             queryset = queryset.defer("data", "sections")
@@ -99,9 +109,17 @@ class Notices(ReadRecords):
     def retrieve(self, request, pk=None):
         item = self.get_object()
         intake.ensure_source(item)
-        data = reading.inspect(item.sections, item.mode)
-        search = matching.filters(request.query_params)
-        candidates = matching.options(item, data, search)
+        pod = None
+        if item.mode == "pod":
+            pod = proofs.describe(request, item)
+            data = dict(refs=[], fields=[], warnings=pod["flags"], alerts=[])
+            candidates = dict(
+                results=[], count=0, limited=False, unmatched=[], multiple=[], overflow=False
+            )
+        else:
+            data = reading.inspect(item.sections, item.mode)
+            search = matching.filters(request.query_params)
+            candidates = matching.options(item, data, search)
         return Response(
             {
                 **brief(item),
@@ -113,7 +131,8 @@ class Notices(ReadRecords):
                 "options": candidates,
                 "history": history(item),
                 "actions": review.actions(request, item),
-                "vessel": vessel.suggestion(item, data),
+                "pod": pod,
+                "vessel": None if pod else vessel.suggestion(item, data),
                 "calls": movements.history(request, item),
             }
         )
@@ -122,7 +141,7 @@ class Notices(ReadRecords):
     @consistent_read
     def compare(self, request, pk=None):
         item = self.get_object()
-        open_notice(item)
+        schedule(item)
         selection = matching.filters(request.query_params)
         _, result = review.selection(
             request.workspace, item, selection, positive_id(request.query_params.get("target"))
@@ -132,14 +151,39 @@ class Notices(ReadRecords):
     @action(detail=True, methods=["post"])
     def preview(self, request, pk=None):
         item = self.get_object()
-        open_notice(item)
+        schedule(item)
         return Response(review.preview(request, item))
 
     @action(detail=True, methods=["post"])
     def apply(self, request, pk=None):
         item = self.get_object()
-        open_notice(item)
+        schedule(item)
         return Response(review.apply(request, item), status=201)
+
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="read-pod",
+        readonly_post=True,
+        throttle_classes=[ScopedRateThrottle],
+    )
+    def read_pod(self, request, pk=None):
+        item = self.get_object()
+        open_notice(item)
+        proofs.ensure(request, item)
+        return Response(podai.extract(self, request, item))
+
+    @action(detail=True, methods=["post"], url_path="check-pod")
+    def check_pod(self, request, pk=None):
+        item = self.get_object()
+        open_notice(item)
+        return Response(proofs.preview(request, item))
+
+    @action(detail=True, methods=["post"], url_path="confirm-pod")
+    def confirm_pod(self, request, pk=None):
+        item = self.get_object()
+        open_notice(item)
+        return Response(proofs.confirm(request, item), status=201)
 
     @action(detail=True, methods=["post"], url_path="check-call")
     def check_call(self, request, pk=None):
@@ -206,7 +250,7 @@ class Notices(ReadRecords):
         else:
             open_notice(item)
             if op == "reroute":
-                mode = serializers.ChoiceField(choices=("air", "ocean")).run_validation(
+                mode = serializers.ChoiceField(choices=("air", "ocean", "pod")).run_validation(
                     request.data.get("mode")
                 )
                 require(request, intake.roles(mode))

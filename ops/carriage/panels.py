@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 from django.utils import timezone
 
+from ..air.common import PLANNING
 from ..boards.base import cell, external, group, label, note, page, stamp, table
 from ..boards.forms import pair
 from ..boards.freight import CATEGORIES, MODES, lane
@@ -91,7 +92,10 @@ def copies(r, events):
 
 def display(board, r):
     j = r.shipment
-    events = list(r.history.select_related("actor__user"))
+    show_proofs = board.req.member.role in PLANNING
+    events = list(
+        r.history.select_related("actor__user", *(("proof__notice",) if show_proofs else ()))
+    )
     notes = []
     entry = outturn.case(j) if r.purpose == "last" else None
     outdated = entry and not outturn.aligned(r, entry) and r.state not in FINAL
@@ -230,7 +234,12 @@ def display(board, r):
                 stamp(e.at),
                 label(EVENTS[e.action]),
                 e.person,
-                e.receipt,
+                cell(e.receipt, f"/carrier-notices/{e.proof.notice_id}", hint=e.proof.notice.number)
+                if show_proofs
+                and hasattr(e, "proof")
+                and e.proof.workspace_id == r.workspace_id
+                and e.proof.notice.workspace_id == r.workspace_id
+                else e.receipt,
                 e.pieces or "",
                 label(ISSUES[e.incident]) if e.incident else "",
                 stamp(e.forecast),

@@ -12,8 +12,9 @@ export default function NewNotice({ initial = "", close }: { initial?: string; c
     { t } = useLang(),
     navigate = useNavigate()
   const dispatch = workspace.role === "dispatch"
+  const detected = carrierMode(initial.normalize("NFKC"))
   const [mode, setMode] = useState<Mode | "">(
-    dispatch ? "air" : carrierMode(initial.normalize("NFKC")) || "",
+    detected === "pod" ? "pod" : dispatch ? "air" : detected || "",
   )
   const [file, setFile] = useState<File>()
   const [body, setBody] = useState(initial)
@@ -41,11 +42,12 @@ export default function NewNotice({ initial = "", close }: { initial?: string; c
       <form onSubmit={save.run}>
         <div className="modal-body form-grid">
           <label>
-            {t("运输方式", "Mode")}
+            {t("来件用途", "Workflow")}
             <select name="mode" required value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
-              {!dispatch && <option value="">{t("请选择运输方式", "Choose a mode")}</option>}
+              {!dispatch && <option value="">{t("请选择用途", "Choose a workflow")}</option>}
               <option value="air">{t("空运 · 航班", "Air · flight")}</option>
               {!dispatch && <option value="ocean">{t("海运 · 船期", "Ocean · sailing")}</option>}
+              <option value="pod">{t("承运签收回单", "Proof of delivery")}</option>
             </select>
           </label>
           <label>
@@ -67,6 +69,14 @@ export default function NewNotice({ initial = "", close }: { initial?: string; c
               )}
             </small>
           </label>
+          {mode === "pod" && (
+            <small className="full">
+              {t(
+                "保留凭单号、承运委托号或跟踪号、签收人、实收件数与带时区的签收时间。表格每行一份凭单。",
+                "Include the receipt, order or tracking reference, signer, pieces received and signed time with UTC offset. Use one receipt per table row.",
+              )}
+            </small>
+          )}
           {mode === "ocean" && (
             <small className="full">
               {t(
@@ -84,10 +94,17 @@ export default function NewNotice({ initial = "", close }: { initial?: string; c
                 rows={7}
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
-                placeholder={t(
-                  "粘贴包含主单号、航班号或船名航次的完整通知，保留日期和时区。",
-                  "Paste the full notice with the master reference, flight or voyage. Keep the original dates and time zones.",
-                )}
+                placeholder={
+                  mode === "pod"
+                    ? t(
+                        "凭单号、签收人等每项一行。不同回单用独立附件或 --- 分隔。",
+                        "One labelled value per line. Separate receipts with attachments or a line containing ---.",
+                      )
+                    : t(
+                        "粘贴包含主单号、航班号或船名航次的完整通知，保留日期和时区。",
+                        "Paste the full notice with the master reference, flight or voyage. Keep the original dates and time zones.",
+                      )
+                }
               />
               {eml && (
                 <small>

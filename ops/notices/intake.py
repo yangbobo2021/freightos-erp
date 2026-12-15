@@ -20,7 +20,7 @@ from .models import CarrierNotice
 
 
 class Input(serializers.Serializer):
-    mode = serializers.ChoiceField(choices=("air", "ocean"))
+    mode = serializers.ChoiceField(choices=("air", "ocean", "pod"))
     subject = serializers.CharField(max_length=250, allow_blank=True, default="")
     sender = serializers.EmailField(max_length=254, allow_blank=True, default="")
     body = serializers.CharField(max_length=MAX_TEXT, allow_blank=True, default="")
@@ -32,14 +32,14 @@ def digest(data):
 
 
 def roles(mode):
-    return PLANNING if mode == "air" else OPERATIONS
+    return PLANNING if mode in ("air", "pod") else OPERATIONS
 
 
 def visible(req):
     require(req, PLANNING)
     query = CarrierNotice.objects.filter(workspace=req.workspace)
     if req.member.role == Role.DISPATCH:
-        query = query.filter(mode="air")
+        query = query.filter(mode__in=("air", "pod"))
     return query
 
 
@@ -142,14 +142,21 @@ def pending(ctx):
     notices = visible(ctx.req).filter(state="open").defer("sections", "data").order_by("pk")
     for item in notices.iterator():
         air = item.mode == "air"
+        proof = item.mode == "pod"
         yield ctx.signal(
             item,
             "carrier-notice",
-            "air" if air else "sea",
-            "核对航班通知|Check flight notice" if air else "核对船期通知|Check sailing notice",
+            "freight" if proof else "air" if air else "sea",
+            "核对承运签收回单|Review proof of delivery"
+            if proof
+            else "核对航班通知|Check flight notice"
+            if air
+            else "核对船期通知|Check sailing notice",
             f"/carrier-notices/{item.pk}",
             (item.subject,) * 2,
-            "对照原件核对班次、日期和受影响的业务。|Check the service, timing and affected shipments against the original.",
+            "逐项核实签收人、时间与实收件数。|Check the signer, delivery time and pieces received."
+            if proof
+            else "对照原件核对班次、日期和受影响的业务。|Check the service, timing and affected shipments against the original.",
             priority=1 if item.due_on <= ctx.today else 2,
             due=item.due_on,
             owner=item.owner_id,

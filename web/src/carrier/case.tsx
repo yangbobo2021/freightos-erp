@@ -12,6 +12,8 @@ import Source, { Evidence } from "./source"
 import Review from "./review"
 import { Actions } from "./impact"
 import { CallHistory, CallReview } from "./calls"
+import Proofs from "./proofs"
+import type { Mode } from "./types"
 
 type Update = "assign" | "dismiss" | "finish" | "reopen" | "reroute"
 const names = (t: T): Record<Update, string> => ({
@@ -19,7 +21,7 @@ const names = (t: T): Record<Update, string> => ({
   dismiss: t("无需办理，归档", "File without changes"),
   finish: t("所有事项已核对", "Finish review"),
   reopen: t("重新核对", "Reopen notice"),
-  reroute: t("更正运输方式", "Correct transport mode"),
+  reroute: t("更正来件用途", "Change workflow"),
 })
 
 function Manage({ item, close, reset }: { item: Detail; close: () => void; reset: () => void }) {
@@ -27,9 +29,12 @@ function Manage({ item, close, reset }: { item: Detail; close: () => void; reset
     { t } = useLang()
   const actions: Update[] =
     item.state === "open" ? ["assign", item.applied ? "finish" : "dismiss"] : ["reopen"]
-  if (item.state === "open" && !item.applied && ops.includes(workspace.role)) actions.push("reroute")
+  if (item.state === "open" && !item.applied) actions.push("reroute")
   const [action, setAction] = useState<Update>(actions[0])
-  const mode = item.mode === "air" ? "ocean" : "air"
+  const targets = (Object.keys(modes(t)) as Mode[]).filter(
+    (m) => m !== item.mode && (ops.includes(workspace.role) || m !== "ocean"),
+  )
+  const [mode, selectMode] = useState<Mode>(targets[0])
   const save = useSubmit(async (form, key) => {
     await api(path(item.id) + "/decide", {
       key,
@@ -46,7 +51,7 @@ function Manage({ item, close, reset }: { item: Detail; close: () => void; reset
     notice(t("已更新通知记录", "Notice updated"))
   })
   const eligible = members.filter(
-    (m) => m.active && (ops.includes(m.role) || (item.mode === "air" && m.role === "dispatch")),
+    (m) => m.active && (ops.includes(m.role) || (item.mode !== "ocean" && m.role === "dispatch")),
   )
   return (
     <Modal close={close} locked={save.busy} title={t("处理来件", "Manage notice")}>
@@ -86,20 +91,32 @@ function Manage({ item, close, reset }: { item: Detail; close: () => void; reset
             </>
           )}
           {action === "reroute" && (
-            <Flag>
-              {t(
-                "将改分到" + modes(t)[mode] + "，由你接手核对。原始文件会保留。",
-                "Transfer to " +
-                  modes(t)[mode] +
-                  ". You will take over review. The original file will be retained.",
-              )}
-            </Flag>
+            <>
+              <label className="full">
+                {t("改分到", "Move to")}
+                <select value={mode} onChange={(e) => selectMode(e.target.value as Mode)}>
+                  {targets.map((m) => (
+                    <option key={m} value={m}>
+                      {modes(t)[m]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <Flag>
+                {t(
+                  "将改分到" + modes(t)[mode] + "，由你接手核对。原始文件会保留。",
+                  "Transfer to " +
+                    modes(t)[mode] +
+                    ". You will take over review. The original file will be retained.",
+                )}
+              </Flag>
+            </>
           )}
           {action === "reopen" && (
             <Flag>
               {t(
-                "重新打开来件会保留已执行的改期和已登记的实船回执。",
-                "Reopening preserves previous changes and vessel events.",
+                "重新打开来件会保留已执行的改期、实船回执和签收凭单。",
+                "Reopening preserves applied changes, vessel events and recorded receipts.",
               )}
             </Flag>
           )}
@@ -124,6 +141,8 @@ function Log({ item }: { item: Detail }) {
   const verbs: Record<string, string> = {
     ...names(t),
     apply: t("已执行改期", "Posted change"),
+    "read-pod": t("辅助读取签收信息", "Model reading"),
+    "confirm-pod": t("已登记签收", "Receipts recorded"),
     "confirm-call": t("已登记实船回执", "Vessel event posted"),
     receive: t("登记原件", "Received"),
     duty_owner: t("岗位交接", "Duty transfer"),
@@ -137,7 +156,7 @@ function Log({ item }: { item: Detail }) {
       {item.history.map(({ at, actor, action, detail }, i) => (
         <div key={i}>
           <b>{verbs[action] || action}</b> · {actor} <small>{timestamp(at)}</small>
-          {detail.mode && <span> · {detail.mode === "air" ? modes(t).air : modes(t).ocean}</span>}
+          {detail.mode && <span> · {modes(t)[detail.mode as Mode] || detail.mode}</span>}
           {detail.owner && (
             <span>
               {" "}
@@ -326,10 +345,12 @@ export default function Case({ id }: { id: number }) {
       <div className="chg-layout">
         <Source item={data} />
         <div className="chg-stack">
+          {data.pod && <Proofs key={data.id + "-" + data.version} item={data} info={data.pod} />}
           {open && !selected && data.vessel && (
             <CallReview key={data.id + "-" + data.version} item={data} info={data.vessel} done={back} />
           )}
           {open &&
+            !data.pod &&
             (selected ? (
               <Review
                 key={selected + "-" + data.version}
@@ -348,7 +369,7 @@ export default function Case({ id }: { id: number }) {
               <Candidates item={data} query={query} search={setQuery} pick={select} />
             ))}
           {!!data.calls.length && <CallHistory item={data} />}
-          {!open && !data.actions.length && !data.calls.length && (
+          {!open && !data.actions.length && !data.calls.length && !data.pod?.posted.length && (
             <Card title={t("无需办理", "Filed without changes")}>
               <p>{data.reason}</p>
             </Card>

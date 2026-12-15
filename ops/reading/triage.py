@@ -9,8 +9,8 @@ from functools import lru_cache
 
 from ..notices.reading import REPLY
 
-VERSION = "intake-3"
-ROUTES = ("inbox", "air", "ocean", "remit", "payable")
+VERSION = "intake-4"
+ROUTES = ("inbox", "air", "ocean", "remit", "payable", "pod")
 # Short, authored phrases. No customer text is used to train this index.
 EXAMPLES = {
     "inbox": (
@@ -42,6 +42,12 @@ EXAMPLES = {
         "Container booking rolled to the next vessel with a new closing time",
         "Notice of blank sailing port omission issued by the shipping line",
         "Actual departure and arrival for ocean bill of lading",
+    ),
+    "pod": (
+        "承运回单，实收件数及签收人，签收时间和凭单号如下",
+        "派送签收回单，随附实收凭据",
+        "Proof of delivery with tracking number, signed by and pieces received",
+        "Attached signed delivery receipt and actual delivery time",
     ),
     "remit": (
         "我司已付款，请查收银行回单和逐张核销明细",
@@ -120,7 +126,12 @@ PATTERNS = {
         r"|provide (?:a )?(?:quote|rate))|(?:can|could) you book (?:space|cargo|a shipment)"
         r"|(?:need|request) (?:a )?(?:freight )?rate for|best (?:freight )?rate|freight quotation)\b"
     ),
+    "receipt": r"签收回单|签收凭单|签收凭证|签收证明|签收单号|凭单号|\b(?:proof of delivery|signed delivery receipt|delivery receipt|pod (?:number|ref|no\.?))\b",
+    "signed": r"签收(?:人|时间|时刻)|实收件数|已签收|\b(?:signed by|received by|received pieces|pieces received|delivered at|signed at)\b",
+    "tracking": r"承运委托号|追踪号|跟踪号|\b(?:carrier order|tracking (?:number|no|ref)|consignment ref)\b",
     "qualifier": (
+        r"签收失败|(?:未|没有|尚未|是否)签收|拒收|预计签收|待签收|拒签|短少|残损|"
+        r"\b(?:not (?:yet )?(?:signed|delivered)|delivery failed|refused|damaged|estimated delivery)\b|"
         r"模板|示例|样表|样例|待核实|待确认|暂勿|请勿|是否.{0,8}(?:付款|汇款|延误|取消|变更|订舱)"
         r"|(?:尚未|没有|并未|未|无需|不必|未曾|不要|并无).{0,4}(?:延误|变更|改期|调整|取消|付款|汇款|支付|到账|报价|订舱)"
         r"|\b(?:no (?:flight |schedule )?(?:change|delay|cancellation)s?|template|example only|sample (?:invoice|form)"
@@ -186,6 +197,7 @@ def rank(sections, allowed, warnings):
         "inbox": ("ask", "shipment"),
         "air": ("air", "changed"),
         "ocean": ("ocean", "changed", "actual"),
+        "pod": ("receipt", "signed", "tracking"),
         "remit": ("payment", "paid", "invoice", "amount"),
         "payable": ("supplier", "due", "invoice", "amount"),
     }
@@ -196,6 +208,7 @@ def rank(sections, allowed, warnings):
     reasons = {
         "inbox": has("ask") or (has("shipment") and hints["inbox"] >= 0.50),
         "air": has("air", "changed"),
+        "pod": has("signed") and bool(facts & {"receipt", "tracking"}),
         "ocean": has("ocean") and bool(facts & {"changed", "actual"}),
         "remit": has("payment", "invoice")
         or (has("paid") and bool(facts & {"payment", "invoice", "amount"})),

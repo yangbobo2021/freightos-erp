@@ -2159,5 +2159,8 @@
   "请先核对来件并选定供应商原件。": "Review the message and select the supplier document first.",
   "请选择来件正文或一份供应商附件。": "Select the message body or one supplier attachment.",
   "供应商资料校验失败，请联系主管核实。": "Supplier document integrity check failed. Contact your manager.",
-  "摄氏温度不能低于 −273.15 °C。": "Temperature cannot be below −273.15 °C."
+  "摄氏温度不能低于 −273.15 °C。": "Temperature cannot be below −273.15 °C.",
+  "请先在工作空间启用模型并同意本次读取。": "Enable model use for this workspace and approve this reading.",
+  "请从本次来件选择一份可以核对的签收记录。": "Select a verifiable delivery record from this notice.",
+  "请核对更正内容并注明更正依据。": "Check the corrected values and give the reason for the change."
 }
