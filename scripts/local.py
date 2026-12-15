@@ -131,20 +131,13 @@ class LocalServer:
                 "PORTFOLD_GLM_API_KEY_FILE",
             )
         ):
-            sys.path.insert(0, str(ROOT))
-            from portfold.local_glm import configured
-
-            try:
-                credential = configured()
-            except (OSError, ValueError):
-                print("测试密钥目录或文件权限异常，已停用本机智谱接入。", file=sys.stderr)
-            else:
-                if credential:
-                    env.update(
-                        PORTFOLD_AI_PROVIDER="bigmodel",
-                        PORTFOLD_GLM_API_KEY_FILE=str(credential),
-                        PORTFOLD_GLM_TRAINING_ONLY="1",
-                    )
+            # Local testing can be configured or revoked without a server restart.
+            # The launcher passes a policy, never the credential or its contents.
+            env.update(
+                PORTFOLD_AI_PROVIDER="bigmodel",
+                PORTFOLD_LOCAL_GLM="1",
+                PORTFOLD_GLM_TRAINING_ONLY="1",
+            )
         subprocess.run(
             [PYTHON, "manage.py", "migrate", "--noinput", "-v", "0"], env=env, check=True
         )

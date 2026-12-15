@@ -34,7 +34,7 @@ def main():
     if args.remove:
         if path and input("移除本机测试凭据？输入 REMOVE 确认 ").strip() == "REMOVE":
             path.unlink()
-            print("已移除。请重启本机服务以清除已加载的密钥。")
+            print("已移除。刷新本机页面即可查看状态。")
         return
     print("请使用智谱开放平台的标准 API Key，标准调用可能产生费用。")
     print("本工具只保存到当前用户的私有目录，不联网，不启用机构。")
@@ -44,7 +44,7 @@ def main():
     warnings.simplefilter("error", getpass.GetPassWarning)
     value = getpass.getpass("粘贴标准 API Key 后按回车（输入时不显示字符） ")
     store(value)
-    print("已保存。重新启动本机服务后可在培训空间启用。保存成功不代表已验证模型。")
+    print("已保存。请刷新本机页面，在培训空间的“空间设置”中启用并测试。尚未验证模型。")
 
 
 if __name__ == "__main__":

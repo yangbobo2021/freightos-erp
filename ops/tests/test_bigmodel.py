@@ -3,6 +3,8 @@
 
 import base64
 import json
+import tempfile
+from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -79,6 +81,44 @@ class ProviderCase(BusinessCase):
 
 @override_settings(**SETTINGS)
 class BigmodelAPI(ProviderCase):
+    @override_settings(LOCAL_GLM=True, GLM_API_KEY="")
+    def test_refresh_configure_rotate_revoke_and_live_scope_are_independent(self):
+        from portfold import local_glm
+
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch(
+                "portfold.local_glm.location", return_value=Path(folder) / "private" / "test.key"
+            ),
+        ):
+
+            def state():
+                return self.call("get", "session")["workspaces"]
+
+            self.assertFalse(state()[0]["provider"])
+            local_glm.store("first.test-credential")
+            first, real = state()
+            self.assertTrue(first["provider"])
+            self.assertFalse(first["ai"] or real["provider"])
+            self.http.assert_not_called()
+            self.enable()
+            self.http.return_value = result("fixture")
+            for credential in ("first.test-credential", "second.test-credential"):
+                local_glm.store(credential)
+                self.assertTrue(state()[0]["ai"])
+                self.assertNotIn(credential, str(state()))
+                self.answer()
+                self.assertEqual(
+                    self.http.call_args.kwargs["headers"]["Authorization"], "Bearer " + credential
+                )
+            path = local_glm.configured()
+            path.chmod(0o644)
+            self.answer(status=403)
+            path.unlink()
+            self.assertFalse(state()[0]["provider"])
+            self.answer(status=403)
+            self.assertEqual(self.http.call_count, 2)
+
     def test_existing_approval_other_office_old_client_and_read_only_cannot_send(self):
         self.workspace.ai_enabled = True
         self.workspace.save()

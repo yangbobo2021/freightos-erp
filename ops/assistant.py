@@ -92,7 +92,7 @@ def model_response(instructions, context, *, keys=(), image=None, schema=None):
         if settings.AI_PROVIDER == "bigmodel":
             answer = bigmodel.complete(
                 httpx.post,
-                key=settings.GLM_API_KEY,
+                key=providers.glm_key(),
                 model=providers.model(),
                 instructions=instructions,
                 text=text,

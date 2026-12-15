@@ -78,9 +78,14 @@ AI_PROVIDER = "openai" if SANDBOX or TEST_ENV else os.environ.get("PORTFOLD_AI_P
 if AI_PROVIDER not in ("openai", "bigmodel"):
     raise ImproperlyConfigured("Unknown PORTFOLD_AI_PROVIDER")
 GLM_MODEL = "glm-5.3-flash"
-GLM_API_KEY = secret("PORTFOLD_GLM_API_KEY") if AI_PROVIDER == "bigmodel" else ""
+LOCAL_GLM = (
+    AI_PROVIDER == "bigmodel"
+    and os.environ.get("PORTFOLD_ENV") == "local"
+    and os.environ.get("PORTFOLD_LOCAL_GLM") == "1"
+)
+GLM_API_KEY = secret("PORTFOLD_GLM_API_KEY") if AI_PROVIDER == "bigmodel" and not LOCAL_GLM else ""
 AI_TRAINING_ONLY = AI_PROVIDER == "bigmodel" and (
-    os.environ.get("PORTFOLD_GLM_TRAINING_ONLY", "1") != "0"
+    LOCAL_GLM or os.environ.get("PORTFOLD_GLM_TRAINING_ONLY", "1") != "0"
 )
 OPENAI_API_KEY = "" if SANDBOX or AI_PROVIDER != "openai" else secret("PORTFOLD_OPENAI_API_KEY")
 EVIDENCE_ROOT = "" if SANDBOX else os.environ.get("PORTFOLD_EVIDENCE_ROOT", "")
