@@ -26,6 +26,7 @@ import { MetricCatalog } from "./questions/catalog"
 import { TrackingForm, type TrackingKey } from "./questions/tracking"
 
 import { availability, Fallback, NextReads, Origin, providerTitle } from "./companion/model"
+import { useChatMode } from "./companion/chatMode"
 import { Frame } from "./companion/frame"
 import { SelectedJob } from "./companion/selection"
 import { Capture } from "./companion/input"
@@ -147,7 +148,8 @@ export function Assistant({
   }
   const [query, set] = useState(context.question || "")
   const [results, record] = useState<Entry[]>([])
-  const [remote, enable] = useState(false)
+  const mode = useChatMode()
+  const [localEdit, editLocally] = useState(false)
   const [catalog, browse] = useState(false)
   const entry = useRef<HTMLButtonElement>(null)
   const [tracking, setTracking] = useState<TrackingKey>()
@@ -201,7 +203,7 @@ export function Assistant({
     continueWith(true)
     setScope(last?.proof)
     setJob(undefined)
-    enable(false)
+    editLocally(false)
     setTracking(undefined)
     browse(false)
   }
@@ -223,10 +225,10 @@ export function Assistant({
     set(text)
     task.amend({ question: text })
   }
-  const enabled = ws.ai && staff.includes(ws.role) && !scope?.comparison
   const localReason = availability(ws, !!session.sandbox, t)
+  const enabled = !localReason && !!ws.chat_scope && !scope?.comparison
   const provider = providerTitle(ws.ai_provider, t)
-  const modelSelected = !!(remote && enabled && !tracking && !scope?.tracking)
+  const modelSelected = !!(mode.remote && enabled && !tracking && !scope?.tracking && !localEdit)
   const picked =
     carry && !scope && !job && view.selected?.length === 1 && view.selected[0].kind === "shipments"
       ? view.selected[0]
@@ -295,7 +297,8 @@ export function Assistant({
           if (item.proposal || item.steps.length || item.draft.action) task.show("work")
         })
         .catch(() => {})
-    if (context.runLocally && context.question) void request(context.question)
+    if (context.runLocally && context.question)
+      void request(context.question, undefined, undefined, "local")
     return () => controller.current?.abort()
   }, [])
   async function runMetric(title: string, selection: Record<string, string>, carry: boolean) {
@@ -305,7 +308,7 @@ export function Assistant({
     text: string,
     key?: TrackingKey,
     metric?: { selection: Record<string, string>; carry: boolean },
-    localChoice = false,
+    source: "chat" | "choice" | "local" = "chat",
   ) {
     const question = text.trim()
     if (busy || !question || task.thread?.state === "done") return
@@ -314,6 +317,8 @@ export function Assistant({
     const ctrl = new AbortController()
     controller.current = ctrl
     try {
+      const localChoice = source === "choice"
+      const external = modelSelected && source === "chat" && !key && !metric
       const include = metric ? metric.carry : !key && carry && !localChoice
       const active =
         job?.shipment && !view.selected?.length && !metric && !key
@@ -335,15 +340,18 @@ export function Assistant({
                 lang,
                 context: !localChoice ? scope?.context || undefined : undefined,
                 shipment: !localChoice ? job?.shipment : undefined,
-                mode: modelSelected && !localChoice ? ws.ai_provider : "local",
+                mode: external ? ws.ai_provider : "local",
+                chat_scope: external ? ws.chat_scope : undefined,
               },
         question,
         active,
         include,
         ctrl.signal,
+        external ? mode.current : undefined,
       )
       if (!ctrl.signal.aborted) {
         continueWith(true)
+        if (!key && !metric) editLocally(false)
         if (data.interaction?.draft) task.show("work")
         else if (data.interaction?.view.evidence?.length) task.show("evidence")
         record((items) => [...items, { query: question, data }])
@@ -406,17 +414,20 @@ export function Assistant({
                   ? localReason
                   : provider + " · " + ws.model
             }
-            onClick={() => enable(!remote)}
+            onClick={() => {
+              editLocally(false)
+              mode.choose(!modelSelected)
+            }}
           >
             {scope?.comparison
               ? t("本地对照", "Local comparison")
               : tracking || scope?.tracking
                 ? t("本地查件", "Local tracking")
-                : remote && enabled
+                : modelSelected
                   ? ws.model
                   : t("本地规则", "Local rules")}
             {enabled && !tracking && !scope?.tracking && (
-              <span> · {remote ? t("切回本地", "Local") : t("切到 AI", "Use AI")}</span>
+              <span> · {modelSelected ? t("切回本地", "Local") : t("切到 AI", "Use AI")}</span>
             )}
           </button>
           {scope ? (
@@ -458,7 +469,10 @@ export function Assistant({
         {!modelSelected && !tracking && !scope?.tracking && !scope?.comparison && (
           <div className="pf-model-state">
             <span>
-              {localReason || t("可选模型", "Available") + " · " + provider + " · " + ws.model}
+              {localReason ||
+                (localEdit
+                  ? t("本次字段复查在本地完成", "This field review stays local")
+                  : t("本地问答，可切换到 ", "Local chat. Switch to ") + provider + " " + ws.model)}
             </span>
             {ws.role === "admin" && !session.sandbox && (
               <Link to="/settings#assistant-model" onClick={collapse}>
@@ -574,7 +588,7 @@ export function Assistant({
                     <NextReads
                       reply={entry.data}
                       disabled={busy || !!query.trim() || task.thread?.state === "done"}
-                      onChoose={(title) => void request(title, undefined, undefined, true)}
+                      onChoose={(title) => void request(title, undefined, undefined, "choice")}
                     />
                   )}
                   {entry.data.suggestion && (
@@ -585,7 +599,7 @@ export function Assistant({
                         disabled={busy || !!query.trim() || task.thread?.state === "done"}
                         onClick={() => {
                           setTracking(undefined)
-                          enable(false)
+                          editLocally(true)
                           write(entry.data!.suggestion!.question)
                           requestAnimationFrame(() => form.current?.querySelector("textarea")?.focus())
                         }}
@@ -744,12 +758,12 @@ export function Assistant({
                     "查件仅在本机构进行。不会修改记录或发送通知。",
                     "Local records only. No changes or notifications.",
                   )
-                : remote && enabled
+                : modelSelected
                   ? t(
                       provider +
-                        " 可接收问题及相关摘要。普通对话与报表识别只发本次问题和选项，字段辨认仅发字段短语和选项。账单核对在本地完成。",
+                        " 可接收问题及相关摘要。普通对话和报表识别只发本次问题与选项，字段辨认只发短语和选项。账单本地核对。本浏览器记住问答选择。",
                       provider +
-                        " may receive questions and summaries. Chat and report routing use the question and options only. Field matching uses the phrase and options. Bills stay local.",
+                        " may receive questions and summaries. Chat and report routing send the question and options only. Field matching sends the phrase and options. Bills stay local. This browser remembers your choice.",
                     )
                   : t(
                       "对话和草稿在本机构留存。业务变更需预览确认。",

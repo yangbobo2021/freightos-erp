@@ -104,6 +104,7 @@ def invocation(request, source, purpose, scope, *, row=None):
             **({"row": row} if row is not None else {}),
         )
     request.model_attempt = dict(
+        id=ticket.pk,
         provider=settings.AI_PROVIDER,
         model=providers.model(),
         purpose=purpose,

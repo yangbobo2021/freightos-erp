@@ -140,7 +140,14 @@ export function useTask() {
     fail("")
     show("chat")
   }
-  function ask(data: object, label: string, active: View, carry: boolean, signal: AbortSignal) {
+  function ask(
+    data: object,
+    label: string,
+    active: View,
+    carry: boolean,
+    signal: AbortSignal,
+    stillSelected?: () => boolean,
+  ) {
     window.clearTimeout(timer.current)
     const seen = onScreen.current
     return sequence(async () => {
@@ -163,6 +170,11 @@ export function useTask() {
         label,
         fallback: true,
       }
+      // A queued autosave can outlive the choice in another tab.
+      if (stillSelected && !stillSelected())
+        throw Error(
+          t("问答方式已变更，请核对后重新提问。", "Chat mode changed. Review it and ask again."),
+        )
       const result = await api<Answer>("assist", {
         data: { ...data, work },
         version: item?.version,

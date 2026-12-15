@@ -4,6 +4,9 @@
 from django.conf import settings
 from rest_framework.exceptions import PermissionDenied
 
+from .fingerprints import digest
+from .roles import STAFF
+
 EXTERNAL = ("openai", "bigmodel")
 
 
@@ -39,12 +42,32 @@ def enabled(workspace):
     )
 
 
-def session(workspace):
+def chat_scope(member):
+    """A version stamp for a browser preference. It grants no access."""
+    return digest(
+        [
+            member.user_id,
+            member.pk,
+            member.role,
+            member.version,
+            member.workspace_id,
+            member.workspace.created_at,
+            member.workspace.version,
+            settings.AI_PROVIDER,
+            model(),
+        ]
+    )
+
+
+def session(member):
+    workspace = member.workspace
     ready = configured()
     visible = ready and (not settings.AI_TRAINING_ONLY or workspace.training)
+    active = visible and workspace.ai_enabled and workspace.ai_provider == settings.AI_PROVIDER
     return {
         "provider": visible,
-        "ai": visible and workspace.ai_enabled and workspace.ai_provider == settings.AI_PROVIDER,
+        "ai": active,
+        "chat_scope": chat_scope(member) if active and member.role in STAFF else "",
         "model": model() if ready else "",
         "ai_provider": settings.AI_PROVIDER if ready else "",
         "ai_training_only": settings.AI_TRAINING_ONLY and ready,
@@ -62,6 +85,8 @@ def check_recipient(request, *, approval=None):
         or (mode not in EXTERNAL and expected is None and settings.AI_PROVIDER != "openai")
     ):
         raise PermissionDenied("模型服务商已改变，请刷新并重新核对发送范围。")
+    if "chat_scope" in request.data and request.data["chat_scope"] != chat_scope(request.member):
+        raise PermissionDenied("问答授权或模型已改变，请刷新后重新选择处理方式。")
 
 
 def selected(request):

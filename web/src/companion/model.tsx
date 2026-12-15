@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { useState } from "react"
+import { Link } from "react-router-dom"
 import { CheckCircle2, Cloud, CornerDownRight, HardDrive, Radio } from "lucide-react"
 import { useApp, useLang } from "../api"
-import { staff, type T } from "../labels"
+import { auditors, staff, type T } from "../labels"
 import type { Workspace } from "../types"
 import { Flag, Spinner } from "../ui"
 import type { Answer } from "./types"
@@ -57,8 +58,8 @@ export function ModelCheck() {
       </button>
       <p className="hint">
         {t(
-          "仅发送固定问候和功能选项，可能产生一次 API 费用。",
-          "Sends a greeting and feature options only. One API charge may apply.",
+          "仅发送固定问候和功能选项，可能产生一次 API 费用。测试不会切换助手的问答模式。",
+          "Sends a greeting and feature options only. One API charge may apply. Testing does not change your chat mode.",
         )}
       </p>
       <div role="status" aria-live="polite">
@@ -109,14 +110,26 @@ export function Fallback({ reply }: { reply: Answer }) {
 
 export function Origin({ reply }: { reply: Answer }) {
   const { t } = useLang()
+  const { workspace } = useApp()
   const call = reply.model_call
+  const receipt = call?.id && auditors.includes(workspace.role) && (
+    <Link className="link pf-model-receipt" to={"/audit/" + call.id}>
+      {t("回执", "Receipt")} AI-{call.id}
+    </Link>
+  )
   if (reply.mode === "local")
     return (
-      <small>
+      <small className="pf-reply-source">
         <HardDrive size={14} />
-        {reply.proof?.agenda
-          ? t("本地查询 · 待处理事项", "Local query · Action center")
-          : t("本地规则", "Local rules")}
+        <span>
+          {reply.proof?.agenda
+            ? t("本地查询 · 待处理事项", "Local query · Action center")
+            : t("本地规则", "Local rules")}
+          {reply.degraded || call
+            ? t(" · 模型未成功返回", " · Model call failed")
+            : t(" · 未调用模型", " · No model call")}
+        </span>
+        {receipt}
       </small>
     )
   if (!call)
@@ -127,7 +140,7 @@ export function Origin({ reply }: { reply: Answer }) {
       </small>
     )
   return (
-    <small className="pf-model-origin">
+    <small className="pf-reply-source pf-model-origin">
       <Cloud size={14} />
       <span>
         {providerTitle(call.provider, t)} · {call.model}
@@ -136,8 +149,9 @@ export function Origin({ reply }: { reply: Answer }) {
         {call.scope === "guidance" &&
           (reply.proof?.agenda
             ? t(" · 识别意图，本地查待办", " · Interpretation, local worklist")
-            : t(" · 对话指引", " · Guidance"))}
+            : t(" · 模型答复", " · Model reply"))}
       </span>
+      {receipt}
     </small>
   )
 }

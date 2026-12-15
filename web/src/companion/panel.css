@@ -842,9 +842,17 @@ tr[data-marked="true"] > td {
   font-weight: 600;
   color: var(--teal);
 }
-.pf-model-origin {
+.pf-side .pf-reply-source {
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 3px 6px;
   overflow-wrap: anywhere;
   line-height: 1.5;
+}
+.pf-model-receipt {
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .pf-next-reads {
   display: grid;

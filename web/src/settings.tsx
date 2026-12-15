@@ -393,8 +393,8 @@ export function Settings() {
                 <p className="hint">
                   {why ||
                     t(
-                      "已授权。用助手时可在本地与外部模型之间切换。",
-                      "Approved. Switch between local and model assistance in the assistant.",
+                      "本空间已授权。请在助手顶部选择问答模式。显示「切到 AI」时，当前使用本地规则。",
+                      "Approved for this workspace. Choose the mode at the top of the assistant. If you see “Use AI”, chat is currently local.",
                     )}
                 </p>
                 {ws.ai_training_only && ws.training && (

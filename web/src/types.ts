@@ -43,6 +43,7 @@ export type Workspace = {
   payment_review: boolean
   fee_policy: "warn" | "ar" | "both"
   ai: boolean
+  chat_scope: string
   vision: boolean
   provider: boolean
   ai_provider: ModelProvider | ""

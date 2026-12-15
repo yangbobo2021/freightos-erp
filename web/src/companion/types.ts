@@ -150,6 +150,7 @@ export type Thread = Summary & {
 export interface Answer {
   guidance?: { kind: string; options: { key: string; title: string }[] }
   model_call?: {
+    id?: number
     provider: string
     model: string
     scope: string

@@ -13,7 +13,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 
 from ops.dialogue.models import WorkTurn
-from ops.models import Audit, Task
+from ops.models import Audit, Membership, Task
 
 from .base import BusinessCase
 from .test_scan import image
@@ -151,13 +151,44 @@ class BigmodelAPI(ProviderCase):
         self.http.assert_not_called()
         self.assertFalse(Audit.objects.filter(action="model_request").exists())
 
+    def test_saved_browser_choice_cannot_outlive_the_grant_or_change_the_recipient(self):
+        def current():
+            return self.call("get", "session")["workspaces"][0]["chat_scope"]
+
+        self.assertFalse(current())
+        marker = self.enable()["chat_scope"]
+        self.assertTrue(marker)
+        self.assertEqual(current(), marker)
+        original = dict(self.question, chat_scope=marker)
+        self.use(self.member("ops"), self.workspace)
+        self.assertNotEqual(current(), marker)
+        self.answer(original, status=403)
+        self.use(self.member("viewer"), self.workspace)
+        self.assertFalse(current())
+        self.use(self.owner, self.workspace)
+        with override_settings(GLM_MODEL="future-version"):
+            self.assertNotEqual(current(), marker)
+            self.answer(original, status=403)
+        self.call("post", "team", dict(action="ai", active=False))
+        self.assertFalse(current())
+        self.enable()
+        self.assertNotEqual(current(), marker)
+        self.answer(original, status=403)
+        marker = current()
+        Membership.objects.filter(workspace=self.workspace, user=self.owner).update(version=2)
+        self.assertNotEqual(current(), marker)
+        self.answer(dict(self.question, chat_scope=marker), status=403)
+        self.http.assert_not_called()
+        self.assertFalse(Audit.objects.filter(action="model_request").exists())
+
     def test_standard_request_receipt_metering_and_history_exclude_transport_data(self):
         office = self.enable()
         self.assertEqual((office["ai_provider"], office["model"]), ("bigmodel", MODEL))
         self.http.return_value = result("这是模拟响应。")
         key = str(uuid4())
-        data = self.answer(HTTP_IDEMPOTENCY_KEY=key)
-        self.assertEqual(data, self.answer(HTTP_IDEMPOTENCY_KEY=key))
+        payload = dict(self.question, chat_scope=office["chat_scope"])
+        data = self.answer(payload, HTTP_IDEMPOTENCY_KEY=key)
+        self.assertEqual(data, self.answer(payload, HTTP_IDEMPOTENCY_KEY=key))
         self.http.assert_called_once()
         args, kw = self.http.call_args
         self.assertEqual(args, (URL,))
@@ -175,6 +206,8 @@ class BigmodelAPI(ProviderCase):
         self.assertEqual(data["model_call"]["status"], "returned")
         self.assertEqual(WorkTurn.objects.get().reply["model_call"], data["model_call"])
         event = Audit.objects.get(action="model_request")
+        self.assertEqual(data["model_call"]["id"], event.pk)
+        self.assertNotIn(office["chat_scope"], str(packet))
         detail = self.call("get", f"audit/{event.pk}")["model_call"]
         self.assertEqual((detail["provider"], detail["served_model"]), ("bigmodel", MODEL))
         self.assertEqual((detail["usage"]["input"], detail["usage"]["cached"]), (32, 3))

@@ -107,7 +107,7 @@ def session_data(request):
                     "fee_policy": m.workspace.fee_policy,
                     "vision": vision.enabled(),
                     "ai_local_setup": settings.LOCAL_GLM and m.role == Role.ADMIN,
-                    **providers.session(m.workspace),
+                    **providers.session(m),
                 }
                 for m in request.user.membership_set.filter(active=True)
                 .select_related("workspace")
