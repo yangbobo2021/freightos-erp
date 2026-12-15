@@ -22,6 +22,9 @@ export async function printedPage(page: Page) {
 }
 
 const company = "澜桥物流验收"
+export const fixtureProvider =
+  process.env.PORTFOLD_BROWSER_PROVIDER === "bigmodel" ? "bigmodel" : "openai"
+export const fixtureModel = fixtureProvider === "bigmodel" ? "glm-5.3-flash" : "offline-browser-fixture"
 export const button = (p: Page | Locator, name: string) => p.getByRole("button", { name, exact: true })
 export const link = (p: Page | Locator, name: string) => p.getByRole("link", { name, exact: true })
 export const field = (p: Page | Locator, key: string) => p.locator('[name="' + key + '"]')

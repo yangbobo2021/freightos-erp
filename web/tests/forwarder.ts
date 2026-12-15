@@ -8,6 +8,7 @@ import {
   currentRecord,
   dialog,
   field,
+  fixtureProvider,
   fit,
   open,
   peerAccess,
@@ -160,7 +161,7 @@ export async function staff(browser: Browser, p: Page, add: Add, mode: Mode, dir
     root.current.version,
   )
   const admin = await peerAccess(p, office.id)
-  await admin("team", { action: "ai", active: true })
+  await admin("team", { action: "ai", active: true, provider: fixtureProvider })
   const seats: Seat[] = []
   const errors: string[] = []
   async function seat(role: string) {
@@ -329,7 +330,7 @@ export async function intake(f: Staff) {
   const ai = p.waitForResponse((r) => r.url().endsWith("/api/assist/"))
   await button(p, "请求 AI 提取").click()
   expect((await ai).status()).toBe(inbound ? 502 : 200)
-  if (inbound) await expect(p.getByRole("alert")).toContainText("模型暂时不可用")
+  if (inbound) await expect(p.getByRole("alert")).toContainText("等待模型答复超时")
   else await expect(p.locator(".reading-model")).toContainText("99")
   await button(p, "确认复核").click()
   await expect(p.getByRole("alert").filter({ hasText: "逐项核实" })).toBeVisible()

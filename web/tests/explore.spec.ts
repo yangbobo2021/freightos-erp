@@ -1,6 +1,16 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { expect, type Page, type Browser } from "@playwright/test"
-import { test, button, dialog, fit, unique, colleague, peerAccess, type Add } from "./support"
+import {
+  test,
+  button,
+  dialog,
+  fit,
+  unique,
+  colleague,
+  peerAccess,
+  fixtureProvider,
+  type Add,
+} from "./support"
 import { day } from "../src/labels"
 
 async function query(p: Page, words: string) {
@@ -406,7 +416,7 @@ test("Confirm an authorized model field suggestion by editing the question befor
     reference: unique(),
   })
   const text = "查询空运出口单票，含包装的重量超过 327.85 kg，客户为“" + name + "”，按目的地分组"
-  await add("team", { action: "ai", active: true })
+  await add("team", { action: "ai", active: true, provider: fixtureProvider })
   try {
     await p.goto("/shipments")
     await button(p, "打开助手").click()

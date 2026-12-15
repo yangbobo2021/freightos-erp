@@ -64,3 +64,14 @@
 本评估只有显式指定 `--live-model` 才发起付费请求，载荷限于仓库内六段合成文字和字段提取说明，不读取客户资料。此项需单独授权，助手的连接检查和两句问答联调均不触发这六次请求。
 使用相同的参数选择范围生成新旧型号两份报告，第二次带上第一次的 `--compare` 路径。
 比较时按 `provider_attempts` 核对逐项耗时、实际型号、用量和有依据的费用，单次运行不能证明通用表现。
+
+## 浏览器复测
+
+基础版持续集成在完整浏览器检查后，用第二份临时数据库按智谱标准接口的请求与响应格式重跑首次对话、组合查询、单证复核和[海空进出口四条流程](native-acceptance.md)。最后用无密钥环境核对首次引导和连续查询。两个附加步骤使用当前模型结构建库并在进程内模拟外部服务，不读取本机测试凭据，不增加基本目标的样本分母。
+
+准备前端构建和浏览器依赖后，可在仓库目录运行以下命令。
+
+```sh
+PORTFOLD_BROWSER_PROVIDER=bigmodel PORTFOLD_BROWSER_QUICK=1 npm --prefix web run e2e -- tests/dialogue.spec.ts tests/explore.spec.ts tests/provenance.spec.ts tests/native.spec.ts
+PORTFOLD_BROWSER_PROVIDER=none PORTFOLD_BROWSER_QUICK=1 npm --prefix web run e2e -- tests/dialogue.spec.ts -g "An unconnected assistant"
+```

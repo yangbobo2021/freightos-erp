@@ -243,8 +243,8 @@ def local(request, topic, text, en):
     suffix = t("选一项，或直接告诉我单号。", " Choose a step or give me a shipment number.")
     if options[1] == "volume":
         suffix = t(
-            "比如，选第二项看本月票量，再说“只看空运出口”。",
-            " Try the second option, then ask “Air exports only”.",
+            "比如，选第二项看本月票量，再说“按客户”。",
+            " Try the second option, then ask “Group by customer”.",
         )
     return intro + action + suffix, options
 

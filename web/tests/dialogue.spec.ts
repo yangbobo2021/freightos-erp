@@ -1,10 +1,17 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { expect, type Page } from "@playwright/test"
-import { test, button, dialog, save, fit, unique } from "./support"
+import {
+  test,
+  button,
+  dialog,
+  save,
+  fit,
+  unique,
+  fixtureProvider as provider,
+  fixtureModel as model,
+} from "./support"
 
-const glm = process.env.PORTFOLD_BROWSER_PROVIDER === "bigmodel"
-const provider = glm ? "bigmodel" : "openai"
-const model = glm ? "glm-5.3-flash" : "offline-browser-fixture"
+const glm = provider === "bigmodel"
 
 async function picture(p: Page, key: string) {
   await fit(p)
@@ -66,11 +73,14 @@ test("An unconnected assistant supports greetings and a spoken menu choice on de
   await picture(p, "local-phone")
   const volume = await ask(p, "第二个")
   expect(Number(volume.proof.report.value)).toBeGreaterThan(0)
+  const byClient = await ask(p, "按客户")
+  expect(byClient.proof.report.value).toBe(volume.proof.report.value)
+  expect(byClient.proof.report.scope.group).toBe("customer")
   const filtered = await ask(p, "只看空运出口")
   expect(filtered.proof.report.scope.f_mode).toBe("air")
   expect(filtered.proof.report.scope.f_direction).toBe("export")
   expect(Number(filtered.proof.report.value)).toBeGreaterThan(0)
-  for (const reply of [hello, options, volume, filtered]) {
+  for (const reply of [hello, options, volume, byClient, filtered]) {
     expect(reply.mode).toBe("local")
     expect(reply.model_call).toBeUndefined()
   }

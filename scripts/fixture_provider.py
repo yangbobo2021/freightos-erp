@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
-"""Local Responses contract for the disposable Playwright server. No outbound requests."""
+"""Local provider contracts for the disposable Playwright server. No outbound requests."""
 
 import json as codec
 
@@ -32,7 +32,10 @@ def respond(url, *, json, headers, timeout, **transport):
         assert transport == dict(trust_env=False, follow_redirects=False)
         assert json["model"] == "glm-5.3-flash" and json["stream"] is False
         assert json["response_format"] == {"type": "json_object"}
-        body = conversation(codec.loads(json["messages"][1]["content"]))
+        system, user = json["messages"]
+        assert system["role"] == "system" and user["role"] == "user"
+        schema = codec.loads(system["content"].splitlines()[-1])
+        body = answer(codec.loads(user["content"]), schema)
         return httpx.Response(
             200,
             json={
@@ -53,16 +56,21 @@ def respond(url, *, json, headers, timeout, **transport):
     assert json["model"] == "offline-browser-fixture" and json["store"] is False
     assert len(json["input"]) == 1 and len(json["input"][0]["content"]) == 1
     context = codec.loads(json["input"][0]["content"][0]["text"])
+    schema = json["text"]["format"]["schema"]
+    return completed(url, answer(context, schema))
+
+
+def answer(context, schema):
     if set(context) == {"question", "options"}:
-        return completed(url, conversation(context))
+        return conversation(context)
     if set(context) == {"phrase", "fields"}:
         assert context["phrase"] == "含包装的重量"
         assert context["fields"]["weight"]["unit"] == "kg"
         assert all(set(meta) == {"title", "unit", "type"} for meta in context["fields"].values())
-        schema = json["text"]["format"]["schema"]
         assert set(schema["properties"]["field"]["enum"]) == {*context["fields"], "unknown"}
-        return completed(url, {"field": "weight"})
+        return {"field": "weight"}
     assert set(context) in ({"source"}, {"text"})
+    assert schema["required"] == ["items"]
     text = next(iter(context.values()))
     if "Portfold journey import" in text:
         raise httpx.ReadTimeout("Simulated offline provider")
@@ -70,16 +78,11 @@ def respond(url, *, json, headers, timeout, **transport):
         # Misread the stated quantity. The signed attachment has a third value.
         quote = next(line.strip() for line in text.splitlines() if line.startswith("Packages:"))
         assert quote in ("Packages: 11", "Packages: 4")
-        return completed(
-            url,
-            {
-                "items": [
-                    {"field": "packages", "value": "99", "quote": quote, "certainty": "explicit"}
-                ]
-            },
-        )
+        return {
+            "items": [{"field": "packages", "value": "99", "quote": quote, "certainty": "explicit"}]
+        }
     assert "本票装的是彩色样本" in text and "毛重：100 kg" in text
-    body = {
+    return {
         "items": [
             {"field": "mode", "value": "air", "quote": "空运出口", "certainty": "explicit"},
             {"field": "weight", "value": "98", "quote": "毛重：100 kg", "certainty": "explicit"},
@@ -98,7 +101,6 @@ def respond(url, *, json, headers, timeout, **transport):
             },
         ]
     }
-    return completed(url, body)
 
 
 def completed(url, body):

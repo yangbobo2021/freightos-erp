@@ -1,7 +1,19 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { expect } from "@playwright/test"
 import { day } from "../src/labels"
-import { test, unique, button, dialog, field, fit, open, save, currentRecord } from "./support"
+import {
+  test,
+  unique,
+  button,
+  dialog,
+  field,
+  fit,
+  open,
+  save,
+  currentRecord,
+  fixtureModel,
+  fixtureProvider,
+} from "./support"
 
 const copy = "空运出口 ICN→SYD 普货 1 x LOOSE\n本票装的是彩色样本。\n毛重：100 kg\n体积：0.8 CBM"
 
@@ -29,7 +41,7 @@ test("Choose an annotated field and keep local measurements without a second pro
     transit_days: 3,
     carrier: "Horizon " + id,
   })
-  await add("team", { action: "ai", active: true })
+  await add("team", { action: "ai", active: true, provider: fixtureProvider })
   try {
     let calls = 0
     p.on("request", (r) => {
@@ -84,7 +96,7 @@ test("Keep provider advice separate from inbox fields and retry locally after in
   page: p,
   add,
 }) => {
-  await add("team", { action: "ai", active: true })
+  await add("team", { action: "ai", active: true, provider: fixtureProvider })
   try {
     const mail = await add("inbox", { subject: "彩色样本 " + unique(), body: copy })
     await p.goto("/inbox/" + mail.id)
@@ -125,7 +137,7 @@ test("reconcile one authorized model request from the workbench to the scoped ac
   page: p,
   add,
 }) => {
-  await add("team", { action: "ai", active: true })
+  await add("team", { action: "ai", active: true, provider: fixtureProvider })
   try {
     const ref = "Review-" + unique()
     const source = await add("inbox", { subject: ref, body: copy })
@@ -143,6 +155,8 @@ test("reconcile one authorized model request from the workbench to the scoped ac
         event.changes.source === "enquiry" && event.changes.source_id === source.id,
     )
     expect(entries).toHaveLength(1)
+    expect(entries[0].changes.provider).toBe(fixtureProvider)
+    expect(entries[0].changes.model).toBe(fixtureModel)
     const call = "AI-" + entries[0].id
     await p.setViewportSize({ width: 375, height: 818 })
     await p.goto("/studio")
@@ -156,9 +170,15 @@ test("reconcile one authorized model request from the workbench to the scoped ac
     await expect(row).toContainText("来件提取")
     await button(row, "核对").click()
     const sheet = dialog(p)
-    for (const item of ["委托主题和正文", "响应通过核对", "offline-browser-fixture"])
+    for (const item of ["委托主题和正文", "响应通过核对", fixtureModel])
       await expect(sheet).toContainText(item)
-    for (const content of [ref, "彩色样本", "local-browser-fixture", "Unsubstantiated value"])
+    for (const content of [
+      ref,
+      "彩色样本",
+      "local-browser-fixture",
+      "local-glm-fixture",
+      "Unsubstantiated value",
+    ])
       await expect(sheet).not.toContainText(content)
     await sheet.getByRole("link", { name: "打开原始单据" }).click()
     await expect(p).toHaveURL(new RegExp("/audit/" + entries[0].id + "$"))
