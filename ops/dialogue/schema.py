@@ -27,7 +27,14 @@ class Draft(s.Serializer):
     purpose = s.CharField(max_length=600, required=False, allow_blank=True)
 
 
+class Bookmark(s.Serializer):
+    uid = s.RegexField(r"^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$")
+    version = s.IntegerField(min_value=1, max_value=2**31 - 1)
+    snapshot = s.IntegerField(min_value=1, max_value=2**31 - 1, required=False)
+
+
 class View(s.Serializer):
+    library = Bookmark(required=False)
     route = s.RegexField(
         r"^/(?:[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*)?/?$", max_length=240, required=False
     )
@@ -79,6 +86,8 @@ def checked(values, thread=None):
     data = valid(Work(), values)
     if "view" in data:
         view = data["view"] = valid(View(), data["view"])
+        if "library" in data["view"]:
+            check_keys(values["view"]["library"], Bookmark().fields)
         if view.get("route", "").startswith("//"):
             raise ValidationError("任务中不支持这些字段。")
         for field in ("selected", "highlight", "evidence", "visible"):

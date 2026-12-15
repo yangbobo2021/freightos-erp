@@ -6,6 +6,7 @@ from ..access import Scoped, require
 from ..actions.definition import check_keys
 from ..explore.expressions import invalid
 from ..explore.financial import choices
+from ..explore.library import guard
 from ..explore.service import Query
 from ..explore.workbook import workbook
 from ..metrics.valuation import REVIEW
@@ -28,6 +29,7 @@ class Explore(Scoped, APIView):
         check_keys(data, ("view", "page", "limit", "digest", "sample", "export"))
         if "export" in data and data["export"] != "xlsx":
             raise invalid("export")
+        guard(request, data.get("view"), live=True)
         result = Query(request, data.get("view")).run()
         if "export" in data:
             return workbook(result, data.get("digest"))

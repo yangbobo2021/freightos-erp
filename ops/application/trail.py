@@ -20,7 +20,7 @@ RELATED = """
     AdvancePolicy AllocationPlan Allotment Assessment BrokerCase CargoEdition CargoReport
     Certificate ClientLoad Dossier Draw DwellTariff FreightRequest HubAgreement HubClearing
     HubPlan PaperRequest Quota RateSheet Screening ScreeningList ServiceRun Station TradeControl
-    WorkCalendar EvidencePolicy
+    WorkCalendar EvidencePolicy BusinessView ViewSnapshot ViewPin
 """
 
 

@@ -1,5 +1,7 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { useState, useEffect } from "react"
+import { useSearchParams } from "react-router-dom"
+import { Library, loaded, type Opened } from "./library"
 import {
   Download,
   RefreshCw,
@@ -34,7 +36,8 @@ function useResult(view: View) {
     [last, set] = useState<{ hash: string; answer?: Answer; error?: string }>()
   const [cursor, choose] = useState<Cursor>()
   const [downloading, wait] = useState(false)
-  const key = JSON.stringify(definition(view))
+  const key = JSON.stringify({ ...definition(view), library: view.library })
+  const ref = view.library
   const id = [workspace.id, workspace.role, revision, tick, key].join("|")
   const active = cursor?.id === id ? cursor : undefined
   const page = active?.page || 1,
@@ -47,10 +50,23 @@ function useResult(view: View) {
     const ctrl = new AbortController()
     const timer = setTimeout(
       () =>
-        api<Answer>("explore", {
-          data: { view: JSON.parse(key), page, sample: missing ? "missing" : "matched", digest },
-          signal: ctrl.signal,
-        })
+        (ref?.snapshot
+          ? api<Answer>(
+              "views/library/" +
+                ref.uid +
+                "?snapshot=" +
+                ref.snapshot +
+                "&page=" +
+                page +
+                "&sample=" +
+                (missing ? "missing" : "matched"),
+              { signal: ctrl.signal },
+            )
+          : api<Answer>("explore", {
+              data: { view: JSON.parse(key), page, sample: missing ? "missing" : "matched", digest },
+              signal: ctrl.signal,
+            })
+        )
           .then((answer) => {
             if (!ctrl.signal.aborted) set({ hash, answer })
           })
@@ -78,7 +94,7 @@ function useResult(view: View) {
     wait(true)
     try {
       const blob = await api<Blob>("explore", {
-        data: { export: "xlsx", digest: answer.digest, view: answer.view },
+        data: { export: "xlsx", digest: answer.digest, view: { ...answer.view, library: ref } },
         download: true,
       })
       saveBlob(blob, "Portfold-" + view.kind + "-" + answer.digest.slice(0, 10) + ".xlsx")
@@ -91,7 +107,17 @@ function useResult(view: View) {
   return { answer, error, move, refresh, download, downloading }
 }
 
-function Board({ subject, all }: { subject: Subject; all: Subject[] }) {
+function Board({
+  subject,
+  all,
+  current,
+  again,
+}: {
+  subject: Subject
+  all: Subject[]
+  current?: Opened
+  again: () => void
+}) {
   const { t } = useLang(),
     { view, go, change } = useDesk(),
     { workspace, ask } = useApp()
@@ -101,7 +127,9 @@ function Board({ subject, all }: { subject: Subject; all: Subject[] }) {
   const fields = projected(subject, all, answer?.fields)
   const [showNote, describe] = useState(false)
   const d = view.definition
+  const frozen = !!view.library?.snapshot
   function update(next: Partial<View>) {
+    if (frozen) return
     back(view)
     change({ ...view, ...next, visible: undefined, route: "/explore" })
   }
@@ -139,7 +167,7 @@ function Board({ subject, all }: { subject: Subject; all: Subject[] }) {
               <RefreshCw size={15} />
               {t("刷新", "Refresh")}
             </button>
-            <button className="btn" onClick={download} disabled={!answer || downloading}>
+            <button className="btn" onClick={download} disabled={!answer || downloading || frozen}>
               <Download size={15} />
               {t("导出全量", "Export all")}
             </button>
@@ -151,67 +179,77 @@ function Board({ subject, all }: { subject: Subject; all: Subject[] }) {
         }
       />
       <div className="ex-panel">
-        <div className="ex-bar">
-          <select
-            className="ex-kind"
-            value={subject.key}
-            aria-label={t("业务对象", "Business object")}
-            onChange={(e) => reset(e.target.value)}
-          >
-            {all.map((s) => (
-              <option key={s.key} value={s.key}>
-                {t(...s.title)}
-              </option>
-            ))}
-          </select>
-          <div className="ex-options">
-            {buttons.map(([key, Icon, pair]) => (
-              <button
-                key={key}
-                className="plain"
-                aria-expanded={mode === key}
-                onClick={() => set(mode === key ? undefined : key)}
+        <Library answer={answer} current={current} again={again} />
+        {!frozen && (
+          <>
+            <div className="ex-bar">
+              <select
+                className="ex-kind"
+                value={subject.key}
+                aria-label={t("业务对象", "Business object")}
+                onChange={(e) => reset(e.target.value)}
               >
-                <Icon size={15} />
-                {t(...pair)}
-              </button>
-            ))}
-          </div>
-          <div className="ex-line ex-end">
-            {last && (
-              <button
-                className="icon"
-                aria-label={t("撤销视图调整", "Undo view change")}
-                title={t("撤销视图调整", "Undo view change")}
-                onClick={() => {
-                  go(last)
-                  back(undefined)
-                }}
-              >
-                <RotateCcw />
-              </button>
-            )}
-            <div className="ex-switch">
-              {layouts.map(([key, Icon, pair]) => (
-                <button
-                  className="icon"
-                  key={key}
-                  aria-pressed={(view.layout || "table") === key}
-                  aria-label={t(...pair)}
-                  title={t(...pair)}
-                  onClick={() => {
-                    update({ layout: key })
-                    if (key === "chart" && !view.group?.length) set("group")
-                  }}
-                >
-                  <Icon />
-                </button>
-              ))}
+                {all.map((s) => (
+                  <option key={s.key} value={s.key}>
+                    {t(...s.title)}
+                  </option>
+                ))}
+              </select>
+              <div className="ex-options">
+                {buttons.map(([key, Icon, pair]) => (
+                  <button
+                    key={key}
+                    className="plain"
+                    aria-expanded={mode === key}
+                    onClick={() => set(mode === key ? undefined : key)}
+                  >
+                    <Icon size={15} />
+                    {t(...pair)}
+                  </button>
+                ))}
+              </div>
+              <div className="ex-line ex-end">
+                {last && (
+                  <button
+                    className="icon"
+                    aria-label={t("撤销视图调整", "Undo view change")}
+                    title={t("撤销视图调整", "Undo view change")}
+                    onClick={() => {
+                      go(last)
+                      back(undefined)
+                    }}
+                  >
+                    <RotateCcw />
+                  </button>
+                )}
+                <div className="ex-switch">
+                  {layouts.map(([key, Icon, pair]) => (
+                    <button
+                      className="icon"
+                      key={key}
+                      aria-pressed={(view.layout || "table") === key}
+                      aria-label={t(...pair)}
+                      title={t(...pair)}
+                      onClick={() => {
+                        update({ layout: key })
+                        if (key === "chart" && !view.group?.length) set("group")
+                      }}
+                    >
+                      <Icon />
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
+            {mode && <Controls {...tools} close={() => set(undefined)} result={answer} mode={mode} />}
+            <Chips {...tools} />
+          </>
+        )}
+        {frozen && answer && (
+          <div inert>
+            <Chips {...tools} view={answer.view} />
           </div>
-        </div>
-        {mode && <Controls {...tools} close={() => set(undefined)} result={answer} mode={mode} />}
-        <Chips {...tools} />
+        )}
         {view.selected?.length ? (
           <div className="ex-chosen">
             {t("已选 ", "Selected ")}
@@ -304,10 +342,31 @@ export default function Explore() {
   const { view, go } = useDesk(),
     { t } = useLang()
   const meta = useQuery<Catalogue>("semantics")
+  const [params] = useSearchParams()
+  const uid = params.get("saved")
+  const valid = uid && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(uid)
+  const snap = Number(params.get("snapshot")) || undefined
+  const saved = useQuery<Opened>(valid ? "views/library/" + uid : null)
   const subject = meta.data?.subjects.find((s) => s.key === view.kind)
   useEffect(() => {
-    if (!view.kind) go({ kind: "shipments", route: "/explore" }, true)
-  }, [view.kind, go])
+    if (!uid && !view.kind) go({ kind: "shipments", route: "/explore" }, true)
+    if (
+      saved.data &&
+      uid === saved.data.uid &&
+      (!view.kind || view.library?.uid !== uid || view.library?.snapshot !== snap)
+    )
+      go(loaded(saved.data, snap), true)
+  }, [view.kind, view.library?.uid, view.library?.snapshot, go, uid, snap, saved.data])
+  if (uid && (!valid || saved.error))
+    return (
+      <Flag danger>
+        {saved.error || t("视图链接无效。", "Invalid view link.")}
+        <button className="plain link" onClick={() => go({ kind: "shipments", route: "/explore" })}>
+          {t("打开标准视图", "Standard view")}
+        </button>
+      </Flag>
+    )
+  if (uid && (!saved.data || view.library?.uid !== uid)) return <Load />
   if (!meta.data || !view.kind) return <Load error={meta.error} retry={meta.retry} />
   if (!subject)
     return (
@@ -318,5 +377,13 @@ export default function Explore() {
         </button>
       </Flag>
     )
-  return <Board key={subject.key} subject={subject} all={meta.data.subjects} />
+  return (
+    <Board
+      key={subject.key + (uid || "")}
+      subject={subject}
+      all={meta.data.subjects}
+      current={saved.data}
+      again={saved.retry}
+    />
+  )
 }

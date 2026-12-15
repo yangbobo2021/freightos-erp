@@ -51,6 +51,23 @@ function Proof({ row, data }: { row: Row; data: Answer }) {
           {t("原件与变更记录", "Originals and revisions")}
         </button>
       </div>
+      {row.comparison && (
+        <>
+          <strong>
+            {row.comparison.status === "excluded"
+              ? t("已离开结果", "No longer in results")
+              : row.comparison.changed
+                ? t("当前结果有变化", "Live facts changed")
+                : t("与当前结果一致", "Unchanged")}
+          </strong>
+          {Object.entries(row.comparison.values).map(([k, [before, after]]) => (
+            <p key={k}>
+              {label(k)} · <del>{show(k, before, row.values)}</del> →{" "}
+              <strong>{show(k, after, row.values)}</strong>
+            </p>
+          ))}
+        </>
+      )}
       {row.flagged && (
         <p>
           {t(
@@ -170,7 +187,8 @@ export function Records({
   const proof = useProof()
   const sort = view.sort?.[0] || ""
   const selected = (r: Row) => !!view.selected?.some((x) => same(x, r))
-  const marked = (r: Row) => r.flagged || view.highlight?.some((x) => same(x, r))
+  const marked = (r: Row) =>
+    r.flagged || r.comparison?.changed || view.highlight?.some((x) => same(x, r))
   const check = (row: Row) => (
     <input
       type="checkbox"
@@ -242,7 +260,7 @@ export function Records({
                       <button
                         className="plain"
                         title={field?.note ? t(...field.note) : k}
-                        disabled={field?.type === "json"}
+                        disabled={!!data.captured || field?.type === "json"}
                         onClick={() =>
                           update({
                             sort: order === "descending" ? [] : [order === "ascending" ? "-" + k : k],

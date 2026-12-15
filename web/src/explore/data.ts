@@ -42,6 +42,7 @@ export type Source = Pointer & {
   page?: number
 }
 export type Row = Pointer & {
+  comparison?: { status: string; changed: boolean; values: Record<string, [unknown, unknown]> }
   number: string
   version?: number
   path?: string
@@ -56,6 +57,17 @@ export type Datum = { value: string | number | null; n: number; unit: string; mi
 export type Totals = Record<string, Datum[]>
 export type Frame = { values: Facts; metrics: Totals }
 export type Answer = {
+  captured?: {
+    at: string
+    version: number
+    sha256: string
+    comparison: {
+      added: number
+      removed: number
+      changed: number
+      counts: { matched: number; missing: number }
+    }
+  }
   view: View
   fields: Field[]
   columns: string[]

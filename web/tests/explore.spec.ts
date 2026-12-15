@@ -162,3 +162,73 @@ test("The selected row follows manual sorting after the assistant opens air expo
   await expect(board.locator(".ex-grid .ex-selected.ex-flagged")).toContainText(first)
   await fit(p)
 })
+
+test("Pin a private view, compare live rows to its snapshot, then publish and withdraw access", async ({
+  page: p,
+  browser,
+  add,
+}) => {
+  const name = "航线复盘 " + unique()
+  const customer = await add("customers", { name })
+  const make = () =>
+    add("shipments", {
+      customer: customer.id,
+      origin: "CNSHA",
+      destination: "USLGB",
+      equipment: "40HQ",
+      quantity: 1,
+      weight: "234.12",
+      reference: unique(),
+    })
+  const first = await make()
+  await p.goto("/explore")
+  const board = p.locator(".ex-page")
+  await button(board, "筛选").click()
+  const form = board.locator(".ex-controls .ex-form")
+  await form.getByRole("combobox", { name: "字段", exact: true }).selectOption("customer_name")
+  await form.getByLabel("条件值").fill(name)
+  await button(board, "应用条件").click()
+  await button(board, "收起配置").click()
+  await expect(board.locator(".ex-grid")).toContainText(first.number)
+  await button(board, "保存视图").click()
+  const shelf = board.locator(".ex-shelf")
+  await shelf.getByLabel("视图名称").fill(name)
+  await shelf.getByLabel("保留当时结果").check()
+  await shelf.getByLabel("加入工作台").check()
+  await button(shelf, "确认保存").click()
+  await expect(p).toHaveURL(/explore\?saved=/)
+  const link = p.url()
+  await expect(board.locator(".ex-library")).toContainText("仅本人")
+  const peer = await colleague(browser, add, "ops")
+  try {
+    await peer.goto(link)
+    await expect(button(peer, "打开标准视图")).toBeVisible()
+    await p.goto("/")
+    await p.getByRole("region", { name: "固定视图" }).getByRole("link", { name }).click()
+    await expect(board.locator(".ex-grid")).toContainText(first.number)
+    const next = await make()
+    await button(board, "刷新").click()
+    await expect(board.locator(".ex-grid")).toContainText(next.number)
+    await board.getByLabel("对照快照").selectOption("1")
+    await expect(board.locator(".ex-frozen")).toContainText("新进入 1")
+    await expect(board.locator(".ex-grid")).toContainText(first.number)
+    await expect(board.locator(".ex-grid")).not.toContainText(next.number)
+    await capture(p, "saved-comparison")
+    await button(board, "切回实时").click()
+    await expect(board.locator(".ex-grid")).toContainText(next.number)
+    await button(board, "更新与分享").click()
+    await shelf.getByLabel("可见范围").selectOption("office")
+    await button(shelf, "确认保存并共享").click()
+    await expect(board.locator(".ex-library")).toContainText("V2")
+    await peer.reload()
+    await expect(peer.locator(".ex-grid")).toContainText(next.number)
+    await expect(peer.getByLabel("对照快照")).toHaveCount(0)
+    await button(board, "归档视图").click()
+    await button(shelf, "确认归档").click()
+    await expect(p).toHaveURL(/\/explore$/)
+    await peer.reload()
+    await expect(button(peer, "打开标准视图")).toBeVisible()
+  } finally {
+    await peer.close()
+  }
+})

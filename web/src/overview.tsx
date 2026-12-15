@@ -93,6 +93,7 @@ function Metric({
   )
 }
 
+const PinnedViews = lazy(() => import("./explore/pins"))
 export function Dashboard() {
   const { overview: data, open, ask, workspace, refresh, ports } = useApp(),
     { lang, t } = useLang()
@@ -138,6 +139,9 @@ export function Dashboard() {
         }
       />
       <div className="stack dashboard">
+        <Suspense fallback={null}>
+          <PinnedViews />
+        </Suspense>
         <div className="agenda-start">
           <PlanningBox compact />
           {data.attention > 0 && <AgendaSummary data={data} />}

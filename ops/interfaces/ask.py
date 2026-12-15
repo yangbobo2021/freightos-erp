@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from ..access import Conflict, revise
 from ..assistant import Assistant, ProviderError
 from ..dialogue import references, schema, service
+from ..explore.library import guard
 from ..foundation.fingerprints import native
 from ..models import Workspace
 from ..questions.context import SALT, principal, token
@@ -101,6 +102,7 @@ class WorkAssistant(Assistant):
         view = values.get("view", item.view if item else {})
         words = work.get("label") or request.data.get("question") or request.data.get("value")
         words = s.CharField(max_length=1500).run_validation(words)
+        guard(request, view)
         selected = schema.selected(view)
         watched = references.freeze(request, selected)
         interaction = interpret(request, item, view)
@@ -138,6 +140,7 @@ class WorkAssistant(Assistant):
             ).exists():
                 raise PermissionDenied()
             thread = service.load(request, uid, writable=True) if uid else None
+            guard(request, view)
             seen = references.references_in_answer(reply)
             if memory.get("shipment"):
                 seen.append({"kind": "shipments", "id": memory["shipment"]})

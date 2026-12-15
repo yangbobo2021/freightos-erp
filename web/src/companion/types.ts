@@ -24,7 +24,9 @@ export type Definition = {
   valuation?: { sheet: number; currency: string; valuation_on: string }
   calculations?: { key: string; title: string; op: string; left: string; right: string }[]
 }
+export type Bookmark = { uid: string; version: number; snapshot?: number }
 export type View = {
+  library?: Bookmark
   route?: string
   kind?: string
   filters?: Record<string, string | number | boolean>

@@ -18,6 +18,7 @@ from ..access import (
     require,
     revise,
 )
+from ..explore import library
 from ..foundation.fingerprints import digest, native
 from ..foundation.models import Membership
 from ..foundation.tracking import active_write
@@ -94,6 +95,7 @@ def previous(req, request_key, signature):
     if turn.sequence < thread.floor:
         raise PermissionDenied()
     references.grouped(req, [{"kind": r.kind, "id": r.target} for r in turn.references.all()])
+    library.guard(req, turn.snapshot.get("view"))
     return turn
 
 
@@ -247,11 +249,25 @@ def restored(req, thread, before=None):
     def visible(items):
         return all((v.kind, v.target) in live for v in items)
 
+    checks = {}
+
+    def permitted_view(view):
+        if not view or not view.get("library"):
+            return True
+        key = digest(view["library"])
+        if key not in checks:
+            try:
+                library.guard(req, view)
+                checks[key] = True
+            except (*library.HIDDEN, Conflict):
+                checks[key] = False
+        return checks[key]
+
     turns = []
     for item in reversed(page[:20]):
         frames = list(item.references.all())
         entry = dict(sequence=item.sequence, kind=item.kind, at=item.created_at)
-        if visible(frames):
+        if visible(frames) and permitted_view(item.snapshot.get("view")):
             entry.update(
                 instruction=item.instruction,
                 answer=item.reply,
@@ -267,8 +283,12 @@ def restored(req, thread, before=None):
         turns.append(entry)
     if not visible(context):
         raise PermissionDenied()
+    active = state(thread)
+    if not permitted_view(thread.view):
+        active["view"] = {"route": "/explore"}
+        active["view_restricted"] = True
     return dict(
-        **{**summary(thread), **state(thread)},
+        **{**summary(thread), **active},
         turns=turns,
         more=len(page) > 20,
         references=[references.presented(v, live) for v in context],

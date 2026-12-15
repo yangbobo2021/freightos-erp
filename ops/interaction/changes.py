@@ -10,6 +10,7 @@ from ..access import Conflict, positive_id
 from ..actions.definition import check_keys, check_shape
 from ..application.subjects import current, query_for, subject_for
 from ..dialogue import references, schema
+from ..explore.library import guard
 from ..explore.service import Query
 from ..semantics.catalogue import SUBJECTS
 
@@ -60,6 +61,7 @@ def targets(request, view, change):
 
 def display(request, view, op, value):
     spec = subject_for(request, view.get("kind"))
+    guard(request, view, live=True)
     if op in ("filter", "reset"):
         changes = {} if op == "reset" else deepcopy(view.get("filters", {}))
         if not isinstance(value, dict):

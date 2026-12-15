@@ -2195,5 +2195,11 @@
   "费用发生环节没有变化。": "The charge stage has not changed.",
   "统一计价须指定汇率表、币种及估值日。": "Choose a rate sheet, currency and valuation date for conversion.",
   "无法使用查询条件或字段 {0}，请核对权限、类型和取值。": "Cannot apply condition or field {0}. Check access, type and value.",
-  "此条件没有可验证的历史口径，请移除它或切回实时查询。": "This condition has no verified historical basis. Remove it or use live data."
+  "此条件没有可验证的历史口径，请移除它或切回实时查询。": "This condition has no verified historical basis. Remove it or use live data.",
+  "请确认是否固定到工作台。": "Confirm whether to pin this view to the workbench.",
+  "请指定保存视图的操作。": "Choose a saved view operation.",
+  "请确认视图定义、归属和分享范围。": "Confirm this view, its owner and its audience.",
+  "仅团队共享可以指定业务团队。": "Only a team view can have a team.",
+  "请确认是否保留结果快照。": "Confirm whether to retain a result snapshot.",
+  "请先切回实时视图，再调整条件。": "Return to the live view before changing its criteria."
 }

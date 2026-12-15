@@ -185,7 +185,7 @@ export function Rollup({ data, update }: { data: Answer; update: Update }) {
                   key={i}
                   className={hover === i ? "active" : ""}
                   onClick={() => drill(r.g)}
-                  disabled={!data.groups.length}
+                  disabled={!data.groups.length || !!data.captured}
                   onMouseEnter={() => highlight(i)}
                   onMouseLeave={() => highlight(undefined)}
                 >

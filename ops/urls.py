@@ -37,6 +37,7 @@ from .interfaces.ask import WorkAssistant
 from .interfaces.catalogue import Directory, RecordFacts
 from .interfaces.evidence import Download, Timeline
 from .interfaces.explore import Explore
+from .interfaces.library import Library, OpenView
 from .interfaces.retention import Inventory, Policy, Retained
 from .interfaces.threads import Prepare, Thread, Threads, Transfer
 from .interfaces.views import Adjust
@@ -180,6 +181,8 @@ urlpatterns = (
         path("assist/", WorkAssistant.as_view()),
         path("views/adjust/", Adjust.as_view()),
         path("explore/", Explore.as_view()),
+        path("views/library/", Library.as_view()),
+        path("views/library/<uuid:uid>/", OpenView.as_view()),
         path("threads/", Threads.as_view()),
         path("threads/<uuid:uid>/", Thread.as_view()),
         path("threads/<uuid:uid>/transfer/", Transfer.as_view()),

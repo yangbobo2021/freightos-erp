@@ -50,13 +50,20 @@ function base(pathname: string, search: string): View {
         v.length <= 1500,
     ),
   )
+  if (pathname === "/explore" && params.saved) return view
   if (Object.keys(params).length) view.filters = params
   return view
 }
 export function locationFor(view: View) {
   const route = view.route || "/"
   if (!/^\/(?!\/)[a-zA-Z0-9_/-]*$/.test(route)) return "/"
-  if (route === "/explore") return route
+  if (route === "/explore")
+    return view.library
+      ? route +
+          "?saved=" +
+          view.library.uid +
+          (view.library.snapshot ? "&snapshot=" + view.library.snapshot : "")
+      : route
   const query = new URLSearchParams()
   for (const [key, value] of Object.entries(view.filters || {})) query.set(key, String(value))
   return route + (query.size ? "?" + query : "")
