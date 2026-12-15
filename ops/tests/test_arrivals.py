@@ -140,6 +140,30 @@ class ArrivalTests(ArrivalCase):
         j = Shipment.objects.get(pk=target)
         self.assertEqual(j.inbound_transfers.count(), 2)
 
+        # The first received job has never been edited locally.
+        self.use(self.owner, self.workspace)
+        old_source = self.call("get", f"shipments/{other['id']}")
+        self.call(
+            "patch", f"shipments/{other['id']}", dict(weight="93.25"), version=old_source["version"]
+        )
+        former = self.publish(self.draft(source=other["id"], previous=first["id"]))
+        earlier_rows = [self.map_row(shipment=prior)]
+        preview = self.read(former, earlier_rows)
+        self.assertEqual(preview["rows"][0]["differences"]["weight"], ["88.500", "93.250"])
+        self.assertEqual(facts(), before)
+        agreed = self.receive(former, preview, earlier_rows, checked=True)
+        self.assertEqual(agreed["local"], [prior])
+        self.assertEqual(facts(), before)
+        for pk, ids in ((prior, [first["id"], former["id"]]), (target, [x["id"], new["id"]])):
+            self.assertEqual(
+                list(
+                    Shipment.objects.get(pk=pk)
+                    .inbound_transfers.order_by("pk")
+                    .values_list("transfer_id", flat=True)
+                ),
+                ids,
+            )
+
     def test_special_cargo_requires_local_verification_before_matching(self):
         from ops.models import CargoLine
 

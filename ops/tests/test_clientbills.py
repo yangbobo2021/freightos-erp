@@ -50,7 +50,7 @@ class CustomerBills(BillingClient):
     def test_named_recipient_two_jobs_remains_private_and_can_be_hidden(self):
         bill = self.approved(
             [
-                self.charge(),
+                dict(self.charge(), note="Pickup for PO-01"),
                 dict(
                     self.charge(1),
                     amount="172.00",
@@ -76,6 +76,10 @@ class CustomerBills(BillingClient):
         self.assertEqual(d["original"]["lines"][1]["note"], "Waiting time")
 
         def check_lines(original):
+            self.assertEqual(original["memo"], "Thank you")
+            self.assertEqual(
+                [r["note"] for r in original["lines"]], ["Pickup for PO-01", "Waiting time"]
+            )
             self.assertEqual(
                 (original["number"], original["currency"], original["net"], original["tax"]),
                 (bill["number"], "USD", "335.45", "2.33"),
@@ -122,7 +126,9 @@ class CustomerBills(BillingClient):
             self.respond(d, key=k, note="Received")
         self.assertEqual(self.retrieve("bills?view=unread")["count"], 0)
         self.assertEqual(len(self.bill(bill)["contacts"]), 1)
-        check_lines(self.retrieve(path)["original"])
+        accepted = self.retrieve(path)["original"]
+        check_lines(accepted)
+        self.assertEqual(accepted, d["original"])
         self.assertTrue(
             Audit.objects.filter(
                 resource="freightbill", action="delivered", user=self.grant_model.user
@@ -169,9 +175,13 @@ class CustomerBills(BillingClient):
         b = self.approved([self.charge(), self.charge(1, amount="40.10")])
         path = self.deliver(b)
         guest, g = self.visitor, self.access
+        first_original = self.retrieve(path)["original"]
         self.enter(self.customer, permissions=["billing"], username="accounts@client.example")
         alternate = self.deliver(self.bill(b))
         colleague, contact = self.visitor, self.access
+        second_copy = self.retrieve(alternate)
+        self.assertNotEqual(path, alternate)
+        self.assertEqual(second_copy["original"], first_original)
         self.visitor, self.access = guest, g
         self.respond(self.retrieve(path), "disputed", note="Check proof of delivery")
         held = self.bill(b)
@@ -219,7 +229,42 @@ class CustomerBills(BillingClient):
             "Internal memo",
         ):
             self.assertNotIn(private, str(independent))
+        self.assertEqual(independent["id"], second_copy["id"])
+        self.respond(independent, "disputed", note="Check the second stop")
+        latest = self.bill(b)
+        self.assertEqual((latest["state"], latest["balance"]), ("held", "205.88"))
+        self.act(latest, "contact", reply="Second stop confirmed", **fields)
+        resolved = self.retrieve(alternate)
+        self.assertEqual(
+            (resolved["id"], resolved["state"], resolved["original"]),
+            (second_copy["id"], "issued", second_copy["original"]),
+        )
+        self.assertEqual(
+            [(entry["event"], entry["note"]) for entry in resolved["contacts"]],
+            [("disputed", "Check the second stop"), ("resolved", "Second stop confirmed")],
+        )
+        self.retrieve(path, 404)
+        for private in (
+            "Check proof of delivery",
+            "Confirmed delivery",
+            "Team only",
+            "Internal memo",
+        ):
+            self.assertNotIn(private, str(resolved))
         self.visitor, self.access = guest, g
+        self.retrieve(alternate, 404)
+        first_after = self.retrieve(path)
+        self.assertEqual(
+            (first_after["id"], first_after["original"], first_after["contacts"]),
+            (d["id"], first_original, d["contacts"]),
+        )
+        for private in (
+            "Check the second stop",
+            "Second stop confirmed",
+            "Team only",
+            "Internal memo",
+        ):
+            self.assertNotIn(private, str(first_after))
         self.create("remittances", self.bank([second]))
         cleared = self.retrieve(path)
         self.assertEqual(cleared["balance"], "175.88")
@@ -257,23 +302,37 @@ class CustomerBills(BillingClient):
         prior = self.retrieve(other)
         check_original(prior, previous, 1, "83.17", "3.17", "80.00")
         self.assertEqual(prior["balance"], "83.17")
+
+        def checkpoint(balance):
+            current = self.retrieve(path)
+            self.assertEqual(
+                (current["id"], current["original"], current["balance"]),
+                (d["id"], d["original"], balance),
+            )
+            self.assertEqual(current["lines"][0]["balance"], balance)
+            sibling = self.retrieve(other)
+            self.assertEqual(sibling, prior)
+            self.assertEqual((sibling["balance"], sibling["state"]), ("83.17", "issued"))
+            return current
+
         receipt = self.create("remittances", self.bank(b["lines"], ref="hidden-bank"))
+        money = checkpoint("135.78")
         self.respond(d, "disputed", 409, note="Amount changed")
-        money = self.retrieve(path)
+        self.assertEqual(self.retrieve(path), money)
         self.assertEqual(money["events"][0]["delta"], "-30.00")
         self.assertNotIn("hidden-bank", str(money))
         self.respond(money, code=409, token=d["token"])
         self.call("post", f"remittances/{receipt['id']}/reverse", dict(reason="wrong wire"), 200, 1)
-        self.assertEqual(self.retrieve(path)["events"][-1]["delta"], "30.00")
+        self.assertEqual(checkpoint("165.78")["events"][-1]["delta"], "30.00")
         pending = self.credit(
             self.bill(b),
             "reduce",
             items=[dict(charge=b["lines"][0]["charge"], amount="55.78", tax="5.78")],
         )
-        self.assertFalse(self.retrieve(path)["credits"])
+        self.assertFalse(checkpoint("165.78")["credits"])
         self.use(self.peer, self.workspace)
         self.decision(pending)
-        net = self.retrieve(path)
+        net = checkpoint("110.00")
         self.assertEqual(net["balance"], "110.00")
         self.assertEqual(net["credits"][0]["items"][0]["tax"], "5.78")
         self.assertEqual(net["original"], d["original"])

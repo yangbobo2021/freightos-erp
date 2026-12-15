@@ -108,13 +108,19 @@ class DeliveryTests(ClientTools, DispatchCase):
 
     def test_house_doc_hash_and_item_receipt_are_independent_of_notice(self):
         j, n, p, doc = self.outgoing()
+        edition = self.edition(n)
+        approved = (edition.pk, edition.revision, j["id"], edition.text, edition.digest)
+        self.assertTrue(edition.text and edition.digest)
         self.enter(self.client_org)
         path = self.publish(n)
         info = self.retrieve(path)
         edition = self.edition(n)
         self.assertEqual(
+            (edition.pk, edition.revision, j["id"], edition.text, edition.digest), approved
+        )
+        self.assertEqual(
             (info["id"], info["revision"], info["shipment"], info["text"], info["digest"]),
-            (edition.pk, edition.revision, j["id"], edition.text, edition.digest),
+            approved,
         )
         self.assertEqual(info["files"], 1)
         self.assertNotIn("PRIVATE LABEL", str(info))
