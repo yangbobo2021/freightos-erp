@@ -1,4 +1,5 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
+import json
 from datetime import timedelta
 from decimal import Decimal
 from uuid import uuid4
@@ -129,15 +130,103 @@ class PricingTests(BusinessCase):
                 "EUR": {"buy": "85.30", "sell": "0.00", "margin": "-85.30"},
             },
         )
+        self.assertCountEqual(
+            [
+                (
+                    line["item"],
+                    line["currency"],
+                    Decimal(line["units"]),
+                    Decimal(line["buy"]),
+                    Decimal(line["sell"]),
+                )
+                for line in quote["breakdown"]
+            ],
+            [
+                ("Ocean freight", "USD", 2, Decimal("4800.02"), Decimal("5780.04")),
+                ("Handling", "CNY", 2, Decimal("46.20"), Decimal("62.50")),
+                ("Documentation", "CNY", 1, 0, 100),
+                ("Internal QA", "EUR", 1, Decimal("85.30"), 0),
+            ],
+        )
         endpoint = f"quotes/{quote['id']}"
+        self.use(self.member("manager"), self.workspace)
         self.call("post", endpoint + "/review", {"decision": "approved"}, 400, 1)
-        self.call(
+        self.assertEqual(self.call("get", endpoint)["state"], "draft")
+        self.assertFalse(Charge.objects.exists())
+        approved = self.call(
             "post", endpoint + "/review", {"decision": "approved", "note": "Absorb QA cost"}, 200, 1
         )
-        job = self.create(endpoint + "/accept", {"evidence": "Client PO"}, version=2)
-        self.assertEqual(Charge.objects.count(), 6)
-        self.assertEqual(Charge.objects.get(party="Inspector").amount, Decimal("85.30"))
-        self.assertEqual(Charge.objects.get(item="Documentation").amount, Decimal("100.00"))
+        self.assertEqual(approved["state"], "approved")
+        version = self.call("get", endpoint)
+        issued = self.call(
+            "post",
+            endpoint + "/issue",
+            dict(
+                recipient="Purchasing",
+                channel="email",
+                evidence="Buyer acknowledged version two",
+                event_on=str(self.today),
+                follow_on=str(self.today + timedelta(days=1)),
+                digest=version["exchange"]["digest"],
+            ),
+            version=approved["version"],
+        )
+        document = self.client.get("/api/" + endpoint + "/released_copy/")
+        self.assertEqual(document.status_code, 200)
+        release = json.loads(document.content)
+        self.assertEqual(release["totals"], {"USD": "5780.04", "CNY": "162.50"})
+        self.assertCountEqual(
+            [
+                (
+                    line["item"],
+                    line["currency"],
+                    line["basis"],
+                    Decimal(line["units"]),
+                    Decimal(line["price"]),
+                    Decimal(line["total"]),
+                )
+                for line in release["lines"]
+            ],
+            [
+                ("Ocean freight", "USD", "unit", 2, Decimal("2890.02"), Decimal("5780.04")),
+                ("Handling", "CNY", "unit", 2, Decimal("31.25"), Decimal("62.50")),
+                ("Documentation", "CNY", "job", 1, 100, 100),
+            ],
+        )
+        for token in (
+            "Internal QA",
+            "Terminal",
+            "Inspector",
+            "Absorb QA cost",
+            "buy",
+            "margin",
+            "party",
+            "85.30",
+            "23.10",
+            "2400.01",
+            "EUR",
+        ):
+            self.assertNotIn(token, str(release))
+        job = self.create(
+            endpoint + "/accept", {"evidence": "Client PO"}, version=issued["version"]
+        )
+        self.assertCountEqual(
+            Charge.objects.values_list(
+                "shipment_id", "state", "currency", "item", "direction", "party", "amount"
+            ),
+            [
+                (job["id"], "estimated", code, item, side, party, Decimal(amount))
+                for code, item, side, party, amount in [
+                    ("USD", "Ocean freight", "AR", "North Star", "5780.04"),
+                    ("USD", "Ocean freight", "AP", "On Ocean", "4800.02"),
+                    ("CNY", "Handling", "AP", "Terminal", "46.20"),
+                    ("CNY", "Handling", "AR", "North Star", "62.50"),
+                    ("CNY", "Documentation", "AR", "North Star", "100"),
+                    ("EUR", "Internal QA", "AP", "Inspector", "85.30"),
+                ]
+            ],
+        )
         result = self.call("get", f"shipments/{job['id']}")
-        self.assertEqual(result["totals"]["CNY"]["margin"], "116.30")
-        self.assertEqual(result["totals"]["EUR"]["margin"], "-85.30")
+        self.assertEqual(result["quantity"], 2)
+        for code, amount in [("USD", "980.02"), ("CNY", "116.30"), ("EUR", "-85.30")]:
+            self.assertEqual(result["totals"][code]["margin"], amount)
