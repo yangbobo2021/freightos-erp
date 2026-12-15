@@ -28,6 +28,8 @@ macOS 也可以双击仓库中的 `启动港序.command`。默认打开 [127.0.0
 
 初次使用可以先问「你好」「我可以做什么？」。查看[助手配置与验证](docs/assistant.md)，了解如何接入智谱标准 API 的 GLM-5.3-Flash、区分本地和模型回复，以及如何在虚构培训空间验证两句问答。
 
+打开助手的「上下文」核对机构时间、岗位和本人待办。问「安排我未来三天的工作」，再试着假设一天请假。[核对时间和计划](docs/assistant.md#核对时间和计划)介绍了工作量共享、计划重算和人工交接。
+
 ```sh
 .venv/bin/python scripts/local.py status
 .venv/bin/python scripts/local.py stop

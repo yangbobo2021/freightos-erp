@@ -59,7 +59,7 @@ test("an office clock, optional workload review and a private absence plan survi
     expect(clock.agent.tool).toBe("get_business_calendar")
     await expect(current).toContainText(clock.agent.weekday)
     await current.locator(".pf-tool-trace summary").click()
-    await expect(current).toContainText("21 tokens")
+    await expect(current).toContainText(fixtureProvider === "bigmodel" ? "21 tokens" : "用量未知")
     await expect(current).toContainText("机构日历")
     await verify(p, "date")
     const self = await ask(p, "我是谁？")

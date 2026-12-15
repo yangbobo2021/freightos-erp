@@ -43,6 +43,27 @@ class AgentProvider(AgentCase):
     def logs(self, action):
         return Audit.objects.filter(action=action, workspace=self.workspace).order_by("pk")
 
+    def test_planning_probe_limits_anonymous_evidence_and_fails_closed(self):
+        from scripts.check_glm import exercise
+
+        self.http.side_effect = [read("get_my_tasks"), read("get_my_tasks"), advise("away")]
+        report = exercise(self.client, self.workspace.pk, planning=True)
+        self.assertEqual(report["affected"], 1)
+        self.assertEqual(report["unchanged"], 5)
+        self.assertEqual(len(report["observations"]), 3)
+        self.assertEqual(self.http.call_count, 3)
+        self.assertEqual(set(self.packets(2)[1]), {"counts", "options"})
+        for i in range(3):
+            self.assertNotIn("Synthetic", str(self.packets(i)))
+
+    def test_planning_probe_stops_at_the_first_failed_call(self):
+        from scripts.check_glm import CheckFailed, exercise
+
+        self.http.side_effect = httpx.ReadTimeout("Synthetic timeout")
+        with self.assertRaises(CheckFailed):
+            exercise(self.client, self.workspace.pk, planning=True)
+        self.http.assert_called_once()
+
     def test_clock_identity_and_opaque_view_context_use_verified_tools(self):
         title = "SENSITIVE FILTER"
         task = self.task("T4500001")

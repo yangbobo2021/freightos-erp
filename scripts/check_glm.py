@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 yangbobo2021
-"""Explicit GLM training smoke test. Two greetings or one worklist read on synthetic data."""
+"""Explicit GLM training check. Each mode has a fixed budget and an isolated dataset."""
 
 import argparse
 import json
@@ -20,7 +20,7 @@ class CheckFailed(Exception):
     pass
 
 
-def exercise(client, workspace, *, agenda=False):
+def exercise(client, workspace, *, agenda=False, planning=False):
     def submit(path, body, previous=None, *, create=False):
         headers = {
             "HTTP_X_WORKSPACE": str(workspace),
@@ -46,7 +46,10 @@ def exercise(client, workspace, *, agenda=False):
             previous,
         )
 
-    submit("team", {"action": "ai", "active": True, "provider": PROVIDER})
+    enabled = submit("team", {"action": "ai", "active": True, "provider": PROVIDER})
+    if planning:
+        office = next(row for row in enabled["workspaces"] if row["id"] == workspace)
+        return check_plan(workspace, submit, office["chat_scope"])
     if agenda:
         return check_agenda(workspace, submit, question)
     # There is no customer, shipment or financial record while either paid request runs.
@@ -155,6 +158,92 @@ def check_agenda(workspace, submit, question):
     )
 
 
+def check_plan(workspace, submit, grant):
+    from datetime import timedelta
+    from zoneinfo import ZoneInfo
+
+    from django.utils import timezone
+
+    from ops.models import Membership, Role, Task
+
+    owner = Membership.objects.select_related("workspace").get(
+        workspace_id=workspace, role=Role.ADMIN
+    )
+    today = timezone.localdate(timezone=ZoneInfo(owner.workspace.time_zone))
+    until = today + timedelta(days=2)
+    for offset in (-1, 0, 1, 2, 3):
+        submit(
+            "tasks",
+            dict(
+                title=f"Synthetic check {offset}",
+                owner=owner.pk,
+                due_on=str(today + timedelta(days=offset)),
+            ),
+            create=True,
+        )
+    expected = {"scope": "mine", "from_on": str(today), "through": str(until)}
+    previous = None
+    for index, question in enumerate(
+        (
+            "未来三天我有哪些事情需要处理？帮我安排一下优先级。",
+            "如果我周" + "一二三四五六日"[until.weekday()] + "请假呢？",
+        )
+    ):
+        work = dict(
+            agent={"version": 1, "share_counts": bool(index)}, scope="global", fallback=False
+        )
+        if previous:
+            work["thread"] = previous["uid"]
+        turn = submit(
+            "assist",
+            dict(question=question, lang="zh", mode=PROVIDER, chat_scope=grant, work=work),
+            previous,
+        )
+        proof = turn.get("proof", {})
+        plan = proof.get("schedule", {})
+        summary = proof.get("agenda", {})
+        calls = turn.get("model_calls", [])
+        if (
+            turn.get("mode") != PROVIDER
+            or turn.get("degraded")
+            or turn.get("agent", {}).get("tool") != "get_my_tasks"
+            or summary.get("filters") != expected
+            or summary.get("total") != 3
+            or summary.get("date") != str(today)
+            or plan.get("affected") != index
+            or plan.get("away") != (str(until) if index else "")
+            or plan.get("advice", {}).get("origin") != ("model" if index else "local")
+            or [c.get("scope") for c in calls]
+            != (["context_counts", "plan_counts"] if index else ["context"])
+            or any(
+                c.get("status") != "returned"
+                or c.get("model") != MODEL
+                or c.get("provider") != PROVIDER
+                for c in calls
+            )
+        ):
+            raise CheckFailed("工作计划、日期、休假影响或模型调用范围无法核实。")
+        previous = turn["work"]
+    if (
+        Task.objects.filter(
+            workspace_id=workspace, owner=owner, completed_at=None, version=1
+        ).count()
+        != 5
+    ):
+        raise CheckFailed("虚构任务发生了意外变更。")
+    return dict(
+        provider=PROVIDER,
+        model=MODEL,
+        verified_replies=2,
+        office_day=str(today),
+        planned=3,
+        assumed_away=str(until),
+        affected=1,
+        unchanged=5,
+        observations=observations(workspace, 3),
+    )
+
+
 def observations(workspace, expected):
     from ops.models import Audit
 
@@ -175,7 +264,7 @@ def observations(workspace, expected):
     ]
 
 
-def isolated(*, agenda=False):
+def isolated(*, agenda=False, planning=False):
     """Select a fresh memory-only database before importing the web application."""
     if os.environ.get("PORTFOLD_ENV") == "production" or os.environ.get("PORTFOLD_SANDBOX"):
         raise CheckFailed("请在开发用工作目录运行。")
@@ -223,7 +312,7 @@ def isolated(*, agenda=False):
     client = APIClient()
     client.force_login(operator)
     try:
-        return exercise(client, office.pk, agenda=agenda)
+        return exercise(client, office.pk, agenda=agenda, planning=planning)
     except CheckFailed as error:
         from ops.assistant import ProviderError
 
@@ -242,8 +331,12 @@ def main():
     parser.add_argument(
         "--live", action="store_true", help="允许实调，默认发送两句固定问候，可能产生费用"
     )
-    parser.add_argument(
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument(
         "--agenda", action="store_true", help="只实调一次个人待办问题，逾期追问在本地完成"
+    )
+    modes.add_argument(
+        "--planning", action="store_true", help="虚构计划、请假假设和匿名计数建议，至多三次请求"
     )
     args = parser.parse_args()
     if not args.live:
@@ -252,13 +345,15 @@ def main():
     os.chdir(ROOT)
     logging.disable(logging.CRITICAL)
     try:
-        report = isolated(agenda=args.agenda)
+        report = isolated(agenda=args.agenda, planning=args.planning)
     except CheckFailed as error:
         raise SystemExit(f"联调未通过。{error}") from None
     except Exception:
         raise SystemExit("联调异常终止。请检查本机运行环境。") from None
     print(json.dumps(report, ensure_ascii=False, allow_nan=False))
-    if args.agenda:
+    if args.planning:
+        print("已核对未来三天计划、请假假设和三次模型回执，五项虚构任务均未更改。")
+    elif args.agenda:
         print("指定模型选择了个人待办查询。本机核对三项虚构任务，今天需跟进两项，其中一项已逾期。")
     else:
         print("两次问答已由指定模型返回，虚构数据查询从两票筛至一票空运出口。")
