@@ -32,31 +32,61 @@ def provider(sheet):
         sheet.calls.append(dict(case=name, status="mismatch" if errors else "matched", **cost))
 
 
-def initialize(model):
-    if os.environ.get("PORTFOLD_ENV") == "production":
-        raise ValueError("Run evaluation in an isolated development environment.")
-    keep = (
-        {"PORTFOLD_MODEL_TARIFFS", "PORTFOLD_OPENAI_API_KEY", "PORTFOLD_OPENAI_API_KEY_FILE"}
-        if model
-        else set()
+def authorization(model, env):
+    """Only the explicit synthetic reader phase may receive the selected credential."""
+    if not model:
+        return {}
+    from django.conf import settings
+    from django.core.exceptions import ImproperlyConfigured
+
+    from portfold.settings import secret
+
+    recipient = env.get("PORTFOLD_AI_PROVIDER", "openai")
+    glm = recipient == "bigmodel"
+    if glm:
+        if model != settings.GLM_MODEL:
+            raise ValueError("Choose the supported model for the Zhipu standard API.")
+    elif recipient != "openai" or model.lower().startswith("glm-"):
+        raise ValueError("Choose PORTFOLD_AI_PROVIDER and a matching model.")
+    try:
+        key = secret("PORTFOLD_GLM_API_KEY" if glm else "PORTFOLD_OPENAI_API_KEY", env)
+    except ImproperlyConfigured:
+        raise ValueError("Check the selected provider's credential configuration.") from None
+    if not key:
+        raise ValueError("Live mode requires a separately authorized model and API key.")
+    return dict(
+        AI_PROVIDER=recipient,
+        LOCAL_GLM=False,
+        GLM_API_KEY=key if glm else "",
+        OPENAI_API_KEY="" if glm else key,
+        OPENAI_MODEL="offline" if glm else model,
     )
+
+
+def initialize(model):
+    if os.environ.get("PORTFOLD_ENV") == "production" or os.environ.get("PORTFOLD_SANDBOX"):
+        raise ValueError("Run evaluation in an isolated development environment.")
+    keep = {"PORTFOLD_MODEL_TARIFFS"} if model else set()
+    glm = model and os.environ.get("PORTFOLD_AI_PROVIDER") == "bigmodel"
+    source = "PORTFOLD_GLM_API_KEY" if glm else "PORTFOLD_OPENAI_API_KEY"
+    allowed = {"PORTFOLD_AI_PROVIDER", source, f"{source}_FILE"} if model else set()
+    supplied = {}
     for k in list(os.environ):
         if k.startswith("PORTFOLD_") and k not in keep:
-            del os.environ[k]
+            value = os.environ.pop(k)
+            if k in allowed:
+                supplied[k] = value
     os.environ.update(
         DJANGO_SETTINGS_MODULE="portfold.test_settings",
         PORTFOLD_ENV="test",
-        PORTFOLD_MODEL=model or "offline",
+        PORTFOLD_MODEL="offline",
         PORTFOLD_DATABASE_URL="sqlite:///:memory:",
     )
     sys.path.insert(0, str(ROOT))
     import django
 
     django.setup()
-    from django.conf import settings
-
-    if model and not settings.OPENAI_API_KEY:
-        raise ValueError("Live mode requires a separately authorized model and API key.")
+    return authorization(model, supplied)
 
 
 def git(*args):
@@ -100,7 +130,7 @@ def main():
     if args.live_model is not None and not re.fullmatch(r"[a-zA-Z0-9_.:-]{1,120}", args.live_model):
         parser.error("Invalid model ID.")
     try:
-        initialize(args.live_model)
+        selected = initialize(args.live_model)
     except ValueError as error:
         parser.error(str(error))
 
@@ -119,14 +149,15 @@ def main():
     dirty = git("status", "--porcelain")
     token = SHEET.set(sheet)
     try:
-        with override_settings(OPENAI_API_KEY=""):
+        with override_settings(OPENAI_API_KEY="", GLM_API_KEY=""):
             failures = ProductRunner(product="base", interactive=False, verbosity=0).run_tests(
                 ["ops.tests.test_ai_evaluation"]
             )
     finally:
         SHEET.reset(token)
     if args.live_model and not failures:
-        provider(sheet)
+        with override_settings(**selected):
+            provider(sheet)
     report = sheet.report()
     success = not failures and all(
         not r["failed"] and not r["missing"] for r in report["metrics"].values()
@@ -141,6 +172,7 @@ def main():
         scenario_failures=failures,
         passed=success,
         requested_model=args.live_model,
+        requested_provider=selected.get("AI_PROVIDER"),
         provider_scope="live-synthetic-reader" if args.live_model else "not-run",
         unverified=[
             "field outcomes",

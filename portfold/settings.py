@@ -11,9 +11,9 @@ from . import local_glm
 from .sandbox import directory as sandbox_directory
 
 
-def secret(name):
-    file = os.environ.get(f"{name}_FILE")
-    plain = os.environ.get(name, "")
+def secret(name, env=os.environ):
+    file = env.get(f"{name}_FILE")
+    plain = env.get(name, "")
     if not file:
         return plain
     if plain:

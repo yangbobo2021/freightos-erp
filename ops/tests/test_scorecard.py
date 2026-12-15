@@ -7,13 +7,46 @@ from unittest.mock import patch
 import httpx
 from django.test import SimpleTestCase, override_settings
 
-from scripts.evaluate_forwarding import provider
+from scripts.evaluate_forwarding import authorization, provider
 
 from .benchmark import SHEET, SOURCES, Sheet, compare
+from .test_bigmodel import MODEL, URL, result
 from .test_provenance import response
 
 
 class Comparisons(SimpleTestCase):
+    def test_authorized_glm_evaluation_only_uses_its_own_synthetic_reader_envelopes(self):
+        env = {
+            "PORTFOLD_AI_PROVIDER": "bigmodel",
+            "PORTFOLD_OPENAI_API_KEY_FILE": "/unused/not-opened",
+            "PORTFOLD_LOCAL_GLM": "1",
+        }
+        self.assertFalse(authorization(None, env))
+        with self.assertRaises(ValueError):
+            authorization(MODEL, env)
+        with self.assertRaises(ValueError):
+            authorization(MODEL, dict(env, PORTFOLD_AI_PROVIDER="openai"))
+        env["PORTFOLD_GLM_API_KEY"] = "synthetic-evaluation"
+        with self.assertRaises(ValueError):
+            authorization("unrelated", env)
+        samples = Sheet(True)
+        with (
+            override_settings(**authorization(MODEL, env)),
+            patch("ops.assistant.httpx.post", return_value=result('{"items":[]}')) as send,
+        ):
+            provider(samples)
+        for packet, (source, _) in zip(send.call_args_list, SOURCES.values(), strict=True):
+            self.assertEqual(packet.args, (URL,))
+            self.assertEqual(
+                packet.kwargs["headers"]["Authorization"], "Bearer synthetic-evaluation"
+            )
+            body = packet.kwargs["json"]
+            self.assertEqual(body["model"], MODEL)
+            self.assertEqual(json.loads(body["messages"][1]["content"]), {"source": source})
+            self.assertNotIn(source, str(samples.report()))
+        self.assertNotIn("synthetic-evaluation", str(samples.report()))
+        self.assertEqual([item["served_model"] for item in samples.calls], [MODEL] * len(SOURCES))
+
     def test_detect_omissions_extra_writes_regressions_and_incompatible_runs(self):
         old = Sheet()
         self.assertIsNone(SHEET.get())
