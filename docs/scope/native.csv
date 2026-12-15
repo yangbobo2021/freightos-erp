@@ -76,6 +76,7 @@ N09,ops/tests/test_concepts.py::Concepts.test_report_defaults_to_a_currency_in_t
 N09,ops/tests/test_concepts.py::Concepts.test_revoked_team_hides_views_snapshots_and_turns
 N09,ops/tests/test_concepts.py::Concepts.test_strict_thresholds_followups_reports_and_export
 N09,"web/tests/explore.spec.ts::A lead publishes a definition and reuses its exact revision in chat, work and reports"
+N10 N11,"web/tests/00-export.spec.ts::initialize once, inspect training routes, trace discrepancies and switch languages"
 N10 N11,"web/tests/companion.spec.ts::Escape respects the foreground form, full task and page even after focus moves"
 N11,ops/tests/test_scan.py::ScanProof.test_extracted_field_from_the_record_also_needs_reconciliation
 N11,ops/tests/test_scan.py::ScanProof.test_replaced_inquiry_image_invalidates_the_proposal_during_read

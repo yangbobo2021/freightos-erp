@@ -83,7 +83,9 @@ function Metric({
     <Link to={path} className={"card metric " + tone}>
       <div>
         <span>{title}</span>
-        <strong>{value}</strong>
+        <strong style={{ fontSize: "clamp(14px," + 163 / value.length + "cqi,var(--stat-size))" }}>
+          {value}
+        </strong>
         <small>{foot}</small>
       </div>
       <div className="metric-icon">

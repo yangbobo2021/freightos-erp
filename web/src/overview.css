@@ -24,9 +24,14 @@
   font-weight: 500;
   color: #536771;
 }
+.metric > div:first-child {
+  min-width: 0;
+  flex: 1;
+  container-type: inline-size;
+}
 .metric strong {
   display: block;
-  font-size: clamp(24px, 2.1vw, 32px);
+  --stat-size: clamp(24px, 2.1vw, 32px);
   font-weight: 630;
   letter-spacing: -1px;
   line-height: 1.25;
@@ -435,6 +440,44 @@ select.short {
   min-height: 34px;
   padding: 5px 12px;
 }
+@container office (max-width: 1060px) {
+  .dashboard .metrics {
+    gap: 12px;
+  }
+  .dashboard .metric {
+    padding: 14px;
+  }
+  .dashboard .metric-icon {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+  }
+  .dashboard .metric-icon svg {
+    width: 15px;
+    height: 15px;
+  }
+  .dashboard .metric span {
+    padding-right: 28px;
+  }
+  .dashboard .metric strong {
+    --stat-size: 27px;
+  }
+}
+@container office (max-width: 796px) {
+  .dashboard .metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+  .dashboard .board-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dashboard .map-view {
+    min-height: 0;
+    aspect-ratio: 2.3;
+  }
+}
 @media (min-width: 1500px) {
   .queue .attention {
     min-height: 73px;
@@ -509,7 +552,7 @@ select.short {
     height: 15px;
   }
   .metric strong {
-    font-size: 23px;
+    --stat-size: 23px;
   }
   .metric {
     padding: 13px;

@@ -66,6 +66,23 @@ test("initialize once, inspect training routes, trace discrepancies and switch l
   await expect(p.locator(".metric").first().locator("strong")).toHaveText("34")
   await expect(p.locator(".map-view path.hit-route").first()).toBeAttached()
   await button(p, "业务助手").click()
+  const start = p.viewportSize()!
+  for (const width of [1536, 1281, 1024, 375]) {
+    await p.setViewportSize({ width, height: 840 })
+    await noOverflow(p)
+    const amount = p.locator(".metrics .metric.violet strong")
+    await expect(amount).toBeVisible()
+    await expect
+      .poll(() =>
+        amount.evaluate((e) => {
+          const text = document.createRange()
+          text.selectNodeContents(e)
+          return text.getClientRects().length === 1 && e.scrollWidth <= e.clientWidth + 1
+        }),
+      )
+      .toBe(true)
+  }
+  await p.setViewportSize(start)
   await button(p, "今天优先处理什么？").click()
   await expect(dialog(p).locator(".answer")).toContainText("34 票活跃业务")
   await p.keyboard.press("Escape")
