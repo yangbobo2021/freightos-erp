@@ -30,6 +30,7 @@ meta.md       规约的规约
 | [DR-001](decisions/001-workspaces.md) | 001-workspaces.md | 工作空间与人工授权边界 |
 | [DR-002](decisions/002-forwarder-scope.md) | 002-forwarder-scope.md | 货代基本能力与经营扩展分离 |
 | [DR-003](decisions/003-native-work.md) | 003-native-work.md | 货代业务内核与跨端协作 |
+| [DR-004](decisions/004-model-authorization.md) | 004-model-authorization.md | 按服务商授权的助手 |
 
 ## 规约包
 
@@ -254,3 +255,4 @@ meta.md       规约的规约
 | [views.md](packages/views.md) | 动态业务视图与团队共享 |
 | [quality.md](packages/quality.md) | AI 质量回归和每票投入 |
 | [concepts.md](packages/concepts.md) | 企业业务口径和指标 |
+| [dialogue.md](packages/dialogue.md) | 助手接入与首次对话 |
