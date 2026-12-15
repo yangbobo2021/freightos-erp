@@ -124,7 +124,7 @@ export function Assistant({
   hidden: boolean
 }) {
   const { t, lang } = useLang(),
-    { workspace: ws } = useApp()
+    { workspace: ws, session } = useApp()
   const task = useTask()
   const desk = useDesk()
   const [carry, continueWith] = useState(true)
@@ -220,6 +220,20 @@ export function Assistant({
     carry && !scope && !job && view.selected?.length === 1 && view.selected[0].kind === "shipments"
       ? view.selected[0]
       : undefined
+  const trial =
+    ws.training &&
+    session.sandbox &&
+    commercial.includes(ws.role) &&
+    !scope &&
+    !job &&
+    !picked &&
+    !results.length &&
+    !query.trim()
+      ? t(
+          "今年中国出口美国、DDP、毛利率低于 5%、目的港费用超过原预估 20% 的空运业务",
+          "Show this year air exports from China to the US, DDP, gross margin below 5%, destination costs over the initial estimate by 20%",
+        )
+      : ""
   const prompts =
     job || picked
       ? [
@@ -598,6 +612,18 @@ export function Assistant({
           ) : (
             <>
               <div className="sources suggested-steps">
+                {trial && (
+                  <button
+                    type="button"
+                    className="source trace-open"
+                    title={trial}
+                    disabled={busy}
+                    onClick={() => request(trial)}
+                  >
+                    <ChartColumn size={14} />
+                    {t("试查 DDP 空运毛利", "Try DDP air margin")}
+                  </button>
+                )}
                 {!scope?.comparison && (
                   <>
                     <button

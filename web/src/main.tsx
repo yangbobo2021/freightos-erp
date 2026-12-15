@@ -202,9 +202,11 @@ function Account({
                 <small>
                   {t(
                     session.sandbox
-                      ? "内含 34 票示例业务，新建的试用空间保持空白。"
+                      ? "含 40 票海空进出口示例，可核对 DDP 空运毛利。新建的试用空间保持空白。"
                       : "内含 34 票示例业务，正式空间保持空白。",
-                    "34 fictional shipments, separate from your new workspace.",
+                    session.sandbox
+                      ? "40 air and ocean import and export examples, including DDP margins. Your new workspace stays empty."
+                      : "34 fictional shipments, separate from your new workspace.",
                   )}
                 </small>
               </span>

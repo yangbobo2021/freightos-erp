@@ -53,6 +53,8 @@ N06,ops/tests/test_semantics.py::Meaning.test_search_version_membership_and_unav
 N06 N07,ops/tests/test_explore.py::Queries.test_directory_and_all_default_projections
 N06 N07,ops/tests/test_explore.py::Queries.test_filter_across_pages_relation_negation_aggregation_currency_and_xlsx
 N06 N07 N08,web/tests/explore.spec.ts::A spoken-style DDP profitability question becomes an editable and evidenced view
+N07 N09,ops/tests/test_training_air.py::Trial.test_air_samples_reconcile_and_retain_fictional_approvals
+N07,ops/tests/test_training_air.py::Trial.test_regular_training_stays_separate
 N07,ops/tests/test_explore.py::Destination.test_air_china_us_ddp_question_respects_every_condition_and_strict_bounds
 N07,ops/tests/test_explore.py::Destination.test_mixed_amounts_need_approved_valuation
 N07,ops/tests/test_explore.py::Destination.test_profit_tax_baseline_unclassified_and_credit

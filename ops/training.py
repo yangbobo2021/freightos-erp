@@ -6,6 +6,7 @@ from datetime import timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
@@ -397,4 +398,9 @@ def populate(space, user):
     Rule.objects.create(
         workspace=space, title="通知客户开船与预计到港时间", stage=Stage.DEPARTED, offset_days=0
     )
-    record_event(request, space, "training", shipments=len(jobs))
+    count = len(jobs)
+    if settings.SANDBOX:
+        from .training_air import comparison
+
+        count += comparison(space, member)
+    record_event(request, space, "training", shipments=count)
