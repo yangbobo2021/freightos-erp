@@ -26,6 +26,8 @@ macOS 也可以双击仓库中的 `启动港序.command`。默认打开 [127.0.0
 
 在培训空间打开助手，问「本月票量按运输方式」，追问「只看空运进口」「按客户」「查看来源」。再从单票查看交接、费用和未完成事项，或在工作台按[空运询价流程](docs/intelligence.md)比较可选方案。提问只读取获授权的数据。建立方案后，确认执行、后续审批与最终业务结果分开核对。
 
+初次使用可以先问「你好」「我可以做什么？」。查看[助手配置与验证](docs/assistant.md)，了解如何接入智谱标准 API 的 GLM-5.3-Flash、区分本地和模型回复，以及如何在虚构培训空间验证两句问答。
+
 ```sh
 .venv/bin/python scripts/local.py status
 .venv/bin/python scripts/local.py stop

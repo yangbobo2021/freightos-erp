@@ -39,7 +39,7 @@
 
 作业台的外部提取需要服务器已配置、管理员已启用、经办人具备对应权限并允许本次提交。直接粘贴时只提供当前委托，已有来件只提供主题和正文，附件、其他客户、运价和历史反馈不随之发送。单证页面的独立提取可能提交该份图片或解析出的文本，应先确认允许共享。来件主题和正文一起核对时，主题为第 1 行，正文从下一行开始。
 
-系统使用 [OpenAI 结构化输出](https://developers.openai.com/api/docs/guides/structured-outputs/)约束候选格式，并在本地核对允许的字段、数值、日期、原文摘录和已有取值。结构符合要求不能证明内容正确。模型不会接收业务执行权限。
+按[当前服务商](assistant.md)使用 [OpenAI 结构化输出](https://developers.openai.com/api/docs/guides/structured-outputs/)或[智谱 JSON 模式](https://docs.bigmodel.cn/cn/guide/capabilities/struct-output)请求候选。港序在本地核对允许的字段、数值、日期、原文摘录和已有取值。结构符合要求不能证明内容正确。模型不会接收业务执行权限。
 
 | 看到的情况 | 应怎样处理 |
 | --- | --- |
