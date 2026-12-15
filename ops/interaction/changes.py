@@ -182,8 +182,12 @@ def apply(request, view, draft, operations, contract):
             )
         elif op == "query":
             check_keys(change, ("op", "value"))
-            query = Query(request, change.get("value"))
+            raw = change.get("value")
+            query = Query(request, raw)
+            guard(request, raw, live=True)
             view = state["view"] = {**query.view, "route": "/explore"}
+            if raw.get("library"):
+                view["library"] = raw["library"]
             result["level"] = 2
         elif op in LISTS:
             view[LISTS[op]] = targets(request, view, change)

@@ -338,6 +338,16 @@ class Destination(ExploreCase):
         ):
             other = self.call("post", "assist", dict(question=text, work={}))
             self.assertEqual(other["interaction"]["result"]["counts"], result["counts"])
+        follow = self.call(
+            "post", "assist", dict(question=QUESTION + "，按客户分组，用柱状图展示", work={})
+        )
+        self.assertEqual(follow["interaction"]["result"]["counts"], result["counts"])
+        self.assertEqual(follow["interaction"]["view"]["group"], ["customer_name"])
+        self.assertEqual(follow["interaction"]["view"]["definition"]["chart"], "bar")
+        self.assertIn("已开账未税金额", follow["answer"])
+        self.call(
+            "post", "assist", dict(question=QUESTION + "，按客户分组，再审批账单", work={}), 400
+        )
         self.call("post", "assist", dict(question=QUESTION + "，并且存在假字段", work={}), 400)
         self.use(self.member("ops"), self.workspace)
         self.call("post", "assist", dict(question=QUESTION, work={}), 400)

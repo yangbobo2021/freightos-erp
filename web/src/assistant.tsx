@@ -39,7 +39,7 @@ function Source({ item, close }: { item: Ref | Decision; close: () => void }) {
     <Link
       className="source"
       onClick={close}
-      to={isDecision(item) ? item.path : "/" + item.kind + "/" + item.id}
+      to={isDecision(item) ? item.path : item.url || "/" + item.kind + "/" + item.id}
     >
       {item.number} {isDecision(item) ? t(...item.label) : ""}
       <ArrowUpRight size={12} />
@@ -252,6 +252,14 @@ export function Assistant({
     if (!busy && latest.current) latest.current.scrollIntoView({ block: "start" })
     else bottom.current?.scrollIntoView({ block: "end" })
   }, [results, busy])
+  useEffect(() => {
+    const size = window.matchMedia("(max-width: 999px)")
+    const anchor = () => {
+      if (!hidden && task.tab === "chat") latest.current?.scrollIntoView({ block: "start" })
+    }
+    size.addEventListener("change", anchor)
+    return () => size.removeEventListener("change", anchor)
+  }, [hidden, task.tab])
   useEffect(() => {
     if (context.evidence) task.show("evidence")
     if (context.resume)

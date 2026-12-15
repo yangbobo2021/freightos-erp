@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 from ..access import Scoped
 from ..dialogue import schema
 from ..explore.service import Query
-from ..intelligence import freight, navigation
+from ..intelligence import compose, freight, navigation
 from ..interaction import changes
 from ..report_read import consistent_read
 from . import commands
@@ -40,8 +40,16 @@ def interpret(request, thread, view):
         thread and thread.memory.get("scope") and request.data.get("work", {}).get("carry", True)
     )
     text = request.data.get("question")
-    if question := freight.named(request, text) or freight.question(text):
-        return explain(request, question)
+    core, layout = compose.presentation(text)
+    if question := freight.named(request, core):
+        return explain(request, question, layout=layout)
+    try:
+        if operations := compose.plan(request, text, view):
+            return explain(request, operations=operations)
+    except compose.UnknownField as unknown:
+        raise compose.invalid(unknown.phrase) from unknown
+    if question := freight.question(core):
+        return explain(request, question, layout=layout)
     ops = navigation.plan(request, text, view, continuing=continuing)
     if not ops:
         return
@@ -66,17 +74,54 @@ def interpret(request, thread, view):
     )
 
 
+def totals(query, en):
+    labels = {
+        "sum": ("合计", "Total"),
+        "avg": ("平均", "Average"),
+        "min": ("最低", "Minimum"),
+        "max": ("最高", "Maximum"),
+    }
+    for name, items in query.result["totals"].items():
+        op, _, key = name.partition(":")
+        if op not in labels:
+            continue
+        heading = labels[op][en] + " " + query.root.meta[key]["title"][en]
+        for row in items:
+            amount = row["value"]
+            if amount is None:
+                amount = "No basis" if en else "依据不足"
+            else:
+                amount = str(amount)
+                if "." in amount:
+                    amount = amount.rstrip("0").rstrip(".")
+                if row["unit"]:
+                    amount += " " + row["unit"]
+            missing = row["missing"]
+            if missing:
+                amount += f" ({missing} missing)" if en else f"（缺 {missing} 条）"
+            yield heading + " · " + amount
+
+
 @consistent_read
-def explain(request, view):
-    interaction = transform(request, {}, {}, [dict(op="query", value=view)])
+def explain(request, view=None, *, operations=None, layout=""):
+    actions = operations or [dict(op="query", value=view)]
+    if layout:
+        actions.extend(compose.trailing(layout, view["kind"]))
+    interaction = transform(request, {}, {}, actions)
     query = Query(request, interaction["view"]).run()
     data = query.result
     c = data["counts"]
     interaction["result"] = {k: data[k] for k in ("counts", "reasons", "digest", "totals", "basis")}
     en = request.data.get("lang") == "en"
-    if query.term:
+    if query.term or operations:
         term = query.term
-        title = f"{term.title} · v{term.version} · {term.summary}"
+        title = (
+            f"{term.title} · v{term.version} · {term.summary}"
+            if term
+            else query.root.subject.title.split("|")[en]
+        )
+        if query.root.at:
+            title += " · " + data["basis"]["at"]
         answer = (
             title
             + "\n"
@@ -90,8 +135,14 @@ def explain(request, view):
         answer = f"Reviewed {c['population']} shipments. {c['matched']} matched, {c['missing']} lack evidence and {c['excluded']} were excluded. The opening date uses office time. Profit and destination variance use posted net amounts. Cancelled shipments are excluded."
     else:
         answer = f"已核对全部 {c['population']} 票，命中 {c['matched']} 票，缺少判断依据 {c['missing']} 票，明确不符 {c['excluded']} 票。按机构当地建单日计算，排除已取消单票，毛利与目的地超支按已开账未税金额核对。"
-    for row in query.buckets[True][:3]:
-        v = query.pack(row)["values"]
+    overall = list(totals(query, en))
+    for metric in overall[:10]:
+        answer += "\n" + metric
+    if len(overall) > 10:
+        answer += "\nSee the view for all unit totals." if en else "\n各单位的完整汇总见业务视图。"
+    sample = [query.pack(r) for r in query.buckets[True][:8]]
+    for row in sample[:3]:
+        v = row["values"]
         parts = []
         for f, zh, eg in (
             ("margin_pct", "毛利率", "margin"),
@@ -110,10 +161,11 @@ def explain(request, view):
                 ("profit " if en else "毛利 ") + v["actual_currency"] + " " + v["actual_profit"]
             )
         if parts:
-            answer += "\n" + row.values["number"] + " · " + " · ".join(parts)
+            answer += "\n" + row["number"] + " · " + " · ".join(parts)
     sources = [
-        dict(kind=query.root.subject.key, id=r.values["id"], number=query.pack(r)["number"])
-        for r in query.buckets[True][:8]
+        dict(kind=r["kind"], id=r["id"], number=r["number"], url=r["path"])
+        for r in sample
+        if r["path"]
     ]
     return Response(
         dict(

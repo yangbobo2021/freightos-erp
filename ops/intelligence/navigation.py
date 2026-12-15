@@ -79,7 +79,10 @@ def names(kind, words):
             for name in [item.name, *item.title.split("|")]
         }
     )
-    keys.update(ALIASES)
+    for word, key in ALIASES.items():
+        keys.setdefault(word, key)
+    if kind in ("charges", "remittances", "bills"):
+        keys.update({"往来单位": "party", "收付方向": "direction", "party": "party"})
     if kind == "shipments":
         keys.update(
             {

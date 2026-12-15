@@ -278,33 +278,52 @@ export function FilterForm({ view, subject, fields, all, update }: Tools) {
 }
 
 export function Chips({ view, fields, all, update }: Tools) {
-  const { t, label, show } = useText(fields)
+  const { t, show } = useText(fields)
   const [editing, edit] = useState("")
   const d = view.definition || {}
   const terms = (Array.isArray(d.where?.all) ? d.where.all : d.where ? [d.where] : []) as Facts[]
   const eq = Object.entries(view.filters || {}).map(([field, value]) => ({ field, value, op: "eq" }))
   const conditions: Facts[] = [...eq, ...terms]
-  function explain(e: Facts): string {
+  function explain(e: Facts, scope = fields): string {
+    const definition = (key: unknown) => scope.find((item) => item.key === key)
+    const label = (key: unknown) => {
+      const f = definition(key)
+      return f ? t(...f.title) : key === "q" ? t("原文", "Text") : String(key)
+    }
     if (e.text) return t("原文含 ", "Text contains ") + String(e.text)
-    if (e.not) return t("排除 ", "Exclude ") + explain(e.not as Facts)
-    if (e.related)
+    if (e.not) return t("排除 ", "Exclude ") + explain(e.not as Facts, scope)
+    if (e.related) {
+      const other = all.find((x) => x.key === e.related)
+      const filter = e.where as Facts | undefined
+      const clauses = filter?.all as Facts[] | undefined
+      if (other?.key === "documents" && clauses?.length === 2) {
+        const paper = clauses.find((v) => v.field === "kind" && v.op === "eq")
+        if (paper && clauses.some((v) => v.field === "archived_reason" && v.op === "missing")) {
+          return (
+            (e.exists === false ? t("缺少未归档的", "No active ") : t("有未归档的", "Has active ")) +
+            show("kind", paper.value)
+          )
+        }
+      }
       return (
         (e.exists === false ? t("无", "No ") : t("有", "Has ")) +
-        (all.find((x) => x.key === e.related)?.title[t("zh", "en") === "zh" ? 0 : 1] ||
-          String(e.related)) +
-        (e.where ? " · " + explain(e.where as Facts) : "")
+        (other ? t(...other.title) : String(e.related)) +
+        (filter ? " · " + explain(filter, other ? projected(other, all) : []) : "")
       )
+    }
     if (e.all || e.any)
       return (
         "(" +
-        ((e.all || e.any) as Facts[]).map(explain).join(e.all ? t(" 且 ", " AND ") : t(" 或 ", " OR ")) +
+        ((e.all || e.any) as Facts[])
+          .map((entry) => explain(entry, scope))
+          .join(e.all ? t(" 且 ", " AND ") : t(" 或 ", " OR ")) +
         ")"
       )
     if (e.event || e.changed) {
       const entry = (e.event || e.changed) as Facts
       return [
         e.event ? t("发生", "Event") : t("变更", "Changed"),
-        entry.action || label(String(entry.field)),
+        entry.action || label(entry.field),
         entry.from,
         entry.until,
       ]
@@ -312,11 +331,29 @@ export function Chips({ view, fields, all, update }: Tools) {
         .join(" ")
     }
     const op = String(e.op)
+    const f = definition(e.field)
+    const units: Record<string, string> = {
+      day: t("天", "days"),
+      piece: t("件", "pieces"),
+      package: t("件", "packages"),
+      unit: t("个", "units"),
+      slot: t("个", "slots"),
+    }
+    const unit =
+      f &&
+      ["integer", "decimal"].includes(f.type) &&
+      f.unit &&
+      !f.unit.includes("currency") &&
+      f.unit !== "%"
+        ? units[f.unit] || f.unit
+        : ""
     return [
-      label(String(e.field)),
+      label(e.field),
       operators[op] ? t(...operators[op]) : op,
-      ...(none.includes(op) ? [] : [show(String(e.field), e.value)]),
-    ].join(" ")
+      ...(none.includes(op) ? [] : [show(String(e.field), e.value), unit]),
+    ]
+      .filter(Boolean)
+      .join(" ")
   }
   function replace(index: number, item?: Facts) {
     const filters = { ...view.filters }

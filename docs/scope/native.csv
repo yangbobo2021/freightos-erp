@@ -65,7 +65,7 @@ N08,ops/tests/test_view_library.py::BusinessViews.test_no_stale_or_tampered_evid
 N08,ops/tests/test_view_library.py::BusinessViews.test_private_rerun_capture_compare_pin_and_archive
 N08,ops/tests/test_view_library.py::BusinessViews.test_retain_private_history_and_reauthorize_published_fields
 N08,ops/tests/test_view_library.py::BusinessViews.test_team_membership_both_publisher_and_reader
-N08,ops/tests/test_view_library.py::BusinessViews.test_thread_selection_hides_old_shared_view_when_owner_withdraws_it
+N04 N07 N08,ops/tests/test_view_library.py::BusinessViews.test_thread_selection_hides_old_shared_view_when_owner_withdraws_it
 N08,"web/tests/explore.spec.ts::Pin a private view, compare live rows to its snapshot, then publish and withdraw access"
 N09,ops/tests/test_concepts.py::Concepts.test_confirmation_uniqueness_access_and_preserved_earlier_version
 N09,ops/tests/test_concepts.py::Concepts.test_derived_indicator_and_guarded_assignment
@@ -113,3 +113,9 @@ N14,"web/tests/native.spec.ts::air import follows one instruction through handov
 N14,"web/tests/native.spec.ts::ocean export follows one instruction through handover, settlement and review"
 N14,"web/tests/native.spec.ts::ocean import follows one instruction through handover, settlement and review"
 N11 N14,web/tests/multioffice.spec.ts::Choose the last office on a short phone and return by name or code
+N05 N06 N07 N08,ops/tests/test_compose.py::CompositeViews.test_combine_air_export_no_active_pod_and_customer_aggregation_in_both_languages
+N06 N07,ops/tests/test_compose.py::CompositeViews.test_charge_direction_currency_and_rate_basis_are_part_of_each_comparison
+N05 N07 N08,ops/tests/test_compose.py::CompositeViews.test_refine_manual_projection_preserves_earlier_conditions_and_recovers_quoted_text
+N06 N07,ops/tests/test_compose.py::CompositeViews.test_query_changed_record_source_missing_values_and_related_constraints
+N05 N07,ops/tests/test_compose.py::CompositeViews.test_reject_unknown_units_or_unparsed_conditions_without_returning_part_of_a_query
+N05 N07 N08 N10 N11,web/tests/explore.spec.ts::Combine weight and missing delivery proof then refine a manual edit in the same chart

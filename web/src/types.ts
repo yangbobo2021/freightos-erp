@@ -73,7 +73,7 @@ export type Kind =
   | "charges"
   | "audit"
 export type Page<T> = { count: number; next?: string | null; previous?: string | null; results: T[] }
-export type Ref = { kind: Kind; id: number; number: string; label?: string }
+export type Ref = { kind: Kind; id: number; number: string; label?: string; url?: string }
 export type Conflict = { field: string; values: { source: string; value: string }[] }
 export type Decision = {
   kind: string

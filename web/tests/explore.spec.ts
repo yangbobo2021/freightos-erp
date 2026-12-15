@@ -320,3 +320,70 @@ test("A lead publishes a definition and reuses its exact revision in chat, work 
   await button(box, "确认停用").click()
   await expect(box).not.toContainText(name)
 })
+
+test("Combine weight and missing delivery proof then refine a manual edit in the same chart", async ({
+  page: p,
+  add,
+}) => {
+  const name = "青澜电子 " + unique()
+  const customer = await add("customers", { name })
+  async function air(weight: string, destination: string) {
+    return add("shipments", {
+      customer: customer.id,
+      mode: "air",
+      direction: "export",
+      origin: "CNPVG",
+      destination,
+      equipment: "LOOSE",
+      quantity: 1,
+      weight,
+      reference: unique(),
+    })
+  }
+  const lax = await air("425.85", "USLAX")
+  await air("370.5", "USJFK")
+  await air("300", "USLAX")
+  const signed = await air("650", "USLAX")
+  await add("documents", { kind: "pod", shipment: signed.id, text: "Delivered to receiving desk" })
+  await p.setViewportSize({ width: 1512, height: 948 })
+  await p.goto("/shipments")
+  await button(p, "打开助手").click()
+  const response = await query(
+    p,
+    "找出空运出口单票，客户为“" +
+      name +
+      "”，毛重超过 300 公斤且缺少签收单，按目的地分组，汇总毛重，用柱状图展示",
+  )
+  expect(response.interaction.result.counts.matched).toBe(2)
+  await expect(p).toHaveURL(/\/explore$/)
+  const board = p.locator(".ex-page")
+  await expect(board.locator(".ex-points")).toContainText("USJFK")
+  await expect(board.locator(".ex-total")).toContainText("796.35")
+  await expect(dialog(p)).toContainText("796.35 kg")
+  await fit(p)
+  await expect(board.locator(".ex-chips")).toContainText("毛重 大于 300 kg")
+  await expect(board.locator(".ex-chips")).toContainText("缺少未归档的签收证明")
+  await capture(p, "composite")
+  await board.locator(".ex-chips").getByRole("button", { name: /^毛重/ }).click()
+  await board.locator(".ex-edit input").fill("290")
+  await button(board, "更新条件").click()
+  await expect(board.locator(".ex-total")).toContainText("1,096.35")
+  const next = await query(p, "再加条件，目的地等于 USLAX")
+  expect(next.interaction.result.counts.matched).toBe(2)
+  expect(next.interaction.view.layout).toEqual("chart")
+  expect(next.interaction.view.definition.where.all).toContainEqual({
+    field: "weight",
+    op: "gt",
+    value: "290",
+  })
+  await expect(board.locator(".ex-total")).toContainText("725.85")
+  await expect(board.locator(".ex-points")).not.toContainText("USJFK")
+  await expect(dialog(p).locator(".answer").last()).toContainText(lax.number)
+  await expect(dialog(p).locator(".answer").last()).not.toContainText(signed.number)
+  await p.setViewportSize({ width: 390, height: 844 })
+  await expect(dialog(p).locator(".answer .prose").last()).toBeInViewport()
+  await button(dialog(p), "关闭").click()
+  await expect(board.locator(".ex-total")).toContainText("725.85")
+  await fit(p)
+  await capture(p, "composite-phone")
+})

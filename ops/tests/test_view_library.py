@@ -152,6 +152,19 @@ class BusinessViews(ExploreCase):
         self.use(self.peer, self.workspace)
         thread = self.create("threads", dict(scope="view", view=shared))
         self.assertEqual(thread["view"]["library"], a)
+        refined = self.call(
+            "post", "assist", dict(question="再加条件，毛重超过 10 kg", work={"view": shared})
+        )
+        self.assertEqual(refined["interaction"]["view"]["library"], a)
+        self.call(
+            "post",
+            "assist",
+            dict(
+                question="再加条件，毛重超过 10 kg",
+                work={"view": dict(shared, library={**a, "snapshot": 1})},
+            ),
+            400,
+        )
         self.explore(shared)
         self.explore(dict(shared, library={**a, "snapshot": 1}), 400)
         self.use(self.owner, self.workspace)
@@ -166,3 +179,6 @@ class BusinessViews(ExploreCase):
         restored = self.call("get", "threads/" + thread["uid"])
         self.assertTrue(restored["turns"][0]["restricted"])
         self.assertNotIn("filters", restored["view"])
+        hidden = self.call("get", "threads/" + refined["work"]["uid"])
+        self.assertNotIn("filters", hidden["view"])
+        self.assertTrue(hidden["turns"][0]["restricted"])
