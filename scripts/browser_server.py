@@ -113,11 +113,19 @@ def main():
         from portfold.verification import forwarding_only
         from scripts.fixture_provider import respond
 
+        assets = {}
+        if os.environ.get("PORTFOLD_TEST_ASSETS") == "isolated":
+            path = base / ".local/test-dist/assets"
+            if not path.is_dir():
+                raise RuntimeError("Build .local/test-dist before using isolated assets")
+            assets = dict(ASSETS=path, STATICFILES_DIRS=[path])
         with (
             nullcontext() if extended else forwarding_only(),
             patch("ops.assistant.httpx.post", new=respond),
             override_settings(
-                OPENAI_API_KEY="local-browser-fixture", OPENAI_MODEL="offline-browser-fixture"
+                OPENAI_API_KEY="local-browser-fixture",
+                OPENAI_MODEL="offline-browser-fixture",
+                **assets,
             ),
         ):
             call_command("runserver", "127.0.0.1:18467", use_reloader=False, verbosity=0)

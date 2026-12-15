@@ -10,7 +10,7 @@ from ops.accounts import Invites, Session, Team
 
 @never_cache
 def index(request):
-    file = settings.BASE_DIR / "web/dist/index.html"
+    file = settings.ASSETS.parent / "index.html"
     if not file.exists():
         return HttpResponse("Build web assets first.", status=503)
     return FileResponse(file.open("rb"), content_type="text/html; charset=utf-8")
@@ -18,7 +18,7 @@ def index(request):
 
 @never_cache
 def kit_worker(request):
-    script = settings.BASE_DIR / "web/dist/driver-kit/worker.js"
+    script = settings.ASSETS.parent / "driver-kit/worker.js"
     if not script.exists():
         return HttpResponse("Build web assets first.", status=503)
     return FileResponse(script.open("rb"), content_type="text/javascript; charset=utf-8")
