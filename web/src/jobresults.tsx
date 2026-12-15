@@ -38,6 +38,7 @@ type Currency = {
   explanation: Explanation | null
   costs: Metrics
   profit: Metrics | null
+  actual_reason: [string, string] | null
   bridge: Record<"gross" | "tax" | "passed", string>
   held: Record<"AR" | "AP", string>
   outstanding: Outstanding[]
@@ -229,11 +230,17 @@ function layout(amounts: Value[], code: string) {
 function Profit({ code, unit, quote }: { code: string; unit: Currency; quote: Financial["quote"] }) {
   const { t } = useLang()
   const { bridge: b, profit: p } = unit
+  const actual = p?.actual_profit != null
   const pair = [
     [t("成交报价", "Quoted"), "quoted_sell", "quoted_buy", "quoted_profit"],
     [t("已开", "Billed"), "billed_revenue", "billed_cost", "billed_profit"],
     [t("待开", "Unbilled"), "estimated_revenue", "estimated_cost", "estimated_profit"],
-    [t("当前预计", "Projected"), "revenue", "cost", "profit"],
+    [
+      actual ? t("整票实际", "Actual") : t("当前预计", "Projected"),
+      "revenue",
+      "cost",
+      actual ? "actual_profit" : "profit",
+    ],
     [t("较报价", "vs quote"), "revenue_delta", "cost_delta", "profit_delta"],
   ]
   const display = (n: Value) => displayMoney(code, n)
@@ -302,17 +309,26 @@ function Profit({ code, unit, quote }: { code: string; unit: Currency; quote: Fi
           <dd>{display(b.tax)}</dd>
         </div>
         <div>
-          <dt>{t("预计业务毛利", "Projected gross profit")}</dt>
+          <dt>
+            {actual
+              ? t("实际业务毛利", "Actual gross profit")
+              : t("预计业务毛利", "Projected gross profit")}
+          </dt>
           <dd className={p?.profit?.startsWith("-") ? "negative" : "accent"}>
-            {p ? display(p.profit) : "—"}
+            {p ? display(actual ? p.actual_profit : p.profit) : "—"}
           </dd>
         </div>
       </dl>
       <p className="job-result-note">
-        {t(
-          "预计数含未开费用。业务毛利扣除已登记税额，剔除代收代付。",
-          "Projected figures include estimates. Profit excludes registered tax and pass-throughs.",
-        )}
+        {actual
+          ? t(
+              "应收和应付均已开齐。实际毛利按未税收入减未税成本计算，剔除代收代付。收付余额另列。",
+              "Both AR and AP are fully billed. Actual profit uses net revenue less net cost, excluding pass-throughs. Open balances are shown separately.",
+            )
+          : t(
+              "预计数含未开费用。业务毛利扣除已登记税额，剔除代收代付。",
+              "Projected figures include estimates. Profit excludes registered tax and pass-throughs.",
+            )}
       </p>
       {!!p && (
         <Link className="link" to={unit.profit_report}>
@@ -487,8 +503,12 @@ function Finance({ job, data }: { job: Job; data: Financial }) {
   const unit = data.currencies[code]
   const p = unit.profit
   const summary = [
-    [t("预计业务毛利", "Projected profit"), p?.profit],
-    [t("毛利率", "Margin"), p?.margin_pct],
+    p?.actual_profit != null
+      ? [t("实际业务毛利", "Actual gross profit"), p.actual_profit]
+      : [t("预计业务毛利", "Projected profit"), p?.profit],
+    p?.actual_margin_pct != null
+      ? [t("实际毛利率", "Actual gross margin"), p.actual_margin_pct]
+      : [t("预计毛利率", "Projected margin"), p?.margin_pct],
     [t("未结应收", "Open AR"), unit.costs.unpaid_AR],
     [t("未结应付", "Open AP"), unit.costs.unpaid_AP],
   ]
@@ -521,6 +541,11 @@ function Finance({ job, data }: { job: Job; data: Financial }) {
           {codes.length > 1 && " · " + codes.join(" / ")}
         </span>
       </div>
+      {unit.actual_reason && (
+        <p className="job-result-note">
+          {t("整票实际毛利待核", "Actual job profit unavailable")} · {t(...unit.actual_reason)}
+        </p>
+      )}
       <dl className="job-result-numbers">
         {summary.map(([label, value], index) => (
           <div key={label}>

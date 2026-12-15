@@ -60,7 +60,7 @@ def charge_periods(days, job, code):
     return result
 
 
-def currency_result(job, code, lines, quote, held, created, today, bills):
+def currency_result(job, code, lines, quote, held, created, today, bills, mixed):
     valuation = Native(code)
     costs = Totals(measures_for(COSTS, valuation))
     included, days, attention = [], [], []
@@ -98,13 +98,18 @@ def currency_result(job, code, lines, quote, held, created, today, bills):
     attention.sort(key=lambda r: (not r["held"], r["due"], r["id"]))
     quoted = quotes(quote, valuation, [])
     profit = None
+    actual_reason = None
     if quoted or included:
         totals = Totals(measures_for(PROFIT, valuation))
-        totals.add(job_values(included, quoted, valuation))
+        facts = job_values(included, quoted, valuation, mixed=mixed and bool(included))
+        if facts["actual_reason"]:
+            actual_reason = facts["actual_reason"].split("|")
+        totals.add(facts)
         profit = values(totals)
     return dict(
         costs=values(costs),
         profit=profit,
+        actual_reason=actual_reason,
         explanation=explanation(code, quote, included, bills, profit),
         held={k: formatted(v, code) for k, v in stopped.items()},
         bridge=dict(
@@ -113,7 +118,18 @@ def currency_result(job, code, lines, quote, held, created, today, bills):
         open_count=len(attention),
         outstanding=attention[:6],
         charge_reports=charge_periods(days, job, code),
-        profit_report=report("profit", created, created, currency=code, f_job=job.pk)
+        profit_report=report(
+            "profit",
+            created,
+            created,
+            currency=code,
+            f_job=job.pk,
+            **(
+                {"metric": "actual_profit"}
+                if profit and profit["actual_profit"] is not None
+                else {}
+            ),
+        )
         if profit
         else "",
     )
@@ -134,10 +150,11 @@ def financial(ws, job, created, today):
     for row in settled_lines(ws, fees):
         by_currency[row[0].currency].append(row)
     bills = bill_sources(ws, job) if by_currency else {}
+    mixed = sum(any(not row[0].pass_through for row in rows) for rows in by_currency.values()) > 1
     return dict(
         quote=dict(id=quote.pk, number=quote.number) if quote else None,
         currencies={
-            code: currency_result(job, code, items, quote, held, created, today, bills)
+            code: currency_result(job, code, items, quote, held, created, today, bills, mixed)
             for code, items in sorted(by_currency.items())
         },
     )

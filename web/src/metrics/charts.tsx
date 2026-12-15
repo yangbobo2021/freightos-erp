@@ -44,7 +44,11 @@ const highlights: Record<string, string[]> = {
 type Props = { data: Result; change: Change }
 export function Metrics({ data: r, change }: Props) {
   const { t } = useLang()
-  const list = highlights[r.report.key] || r.report.measures.slice(0, 4).map((m) => m.key)
+  const actual = ["actual_profit", "actual_margin_pct", "actual_jobs", "incomplete_jobs"]
+  const list =
+    r.report.key === "profit" && actual.includes(r.scope.metric)
+      ? actual
+      : highlights[r.report.key] || r.report.measures.slice(0, 4).map((m) => m.key)
   const keys = list.includes(r.scope.metric) ? list : [r.scope.metric, ...list.slice(0, 3)]
   return (
     <div className="mt-kpis card">

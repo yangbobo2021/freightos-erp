@@ -92,14 +92,17 @@ def revenue(q, data, notes, rows):
         p = currency["profit"]
         bridge = currency["bridge"]
         if p:
-            lines.append(
-                code
-                + " · "
-                + t(
-                    "净收入 {revenue}，净成本 {cost}，预计业务毛利 {profit}。",
-                    "Net revenue {revenue}, net costs {cost}, projected gross profit {profit}.",
+            if currency["actual_reason"]:
+                detail = t(
+                    "净收入 {revenue}，净成本 {cost}，预计业务毛利 {profit}。整票实际毛利待核，{reason}。",
+                    "Net revenue {revenue}, net costs {cost}, projected gross profit {profit}. Actual job profit unavailable. {reason}.",
+                ).format(**p, reason=t(*currency["actual_reason"]))
+            else:
+                detail = t(
+                    "净收入 {billed_revenue}，净成本 {billed_cost}，实际业务毛利 {actual_profit}，实际毛利率 {actual_margin_pct}%。",
+                    "Net revenue {billed_revenue}, net costs {billed_cost}, actual gross profit {actual_profit}, actual gross margin {actual_margin_pct}%.",
                 ).format(**p)
-            )
+            lines.append(code + " · " + detail)
             rows.append(
                 dict(
                     label=joined(code, t("已开账毛利", "Billed profit")),
@@ -142,8 +145,8 @@ def revenue(q, data, notes, rows):
         )
     notes.append(
         t(
-            "各原币分列。预计毛利含预估，已扣业务登记税额并排除代收代付。已开账毛利只计已开立的有效费用。",
-            "Each currency stands alone. Projected profit includes estimates, net of recorded taxes and excluding pass-throughs. Billed profit uses active billed lines only.",
+            "各原币分列。预计毛利含预估，已扣业务登记税额并排除代收代付。已开账毛利只计已开立的有效费用。实际毛利要求应收、应付均已开齐，不以核销为准。",
+            "Each currency stands alone. Projected profit includes estimates, net of recorded taxes and excluding pass-throughs. Billed profit uses active billed lines only. Actual profit requires fully billed AR and AP, irrespective of settlement.",
         )
     )
     notes.append(

@@ -483,6 +483,9 @@ class Forwarder(Act, Intake):
         )
         self.assertEqual(totals["current"]["count"], 1)
         self.assertEqual(totals["current"]["measures"]["profit"]["value"], expected)
+        self.assertEqual(result["actual_profit"], expected)
+        self.assertEqual(totals["current"]["measures"]["actual_profit"]["value"], expected)
+        self.assertEqual(totals["current"]["measures"]["actual_jobs"]["value"], "1")
         self.assertEqual(totals["results"][0]["number"], self.job_info["number"])
         advice = self.call(
             "get",
@@ -492,7 +495,7 @@ class Forwarder(Act, Intake):
         self.assertEqual(advice["current"]["measures"]["settled"]["value"], "100.00")
         self.assertIn(self.offer_plan["number"], [r["number"] for r in advice["results"]])
         replay = self.call("post", "assist", dict(question=self.job_info["number"] + " 本票毛利"))
-        self.assertIn(expected, replay["answer"])
+        self.assertIn("实际业务毛利 " + expected, replay["answer"])
         self.assertEqual(self.provider.call_count, 1)
         self.retrace()
         self.assertIn("ops_shipment", self.tables)

@@ -10,7 +10,9 @@ from rest_framework.exceptions import ValidationError
 
 from ..actions.definition import check_keys
 from ..metrics.charges import billed_lines
-from ..metrics.profit import PROFIT, job_values
+from ..metrics.profit import MIXED as FX
+from ..metrics.profit import PROFIT, UNPAIRED, job_values
+from ..metrics.profit import UNBILLED as OPEN
 from ..metrics.valuation import Valuation
 from ..models import Charge, Stage
 from ..money import digits, formatted
@@ -20,9 +22,6 @@ ZERO = Decimal("0")
 UNKNOWN = "未分类应付|Unclassified payable"
 NO_DEST = "没有目的地应付|No destination payable"
 NO_BASE = "缺原应付预估|Missing original AP estimate"
-OPEN = "费用尚未全部开账|Unbilled charges"
-UNPAIRED = "缺有效收入或成本|Missing effective revenue or cost"
-FX = "跨币种缺指定折算表|Mixed currencies without a rate sheet"
 RATE = "所选汇率表覆盖不全|Incomplete exchange coverage"
 CANCELLED = "单票已取消|Cancelled shipment"
 
@@ -83,19 +82,17 @@ def totals(row, lines, fx):
     parts = job_values(lines, None, money)
     if fx and fx.take_missing():
         return missing(MONEY, RATE)
-    actual = parts["billed_profit"]
+    actual = parts.get("actual_profit")
     revenue = parts["billed_revenue"]
     row.values.update(
         actual_currency=money.target,
         actual_revenue=revenue,
         actual_cost=parts["billed_cost"],
         actual_profit=actual,
-        margin_pct=ratio(actual, revenue),
+        margin_pct=ratio(actual, revenue) if actual is not None else None,
     )
-    if any(c.state == "estimated" for c, _ in lines):
-        missing(("actual_profit", "margin_pct"), OPEN)
-    elif len({c.direction for c, _ in lines}) != 2 or revenue <= ZERO:
-        missing(("actual_profit", "margin_pct"), UNPAIRED)
+    if reason := parts["actual_reason"]:
+        missing(("actual_profit", "margin_pct"), reason)
     payable = [(c, tax) for c, tax in lines if c.direction == "AP"]
     destination = [(c, tax) for c, tax in payable if c.cost_stage == "destination"]
     group = ("destination_cost", "destination_estimate", "destination_overrun_pct")

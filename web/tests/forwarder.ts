@@ -191,11 +191,13 @@ export async function staff(browser: Browser, p: Page, add: Add, mode: Mode, dir
     )
   const at = (d: number, h: number) => day(d) + "T" + String(h).padStart(2, "0") + ":00:00Z"
   async function capture(page: Page, stage: string) {
-    if (process.env.PORTFOLD_ACCEPTANCE_IMAGES === "1")
+    if (process.env.PORTFOLD_ACCEPTANCE_IMAGES === "1") {
+      await expect(page.locator(".toast:not(.bad)")).not.toBeVisible()
       await page.screenshot({
         path: "../.local/companion-" + prefix + "-" + stage + ".png",
         animations: "disabled",
       })
+    }
   }
   async function done() {
     await Promise.all(seats.map((s) => s.page.close()))

@@ -257,9 +257,18 @@ def quotes(quote, money, attrs):
     return both if included else None
 
 
-def job_values(charges, quoted, money, attrs=None):
+MIXED = "跨币种缺指定折算表|Mixed currencies without a rate sheet"
+UNBILLED = "费用尚未全部开账|Unbilled charges"
+UNPAIRED = "缺有效收入或成本|Missing effective revenue or cost"
+
+
+def job_values(charges, quoted, money, attrs=None, *, mixed=False):
     v = defaultdict(lambda: ZERO)
+    sides = set()
+    pending = False
     for c, tax in charges:
+        sides.add(c.direction)
+        pending |= c.state == "estimated"
         gross, vat, details = split(c, tax, money)
         if attrs is not None:
             attrs.extend(details)
@@ -278,6 +287,23 @@ def job_values(charges, quoted, money, attrs=None):
                 v["ap_delta"] += net - initial
     v["profit"] = v["revenue"] - v["cost"]
     v["billed_profit"] = v["billed_revenue"] - v["billed_cost"]
+    # The billed subtotal can contain only one side. The actual cohort must
+    # use the same complete revenue/cost pairs as the business explorer.
+    reason = ""
+    if mixed:
+        reason = MIXED
+    elif pending:
+        reason = UNBILLED
+    elif len(sides) != 2 or v["billed_revenue"] <= ZERO:
+        reason = UNPAIRED
+    v["actual_reason"] = reason
+    v["actual_jobs"] = int(not reason)
+    v["incomplete_jobs"] = int(bool(reason))
+    if not reason:
+        v["actual_profit"] = v["billed_profit"]
+        v["actual_margin_pct"] = v["billed_profit"]
+    elif attrs is not None:
+        attrs.append(extra("实际毛利待核|Actual profit unavailable", reason))
     v["estimated_profit"] = v["estimated_revenue"] - v["estimated_cost"]
     v["margin_pct"] = v["profit"]
     v["negative"] = int(v["profit"] < 0)
@@ -305,13 +331,30 @@ def results(ws, q):
         source = charge_set(ws, q).filter(shipment_id__in=ids, pass_through=False)
         for c, tax, _ in billed_lines(source):
             charges[c.shipment_id].append((c, tax))
+        # Native reports retain their selected currency, but other active
+        # currencies prevent that slice from becoming a whole-job actual.
+        mixed = set()
+        if not q.money.sheet:
+            mixed = set(
+                Charge.objects.filter(
+                    workspace=ws,
+                    shipment_id__in=charges,
+                    pass_through=False,
+                    opening_balance__isnull=True,
+                )
+                .exclude(state="void")
+                .exclude(currency=q.money.target)
+                .order_by()
+                .values_list("shipment_id", flat=True)
+                .distinct()
+            )
         for j in batch:
             attrs = job_links(j)
             quote = accepted[j.quote_id] if j.quote_id else None
             quoted = quotes(quote, q.money, attrs)
             if not quoted and not charges[j.pk]:
                 continue
-            v = job_values(charges[j.pk], quoted, q.money, attrs)
+            v = job_values(charges[j.pk], quoted, q.money, attrs, mixed=j.pk in mixed)
             yield Fact(
                 day(j, q.by),
                 j.number,
@@ -379,6 +422,23 @@ PROFIT = Report(
             "已开应付未税额减对应行开账前预估。|Billed AP less tax and the corresponding pre-bill estimate.",
             True,
         ),
+        amount(
+            "actual_profit",
+            "实际业务毛利|Actual gross profit",
+            "仅限应收应付已开齐且未税收入为正的单票。跨币种须使用指定汇率表。|Fully billed jobs with both sides and positive net revenue. Mixed currencies require an approved rate sheet.",
+            observed=True,
+        ),
+        Measure(
+            "actual_margin_pct",
+            "实际毛利率|Actual gross margin",
+            "%",
+            mode="ratio",
+            places=2,
+            base="billed_revenue",
+            note="实际业务毛利合计 ÷ 对应票的已开未税收入合计。|Actual profit over net billed revenue from the same eligible jobs.",
+        ),
+        Measure("actual_jobs", "可核实毛利票数|Jobs with actual profit"),
+        Measure("incomplete_jobs", "实际毛利待核票数|Jobs awaiting actual profit"),
         count("jobs", "业务票数|Jobs"),
         Measure("negative", "亏损票数|Loss-making jobs"),
     ),

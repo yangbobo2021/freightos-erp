@@ -98,6 +98,82 @@ class Results(Ask, EarningsCase):
         billed = sum(Decimal(values(self.inspect(r["to"]))["billed_AR"]) for r in reports)
         self.assertEqual(billed, Decimal("165.78"))
 
+    def test_actual_vs_projected_margin_mixed_cohort_revision_and_cash_reversal(self):
+        revenue = dict(self.charge(amount="109"), tax="9.00")
+        cost = dict(self.charge(direction="AP", amount="72"), tax="2.00")
+        more = self.charge(1, amount="300")
+        more_ap = self.charge(1, amount="280", direction="AP")
+        self.approve(revenue, more)
+        empty = self.report(currency="USD", metric="actual_profit")
+        self.assertIsNone(values(empty)["actual_profit"])
+        self.assertEqual(values(empty)["billed_profit"], "400.00")
+        self.assertEqual(values(empty)["incomplete_jobs"], "2")
+        self.assertIsNone(values(empty)["actual_margin_pct"])
+        first = self.ask(self.jobs[0]["number"] + " 实际毛利")
+        self.assertIn("费用尚未全部开账", first["answer"])
+
+        bill = self.approve(cost, reference="AP-01", evidence="Supplier invoice 01")
+
+        def actual():
+            return self.find()["financial"]["currencies"]["USD"]
+
+        current = actual()
+        self.assertIsNone(current["actual_reason"])
+        self.assertEqual(current["profit"]["actual_profit"], "30.00")
+        self.assertEqual(current["profit"], values(self.inspect(current["profit_report"])))
+        self.assertIn("metric=actual_profit", current["profit_report"])
+        group = self.report(metric="actual_margin_pct")
+        self.assertEqual(values(group)["actual_margin_pct"], "30.00")
+        self.assertEqual(group["current"]["measures"]["actual_margin_pct"]["denominator"], "100.00")
+        self.assertEqual(values(group)["actual_jobs"], "1")
+        self.assertEqual(values(group)["incomplete_jobs"], "1")
+        self.assertEqual(values(group)["profit"], "50.00")
+        missing = self.report(metric="actual_profit", include="absent")
+        self.assertEqual([r["number"] for r in missing["results"]], [self.jobs[1]["number"]])
+        self.assertIn("费用尚未全部开账", str(missing["results"]))
+        self.approve(more_ap, reference="AP-02", evidence="Supplier invoice 02")
+        group = self.report(metric="actual_margin_pct")
+        self.assertEqual(values(group)["actual_margin_pct"], "12.50")
+        self.assertEqual(group["current"]["measures"]["actual_margin_pct"]["denominator"], "400.00")
+        self.assertEqual(values(group)["actual_profit"], "50.00")
+        self.assertEqual(values(group)["actual_jobs"], "2")
+        self.assertEqual(values(group)["incomplete_jobs"], "0")
+        self.adjust(bill, kind="reduce", items=[dict(charge=cost["charge"], amount="11", tax="1")])
+        self.assertEqual(actual()["profit"]["actual_profit"], "40.00")
+        self.assertIn("实际业务毛利 40.00", self.ask("本票实际毛利", first)["answer"])
+        pay = self.bank(revenue["charge"], "109")
+        self.assertEqual(actual()["profit"]["actual_profit"], "40.00")
+        self.back(pay)
+        self.assertEqual(actual()["profit"]["actual_profit"], "40.00")
+        self.assertEqual(actual()["costs"]["unpaid_AR"], "109.00")
+        for prompt, metric, value in (
+            ("本月美元实际业务毛利", "actual_profit", "60.00"),
+            ("本月美元实际毛利率", "actual_margin_pct", "15.00"),
+            ("Actual gross margin this month in USD", "actual_margin_pct", "15.00"),
+        ):
+            result = self.ask(prompt)["proof"]["report"]
+            self.assertEqual(result["value"], value)
+            self.assertEqual(result["metric"], metric)
+
+    def test_other_billed_currency_requires_conversion_for_the_whole_job(self):
+        self.approve(self.charge(amount="120"))
+        self.approve(
+            self.charge(direction="AP", amount="60"), reference="AP-60", evidence="Bill 60"
+        )
+        self.approve(
+            self.charge(direction="AP", currency="JPY", amount="1800"),
+            reference="AP-JPY",
+            evidence="Supplier invoice JPY",
+        )
+        rows = self.find()["financial"]["currencies"]
+        for code, row in rows.items():
+            self.assertIsNone(row["profit"]["actual_profit"])
+            self.assertIn("跨币种缺指定折算表", row["actual_reason"])
+            self.assertEqual(row["profit"], values(self.report(currency=code)))
+        report = self.report(currency="USD", sheet=self.rate(), metric="actual_profit")
+        self.assertEqual(values(report)["actual_profit"], "48.00")
+        self.assertEqual(values(report)["actual_margin_pct"], "40.00")
+
     def test_scope_empty_currency_and_role_specific_sources(self):
         self.assertFalse(self.find()["financial"]["currencies"])
         money = self.charge(direction="AP", amount="911.29")

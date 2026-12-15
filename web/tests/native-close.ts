@@ -233,26 +233,41 @@ async function readBack(f: File, move: Move, bank: Close, raw: Originals) {
   const p = manager.page
   await button(p, "业务结果").click()
   const result = p.getByRole("region", { name: "单票表现" })
-  await expect(result.locator(".job-result-numbers dd").first()).toHaveText(expected)
+  await expect(result.locator(".job-result-numbers dt").first()).toHaveText("实际业务毛利")
+  await expect(result.locator(".job-result-numbers dd")).toHaveText([
+    expected,
+    air ? "25.83%" : "31.88%",
+    "0.00",
+    "0.00",
+  ])
   const total = (await manager.read(url + "/outcome")).financial.currencies[currency]
   expect(total.open_count).toBe(0)
-  expect(total.profit).toMatchObject({ profit: expected, cost_delta: "45.00", billed_profit: expected })
+  expect(total.profit).toMatchObject({
+    profit: expected,
+    cost_delta: "45.00",
+    billed_profit: expected,
+    actual_profit: expected,
+  })
   await result.locator(".job-result-numbers").evaluate((e) => e.scrollIntoView({ block: "center" }))
   await capture(p, "result")
   await link(result, "核对本票毛利报表").click()
   await expect(p.locator(".mt-records")).toContainText(job.number)
+  await expect(p).toHaveURL(/metric=actual_profit/)
+  await expect(p.locator(".mt-kpis")).toContainText("实际毛利待核票数")
+  await expect(p.locator(".mt-kpis [aria-pressed=true]")).toContainText(expected)
   const report = await manager.read(
     "/performance?report=profit&currency=" + currency + "&from_on=" + day(-1) + "&through=" + day(),
   )
   expect(report.current.count).toBe(1)
   expect(report.current.measures.profit.value).toBe(expected)
+  expect(report.current.measures.actual_profit.value).toBe(expected)
   expect(report.results[0].number).toBe(job.number)
   const audit = await manager.read("/performance?report=advice&from_on=" + day(-1) + "&through=" + day())
   expect(audit.current.measures.settled.value).toBe("100.00")
   expect(audit.results.map((x: Entry) => x.number)).toContain(plan.number)
   await p.goto(url + "?tab=results")
   await button(p, "核对本票毛利").click()
-  await expect(dialog(p).locator(".answer .prose")).toContainText(expected)
+  await expect(dialog(p).locator(".answer .prose")).toContainText("实际业务毛利 " + expected)
   await button(dialog(p), "收起助手").click()
   await link(p, "回查本票凭据").click()
   const proof = p.getByRole("region", { name: "本票业务凭据" })
