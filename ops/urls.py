@@ -38,6 +38,7 @@ from .interfaces.catalogue import Directory, RecordFacts
 from .interfaces.evidence import Download, Timeline
 from .interfaces.retention import Inventory, Policy, Retained
 from .interfaces.threads import Prepare, Thread, Threads, Transfer
+from .interfaces.views import Adjust
 from .ledger import Remittances
 from .metrics.branches import Branches
 from .metrics.saved import SavedViews
@@ -176,6 +177,7 @@ urlpatterns = (
         path("performance/branches/", Branches.as_view()),
         path("analytics/", Analytics.as_view()),
         path("assist/", WorkAssistant.as_view()),
+        path("views/adjust/", Adjust.as_view()),
         path("threads/", Threads.as_view()),
         path("threads/<uuid:uid>/", Thread.as_view()),
         path("threads/<uuid:uid>/transfer/", Transfer.as_view()),

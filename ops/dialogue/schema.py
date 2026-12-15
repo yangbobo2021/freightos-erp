@@ -37,6 +37,7 @@ class View(s.Serializer):
     sort = s.ListField(child=s.RegexField(r"^-?[a-zA-Z0-9_.]{1,96}$"), max_length=8, required=False)
     group = s.ListField(child=s.RegexField(NAME), max_length=6, required=False)
     selected = s.ListField(max_length=100, required=False)
+    visible = s.ListField(max_length=100, required=False)
     highlight = s.ListField(max_length=100, required=False)
     evidence = s.ListField(max_length=100, required=False)
     layout = s.ChoiceField(choices=["table", "cards", "chart", "record"], required=False)
@@ -80,7 +81,7 @@ def checked(values, thread=None):
         view = data["view"] = valid(View(), data["view"])
         if view.get("route", "").startswith("//"):
             raise ValidationError("任务中不支持这些字段。")
-        for field in ("selected", "highlight", "evidence"):
+        for field in ("selected", "highlight", "evidence", "visible"):
             if field in view:
                 view[field] = normalize(view[field])
     if "draft" in data:

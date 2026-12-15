@@ -248,3 +248,4 @@ meta.md       规约的规约
 | [evidence.md](packages/evidence.md) | 业务事实、原件与处置 |
 | [actions.md](packages/actions.md) | 业务动作与确认 |
 | [threads.md](packages/threads.md) | 持续对话与岗位交接 |
+| [interaction.md](packages/interaction.md) | 视图指令与人工接管 |

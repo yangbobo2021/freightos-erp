@@ -2184,5 +2184,10 @@
   "请指定要更新的任务内容。": "Specify the task changes.",
   "请选择仍可接手的本机构在岗人员。": "Select an active colleague in this office.",
   "请从单证或录入页面办理此项业务。": "Use the document or intake screen for this operation.",
-  "任务草稿或经办人已变化，请重新预览。": "The draft or assignee changed. Prepare a new preview."
+  "任务草稿或经办人已变化，请重新预览。": "The draft or assignee changed. Prepare a new preview.",
+  "视图中有无法识别的条件，请检查后重试。": "Some view instructions were not recognized. Review all conditions and try again.",
+  "当前位置没有可选的记录。": "There is no row at that position.",
+  "请先选中一条业务记录。": "Select a record first.",
+  "请保留至少一列。": "Keep at least one column.",
+  "请先选中一张单票，再准备变更。": "Select one shipment before preparing a change."
 }

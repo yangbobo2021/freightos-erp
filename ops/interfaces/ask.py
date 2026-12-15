@@ -14,6 +14,7 @@ from ..models import Workspace
 from ..questions.context import SALT, principal, token
 from ..reading.commit import finish
 from .threads import identity
+from .views import interpret
 
 
 class Conversation(s.Serializer):
@@ -56,7 +57,13 @@ def response(turn):
 def prior(request, thread, view, carry):
     data = request.data
     selected = view.get("selected", [])
-    if thread and carry:
+    if (
+        thread
+        and carry
+        and all(
+            view.get(k) == thread.view.get(k) for k in ("kind", "selected", "filters", "definition")
+        )
+    ):
         if scope := thread.memory.get("scope"):
             data["context"] = token(request, scope)
         if thread.memory.get("shipment") and not data.get("shipment") and not data.get("context"):
@@ -93,9 +100,11 @@ class WorkAssistant(Assistant):
         words = s.CharField(max_length=1500).run_validation(words)
         selected = schema.selected(view)
         watched = references.freeze(request, selected)
-        prior(request, item, view, work["carry"])
+        interaction = interpret(request, item, view)
+        if interaction is None:
+            prior(request, item, view, work["carry"])
         try:
-            result = self.answer(request, item, view)
+            result = interaction if interaction is not None else self.answer(request, item, view)
         except ProviderError:
             if not work["fallback"] or request.data.get("mode") != "openai":
                 raise
@@ -106,6 +115,17 @@ class WorkAssistant(Assistant):
             return result
         reply = native(result.data)
         memory = remember(request, reply)
+        adjusted = reply.get("interaction")
+        if adjusted:
+            values["view"] = adjusted["view"]
+            if values.get("scope", item.scope if item else None) == "record" and not adjusted[
+                "view"
+            ].get("selected"):
+                values["scope"] = "view"
+            if "draft" in adjusted:
+                values["draft"] = adjusted["draft"]
+        else:
+            reply["level"] = 2 if reply.get("proof") or reply.get("offers") else 0
         # Recheck the grant and observed business versions after a slow provider response.
         with finish(request):
             if turn := service.previous(request, key, signature):
@@ -120,8 +140,12 @@ class WorkAssistant(Assistant):
                 seen.append({"kind": "shipments", "id": memory["shipment"]})
             if request.data.get("shipment"):
                 seen.append({"kind": "shipments", "id": request.data["shipment"]})
+            if adjusted:
+                if references.freeze(request, selected) != watched:
+                    raise Conflict()
+                selected = schema.selected(values["view"])
             frames = references.include(request, selected, seen)
-            if frames[: len(watched)] != watched:
+            if not adjusted and frames[: len(watched)] != watched:
                 raise Conflict()
             if not thread:
                 thread = service.open_thread(request, dict(title=words[:160], **values))
@@ -129,7 +153,10 @@ class WorkAssistant(Assistant):
                 thread.save(update_fields=["memory"])
             else:
                 draft = {k: v for k, v in thread.draft.items() if k != "question"}
-                revise(thread, memory=memory, draft=draft, context_at=thread.version + 1, **values)
+                if "draft" in values:
+                    values["proposal"] = None
+                values.setdefault("draft", draft)
+                revise(thread, memory=memory, context_at=thread.version + 1, **values)
             turn = service.record(
                 request,
                 thread,
