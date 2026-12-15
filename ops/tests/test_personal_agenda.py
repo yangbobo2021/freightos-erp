@@ -106,9 +106,15 @@ class PersonalWork(ProviderCase):
             "你好，今天我该跟进哪些事？",
             "我想看看今天需要跟进的任务",
             "我今天有什么待办？",
+            "我今天该做些什么？",
+            "帮我整理一下今天需要我跟进的事项",
+            "列一下今天我的待办",
+            "列出我今天的待办事项，逾期优先",
             "今天优先处理什么？",
             "What needs attention today?",
             "What tasks do I need to follow up on today?",
+            "Which of my tasks need tracking today?",
+            "Show my work for today, overdue first.",
             "What should I do today?",
             "What's on my plate today?",
         ):
@@ -124,6 +130,8 @@ class PersonalWork(ProviderCase):
             ("My open tasks", {}, 3),
             ("今天有哪些任务？", {"window": "due"}, 2),
             ("我今天有哪些未完成的任务？", {"window": "due"}, 2),
+            ("今天我有多少个未办结任务？", {"window": "due"}, 2),
+            ("Give me a summary of today's outstanding tasks", {"window": "due"}, 2),
             ("我今天到期的任务", {"window": "today"}, 1),
             ("Which of my tasks are due today?", {"window": "today"}, 1),
             ("我的逾期任务", {"window": "late"}, 1),
@@ -132,6 +140,8 @@ class PersonalWork(ProviderCase):
                 self.assertEqual(
                     self.check_queue(self.ask(text), nature="task", **filters)["total"], count
                 )
+        for question, window in (("What's due today?", "today"), ("哪些事逾期了？", "late")):
+            self.assertEqual(self.check_queue(self.ask(question), window=window)["total"], 1)
         self.use(other, self.workspace)
         self.assertIn("T0000004", self.ask(ORIGINAL)["answer"])
         self.use(self.owner, self.remote)
@@ -149,10 +159,13 @@ class PersonalWork(ProviderCase):
         self.check_queue(late, window="late")
         typed = self.ask("只看跟进任务", late)
         self.check_queue(typed, window="late", nature="task")
+        narrowed = self.ask("只看空运", typed)
+        self.assertNotIn("agenda", narrowed["proof"])
+        self.assertIn("超出了个人待办查询范围", narrowed["answer"])
         self.use(self.owner, self.workspace)
         task.completed_at = timezone.now()
         task.save()
-        fresh = self.ask("刷新", typed)
+        fresh = self.ask("刷新", narrowed)
         self.assertEqual(self.check_queue(fresh, window="late", nature="task")["total"], 0)
         self.assertTrue(fresh["proof"]["changed"])
         self.assertNotIn("Private TA", fresh["answer"])

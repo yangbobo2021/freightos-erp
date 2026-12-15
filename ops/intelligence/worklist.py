@@ -10,6 +10,7 @@ from unicodedata import normalize
 WORDS = {
     "refresh": r"重新查(?:询)?|再查(?:一遍|一次)?|刷新|更新一下|refresh|check again|recheck",
     "reset": r"不限时限|全部时限|所有时限|all dates|any date",
+    "late_first": r"已?(?:逾期|过期|超期)(?:的|事项|任务)?(?:优先|在前|排在前面)|(?:overdue|past due)(?: items| tasks)? first",
     "both": r"不限类型|全部类型|所有类型|all types|both types",
     "late": r"已?逾期|已?过期|已?超期|超时|过了截止时间|overdue|past due|late",
     "future": r"以后到期|将来到期|未来到期|尚未到期|upcoming|future",
@@ -24,14 +25,14 @@ WORDS = {
     "formal": r"正式任务|分派任务|已分派任务|跟进任务|assigned tasks?|formal tasks?",
     "task": r"任务|tasks?|assignments?",
     "signal": r"业务提醒|提醒|reminders?|alerts?",
-    "todo": r"待办(?:事项|清单|列表)?|待处理事项|工作清单|工作安排|工作计划|to[ -]?dos?(?: list)?|agenda|worklist|pending items?|on my plate",
-    "follow": r"跟[进踪]|跟催|盯[住下]?|追踪|追[一下]?|经办|关注|优先|安排|follow[ -]?up|track|attention|prioriti[sz]e|priorities|focus|keep an eye",
+    "todo": r"待办(?:事项|清单|列表)?[里中上]?|待处理事项|工作清单|工作安排|工作计划|to[ -]?dos?(?: list)?|agenda|worklist|pending items?|on my plate",
+    "follow": r"跟[进踪]|跟催|盯[住下]?|追踪|追[一下]?|经办|关注|优先|安排|follow[ -]?up|track(?:ing)?|attention|prioriti[sz]e|priorities|focus|keep an eye",
     "do": r"处理|办理|办|完成|应对|干|做|handle|do|deal with|take care of|work on|tackle",
     "work": r"事项|事情|事[儿项]?|工作|活儿?|work|things?|items?",
-    "open": r"尚未完成|还没(?:有)?完成|没(?:有)?完成|未(?:完成|结|处理|办完|解决)|待处理|在办|还没做完|open|outstanding|unfinished|pending|incomplete",
+    "open": r"尚未完成|还没(?:有)?完成|没(?:有)?完成|未(?:完成|结|处理|办完|办结|解决)|待处理|在办|还没做完|open|outstanding|unfinished|pending|incomplete",
     "all": r"全部|所有|all|everything",
-    "query": r"什么|哪[些几]|啥|几[项个条件]|多少|吗|[?]|what(?:'s)?|which|anything|how many",
-    "list": r"列[出举]|清单|列表|明细|查[看询]?|看[看下]?|显示|展示|说说|告诉|show|list|give|tell|find|check",
+    "query": r"些?什么|哪[些几]|啥|几[项个条件]|多少[项个条件]?|吗|[?]|what(?:'s)?|which|anything|how many",
+    "list": r"列(?:出|举|一下|下)|整理|清单|列表|明细|查[看询]?|看[看下]?|显示|展示|说说|告诉|show|list|give|tell|find|check|summary of",
     "glue": (
         r"请问|能不能|能否|可以|帮忙|麻烦|需要|应该|负责|分配|分派|还有|一下|想知道|想|是|必须|所有的|"
         r"的|该|有|给|要|需|得|应|先|最|重点|请|帮|为|都|还|待|在|去|一|下|了|吧|呢|啊|呀|项|件|和|及|与|包括|"
@@ -40,10 +41,10 @@ WORDS = {
 }
 TOKEN = re.compile("|".join(f"(?P<{name}>{pattern})(?![a-z])" for name, pattern in WORDS.items()))
 OTHER = re.compile(
-    r"这票|本票|该票|单票|工单|订舱|异常|报表|统计|按.+(?:分组|负责人|客户|运输方式)|任务数|任务量|任务率|"
+    r"这票|本票|该票|单票|工单|订舱|异常|报表|统计|平均|分组|按.*(?:负责人|客户|运输方式)|任务数|任务量|任务率|"
     r"新建|创建|建立|准备任务|起草|修改|任务(?:标题|名称|备注)|改为已|打开|进入|如何|怎么|^什么是|指标|视图|"
     r"^(?:please )?open (?:the )?(?:tasks|view)\b|"
-    r"\b(?:report|group by|by owner|per owner|metric|shipment|booking|exceptions?|create|draft|prepare|change task|how (?:do|can) i|go to)\b",
+    r"\b(?:report|average|task count|task punctuality|group by|by owner|per owner|metric|shipment|booking|exceptions?|create|draft|prepare|change task|how (?:do|can) i|go to)\b",
     re.I,
 )
 TIMING = re.compile(
@@ -56,7 +57,7 @@ OWNER = re.compile(
 )
 UNSUPPORTED = re.compile(
     r"客户|紧急|空运|海运|进口|出口|不要|排除|不含|不包括|除了|删除|新增|取消|转交|审批|已完成|"
-    r"标记|发送|通知|关闭|已办|办结|推迟|"
+    r"标记|发送|通知|关闭|已办|(?<!未)办结|推迟|"
     r"\b(?:urgent|except|exclude|without|not|completed|closed|complete|delete|approve|send|assign|reschedule|mark)\b"
 )
 
@@ -116,7 +117,7 @@ def compatible(text, selection):
         "due" if "today" in tags and "deadline" in tags else "late"
     ):
         return False
-    if "by" in tags and selection.window != "due":
+    if tags & {"by", "late_first"} and selection.window != "due":
         return False
     if "today" in tags and not tags & {"late", "by"}:
         if selection.window not in ("due", "today"):
@@ -165,18 +166,22 @@ def interpret(text, previous=None, *, tracking=False):
             return
     subjects = tags & {"task", "formal", "todo", "signal"}
     periods = tags & {"today", "late", "future", "none", "reset"}
-    edit = bool(tags & {"only", "change", "reset", "both", "refresh"})
+    edit = bool(tags & {"only", "change", "reset", "both", "refresh", "late_first"})
     followup = bool(previous and (edit or (periods and not subjects and "mine" not in tags)))
     personal = "mine" in tags or "today" in tags
     if previous and not subjects and TIMING.fullmatch(rest):
         return Request(None, followup=True, clarify="time")
+    if previous and edit and not subjects and UNSUPPORTED.search(words):
+        return Request(None, followup=True, clarify="filter")
     if not (
         subjects
         and (personal or edit or tags & {"list", "query", "todo"})
         or personal
         and tags & {"do", "follow", "work", "open"}
         or followup
-        and (subjects or periods or tags & {"both", "refresh"})
+        and (subjects or periods or tags & {"both", "refresh", "late_first"})
+        or "query" in tags
+        and ({"today", "deadline"} <= tags or {"late", "work"} <= tags)
     ):
         return
     if not subjects and rest:
@@ -209,6 +214,8 @@ def interpret(text, previous=None, *, tracking=False):
         return Request(None, followup, "time")
     elif not followup and not subjects and tags & {"do", "follow"} and "all" not in tags:
         window = "due"
+    if "late_first" in tags and window != "due":
+        return Request(None, followup, "filter")
     nature = old.get("nature", "")
     if "both" in tags or "signal" in tags and tags & {"task", "formal"}:
         nature = ""
