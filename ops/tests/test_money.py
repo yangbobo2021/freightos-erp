@@ -43,17 +43,28 @@ class MoneyTests(BusinessCase):
                 self.assertIn("value", response)
         self.assertFalse(CargoLine.objects.exists())
 
-        def retained(row, currency, value, name):
+        saved = {}
+
+        def retained(original, response, currency, value, name):
             expected = (currency, value, name)
-            self.assertEqual((row["currency"], row["value"], row["goods"]), expected)
-            actual = CargoLine.objects.get(pk=row["id"])
-            self.assertEqual(
-                (actual.currency, actual.value, actual.goods),
-                (currency, None if value is None else Decimal(value), name),
+            self.assertEqual(response["id"], original)
+            self.assertEqual((response["currency"], response["value"], response["goods"]), expected)
+            saved[original] = expected
+            self.assertCountEqual(
+                CargoLine.objects.values_list("pk", "shipment_id", "currency", "value", "goods"),
+                [
+                    (pk, job["id"], code, None if amount is None else Decimal(amount), goods)
+                    for pk, (code, amount, goods) in saved.items()
+                ],
             )
             proof = self.call("get", f"shipments/{job['id']}")["cargo_lines"]
-            (line,) = (entry for entry in proof if entry["id"] == row["id"])
-            self.assertEqual((line["currency"], line["value"], line["goods"]), expected)
+            self.assertCountEqual(
+                [
+                    (entry["id"], entry["currency"], entry["value"], entry["goods"])
+                    for entry in proof
+                ],
+                [(pk, *values) for pk, values in saved.items()],
+            )
 
         for code, amount, name in [
             ("KWD", "18.057", "Silk"),
@@ -61,32 +72,35 @@ class MoneyTests(BusinessCase):
             ("", None, "Linen"),
         ]:
             row = self.create("cargo", dict(data, currency=code, value=amount))
-            retained(row, code, amount, "Textiles")
+            self.assertNotIn(row["id"], saved)
+            retained(row["id"], row, code, amount, "Textiles")
             updated = self.call(
                 "patch", f"cargo/{row['id']}", dict(goods=name), version=row["version"]
             )
-            retained(updated, code, amount, name)
+            retained(row["id"], updated, code, amount, name)
         current = self.create("cargo", dict(data, currency="KWD", value="15.005"))
-        url = f"cargo/{current['id']}"
+        original = current["id"]
+        self.assertNotIn(original, saved)
+        url = f"cargo/{original}"
         self.call("patch", url, {"currency": "USD"}, 400, 1)
-        retained(current, "KWD", "15.005", "Textiles")
+        retained(original, current, "KWD", "15.005", "Textiles")
         legacy = CargoLine.objects.get(pk=current["id"])
         legacy.currency = "JPY"
         legacy.save(update_fields=["currency"])
-        retained(dict(current, currency="JPY"), "JPY", "15.005", "Textiles")
+        retained(original, dict(current, currency="JPY"), "JPY", "15.005", "Textiles")
         edited = self.call("patch", url, dict(goods="Fabric"), 200, 1)
-        retained(edited, "JPY", "15.005", "Fabric")
+        retained(original, edited, "JPY", "15.005", "Fabric")
         again = self.call("patch", url, dict(goods="Weave", currency="JPY", value="15.005"), 200, 2)
-        retained(again, "JPY", "15.005", "Weave")
+        retained(original, again, "JPY", "15.005", "Weave")
         self.call("patch", url, dict(value="15.006"), 400, 3)
         self.call("patch", url, dict(currency=""), 400, 3)
-        retained(again, "JPY", "15.005", "Weave")
+        retained(original, again, "JPY", "15.005", "Weave")
         zero = self.call("patch", url, dict(value=0), 200, 3)
-        retained(zero, "JPY", "0.000", "Weave")
+        retained(original, zero, "JPY", "0.000", "Weave")
         revised = self.call("patch", url, dict(currency="USD", value="19.09"), 200, 4)
-        retained(revised, "USD", "19.090", "Weave")
+        retained(original, revised, "USD", "19.090", "Weave")
         cleared = self.call("patch", url, dict(currency="", value=None), 200, 5)
-        retained(cleared, "", None, "Weave")
+        retained(original, cleared, "", None, "Weave")
 
     def test_currency_scale_quote_surcharges_weight_breaks_and_history(self):
         data = dict(

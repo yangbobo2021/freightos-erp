@@ -221,6 +221,16 @@ class OfficeScope(Comparing, BusinessCase):
         user = self.member("viewer")
         position = Membership.objects.create(workspace=self.west, user=user, role="viewer")
         manager = self.client
+        drafts = {}
+        for office in self.offices:
+            self.move(office)
+            charge = self.rows[office.pk][0][2]
+            line = dict(charge=charge["id"], version=charge["version"], amount=charge["amount"])
+            drafts[office.pk] = self.create(
+                "bills", dict(issue_on="2026-09-04", due_on="2026-10-03", lines=[line])
+            )
+        self.assertEqual(len({d["id"] for d in drafts.values()}), 3)
+        bill = drafts[self.west.pk]
         manager.credentials(HTTP_X_WORKSPACE=str(self.west.pk))
         employee = APIClient()
         employee.force_login(user)
@@ -292,6 +302,19 @@ class OfficeScope(Comparing, BusinessCase):
                 detail = self.call("get", f"shipments/{job['id']}")
                 self.assertEqual((detail["id"], detail["customer_name"]), (job["id"], c["name"]))
                 if money:
+                    listing = self.call("get", "bills")
+                    self.assertEqual(listing["count"], 1)
+                    self.assertEqual(
+                        [(b["id"], b["amount"]) for b in listing["results"]],
+                        [(bill["id"], fee["amount"])],
+                    )
+                    current = self.call("get", f"bills/{bill['id']}")
+                    self.assertEqual(
+                        [(line["charge"], line["amount"]) for line in current["lines"]],
+                        [(fee["id"], fee["amount"])],
+                    )
+                    for office in (self.workspace, self.remote):
+                        self.call("get", f"bills/{drafts[office.pk]['id']}", status=404)
                     self.assertEqual(detail["totals"]["USD"]["ar"], fee["amount"])
                     self.assertEqual(
                         self.call("get", f"charges/{fee['id']}")["amount"], fee["amount"]
@@ -301,6 +324,8 @@ class OfficeScope(Comparing, BusinessCase):
                     self.assertNotIn(fee["amount"], str(detail))
                     self.call("get", f"charges/{fee['id']}", status=403)
                     self.call("get", "bills", status=403)
+            if not money:
+                self.call("get", f"bills/{bill['id']}", status=403)
             job_ref = "ROLE-" + role
             created = self.call(
                 "post",
@@ -329,6 +354,8 @@ class OfficeScope(Comparing, BusinessCase):
                 expected_charges.append((self.west.pk, written["id"], job_ref, branch_b[1]["id"]))
             self.move(self.workspace)
             self.call("get", "charges", status=403)
+            self.call("get", "bills", status=403)
+            self.call("get", f"bills/{drafts[self.workspace.pk]['id']}", status=403)
             self.call("post", "customers", dict(name=job_ref), 403)
             self.call("get", f"shipments/{job['id']}", status=404)
         self.assertCountEqual(
