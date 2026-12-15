@@ -25,6 +25,7 @@ import { EvidencePanel, type Proof } from "./questions/proof"
 import { MetricCatalog } from "./questions/catalog"
 import { TrackingForm, type TrackingKey } from "./questions/tracking"
 
+import { availability, Fallback, NextReads, Origin, providerTitle } from "./companion/model"
 import { Frame } from "./companion/frame"
 import { SelectedJob } from "./companion/selection"
 import { Capture } from "./companion/input"
@@ -216,6 +217,9 @@ export function Assistant({
     task.amend({ question: text })
   }
   const enabled = ws.ai && staff.includes(ws.role) && !scope?.comparison
+  const localReason = availability(ws, !!session.sandbox, t)
+  const provider = providerTitle(ws.ai_provider, t)
+  const modelSelected = !!(remote && enabled && !tracking && !scope?.tracking)
   const picked =
     carry && !scope && !job && view.selected?.length === 1 && view.selected[0].kind === "shipments"
       ? view.selected[0]
@@ -294,6 +298,7 @@ export function Assistant({
     text: string,
     key?: TrackingKey,
     metric?: { selection: Record<string, string>; carry: boolean },
+    localChoice = false,
   ) {
     const question = text.trim()
     if (busy || !question || task.thread?.state === "done") return
@@ -302,7 +307,7 @@ export function Assistant({
     const ctrl = new AbortController()
     controller.current = ctrl
     try {
-      const include = metric ? metric.carry : !key && carry
+      const include = metric ? metric.carry : !key && carry && !localChoice
       const active =
         job?.shipment && !view.selected?.length && !metric && !key
           ? { ...view, selected: [{ kind: "shipments", id: job.shipment }] }
@@ -321,9 +326,9 @@ export function Assistant({
             : {
                 question,
                 lang,
-                context: scope?.context || undefined,
-                shipment: job?.shipment,
-                mode: remote && enabled && !scope?.tracking ? "openai" : "local",
+                context: !localChoice ? scope?.context || undefined : undefined,
+                shipment: !localChoice ? job?.shipment : undefined,
+                mode: modelSelected && !localChoice ? ws.ai_provider : "local",
               },
         question,
         active,
@@ -336,10 +341,10 @@ export function Assistant({
         else if (data.interaction?.view.evidence?.length) task.show("evidence")
         record((items) => [...items, { query: question, data }])
         if (metric) browse(false)
-        setScope(data.proof)
+        if (!data.guidance) setScope(data.proof)
         setTracking(undefined)
         const match = data.sources.find((s) => s.kind === "shipments" && !("path" in s))
-        if (data.interaction) setJob(undefined)
+        if (data.interaction || localChoice) setJob(undefined)
         else if (data.proof) {
           const shipment = data.proof.shipment ?? data.proof.plan?.shipment
           setJob(shipment ? { shipment, number: data.proof.title } : undefined)
@@ -374,13 +379,14 @@ export function Assistant({
         <div className="context-line">
           <button
             disabled={!enabled || busy || !!tracking || scope?.tracking}
-            className={remote && enabled && !tracking && !scope?.tracking ? "selected" : ""}
+            className={modelSelected ? "selected" : ""}
+            aria-pressed={modelSelected}
             title={
               scope?.comparison
                 ? t("仅在本地查询分支", "Local office comparison")
                 : !enabled
-                  ? t("管理员尚未启用或无使用权限", "Disabled or unavailable")
-                  : ""
+                  ? localReason
+                  : provider + " · " + ws.model
             }
             onClick={() => enable(!remote)}
           >
@@ -431,6 +437,18 @@ export function Assistant({
             </span>
           )}
         </div>
+        {!modelSelected && !tracking && !scope?.tracking && !scope?.comparison && (
+          <div className="pf-model-state">
+            <span>
+              {localReason || t("可选模型", "Available") + " · " + provider + " · " + ws.model}
+            </span>
+            {ws.role === "admin" && !session.sandbox && (
+              <Link to="/settings#assistant-model" onClick={collapse}>
+                {t("连接设置", "Model settings")}
+              </Link>
+            )}
+          </div>
+        )}
         <div className="chatlog" role="log">
           {task.thread?.more && (
             <button
@@ -529,21 +547,18 @@ export function Assistant({
               {entry.data && (
                 <div className="answer">
                   <div className="section-header">
-                    <small>
-                      <Sparkles size={14} />{" "}
-                      {entry.data.mode === "openai" ? ws.model : t("本地规则", "Local rules")}
-                    </small>
+                    <Origin reply={entry.data} />
                     <Copy value={entry.data.answer} />
                   </div>
-                  {entry.data.degraded && (
-                    <Flag>
-                      {t(
-                        "外部模型不可用，已用本地业务规则重新核对。",
-                        "Model unavailable. Rechecked with local rules.",
-                      )}
-                    </Flag>
-                  )}
+                  {entry.data.degraded && <Fallback reply={entry.data} />}
                   <p className="prose">{entry.data.answer}</p>
+                  {i === results.length - 1 && (
+                    <NextReads
+                      reply={entry.data}
+                      disabled={busy || !!query.trim() || task.thread?.state === "done"}
+                      onChoose={(title) => void request(title, undefined, undefined, true)}
+                    />
+                  )}
                   {entry.data.suggestion && (
                     <div className="actions">
                       <button
@@ -601,7 +616,9 @@ export function Assistant({
           {busy && (
             <div className="actions muted">
               <Spinner />
-              {t("正在核对业务记录…", "Reviewing records…")}
+              {modelSelected
+                ? t("正在处理问题…", "Working on your question…")
+                : t("正在核对业务记录…", "Reviewing records…")}
             </div>
           )}
           <div ref={bottom} />
@@ -647,7 +664,12 @@ export function Assistant({
                     </button>
                   </>
                 )}
-                {(scope?.options.length || scope?.tracking ? scope.options : prompts).map((text) => (
+                {(scope?.options.length || scope?.tracking
+                  ? scope.options
+                  : results.at(-1)?.data?.guidance?.options.length
+                    ? []
+                    : prompts
+                ).map((text) => (
                   <button className="source" key={text} disabled={busy} onClick={() => request(text)}>
                     {text}
                   </button>
@@ -710,8 +732,10 @@ export function Assistant({
                   )
                 : remote && enabled
                   ? t(
-                      "OpenAI 可接收问题和相关资料。字段辨认仅发送字段短语和可见选项，报表识别仅发送问题和选项，账单核对在本地完成。",
-                      "OpenAI may receive your question and context. Field matching sends only the phrase and allowed choices. Report selection sends the question and choices. Bill checks stay local.",
+                      provider +
+                        " 可接收问题及相关摘要。普通对话与报表识别只发本次问题和选项，字段辨认仅发字段短语和选项。账单核对在本地完成。",
+                      provider +
+                        " may receive questions and summaries. Chat and report routing use the question and options only. Field matching uses the phrase and options. Bills stay local.",
                     )
                   : t(
                       "对话和草稿在本机构留存。业务变更需预览确认。",

@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { providerTitle } from "./companion/model"
 import { RelatedPlans } from "./outcomes/related"
 import { SourceLine, sourceLabel, ModelEvidence, TableNotes } from "./reading"
 import { SheetPanel } from "./loadsheet/panel"
@@ -169,7 +170,7 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
     if (isMail && row.conflicts.includes(key)) confirm({ ...confirmed, [key]: value })
     checkedScan({ ...scanChecked, [key]: value })
   }
-  async function extract(mode: "vision" | "openai", attachment?: number) {
+  async function extract(mode: "vision" | "external", attachment?: number) {
     if (extracting || changed) return
     if (mode === "vision" && scans.length >= 20 && !scans.some((s) => s.attachment === attachment)) {
       fail(
@@ -185,9 +186,14 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
     try {
       const data = await api<
         | (Scan & { mode: "vision" })
-        | { mode: "openai"; checks: Record<string, ProviderCheck>; proposal: number }
+        | { mode: "openai" | "bigmodel"; checks: Record<string, ProviderCheck>; proposal: number }
       >("assist", {
-        data: { id: row.id, purpose: isMail ? "inbox" : "document", mode, attachment },
+        data: {
+          id: row.id,
+          purpose: isMail ? "inbox" : "document",
+          mode: mode === "vision" ? mode : workspace.ai_provider,
+          attachment,
+        },
       })
       if (data.mode === "vision") {
         const name = isMail
@@ -636,15 +642,19 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
                       type="button"
                       className="btn ai"
                       disabled={extracting || changed || submit.busy}
-                      onClick={() => extract("openai")}
+                      onClick={() => extract("external")}
                     >
                       {extracting ? <Spinner /> : <Sparkles size={15} />}
                       {t("请求 AI 提取", "Ask AI to extract")}
                     </button>
                     <small>
                       {t(
-                        "点击将向 OpenAI 发送本次原文或图片。结果需手动采用。",
-                        "Sends this text or image to OpenAI. Review suggestions before applying.",
+                        "点击将向 " +
+                          providerTitle(workspace.ai_provider, t) +
+                          " 发送本次原文或图片。结果需手动采用。",
+                        "Sends this text or image to " +
+                          providerTitle(workspace.ai_provider, t) +
+                          ". Review suggestions before applying.",
                       )}
                     </small>
                   </div>

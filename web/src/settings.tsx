@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Users, UserPlus, Settings2, KeyRound, Sparkles, ShieldCheck } from "lucide-react"
 import { useApp, useLang, useQuery } from "./api"
 import { Link } from "react-router-dom"
+import { availability, ModelCheck, providerTitle } from "./companion/model"
 import { roles, timestamp, finance, ops, leads } from "./labels"
 import { Flag, FormFooter, Heading, Modal, Status, useSubmit, Load } from "./ui"
 import { policies } from "./billing/basis"
@@ -199,8 +200,14 @@ export function Password({ close }: Close) {
 }
 export function Settings() {
   const { t, follow } = useLang(),
-    { workspace: ws, user, members, reloadSession } = useApp()
+    { workspace: ws, user, members, reloadSession, session } = useApp()
   const admin = ws.role === "admin"
+  const provider = providerTitle(ws.ai_provider, t)
+  const why = availability(ws, !!session.sandbox, t)
+  useEffect(() => {
+    if (window.location.hash === "#assistant-model")
+      document.getElementById("assistant-model")?.scrollIntoView({ block: "center" })
+  }, [])
   const invites = useQuery<Invite[]>(admin ? "invitations" : null)
   const [modal, set] = useState<Member | "invite" | "password">()
   const [action, run] = useState<Operation>()
@@ -377,19 +384,42 @@ export function Settings() {
                 </p>
               </div>
               <div>
-                <h3>{ws.provider ? ws.model : t("外部 AI 未配置", "External AI not configured")}</h3>
+                <h3 id="assistant-model">
+                  {ws.model
+                    ? provider + " · " + ws.model
+                    : t("外部 AI 未配置", "External AI not configured")}
+                </h3>
                 <p className="hint">
-                  {ws.provider
-                    ? t(
-                        "启用后，非只读成员可以逐次请求模型分析选中的业务资料。",
-                        "Once enabled, non-viewers can request analysis of selected records.",
-                      )
-                    : t(
-                        "由实例维护者在服务端配置 PORTFOLD_OPENAI_API_KEY。",
-                        "The server operator can set PORTFOLD_OPENAI_API_KEY.",
-                      )}
+                  {why ||
+                    t(
+                      "已授权。用助手时可在本地与外部模型之间切换。",
+                      "Approved. Switch between local and model assistance in the assistant.",
+                    )}
                 </p>
+                {ws.ai_training_only && ws.training && (
+                  <p className="hint">
+                    {t(
+                      "本机测试仅供培训空间使用，请使用虚构资料。",
+                      "Local testing is limited to training workspaces. Use fictional data.",
+                    )}
+                  </p>
+                )}
+                {!session.sandbox && !ws.provider && !ws.ai_training_only && admin && (
+                  <p className="hint pf-config-help">
+                    {t(
+                      "由维护者在服务端选择服务商并配置密钥。智谱使用标准 API，编程套餐不适用。请勿在对话里粘贴密钥。",
+                      "Configure the provider and key on the server. Zhipu requires the standard API. Keep credentials out of chat.",
+                    )}
+                    <br />
+                    <code>PORTFOLD_AI_PROVIDER=bigmodel</code>
+                    <br />
+                    <code>PORTFOLD_GLM_API_KEY_FILE</code>
+                    {t(" 或 ", " or ")}
+                    <code>PORTFOLD_OPENAI_API_KEY_FILE</code>
+                  </p>
+                )}
               </div>
+              {admin && ws.ai && <ModelCheck key={ws.ai_provider + ":" + ws.model} />}
               {admin && ws.provider && (
                 <div>
                   <button
@@ -400,14 +430,22 @@ export function Settings() {
                           ? t("关闭外部模型", "Disable external AI")
                           : t("启用外部模型", "Enable external AI"),
                         path: "team",
-                        values: { action: "ai", active: !ws.ai },
+                        values: { action: "ai", active: !ws.ai, provider: ws.ai_provider },
                         body: (
                           <Flag>
                             {ws.ai
                               ? t("保留本地规则功能。", "Local rules stay available.")
                               : t(
-                                  "外部分析会向 OpenAI 发送用户所选业务上下文、原文或图片，可能产生 API 费用。请确认你有权共享这些内容。",
-                                  "Selected context, text or images are sent to OpenAI on request. Check sharing permissions and possible API costs.",
+                                  "启用 " +
+                                    provider +
+                                    " · " +
+                                    ws.model +
+                                    " 后，成员可选择发送问题、相关摘要、原文或图片。调用可能产生 API 费用。请确认资料可共享。",
+                                  "Members can choose to send questions, summaries, text or images to " +
+                                    provider +
+                                    " · " +
+                                    ws.model +
+                                    ". Check sharing permissions and possible API costs.",
                                 )}
                           </Flag>
                         ),

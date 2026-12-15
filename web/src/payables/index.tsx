@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { providerTitle } from "../companion/model"
 import { useState, useRef, useEffect } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { FileUp, Search, Sparkles, FileText, ArrowRight } from "lucide-react"
@@ -279,8 +280,12 @@ function Process({ x, code, close }: { x: Source; code: Command; close: () => vo
               {sharing && (
                 <Flag>
                   {t(
-                    "本次将把这份原件的文本或图片发送给 OpenAI。请先确认资料可对外提供。",
-                    "This sends this document’s text or image to OpenAI. Check that you may share it.",
+                    "本次将把这份原件的文本或图片发送给 " +
+                      providerTitle(workspace.ai_provider, t) +
+                      "。请先确认资料可对外提供。",
+                    "This sends this document’s text or image to " +
+                      providerTitle(workspace.ai_provider, t) +
+                      ". Check that you may share it.",
                   )}{" "}
                   · {workspace.model}
                 </Flag>

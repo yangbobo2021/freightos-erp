@@ -113,6 +113,9 @@ def main():
         from portfold.verification import forwarding_only
         from scripts.fixture_provider import respond
 
+        provider = os.environ.get("PORTFOLD_BROWSER_PROVIDER", "openai")
+        if provider not in ("openai", "bigmodel", "none"):
+            raise RuntimeError("Unknown offline fixture")
         assets = {}
         if os.environ.get("PORTFOLD_TEST_ASSETS") == "isolated":
             path = base / ".local/test-dist/assets"
@@ -123,7 +126,10 @@ def main():
             nullcontext() if extended else forwarding_only(),
             patch("ops.assistant.httpx.post", new=respond),
             override_settings(
-                OPENAI_API_KEY="local-browser-fixture",
+                AI_PROVIDER="bigmodel" if provider == "bigmodel" else "openai",
+                GLM_API_KEY="local-glm-fixture" if provider == "bigmodel" else "",
+                AI_TRAINING_ONLY=False,
+                OPENAI_API_KEY="local-browser-fixture" if provider == "openai" else "",
                 OPENAI_MODEL="offline-browser-fixture",
                 **assets,
             ),

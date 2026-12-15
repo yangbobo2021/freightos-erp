@@ -291,8 +291,12 @@ function App() {
   // Remounting WorkspaceApp still clears all reads on membership/version changes.
   const read = useMemo(() => createClient(lang, "", workspace?.id), [lang, workspace?.id])
   const api = useMemo(
-    () => Object.assign(createClient(lang, session?.csrf || "", workspace?.id), { read }),
-    [lang, session?.csrf, workspace?.id, read],
+    () =>
+      Object.assign(
+        createClient(lang, session?.csrf || "", workspace?.id, undefined, workspace?.ai_provider),
+        { read },
+      ),
+    [lang, session?.csrf, workspace?.id, workspace?.ai_provider, read],
   )
   const choose = useCallback((id: number) => {
     setSelected(id)

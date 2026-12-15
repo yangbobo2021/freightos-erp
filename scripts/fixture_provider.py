@@ -6,11 +6,55 @@ import json as codec
 import httpx
 
 
-def respond(url, *, json, headers, timeout):
+def conversation(context):
+    assert set(context) == {"question", "options"}
+    assert "bills" in context["options"] and "volume" in context["options"]
+    if context["question"] == "你好":
+        return dict(
+            kind="welcome",
+            answer="你好！我是港序助手。这是离线测试回复。",
+            options=["priorities", "volume"],
+        )
+    if context["question"] == "我可以做什么？":
+        return dict(
+            kind="welcome",
+            answer="可以核对今天的待办、按运输方式查看票量，或查看账单。",
+            options=["priorities", "volume", "bills"],
+        )
+    if context["question"] == "你能做什么？":
+        raise httpx.ReadTimeout("Simulated timeout")
+    raise AssertionError("Unexpected simulated question")
+
+
+def respond(url, *, json, headers, timeout, **transport):
+    if url == "https://open.bigmodel.cn/api/paas/v4/chat/completions":
+        assert headers == {"Authorization": "Bearer local-glm-fixture"}
+        assert transport == dict(trust_env=False, follow_redirects=False)
+        assert json["model"] == "glm-5.3-flash" and json["stream"] is False
+        assert json["response_format"] == {"type": "json_object"}
+        body = conversation(codec.loads(json["messages"][1]["content"]))
+        return httpx.Response(
+            200,
+            json={
+                "model": json["model"],
+                "choices": [
+                    {
+                        "finish_reason": "stop",
+                        "message": {
+                            "role": "assistant",
+                            "content": codec.dumps(body, ensure_ascii=False),
+                        },
+                    }
+                ],
+                "usage": {"prompt_tokens": 15, "completion_tokens": 6, "total_tokens": 21},
+            },
+        )
     assert url == "https://api.openai.com/v1/responses"
     assert json["model"] == "offline-browser-fixture" and json["store"] is False
     assert len(json["input"]) == 1 and len(json["input"][0]["content"]) == 1
     context = codec.loads(json["input"][0]["content"][0]["text"])
+    if set(context) == {"question", "options"}:
+        return completed(url, conversation(context))
     if set(context) == {"phrase", "fields"}:
         assert context["phrase"] == "含包装的重量"
         assert context["fields"]["weight"]["unit"] == "kg"

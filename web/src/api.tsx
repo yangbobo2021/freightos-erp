@@ -49,6 +49,7 @@ export function createClient(
   csrf: string,
   workspace?: number,
   customer?: { id: number; version: number },
+  provider?: Workspace["ai_provider"],
 ): Client {
   return async <T,>(path: string, options: Options = {}) => {
     const headers = new Headers()
@@ -60,6 +61,7 @@ export function createClient(
     }
     let body
     if (options.data !== undefined) {
+      if (workspace && provider) headers.set("X-Portfold-Provider", provider)
       headers.set("X-CSRFToken", csrf)
       headers.set("Idempotency-Key", options.key || crypto.randomUUID())
       if (options.version !== undefined) headers.set("If-Match", String(options.version))

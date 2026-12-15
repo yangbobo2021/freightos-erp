@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { providerTitle } from "./companion/model"
 import { lazy, Suspense, useState, useRef, useLayoutEffect, type FormEvent } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import {
@@ -502,8 +503,12 @@ export function PlanningBox({ compact = false }: { compact?: boolean }) {
         {provider && (
           <Flag>
             {t(
-              "仅发送本次输入或指定来件的主题和正文至已配置的模型服务。请先确认可共享这些资料。",
-              "Only this text or the selected mail subject and body goes to the configured provider. Check permission before proceeding.",
+              "仅发送本次输入或指定来件的主题和正文至 " +
+                providerTitle(workspace.ai_provider, t) +
+                "。请先确认可共享这些资料。",
+              "Only this text or the selected mail subject and body goes to " +
+                providerTitle(workspace.ai_provider, t) +
+                ". Check permission before proceeding.",
             )}
           </Flag>
         )}

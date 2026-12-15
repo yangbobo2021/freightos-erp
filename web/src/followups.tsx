@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { providerTitle } from "./companion/model"
 import { staff } from "./labels"
 import { useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
@@ -30,7 +31,7 @@ function Suggestion({ item, close }: { item: Followup; close?: () => void }) {
             await api<{ fields: { title: string; notes: string } }>("assist", {
               data: {
                 purpose: "followup",
-                mode: "openai",
+                mode: workspace.ai_provider,
                 lang,
                 shipment: item.shipment,
                 followup: item.key,
@@ -82,8 +83,10 @@ function Suggestion({ item, close }: { item: Followup; close?: () => void }) {
                 <button
                   className="btn ai tiny"
                   title={t(
-                    "向 OpenAI 发送该项摘要并拟定内部任务",
-                    "Send this summary to OpenAI to draft a task",
+                    "向 " + providerTitle(workspace.ai_provider, t) + " 发送该项摘要并拟定内部任务",
+                    "Send this summary to " +
+                      providerTitle(workspace.ai_provider, t) +
+                      " to draft a task",
                   )}
                   disabled={busy}
                   onClick={() => draft(true)}

@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { providerTitle } from "../companion/model"
 import { useState } from "react"
 import { Link } from "react-router-dom"
 import { ArrowUpRight, Sparkles, ScanLine } from "lucide-react"
@@ -180,7 +181,8 @@ function ReadOne({
             <form onSubmit={save.run} className="chg-stack">
               <label className="check">
                 <input type="checkbox" checked={accept} onChange={(e) => authorize(e.target.checked)} />
-                {t("允许本次读取", "Allow this reading")} · {workspace.model}
+                {t("允许本次读取", "Allow this reading")} · {providerTitle(workspace.ai_provider, t)} ·{" "}
+                {workspace.model}
               </label>
               {save.error && <Flag danger>{save.error}</Flag>}
               <div className="pod-foot">

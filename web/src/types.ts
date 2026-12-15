@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 export type Lang = "zh" | "en"
+export type ModelProvider = "openai" | "bigmodel"
 export type Role =
   | "admin"
   | "manager"
@@ -44,6 +45,9 @@ export type Workspace = {
   ai: boolean
   vision: boolean
   provider: boolean
+  ai_provider: ModelProvider | ""
+  ai_training_only: boolean
+  ai_reconfirm: boolean
   model: string
 }
 export type User = { id: number; username: string; name: string }

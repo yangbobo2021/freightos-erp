@@ -148,6 +148,15 @@ export type Thread = Summary & {
   more: boolean
 }
 export interface Answer {
+  guidance?: { kind: string; options: { key: string; title: string }[] }
+  model_call?: {
+    provider: string
+    model: string
+    scope: string
+    purpose: string
+    status: "returned" | "failed"
+    failure?: string
+  }
   proof?: Proof
   offers: RateOffer[]
   mode: string

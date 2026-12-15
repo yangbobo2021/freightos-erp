@@ -1,0 +1,135 @@
+// SPDX-FileCopyrightText: 2026 yangbobo2021
+import { expect, type Page } from "@playwright/test"
+import { test, button, dialog, save, fit, unique } from "./support"
+
+const glm = process.env.PORTFOLD_BROWSER_PROVIDER === "bigmodel"
+const provider = glm ? "bigmodel" : "openai"
+const model = glm ? "glm-5.3-flash" : "offline-browser-fixture"
+
+async function picture(p: Page, key: string) {
+  await fit(p)
+  if (process.env.PORTFOLD_ACCEPTANCE_IMAGES === "1")
+    await p.screenshot({ path: "../.local/glm-verification/" + key + ".png", animations: "disabled" })
+}
+
+async function ask(p: Page, text: string) {
+  const chat = dialog(p)
+  await chat.getByLabel("业务问题").fill(text)
+  const wait = p.waitForResponse(
+    (r) => r.url().endsWith("/api/assist/") && r.request().method() === "POST",
+  )
+  await button(chat, "提问").click()
+  const response = await wait
+  expect(response.ok()).toBeTruthy()
+  await expect(chat.locator(".exchange").last().locator(".answer")).toBeVisible()
+  return response.json()
+}
+
+test("An office selects its provider, verifies a greeting and follows a suggestion into a live report", async ({
+  page: p,
+  add,
+}) => {
+  const company = await add("customers", { name: "培训空运 " + unique() })
+  await add("shipments", {
+    customer: company.id,
+    origin: "CNPVG",
+    destination: "USLAX",
+    mode: "air",
+    direction: "export",
+    equipment: "LOOSE",
+    quantity: 1,
+    weight: "45",
+    reference: unique(),
+  })
+  await add("team", { action: "ai", active: false })
+  try {
+    await p.goto("/tasks")
+    await button(p, "打开助手").click()
+    const chat = dialog(p)
+    await expect(chat.locator(".pf-model-state")).toContainText("本机构尚未启用")
+    const first = await ask(p, "你好")
+    expect(first.mode).toBe("local")
+    expect(first.answer).toContain("港序")
+    await chat.getByRole("link", { name: "连接设置" }).click()
+    await expect(p.locator("#assistant-model")).toContainText(model)
+    await button(p, "启用外部模型").click()
+    await expect(dialog(p)).toContainText(glm ? "智谱" : "OpenAI")
+    await expect(dialog(p)).toContainText(model)
+    await save(p)
+    await button(p, "测试模型连接").click()
+    await expect(p.locator(".pf-connected")).toContainText("已通过回复校验")
+    await picture(p, "provider-test")
+    await p.goto("/tasks")
+    await button(p, "打开助手").click()
+    await chat.getByRole("button", { name: /切到 AI/ }).click()
+    await expect(chat.locator(".chat-footer small")).toContainText(glm ? "智谱" : "OpenAI")
+    const hello = await ask(p, "你好")
+    expect(hello.mode).toBe(provider)
+    expect(hello.model_call.model).toBe(model)
+    expect(hello.model_call.scope).toBe("guidance")
+    await expect(chat.locator(".pf-model-origin").last()).toContainText(model)
+    const reply = await ask(p, "我可以做什么？")
+    expect(reply.guidance.options.map((o: { key: string }) => o.key)).toEqual([
+      "priorities",
+      "volume",
+      "bills",
+    ])
+    const options = chat.locator(".pf-next-reads").last()
+    await expect(options.getByRole("button")).toHaveCount(3)
+    await picture(p, "model-guidance")
+    const read = p.waitForResponse((r) => r.url().endsWith("/api/assist/"))
+    await options.getByRole("button", { name: "本月票量按运输方式" }).click()
+    const data = await (await read).json()
+    expect(data.mode).toBe("local")
+    expect(data.model_call).toBeUndefined()
+    expect(Number(data.proof.report.value)).toBeGreaterThan(0)
+    await expect(chat.locator(".answer").last()).toContainText("本地规则")
+    const filtered = await ask(p, "只看空运出口")
+    expect(filtered.proof.report.scope.f_mode).toBe("air")
+    expect(filtered.proof.report.scope.f_direction).toBe("export")
+    await picture(p, "local-data")
+  } finally {
+    await add("team", { action: "ai", active: false })
+  }
+})
+
+test("A phone distinguishes an external timeout from a verified reply even after provider disablement", async ({
+  page: p,
+  add,
+}) => {
+  await add("team", { action: "ai", active: true, provider })
+  try {
+    await p.setViewportSize({ width: 375, height: 812 })
+    await p.goto("/tasks")
+    await button(p, "打开助手").click()
+    const chat = dialog(p)
+    await chat.getByRole("button", { name: /切到 AI/ }).click()
+    const trigger = await ask(p, "你能做什么？")
+    expect(trigger.degraded).toBe(true)
+    expect(trigger.mode).toBe("local")
+    expect(trigger.model_call.failure).toBe("timeout")
+    await expect(chat).toContainText("模型响应超时")
+    await picture(p, "mobile-fallback")
+    await button(chat, "全屏办理").click()
+    const again = await ask(p, "我可以做什么？")
+    expect(again.model_call.status).toBe("returned")
+    await expect(chat.locator(".pf-model-origin").last()).toContainText(model)
+    await expect(chat.locator(".pf-next-reads").last().getByRole("button")).toHaveCount(3)
+    await picture(p, "mobile-guidance")
+    await add("team", { action: "ai", active: false })
+    await p.reload()
+    await button(p, "打开助手").click()
+    await button(chat, "记录").click()
+    await chat.getByLabel("搜索对话").fill("你能做什么")
+    await chat.locator(".pf-history .pf-row").filter({ hasText: "你能做什么" }).first().click()
+    await expect(chat.locator(".pf-model-state")).toContainText("本机构尚未启用")
+    await expect(chat.locator(".pf-model-origin").last()).toContainText(model)
+    await expect(chat).toContainText("模型响应超时")
+    const local = await ask(p, "第二个")
+    expect(local.mode).toBe("local")
+    expect(local.proof.report.metric).toBe("jobs")
+    await fit(p)
+  } finally {
+    await add("team", { action: "ai", active: false })
+  }
+})
