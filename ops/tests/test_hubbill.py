@@ -7,7 +7,7 @@ from decimal import Decimal
 from django.utils import timezone
 
 from ops.billing.models import AccountEntry, BillCredit, BillLine, FreightBill
-from ops.hubs.models import HubPosting
+from ops.hubs.models import HubPosting, ProfitChange
 from ops.models import Charge, Customer, Membership, Role
 
 from .test_sharing import SharingCase
@@ -230,37 +230,78 @@ class GatewayBills(SharingCase):
             return self.call("get", "periods/current", dict(through=end))
 
         def submit():
-            s = journal(self.day)["summary"]
+            current = journal(self.day)
+            self.assertEqual(current["blockers"]["count"], len(current["blockers"]["items"]))
+            s = current["summary"]
             return dict(
                 operation="close", through=s["through"], digest=s["digest"], reason="Month end"
             )
 
+        def attempt(close):
+            self.use(self.manager, self.workspace)
+            vote = dict(decision="approve", digest=close["digest"], comment="Independent")
+            self.call("post", f"periods/{close['id']}/decide", vote, 409, close["version"])
+            self.use(self.owner, self.workspace)
+            state = journal(self.day)
+            self.assertEqual(state["pending"]["id"], close["id"])
+            self.assertFalse(state["active"])
+            self.call(
+                "post",
+                f"periods/{close['id']}/decide",
+                dict(vote, decision="withdraw"),
+                200,
+                close["version"],
+            )
+            self.assertFalse(journal(self.day)["pending"])
+
+        def blocked(case, number):
+            blockers = journal(self.day)["blockers"]
+            self.assertEqual(blockers["count"], 1)
+            (entry,) = blockers["items"]
+            self.assertEqual(
+                (entry["event"], entry["number"], entry["gateway"], entry["day"], entry["to"]),
+                ("gateway", number, case["id"], self.day, case["link"]),
+            )
+            self.assertEqual(
+                journal(str(self.clock.date() - timedelta(days=1)))["blockers"]["count"], 0
+            )
+            self.call("post", "periods", submit(), 409)
+            self.assertFalse(journal(self.day)["pending"])
+            self.assertFalse(journal(self.day)["active"])
+
+        first = self.create("periods", submit())
         _, case = self.submit()
-        self.assertEqual(
-            journal(str(self.clock.date() - timedelta(days=1)))["blockers"]["count"], 0
-        )
-        todo = journal(self.day)["blockers"]
-        self.assertEqual(todo["count"], 1)
-        self.assertEqual(todo["items"][0]["gateway"], case["id"])
+        attempt(first)
+        blocked(case, case["number"])
         result = self.call("post", "assist", dict(question=f"可以锁账到 {self.day} 吗"))
         self.assertIn("暂不能锁账", result["answer"])
         self.assertIn(case["link"], [x["to"] for x in result["proof"]["rows"]])
         self.assertIn("待核分方账单", str(self.view(case)))
-        self.call("post", "periods", submit(), 409)
         self.verify(case)
         self.assertEqual(journal(self.day)["blockers"]["count"], 0)
-        close = self.create("periods", submit())
+        second = self.create("periods", submit())
         self.adjustment(case)
-        agenda = journal(self.day)["blockers"]["items"]
-        self.assertEqual(len(agenda), 1)
-        self.assertEqual(agenda[0]["gateway"], case["id"])
-        self.assertNotEqual(agenda[0]["number"], case["number"])
+        change = ProfitChange.objects.get(clearing_id=case["id"], state="review")
+        attempt(second)
+        blocked(case, change.number)
+        self.use(self.manager, self.workspace)
+        self.act(case, "decide", dict(decision="reject", evidence="Amounts need verification"))
+        self.use(self.owner, self.workspace)
+        self.assertEqual(journal(self.day)["blockers"]["count"], 0)
+        close = self.create("periods", submit())
+        self.adjustment(case, reference="ADJ-11")
+        current = ProfitChange.objects.get(clearing_id=case["id"], state="review")
+        self.assertNotEqual(current.number, change.number)
+        self.assertEqual(
+            [i["number"] for i in journal(self.day)["blockers"]["items"]], [current.number]
+        )
         self.use(self.manager, self.workspace)
         vote = dict(decision="approve", digest=close["digest"], comment="Independent")
         self.call("post", f"periods/{close['id']}/decide", vote, 409, close["version"])
         self.act(case, "decide", dict(decision="reject", evidence="Amounts need verification"))
         self.call("post", f"periods/{close['id']}/decide", vote, 200, close["version"])
         self.use(self.owner, self.workspace)
+        self.assertEqual(journal(self.day)["active"]["id"], close["id"])
         proposal = self.act(case, "preview", {"targets": [dict(agent=self.a, amount="61")]})[
             "preview"
         ]["options"][0]["values"]

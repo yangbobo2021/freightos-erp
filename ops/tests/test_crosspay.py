@@ -126,6 +126,59 @@ class Posting(Foreign, Ask, JournalCase):
         self.assertEqual([x["bank_amount"] for x in res["allocations"]], ["1", "0"])
         self.assertEqual(res["effective"], "10.002")
         self.assertEqual(self.balance("KWD"), "41.998")
+        source = dict(remittance=res["id"], direction="AR")
+
+        def evidence(reversed):
+            ledger = self.journal()
+            self.assertEqual(ledger["count"], 8 if reversed else 5)
+            selected = [v for v in ledger["results"] if v["remittance"] == res["id"]]
+            self.assertEqual(len(selected), 6 if reversed else 3)
+            for n, fee, amount in [(0, a, "10.001"), (1, b, "0.001")]:
+                detail = dict(**source, shipment=self.jobs[n]["id"], charge=fee["charge"])
+                value = Decimal(amount)
+                assert_voucher(
+                    self,
+                    ledger,
+                    "fx_payment",
+                    dict(receivable=-value, exchange=value),
+                    currency="KWD",
+                    **detail,
+                )
+                if reversed:
+                    assert_voucher(
+                        self,
+                        ledger,
+                        "fx_reversal",
+                        dict(receivable=value, exchange=-value),
+                        currency="KWD",
+                        **detail,
+                    )
+                if not n:
+                    assert_voucher(
+                        self, ledger, "fx_cash", dict(cash=1, exchange=-1), currency="JPY", **detail
+                    )
+                    if reversed:
+                        assert_voucher(
+                            self,
+                            ledger,
+                            "fx_return",
+                            dict(cash=-1, exchange=1),
+                            currency="JPY",
+                            **detail,
+                        )
+                else:
+                    self.assertFalse(
+                        [
+                            v
+                            for v in selected
+                            if v["charge"] == b["charge"] and v["currency"] == "JPY"
+                        ]
+                    )
+
+        evidence(False)
+        self.reverse(res)
+        evidence(True)
+        self.assertEqual(self.balance("KWD"), "52.000")
         c = self.invoice(0, "X003", "AR")
         self.fx_preview(
             self.receipt(c, bank_currency="JPY", bank_amount="1", reference=d["reference"].upper()),
@@ -219,7 +272,13 @@ class Posting(Foreign, Ask, JournalCase):
         self.assertEqual(actual["moves"][0]["bank_amount"], "6.827")
         self.assertEqual(self.balance(side="AP"), "115.78")
         self.fx_preview(d, 409)
+        self.apply(d, consent, status=409)
+        self.assertEqual(self.order(approved), actual)
+        self.assertEqual((Remittance.objects.count(), Payment.objects.count()), (1, 1))
+        self.assertEqual(self.balance(side="AP"), "115.78")
         self.reverse(tx)
+        self.apply(d, consent, status=409)
+        self.assertEqual((Remittance.objects.count(), Payment.objects.count()), (1, 1))
         self.assertEqual(self.order(approved)["state"], "reversed")
         self.assertEqual(self.balance(side="AP"), "165.78")
         self.assertEqual(self.order(first)["moves"], [])

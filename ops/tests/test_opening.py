@@ -272,6 +272,59 @@ class CutoverFiles(OpeningCase):
 
 
 class CarriedForward(OpeningCase):
+    def test_opening_batch_and_returns_block_application_and_independent_approval(self):
+        initial = self.decide(self.send())
+
+        def check(pending, targets):
+            snapshot = self.journal()
+            expected = sorted(targets)
+
+            def blockers(data):
+                rows = data["blockers"]
+                self.assertEqual(rows["count"], len(expected))
+                self.assertEqual(
+                    sorted(
+                        (x["event"], x["opening"], x["number"], x["day"], x["to"])
+                        for x in rows["items"]
+                    ),
+                    expected,
+                )
+
+            blockers(snapshot)
+            self.assertEqual(self.journal(-9)["blockers"]["count"], 0)
+            if pending:
+                self.vote(pending, status=409)
+                archived = self.copy(pending)
+                self.assertEqual(archived["review"]["state"], "pending")
+                blockers(archived)
+            else:
+                self.call("post", "periods", self.application(snapshot["summary"]), 409)
+                self.assertIsNone(self.journal()["pending"])
+            self.assertFalse(self.journal()["active"])
+
+        def expect(event, batch, number, day):
+            return (event, batch["id"], number, self.date(day), "/" + self.record_path(batch))
+
+        for phase in ("application", "vote"):
+            pending = self.submit_close() if phase == "vote" else None
+            draft = self.send(self.line(external="OLD-" + phase, invoice="BILL-" + phase))
+            imported = expect("opening", draft, draft["number"], -8)
+            check(pending, [imported])
+            fixed = self.undo(initial, day=-2)
+            change = self.detail(fixed)["adjustments"][0]
+            returned = expect("opening_return", initial, change["number"], -2)
+            check(pending, [imported, returned])
+            self.assertEqual(self.journal(-3)["blockers"]["count"], 1)
+            self.decide(draft, "reject")
+            check(pending, [returned])
+            initial = self.decide(fixed, "reject", change=change)
+            self.assertEqual(self.journal()["blockers"]["count"], 0)
+        completed = self.vote(pending)
+        self.assertEqual(self.journal()["active"]["id"], completed["id"])
+        locked = self.copy(completed)
+        self.assertEqual(locked["count"], 1)
+        self.assertEqual(self.accounts(locked), dict(receivable="600.00", prior="-600.00"))
+
     def test_partial_legacy_settlements_post_only_the_residual_by_currency(self):
         payable = self.line(
             direction="应付",

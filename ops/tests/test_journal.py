@@ -275,6 +275,7 @@ class FreightJournal(JournalCase):
             ),
         )
         self.assertEqual(final["count"], 10)
+        self.assertEqual(len(final["results"]), 10)
         for direction, base, offset, invoice, account, held, amount, bank, net, receipt in [
             ("AR", deposit, movement, fee, "receivable", "deposit", 90, returned, "-47.93", 150),
             (
@@ -291,6 +292,17 @@ class FreightJournal(JournalCase):
             ),
         ]:
             origin = dict(direction=direction, currency="USD", shipment=self.jobs[0]["id"])
+            gross = Decimal("165.78") * (1 if direction == "AR" else -1)
+            item = "sale" if direction == "AR" else "cost"
+            assert_voucher(
+                self,
+                final,
+                "invoice",
+                {account: gross, item: -gross},
+                charge=invoice["charge"],
+                day=self.date(-3),
+                **origin,
+            )
             source = dict(
                 **origin, funds=base["id"], charge=invoice["charge"], remittance=offset["id"]
             )
@@ -314,6 +326,109 @@ class FreightJournal(JournalCase):
                 funds=bank["id"],
                 remittance=bank["moves"][0]["remittance"],
             )
+
+    def test_reverse_issued_bills_and_void_single_fees_by_side_day_and_tax(self):
+        for i, side in enumerate(("AR", "AP")):
+            lines = [
+                self.charge(n, direction=side, amount=value)
+                for n, value in enumerate(("21.34", "44.97"))
+            ]
+            supplier = {"reference": "PU-5", "evidence": "Signed supplier original"} if i else {}
+            draft = self.create(
+                "bills",
+                self.draft(
+                    dict(lines[0], tax="1.21"),
+                    dict(lines[1], tax="3.67"),
+                    issue_on=self.date(-7),
+                    submit=True,
+                    **supplier,
+                ),
+            )
+            self.use(self.peer, self.workspace)
+            bill = self.act(draft, "approve")
+            self.use(self.owner, self.workspace)
+            individual = self.invoice(i, f"V-{side}", side, amount="15.73")
+            pending = self.act(
+                bill,
+                "credit",
+                kind="reverse",
+                reference=f"FULL-{side}",
+                issued_on=self.date(-1),
+                reason="Original cancelled",
+                evidence="Cancellation notice",
+            )
+
+            # Neither the request nor the previous side may offset this side.
+            def events(end):
+                return [x for x in self.journal(end)["results"] if x["direction"] == side]
+
+            self.assertCountEqual(
+                [(x["event"], x["charge"]) for x in events(0)],
+                [("invoice", line["charge"]) for line in [*lines, individual]],
+            )
+            self.use(self.peer, self.workspace)
+            approved = self.act(pending, "decide", decision="approve", reason="Agreed with issuer")
+            self.use(self.owner, self.workspace)
+            self.assertEqual(approved["state"], "void")
+            charge = individual["charge"]
+            result = self.call(
+                "post",
+                f"charges/{charge}/void",
+                dict(reason="Duplicate reference"),
+                version=individual["version"],
+            )
+            self.assertEqual(result["state"], "void")
+            self.assertEqual([len(events(x)) for x in (-8, -7, -3, -1)], [0, 2, 3, 5])
+            sign = 1 if side == "AR" else -1
+            account, item, tax_code = (
+                ("receivable", "sale", "sales_tax")
+                if side == "AR"
+                else ("payable", "cost", "cost_tax")
+            )
+            ledger = self.journal()
+            self.assertEqual(len([x for x in ledger["results"] if x["direction"] == side]), 6)
+            for n, fee, net, tax, gross in [
+                (0, lines[0], "20.13", "1.21", "21.34"),
+                (1, lines[1], "41.30", "3.67", "44.97"),
+            ]:
+                for event, day, direction in (("invoice", -7, sign), ("credit", -1, -sign)):
+                    row = assert_voucher(
+                        self,
+                        ledger,
+                        event,
+                        {
+                            account: direction * Decimal(gross),
+                            item: -direction * Decimal(net),
+                            tax_code: -direction * Decimal(tax),
+                        },
+                        currency="USD",
+                        direction=side,
+                        bill=bill["id"],
+                        charge=fee["charge"],
+                        shipment=self.jobs[n]["id"],
+                        day=self.date(day),
+                    )
+                    if event == "credit":
+                        self.assertEqual(
+                            (row["reference"], row["correction"]),
+                            (f"FULL-{side}", approved["credits"][0]["number"]),
+                        )
+            for event, day, direction in (("invoice", -3, sign), ("void", 0, -sign)):
+                val = Decimal("15.73") * direction
+                assert_voucher(
+                    self,
+                    ledger,
+                    event,
+                    {account: val, item: -val},
+                    charge=charge,
+                    shipment=self.jobs[i]["id"],
+                    day=self.date(day),
+                    currency="USD",
+                    direction=side,
+                    bill=None,
+                )
+        self.assertEqual(ledger["count"], 12)
+        self.assertTrue(all(Decimal(x) == 0 for x in self.accounts(ledger).values()))
 
     def test_previously_accrued_cost_is_released_once_at_actual_invoice_or_withdrawal(self):
         fee = self.charge(direction="AP")
@@ -459,6 +574,10 @@ class PeriodControls(JournalCase):
             Audit.objects.filter(resource="periodreview", action="close_approved").count(), 1
         )
         self.assertFalse(self.journal()["can_submit"])
+        self.call("post", "periods", self.application(self.copy(first)["summary"]), 409)
+        self.assertEqual(self.journal()["active"]["id"], first["id"])
+        self.assertFalse(PeriodReview.objects.filter(state="pending").exists())
+        self.assertEqual(PeriodReview.objects.filter(state="approved").count(), 1)
         self.journal(-1, status=409)
         self.journal(1, status=400)
         self.assertEqual(self.copy(row)["review"]["state"], "rejected")
@@ -593,6 +712,81 @@ class PeriodControls(JournalCase):
         original = self.copy(locked)
         self.assertEqual(original["summary"], frozen["summary"])
         self.assertEqual(original["results"], frozen["results"])
+
+    def test_cutoff_applies_to_both_offsets_and_both_returns_before_open_posting(self):
+        sources = []
+        for n, side in enumerate(("AR", "AP")):
+            base = self.record(
+                self.approve(self.advance(direction=side, shipment=self.jobs[n]["id"])),
+                day=self.date(-6),
+                reference="ADV-" + side,
+            )
+            fee = self.invoice(n, "INV-" + side, side)
+            sources.append((side, base, fee))
+        closed = self.freeze(-2)
+        locked = self.copy(closed)
+        self.assertEqual(locked["count"], 4)
+        for side, base, fee in sources:
+            allocation = dict(fee, amount="42.75")
+            initial = self.order(base)
+            for day in (-2, -3):
+                denied = self.offset(base, allocation, n=day, status=400)
+                self.assertIn(self.date(-2), str(denied))
+            self.assertEqual(self.order(base), initial)
+            self.assertEqual(self.journal(event="offset")["count"], 0 if side == "AR" else 1)
+            self.assertEqual(self.copy(closed)["results"], locked["results"])
+            used = self.offset(base, allocation, n=-1)
+            self.assertEqual(used["remaining"], "107.25")
+            paid = self.remittance(used, 1)
+            auth = self.approve(self.post(used, "refund", 201, **self.data("36.53")))
+            before = self.order(base)
+            for day in (-2, -3):
+                denied = self.record(auth, reference="RET-" + side, day=self.date(day), status=400)
+                self.assertIn(self.date(-2), str(denied))
+            self.assertEqual(self.order(base), before)
+            self.assertEqual(
+                (self.order(auth)["state"], self.order(auth)["moves"]), ("approved", [])
+            )
+            self.assertEqual(self.journal(event="refund")["count"], 0 if side == "AR" else 1)
+            self.assertEqual(self.copy(closed)["results"], locked["results"])
+            returned = self.record(auth, reference="RET-" + side, day=self.date(-1))
+            self.assertEqual(self.order(base)["remaining"], "70.72")
+            account, held, sign = (
+                ("receivable", "deposit", 1) if side == "AR" else ("payable", "prepaid", -1)
+            )
+            value = sign * Decimal("42.75")
+            refund = sign * Decimal("36.53")
+            current = self.journal()
+            assert_voucher(
+                self,
+                current,
+                "offset",
+                {account: -value, held: value},
+                direction=side,
+                day=self.date(-1),
+                currency="USD",
+                funds=base["id"],
+                charge=fee["charge"],
+                remittance=paid["id"],
+            )
+            assert_voucher(
+                self,
+                current,
+                "refund",
+                {"cash": -refund, held: refund},
+                direction=side,
+                day=self.date(-1),
+                currency="USD",
+                funds=auth["id"],
+                remittance=returned["moves"][0]["remittance"],
+            )
+        self.assertEqual(
+            (current["count"], len(current["results"]), Remittance.objects.count()), (4, 4, 6)
+        )
+        again = self.copy(closed)
+        self.assertEqual(
+            (again["results"], again["summary"]), (locked["results"], locked["summary"])
+        )
 
     def test_inferred_dates_require_acknowledgement_and_locked_offsets_cannot_be_reversed(self):
         advance = self.record(self.approve(self.advance()), day=self.date(-5))
