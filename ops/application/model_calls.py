@@ -9,6 +9,7 @@ from rest_framework.exceptions import PermissionDenied
 
 from ..access import Conflict, record_event
 from ..continuity.gate import serving
+from ..foundation import providers
 from ..models import Audit, Workspace
 from ..quality.usage import observe
 from .review import finish
@@ -78,8 +79,9 @@ def outcome(ticket, status, measures):
 
 @contextmanager
 def invocation(request, source, purpose, scope, *, row=None):
-    if purpose not in PURPOSES or scope not in SCOPES or not settings.OPENAI_API_KEY:
+    if purpose not in PURPOSES or scope not in SCOPES or not providers.enabled(request.workspace):
         raise PermissionDenied()
+    providers.check_recipient(request)
     version = source.version
     with finish(request, external=True):
         current(request, source, version)
@@ -90,7 +92,8 @@ def invocation(request, source, purpose, scope, *, row=None):
             purpose,
             purpose=purpose,
             scope=scope,
-            model=settings.OPENAI_MODEL,
+            provider=settings.AI_PROVIDER,
+            model=providers.model(),
             member=request.member.pk,
             operator_version=request.member.version,
             source=source._meta.model_name,
@@ -98,6 +101,12 @@ def invocation(request, source, purpose, scope, *, row=None):
             version=version,
             **({"row": row} if row is not None else {}),
         )
+    request.model_attempt = dict(
+        provider=settings.AI_PROVIDER,
+        model=providers.model(),
+        purpose=purpose,
+        scope=scope,
+    )
     measures = {}
     try:
         with observe() as measures:
@@ -105,12 +114,17 @@ def invocation(request, source, purpose, scope, *, row=None):
         with finish(request, external=True):
             current(request, source, version)
             outcome(ticket, "returned", measures)
+            request.model_attempt["status"] = "returned"
     except Exception as exc:
         status = "failed"
         if isinstance(exc, PermissionDenied):
             status = "restricted"
         elif isinstance(exc, Conflict):
             status = "stale"
+        request.model_attempt["status"] = status
+        if failure := getattr(exc, "provider_failure", None):
+            measures["failure"] = failure
+            request.model_attempt["failure"] = failure
         with transaction.atomic():
             if serving(writer=True):
                 outcome(ticket, status, measures)
@@ -145,6 +159,8 @@ def describe(event):
         scope=SCOPES.get(data["scope"], data["scope"]),
         status=STATUSES.get(result.changes["status"] if result else "pending", STATUSES["pending"]),
         model=data["model"],
+        provider=data.get("provider", "openai"),
+        failure=result.changes.get("failure") if result else None,
         usage=result.changes.get("usage") if result else None,
         estimate=result.changes.get("estimate") if result else None,
         elapsed_ms=result.changes.get("elapsed_ms") if result else None,

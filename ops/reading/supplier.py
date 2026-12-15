@@ -1,12 +1,12 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Opt-in reading of a single supplier invoice or credit note, without payment facts."""
 
-from django.conf import settings
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from .. import assistant
 from ..application.model_calls import invocation
 from ..files import MAX_TEXT
+from ..foundation import providers
 from ..payables import extract
 
 
@@ -20,7 +20,7 @@ def schema(keys):
 
 
 def from_model(packet, request):
-    if not request.workspace.ai_enabled or not settings.OPENAI_API_KEY:
+    if not providers.enabled(request.workspace):
         raise PermissionDenied("请先在公司设置中启用模型。")
     image = packet if packet.mime.startswith("image/") else None
     original = packet.scanned or packet.text

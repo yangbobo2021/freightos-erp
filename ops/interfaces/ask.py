@@ -12,6 +12,7 @@ from ..application.scopes import SALT, principal, token
 from ..assistant import Assistant, ProviderError
 from ..dialogue import references, schema, service
 from ..explore.library import guard
+from ..foundation import providers
 from ..foundation.fingerprints import native
 from ..models import Workspace
 from .threads import identity
@@ -88,7 +89,7 @@ class WorkAssistant(Assistant):
             "answer",
             "track",
             "metric",
-        ) or request.data.get("mode", "local") not in ("local", "openai"):
+        ) or request.data.get("mode", "local") not in ("local", *providers.EXTERNAL):
             raise ValidationError("请从单证或录入页面办理此项业务。")
         key, signature = identity(request)
         if turn := service.previous(request, key, signature):
@@ -111,7 +112,7 @@ class WorkAssistant(Assistant):
         try:
             result = interaction if interaction is not None else self.answer(request, item, view)
         except ProviderError:
-            if not work["fallback"] or request.data.get("mode") != "openai":
+            if not work["fallback"] or not providers.selected(request):
                 raise
             request.data["mode"] = "local"
             result = self.answer(request, item, view)
@@ -119,6 +120,10 @@ class WorkAssistant(Assistant):
         if result.status_code != 200:
             return result
         reply = native(result.data)
+        if attempt := getattr(request, "model_attempt", None):
+            reply["model_call"] = attempt
+            if attempt.get("status") == "returned":
+                reply["mode"] = attempt["provider"]
         memory = remember(request, reply)
         adjusted = reply.get("interaction")
         if adjusted:

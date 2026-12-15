@@ -23,6 +23,7 @@ class Workspace(models.Model):
     version = models.PositiveIntegerField(default=1)
     training = models.BooleanField(default=False)
     ai_enabled = models.BooleanField(default=False)
+    ai_provider = models.CharField(max_length=24, default="openai")
     payment_review = models.BooleanField(default=False)
     fee_policy = models.CharField(
         max_length=5,

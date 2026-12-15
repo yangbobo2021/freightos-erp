@@ -1,7 +1,6 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Company-scoped decision, review, re-planning and feedback endpoints."""
 
-from django.conf import settings
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.decorators import action
@@ -15,6 +14,7 @@ from ..application.advice import visible
 from ..application.model_calls import invocation
 from ..application.review import finish
 from ..extraction import MAIL_KEYS
+from ..foundation import providers
 from ..models import Brief, Enquiry, Shipment
 from ..reading import provider
 from ..records import ReadRecords, text_input
@@ -286,9 +286,7 @@ class ReadInstruction(Scoped, APIView):
 
     def post(self, request):
         require(request, DESK)
-        if request.data.get("use_model") is not True or not (
-            request.workspace.ai_enabled and settings.OPENAI_API_KEY
-        ):
+        if request.data.get("use_model") is not True or not (providers.enabled(request.workspace)):
             raise PermissionDenied("须启用模型并明确同意本次解析。")
         inputs = validate_payload(request.data)
         if inputs.get("bill"):
@@ -308,7 +306,7 @@ class ReadInstruction(Scoped, APIView):
                 request,
                 source or request.workspace,
                 "brief_extract",
-                model=settings.OPENAI_MODEL,
+                model=providers.model(),
                 input=source_digest(text),
                 fields=result,
                 checks=checks,
@@ -318,7 +316,7 @@ class ReadInstruction(Scoped, APIView):
         return Response(
             {
                 "reading": proof.pk,
-                "provider": settings.OPENAI_MODEL,
+                "provider": providers.model(),
                 "fields": result,
                 "checks": checks,
             }

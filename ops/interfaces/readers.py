@@ -1,7 +1,6 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Wire the opt-in readers to their workflows at the HTTP boundary."""
 
-from django.conf import settings
 from rest_framework import serializers
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
@@ -11,6 +10,7 @@ from rest_framework.views import APIView
 
 from ..access import FINANCE, Scoped, check_version, record_event, require, revise, scoped
 from ..application.review import finish
+from ..foundation import providers
 from ..notices import podai, proofs
 from ..notices.views import Notices as NoticeRecords
 from ..notices.views import open_notice
@@ -69,7 +69,7 @@ class PacketReader(Scoped, APIView):
                 p,
                 "extract",
                 method=mode,
-                model=settings.OPENAI_MODEL if mode == "model" else "",
+                model=providers.model() if mode == "model" else "",
                 checksum=p.checksum,
                 scan={k: v for k, v in extraction.get("scan", {}).items() if k != "positions"},
                 version=p.version,

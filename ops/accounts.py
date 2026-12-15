@@ -22,6 +22,7 @@ from rest_framework.views import APIView
 
 from . import product, vision
 from .access import Scoped, check_version, record_event, require, revise, scoped
+from .foundation import providers
 from .localization import message
 from .models import Audit, Invitation, LoginAttempt, Membership, Role, Workspace
 
@@ -105,9 +106,7 @@ def session_data(request):
                     "payment_review": m.workspace.payment_review,
                     "fee_policy": m.workspace.fee_policy,
                     "vision": vision.enabled(),
-                    "ai": bool(m.workspace.ai_enabled and settings.OPENAI_API_KEY),
-                    "provider": bool(settings.OPENAI_API_KEY),
-                    "model": settings.OPENAI_MODEL if settings.OPENAI_API_KEY else "",
+                    **providers.session(m.workspace),
                 }
                 for m in request.user.membership_set.filter(active=True)
                 .select_related("workspace")
@@ -292,11 +291,17 @@ class Team(Scoped, APIView):
             return Response(session_data(request))
         if op == "ai":
             active = serializers.BooleanField().run_validation(request.data.get("active"))
-            if active and not settings.OPENAI_API_KEY:
+            if active and not providers.available(request.workspace):
                 raise ValidationError("服务器尚未配置模型。")
-            request.workspace.ai_enabled = active
-            request.workspace.save(update_fields=["ai_enabled"])
-            record_event(request, request.workspace, "ai", enabled=active)
+            recipient = request.data.get("provider", "openai")
+            if active and recipient != settings.AI_PROVIDER:
+                raise PermissionDenied("模型服务商已改变，请刷新并重新核对发送范围。")
+            if active:
+                providers.check_recipient(request, approval=recipient)
+            revise(request.workspace, ai_enabled=active, ai_provider=settings.AI_PROVIDER)
+            record_event(
+                request, request.workspace, "ai", enabled=active, provider=settings.AI_PROVIDER
+            )
             return Response(session_data(request))
         if op == "invite":
             role = serializers.ChoiceField(choices=Role.choices).run_validation(

@@ -11,6 +11,7 @@ from ..access import record_event
 from ..advice import RATE_INTENT
 from ..application.model_calls import invocation
 from ..boards.forms import pair
+from ..foundation import providers
 from ..metrics.captions import caption
 from ..metrics.definitions import DIMENSIONS
 from ..metrics.engine import evaluate
@@ -61,7 +62,7 @@ def model_intent(q, allowed):
         q.req,
         q.ws,
         "report_intent",
-        model=settings.OPENAI_MODEL,
+        model=providers.model(),
         scope="one question, no business records",
         purpose="report selection",
         version="1",
@@ -171,7 +172,7 @@ def analyze(q, remote):
     model = None
     if remote and not derived and (found or REPORT.search(match)):
         model = model_intent(q, allowed)
-        mode = "openai"
+        mode = settings.AI_PROVIDER
         if found and model["metric"] not in (found[0], "unknown"):
             return prompt(q, old)
         if not group and model["group"] != "unknown":

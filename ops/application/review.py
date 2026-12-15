@@ -9,6 +9,7 @@ from rest_framework.exceptions import APIException, PermissionDenied
 from ..access import Conflict, record_event
 from ..continuity.gate import serving
 from ..facts.capture import recording
+from ..foundation import providers
 from ..foundation.tracking import active_write
 from ..models import Attachment, Document, Membership, Stage, Workspace
 
@@ -32,7 +33,7 @@ def finish(request, *, external=False):
             active=True,
             role=request.member.role,
             version=request.member.version,
-        ).exists() or (external and not ws.ai_enabled):
+        ).exists() or (external and not providers.enabled(ws)):
             raise PermissionDenied()
         if active_write.get():
             yield

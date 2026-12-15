@@ -73,7 +73,16 @@ if PRODUCTION and (
 if SANDBOX:
     ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 ALLOW_SETUP = not PRODUCTION
-OPENAI_API_KEY = "" if SANDBOX else secret("PORTFOLD_OPENAI_API_KEY")
+TEST_ENV = os.environ.get("PORTFOLD_ENV") == "test"
+AI_PROVIDER = "openai" if SANDBOX or TEST_ENV else os.environ.get("PORTFOLD_AI_PROVIDER", "openai")
+if AI_PROVIDER not in ("openai", "bigmodel"):
+    raise ImproperlyConfigured("Unknown PORTFOLD_AI_PROVIDER")
+GLM_MODEL = "glm-5.3-flash"
+GLM_API_KEY = secret("PORTFOLD_GLM_API_KEY") if AI_PROVIDER == "bigmodel" else ""
+AI_TRAINING_ONLY = AI_PROVIDER == "bigmodel" and (
+    os.environ.get("PORTFOLD_GLM_TRAINING_ONLY", "1") != "0"
+)
+OPENAI_API_KEY = "" if SANDBOX or AI_PROVIDER != "openai" else secret("PORTFOLD_OPENAI_API_KEY")
 EVIDENCE_ROOT = "" if SANDBOX else os.environ.get("PORTFOLD_EVIDENCE_ROOT", "")
 EVIDENCE_BUCKET = "" if SANDBOX else os.environ.get("PORTFOLD_EVIDENCE_BUCKET", "")
 OPENAI_MODEL = os.environ.get("PORTFOLD_MODEL", "gpt-6.3-astra")

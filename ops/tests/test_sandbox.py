@@ -30,7 +30,7 @@ new=sys.argv[2]=="new"
 assert settings.SANDBOX==home.name
 assert settings.LOCAL_DIR==home and settings.FILE_UPLOAD_TEMP_DIR==str(home/"uploads")
 assert settings.STATIC_ROOT==home/"static"
-assert not settings.OPENAI_API_KEY and not settings.DEBUG
+assert not settings.OPENAI_API_KEY and not settings.GLM_API_KEY and not settings.DEBUG
 assert settings.SECRET_KEY!="not-a-real-key"
 assert settings.SESSION_COOKIE_NAME=="portfold_sandbox_"+home.name+"_session"
 assert settings.CSRF_COOKIE_NAME=="portfold_sandbox_"+home.name+"_csrf"
@@ -75,6 +75,8 @@ class LocalTrials(SimpleTestCase):
             host = dict(
                 os.environ,
                 PORTFOLD_OPENAI_API_KEY="fake-provider-key",
+                PORTFOLD_GLM_API_KEY_FILE=str(other),
+                PORTFOLD_AI_PROVIDER="bigmodel",
                 PORTFOLD_CDS_ENVIRONMENT="unavailable",
                 PORTFOLD_DATABASE_URL="sqlite:///" + str(other),
                 GUNICORN_CMD_ARGS="invalid",
@@ -86,6 +88,8 @@ class LocalTrials(SimpleTestCase):
                 self.assertNotIn("PORTFOLD_CDS_ENVIRONMENT", env)
                 self.assertNotIn("PORTFOLD_SECRET_KEY", env)
                 self.assertFalse(env["PORTFOLD_OPENAI_API_KEY"])
+                self.assertNotIn("PORTFOLD_GLM_API_KEY_FILE", env)
+                self.assertNotIn("PORTFOLD_AI_PROVIDER", env)
                 self.assertFalse(env["GUNICORN_CMD_ARGS"])
                 # Settings independently enforce separation if the host adds variables back.
                 env.update(
@@ -94,6 +98,8 @@ class LocalTrials(SimpleTestCase):
                     PORTFOLD_HOSTS="other.test",
                     PORTFOLD_STATIC_ROOT=str(other),
                     PORTFOLD_OPENAI_API_KEY="fake-provider-key",
+                    PORTFOLD_GLM_API_KEY_FILE=str(other),
+                    PORTFOLD_AI_PROVIDER="bigmodel",
                     PORTFOLD_SECRET_KEY="not-a-real-key",
                 )
                 result = subprocess.run(

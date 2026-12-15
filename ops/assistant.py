@@ -15,6 +15,7 @@ from rest_framework.views import APIView
 
 from . import product, vision
 from .access import COMMERCIAL, DESK, STAFF, Scoped, positive_id, record_event, require, scoped
+from .adapters import bigmodel
 from .advice import RATE_INTENT, compare
 from .air.timetable import missing_proof
 from .application.model_calls import invocation
@@ -23,7 +24,9 @@ from .carriage import outturn
 from .checks import FIELDS
 from .extraction import MAIL_KEYS, extract, normalize_fields
 from .followups import resolve
+from .foundation import providers
 from .insights import overview
+from .localization import message
 from .metrics.profit import native_profit
 from .models import Attachment, Document, Enquiry, Shipment
 from .movement import stage_words
@@ -45,6 +48,24 @@ class ProviderError(APIException):
     status_code = 502
     default_detail = "模型暂时不可用或返回内容不完整，请重试或改用本地模式。"
 
+    def __init__(self, reason="invalid"):
+        failures = {
+            "authentication": message("模型服务未通过身份验证，请管理员检查密钥。"),
+            "key_type": message("请使用智谱标准 API 密钥，编程套餐密钥不适用于此应用。"),
+            "access": message("模型或接口未授权，请管理员核对模型访问权限。"),
+            "balance": message("模型账户余额不足，请管理员核对标准服务账户。"),
+            "limit": message("模型服务达到用量或速率限制，请稍后再试。"),
+            "content": message("模型服务拒绝处理本次内容。"),
+            "request": message("模型服务不接受本次请求，请检查内容长度和输入格式。"),
+            "wrong_model": message("返回的模型与所选模型不一致，已丢弃答复。"),
+            "invalid": message("模型答复未通过格式校验，已丢弃。"),
+            "incomplete": message("模型答复未完成，已丢弃。"),
+            "timeout": message("等待模型答复超时，请稍后再试。"),
+            "unavailable": message("暂时无法连接模型服务，请稍后再试。"),
+        }
+        self.provider_failure = reason if reason in failures else "invalid"
+        super().__init__(failures[self.provider_failure])
+
 
 def distinct(pairs):
     values = dict(pairs)
@@ -54,17 +75,11 @@ def distinct(pairs):
 
 
 def model_response(instructions, context, *, keys=(), image=None, schema=None):
-    content = [{"type": "input_text", "text": JSONRenderer().render(context).decode()}]
+    text = JSONRenderer().render(context).decode()
+    url = None
     if image:
         encoded = base64.b64encode(bytes(image.data)).decode("ascii")
-        content.append({"type": "input_image", "image_url": f"data:{image.mime};base64,{encoded}"})
-    payload = {
-        "model": settings.OPENAI_MODEL,
-        "store": False,
-        "instructions": instructions,
-        "input": [{"role": "user", "content": content}],
-        "max_output_tokens": 4000,
-    }
+        url = f"data:{image.mime};base64,{encoded}"
     structured = schema is not None
     if keys:
         schema = {
@@ -73,37 +88,22 @@ def model_response(instructions, context, *, keys=(), image=None, schema=None):
             "required": list(keys),
             "additionalProperties": False,
         }
-    if schema:
-        payload["text"] = {
-            "format": {
-                "type": "json_schema",
-                "name": "freight_fields",
-                "strict": True,
-                "schema": schema,
-            }
-        }
     try:
-        result = httpx.post(
-            "https://api.openai.com/v1/responses",
-            json=payload,
-            headers={"Authorization": f"Bearer {settings.OPENAI_API_KEY}"},
-            timeout=httpx.Timeout(80, connect=8),
-        )
-        result.raise_for_status()
-        response = result.json()
-        observe_usage(response)
-        if response.get("status") != "completed":
-            raise ProviderError()
-        chunks = [
-            chunk
-            for item in response["output"]
-            if item.get("type") == "message"
-            for chunk in item.get("content", [])
-        ]
-        if any(chunk.get("type") == "refusal" for chunk in chunks):
-            raise ProviderError()
-        answer = "".join(chunk["text"] for chunk in chunks if chunk.get("type") == "output_text")
-        if not answer.strip():
+        if settings.AI_PROVIDER == "bigmodel":
+            answer = bigmodel.complete(
+                httpx.post,
+                key=settings.GLM_API_KEY,
+                model=providers.model(),
+                instructions=instructions,
+                text=text,
+                image=url,
+                schema=schema,
+                observe=observe_usage,
+                pairs=distinct,
+            )
+        else:
+            answer = openai_response(instructions, text, url, schema)
+        if not answer.strip() or re.search(r"[\x00-\x08\x0b-\x1f\ud800-\udfff]", answer):
             raise ProviderError()
         if structured:
             return json.loads(answer, object_pairs_hook=distinct)
@@ -128,8 +128,61 @@ def model_response(instructions, context, *, keys=(), image=None, schema=None):
             except ValidationError as error:
                 raise ProviderError() from error
         return answer.strip()
-    except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as error:
-        raise ProviderError() from error
+    except bigmodel.Rejected as error:
+        raise ProviderError(error.reason) from None
+    except httpx.TimeoutException:
+        raise ProviderError("timeout") from None
+    except httpx.HTTPStatusError as error:
+        status = error.response.status_code
+        code = {401: "authentication", 403: "access", 429: "limit"}.get(status, "unavailable")
+        raise ProviderError(code) from None
+    except httpx.HTTPError:
+        raise ProviderError("unavailable") from None
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError, IndexError):
+        raise ProviderError() from None
+
+
+def openai_response(instructions, text, url, schema):
+    content = [{"type": "input_text", "text": text}]
+    if url:
+        content.append({"type": "input_image", "image_url": url})
+    payload = {
+        "model": providers.model(),
+        "store": False,
+        "instructions": instructions,
+        "input": [{"role": "user", "content": content}],
+        "max_output_tokens": 4000,
+    }
+    if schema:
+        payload["text"] = {
+            "format": {
+                "type": "json_schema",
+                "name": "freight_fields",
+                "strict": True,
+                "schema": schema,
+            }
+        }
+    result = httpx.post(
+        "https://api.openai.com/v1/responses",
+        json=payload,
+        headers={"Authorization": f"Bearer {settings.OPENAI_API_KEY}"},
+        timeout=httpx.Timeout(80, connect=8),
+    )
+    result.raise_for_status()
+    response = result.json()
+    observe_usage(response)
+    if response.get("status") != "completed":
+        raise ProviderError()
+    chunks = [
+        chunk
+        for item in response["output"]
+        if item.get("type") == "message"
+        for chunk in item.get("content", [])
+    ]
+    if any(chunk.get("type") == "refusal" for chunk in chunks):
+        raise ProviderError()
+    answer = "".join(chunk["text"] for chunk in chunks if chunk.get("type") == "output_text")
+    return answer
 
 
 # Use the same distinction in the report router and the drafting path.
@@ -371,10 +424,10 @@ class Assistant(Scoped, APIView):
     throttle_scope = "ai"
 
     def post(self, request):
-        remote = request.data.get("mode") == "openai"
+        remote = providers.selected(request)
         if remote:
             require(request, STAFF)
-            if not request.workspace.ai_enabled or not settings.OPENAI_API_KEY:
+            if not providers.enabled(request.workspace):
                 raise PermissionDenied("请先在工作空间启用模型。")
         purpose = request.data.get("purpose", "answer")
         if purpose == "metric":
@@ -404,9 +457,9 @@ class Assistant(Scoped, APIView):
                     if not fields.get("title") or len(fields["title"]) > 150:
                         raise ProviderError()
                 record_event(
-                    request, job, "draft_followup", model=settings.OPENAI_MODEL, source=item["code"]
+                    request, job, "draft_followup", model=providers.model(), source=item["code"]
                 )
-            return Response({"fields": fields, "mode": "openai" if remote else "local"})
+            return Response({"fields": fields, "mode": settings.AI_PROVIDER if remote else "local"})
         if request.data.get("mode") == "vision":
             require(request, (*DESK, "warehouse", "dispatch", "customs"))
             file = None
@@ -472,13 +525,18 @@ class Assistant(Scoped, APIView):
                 request,
                 source,
                 "model_extract",
-                model=settings.OPENAI_MODEL,
+                model=providers.model(),
                 fields=values,
                 checks=checks,
                 schema=provider.REVISION,
             )
             return Response(
-                {"fields": values, "checks": checks, "mode": "openai", "proposal": event.pk}
+                {
+                    "fields": values,
+                    "checks": checks,
+                    "mode": settings.AI_PROVIDER,
+                    "proposal": event.pk,
+                }
             )
         question = text_input(request, "question", 1500)
         en = request.data.get("lang") == "en"
@@ -552,13 +610,13 @@ class Assistant(Scoped, APIView):
                         "language": "en" if en else "zh",
                     },
                 )
-            record_event(request, target, "model_answer", model=settings.OPENAI_MODEL)
+            record_event(request, target, "model_answer", model=providers.model())
         return Response(
             {
                 "answer": answer,
                 "sources": links,
                 "followups": actions,
                 "offers": offers,
-                "mode": "openai" if remote else "local",
+                "mode": settings.AI_PROVIDER if remote else "local",
             }
         )

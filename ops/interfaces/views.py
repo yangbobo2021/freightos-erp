@@ -105,7 +105,7 @@ def clarify(request, problem, text, view):
         )
     return Response(
         dict(
-            mode="local" if degraded else "openai",
+            mode="local" if degraded else request.data["mode"],
             degraded=degraded,
             answer=answer,
             suggestion=proposal,

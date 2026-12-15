@@ -3,12 +3,12 @@
 
 import re
 
-from django.conf import settings
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from ..access import STAFF, require
 from ..application.model_calls import invocation
 from ..explore.expressions import invalid
+from ..foundation import providers
 from . import compose
 
 
@@ -17,14 +17,14 @@ def suggest(request, problem, text, view, validate):
 
     phrase = problem.phrase
     if (
-        request.data.get("mode") != "openai"
+        not providers.selected(request)
         or not re.fullmatch(r"[^\W\d_]+(?: [^\W\d_]+){0,4}", phrase)
         or not 2 <= len(phrase) <= 40
         or text.count(phrase) != 1
     ):
         raise invalid(phrase)
     require(request, STAFF)
-    if not request.workspace.ai_enabled or not settings.OPENAI_API_KEY:
+    if not providers.enabled(request.workspace):
         raise PermissionDenied("请先在工作空间启用模型。")
     node = problem.node
     fields = {}

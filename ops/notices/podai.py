@@ -1,12 +1,12 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Authorize one receipt review and check the original again before saving evidence."""
 
-from django.conf import settings
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from ..access import Conflict, check_version, record_event
 from ..application.model_calls import invocation
 from ..application.review import finish
+from ..foundation import providers
 from . import intake, podmatch, podtext, review
 from .models import ProofReading
 
@@ -14,7 +14,7 @@ ELIGIBLE = {"agrees", "located"}
 
 
 def enabled(req):
-    return bool(settings.OPENAI_API_KEY and req.workspace.ai_enabled)
+    return providers.enabled(req.workspace)
 
 
 def basis(item, row):
@@ -76,7 +76,7 @@ def extract(view, req, item, annotate):
             author=req.member,
             revision=fresh.version,
             row=source["key"],
-            engine=settings.OPENAI_MODEL[:120],
+            engine=providers.model()[:120],
             digest=basis(fresh, source),
             checks=checks,
         )
