@@ -7,7 +7,7 @@
 
 ## 目录
 
-共 24 张报表、453 个指标。[查询测试](../ops/tests/test_catalog.py)按每张表中最长的选项列表轮换，共 504 次选取，并逐项核对 906 个中英文全称。这里只列出检查规模。运行结果见对应版本的验收记录。
+共 24 张报表、457 个指标。[查询测试](../ops/tests/test_catalog.py)按每张表中最长的选项列表轮换，共 508 次选取，并逐项核对 914 个中英文全称。这里只列出检查规模。运行结果见对应版本的验收记录。
 
 | 报表 | Report | 指标数 | 日期选项 | 分组选项 |
 | --- | --- | --- | --- | --- |
@@ -16,7 +16,7 @@
 | [待办与异常](#tasks) | Tasks & exceptions | 14 | 3 | 13 |
 | [客户服务工单](#cases) | Customer service cases | 21 | 3 | 15 |
 | [报价转化](#quotes) | Quote conversion | 21 | 5 | 15 |
-| [业务毛利](#profit) | Job profitability | 21 | 6 | 16 |
+| [业务毛利](#profit) | Job profitability | 25 | 6 | 16 |
 | [费用核销与差异](#costs) | Charge reconciliation | 19 | 3 | 23 |
 | [签收与应收开立](#billflow) | Delivery to billing | 25 | 6 | 24 |
 | [签收后计费核对](#feecheck) | Billing after delivery | 16 | 4 | 18 |
@@ -250,6 +250,10 @@
 | 毛利较报价 | Profit vs quote | 报表币种 | 有记录才合计 | `profit_delta` |  |
 | 开应付前预估 | AP before billing | 报表币种 | 有记录才合计 | `ap_baseline` | 限已开应付且留有原费用预估的行。 |
 | 应付净额较预估 | Net AP vs estimate | 报表币种 | 有记录才合计 | `ap_delta` | 已开应付未税额减对应行开账前预估。 |
+| 实际业务毛利 | Actual gross profit | 报表币种 | 有记录才合计 | `actual_profit` | 仅限应收应付已开齐且未税收入为正的单票。跨币种须使用指定汇率表。 |
+| 实际毛利率 | Actual gross margin | % | 合计后相除 · 分母 `billed_revenue` | `actual_margin_pct` | 实际业务毛利合计 ÷ 对应票的已开未税收入合计。 |
+| 可核实毛利票数 | Jobs with actual profit | — | 合计 | `actual_jobs` |  |
+| 实际毛利待核票数 | Jobs awaiting actual profit | — | 合计 | `incomplete_jobs` |  |
 | 业务票数 | Jobs | — | 按行计数 | `jobs` |  |
 | 亏损票数 | Loss-making jobs | — | 合计 | `negative` |  |
 
