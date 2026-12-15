@@ -58,6 +58,20 @@ export function Frame({ task, busy, children, close, collapse, resume, hidden }:
   useEffect(() => {
     if (view.evidence?.length) show("evidence")
   }, [view.evidence])
+  useEffect(() => {
+    if (hidden) return
+    // A quick action can remove its own button. The focus then returns to the page.
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.repeat || event.isComposing) return
+      if (document.querySelector('dialog[open], [aria-modal="true"]:not([hidden]), .menu-dismiss'))
+        return
+      event.preventDefault()
+      if (full) expand(false)
+      else close()
+    }
+    window.addEventListener("keydown", dismiss)
+    return () => window.removeEventListener("keydown", dismiss)
+  }, [hidden, full, close])
   async function load(uid?: string, reset = false) {
     wait(true)
     try {
@@ -100,13 +114,6 @@ export function Frame({ task, busy, children, close, collapse, resume, hidden }:
       aria-label={title}
       hidden={hidden}
       className={"assistant pf-side" + (full ? " pf-full" : "")}
-      onKeyDown={(e) => {
-        if (e.key === "Escape" && !e.defaultPrevented) {
-          e.stopPropagation()
-          if (full) expand(false)
-          else close()
-        }
-      }}
     >
       <div
         role="separator"

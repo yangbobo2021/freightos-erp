@@ -300,3 +300,24 @@ test("Phone dictation only fills text and a camera document is checked before re
   expect(checked.reviewed_by).toBeTruthy()
   if (available) expect(checked.scan_review.sources).toHaveLength(1)
 })
+
+test("Escape respects the foreground form, full task and page even after focus moves", async ({
+  page: p,
+  add,
+}) => {
+  const j = await job(add)
+  await p.goto("/shipments/" + j.id)
+  await p.setViewportSize({ width: 375, height: 800 })
+  await button(p, "打开助手").click()
+  const pane = p.locator(".pf-side")
+  await button(pane, "全屏办理").click()
+  await p.keyboard.press("Escape")
+  await expect(button(pane, "全屏办理")).toBeVisible()
+  await button(pane, "拍照采集单证").click()
+  await expect(p.locator("dialog[open]")).toHaveCount(1)
+  await p.keyboard.press("Escape")
+  await expect(p.locator("dialog[open]")).toHaveCount(0)
+  await expect(pane).toBeVisible()
+  await p.keyboard.press("Escape")
+  await expect(pane).not.toBeVisible()
+})
