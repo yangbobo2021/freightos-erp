@@ -126,3 +126,7 @@ N13,ops/tests/test_suites.py::Profiles.test_unplanned_model_request_is_stopped_b
 N05 N07 N08 N13,web/tests/explore.spec.ts::Confirm an authorized model field suggestion by editing the question before any query
 N05 N07 N08 N13,ops/tests/test_ai_evaluation.py::Questions.test_composed_query_uses_all_conditions_before_summarizing
 N05 N06 N07 N13,ops/tests/test_ai_evaluation.py::Questions.test_field_selection_remains_a_proposal_until_corrected_and_queried
+N03 N05 N06,ops/tests/test_interaction.py::StatedPayments.test_stated_receipt_and_payment_resolve_direction_and_precision_without_posting
+N03 N05 N13,ops/tests/test_interaction.py::StatedPayments.test_malformed_inconsistent_and_old_receipts_stop_before_any_draft
+N03 N04 N05 N12,ops/tests/test_interaction.py::StatedPayments.test_next_instruction_cannot_replace_a_reviewed_or_edited_draft
+N03 N04 N05 N10 N11 N12,web/tests/companion.spec.ts::A stated EUR receipt stays a draft through a human edit and a phone verifies its balance

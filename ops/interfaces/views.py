@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """The public View API and the assistant share the same permission checks."""
 
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -54,6 +55,8 @@ def interpret(request, thread, view):
     ops = navigation.plan(request, text, view, continuing=continuing)
     if not ops:
         return
+    if thread and thread.proposal and any(op["op"] == "fill" for op in ops):
+        raise ValidationError("已有待确认的预览，请先核对并确认或撤回。")
     result = transform(request, view, thread.draft if thread else {}, ops)
     en = request.data.get("lang") == "en"
     if "form" in result:

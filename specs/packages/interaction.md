@@ -27,6 +27,14 @@
 
 当成员要求修改业务时，系统应仅生成可编辑草稿并标明变化，正式执行须走统一预览、明确确认与原有审批。
 
+### interaction-8
+
+当成员对选中的单项费用用中英文准备收款或付款核销时，助手应在本地核对原币、方向、金额精度、日期、流水和费用版本，生成可编辑草稿。
+
+### interaction-9
+
+当对话已有未处理的业务草稿或待确认的方案时，新指令不得静默替换它，明确修订草稿时应保留其他字段。
+
 ## 验证
 
 ### interaction-4
@@ -36,3 +44,11 @@
 ### interaction-7
 
 集成测试应核对只读权限边界 [[interaction-5](#interaction-5)] 及人工复核前后业务状态 [[interaction-6](#interaction-6)]。
+
+### interaction-10
+
+系统测试应跨端核对收款草稿、预览、人工改正与确认 [[interaction-8](#interaction-8)]。
+
+### interaction-11
+
+集成测试应验证币种、方向、权限、过期记录和旧草稿保护 [[interaction-8](#interaction-8)]、[[interaction-9](#interaction-9)]。

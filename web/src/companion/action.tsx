@@ -2,7 +2,8 @@
 import { useState } from "react"
 import { Check, ClipboardCheck, Undo2 } from "lucide-react"
 import { useApp, useLang, useQuery } from "../api"
-import { day, staff } from "../labels"
+import { day, money, staff } from "../labels"
+import type { Charge } from "../types"
 import { Flag, Load } from "../ui"
 import { ShipmentField } from "../editor"
 import { Amounts, choice } from "./statement"
@@ -207,13 +208,19 @@ function Form({ task, draft }: { task: TaskSession; draft: Draft }) {
       ? "semantics/" + draft.action.split(".")[0] + "/" + draft.target
       : null,
   )
+  const cash = useQuery<Charge>(
+    draft.action === "charges.pay" && draft.target ? "charges/" + draft.target : null,
+  )
   if (!data) return <Load error={error} retry={retry} />
+  if (draft.action === "charges.pay" && !cash.data) return <Load error={cash.error} retry={cash.retry} />
   const args = draft.arguments || {}
-  const expired = draft.version != null && data.current !== draft.version
+  const expired =
+    draft.version != null &&
+    (data.current !== draft.version || (!!cash.data && cash.data.version !== draft.version))
   const related = task.thread?.references.find(
     (ref) => ref.kind === data.kind && ref.id === draft.target,
   )
-  const identity = related ? identify(related.then, related) : "#" + draft.target
+  const identity = related ? identify(related.then, related) : cash.data?.number || "#" + draft.target
   let fields = data.parameters
   const delta: Delta = {}
   const proposal = task.thread?.proposal && !task.changed
@@ -237,6 +244,31 @@ function Form({ task, draft }: { task: TaskSession; draft: Draft }) {
           </Flag>
         )}
       </div>
+      {!proposal && cash.data && (
+        <div className="pf-statement" aria-label={t("原费用核对", "Original charge")}>
+          <strong>
+            {cash.data.direction === "AR" ? t("应收", "Receivable") : t("应付", "Payable")} ·{" "}
+            {cash.data.party}
+          </strong>
+          <span>
+            {[cash.data.shipment_number, cash.data.item, cash.data.invoice].filter(Boolean).join(" · ")}
+          </span>
+          <dl>
+            <div>
+              <dt>{t("当前未结", "Open amount")}</dt>
+              <dd>
+                {cash.data.currency} {money(cash.data.outstanding, cash.data.currency)}
+              </dd>
+            </div>
+          </dl>
+          <small>
+            {t(
+              "仅登记已发生的收付款，不会发起银行转账。",
+              "Record a completed movement only. No bank transfer will be made.",
+            )}
+          </small>
+        </div>
+      )}
       {expired && (
         <Flag danger>
           {t(

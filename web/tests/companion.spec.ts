@@ -523,3 +523,65 @@ test("The selected shipment can start work and changed evidence blocks phone con
     await m.close()
   }
 })
+
+test("A stated EUR receipt stays a draft through a human edit and a phone verifies its balance", async ({
+  page: p,
+  add,
+  browser,
+}) => {
+  const row = await job(add)
+  const ref = "S-" + row.identity
+  const charge = await add("charges", {
+    shipment: row.id,
+    party: "滨海电器 " + row.identity,
+    direction: "AR",
+    item: "目的地操作",
+    currency: "EUR",
+    amount: "685.45",
+  })
+  const path = "/charges/" + charge.id
+  await add(
+    "charges/" + charge.id + "/invoice",
+    { invoice: "C-" + ref, issue_on: day(), due_on: day(9) },
+    charge.version,
+  )
+  await p.goto(path)
+  await button(p, "打开助手").click()
+  const panel = dialog(p)
+  const data = await ask(p, "登记收款 EUR 301.40，今天，银行流水号 " + ref)
+  expect(data.interaction.draft.action).toBe("charges.pay")
+  await expect(field(panel, "amount")).toHaveValue("301.40")
+  await expect(field(panel, "paid_on")).toHaveValue(day())
+  await expect(field(panel, "reference")).toHaveValue(ref)
+  const original = panel.getByLabel("原费用核对")
+  await expect(original).toContainText("EUR 685.45")
+  await expect(original).toContainText(row.number)
+  await expect(original).toContainText("C-" + ref)
+  await field(panel, "amount").fill("300.45")
+  await field(panel, "amount").scrollIntoViewIfNeeded()
+  await snapshot(p, "receipt-edit")
+  await button(panel, "预览影响").click()
+  await expect(panel.locator(".pf-preview")).toContainText("EUR 385.00")
+  expect((await currentRecord(p, path)).outstanding).toBe("685.45")
+  const mobile = await phone(browser)
+  try {
+    await resume(mobile, ref)
+    const sheet = dialog(mobile)
+    await button(sheet, "全屏办理").click()
+    await expect(sheet.locator(".pf-preview")).toContainText("EUR 300.45")
+    await expect(sheet.locator(".pf-preview")).toContainText("EUR 385.00")
+    await expect(field(sheet, "amount")).toHaveValue("300.45")
+    await button(sheet, "确认执行").click()
+    await expect(sheet).toContainText("已执行")
+    await button(panel, "确认执行").click()
+    await expect(panel).toContainText("已执行")
+    const after = await currentRecord(p, path)
+    expect(after.outstanding).toBe("385.00")
+    expect(after.payments.filter((v: { reference: string }) => v.reference === ref)).toHaveLength(1)
+    const updated = await currentRecord(p, "/threads/" + data.work.uid)
+    expect(updated.turns.filter((e: { kind: string }) => e.kind === "executed")).toHaveLength(1)
+    await fit(mobile)
+  } finally {
+    await mobile.close()
+  }
+})

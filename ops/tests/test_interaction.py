@@ -1,8 +1,9 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 from ops.dialogue.models import WorkThread
-from ops.models import Shipment, Task
+from ops.models import Payment, Shipment, Task
 
 from .test_billing import BillCase
+from .test_funds import FundsCase
 
 
 class ViewCommands(BillCase):
@@ -145,3 +146,111 @@ class ViewCommands(BillCase):
         )
         self.assertFalse(WorkThread.objects.exists())
         self.assertFalse(Task.objects.exists())
+
+
+class StatedPayments(FundsCase):
+    def select(self, item):
+        return dict(
+            kind="charges",
+            selected=[dict(kind="charges", id=item["charge"], version=item["version"])],
+        )
+
+    def ask(self, text, view, status=200, work=None):
+        context = dict(view=view)
+        if work:
+            context["thread"] = work["uid"]
+        # A complete or malformed settlement instruction stays on the local path.
+        return self.call(
+            "post",
+            "assist",
+            dict(question=text, mode="openai", work=context),
+            status,
+            work["version"] if work else None,
+        )
+
+    def test_stated_receipt_and_payment_resolve_direction_and_precision_without_posting(self):
+        ar = self.invoice(direction="AR", amount="1245.127", currency="KWD")
+        ap = self.invoice(ref="AP-2", amount="800.00")
+        for item, words, total, reference in (
+            (ar, "登记收款 KWD 1,100.113，今天，银行流水号 R-537", "1100.113", "R-537"),
+            (
+                ar,
+                f"为这笔应收准备登记收款并核销 100 KWD，到账日期 {self.date()}，流水号：R-1",
+                "100.000",
+                "R-1",
+            ),
+            (ar, "Record a receipt of KWD 250.21 today, reference HK011", "250.210", "HK011"),
+            (
+                ap,
+                f"Prepare a partial payment of USD 120 on {self.date()}, ref AP-922",
+                "120.00",
+                "AP-922",
+            ),
+            (ap, "准备付款 120.35 USD，付款日今天，流水号 B-1", "120.35", "B-1"),
+        ):
+            with self.subTest(words=words):
+                response = self.ask(words, self.select(item))
+                self.assertEqual(response["mode"], "local")
+                step = response["interaction"]
+                self.assertEqual(step["level"], 3)
+                draft = step["draft"]
+                self.assertEqual(
+                    (draft["action"], draft["target"], draft["version"]),
+                    ("charges.pay", item["charge"], item["version"]),
+                )
+                self.assertEqual(
+                    draft["arguments"], dict(reference=reference, paid_on=self.date(), amount=total)
+                )
+        self.assertFalse(Payment.objects.exists())
+
+    def test_malformed_inconsistent_and_old_receipts_stop_before_any_draft(self):
+        item = self.invoice(direction="AR")
+        active = self.select(item)
+        for words in (
+            "登记付款 USD 30，今天，流水号 B3",
+            "登记收款 USD 30，付款日期今天，流水号 B3",
+            "登记收款 USD 30，2025-02-29，流水号 B3",
+            f"登记收款 USD 30，{self.date(1)}，流水号 B3",
+            "登记收款 USD 1.001，今天，流水号 B3",
+            "登记收款 EUR 30，今天，流水号 B3",
+            "登记收款 30，今天，流水号 B3",
+            "登记收款 USD 1,10，今天，流水号 B3",
+            "登记收款 USD 30，今天",
+            "登记收款 USD 30，今天，流水号 B3，同时确认",
+            "Record receipt USD 30 today, reference B3 then issue a payment",
+        ):
+            with self.subTest(text=words):
+                self.ask(words, active, 400)
+        text = "登记收款 USD 30，今天，流水号 B3"
+        self.ask(text, {}, 400)
+        other = self.select(self.invoice(index=1, ref="INV-OTHER", direction="AR"))
+        self.ask(text, dict(selected=active["selected"] + other["selected"]), 400)
+        self.ask(text, self.select(dict(item, version=1)), 409)
+        self.use(self.member("ops"), self.workspace)
+        self.ask(text, active, 403)
+        self.assertFalse(WorkThread.objects.exists())
+        self.assertFalse(Payment.objects.exists())
+
+    def test_next_instruction_cannot_replace_a_reviewed_or_edited_draft(self):
+        item = self.invoice(direction="AR")
+        active = self.select(item)
+        response = self.ask("登记收款 USD 30，今天，流水号 R-1", active)
+        work = response["work"]
+        draft = response["interaction"]["draft"]
+        draft["arguments"]["amount"] = "35"
+        uid = "threads/" + work["uid"]
+        edited = self.call("patch", uid, dict(draft=draft), version=work["version"])
+        other = "登记收款 USD 40，今天，流水号 R-2"
+        self.ask(other, active, 400, edited)
+        self.assertEqual(self.call("get", uid)["draft"], draft)
+        preview = self.create(
+            uid + "/preview", dict(draft, channel="ai"), version=edited["version"]
+        )
+        self.ask(other, active, 400, preview["work"])
+        state = self.call("get", uid)
+        self.assertEqual(state["proposal"], preview["proposal"]["uid"])
+        self.assertFalse(Payment.objects.exists())
+        request = dict(confirm=True, fingerprint=preview["proposal"]["fingerprint"])
+        for _ in range(2):
+            self.call("post", "actions/" + state["proposal"], request)
+        self.assertEqual(Payment.objects.get().amount, 35)

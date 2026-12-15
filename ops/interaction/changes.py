@@ -123,7 +123,11 @@ def prepare(request, view, draft, change, contract):
         and action != draft.get("action")
     ):
         raise unsupported()
+    if draft.get("action") and not append:
+        raise ValidationError("已有操作草稿，请先核对并完成或移除，再开始另一项操作。")
     target = change.get("target", draft.get("target") if append else None)
+    if append and target != draft.get("target"):
+        raise unsupported()
     if target is not None:
         target = positive_id(target)
     form = contract(request, action, target)

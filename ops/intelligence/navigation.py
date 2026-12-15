@@ -12,6 +12,7 @@ from ..movement import Category, Direction, Mode
 from ..semantics.catalogue import SUBJECTS
 from ..semantics.fields import label
 from ..semantics.indicators import EXTRA
+from .settlement import movement
 
 PAGES = {
     "首页": "home",
@@ -271,7 +272,7 @@ def plan(request, text, view, *, continuing=False):
         re.I,
     ):
         return [dict(op="trail", files=(hit[1] or hit[2]).casefold() in ("原件", "originals"))]
-    if op := fill(words, view, request):
+    if op := movement(request, words, view) or fill(words, view, request):
         return [op]
     if continuing and re.match(
         r"(?:只看|筛选|按.+分组|清空筛选|清除筛选|filter by|group by|clear filters)", words, re.I

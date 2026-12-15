@@ -2219,5 +2219,11 @@
   "本票在该口径下已有待办复核任务。": "An open review already exists for this shipment and definition.",
   "所选报表没有可复用的单票口径。": "The selected report cannot be scoped to a shipment definition.",
   "业务或可见范围已变化，请刷新凭据清单。": "Records or access have changed. Refresh the evidence list.",
+  "已有操作草稿，请先核对并完成或移除，再开始另一项操作。": "Review and finish or discard the current draft before starting another action.",
+  "已有待确认的预览，请先核对并确认或撤回。": "Please review and confirm or withdraw the current preview first.",
+  "请先选中一笔已开账的费用，再准备收付款。": "Select one invoiced charge before preparing a receipt or payment.",
+  "请写明收款或付款、币种、金额、日期和流水号，例如「登记收款 USD 120，今天，流水号 R-1」。": "Include receipt or payment, currency, amount, date and reference. For example, record receipt USD 120 today, reference R-1.",
+  "收付款方向与所选费用不一致，请核对本次银行流水。": "The payment direction does not match the selected charge. Check the bank reference.",
+  "请核对收付款日期。": "Check the date of the receipt or payment.",
   "请先选中一张单票，再回查凭据。": "Select one shipment to trace its evidence."
 }
