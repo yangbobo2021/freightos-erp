@@ -6,14 +6,18 @@ import { randomBytes } from "node:crypto"
 export async function printedPage(page: Page) {
   // An earlier screen override also affects Chrome's PDF renderer.
   await page.emulateMedia({ media: null })
-  const bytes = await page.pdf({ format: "A4", printBackground: true })
+  // Pass the actual PDF by path. A synchronous pipe of a large multilingual
+  // document can block the runner before its normal test timeout can fire.
+  const path = base.info().outputPath("print-" + unique() + ".pdf")
+  await page.pdf({ format: "A4", printBackground: true, path })
   return execFileSync(
     "../.venv/bin/python",
     [
       "-c",
-      "import io, sys, pypdf; print(' '.join(p.extract_text() for p in pypdf.PdfReader(io.BytesIO(sys.stdin.buffer.read())).pages))",
+      "import sys, pypdf; print(' '.join(p.extract_text() for p in pypdf.PdfReader(sys.argv[1]).pages))",
+      path,
     ],
-    { encoding: "utf-8", input: bytes },
+    { encoding: "utf-8", timeout: 20000 },
   ).replace(/\s+/g, " ")
 }
 
