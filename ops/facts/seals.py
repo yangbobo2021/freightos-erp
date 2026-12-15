@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Content fingerprints cover both the actor and the exact business state."""
 
+from datetime import UTC
+
 from ..foundation.fingerprints import digest
 
 
@@ -16,7 +18,7 @@ def operation_seal(op):
             op.reasoning,
             op.context,
             op.events,
-            op.happened_at,
+            op.happened_at.astimezone(UTC),
         ]
     )
 
@@ -46,7 +48,7 @@ def event_seal(event):
             event.target,
             event.action,
             event.label,
-            event.created_at,
+            event.created_at.astimezone(UTC),
             event.changes,
         ]
     )

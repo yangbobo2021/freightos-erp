@@ -2,6 +2,8 @@
 from unittest.mock import patch
 from uuid import uuid4
 
+from django.utils import timezone
+
 from ops.billing.models import BillLine
 from ops.facts.models import FactRevision, Operation, Original
 from ops.facts.seals import event_seal, operation_seal, revision_seal
@@ -131,6 +133,13 @@ class History(IntakeCase):
         self.use(self.owner, self.workspace)
         Original.objects.filter(uid=item["uid"]).update(payload=b"wrong file")
         self.call("get", target, status=409)
+
+    def test_local_and_utc_timestamps_verify_the_same_instant(self):
+        with patch("django.utils.timezone.now", return_value=timezone.localtime()):
+            path, review = self.data()
+        history = self.call("get", "evidence/" + path)
+        self.assertTrue(all(row["verified"] for row in history["versions"]))
+        self.assertEqual(history["continuity"], "continuous")
 
     def test_missing_preupgrade_and_modified_event(self):
         older = Customer.objects.create(name="Earlier", workspace=self.workspace, number="LEGACY")
