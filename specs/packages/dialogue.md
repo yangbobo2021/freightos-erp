@@ -29,7 +29,7 @@
 
 ### dialogue-6
 
-当成员明确选用模型进行普通对话时，助手应只发送本次问题和允许的功能选项，按实际范围记录调用 [[modeluse-1](modeluse.md#modeluse-1)]。
+当成员明确选用模型进行普通对话时，助手应只发送本次问题和允许的功能选项，支持上下文的客户端可按已说明的范围 [[agent-2](agent.md#agent-2)] 补充资料，按实际范围记录调用 [[modeluse-1](modeluse.md#modeluse-1)]。
 
 ### dialogue-7
 
