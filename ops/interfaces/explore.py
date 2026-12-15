@@ -2,16 +2,25 @@
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from ..access import Scoped
+from ..access import Scoped, require
 from ..actions.definition import check_keys
 from ..explore.expressions import invalid
+from ..explore.financial import choices
 from ..explore.service import Query
 from ..explore.workbook import workbook
+from ..metrics.valuation import REVIEW
 from ..report_read import consistent_read
 
 
 class Explore(Scoped, APIView):
     readonly_post = True
+
+    @consistent_read
+    def get(self, request):
+        require(request, REVIEW)
+        return Response(
+            choices(request, request.query_params), headers={"Cache-Control": "private, no-store"}
+        )
 
     @consistent_read
     def post(self, request):

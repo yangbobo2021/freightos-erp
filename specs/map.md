@@ -251,3 +251,4 @@ meta.md       规约的规约
 | [interaction.md](packages/interaction.md) | 视图指令与人工接管 |
 | [companion.md](packages/companion.md) | 桌面助手与手机工作模式 |
 | [explore.md](packages/explore.md) | 跨对象业务查询与计算 |
+| [views.md](packages/views.md) | 动态业务视图与团队共享 |

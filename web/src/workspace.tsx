@@ -26,6 +26,7 @@ import {
   CalendarClock,
   ClipboardList,
   Container,
+  PanelsTopLeft,
   FileCheck2,
   FileSpreadsheet,
   Globe2,
@@ -89,6 +90,7 @@ const People = lazy(() => import("./teamwork/people"))
 const Duties = lazy(() => import("./duties"))
 const Teamwork = lazy(() => import("./teamwork"))
 const Performance = lazy(() => import("./metrics"))
+const Explore = lazy(() => import("./explore"))
 const BranchComparison = lazy(() => import("./metrics/branches"))
 const LinkedReport = lazy(() => import("./metrics/linked"))
 const CashFlow = lazy(() => import("./cashflow"))
@@ -135,6 +137,7 @@ function navigation(
         ...(planning ? [["/studio", Sparkles, ["智能作业台", "AI workbench"]] as Navigation] : []),
         entry("inbox", Inbox, info?.mail),
         ["/decisions", CircleAlert, ["待处理", "Action center"], info?.urgent],
+        ["/explore", PanelsTopLeft, ["业务视图", "Business views"]],
         ...(billing ? [["/bills", Files, ["业务账单", "Bills"]] as Navigation] : []),
         ...(reporting
           ? [
@@ -670,6 +673,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                   }
                 />
                 <Route path="/decisions" element={<Decisions />} />
+                <Route path="/explore" element={<Explore />} />
                 {billing && <Route path="/pipeline/:id?" element={<Pipeline key={pathname} />} />}
                 <Route path="/directory/:kind" element={<Catalogue key={pathname} />} />
                 {leads.includes(workspace.role) && (

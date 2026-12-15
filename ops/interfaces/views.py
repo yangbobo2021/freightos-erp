@@ -78,6 +78,21 @@ def explain(request, view):
         answer = f"Reviewed {c['population']} shipments. {c['matched']} matched, {c['missing']} lack evidence and {c['excluded']} were excluded. The opening date uses office time. Profit and destination variance use posted net amounts. Cancelled shipments are excluded."
     else:
         answer = f"已核对全部 {c['population']} 票，命中 {c['matched']} 票，缺少判断依据 {c['missing']} 票，明确不符 {c['excluded']} 票。按机构当地建单日计算，排除已取消单票，毛利与目的地超支按已开账未税金额核对。"
+    for row in query.buckets[True][:3]:
+        v = query.pack(row)["values"]
+        parts = []
+        for f, zh, eg in (
+            ("margin_pct", "毛利率", "margin"),
+            ("destination_overrun_pct", "目的地超支", "destination overrun"),
+        ):
+            if v.get(f) is not None:
+                parts.append(f"{eg if en else zh} {float(v[f]):.3f}".rstrip("0").rstrip(".") + "%")
+        if v.get("actual_profit") is not None:
+            parts.append(
+                ("profit " if en else "毛利 ") + v["actual_currency"] + " " + v["actual_profit"]
+            )
+        if parts:
+            answer += "\n" + row.values["number"] + " · " + " · ".join(parts)
     sources = [
         dict(kind="shipments", id=r.values["id"], number=r.values["number"])
         for r in query.buckets[True][:8]

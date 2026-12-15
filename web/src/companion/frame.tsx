@@ -55,6 +55,9 @@ export function Frame({ task, busy, children, close, collapse, resume, hidden }:
   useEffect(() => {
     set([])
   }, [thread?.uid, view.route, view.evidence])
+  useEffect(() => {
+    if (view.evidence?.length) show("evidence")
+  }, [view.evidence])
   async function load(uid?: string, reset = false) {
     wait(true)
     try {

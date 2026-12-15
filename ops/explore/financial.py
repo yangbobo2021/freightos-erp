@@ -27,6 +27,13 @@ RATE = "所选汇率表覆盖不全|Incomplete exchange coverage"
 CANCELLED = "单票已取消|Cancelled shipment"
 
 
+def choices(req, params):
+    check_keys(params, ("valuation_on",))
+    return Valuation(
+        req, SimpleNamespace(report=PROFIT, today=timezone.localdate()), params
+    ).metadata()
+
+
 def valuation(req, params):
     if params is None:
         return

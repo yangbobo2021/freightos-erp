@@ -21,6 +21,8 @@ export type Definition = {
   chart?: string
   as_of?: string
   concept?: string
+  valuation?: { sheet: number; currency: string; valuation_on: string }
+  calculations?: { key: string; title: string; op: string; left: string; right: string }[]
 }
 export type View = {
   route?: string

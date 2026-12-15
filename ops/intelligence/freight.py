@@ -154,7 +154,19 @@ def question(text):
     return dict(
         kind="shipments",
         route="/explore",
-        columns=list(dict.fromkeys(columns)),
+        columns=list(
+            dict.fromkeys(
+                [
+                    "number",
+                    *[
+                        k
+                        for k in ("margin_pct", "destination_overrun_pct", "actual_profit")
+                        if k in columns
+                    ],
+                    *columns,
+                ]
+            )
+        ),
         sort=[sort],
         layout="table",
         filters=pairs,
