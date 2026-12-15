@@ -250,3 +250,20 @@ class ClientPacking(PortalCase):
         self.grant(
             self.access, "change", 400, permissions=["packing"], scope="account", until=self.date(2)
         )
+
+    def test_absolute_temperature_and_piece_volume_rechecked_before_submit(self):
+        cold = dict(self.item, category="cold", temp_min="-1", temp_max="4")
+        for change in [
+            dict(temp_min="-273.16"),
+            dict(temp_min="-500", temp_max="-400"),
+            dict(volume="1.995"),
+        ]:
+            self.prepare([dict(cold, **change), self.lines[1]], code=400)
+        self.assertFalse(ClientLoad.objects.exists())
+        saved = self.send([dict(cold, volume="2.000"), self.lines[1]])
+        self.assertTrue(saved)
+        self.review(review="Review C-47")
+        line = CargoLine.objects.get(category="cold")
+        self.assertEqual(
+            (str(line.temp_min), str(line.temp_max), str(line.volume)), ("-1.00", "4.00", "2.000")
+        )

@@ -257,6 +257,7 @@ class Continuation(TransferCase):
             ("boxes", [box, box]),
             ("cargo", [cargo]),
             ("cargo", [dict(cargo, temp_min="-16"), cargo]),
+            ("cargo", [dict(cargo, temp_min="-273.16"), cargo]),
             ("cargo", [dict(cargo, clearance_ref=""), cargo]),
             ("events", events[1:]),
             ("events", [events[0], dict(events[1], occurred_on=self.date(-15)), *events[2:]]),

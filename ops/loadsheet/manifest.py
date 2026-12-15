@@ -1,13 +1,14 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """One normalization contract for declared and extracted cargo rows."""
 
-from decimal import ROUND_HALF_UP, Decimal, localcontext
+from decimal import Decimal
 
 from rest_framework import serializers as s
 from rest_framework.exceptions import ValidationError
 
 from ..boards.freight import ensure
 from ..localization import message as localized
+from ..measurement import check_temperature, measured_volume
 from ..models import CargoLine
 from ..movement import Category
 from ..regions import COUNTRY_CODES
@@ -57,20 +58,13 @@ class Line(s.ModelSerializer):
         ensure(attrs.get("net", 0) <= attrs["weight"], "净重不能大于毛重。")
         low = attrs.get("temp_min")
         high = attrs.get("temp_max")
+        check_temperature(low, high)
         if low is not None or high is not None or attrs["category"] == Category.COLD:
             ensure(low is not None and high is not None and low <= high, "请核实温度上下限。")
         dims = [attrs.get(k) for k in DIM]
         if any(dims):
             ensure(all(dims), "请完整填写每件的长、宽、高。")
-            with localcontext() as ctx:
-                ctx.prec = 50
-                cube = (
-                    dims[0] * dims[1] * dims[2] * attrs["packages"] / Decimal(1000000)
-                ).quantize(MASS, rounding=ROUND_HALF_UP)
-                ensure(cube < Decimal(10) ** 8, "体积超出范围。")
-                if "volume" in attrs:
-                    ensure(cube == attrs["volume"], "给出的体积与尺寸计算结果不一致。")
-                attrs["volume"] = cube
+            attrs["volume"] = measured_volume(dims, attrs["packages"], attrs.get("volume"))
         else:
             ensure(attrs.get("volume") is not None, "请填写总体积或完整单件尺寸。")
         return attrs

@@ -133,3 +133,72 @@ test("a shipper revises an air packing list and prints only the requested packag
     await g.close()
   }
 })
+
+test("a shipper can correct dimensioned pieces on a phone and reopen the recalculated draft", async ({
+  browser,
+  add,
+  page: p,
+}) => {
+  const id = unique()
+  const customer = await add("customers", { name: "Vine Packing " + id })
+  const job = await add("shipments", {
+    mode: "air",
+    direction: "export",
+    origin: "CNPVG",
+    destination: "DEFRA",
+    customer: customer.id,
+    equipment: "LOOSE",
+    quantity: 1,
+    goods: "Sample",
+    packages: 3,
+    weight: "28.35",
+    volume: "0.18",
+    reference: "P-" + id,
+  })
+  const g = await portal(browser, add, customer.id, ["track", "packing"], [job.id])
+  try {
+    await g.setViewportSize({ width: 375, height: 804 })
+    await link(g, job.number).click()
+    await link(g, "本票装箱单").click()
+    await button(g, "编制装箱单").click()
+    await field(g, "upload").setInputFiles({
+      name: "sizes.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        "unit,goods,country,packages,package_type,weight,length_cm,width_cm,height_cm,volume\n1,Sample,GB,2,CTN,28.35,50,40,30,0.120\n",
+      ),
+    })
+    await button(g, "替换表内明细").click()
+    const length = field(g, "length_cm-0")
+    await expect(length).toBeVisible()
+    expect(await length.evaluate((node: HTMLInputElement) => node.validity.valid)).toBe(true)
+    await fill(g, { "packages-0": "3" })
+    await button(g, "核对装箱单").click()
+    const summary = g.locator(".pl-summary")
+    await expect(summary).toContainText("0.18")
+    await expect(summary).not.toContainText("核对差异")
+    await g.getByText("仅保存草稿").click()
+    await button(g, "保存草稿").click()
+    await expect(g.getByText(/未提交草稿/).first()).toBeVisible()
+    await g.reload()
+    await button(g, "继续编辑").click()
+    await expect(field(g, "packages-0")).toHaveValue("3")
+    await fill(g, { "packages-0": "2" })
+    await button(g, "核对装箱单").click()
+    await expect(summary).toContainText("核对差异")
+    await expect(summary).toContainText("0.12")
+    await button(g, "返回修改").click()
+    await fill(g, { "packages-0": "3", "width_cm-0": "40.01" })
+    await button(g, "核对装箱单").click()
+    await expect(summary).not.toContainText("核对差异")
+    await fit(g)
+    await button(g, "提交装箱单").click()
+    await expect(g.locator(".cm-result")).toHaveText("核收中")
+    const unchanged = await currentRecord(p, "/shipments/" + job.id)
+    expect(unchanged.stage).toBe("draft")
+    expect(unchanged.cargo_summary.lines).toBe(0)
+    await fit(g)
+  } finally {
+    await g.close()
+  }
+})

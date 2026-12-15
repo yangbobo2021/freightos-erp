@@ -106,7 +106,8 @@ export function PackForm({ item: r, close }: { item: Pack; close: () => void }) 
   const busy = submit.busy || upload
   function row(n: number, key: string, value: string) {
     const values = { ...lines[n].values, [key]: key === "country" ? value.toUpperCase() : value }
-    if (key.endsWith("_cm")) delete values.volume
+    const dimensioned = values.length_cm || values.height_cm || values.width_cm
+    if (key.endsWith("_cm") || (key === "packages" && dimensioned)) delete values.volume
     change(lines.map((item, i) => (i === n ? { ...item, values } : item)))
   }
   function add(source?: Values) {
@@ -121,6 +122,9 @@ export function PackForm({ item: r, close }: { item: Pack; close: () => void }) 
     const numeric = numbers.includes(key)
     const count = key === "unit" || key === "packages"
     const temp = key.startsWith("temp")
+    const size = key.endsWith("_cm")
+    const step = count ? 1 : size || temp ? 0.01 : 0.001
+    const min = temp ? -273.15 : key === "volume" ? 0 : step
     return (
       <label key={key} className={key === "goods" ? "pl-long" : ""}>
         <span>
@@ -140,8 +144,8 @@ export function PackForm({ item: r, close }: { item: Pack; close: () => void }) 
             {...props}
             type={numeric ? "number" : "text"}
             maxLength={sizes[key]}
-            min={numeric && !temp ? (count ? 1 : key === "volume" ? 0 : 0.001) : undefined}
-            step={numeric ? (count ? 1 : key.endsWith("_cm") || temp ? 0.01 : 0.001) : undefined}
+            min={numeric ? min : undefined}
+            step={numeric ? step : undefined}
             max={key === "unit" ? r.shipment.quantity : undefined}
             readOnly={key === "volume" && dims}
             placeholder={
@@ -297,7 +301,10 @@ export function PackForm({ item: r, close }: { item: Pack; close: () => void }) 
                   open={
                     !!(
                       values.temp_min != null ||
+                      values.temp_max != null ||
                       values.length_cm ||
+                      values.width_cm ||
+                      values.height_cm ||
                       values.sku ||
                       values.lot ||
                       values.serial ||

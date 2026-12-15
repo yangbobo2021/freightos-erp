@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Shipment packing details, planned legs and hand-offs on the same file."""
 
-from decimal import ROUND_HALF_UP, Decimal, localcontext
+from decimal import Decimal
 
 from django.utils import timezone
 from rest_framework import serializers
@@ -13,6 +13,7 @@ from . import operator_hooks as optional
 from . import product
 from .access import OPERATIONS, record_event, revise
 from .directory.references import DirectorySerializer
+from .measurement import check_temperature, measured_volume
 from .models import CargoLine, Leg, Role, Stage
 from .money import require_amount
 from .movement import REVIEWED, Category, Mode
@@ -138,6 +139,7 @@ class CargoSerializer(ChildSerializer):
             except ValidationError as exc:
                 raise ValidationError({"value": exc.detail}) from exc
         low, high = get("temp_min"), get("temp_max")
+        check_temperature(low, high)
         if low is not None or high is not None or get("category") == Category.COLD:
             if low is None or high is None or low > high:
                 raise ValidationError({"temp_max": "请核对温度下限与上限。"})
@@ -147,13 +149,7 @@ class CargoSerializer(ChildSerializer):
         if any(dims):
             if not all(dims):
                 raise ValidationError("请同时填写长、宽、高。")
-            with localcontext() as precision:
-                precision.prec = 48
-                volume = dims[0] * dims[1] * dims[2] * get("packages") / Decimal(1000000)
-                rounded = volume.quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
-            if rounded >= Decimal(10) ** 8:
-                raise ValidationError("体积超出范围。")
-            attrs["volume"] = rounded
+            attrs["volume"] = measured_volume(dims, get("packages"), attrs.get("volume"))
         elif get("volume") is None:
             raise ValidationError({"volume": "请填写总体积或单件尺寸。"})
         return attrs

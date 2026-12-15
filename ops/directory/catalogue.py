@@ -3,6 +3,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
 from ..access import DESK
+from ..measurement import check_temperature
 from ..records import EditRecords, RecordSerializer
 from ..regions import COUNTRY_CODES
 from .models import CargoProfile, DirectorySite
@@ -91,6 +92,7 @@ class ProductSerializer(RecordSerializer):
         if any(d is not None for d in dims) and not all(d and d > 0 for d in dims):
             raise ValidationError({"length_cm": "单件尺寸应提供完整的正数长宽高。"})
         a, b = read("temp_min"), read("temp_max")
+        check_temperature(a, b)
         if (a is not None or b is not None) and (a is None or b is None or a > b):
             raise ValidationError({"temp_min": "请成对提供有序温度上下限。"})
         return attrs
