@@ -147,6 +147,10 @@ def analyze(q, remote):
         if RATE_INTENT.search(match):
             return None
         visible(q.req)
+        if remote and getattr(q.req, "conversational", False) and not limits.REQUEST.search(text):
+            from ..intelligence import guide
+
+            return guide.respond(q, "unknown", remote)
         return limits.clarify(q)
     is_forward = (len(found) == 1 and found[0].startswith("forward.")) or (
         not found and old and old.get("report") == "forward"

@@ -538,9 +538,15 @@ class Assistant(Scoped, APIView):
                     "proposal": event.pk,
                 }
             )
-        question = text_input(request, "question", 1500)
+        from .intelligence import guide
+        from .questions.context import Question
+
+        question = guide.normalize_question(text_input(request, "question", 1500))
         en = request.data.get("lang") == "en"
         workspace = request.workspace
+        topic = guide.kind(question)
+        if topic and (topic != "learn" or getattr(request, "conversational", False)):
+            return Response(guide.respond(Question(request, question, en), topic, remote))
         from .questions.router import ask, without_names
 
         codes = set(

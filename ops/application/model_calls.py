@@ -15,6 +15,7 @@ from ..quality.usage import observe
 from .review import finish
 
 PURPOSES = {
+    "dialogue": "对话与办理指引|Conversation and guidance",
     "instruction": "委托解析|Instruction extraction",
     "document": "单证提取|Document extraction",
     "inbox": "来件提取|Enquiry extraction",
@@ -26,6 +27,7 @@ PURPOSES = {
     "answer": "业务问答|Business question",
 }
 SCOPES = {
+    "guidance": "本次问题和可用功能选项|Current question and available features",
     "pasted": "本次粘贴的文字|Pasted text",
     "inbox": "委托主题和正文|Enquiry subject and body",
     "fragment": "选定的回单片段|Selected receipt fragment",

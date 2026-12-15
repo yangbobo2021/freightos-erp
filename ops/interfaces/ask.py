@@ -14,6 +14,7 @@ from ..dialogue import references, schema, service
 from ..explore.library import guard
 from ..foundation import providers
 from ..foundation.fingerprints import native
+from ..intelligence import guide
 from ..models import Workspace
 from .threads import identity
 from .views import interpret
@@ -106,7 +107,29 @@ class WorkAssistant(Assistant):
         guard(request, view)
         selected = schema.selected(view)
         watched = references.freeze(request, selected)
-        interaction = interpret(request, item, view)
+        request.conversational = True
+        question = request.data.get("question")
+        topic = ""
+        if request.data.get("purpose", "answer") == "answer" and isinstance(question, str):
+            text = guide.normalize_question(question)
+            if (
+                item
+                and work["carry"]
+                and (
+                    choice := guide.select(
+                        request, item.memory, text, request.data.get("lang") == "en"
+                    )
+                )
+            ):
+                text = choice
+                work["carry"] = False
+                request.data["work"]["carry"] = False
+                request.data["mode"] = "local"
+                request.data.pop("context", None)
+                request.data.pop("shipment", None)
+            request.data["question"] = text
+            topic = guide.kind(text)
+        interaction = None if topic else interpret(request, item, view)
         if interaction is None:
             prior(request, item, view, work["carry"])
         try:
@@ -125,6 +148,17 @@ class WorkAssistant(Assistant):
             if attempt.get("status") == "returned":
                 reply["mode"] = attempt["provider"]
         memory = remember(request, reply)
+        if guidance := reply.get("guidance"):
+            if (
+                item
+                and work["carry"]
+                and all(
+                    view.get(k) == item.view.get(k)
+                    for k in ("kind", "selected", "filters", "definition")
+                )
+            ):
+                memory = dict(item.memory)
+            memory["menu"] = [option["key"] for option in guidance["options"]]
         adjusted = reply.get("interaction")
         if adjusted:
             values["view"] = adjusted["view"]
