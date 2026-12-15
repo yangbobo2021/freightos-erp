@@ -34,7 +34,7 @@ def sheet_note(s):
     )
 
 
-def available_units(ws, report):
+def available_units(ws, report, cohort=None):
     if report.key == "contractcost":
         from ..contracts.models import AllocationPlan
 
@@ -81,6 +81,8 @@ def available_units(ws, report):
         codes = codes.filter(opening_balance__isnull=True)
     if report.key == "profit":
         codes = codes.filter(pass_through=False, shipment__isnull=False)
+        if cohort is not None:
+            codes = codes.filter(shipment_id__in=cohort)
     return list(
         codes.values("currency")
         .annotate(n=Count("pk"))
@@ -93,7 +95,7 @@ class Valuation:
     def __init__(self, request, q, params):
         ws = request.workspace
         self.may_convert = request.member.role in REVIEW
-        self.units = available_units(ws, q.report)
+        self.units = available_units(ws, q.report, q.cohort)
         self.native_units = tuple(self.units)
         default = (
             ws.base_currency if ws.base_currency in self.units or not self.units else self.units[0]

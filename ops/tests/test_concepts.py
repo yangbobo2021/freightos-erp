@@ -70,6 +70,32 @@ class Concepts(Act, ExploreCase):
     def ask_named(self, text="查询低质量业务", status=200):
         return self.call("post", "assist", dict(question=text, work={}), status)
 
+    def test_quoted_customer_reaches_the_report_even_with_a_matching_definition(self):
+        self.example()
+        self.issue_term(title=self.party)
+        for name in (f"客户“{self.party}”", f"客户「{self.party}」"):
+            result = self.ask_named(f"本月{name}的空运票量")
+            self.assertNotIn("interaction", result)
+            self.assertEqual(
+                result["proof"]["report"]["scope"]["f_customer"], str(self.customer["id"])
+            )
+        self.assertIn("interaction", self.ask_named(f"查询“{self.party}”"))
+        self.assertIn("interaction", self.ask_named(f"查看企业口径「{self.party}」"))
+
+    def test_report_defaults_to_a_currency_in_the_matching_cohort(self):
+        job = self.example()
+        for i in range(8):
+            self.charge(currency="EUR", item=f"Other country {i}")
+        term = self.issue_term()
+        token = f"{term['id']}.1"
+        result = self.report("profit", by="created", concept=token)
+        self.assertEqual(result["scope"]["currency"], "USD")
+        self.assertEqual(result["current"]["count"], 1)
+        self.assertIn(job["number"], str(result["results"]))
+        explicit = self.report("profit", by="created", concept=token, currency="EUR")
+        self.assertEqual(explicit["scope"]["currency"], "EUR")
+        self.assertEqual(explicit["current"]["count"], 0)
+
     def test_strict_thresholds_followups_reports_and_export(self):
         job = self.example()
         term = self.issue_term()

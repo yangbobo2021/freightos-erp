@@ -6,6 +6,7 @@ from functools import cache
 
 from ..interaction.changes import unsupported
 from ..movement import Direction, Mode
+from ..questions.intents import QUOTED
 from ..regions import master_data
 
 MARGIN = r"(?:实际)?(?:毛利率|(?:gross\s+)?margin(?:\s+rate)?)"
@@ -67,6 +68,16 @@ def named(req, text):
     )
     if not quoted and not lead:
         return
+    # Smart quotes also delimit customers, carriers, voyages and document
+    # references. Those operands belong to the existing report language.
+    if quoted and not quoted[0].startswith("《"):
+        prefix = words[: quoted.start()].strip()
+        explicit = bool(re.search(r"(?:企业口径|业务口径|企业定义|business definition)$", prefix))
+        if not explicit and (
+            QUOTED.search(words)
+            or (prefix and (not lead or words[lead.end() : quoted.start()].strip()))
+        ):
+            return
     title = quoted[1].strip() if quoted else words[lead.end() :].strip()
     if not 2 <= len(title) <= 320:
         if quoted:
@@ -98,8 +109,11 @@ def question(text, *, base=None):
     if not isinstance(text, str) or len(text) > 1500:
         return
     words = text.strip().rstrip("。.!！？?").casefold()
+    intent = QUOTED.sub("", words)
     if not base and not (
-        re.search(MARGIN + r"\s*" + OP, words) or re.search(COST, words) and re.search(BASE, words)
+        re.search(MARGIN + r"\s*" + OP, intent)
+        or re.search(COST, intent)
+        and re.search(BASE, intent)
     ):
         return
     where = []
