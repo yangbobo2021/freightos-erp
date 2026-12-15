@@ -43,7 +43,46 @@ def column_values(obj, fields, aliases):
     return row
 
 
-def projection(req, journal):
+def statement(req, command, output, record):
+    """Only repeat amounts from the authorized transaction. Never assign a provisional number."""
+    if not isinstance(output, dict):
+        return None
+    if command.kind == "tasks" and output.get("id") == record.pk:
+        details = {}
+        if record.shipment_id:
+            job = record.shipment
+            if job.workspace_id == req.workspace.pk:
+                details.update(
+                    shipment=job.pk, shipment_number=job.number, shipment_version=job.version
+                )
+        if record.owner_id:
+            owner = record.owner
+            if owner.workspace_id == req.workspace.pk:
+                details.update(
+                    owner=owner.pk,
+                    owner_name=owner.user.first_name or owner.user.username,
+                    owner_version=owner.version,
+                )
+        return details
+    if not req.commercial:
+        return None
+    if command.kind == "quotes":
+        from ..pricing import totals
+
+        return dict(totals=totals(record), origin=record.origin, destination=record.destination)
+    if output.get("id") != record.pk or "currency" not in output:
+        return None
+    keys = ("direction", "party", "currency", "amount", "paid")
+    if command.kind == "bills":
+        keys += ("tax", "net", "variance", "balance", "items", "edition", "reference")
+    elif command.kind == "charges":
+        keys += ("item", "outstanding", "shipment_number")
+    else:
+        return None
+    return {key: output[key] for key in keys if key in output}
+
+
+def projection(req, journal, command, output):
     sources = {s.model: s for s in resources(req, history=False)}
     inserts = {}
     rows = []
@@ -107,8 +146,14 @@ def projection(req, journal):
             if model in BY_MODEL:
                 continue
         kind = source.kind if visible else origin
+        review = None
+        if visible and source.kind == command.kind and new:
+            review = statement(req, command, output, new)
+            if review:
+                checks.append(["statement", review])
         results.append(
             dict(
+                **({"statement": review} if review else {}),
                 kind=kind,
                 resource=origin,
                 id=pk if old else None,

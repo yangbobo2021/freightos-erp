@@ -4,7 +4,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from ..access import STAFF, Scoped, positive_id
+from ..access import STAFF, Conflict, Scoped, positive_id
 from ..actions import service
 from ..actions.definition import check_keys
 from . import commands
@@ -64,15 +64,17 @@ class Proposed(Scoped, APIView):
 
     def get(self, request, uid):
         plan = service.load(request, uid)
-        from .threads import for_plan
+        from .threads import changed, for_plan
 
         commands.lookup(request, plan.action)
-        for_plan(request, plan)
-        return Response(service.describe(plan))
+        thread = for_plan(request, plan)
+        return Response(
+            dict(**service.describe(plan), sources_changed=changed(request, thread, plan))
+        )
 
     def post(self, request, uid):
         plan = service.load(request, uid)
-        from .threads import completed, for_plan
+        from .threads import changed, completed, for_plan
 
         command = commands.lookup(request, plan.action)
         thread = for_plan(request, plan)
@@ -85,6 +87,8 @@ class Proposed(Scoped, APIView):
             check_keys(request.data, ("confirm", "fingerprint"))
             if request.data.get("confirm") is not True:
                 raise ValidationError("请确认当前预览内容后再办理。")
+            if changed(request, thread, plan):
+                raise Conflict("相关业务或办理影响已变化，请重新预览。")
             service.execute(request, plan, command, request.data.get("fingerprint"), commands.run)
         if thread and was_open:
             completed(request, thread, plan, command)

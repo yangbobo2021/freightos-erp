@@ -85,8 +85,8 @@ def simulate(req, command, target, version, arguments, invoke):
     # Use the same domain code, number checks and database constraints. No evidence,
     # business row, office sequence increment or on_commit hook can escape the savepoint.
     with transaction.atomic(), recording() as journal:
-        invoke(req, command, target, version, arguments)
-        outcome = projection(req, journal)
+        result = invoke(req, command, target, version, arguments)
+        outcome = projection(req, journal, command, result)
         transaction.set_rollback(True)
     return outcome
 
@@ -168,7 +168,7 @@ def execute(req, plan, command, confirm, invoke):
     }
     journal.reason = plan.purpose
     outcome = invoke(req, command, plan.target, plan.target_version, plan.arguments)
-    _, basis = projection(req, journal)
+    _, basis = projection(req, journal, command, outcome)
     if basis != plan.basis:
         raise Conflict("相关业务或办理影响已变化，请重新预览。")
     revise(

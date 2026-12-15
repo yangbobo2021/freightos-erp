@@ -199,6 +199,51 @@ class Conversations(BillCase):
         self.assertEqual(trail["threads"][0]["uid"], item["uid"])
         self.assertEqual(WorkThread.objects.count(), 1)
 
+    def test_other_selected_record_changes_on_a_second_device_block_confirmation(self):
+        work = self.start()
+        data = dict(
+            action="tasks.create",
+            channel="human",
+            arguments=dict(
+                title="Check shared sailing", shipment=self.jobs[0]["id"], due_on=str(self.today)
+            ),
+        )
+        path = "threads/" + work["uid"] + "/preview"
+        proposal = self.create(path, data, version=work["version"])
+        plan = proposal["proposal"]
+        api = "actions/" + plan["uid"]
+        self.assertFalse(self.call("get", api)["sources_changed"])
+        moved = self.edit(proposal["work"], dict(view={"route": "/tasks", "selected": []}))
+        self.assertFalse(self.call("get", api)["sources_changed"])
+        second = self.jobs[1]
+        self.call(
+            "patch",
+            f"shipments/{second['id']}",
+            {"reference": "New consignee PO"},
+            200,
+            second["version"],
+        )
+        self.assertTrue(self.call("get", api)["sources_changed"])
+        self.call("post", api, dict(confirm=True, fingerprint=plan["fingerprint"]), 409)
+        self.assertFalse(Task.objects.exists())
+        self.assertEqual(self.thread(work)["version"], moved["version"])
+        self.call("post", api, dict(cancel=True, reason="Review second file"), 200)
+        refresh = self.thread(work)
+        self.assertIsNone(refresh["proposal"])
+        latest = self.create(path, data, version=refresh["version"])["proposal"]
+        # The selected row is no longer on screen. The linked shipment still matters.
+        first = self.jobs[0]
+        self.call(
+            "patch", f"shipments/{first['id']}", {"reference": "New jobs"}, 200, first["version"]
+        )
+        self.call(
+            "post",
+            "actions/" + latest["uid"],
+            dict(confirm=True, fingerprint=latest["fingerprint"]),
+            409,
+        )
+        self.assertFalse(Task.objects.exists())
+
     @override_settings(OPENAI_API_KEY="test")
     def test_remote_failure_explicit_local_fallback_keeps_model_statistics_separate(self):
         self.workspace.ai_enabled = True

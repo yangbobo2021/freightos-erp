@@ -43,6 +43,7 @@ class ProposalCases(Act, IntakeCase):
         self.preview("quotes.review", q, {**approval, "decision": "rejected"}, 409, key=key)
         self.assertEqual(Quote.objects.get().state, "draft")
         self.assertEqual(plan["impact"][0]["changes"]["state"], ["draft", "approved"])
+        self.assertEqual(plan["impact"][0]["statement"]["totals"], q["totals"])
         self.confirm(plan, 400, confirm=False)
         self.confirm(plan, 400, confirm="true")
         self.confirm(plan, 400, fingerprint="wrong")
@@ -179,6 +180,14 @@ class RealAccounts(Act, BillCase):
         self.use(self.peer, self.workspace)
         review = self.preview("bills.approve", bill)
         self.assertFalse(Charge.objects.exclude(state="estimated").exists())
+        summary = next(row["statement"] for row in review["impact"] if row["kind"] == "bills")
+        self.assertEqual(
+            [
+                summary[k]
+                for k in ("party", "currency", "amount", "tax", "net", "balance", "variance")
+            ],
+            [self.party, "USD", "411.55", "5.77", "405.78", "411.55", "79.99"],
+        )
         self.assertEqual(self.confirm(review)["result"]["balance"], "411.55")
         c = self.call("get", f"charges/{a['charge']}")
         pay = self.preview(
@@ -186,6 +195,11 @@ class RealAccounts(Act, BillCase):
             c,
             dict(amount="145.78", paid_on=str(self.today), reference="Bank-001"),
             channel="api",
+        )
+        applied = next(row["statement"] for row in pay["impact"] if row["kind"] == "charges")
+        self.assertEqual(
+            [applied[k] for k in ("currency", "amount", "paid", "outstanding", "shipment_number")],
+            ["USD", "165.78", "145.78", "20.00", self.jobs[0]["number"]],
         )
         result = self.confirm(pay)
         self.assertEqual(self.confirm(pay), result)
@@ -195,10 +209,43 @@ class RealAccounts(Act, BillCase):
         self.preview("charges.reverse", row, reverse, 403)
         self.use(self.owner, self.workspace)
         undo = self.preview("charges.reverse", row, reverse)
+        reopened = next(row["statement"] for row in undo["impact"] if row["kind"] == "charges")
+        self.assertEqual([reopened[k] for k in ("paid", "outstanding")], ["0.00", "165.78"])
         self.assertFalse(Payment.objects.get().reversed_reason)
         self.confirm(undo)
         self.assertEqual(Payment.objects.get().reversed_reason, reverse["reason"])
         self.assertEqual(self.call("get", f"charges/{row['id']}")["outstanding"], "165.78")
+
+    def test_task_preview_shows_the_real_job_and_checks_the_assignment(self):
+        job = self.jobs[0]
+        assigned = Membership.objects.get(workspace=self.workspace, user=self.peer)
+        values = dict(
+            title="Confirm shortage",
+            priority="high",
+            owner=assigned.pk,
+            shipment=job["id"],
+            due_on=str(self.today),
+        )
+        plan = self.preview("tasks.create", params=values)
+        statement = next(row["statement"] for row in plan["impact"] if row["kind"] == "tasks")
+        self.assertEqual(
+            [statement[k] for k in ("shipment_number", "shipment_version", "owner", "owner_name")],
+            [
+                job["number"],
+                job["version"],
+                assigned.pk,
+                self.peer.first_name or self.peer.username,
+            ],
+        )
+        self.call(
+            "patch", f"shipments/{job['id']}", {"reference": "Amended booking"}, 200, job["version"]
+        )
+        self.confirm(plan, 409)
+        self.assertFalse(self.call("get", "tasks")["results"])
+        fresh = self.preview("tasks.create", params=values)
+        Membership.objects.filter(pk=assigned.pk).update(version=assigned.version + 1)
+        self.confirm(fresh, 409)
+        self.assertFalse(self.call("get", "tasks")["results"])
 
     def test_changed_related_charge_rejects_confirmation_without_an_edition(self):
         a = self.charge()

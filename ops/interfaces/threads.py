@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 from ..access import STAFF, Conflict, Scoped, positive_id, require, revise
 from ..actions import service as actions
 from ..dialogue import references, schema, service
+from ..dialogue.models import WorkReference
 from ..foundation.fingerprints import digest
 from ..report_read import consistent_read
 from ..semantics.catalogue import INTERNAL
@@ -93,6 +94,29 @@ def linked(command, target):
     return []
 
 
+def proof_hash(frames):
+    # A newly selected row on another screen cannot replace the original evidence.
+    stable = [
+        {**row, "originals": sorted(row["originals"], key=lambda v: v["uid"])}
+        for row in sorted(frames, key=lambda v: (v["kind"], v["target"]))
+    ]
+    return digest(stable)
+
+
+def changed(request, thread, plan):
+    if not thread or plan.status != "proposed":
+        return False
+    rows = WorkReference.objects.filter(
+        workspace=request.workspace,
+        turn__thread=thread,
+        turn__sequence=plan.context["turn"],
+        turn__kind="preview",
+        turn__proposal=plan.uid,
+    ).values_list("kind", "target")
+    refs = [dict(kind=kind, id=target) for kind, target in rows]
+    return proof_hash(references.freeze(request, refs)) != plan.context.get("observations")
+
+
 class Prepare(ThreadWrite):
     write_roles = STAFF
 
@@ -109,15 +133,18 @@ class Prepare(ThreadWrite):
             raise Conflict()
         values = parse(request.data)
         command = commands.lookup(request, values["action"])
-        frames = references.freeze(
-            request, schema.selected(thread.view) + linked(command, values["target"])
-        )
+        refs = schema.selected(thread.view) + linked(command, values["target"])
+        if command.code == "tasks.create" and (job := values["arguments"].get("shipment")):
+            refs.append(dict(kind="shipments", id=positive_id(job)))
+        frames = references.freeze(request, refs)
         proposal = actions.propose(
             request,
             command,
             values,
             commands.run,
-            context=dict(thread=str(thread.uid), turn=thread.version + 1),
+            context=dict(
+                thread=str(thread.uid), turn=thread.version + 1, observations=proof_hash(frames)
+            ),
             key=key,
         )
         draft = {**thread.draft, **{k: v for k, v in values.items() if k != "channel"}}
