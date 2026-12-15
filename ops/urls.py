@@ -5,7 +5,6 @@ from rest_framework.routers import SimpleRouter
 from .air import rating_views
 from .air.recovery_views import Coordinate, Recovery
 from .airports import Airports
-from .assistant import Assistant
 from .billing import fee_views
 from .billing import runs as bill_runs
 from .billing.accruals import Accruals
@@ -34,9 +33,11 @@ from .handover.urls import urlpatterns as handover_urls
 from .imports import Imports, SheetPreview
 from .insights import Analytics, Decisions, History, Overview, Ports
 from .interfaces.actions import Commands, Preview, Proposed
+from .interfaces.ask import WorkAssistant
 from .interfaces.catalogue import Directory, RecordFacts
 from .interfaces.evidence import Download, Timeline
 from .interfaces.retention import Inventory, Policy, Retained
+from .interfaces.threads import Prepare, Thread, Threads, Transfer
 from .ledger import Remittances
 from .metrics.branches import Branches
 from .metrics.saved import SavedViews
@@ -174,6 +175,10 @@ urlpatterns = (
         path("performance/views/", SavedViews.as_view()),
         path("performance/branches/", Branches.as_view()),
         path("analytics/", Analytics.as_view()),
-        path("assist/", Assistant.as_view()),
+        path("assist/", WorkAssistant.as_view()),
+        path("threads/", Threads.as_view()),
+        path("threads/<uuid:uid>/", Thread.as_view()),
+        path("threads/<uuid:uid>/transfer/", Transfer.as_view()),
+        path("threads/<uuid:uid>/preview/", Prepare.as_view()),
     ]
 )

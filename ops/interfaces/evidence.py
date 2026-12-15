@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 
 from ..access import Conflict, Scoped, positive_id
 from ..application.history import AUDITORS, audit_fields, originals, permitted, related
+from ..dialogue import service as threads
 from ..facts.history import delta, validate, versions
 from ..facts.originals import read_bytes, unavailable
 from ..facts.seals import event_seal, operation_seal, revision_seal
@@ -163,6 +164,7 @@ class Timeline(Scoped, APIView):
                     for o in originals(request, source, pk).defer("payload").order_by("-pk")
                 ],
                 related=related(request, source, obj),
+                threads=[threads.summary(t) for t in threads.find(request, kind, pk)[:20]],
             )
         )
 

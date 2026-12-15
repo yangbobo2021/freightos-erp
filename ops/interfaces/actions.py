@@ -64,12 +64,19 @@ class Proposed(Scoped, APIView):
 
     def get(self, request, uid):
         plan = service.load(request, uid)
+        from .threads import for_plan
+
         commands.lookup(request, plan.action)
+        for_plan(request, plan)
         return Response(service.describe(plan))
 
     def post(self, request, uid):
         plan = service.load(request, uid)
+        from .threads import completed, for_plan
+
         command = commands.lookup(request, plan.action)
+        thread = for_plan(request, plan)
+        was_open = plan.status == "proposed"
         if request.data.get("cancel") is True:
             check_keys(request.data, ("cancel", "reason"))
             reason = s.CharField(max_length=300).run_validation(request.data.get("reason"))
@@ -79,4 +86,8 @@ class Proposed(Scoped, APIView):
             if request.data.get("confirm") is not True:
                 raise ValidationError("请确认当前预览内容后再办理。")
             service.execute(request, plan, command, request.data.get("fingerprint"), commands.run)
-        return Response(service.describe(plan))
+        if thread and was_open:
+            completed(request, thread, plan, command)
+        return Response(
+            dict(**service.describe(plan), thread_version=thread.version if thread else None)
+        )

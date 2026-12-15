@@ -2174,5 +2174,15 @@
   "请确认当前预览内容后再办理。": "Confirm this exact preview before applying the action.",
   "相关业务或办理影响已变化，请重新预览。": "A related record or the expected changes have changed. Preview again.",
   "请检查动作参数，存在未声明的字段。": "Some inputs are not declared for this action.",
-  "该动作没有可核实的业务变化。": "There are no verifiable business changes."
+  "该动作没有可核实的业务变化。": "There are no verifiable business changes.",
+  "请核对引用业务及版本。": "Check the referenced records and versions.",
+  "一次最多关联一百条业务记录。": "Link up to 100 records at a time.",
+  "请简化任务的输入内容。": "Reduce the size or depth of the task inputs.",
+  "任务中不支持这些字段。": "These fields cannot be included in a task.",
+  "请核对当前步骤和任务计划。": "Check the current step and the plan.",
+  "对象对话须指定业务记录。": "Select a record for a record conversation.",
+  "请指定要更新的任务内容。": "Specify the task changes.",
+  "请选择仍可接手的本机构在岗人员。": "Select an active colleague in this office.",
+  "请从单证或录入页面办理此项业务。": "Use the document or intake screen for this operation.",
+  "任务草稿或经办人已变化，请重新预览。": "The draft or assignee changed. Prepare a new preview."
 }

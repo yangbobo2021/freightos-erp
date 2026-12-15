@@ -20,6 +20,7 @@ class OpsConfig(AppConfig):
         from .cds import models as cds_models  # noqa: F401
         from .contracts import models as contract_models  # noqa: F401
         from .controls import models as control_models  # noqa: F401
+        from .dialogue import models as dialogue_models  # noqa: F401
         from .directory import models as directory_models  # noqa: F401
         from .dispatches import models as dispatch_models  # noqa: F401
         from .dossiers import models as dossier_models  # noqa: F401

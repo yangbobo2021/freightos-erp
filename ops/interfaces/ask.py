@@ -1,0 +1,146 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+"""An opted-in, persistent turn. Existing one-shot callers can still ask privately."""
+
+from django.core import signing
+from rest_framework import serializers as s
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.response import Response
+
+from ..access import Conflict, revise
+from ..assistant import Assistant, ProviderError
+from ..dialogue import references, schema, service
+from ..foundation.fingerprints import native
+from ..models import Workspace
+from ..questions.context import SALT, principal, token
+from ..reading.commit import finish
+from .threads import identity
+
+
+class Conversation(s.Serializer):
+    thread = s.UUIDField(required=False)
+    scope = s.ChoiceField(choices=("global", "view", "record", "task"), required=False)
+    view = s.DictField(required=False)
+    label = s.CharField(required=False, max_length=1500)
+    carry = s.BooleanField(default=True)
+    fallback = s.BooleanField(default=False)
+
+
+def remember(request, answer):
+    proof = answer.get("proof") or {}
+    link = proof.get("context")
+    memory = {}
+    if link:
+        try:
+            payload = signing.loads(link, salt=SALT, max_age=3600)
+        except signing.BadSignature:
+            payload = None
+        if payload and payload.get("actor") == principal(request):
+            memory["scope"] = payload["scope"]
+    shipment = proof.get("shipment") or (proof.get("plan") or {}).get("shipment")
+    if not shipment and not proof:
+        shipment = next(
+            (r["id"] for r in references.references_in_answer(answer) if r["kind"] == "shipments"),
+            None,
+        )
+    if isinstance(shipment, int):
+        memory["shipment"] = shipment
+    return native(memory)
+
+
+def response(turn):
+    return Response(
+        {**turn.reply, "work": {**service.summary(turn.thread), "sequence": turn.sequence}}
+    )
+
+
+def prior(request, thread, view, carry):
+    data = request.data
+    selected = view.get("selected", [])
+    if thread and carry:
+        if scope := thread.memory.get("scope"):
+            data["context"] = token(request, scope)
+        if thread.memory.get("shipment") and not data.get("shipment") and not data.get("context"):
+            data["shipment"] = thread.memory["shipment"]
+    if (
+        len(selected) == 1
+        and selected[0]["kind"] == "shipments"
+        and not (data.get("context") or data.get("shipment"))
+    ):
+        data["shipment"] = selected[0]["id"]
+
+
+class WorkAssistant(Assistant):
+    def post(self, request):
+        if "work" not in request.data:
+            return super().post(request)
+        if request.data.get("purpose", "answer") not in (
+            "answer",
+            "track",
+            "metric",
+        ) or request.data.get("mode", "local") not in ("local", "openai"):
+            raise ValidationError("请从单证或录入页面办理此项业务。")
+        key, signature = identity(request)
+        if turn := service.previous(request, key, signature):
+            return response(turn)
+        work = schema.valid(Conversation(), request.data["work"])
+        uid = work.get("thread")
+        item = service.load(request, uid, writable=True) if uid else None
+        if item and item.state != "active":
+            raise Conflict()
+        values = schema.checked({k: work[k] for k in ("scope", "view") if k in work}, item)
+        view = values.get("view", item.view if item else {})
+        words = work.get("label") or request.data.get("question") or request.data.get("value")
+        words = s.CharField(max_length=1500).run_validation(words)
+        selected = schema.selected(view)
+        watched = references.freeze(request, selected)
+        prior(request, item, view, work["carry"])
+        try:
+            result = self.answer(request, item, view)
+        except ProviderError:
+            if not work["fallback"] or request.data.get("mode") != "openai":
+                raise
+            request.data["mode"] = "local"
+            result = self.answer(request, item, view)
+            result.data["degraded"] = True
+        if result.status_code != 200:
+            return result
+        reply = native(result.data)
+        memory = remember(request, reply)
+        # Recheck the grant and observed business versions after a slow provider response.
+        with finish(request):
+            if turn := service.previous(request, key, signature):
+                return response(turn)
+            if not Workspace.objects.filter(
+                pk=request.workspace.pk, version=request.workspace.version
+            ).exists():
+                raise PermissionDenied()
+            thread = service.load(request, uid, writable=True) if uid else None
+            seen = references.references_in_answer(reply)
+            if memory.get("shipment"):
+                seen.append({"kind": "shipments", "id": memory["shipment"]})
+            if request.data.get("shipment"):
+                seen.append({"kind": "shipments", "id": request.data["shipment"]})
+            frames = references.include(request, selected, seen)
+            if frames[: len(watched)] != watched:
+                raise Conflict()
+            if not thread:
+                thread = service.open_thread(request, dict(title=words[:160], **values))
+                thread.memory = memory
+                thread.save(update_fields=["memory"])
+            else:
+                draft = {k: v for k, v in thread.draft.items() if k != "question"}
+                revise(thread, memory=memory, draft=draft, context_at=thread.version + 1, **values)
+            turn = service.record(
+                request,
+                thread,
+                "answer",
+                frames,
+                instruction=words,
+                reply=reply,
+                request_key=key,
+                signature=signature,
+            )
+        return response(turn)
+
+    def answer(self, request, thread, view):
+        return super().post(request)
