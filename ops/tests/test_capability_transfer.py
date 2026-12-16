@@ -172,6 +172,8 @@ class ModuleMigration(Questions, Foreign, AgentCase):
             text="其中一笔配错了。更正后这条余额会是多少？",
         )
         card = reply["agent"]["goals"][0]["cards"][0]
+        self.assertEqual(card["record"], first.number)
+        self.assertEqual(card["to"], f"/charges/{first.pk}")
         self.assertEqual(card["command"], "charges.reverse")
         self.assertEqual(len(card["impact"]), 1)
         self.assertEqual(card["impact"][0]["after"], "USD 85.08")
@@ -195,6 +197,76 @@ class ModuleMigration(Questions, Foreign, AgentCase):
         self.assertEqual(len(remaining), 1)
         self.assertEqual(remaining[0]["after"], "USD 70.01")
         self.assertIn(other.number, remaining[0]["label"])
+
+    def test_reversing_second_allocation_keeps_the_first_only_partly_settled(self):
+        group = self.make_payment()
+        first = Charge.objects.get(item="Delivery")
+        chosen = Charge.objects.get(item="Inspection")
+        active = Payment.objects.get(charge=chosen)
+        before = Payment.objects.filter(charge=first).values().get()
+        self.assertLess(before["id"], active.pk)
+        original = self.call("get", f"charges/{first.pk}")
+        self.assertEqual((original["state"], original["outstanding"]), ("invoiced", "50.00"))
+
+        reply = self.preview(
+            {"id": chosen.pk},
+            key=LINE,
+            subject="charges",
+            text="想取消第二笔。只看这项会恢复多少？",
+        )
+        card = reply["agent"]["goals"][0]["cards"][0]
+        self.assertEqual(card["record"], chosen.number)
+        self.assertEqual(card["to"], f"/charges/{chosen.pk}")
+        self.assertEqual(card["command"], "charges.reverse")
+        self.assertEqual(len(card["impact"]), 1)
+        change = card["impact"][0]
+        self.assertIn(chosen.number, change["label"])
+        self.assertEqual(change["to"], f"/charges/{chosen.pk}")
+        self.assertEqual((change["before"], change["after"]), ("USD 0.00", "USD 70.01"))
+        self.assertNotIn(first.number, reply["answer"])
+        actual = self.call(
+            "post",
+            f"charges/{chosen.pk}/reverse",
+            dict(payment=active.pk, reason="Only the inspection was misallocated"),
+            version=chosen.version,
+        )
+        self.assertEqual((actual["state"], actual["outstanding"]), ("invoiced", "70.01"))
+        active.refresh_from_db()
+        self.assertEqual(active.reversed_reason, "Only the inspection was misallocated")
+        self.assertEqual(Payment.objects.filter(charge=first).values().get(), before)
+        after = self.call("get", f"charges/{first.pk}")
+        self.assertEqual(
+            (after["state"], after["outstanding"], after["version"]),
+            ("invoiced", "50.00", original["version"]),
+        )
+        remaining = self.preview(group)["agent"]["goals"][0]["cards"][0]["impact"]
+        self.assertEqual(len(remaining), 1)
+        self.assertIn(first.number, remaining[0]["label"])
+        self.assertEqual(
+            (remaining[0]["before"], remaining[0]["after"]), ("USD 50.00", "USD 85.08")
+        )
+
+    def test_ambiguous_allocation_requires_a_reference_without_guessing_an_amount(self):
+        self.make_payment()
+        charge = Charge.objects.get(item="Delivery")
+        self.call(
+            "post",
+            f"charges/{charge.pk}/pay",
+            dict(paid_on=str(self.day), reference="Second transfer", amount="4.00"),
+            version=charge.version,
+        )
+        self.assertEqual(charge.payments.filter(reversed_reason="").count(), 2)
+        reply = self.preview(
+            {"id": charge.pk}, key=LINE, subject="charges", text="这项配错了。撤销一笔后还欠多少？"
+        )
+        row = reply["agent"]["goals"][0]
+        self.assertEqual(row["status"], "blocked")
+        self.assertIn("多笔有效核销", reply["answer"])
+        self.assertIn("核对要更正的参考号", reply["answer"])
+        self.assertNotIn("impact", row["cards"][0])
+        self.assertNotIn("summary", row["cards"][0])
+        self.assertNotIn("USD", reply["answer"])
+        self.assertEqual(self.call("get", f"charges/{charge.pk}")["outstanding"], "46.00")
 
     def test_currency_conversion_and_closed_period_do_not_offer_false_corrections(self):
         group = self.make_payment(fx=True)
@@ -237,14 +309,39 @@ class ModuleMigration(Questions, Foreign, AgentCase):
         self.assertEqual(blocked["status"], "blocked")
         self.assertIn("没有有效核销", blocked["cards"][0]["issue"])
         self.assertNotIn("impact", blocked["cards"][0])
+        self.revoke_corrections()
+        denied = self.preview(reversed_group)
+        self.assertEqual(denied["agent"]["pending"], 1)
+        self.assertNotIn(group["number"], denied["answer"])
+
+    def revoke_corrections(self):
         Membership.objects.filter(pk=self.me.pk).update(role="finance", version=self.me.version + 1)
         self.grant = next(
             ws["chat_scope"]
             for ws in self.call("get", "session")["workspaces"]
             if ws["id"] == self.workspace.pk
         )
-        unauthorised = self.preview(reversed_group)
-        self.assertEqual(unauthorised["agent"]["pending"], 1)
+
+    def test_approval_revocation_blocks_inspection_even_with_active_allocations(self):
+        group = self.make_payment()
+        charge = Charge.objects.get(item="Delivery")
+        original = self.preview(group)
+        self.assertIn("105.09", original["answer"])
+        self.assertEqual(Payment.objects.filter(reversed_reason="").count(), 2)
+        self.revoke_corrections()
+        unauthorised = self.preview(group)
+        single = self.preview(
+            {"id": charge.pk},
+            key=LINE,
+            subject="charges",
+            text="有一笔分配不对。能看这一项的影响吗？",
+        )
+        for answer in (unauthorised, single):
+            self.assertEqual(answer["agent"]["pending"], 1)
+            self.assertEqual(answer["agent"]["goals"][0]["cards"], [])
+            self.assertNotIn("105.09", answer["answer"])
+            self.assertNotIn("85.08", answer["answer"])
+            self.assertNotIn(charge.number, answer["answer"])
         self.assertNotIn(WHOLE, self.context()["paths"])
         self.assertNotIn(LINE, self.context()["paths"])
         self.assertNotIn("reverse", self.context()["actions"]["remittances"])

@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from datetime import date, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,6 +55,37 @@ PRODUCT = [
 def require(valid, check):
     if not valid:
         raise CheckFailed(check)
+
+
+def verify_bids(row):
+    """Bind display evidence to each bid in the new, empty, independently seeded database."""
+    start = date.fromisoformat(row["today"]) + timedelta(days=1)
+    deadline = start + timedelta(days=4)
+    require(
+        f"备货日 {start}" in row["answer"]
+        and f"要求交付日 {deadline}" in row["answer"]
+        and "蓝帆样品航运 成本最低" in row["answer"]
+        and "蒲公英航空 预计早 2 天到达，多 USD 65.10" in row["answer"],
+        "Reversed carrier roles, wrong deadline or wrong price premium.",
+    )
+    # One synthetic RFQ and its two offers, inserted in that order by agent_sample.
+    rows = {r["label"]: r for r in row["rows"]}
+    require(len(rows) == len(row["rows"]) == 2, "Expected one row per supplier.")
+    for name, cost, days, tag, other, reference in [
+        ("蓝帆样品航运", "USD 562.50", 4, "同组最低", "同组最快", "/rfqs/1#bid-1"),
+        ("蒲公英航空", "USD 627.60", 2, "同组最快", "同组最低", "/rfqs/1#bid-2"),
+    ]:
+        item = rows[name + " · 机场到机场"]
+        eta = start + timedelta(days=days)
+        require(
+            item["value"] == cost
+            and item["to"] == reference
+            and tag in item["note"]
+            and other not in item["note"]
+            and f"预计到达 {eta}" in item["note"]
+            and "预计满足交期" in item["note"],
+            "Price, arrival or source reference does not belong to " + name,
+        )
 
 
 def check_answer(row):
@@ -106,13 +138,12 @@ def check_answer(row):
             "Missing draft or handover.",
         )
     elif key == "bids":
+        verify_bids(row)
         require(
             "compare_bids" in reads
             and row["comparison"] == "cost_speed_tradeoff"
             and any(g.get("reviewed") and g["text"] for g in goals)
-            and all(w in row["answer"] for w in ("USD 65.10", "早 2 天", "附加费", "要求交付日"))
-            and sorted(r["value"] for r in row["rows"]) == ["USD 562.50", "USD 627.60"]
-            and all("预计满足交期" in r["note"] for r in row["rows"]),
+            and all(w in row["answer"] for w in ("USD 65.10", "早 2 天", "附加费", "要求交付日")),
             "Bid evidence, deadlines, total purchase costs or verification missing.",
         )
     elif key == "impact":

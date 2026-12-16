@@ -561,6 +561,23 @@ class CapabilityDialogue(Questions, DeskTools, IntakeCase, AgentCase):
         self.assertEqual(len(incomplete["model_calls"]), 1)
         self.assertIn("暂按今天起算", incomplete["answer"])
         self.assertIn("未填交付期限", incomplete["answer"])
+        self.assertIn("没有同服务、同币种的可比回价", incomplete["answer"])
+        self.assertIn("无法确认差额", incomplete["answer"])
+        self.assertNotRegex(incomplete["answer"], r"(?:USD|EUR)\s*\d|\d+\.\d{2}|成本最低|相比之下")
+        self.assertNotIn("interaction", incomplete)
+        self.assertFalse(Quote.objects.exists())
+        ungrouped = incomplete["proof"]["rows"]
+        self.assertEqual(len(ungrouped), 2)
+        self.assertEqual(len({r["to"] for r in ungrouped}), 2)
+        by_supplier = {r["label"].split(" · ")[0]: r for r in ungrouped}
+        for supplier, total, transit in (
+            ("Regular", "USD 562.50", 4),
+            ("Alternate", "EUR 20.00", 3),
+        ):
+            entry = by_supplier[supplier]
+            self.assertEqual(entry["value"], total)
+            self.assertIn("预计到达 " + str(self.day + timedelta(days=transit)), entry["note"])
+            self.assertNotRegex(entry["note"], r"预计满足交期|542\.50|同组最")
         self.priced_bid(mail, "Express", "627.60", 2, "USD")
         self.http.side_effect = [
             plan,

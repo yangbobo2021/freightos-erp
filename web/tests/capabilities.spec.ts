@@ -138,7 +138,8 @@ test("two distinct procedures lead to the matched tariff form and supplier secti
     await button(panel, "继续编辑草稿").click()
     const note = panel.getByLabel("工作笔记")
     await expect(note).toHaveValue(/DEFRA/)
-    await note.fill("请复核舱位\n" + (await note.inputValue()))
+    const revised = "请复核舱位\n" + (await note.inputValue())
+    await note.fill(revised)
     await button(panel, "对话").click()
     await button(panel, "关闭").click()
     await expect(panel).toBeHidden()
@@ -149,7 +150,8 @@ test("two distinct procedures lead to the matched tariff form and supplier secti
     await panel.getByLabel("搜索对话").fill("比选有效运价如何")
     await panel.locator(".pf-history .pf-row").first().click()
     await button(panel, "办理").click()
-    await expect(panel.getByLabel("工作笔记")).toHaveValue(/^请复核舱位\n/)
+    await expect(panel.getByLabel("工作笔记")).toHaveValue(revised)
+    await proof(p, "dual-restored")
     const end = await currentRecord(p, path)
     expect(end.basis).toBe(start.basis)
     expect(end.bids).toEqual([])
@@ -175,15 +177,49 @@ test("an unavailable control and a missing goal remain explicit on a narrow scre
     await panel.getByRole("button", { name: /切到 AI/ }).click()
     await ask(p, both)
     const second = await ask(p, "第二个为什么看不到？")
-    expect(second.agent.goals[0].status).toBe("blocked")
-    await expect(latest).toContainText("请先核对有效客户")
+    expect(second.agent.goals).toHaveLength(1)
+    expect(second.agent.goals[0]).toMatchObject({
+      status: "blocked",
+      kind: "inspect",
+      cards: [
+        {
+          key: "rfq.supplier",
+          record: mail.number,
+          version: mail.version,
+          issue: "请先核对有效客户。",
+          to: "/inbox/" + mail.id,
+        },
+      ],
+    })
+    const blocked = latest.getByRole("article", { name: "向供应商询价" })
+    await expect(blocked).toHaveAttribute("data-status", "blocked")
+    const supplier = blocked.locator('[data-capability="rfq.supplier"]')
+    await expect(supplier).toContainText("请先核对有效客户")
+    await expect(supplier).toContainText(mail.number + " · v" + mail.version)
+    await expect(supplier.getByRole("link", { name: "核实前提 · 向供应商询价" })).toHaveAttribute(
+      "href",
+      "/inbox/" + mail.id,
+    )
+    await supplier.scrollIntoViewIfNeeded()
     await proof(p, "blocked", second)
     const incomplete = await ask(p, "我想先核对已有合同价。找船东拿价呢？")
     expect(incomplete.agent.pending).toBe(1)
     await expect(latest.locator(".pf-goal")).toHaveCount(2)
-    await expect(latest).toContainText("可用运价")
-    await expect(latest).toContainText("找船东拿价呢")
-    await expect(latest).toContainText("待核实")
+    expect(incomplete.agent.goals).toMatchObject([
+      { status: "blocked", cards: [{ key: "rfq.rates", record: mail.number }] },
+      { status: "pending", reason: "uncovered", subject: "找船东拿价呢？", cards: [] },
+    ])
+    await expect(latest.locator(".pf-pending")).toContainText("待核实 · 1")
+    const first = latest.locator(".pf-goal").nth(0)
+    await expect(first).toHaveAttribute("data-status", "blocked")
+    await expect(first.locator('[data-capability="rfq.rates"]')).toContainText("可用运价")
+    const gap = latest.locator(".pf-goal").nth(1)
+    await expect(gap).toHaveAttribute("data-status", "pending")
+    await expect(gap.locator(".pf-goal-head")).toContainText("找船东拿价呢？")
+    await expect(gap.locator(".pf-goal-note")).toContainText("这部分要求没有对应的回答")
+    await expect(gap.getByRole("link")).toHaveCount(0)
+    await gap.scrollIntoViewIfNeeded()
+    await expect(gap).toBeInViewport({ ratio: 0.98 })
     await proof(p, "gap", incomplete)
     const after = await currentRecord(p, "/rfqs/" + mail.id)
     expect(after.version).toBe(mail.version)
