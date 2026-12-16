@@ -95,6 +95,19 @@ def freeze(ctx, read):
     return value
 
 
+def delivery_category(item):
+    """Report the delivery verdict, never the due date, carrier or a bid identifier."""
+    if not item["fields"].get("deliver_by"):
+        return "deadline_not_specified"
+    if not item["bids"] or any(b["block"] not in (None, "", "late") for b in item["bids"]):
+        return "some_arrivals_not_verifiable"
+    if all(b["block"] == "late" for b in item["bids"]):
+        return "none_projected_on_time"
+    if any(b["block"] == "late" for b in item["bids"]):
+        return "some_projected_late"
+    return "all_projected_on_time"
+
+
 def comparison_category(item):
     """Project only a finite conclusion; suppliers and quantities always stay local."""
     bids = item["bids"]
@@ -373,6 +386,7 @@ def single(ctx, q, text, lookup, *, focus=""):
         shown = comparisons(row, q, values)
         if focus:
             proof["comparison"] = comparison_category(row)
+            proof["delivery"] = delivery_category(row)
             if count:
                 values.append(estimate_basis(row, q))
             notes.append(

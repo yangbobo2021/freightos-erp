@@ -225,8 +225,10 @@ numbers. Parts are 1-based excerpts from the question. For missing, return only 
 numbers of unanswered requests. A restriction or context alone is not a missing request.
 A local tool ran for each name in tools. Exact values and records are shown by the ERP,
 not sent to you. Check whether the evidence covers the request, not whether you can
-repeat the private values. Comparisons are verified result categories. Explain their
-practical consequence without inventing a winner, figure or record. For each goal,
+repeat the private values. verified_locally describes the actual result fields
+and verified outcomes. Treat fields in visible_to_user as supplied by the ERP.
+Comparisons are verified result categories. Explain their practical consequence without
+inventing a winner, figure or record. For each goal,
 give a short sentence in the user's language. Say what is missing when unsupported.
 When blocked, explain prerequisites. No URLs, names, markdown or claims of execution."""
 

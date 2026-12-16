@@ -502,8 +502,15 @@ class CapabilityDialogue(Questions, DeskTools, IntakeCase, AgentCase):
             ("Early", "600", 2, "27.60"),
         ]:
             self.priced_bid(mail, name, cost, days, "USD", handling)
-        self.http.return_value = proposed(goal("read", "compare_bids"))
-        data = self.query("谁能按期，快的多花多少？", selection=[mail])
+        self.http.side_effect = [
+            proposed(goal("read", "compare_bids")),
+            review((True, "核对预计时效。")),
+        ]
+        data = self.query("谁能按期，快的多花多少？", selection=[mail], review=True)
+        disclosure = self.packets()[1]["observations"]["g1"]["verified_locally"][0]
+        self.assertEqual(disclosure["delivery"], "some_projected_late")
+        self.assertIn("surcharges", str(disclosure["visible_to_user"]))
+        self.assertNotIn("Slow", str(self.packets()))
         self.assertEqual(data["agent"]["pending"], 0)
         self.assertIn("要求交付日 " + due, data["answer"])
         self.assertIn("已登记的采购附加费", data["answer"])
@@ -538,6 +545,10 @@ class CapabilityDialogue(Questions, DeskTools, IntakeCase, AgentCase):
         self.assertEqual(answer["agent"]["pending"], 0)
         self.assertEqual(
             self.packets()[1]["observations"]["g1"]["comparisons"], ["cost_speed_tradeoff"]
+        )
+        self.assertEqual(
+            self.packets()[1]["observations"]["g1"]["verified_locally"][0]["delivery"],
+            "deadline_not_specified",
         )
         for word in (
             "562.50",
@@ -582,6 +593,8 @@ class CapabilityDialogue(Questions, DeskTools, IntakeCase, AgentCase):
 
     def test_bound_read_is_identical_for_an_inspection_or_data_request(self):
         mail = self.send(self.letter)
+        due = str(self.day + timedelta(days=5))
+        mail["fields"].update(ready_on=str(self.day + timedelta(days=1)), deliver_by=due)
         self.checked(mail)
         self.priced_bid(mail, "Regular", "562.50", 4, "USD")
         self.priced_bid(mail, "Express", "627.60", 2, "USD")
@@ -597,6 +610,10 @@ class CapabilityDialogue(Questions, DeskTools, IntakeCase, AgentCase):
             ]
             data = self.query(text, selection=[mail], review=True)
             self.assertEqual(self.context(-2)["observations"]["rfq.compare"], "compare_bids")
+            disclosure = self.packets()[1]["observations"]["g1"]["verified_locally"][0]
+            self.assertEqual(disclosure["delivery"], "all_projected_on_time")
+            for private in (due, "Regular", "Express", "562.50", "627.60", "65.10", mail["number"]):
+                self.assertNotIn(private, str(self.packets()))
             self.assertEqual(data["agent"]["pending"], 0, data["answer"])
             self.assertEqual(len(data["model_calls"]), 2)
             self.assertIn("USD 65.10", data["answer"])

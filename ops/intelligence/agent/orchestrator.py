@@ -155,6 +155,7 @@ def available(ctx, q, goal, parts, results, rows):
                     to=proof.get("to", ""),
                     index=len(results) - 1,
                     comparison=category,
+                    delivery=(proof.get("rfq") or {}).get("delivery"),
                 )
             )
             if not (
@@ -266,6 +267,7 @@ def feedback(ctx, q, parts, rows):
             cards=[evidence.describe(c) for c in row["cards"]],
             # Never include the text, location or amounts of a live result.
             tools=[r["tool"] for r in row["reads"]],
+            verified_locally=[live.disclosure(r) for r in row["reads"] if r.get("comparison")],
             comparisons=[r["comparison"] for r in row["reads"] if r.get("comparison")],
         )
     if not observations or not ctx.prefs.get("review_steps"):
@@ -289,10 +291,12 @@ def feedback(ctx, q, parts, rows):
                 row["reviewed"] = True
         else:
             issue(row, q, "conflict")
-            row["text"] = ""
+            row["unsupported_evidence"] = True
     for row in rows:
-        if set(row["parts"] + row.get("limits", [])).intersection(review["missing"]):
+        gaps = set(row["parts"] + row.get("limits", [])).intersection(review["missing"])
+        if gaps:
             issue(row, q, "conflict")
+            row["unverified_parts"] = sorted(gaps)
     return False
 
 

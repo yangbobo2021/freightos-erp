@@ -41,6 +41,33 @@ def available(ctx):
     return reads
 
 
+def disclosure(reading):
+    """A capability's result contract, never its text, amounts, dates or parties."""
+    if reading["tool"] != "compare_bids":
+        return {}
+    timing = reading.get("delivery")
+    return {
+        "tool": reading["tool"],
+        "mode": "read only, no quotes modified",
+        "delivery": timing
+        if timing
+        in {
+            "all_projected_on_time",
+            "some_projected_late",
+            "none_projected_on_time",
+            "deadline_not_specified",
+            "some_arrivals_not_verifiable",
+        }
+        else "unknown",
+        "visible_to_user": [
+            "Names, eligibility and estimated arrival per supplier. Estimates are not commitments.",
+            "Deadline test when specified. Missing deadlines are stated.",
+            "Total purchase costs including surcharges, grouped by service and currency.",
+            "For a cost-speed trade-off the ERP names the earliest and cheapest options and shows the exact days saved and cost premium.",
+        ],
+    }
+
+
 def enquiry(ctx, q, name):
     raw = calendar.words(q.text)
     codes = set(rfq_terms.REFERENCE.findall(raw))

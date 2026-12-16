@@ -75,6 +75,10 @@
 
 当模型提出澄清时，系统应把尚待补充的要求与核实结果区分，避免在缺少依据时断言系统支持或不支持某项操作，继续提供上一轮仍可见的有序建议 [[capabilities-4](#capabilities-4)]。
 
+### capabilities-24
+
+当成员允许模型回查比价时，系统应提供已核算字段的说明及交期、成本与时效的结论类别，不得附带承运人、业务日期或金额 [[capabilities-6](#capabilities-6)]。
+
 ## 验证
 
 ### capabilities-9
@@ -87,7 +91,7 @@
 
 ### capabilities-19
 
-集成测试应核对供应商交期与费用比较 [[capabilities-18](#capabilities-18)]，覆盖无交期、超过交期、含附加费和不可直接比较的条件。
+集成测试应核对供应商交期与费用比较 [[capabilities-18](#capabilities-18)] 和回查范围 [[capabilities-24](#capabilities-24)]，覆盖无交期、超过交期、含附加费和不可直接比较的条件。
 
 ### capabilities-23
 
