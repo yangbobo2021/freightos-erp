@@ -58,11 +58,11 @@ const more = [
   "pattern",
 ]
 
-function Row({ r, params }: { r: Entry; params: string }) {
+function Row({ r, params, focus }: { r: Entry; params: string; focus: string }) {
   const { t } = useLang()
   return (
     <Link
-      to={"/rfqs/" + r.id}
+      to={"/rfqs/" + r.id + (focus ? "#" + focus : "")}
       state={{ filters: params }}
       className="rq-row"
       aria-label={r.number + " · " + r.subject}
@@ -204,7 +204,9 @@ function ListPage() {
   const scope = get("scope") || "all"
   const commercial = sales.includes(workspace.role)
   const review = !!get("by")
+  const focus = commercial && ["customer-offers", "suppliers"].includes(get("focus")) ? get("focus") : ""
   const request = new URLSearchParams(p)
+  request.delete("focus")
   request.delete("q")
   if (search.trim()) request.set("q", search.trim())
   const { data, error, retry, loading } = useQuery<Listing>("rfqs?" + request)
@@ -236,7 +238,7 @@ function ListPage() {
   function create() {
     open({ kind: "inbox", rfq: true })
   }
-  const any = Array.from(p.keys()).some((k) => k !== "by" && k !== "group_page")
+  const any = Array.from(p.keys()).some((k) => k !== "by" && k !== "group_page" && k !== "focus")
   const extra = more.filter((k) => p.has(k)).length
   const heading = t("客户询价", "Customer enquiries")
   return (
@@ -299,6 +301,21 @@ function ListPage() {
             {data ? timestamp(data.as_of).slice(11) : ""} {workspace.time_zone}
           </button>
         </div>
+        {focus && (
+          <div className="rq-focus" role="status">
+            <span>
+              {t("选择一份询价后定位到", "Select an enquiry to locate")}{" "}
+              <strong>
+                {focus === "suppliers"
+                  ? t("采购询价与比选", "Supplier requests & bids")
+                  : t("对客报价", "Customer offers")}
+              </strong>
+            </span>
+            <button className="plain link" onClick={() => change({ focus: "" })}>
+              {t("取消定位", "Cancel focus")}
+            </button>
+          </div>
+        )}
         <div className="rq-shortcuts">
           {counts.map(([k, Icon]) => (
             <button
@@ -404,7 +421,7 @@ function ListPage() {
                   <span>{t("建议下一步", "Next action")}</span>
                 </div>
                 {data.results.map((r) => (
-                  <Row key={r.id} r={r} params={p.toString()} />
+                  <Row key={r.id} r={r} params={p.toString()} focus={focus} />
                 ))}
               </>
             ) : (

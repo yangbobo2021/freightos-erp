@@ -139,6 +139,10 @@ export function Origin({ reply, leave }: { reply: Answer; leave: () => void }) {
       <Cloud size={14} />
       <span>
         {providerTitle(call.provider, t)} · {call.model}
+        {call.scope === "tool_results" &&
+          (reply.review_failed
+            ? t(" · 首轮说明，回查未完成", " · Initial answer, review unavailable")
+            : t(" · 已回查工具依据", " · Reviewed tool evidence"))}
         {call.scope === "question" && t(" · 意图识别，数据本地核算", " · Interpretation, local figures")}
         {call.scope === "fields" && t(" · 字段建议", " · Field suggestion")}
         {call.scope === "plan_counts" &&
@@ -150,9 +154,11 @@ export function Origin({ reply, leave }: { reply: Answer; leave: () => void }) {
               : t(" · 理解问题，系统提供定义", " · Interpretation, system definitions")
             : reply.proof?.agenda
               ? t(" · 识别意图，本地查待办", " · Interpretation, local worklist")
-              : reply.agent?.steps.length
-                ? t(" · 调用本地工具", " · Local tool read")
-                : t(" · 模型答复", " · Model reply"))}
+              : reply.agent?.goals?.some((goal) => goal.cards.length > 0)
+                ? t(" · 模型讲解，系统核实入口", " · Model guidance, verified entry points")
+                : reply.agent?.steps.length
+                  ? t(" · 调用本地工具", " · Local tool read")
+                  : t(" · 模型答复", " · Model reply"))}
       </span>
       {receipt}
     </small>
@@ -176,15 +182,25 @@ export function ToolTrace({ reply }: { reply: Answer }) {
           <span>
             {agent.now.slice(0, 16).replace("T", " ")} · {agent.weekday} · {agent.zone}
           </span>
+          {agent.goals?.flatMap((row, index) =>
+            row.cards.map((card) => (
+              <span key={index + ":" + card.key}>
+                {index + 1} · {card.title} · {card.source || card.route?.[0]} ·{" "}
+                {card.revision.slice(0, 8)}
+              </span>
+            )),
+          )}
           {calls.map((call) => (
             <section key={call.id}>
               <strong>
                 AI-{call.id} ·{" "}
-                {call.scope === "plan_counts"
-                  ? t("工作量建议", "Workload advice")
-                  : call.scope === "context_counts"
-                    ? t("本次问题、上下文和本人工作量计数", "Question, context and my workload counts")
-                    : t("本次问题和基础上下文", "Question and basic context")}
+                {call.scope === "tool_results"
+                  ? t("工具说明与可用状态", "Tool descriptions and availability")
+                  : call.scope === "plan_counts"
+                    ? t("工作量建议", "Workload advice")
+                    : call.scope === "context_counts"
+                      ? t("本次问题、上下文和本人工作量计数", "Question, context and my workload counts")
+                      : t("本次问题和基础上下文", "Question and basic context")}
               </strong>
               <span>
                 {call.status === "returned" ? t("校验通过", "Validated") : t("未通过", "Failed")}

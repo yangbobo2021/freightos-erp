@@ -14,6 +14,8 @@ def inspect(ctx, key, prepare):
     selected = records.chosen(ctx, path.subject)
     if len(selected) != 1:
         card["selection_required"] = True
+        if path.anchor:
+            card["to"] += "?focus=" + path.anchor
         return card
     pk = selected[0]
 

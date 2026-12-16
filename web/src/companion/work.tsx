@@ -312,6 +312,7 @@ export function Work({ task, see }: { task: TaskSession; see: See }) {
           <label>
             {t("工作笔记", "Working notes")}
             <textarea
+              className="pf-working-note"
               value={current.draft?.note || ""}
               rows={2}
               placeholder={t("记下待核实的内容", "What needs checking?")}

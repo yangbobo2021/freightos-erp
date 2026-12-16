@@ -111,7 +111,84 @@ def contextual(context, schema, system):
     return dict(tools=[tool], answer="", options=[])
 
 
+def goals(context, instructions):
+    # Offline Playwright only. The independent live runner has no fixture transport.
+    facts = codec.loads(instructions.split("Verified system context\n", 1)[1].splitlines()[0])
+    assert {"terms", "paths", "actions", "tools", "previous_choices"} <= facts.keys()
+    assert "office" not in facts and "history" not in facts
+    q = context["question"]
+    count = len(context["parts"])
+
+    def item(kind, *keys, part=None, text=""):
+        return dict(kind=kind, keys=list(keys), text=text, parts=part or list(range(1, count + 1)))
+
+    options = []
+    if q in ("你好", "我可以做什么？", "你能做什么？"):
+        chat = conversation(dict(question=q, options=context["options"]))
+        actions = [item("talk", text=chat["answer"])]
+        options = chat["options"]
+    elif q == "客户询价中“待询运价”，“待核对”是什么意思？":
+        actions = [
+            item("define", "rfq.source", "rfq.review", text="两者的区别是需求是否已经核对。")
+        ]
+    elif q == "待核对是什么意思？目前有多少这样的询价？哪些需要我今天优先处理？":
+        actions = [
+            item("define", "rfq.review", part=[1]),
+            item("read", "get_enquiries", part=[2, 3]),
+        ]
+    elif q == "我想了解航空舱位申请的操作方法":
+        actions = [item("define", "air.request", text="先确认申请和航司答复的区别。")]
+    elif q == "账单复核是什么意思？":
+        actions = [item("read", "get_my_tasks")]
+    elif q == "只看空运出口":
+        actions = [item("read", "read_report")]
+    elif q == "我是谁？":
+        actions = [item("read", "get_me")]
+    elif q == "今天几月几号？":
+        actions = [item("read", "get_business_calendar")]
+    elif q in (
+        "今天有哪些任务需要我跟踪处理？",
+        "今天我的工作篮子里压了哪些活儿？",
+        "未来三天我有哪些事情需要处理？帮我安排一下优先级。",
+        "取消请假假设",
+        "安排我未来三天的工作",
+    ) or q.startswith("如果我 "):
+        actions = [item("read", "get_my_tasks")]
+    elif q == "比选有效运价如何在系统中操作？\n向供应商询价在系统中如何操作？":
+        assert set(facts["paths"]) >= {"rfq.rates", "rfq.supplier"}
+        actions = [
+            item("how", "rfq.rates", part=[1], text="核对路线和计费方式后再选价。"),
+            item(
+                "how",
+                "rfq.supplier",
+                part=[2],
+                text="先通过外部渠道联系，再记录联系凭据。登记不会发信。",
+            ),
+        ]
+    elif q == "第二个为什么看不到？":
+        assert facts["previous_choices"] == ["rfq.rates", "rfq.supplier"]
+        actions = [item("inspect", "rfq.supplier")]
+    elif q == "替我准备后者的草稿，先不要联系。":
+        assert "rfq.supplier" in facts["previous_choices"]
+        actions = [item("prepare", "rfq.supplier")]
+    elif q == "我想先核对已有合同价。找船东拿价呢？":
+        actions = [item("how", "rfq.rates", part=[1], text="确认装载单元匹配。")]
+    else:
+        raise AssertionError("Unknown offline case")
+    return dict(goals=actions, options=options)
+
+
 def answer(context, schema, instructions=""):
+    if schema and "goals" in schema["properties"]:
+        return goals(context, instructions)
+    if schema and "missing" in schema["properties"]:
+        return dict(
+            items=[
+                dict(id=int(i), supported=True, text="复制后请人工核对，系统不会发信。")
+                for i in context["observations"]
+            ],
+            missing=[],
+        )
     if schema and "tools" in schema["properties"]:
         return contextual(context, schema, instructions)
     if set(context) == {"counts", "options"}:

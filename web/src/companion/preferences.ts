@@ -3,7 +3,8 @@ import { useEffect, useState } from "react"
 import { useApp, useLang } from "../api"
 
 export type AgentOptions = {
-  version: 1
+  version: 2
+  review_steps: boolean
   share_counts: boolean
   order: "priority" | "time"
 }
@@ -13,6 +14,7 @@ export function useAgentPreferences() {
   const { t } = useLang()
   const key = "pf-assist-" + user.id + "-" + ws.id + "-" + ws.role
   const permission = key + "-counts"
+  const reviewKey = key + "-review"
   const orderKey = key + "-order"
 
   function saved(name: string) {
@@ -25,6 +27,11 @@ export function useAgentPreferences() {
   function allowed() {
     return !!ws.chat_scope && saved(permission) === ws.chat_scope
   }
+  function mayReview() {
+    return !!ws.chat_scope && saved(reviewKey) === ws.chat_scope
+  }
+  const [reviewGrant, setReview] = useState(() => (mayReview() ? ws.chat_scope : ""))
+  const reviewing = !!ws.chat_scope && reviewGrant === ws.chat_scope
   const [grant, setGrant] = useState(() => (allowed() ? ws.chat_scope : ""))
   const [sort, setSort] = useState(() => saved(orderKey))
   const order = sort === "time" ? "time" : "priority"
@@ -32,6 +39,7 @@ export function useAgentPreferences() {
   useEffect(() => {
     const change = (e: StorageEvent) => {
       if (e.key === null || e.key === permission) setGrant((v) => (allowed() ? v : ""))
+      if (e.key === null || e.key === reviewKey) setReview((v) => (mayReview() ? v : ""))
       if (e.key === null || e.key === orderKey) setSort(saved(orderKey))
     }
     window.addEventListener("storage", change)
@@ -57,6 +65,17 @@ export function useAgentPreferences() {
     }
   }
 
+  function review(on: boolean) {
+    setReview("")
+    try {
+      if (on && ws.chat_scope) {
+        localStorage.setItem(reviewKey, ws.chat_scope)
+        setReview(ws.chat_scope)
+      } else localStorage.removeItem(reviewKey)
+    } catch {
+      notice(t("设置未保存，工具回查已关闭。", "Setting not saved. Extra review is off."), true)
+    }
+  }
   function prefer(value: string) {
     setSort(value)
     try {
@@ -67,8 +86,13 @@ export function useAgentPreferences() {
   }
 
   function options(remote: boolean): AgentOptions {
-    return { version: 1, order, share_counts: remote && sharing && allowed() }
+    return {
+      version: 2,
+      order,
+      share_counts: remote && sharing && allowed(),
+      review_steps: remote && reviewing && mayReview(),
+    }
   }
 
-  return { order, prefer, sharing, share, allowed, options }
+  return { order, prefer, sharing, share, allowed, options, reviewing, review, mayReview }
 }

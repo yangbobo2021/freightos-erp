@@ -1141,6 +1141,18 @@
   }
 }
 
+.rq-focus {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 10px 15px;
+  border-left: 3px solid var(--teal);
+  background: #eaf6f3;
+  font-size: 14px;
+  color: #19524c;
+}
 .rq-detail :is(#suppliers, #customer-offers) {
   scroll-margin-block-start: 5rem;
 }

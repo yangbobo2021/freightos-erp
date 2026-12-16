@@ -1,0 +1,151 @@
+// SPDX-FileCopyrightText: 2026 yangbobo2021
+import { expect, type Page } from "@playwright/test"
+import { ask } from "./rfqSteps"
+import { button, currentRecord, dialog, fit, fixtureProvider, test, unique } from "./support"
+
+const both = "比选有效运价如何在系统中操作？\n向供应商询价在系统中如何操作？"
+async function proof(p: Page, tag: string) {
+  await fit(p)
+  await expect
+    .poll(() => dialog(p).evaluate((d) => d.scrollWidth - d.clientWidth))
+    .toBeLessThanOrEqual(1)
+  if (process.env.PORTFOLD_ACCEPTANCE_IMAGES === "1")
+    await p.screenshot({ path: "../.local/agent9/" + tag + ".png", animations: "disabled" })
+}
+
+test("two distinct procedures lead to the matched tariff form and supplier section", async ({
+  page: p,
+  add,
+}) => {
+  const key = unique(),
+    name = "Cloud " + key,
+    email = key + "@example.org"
+  const client = await add("customers", { name, email })
+  const mail = await add("inbox", {
+    sender: email,
+    subject: "空运出口 PVG - FRA " + key,
+    body: "普货 1 x LOOSE\n品名：展示样品\n毛重：100 kg",
+  })
+  const data = await currentRecord(p, "/inbox/" + mail.id)
+  await add("inbox/" + mail.id + "/review", { customer: client.id, fields: data.fields }, mail.version)
+  await add("team", { action: "ai", active: true, provider: fixtureProvider })
+  try {
+    const path = "/rfqs/" + mail.id
+    const start = await currentRecord(p, path)
+    await p.goto("/rfqs")
+    await button(p, "打开助手").click()
+    const panel = dialog(p),
+      answer = panel.locator(".answer").last()
+    await panel.getByRole("button", { name: /切到 AI/ }).click()
+    const initial = await ask(p, both)
+    expect(initial.agent.version).toBe(2)
+    expect(initial.agent.pending).toBe(0)
+    expect(initial.interaction).toBeUndefined()
+    expect(initial.model_calls).toHaveLength(1)
+    const cards = answer.locator(".pf-goal")
+    await expect(cards).toHaveCount(2)
+    await expect(cards.first()).toContainText("核对路线和计费方式")
+    await expect(cards.first()).toContainText("可用运价")
+    await expect(cards.last()).toContainText("复制草稿")
+    await expect(cards.last()).toContainText("登记不会发信")
+    await proof(p, "dual-desk")
+    await cards
+      .first()
+      .getByRole("link", { name: /选择记录/ })
+      .click()
+    await expect(p.locator(".rq-focus")).toContainText("对客报价")
+    await p.locator(".rq-row").filter({ hasText: mail.number }).click()
+    await expect(p).toHaveURL(new RegExp(path + "#customer-offers$"))
+    await expect(p.locator("#customer-offers")).toBeInViewport()
+    await button(p, "创建报价").click()
+    await expect(dialog(p).locator("form")).toBeVisible()
+    await p.keyboard.press("Escape")
+    await expect(panel.locator(".pf-goals").last()).toBeVisible()
+    await cards
+      .last()
+      .getByRole("link", { name: /选择记录/ })
+      .click()
+    await expect(p.locator(".rq-focus")).toContainText("采购询价与比选")
+    await p.locator(".rq-row").filter({ hasText: mail.number }).click()
+    await expect(p).toHaveURL(new RegExp(path + "#suppliers$"))
+    await expect(p.locator("#suppliers")).toBeInViewport()
+    await expect(button(p, "登记供应商询价")).toBeEnabled()
+    await p.locator("#suppliers summary").filter({ hasText: "供应商询价草稿" }).click()
+    await expect(button(p, "复制草稿")).toBeEnabled()
+    await proof(p, "dual-target")
+    await p.setViewportSize({ width: 375, height: 812 })
+    await p.reload()
+    await button(p, "打开助手").click()
+    await button(panel, "全屏办理").click()
+    await button(panel, "记录").click()
+    await panel.getByLabel("搜索对话").fill("比选有效运价如何")
+    await panel.locator(".pf-history .pf-row").first().click()
+    await expect(cards).toHaveCount(2)
+    await button(panel, "问答上下文").click()
+    const consent = panel.getByRole("checkbox", { name: "允许模型回查工具依据" })
+    await expect(consent).not.toBeChecked()
+    await consent.check()
+    await button(panel, "完成设置").click()
+    const draft = await ask(p, "替我准备后者的草稿，先不要联系。")
+    expect(draft.work.uid).toBe(initial.work.uid)
+    expect(draft.model_calls.map((x: { scope: string }) => x.scope)).toEqual(["context", "tool_results"])
+    await expect(answer.locator(".pf-document")).toContainText("CNPVG")
+    await expect(answer.locator(".pf-document")).not.toContainText(name)
+    await proof(p, "dual-phone")
+    await button(panel, "继续编辑草稿").click()
+    const note = panel.getByLabel("工作笔记")
+    await expect(note).toHaveValue(/DEFRA/)
+    await note.fill("请复核舱位\n" + (await note.inputValue()))
+    await button(panel, "对话").click()
+    await button(panel, "关闭").click()
+    await p.setViewportSize({ width: 1440, height: 960 })
+    await p.reload()
+    await button(p, "打开助手").click()
+    await button(panel, "记录").click()
+    await panel.getByLabel("搜索对话").fill("比选有效运价如何")
+    await panel.locator(".pf-history .pf-row").first().click()
+    await button(panel, "办理").click()
+    await expect(panel.getByLabel("工作笔记")).toHaveValue(/^请复核舱位\n/)
+    const end = await currentRecord(p, path)
+    expect(end.basis).toBe(start.basis)
+    expect(end.bids).toEqual([])
+    expect(end.offers).toEqual([])
+  } finally {
+    await add("team", { action: "ai", active: false })
+  }
+})
+
+test("an unavailable control and a missing goal remain explicit on a narrow screen", async ({
+  page: p,
+  add,
+}) => {
+  const mail = await add("inbox", { subject: "空运出口 " + unique(), body: "请核实到港时间" })
+  await add("team", { action: "ai", active: true, provider: fixtureProvider })
+  try {
+    await p.setViewportSize({ width: 320, height: 760 })
+    await p.goto("/rfqs/" + mail.id)
+    await button(p, "打开助手").click()
+    const panel = dialog(p),
+      latest = panel.locator(".answer").last()
+    await button(panel, "全屏办理").click()
+    await panel.getByRole("button", { name: /切到 AI/ }).click()
+    await ask(p, both)
+    const second = await ask(p, "第二个为什么看不到？")
+    expect(second.agent.goals[0].status).toBe("blocked")
+    await expect(latest).toContainText("请先核对有效客户")
+    await proof(p, "blocked")
+    const incomplete = await ask(p, "我想先核对已有合同价。找船东拿价呢？")
+    expect(incomplete.agent.pending).toBe(1)
+    await expect(latest.locator(".pf-goal")).toHaveCount(2)
+    await expect(latest).toContainText("可用运价")
+    await expect(latest).toContainText("找船东拿价呢")
+    await expect(latest).toContainText("待核实")
+    await proof(p, "gap")
+    const after = await currentRecord(p, "/rfqs/" + mail.id)
+    expect(after.version).toBe(mail.version)
+    expect(after.bids).toEqual([])
+    expect(after.offers).toEqual([])
+  } finally {
+    await add("team", { action: "ai", active: false })
+  }
+})

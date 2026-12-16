@@ -374,7 +374,12 @@ export function Assistant({
         include,
         ctrl.signal,
         prefs,
-        external ? () => mode.current() && (!prefs?.share_counts || preferences.allowed()) : undefined,
+        external
+          ? () =>
+              mode.current() &&
+              (!prefs?.share_counts || preferences.allowed()) &&
+              (!prefs?.review_steps || preferences.mayReview())
+          : undefined,
       )
       if (!ctrl.signal.aborted) {
         continueWith(true)
@@ -444,7 +449,10 @@ export function Assistant({
             }
             onClick={() => {
               editLocally(false)
-              if (modelSelected) preferences.share(false)
+              if (modelSelected) {
+                preferences.share(false)
+                preferences.review(false)
+              }
               mode.choose(!modelSelected)
             }}
           >
@@ -644,7 +652,7 @@ export function Assistant({
                     <Copy value={entry.data.answer} />
                   </div>
                   {entry.data.degraded && <Fallback reply={entry.data} />}
-                  <BusinessAnswer reply={entry.data} leave={leaveWorklist} />
+                  <BusinessAnswer reply={entry.data} leave={leaveWorklist} task={task} />
                   <ToolTrace reply={entry.data} />
                   {i === results.length - 1 && (
                     <NextReads
@@ -835,11 +843,15 @@ export function Assistant({
                       provider +
                         " 可接收问题、时间、岗位、视图和计划摘要。" +
                         (preferences.sharing ? "已共享工作量计数。" : "工作量计数留在本地。") +
-                        "可在上方核对上下文。",
+                        (preferences.reviewing
+                          ? "已允许工具回查，每轮最多两次请求。"
+                          : "可在上方核对上下文。"),
                       provider +
                         " receives questions, time, role, view and plan context. " +
                         (preferences.sharing ? "Counts shared." : "Counts stay local.") +
-                        " Review in Context.",
+                        (preferences.reviewing
+                          ? " Tool review on. Two requests at most."
+                          : " Review in Context."),
                     )
                   : t(
                       "对话和草稿在本机构留存。业务变更需预览确认。",

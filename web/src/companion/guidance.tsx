@@ -4,6 +4,8 @@ import { Link } from "react-router-dom"
 import { useLang } from "../api"
 import type { Answer } from "./types"
 import "./guidance.css"
+import { GoalAnswer } from "./goals"
+import type { TaskSession } from "./useTask"
 
 export type BusinessDefinition = {
   key: string
@@ -15,8 +17,17 @@ export type BusinessDefinition = {
   restricted: boolean
 }
 
-export function BusinessAnswer({ reply, leave }: { reply: Answer; leave: () => void }) {
+export function BusinessAnswer({
+  reply,
+  leave,
+  task,
+}: {
+  reply: Answer
+  leave: () => void
+  task: TaskSession
+}) {
   const { t } = useLang()
+  if (reply.agent?.goals?.length) return <GoalAnswer reply={reply} leave={leave} task={task} />
   const proof = reply.proof
   if (!proof?.definitions?.length)
     return <p className="prose">{proof?.agenda?.summary ?? reply.answer}</p>

@@ -161,11 +161,47 @@ export type ModelAttempt = {
   elapsed_ms?: number
   estimate?: { amount: string; currency: string }
 }
+export type Capability = {
+  key: string
+  title: string
+  category: "term" | "path" | "action"
+  to: string
+  route?: string[]
+  condition?: string
+  effect?: string
+  source?: string
+  meaning?: string
+  step?: string
+  revision: string
+  changed?: "record" | "version"
+  record?: string
+  version?: number
+  issue?: string
+  restricted?: boolean
+  selection_required?: boolean
+  document?: string
+}
+export type Goal = {
+  kind: string
+  parts: number[]
+  status: "pending" | "grounded" | "conversation" | "blocked"
+  subject: string
+  text: string
+  cards: Capability[]
+  note?: string
+  reviewed?: boolean
+  reads: { tool: string; text: string; title: string; to: string; index: number }[]
+}
 export interface Answer {
+  review_failed?: boolean
   guidance?: { kind: string; options: { key: string; title: string }[] }
   model_call?: ModelAttempt
   model_calls?: ModelAttempt[]
   agent?: {
+    version?: number
+    goals?: Goal[]
+    choices?: { key: string; title: string }[]
+    pending?: number
     tool: string
     facets?: string[]
     proposed?: string[]

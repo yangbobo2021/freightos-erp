@@ -167,10 +167,10 @@ export function ContextPanel({
             <>
               <p>
                 {t(
-                  "普通问答会将本次问题、机构时钟、语言、岗位、可用工具、视图类型、选择数量、工作进度和近期操作类型及计划条件交给 " +
+                  "普通问答会将本次问题、机构时钟、语言、岗位、可用工具、视图类型、选择数量、工作进度、近期操作类型、计划条件、产品说明和建议标识交给 " +
                     provider +
                     "。",
-                  "Chat shares your question, office clock, language, role, tools, view type, selection count, progress, recent tool types and planning conditions with " +
+                  "Chat shares your question, office clock, language, role, tools, view type, selection count, progress, recent tool types, planning conditions, product guidance and suggestion keys with " +
                     provider +
                     ".",
                 )}
@@ -179,6 +179,20 @@ export function ContextPanel({
                 {t(
                   "系统不自动附带姓名、机构名称、历史原文、任务标题、单号或筛选值。请留意自己输入的内容。",
                   "Names, office names, raw chat history, task titles, record numbers and filter values are not attached automatically. Check what you type.",
+                )}
+              </p>
+              <label className="pf-context-permission">
+                <input
+                  type="checkbox"
+                  checked={preferences.reviewing}
+                  onChange={(e) => preferences.review(e.target.checked)}
+                />
+                {t("允许模型回查工具依据", "Allow a second check of tool evidence")}
+              </label>
+              <p>
+                {t(
+                  "需要时再发送一次本次问题、所用工具名称、产品说明和可用状态。不会附带业务原文、金额或编号。与工作量建议合计每轮最多两次请求，可能增加费用。此浏览器记住选择。",
+                  "When needed, resend this question, tool names, product instructions and availability. No record text, amounts or IDs are attached. Up to two requests per turn including workload advice. Extra costs may apply. Saved in this browser.",
                 )}
               </p>
               <label className="pf-context-permission">

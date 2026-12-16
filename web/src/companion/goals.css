@@ -1,0 +1,146 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.pf-goals {
+  font-size: 14px;
+  min-width: 0;
+}
+.pf-goals small,
+.pf-goals summary {
+  color: var(--muted);
+  font-size: 12px;
+}
+.pf-goals summary {
+  cursor: pointer;
+  min-height: 28px;
+  line-height: 28px;
+}
+.pf-goal-head,
+.pf-goal-note,
+.pf-continue span,
+.pf-breadcrumb,
+.pf-breadcrumb li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.pf-goal-head {
+  align-items: baseline;
+  line-height: 1.5;
+  margin-bottom: 6px;
+}
+.pf-goal-head b {
+  font-size: 15px;
+}
+.pf-goal-head span {
+  color: var(--teal);
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  font-size: 13px;
+}
+.pf-goals .pf-grounding {
+  position: relative;
+  margin: 6px 0;
+  padding: 6px 11px;
+  border-left: 2px solid #afd7d0;
+  background: #f5f9f8;
+  color: #274c47;
+  border-radius: 0 6px 6px 0;
+}
+.pf-goals .pf-grounding .pf-term-title {
+  gap: 2px 12px;
+}
+.pf-goals .pf-grounding .pf-term-title strong {
+  font-size: 14px;
+}
+.pf-goals .pf-grounding .pf-term-title a {
+  margin-left: auto;
+}
+.pf-goals .pf-goal:has(.pf-goal-head) .pf-grounding .pf-term-title:has(> a:only-child) {
+  float: right;
+  margin: -4px 0 0 8px;
+}
+.pf-goals .pf-grounding:after {
+  display: table;
+  clear: both;
+  content: "";
+}
+.pf-goals .pf-goal-note,
+.pf-goals .pf-pending {
+  background: #fff6e6;
+  color: #864514;
+  padding: 7px 10px;
+  border-radius: 5px;
+  align-items: baseline;
+  font-size: 13px;
+}
+.pf-goals .pf-goal-note svg {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 4px;
+}
+.pf-goals .pf-pending {
+  font-weight: 650;
+  display: inline-block;
+}
+.pf-goals .pf-breadcrumb {
+  list-style: none;
+  padding: 4px 0;
+  margin: 0;
+  flex-wrap: wrap;
+  gap: 3px;
+  font-size: 13px;
+  font-weight: 560;
+  line-height: 1.55;
+}
+.pf-goals .pf-breadcrumb li {
+  gap: 3px;
+}
+.pf-goals .pf-breadcrumb svg {
+  flex: none;
+  color: #708f8b;
+}
+.pf-goals .pf-document {
+  margin: 9px 0;
+  padding: 10px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.pf-goals .pf-document .actions {
+  margin-top: 8px;
+}
+.pf-goals .pf-continue {
+  color: var(--muted);
+  font-size: 13px;
+}
+.pf-goals .pf-continue ol {
+  margin: 3px 0 0 22px;
+  padding: 0;
+}
+.pf-goals .pf-continue li::marker {
+  color: var(--teal);
+  font-weight: 650;
+}
+.pf-goals .pf-goal:last-child {
+  padding-bottom: 0;
+}
+.pf-working-note:focus {
+  min-height: 160px;
+}
+@media (max-width: 600px) {
+  .pf-goals .pf-grounding {
+    padding: 5px 9px;
+  }
+  .pf-goals summary,
+  .pf-goals .pf-grounding .pf-term-title a,
+  .pf-goals .pf-document .btn {
+    min-height: 42px;
+    line-height: 1.55;
+  }
+  .pf-goals summary {
+    padding: 10px 0;
+  }
+  .pf-breadcrumb li {
+    width: 100%;
+  }
+}
