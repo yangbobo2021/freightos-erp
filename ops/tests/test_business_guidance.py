@@ -345,3 +345,62 @@ class BusinessGuidance(DeskTools, IntakeCase, AgentCase):
         self.assertIn("未显示成交率下降", result["answer"])
         self.assertIn("前期有结论 1 份，本期有结论 1 份", str(result["proof"]["notes"]))
         self.assertIn("不能仅凭超时推断", str(result["proof"]["notes"]))
+
+    def test_field_and_profit_definitions_do_not_replace_live_shipment_questions(self):
+        cases = (
+            ("报价的计费基础是什么？", ["quotes.basis"]),
+            ("什么是 ETA 和 ETD？", ["consols.eta", "consols.etd"]),
+            ("客户账期和备货日期是什么意思？", ["customers.terms_days", "shipments.ready_on"]),
+            ("计费重量跟计费吨有什么区别？", ["quotes.chargeable", "quotes.wm"]),
+            ("预估毛利和实际毛利有什么区别？", ["profit.projected", "shipments.actual_profit"]),
+            ("实际毛利率怎么算", ["shipments.margin_pct"]),
+            ("How do air and ocean bookings differ?", ["air.request", "ocean.request"]),
+            ("空运和海运订舱有什么区别？", ["air.request", "ocean.request"]),
+        )
+        for question, expected in cases:
+            with self.subTest(question=question):
+                response = self.ask(question, lang="en" if question.isascii() else "zh")
+                rules = response["proof"].get("definitions", [])
+                self.assertEqual([row["key"] for row in rules], expected, response["answer"])
+                self.assertNotIn("interaction", response)
+        job = self.create(
+            "shipments",
+            dict(
+                customer=self.client_org["id"],
+                origin="CNPVG",
+                destination="USLAX",
+                mode="air",
+                direction="export",
+                equipment="LOOSE",
+                quantity=1,
+            ),
+        )
+        view = {"kind": "shipments", "selected": [{"kind": "shipments", "id": job["id"]}]}
+        for question, tool in (
+            ("What is the status of this shipment?", "get_shipment_details"),
+            ("这票单票的毛利是怎么算的？", "analyze_profit"),
+        ):
+            result = self.ask(question, view=view, lang="en" if question.isascii() else "zh")
+            self.assertEqual(result["agent"]["tool"], tool)
+            self.assertIn(job["number"], str(result["proof"]))
+            self.assertNotIn("definitions", result["proof"])
+
+    def test_full_stage_labels_are_preserved_in_desk_filters_and_workload(self):
+        for question, stage in (
+            ("哪些询价处于补件待核对？", "supplement"),
+            ("列出已成交转单的询价", "won"),
+            ("哪些询价还在等待客户反馈？", "feedback"),
+            ("哪些询价待客户补充？", "waiting"),
+        ):
+            with self.subTest(question=question):
+                result = self.ask(question, view=DESK)
+                self.assertEqual(result["proof"]["rfq"]["filters"], {"stage": stage})
+        self.assertEqual(
+            self.ask("哪些待核对的询价今天需要我优先处理？")["proof"]["rfq"]["filters"],
+            dict(stage="review", owner=str(self.me.pk), due_through=str(self.day)),
+        )
+        unknown = self.ask("询价中“待录单”是什么意思？", view=DESK)
+        self.assertNotIn("rfq", unknown["proof"])
+        self.assertNotIn("definitions", unknown["proof"])
+        self.assertIn("页面上的名称", unknown["answer"])
+        self.http.assert_not_called()

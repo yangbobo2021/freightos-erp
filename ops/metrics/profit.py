@@ -15,6 +15,7 @@ from ..models import Charge, Quote, Stage
 from ..money import formatted
 from ..opening.dates import opened
 from ..report_read import consistent_read
+from ..semantics.procedures import PROFIT_RATIO, PROJECTED_BASIS
 from .charges import (
     billed_lines,
     charge_taxes,
@@ -369,7 +370,7 @@ def results(ws, q):
 PROFIT = Report(
     "profit",
     "业务毛利|Job profitability",
-    "按单票业务日期选取有报价或费用的未取消业务。当前有效收入减成本，含预估，扣除已登记税额，不含代收代付。报价差额只比较有对应报价的业务。|Select live jobs by shipment dates. Projected results include estimates, less recorded tax, excluding pass-throughs. Compare only jobs with a matching quote.",
+    PROJECTED_BASIS,
     DATES,
     ("job", *JOBS),
     (
@@ -381,7 +382,7 @@ PROFIT = Report(
             mode="ratio",
             places=2,
             base="revenue",
-            note="合计业务毛利 ÷ 合计净收入，净收入为零时不计算。|Total gross profit over total net revenue, undefined at zero revenue.",
+            note=PROFIT_RATIO,
         ),
         amount("revenue", "预计净收入|Projected net revenue"),
         amount("cost", "预计净成本|Projected net cost"),

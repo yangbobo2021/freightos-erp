@@ -2,10 +2,13 @@
 """Read-only definitions. An entry point never grants authority to act."""
 
 from dataclasses import dataclass
+from functools import lru_cache
+from types import MappingProxyType
 
-from ..foundation.roles import DESK, FINANCE, LEADS, SALES
+from ..foundation.roles import COMMERCIAL, DESK, FINANCE, LEADS, SALES
 from . import rfq
 from .catalogue import SUBJECTS, allowed
+from .fields import UNITS, label
 from .indicators import available
 
 SERVICE_BASIS = (
@@ -178,7 +181,14 @@ WORKFLOWS = (
         "空运订舱|Air booking",
         "向航司申请舱位与航司确认是两个阶段。申请记录件数、重量、体积和申请凭据，确认需要航司回执。|A space request records pieces, weight, volume and a reference. Airline confirmation requires a separate response.",
         "从空运订舱核对空运档案、货量、申请号和确认号，再核查实际交运。|In Air bookings check the air file, load, request and confirmation references before recording carriage.",
-        ("航空订舱", "航司订舱", "空运舱位", "air freight booking", "air cargo booking"),
+        (
+            "航空订舱",
+            "航司订舱",
+            "空运舱位",
+            "air freight booking",
+            "air cargo booking",
+            "air bookings",
+        ),
     ),
     Definition(
         "ocean.request",
@@ -186,7 +196,15 @@ WORKFLOWS = (
         "海运订舱|Ocean booking",
         "向船公司或代理申请舱位，承运人回复后核实确认或拒绝。申请变更和取消也需要跟进回执。|Request space from the carrier or agent. Verify confirmation or rejection and track replies to changes and cancellations.",
         "从海运订舱核对集运、箱型、舱位、申请版本和承运人订舱号。|In Ocean bookings check consolidation, equipment, slots, request revision and carrier reference.",
-        ("海运订仓", "船公司订舱", "海运舱位", "sea booking", "ocean freight booking"),
+        (
+            "海运订仓",
+            "船公司订舱",
+            "海运舱位",
+            "sea booking",
+            "ocean freight booking",
+            "sea bookings",
+            "ocean bookings",
+        ),
     ),
     Definition(
         "legs.progress",
@@ -291,19 +309,131 @@ WORKFLOWS = (
     ),
 )
 
+PROJECTED_BASIS = (
+    "按单票业务日期选取有报价或费用的未取消业务。当前有效收入减成本，含预估，扣除已登记税额，不含代收代付。报价差额只比较有对应报价的业务。|"
+    "Select live jobs by shipment dates. Projected results include estimates, less recorded tax, excluding pass-throughs. Compare only jobs with a matching quote."
+)
+PROFIT_RATIO = "合计业务毛利 ÷ 合计净收入，净收入为零时不计算。|Total gross profit over total net revenue, undefined at zero revenue."
+
+
+def field(subject, name, meaning, aliases=(), *, roles=()):
+    """Use the same field label, units and subject as the directory and its exports."""
+    title = label(SUBJECTS[subject], name)
+    unit = UNITS.get(name)
+    if unit:
+        title = "|".join(word + " (" + unit + ")" for word in title.split("|"))
+    return Definition(
+        subject + "." + name,
+        subject,
+        title,
+        meaning,
+        aliases=(*label(SUBJECTS[subject], name).split("|"), *aliases),
+        roles=roles,
+    )
+
+
+FIELDS = (
+    field(
+        "consols",
+        "eta",
+        "预计抵达目的港或机场的日期。计划可能调整，实际到达要以到达凭据为准。|The expected arrival date at the destination port or airport. Verify the actual arrival against the recorded event.",
+        ("eta", "预计抵达", "预计到港", "预计到达", "estimated arrival"),
+    ),
+    field(
+        "consols",
+        "etd",
+        "预计从起运港或机场出发的日期。运输计划更新后，还可分别核对原计划和实际启运。|The expected departure date from the origin port or airport. Compare changes with the original plan and the actual departure.",
+        ("etd", "预计离港", "预计启运", "estimated departure"),
+    ),
+    field(
+        "shipments",
+        "ready_on",
+        "客户预计货物可交运的日期。询运价时用它核对运价有效期，另行核实实际发运日期。|When cargo is expected to be ready for handover. Check rate validity for that date and verify actual dispatch separately.",
+        ("备货日期", "备货日", "cargo ready date"),
+    ),
+    field(
+        "shipments",
+        "weight",
+        "货物连同包装的重量。按毛重计费时以此为基数，计费重量还要与体积重比较。|Weight including packaging. Gross-weight pricing uses this value. Chargeable weight also considers volumetric weight.",
+    ),
+    field(
+        "shipments",
+        "volume",
+        "货物所占的总空间。按外包装尺寸换算立方米，每种尺寸按件数累加。|Total space occupied in cubic metres, summed over the external dimensions and count of each package size.",
+    ),
+    field(
+        "customers",
+        "terms_days",
+        "与客户约定的付款期限天数。核对某份账单何时到期时，应查看该账单的到期日。|Agreed number of days for customer payment. Use the bill's own due date when checking a particular balance.",
+        ("账期", "credit terms"),
+    ),
+    field(
+        "quotes",
+        "basis",
+        "决定单价乘以什么数量。可按票、运输单元、毛重、体积、计费重量或计费吨计算。|Determines the quantity multiplied by a rate. Bases include jobs, units, gross weight, volume, chargeable weight and weight or measure.",
+        ("计费方式", "运价单位", "rate basis"),
+    ),
+    Definition(
+        "quotes.chargeable",
+        "quotes",
+        "计费重量|Chargeable weight",
+        "取毛重和体积重的较大值，再按报价约定的进位单位向上取整。体积重（千克）= 体积（立方米）× 1,000,000 ÷ 该方案的体积系数。|Use the greater of gross and volumetric weight and round up to the quote increment. Volumetric kg = cubic metres × 1,000,000 ÷ the quote divisor.",
+        "在报价中核对毛重、总体积、体积系数和进位单位。|Check gross weight, volume, divisor and increment in the quote.",
+        ("计费重", "体积重", "volumetric weight"),
+    ),
+    Definition(
+        "quotes.wm",
+        "quotes",
+        "计费吨|Weight or measure",
+        "比较毛重（吨）和体积（立方米），取较大值后按报价的进位单位向上取整。|Use the higher of gross metric tonnes and cubic metres, rounded up to the quote increment.",
+        aliases=("w/m", "w m"),
+    ),
+    Definition(
+        "profit.projected",
+        "shipments",
+        "预计业务毛利|Projected gross profit",
+        PROJECTED_BASIS,
+        aliases=(
+            "预计毛利",
+            "预估毛利",
+            "业务毛利",
+            "毛利",
+            "gross profit",
+            "estimated profit",
+            "projected profit",
+        ),
+        roles=COMMERCIAL,
+        to="/analytics?report=profit",
+        source="经营分析 · 业务毛利|Analytics · Job profitability",
+    ),
+    Definition(
+        "profit.ratio",
+        "shipments",
+        "业务毛利率|Gross margin",
+        PROFIT_RATIO,
+        "预计口径含未开账的预估。要排除未开齐的单票，请看实际毛利率。|Projected results include estimates. Use actual gross margin to exclude jobs awaiting billing.",
+        ("预计毛利率", "预估毛利率", "毛利率", "margin percentage"),
+        roles=COMMERCIAL,
+        to="/analytics?report=profit",
+        source="经营分析 · 业务毛利|Analytics · Job profitability",
+    ),
+)
+
+
 ALIASES = {
-    "margin_pct": ("毛利率", "实际业务毛利率", "gross margin", "margin percentage"),
-    "actual_profit": ("实际毛利", "业务毛利", "毛利", "gross profit"),
+    "margin_pct": ("实际业务毛利率", "actual margin"),
+    "actual_profit": ("实际毛利", "actual profit"),
     "destination_overrun_pct": ("目的港超支率", "目的地成本超支率"),
     "on_time": ("按时抵达",),
 }
 
 
+@lru_cache(maxsize=32)
 def definitions(role):
     """Only visible indicators and rules can become evidence or suggested routes."""
     result = {
         entry.key: entry
-        for entry in (*PHASES.values(), *ENQUIRIES, *WORKFLOWS)
+        for entry in (*PHASES.values(), *ENQUIRIES, *WORKFLOWS, *FIELDS)
         if entry.visible(role)
     }
     for subject in allowed(role).values():
@@ -318,4 +448,4 @@ def definitions(role):
                 source=subject.proof,
                 to="/shipments" if subject.key == "legs" else "",
             )
-    return result
+    return MappingProxyType(result)

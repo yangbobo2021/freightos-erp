@@ -21,12 +21,16 @@ ENQUIRIES = "get_enquiries"
 
 DEFINITION = re.compile(
     r"意思|含义|意味着|指什么|指的是|啥意|啥叫|是啥|是什么|什么是|怎么理解|什么叫|如何理解|怎么区分|"
-    r"区别|差别|差异在哪|不同|一回事|一样吗|定义|解释|说说|讲讲|介绍|科普|不懂|不明白|看不懂|用途|用来做什么|"
-    r"怎么(?:样)?(?:才|能|算|做|进|转|用|操|处|走|办|到|核|审|切)|如何|怎样|流程|口径|怎么算|怎么计算|计算方法|计算公式|"
+    r"区别|差别|差异在哪|不同|一回事|一样吗|定义|解释|说说|讲讲|介绍|科普|不懂|不明白|看不懂|用途|用来做什么|是做什么|干嘛|干什么|咋办|用在哪|哪一步|哪个环节|是不是要|是否需要|"
+    r"怎么(?:样)?(?:才|能|算|做|进|转|用|操|处|走|办|到|核|审|切|变|从|看|报)|如何|怎样|流程|口径|怎么算|怎么计算|计算方法|计算公式|"
     r"什么(?:情况|条件|时候|要求|含义|步骤)|哪些条件|为什么.{0,6}(?:不能|没法|无法|不可以)|谁能|谁可以|需要什么|"
     r"\b(?:explain|define|definition|describe|mean(?:ing|s)?|difference|differ|distinguish|versus|vs|"
     r"how (?:can|do|to|is|are|does|should)|what (?:is|are|does|do)|why (?:can't|cannot|can not)|"
     r"calculated?|requirements?|walk me through|tell me about)\b"
+)
+RECORD = re.compile(
+    r"(?<![a-z0-9])[a-z]\d{7,20}(?![a-z0-9])|(?:这|该|本|所选|选中|当前)(?:一?票|单票|客户|任务)|"
+    r"\b(?:this|my|the selected|that) (?:shipment|job|customer|task)\b"
 )
 # A request about a specific record needs that record, even when it contains a stage name.
 TARGET = re.compile(
@@ -45,7 +49,7 @@ STAGE_FOLLOW = re.compile(
     r"^(?:and|what about|how about) .{1,70}$"
 )
 SAME = re.compile(
-    r"这(?:样的?|一?类|一?种|个状态|个阶段|些)|刚才的|上述|其中|那(?:类|种)|"
+    r"这(?:样的?|一?类|一?种|个状态|个阶段|些)|它们|刚才的|上述|其中|那(?:类|种)|"
     r"\b(?:of (?:these|those|them)|like (?:this|that)|such|in (?:this|that) (?:stage|status))\b"
 )
 # Split between requests, never on a comma between the terms being compared.
@@ -126,6 +130,14 @@ def matches(text, *, screen=""):
         for key in ids:
             if key not in found:
                 found.append(key)
+    if "ocean.request" in found and re.search(
+        r"空运\s*(?:和|与|、|跟|及)\s*海运订舱|air (?:and|vs) (?:sea|ocean) booking", text
+    ):
+        found.insert(found.index("ocean.request"), "air.request")
+    if "air.request" in found and re.search(
+        r"海运\s*(?:和|与|、|跟|及)\s*空运订舱|(?:sea|ocean) (?:and|vs) air booking", text
+    ):
+        found.insert(found.index("air.request"), "ocean.request")
     if re.search(r"审批|审核|复核|approve|approval", text):
         if "bills.review" in found:
             found = [x for x in found if x != "rfq.approval"]
@@ -154,10 +166,14 @@ def known_context(ctx):
 
 
 def explain_clause(text, keys, prior):
-    if REQUEST.search(text) or rfq_terms.REFERENCE.search(text) or TARGET.search(text):
+    if REQUEST.search(text) or RECORD.search(text) or TARGET.search(text):
         return False
     if rfq_terms.CLAIM.search(text):
         return False
+    if len(keys) == 1 and rfq_stages(keys):
+        name = PHASES[keys[0][4:]]
+        if text.strip(' "“”「」') in {label.lower() for label in name.names}:
+            return True
     if DEFINITION.search(text):
         if rfq_terms.ANALYSIS.search(text) and WHY.search(text):
             return False

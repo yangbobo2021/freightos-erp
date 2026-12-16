@@ -42,7 +42,7 @@ MEANINGS = {
     "review": "客户需求还没核对完，或尚未关联客户。先确认客户要运什么、从哪里运到哪里，再找运价。|The request still needs human verification or a linked customer. Establish the cargo and route before sourcing rates.",
     "supplement": "客户发来了补充资料，新版本尚未核对。旧版核对结果不能代替本次确认。|The customer supplied new details. The current revision still needs its own review.",
     "waiting": "已向客户追问，仍有问题待答或当前版本正在等补充资料。|A question is unanswered or more details are awaited for this revision.",
-    "source": "客户和需求已核对，还缺可用的供应商回价。这版需求目前没有正在等待的回价。发起询价后会进入“待供应商回价”。|The customer and request are verified. There is no usable supplier bid or outstanding request for these requirements. Requesting a rate moves the enquiry to Awaiting supplier.",
+    "source": "客户和运输需求已核对，这一版需求还没有可用的供应商回价，也没有待回复的询价。向供应商询价后会进入“待供应商回价”。|The customer and request are verified. There is no usable supplier bid or outstanding request for these requirements. Requesting a rate moves the enquiry to Awaiting supplier.",
     "buying": "已按当前需求向供应商询价，仍在等可用回价。|Rates have been requested for these requirements. A usable supplier bid is still needed.",
     "price": "已核对需求并有可用回价，可以准备对客报价。回价须匹配当前版本，客户须启用，价格在发运时有效，预计到达符合约定期限。|A verified enquiry has a usable supplier bid. It must match the current revision, have an active customer, remain valid at dispatch and meet the delivery deadline.",
     "approval": "当前需求已有有效的报价草稿，等主管审批。只有通过审批后才能正式出具。|A current, unexpired draft needs a lead's approval before issue.",

@@ -58,7 +58,7 @@ FOLLOW_UP = re.compile(
 DUE = re.compile(r"截止|到期|到时限|\bdue\b|deadline")
 FRESH = re.compile(r"收[到件]|新[的收进增来]|接[到收]|received|new")
 PERSONAL = re.compile(
-    r"我的|我负责|我在跟|要我(?:来)?(?:跟进|跟踪|处理)|我今天|我需要|我应|我跟踪|我跟进|我有哪些|本人|我手上|分给我|\b(?:my|mine|should i|do i need to)\b"
+    r"我的|我负责|我在跟|要我(?:今天|今日)?(?:来)?(?:优先)?(?:跟进|跟踪|处理)|我今天|我需要|我应|我跟踪|我跟进|我有哪些|本人|我手上|分给我|\b(?:my|mine|should i|do i need to)\b"
 )
 MATCH = re.compile(r"(?:客户|customer)\s*[\u201c\"「']([^\u201d\"」']{1,120})[\u201d\"」']")
 C_NUMBER = re.compile(r"(?<![a-z0-9])c\d{7,20}(?![a-z0-9])")
@@ -97,8 +97,21 @@ STEP = {
 for _key, _title in STAGES.items():
     _zh, _en = _title.split("|")
     STEP[_key] = "|".join(
-        filter(None, (STEP.get(_key), re.escape(_zh), r"\b" + re.escape(_en.lower()) + r"\b"))
+        filter(None, (re.escape(_zh), r"\b" + re.escape(_en.lower()) + r"\b", STEP.get(_key)))
     )
+
+# The longest desk labels take precedence over embedded stages. Start each
+# match at the earliest alias so that the prefix of 等待客户反馈 is retained.
+PHRASES = re.compile(
+    "|".join(
+        f"(?P<{k}>{STEP[k]})" for k in sorted(STEP, key=lambda k: -len(STAGES[k].split("|")[0]))
+    )
+)
+
+
+def stage_words(text):
+    return tuple(dict.fromkeys(m.lastgroup for m in PHRASES.finditer(MATCH.sub(" ", text))))
+
 
 GROUP = {
     "customer": r"按客户|哪些客户|客户分组|by customer|which (?:clients?|customers?)",
@@ -270,8 +283,11 @@ def bind(ctx, text, previous):
         f["loss"] = "response"
         f["stage"] = "lost"
     elif not REPEAT.search(text):
-        if stage := one(STEP, re.sub(r"补件待核对", "review changes", text)):
-            f["stage"] = stage
+        stages = stage_words(text)
+        if len(stages) > 1:
+            raise calendar.Unclear()
+        if stages:
+            f["stage"] = stages[0]
     if not group and re.search(r"按[\u4e00-\u9fa5]{1,9}(?:分组|统计|分析)|\bby [a-z]+", text):
         raise calendar.Unclear()
     channel = one(CHANNEL, text)
@@ -358,7 +374,8 @@ def bind(ctx, text, previous):
 def check_words(clean):
     # Strip recognized constraints first. Unexpected names, numeric limits or
     # unsupported conditions never turn a narrow query into an office-wide one.
-    for p in (*GROUP.values(), *STEP.values(), *CHANNEL.values()):
+    clean = PHRASES.sub(" ", clean)
+    for p in (*GROUP.values(), *CHANNEL.values()):
         clean = re.sub(p, " ", clean)
     for p in (
         REPEAT,
@@ -378,7 +395,7 @@ def check_words(clean):
     ):
         clean = p.sub(" ", clean)
     clean = re.sub(
-        r"上月|按周|今年|去年|这周|最近|目前|最新|现在|哪些|哪个|全部|所有|所有人|无人|需要|什么|还没|没有|尚未|帮忙|帮我|请问|能否|能不能|查一下|看一下|一下|多少|几条|几个|几份|几票|几笔|如何|显示|查询|列出|查找|筛选|情况|客户|报价|处理|跟进|原因|建议|优先|比较|应当|应该|当前|团队|公司|机构|工作台|结果|范围|全量|不限时间|重置|全公司|我们|因为|业务|首响|首报|潜在|经常|频繁|很少|低频|高频|速度|成交|转化|丢了|成单|发生|是否|哪个|怎么|本期|统计|数量|总共|仍然|已经|仍未|为何|進口|为啥|和|以及|且|还|就|多|有|都|最|没|哪|要|谁|我|请|你|的|一|了|吗|查|找|看|呢|是|在|把|给|到|从|按|中|新|收|个|啊|呀|里|来|及|间|至|共|条|票|笔|份|让|与|下|哪|该|量|去|那|这|为|需",
+        r"上月|按周|今年|去年|这周|最近|目前|最新|现在|哪些|哪个|全部|所有|所有人|无人|需要|什么|还没|没有|尚未|帮忙|帮我|请问|能否|能不能|查一下|看一下|一下|多少|几条|几个|几份|几票|几笔|如何|显示|查询|列出|查找|筛选|情况|处于|客户|报价|处理|跟进|原因|建议|优先|比较|应当|应该|当前|团队|公司|机构|工作台|结果|范围|全量|不限时间|重置|全公司|我们|因为|业务|首响|首报|潜在|经常|频繁|很少|低频|高频|速度|成交|转化|丢了|成单|发生|是否|哪个|怎么|本期|统计|数量|总共|仍然|已经|仍未|为何|進口|为啥|和|以及|且|还|就|多|有|都|最|没|哪|要|谁|我|请|你|的|一|了|吗|查|找|看|呢|是|在|把|给|到|从|按|中|新|收|个|啊|呀|里|来|及|间|至|共|条|票|笔|份|让|与|下|哪|该|量|去|那|这|为|需",
         "",
         clean,
     )
