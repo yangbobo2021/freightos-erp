@@ -301,3 +301,26 @@ class BusinessGuidance(DeskTools, IntakeCase, AgentCase):
         self.ask("实际毛利率的口径是什么？", remote=True, status=403)
         self.ask(QUESTION, reply, status=404)
         self.http.assert_not_called()
+
+    def test_live_guidance_probe_matters_only_with_one_returned_call_and_no_customer_data(self):
+        from scripts.check_glm import CheckFailed, exercise
+
+        self.http.return_value = read("explain_business", topics=["rfq.source", "rfq.review"])
+        report = exercise(self.client, self.workspace.pk, guidance=True)
+        self.http.assert_called_once()
+        self.assertEqual(report["definitions"], ["rfq.source", "rfq.review"])
+        self.assertEqual(report["business_records"], 0)
+        self.assertEqual(report["executed"], "explain_business")
+        self.assertEqual(len(report["observations"]), 1)
+        packet = str(self.http.call_args.kwargs["json"]["messages"])
+        self.assertIn(QUESTION, packet)
+        self.assertNotIn(self.client_org["name"], packet)
+        for failure in (read("get_my_tasks"), httpx.ReadTimeout("test timeout")):
+            self.http.reset_mock()
+            self.http.side_effect = [failure]
+            with self.assertRaises(CheckFailed):
+                exercise(self.client, self.workspace.pk, guidance=True)
+            self.http.assert_called_once()
+        self.assertFalse(
+            Enquiry.objects.exists() or Quote.objects.exists() or Shipment.objects.exists()
+        )

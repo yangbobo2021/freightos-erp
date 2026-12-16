@@ -20,7 +20,7 @@ class CheckFailed(Exception):
     pass
 
 
-def exercise(client, workspace, *, agenda=False, planning=False, enquiries=False):
+def exercise(client, workspace, *, agenda=False, planning=False, enquiries=False, guidance=False):
     def submit(path, body, previous=None, *, create=False):
         headers = {
             "HTTP_X_WORKSPACE": str(workspace),
@@ -47,8 +47,10 @@ def exercise(client, workspace, *, agenda=False, planning=False, enquiries=False
         )
 
     enabled = submit("team", {"action": "ai", "active": True, "provider": PROVIDER})
-    if planning or enquiries:
+    if planning or enquiries or guidance:
         office = next(row for row in enabled["workspaces"] if row["id"] == workspace)
+        if guidance:
+            return check_guidance(workspace, submit, office["chat_scope"])
         if enquiries:
             return check_enquiries(workspace, submit, office["chat_scope"])
         return check_plan(workspace, submit, office["chat_scope"])
@@ -96,6 +98,80 @@ def exercise(client, workspace, *, agenda=False, planning=False, enquiries=False
         synthetic_shipments=2,
         filtered_air_exports=1,
         observations=observations(workspace, 2),
+    )
+
+
+def check_guidance(workspace, submit, grant):
+    """One fixed, content-free product question. No customer or historical prompt is attached."""
+    from ops.models import Enquiry, Quote, Shipment
+    from ops.semantics.rfq import MEANINGS, STEPS
+
+    def empty():
+        return not any(
+            model.objects.filter(workspace_id=workspace).exists()
+            for model in (Enquiry, Quote, Shipment)
+        )
+
+    if not empty():
+        raise CheckFailed("需要没有询价、报价和单票的隔离机构。")
+    turn = submit(
+        "assist",
+        dict(
+            question="客户询价中“待询运价”，“待核对”是什么意思？",
+            lang="zh",
+            mode=PROVIDER,
+            chat_scope=grant,
+            work=dict(
+                agent={"version": 1},
+                scope="view",
+                view=dict(kind="inbox", route="/rfqs"),
+                fallback=False,
+            ),
+        ),
+    )
+    calls = turn.get("model_calls", [])
+    agent = turn.get("agent", {})
+    proof = turn.get("proof", {})
+    terms = proof.get("definitions", [])
+    if (
+        turn.get("mode") != PROVIDER
+        or turn.get("degraded")
+        or len(calls) != 1
+        or any(
+            calls[0].get(k) != v
+            for k, v in dict(
+                status="returned",
+                model=MODEL,
+                provider=PROVIDER,
+                scope="context",
+                purpose="assistant_tools",
+            ).items()
+        )
+        or agent.get("tool") != "explain_business"
+        or [step["tool"] for step in agent.get("steps", [])] != ["explain_business"]
+        or [term["key"] for term in terms] != ["rfq.source", "rfq.review"]
+        or any(
+            term.get("meaning") != MEANINGS[stage].split("|")[0]
+            or term.get("step") != STEPS[stage].split("|")[0]
+            or term.get("to") != "/rfqs?stage=" + stage
+            for term, stage in zip(terms, ("source", "review"), strict=True)
+        )
+        or "rfq" in proof
+        or "interaction" in turn
+        or not empty()
+    ):
+        raise CheckFailed("未核实唯一的指定模型回执和两项业务说明。")
+    return dict(
+        provider=PROVIDER,
+        model=MODEL,
+        scenario="guidance-v1",
+        mode=turn["mode"],
+        proposed=agent.get("proposed", []),
+        executed=agent["tool"],
+        definitions=[term["key"] for term in terms],
+        business_records=0,
+        degraded=False,
+        observations=observations(workspace, 1),
     )
 
 
@@ -358,7 +434,7 @@ def observations(workspace, expected):
     ]
 
 
-def isolated(*, agenda=False, planning=False, enquiries=False):
+def isolated(*, agenda=False, planning=False, enquiries=False, guidance=False):
     """Select a fresh memory-only database before importing the web application."""
     if os.environ.get("PORTFOLD_ENV") == "production" or os.environ.get("PORTFOLD_SANDBOX"):
         raise CheckFailed("请在开发用工作目录运行。")
@@ -406,7 +482,14 @@ def isolated(*, agenda=False, planning=False, enquiries=False):
     client = APIClient()
     client.force_login(operator)
     try:
-        return exercise(client, office.pk, agenda=agenda, planning=planning, enquiries=enquiries)
+        return exercise(
+            client,
+            office.pk,
+            agenda=agenda,
+            planning=planning,
+            enquiries=enquiries,
+            guidance=guidance,
+        )
     except CheckFailed as error:
         from ops.assistant import ProviderError
 
@@ -435,6 +518,11 @@ def main():
     modes.add_argument(
         "--enquiries", action="store_true", help="只实调一次询价工具选择，再在本地追问空运进口"
     )
+    modes.add_argument(
+        "--guidance",
+        action="store_true",
+        help="只实调一次固定的询价阶段解释问题，临时培训机构无业务数据",
+    )
     args = parser.parse_args()
     if not args.live:
         parser.error("须明确指定 --live 才会联系智谱标准服务。")
@@ -442,13 +530,22 @@ def main():
     os.chdir(ROOT)
     logging.disable(logging.CRITICAL)
     try:
-        report = isolated(agenda=args.agenda, planning=args.planning, enquiries=args.enquiries)
+        report = isolated(
+            agenda=args.agenda,
+            planning=args.planning,
+            enquiries=args.enquiries,
+            guidance=args.guidance,
+        )
     except CheckFailed as error:
         raise SystemExit(f"联调未通过。{error}") from None
     except Exception:
         raise SystemExit("联调异常终止。请检查本机运行环境。") from None
     print(json.dumps(report, ensure_ascii=False, allow_nan=False))
-    if args.enquiries:
+    if args.guidance:
+        print(
+            "指定模型已返回，系统核对了两个询价阶段的定义、下一步和入口。未读取询价清单或办理业务。"
+        )
+    elif args.enquiries:
         print("指定模型选择了询价查询。在本地从三份虚构询价筛至一份空运进口，未认领、报价或转单。")
     elif args.planning:
         print("已核对未来三天计划、请假假设和三次模型回执，五项虚构任务均未更改。")
