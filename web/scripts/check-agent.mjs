@@ -1,0 +1,376 @@
+// SPDX-FileCopyrightText: 2026 yangbobo2021
+// Launched only by scripts/check_agent.py. Do not introduce browser or network stubs here.
+import { readFileSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+import { chromium, expect as baseExpect } from "@playwright/test"
+
+const setup = JSON.parse(readFileSync(0, "utf8"))
+const { credentials, fixture, origin, output, live, journeys, channel } = setup
+if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) throw Error("A disposable loopback server is required.")
+const expect = baseExpect.configure({ timeout: 12000 })
+const browser = await chromium.launch({ channel: channel === "chrome" ? "chrome" : undefined })
+const responses = [],
+  faults = []
+const rfq = "/rfqs/" + fixture.rfq.id
+const both = "比选有效运价如何在系统中操作？\n向供应商询价在系统中如何操作？"
+const panel = (p) => p.getByRole("dialog").last()
+const button = (p, name) => p.getByRole("button", { name, exact: true })
+let stage = "start"
+function step(name) {
+  stage = name
+  console.log(new Date().toISOString(), name)
+}
+function save() {
+  writeFileSync(join(output, "browser.json"), JSON.stringify(responses, null, 2) + "\n")
+}
+async function shot(p, name, target) {
+  if (target) await target.scrollIntoViewIfNeeded()
+  await p.screenshot({ path: join(output, name + ".png"), animations: "disabled" })
+  await expect
+    .poll(() => p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth))
+    .toBeLessThanOrEqual(1)
+}
+async function screen(phone = false) {
+  const ctx = await browser.newContext({
+    baseURL: origin,
+    locale: "zh-CN",
+    timezoneId: "Asia/Shanghai",
+    viewport: phone ? { width: 375, height: 812 } : { width: 1600, height: 1120 },
+    isMobile: phone,
+    hasTouch: phone,
+    deviceScaleFactor: 1,
+  })
+  const p = await ctx.newPage()
+  p.setDefaultTimeout(14000)
+  p.on("pageerror", () => faults.push(stage))
+  const profile = await (await p.request.get("/api/session/")).json()
+  const auth = await p.request.post("/api/session/", {
+    headers: { "X-CSRFToken": profile.csrf },
+    data: { ...credentials, action: "login" },
+  })
+  expect(auth.status()).toBe(200)
+  const session = await auth.json()
+  expect(session.workspaces.length).toBe(1)
+  expect(session.workspaces[0].name).toContain("虚构培训")
+  return p
+}
+
+async function controls(p, fromReply) {
+  step("verify tariff entry and actual form")
+  if (fromReply) {
+    await fromReply.locator('[data-capability="rfq.rates"] a').first().click()
+    await expect(p.locator(".rq-focus")).toContainText("对客报价")
+    await p.locator(".rq-row").filter({ hasText: fixture.rfq.number }).click()
+  } else await p.goto(rfq + "#customer-offers")
+  await expect(p).toHaveURL(origin + rfq + "#customer-offers")
+  await expect(p.locator("#customer-offers")).toBeInViewport()
+  await button(p, "创建报价").click()
+  const form = panel(p)
+  await expect(form.locator(".rate-list")).toContainText("可用运价")
+  const rate = form.locator(".rate-list button").filter({ hasText: "Sample Air" })
+  await expect(rate).toContainText("2.30")
+  await expect(rate).toContainText("4.20")
+  await shot(p, "rates", rate)
+  await rate.click()
+  await expect(form.locator("form")).toBeVisible()
+  await p.keyboard.press("Escape")
+  step("verify supplier draft and contact controls")
+  if (fromReply) {
+    await fromReply.locator('[data-capability="rfq.supplier"] a').first().click()
+    await expect(p.locator(".rq-focus")).toContainText("采购询价与比选")
+    await p.locator(".rq-row").filter({ hasText: fixture.rfq.number }).click()
+  } else await p.goto(rfq + "#suppliers")
+  await expect(p).toHaveURL(origin + rfq + "#suppliers")
+  const section = p.locator("#suppliers")
+  await expect(section).toBeInViewport()
+  await section.locator("summary").filter({ hasText: "供应商询价草稿" }).click()
+  await expect(button(section, "复制草稿")).toBeEnabled()
+  await expect(section).toContainText("CNPVG")
+  await shot(p, "suppliers", button(section, "复制草稿"))
+  await button(section, "登记供应商询价").click()
+  await expect(panel(p).locator("form")).toBeVisible()
+  await shot(p, "contact")
+  await p.keyboard.press("Escape")
+}
+
+async function prepare() {
+  step("open isolated desktop and phone")
+  const p = await screen()
+  await controls(p)
+  const phone = await screen(true)
+  await phone.goto(rfq)
+  await button(phone, "打开助手").click()
+  await button(panel(phone), "全屏办理").click()
+  await expect(panel(phone).getByLabel("业务问题")).toBeVisible()
+  await shot(phone, "mobile")
+}
+
+async function chat(p, url, { phone = false, resume = false } = {}) {
+  await p.goto(url)
+  await button(p, "打开助手").click()
+  const chat = panel(p)
+  if (phone) await button(chat, "全屏办理").click()
+  if (resume) {
+    await button(chat, "记录").click()
+    await chat.getByLabel("搜索对话").fill("比选有效运价如何")
+    await chat.locator(".pf-history .pf-row").filter({ hasText: "比选有效运价如何" }).first().click()
+    await expect(chat.locator(".answer").first().locator(".pf-goal")).toHaveCount(2)
+  }
+  const toggle = chat.getByRole("button", { name: /切到 AI/ })
+  if (await toggle.count()) await toggle.click()
+  await expect(chat.getByRole("button", { name: /切回本地/ })).toContainText("glm-5.3-flash")
+  return chat
+}
+
+async function ask(p, id, text, count = 1) {
+  step("question " + id)
+  const chat = panel(p)
+  await chat.getByLabel("业务问题").fill(text)
+  const [reply] = await Promise.all([
+    p.waitForResponse((r) => r.url() === origin + "/api/assist/" && r.request().method() === "POST", {
+      timeout: 145000,
+    }),
+    button(chat, "提问").click(),
+  ])
+  expect(reply.ok(), "HTTP " + reply.status()).toBeTruthy()
+  const data = await reply.json()
+  const result = {
+    id,
+    question: text,
+    answer: data.answer,
+    goals: data.agent?.goals,
+    choices: data.agent?.choices,
+    time: data.agent?.now,
+    mode: data.mode,
+    calls: data.model_calls || [],
+    pending: data.agent?.pending,
+    passed: false,
+  }
+  responses.push(result)
+  save()
+  const current = chat.locator(".answer").last()
+  await expect(current).toBeVisible()
+  await shot(p, id)
+  expect(data.mode).toBe("bigmodel")
+  expect(data.degraded || data.review_failed).toBeFalsy()
+  expect(data.agent.version).toBe(2)
+  expect(data.interaction).toBeUndefined()
+  expect(data.model_calls.map((c) => c.scope)).toEqual(
+    count === 2 ? ["context", "tool_results"] : ["context"],
+  )
+  for (const call of data.model_calls) {
+    expect(call.model).toBe("glm-5.3-flash")
+    expect(call.provider).toBe("bigmodel")
+    expect(call.status).toBe("returned")
+    await expect(current.getByRole("link", { name: new RegExp("AI-" + call.id + "\\b") })).toBeVisible()
+  }
+  expect(data.agent.pending, "The application reported a gap.").toBe(0)
+  expect(result.goals.every((g) => g.status === "grounded")).toBeTruthy()
+  await expect(current.locator(".pf-goal")).toHaveCount(result.goals.length)
+  return { current, result, data }
+}
+
+async function enquiry() {
+  const desktop = await screen()
+  await chat(desktop, "/rfqs")
+  const first = await ask(desktop, "dual", both)
+  expect(first.result.goals).toHaveLength(2)
+  expect(first.result.choices.map((c) => c.key)).toEqual(["rfq.rates", "rfq.supplier"])
+  const cards = first.current.locator(".pf-goal")
+  for (const [i, word] of ["可用运价", "供应商询价草稿"].entries()) {
+    await expect(cards.nth(i)).toContainText(word)
+    await expect(cards.nth(i).locator(".pf-explanation")).toBeVisible()
+  }
+  expect(first.result.answer).toContain("回填")
+  expect(first.result.answer).toContain("不会发信")
+  expect(first.result.answer).toContain("外部渠道")
+  await expect(cards.last()).toContainText("登记供应商询价")
+  await controls(desktop, first.current)
+  first.result.passed = true
+  save()
+  await desktop.context().close()
+  step("new phone login and resume")
+  const mobile = await screen(true)
+  const phone = await chat(mobile, rfq, { phone: true, resume: true })
+  const next = await ask(mobile, "draft", "第二个，替我准备一份给对方的邮件草稿，先别发也别登记。")
+  expect(next.data.work.uid).toBe(first.data.work.uid)
+  const document = next.current.locator(".pf-document")
+  await expect(document).toContainText("CNPVG")
+  await expect(document).toContainText("DEFRA")
+  await expect(document).not.toContainText("星桥样品贸易")
+  await expect(document).not.toContainText("4.20")
+  await expect(next.current.locator('[data-capability="rfq.supplier"]')).toContainText(
+    fixture.rfq.number,
+  )
+  await shot(mobile, "draft-contents", document)
+  await button(phone, "继续编辑草稿").click()
+  const editor = phone.getByLabel("工作笔记")
+  const revised = "请一并确认最早可用航班。\n" + (await editor.inputValue())
+  await editor.fill(revised)
+  await button(phone, "对话").click()
+  await button(phone, "关闭").click()
+  await mobile.context().close()
+  step("third login and verify persisted handover")
+  const fresh = await screen()
+  const desk = await chat(fresh, rfq, { resume: true })
+  await button(desk, "办理").click()
+  await expect(desk.getByLabel("工作笔记")).toHaveValue(revised)
+  await shot(fresh, "resumed", desk.getByLabel("工作笔记"))
+  next.result.passed = true
+  save()
+  await fresh.context().close()
+}
+
+async function comparison() {
+  const p = await screen()
+  const desk = await chat(p, rfq)
+  await button(desk, "问答上下文").click()
+  const consent = desk.getByRole("checkbox", { name: "允许模型回查工具依据" })
+  await expect(consent).not.toBeChecked()
+  await consent.check()
+  await button(desk, "完成设置").click()
+  const { current, result, data } = await ask(
+    p,
+    "bids",
+    "这两家供应商中，哪家能更早到？比最便宜的贵多少？只比一下，别改报价。",
+    2,
+  )
+  expect(data.proof.rfq.comparison).toBe("cost_speed_tradeoff")
+  expect(data.proof.rows).toHaveLength(2)
+  for (const text of ["蓝帆样品航运", "蒲公英航空", "早 2 天", "USD 65.10"])
+    await expect(current).toContainText(text)
+  await expect(current.locator(".pf-explanation").first()).toBeVisible()
+  await shot(p, "tradeoff", current.locator(".pf-goals"))
+  result.passed = true
+  save()
+  await p.context().close()
+}
+
+async function finance() {
+  const p = await screen()
+  await chat(p, "/remittances/" + fixture.bank.id)
+  const { current, result } = await ask(p, "impact", "这笔收款核销错了。我想先看影响，再决定是否冲销。")
+  await expect(current).toContainText(fixture.bank.number)
+  await expect(current).toContainText("105.09")
+  const preview = current.locator(".pf-impact")
+  await expect(preview).toContainText("尚未执行")
+  await expect(preview.locator("dd")).toHaveText(["USD 50.00 → USD 85.08", "USD 0.00 → USD 70.01"])
+  await expect(current).toContainText("不划转银行资金")
+  await shot(p, "impact-detail", preview)
+  await current.locator('[data-capability="cash.reverse"] a').first().click()
+  await expect(button(p, "冲销整笔流水")).toBeEnabled()
+  result.passed = true
+  save()
+  await p.context().close()
+}
+
+async function language() {
+  const p = await screen()
+  await chat(p, "/rfqs")
+  const { current, result } = await ask(
+    p,
+    "new-words",
+    "如果手里没有价，我想找承运人要个数；已有合同价又该去哪里挑？",
+  )
+  expect(result.choices.map((c) => c.key)).toEqual(["rfq.supplier", "rfq.rates"])
+  const cards = current.locator(".pf-goal")
+  await expect(cards).toHaveCount(2)
+  await expect(cards.first()).toContainText("复制草稿")
+  await expect(cards.last()).toContainText("可用运价")
+  result.passed = true
+  save()
+  await p.context().close()
+}
+
+async function freight() {
+  const p = await screen()
+  await chat(p, "/work")
+  const text =
+    "For an open air file, where do I request airline space? Where do I record the shipping line's response to our ocean booking? How do I check the actual gross profit report?"
+  const { current, result } = await ask(p, "freight", text)
+  const keys = ["air.space", "ocean.confirm", "profit.report"]
+  expect(result.choices.map((c) => c.key)).toEqual(keys)
+  for (const [i, label] of ["智能选路", "登记订舱回执", "实际业务毛利"].entries()) {
+    const card = current.locator('[data-capability="' + keys[i] + '"]')
+    await expect(card).toContainText(label)
+    await card.getByRole("link").first().click()
+    await expect(p).toHaveURL(
+      new RegExp(["/work/air-files", "/work/ocean-bookings", "/analytics\\?report=profit"][i]),
+    )
+    await expect(p.locator("main")).toContainText(["航空档案", "海运订舱", "业务毛利"][i])
+    await shot(p, "feature-" + i, card)
+  }
+  result.passed = true
+  save()
+  await p.context().close()
+}
+
+async function work() {
+  const p = await screen()
+  await chat(p, "/")
+  const { current, result, data } = await ask(
+    p,
+    "work",
+    "我是谁？今天几月几日？今天有哪些任务需要我跟踪处理？",
+  )
+  const tools = result.goals.flatMap((g) => g.reads.map((r) => r.tool))
+  for (const name of ["get_me", "get_business_calendar", "get_my_tasks"]) expect(tools).toContain(name)
+  expect(data.agent.today).toBe(fixture.today)
+  expect(data.proof.agenda.total).toBeGreaterThanOrEqual(1)
+  await expect(current).toContainText("林航")
+  await expect(current).toContainText(fixture.task)
+  const [y, m, d] = fixture.today.split("-").map(Number)
+  await expect(current).toContainText(y + "年" + m + "月" + d + "日")
+  await shot(p, "work-data", current.locator(".pf-goals"))
+  result.passed = true
+  save()
+  await p.context().close()
+}
+
+async function exercise() {
+  const operations = { enquiry, comparison, finance, language, freight, work }
+  const failed = []
+  for (const item of journeys) {
+    try {
+      await operations[item]()
+    } catch (e) {
+      failed.push(item)
+      console.error(
+        "Check failed",
+        item,
+        stage,
+        String(e).replaceAll(credentials.password, "[redacted]").slice(0, 880),
+      )
+      for (const [i, ctx] of browser.contexts().entries()) {
+        const page = ctx.pages().at(-1)
+        if (page)
+          await page
+            .screenshot({ path: join(output, "failed-" + item + "-" + i + ".png") })
+            .catch(() => {})
+        await ctx.close()
+      }
+    }
+  }
+  if (failed.length) throw Error("Unverified journeys " + failed.join(", "))
+}
+
+try {
+  if (live) await exercise()
+  else await prepare()
+  expect(faults).toEqual([])
+  step("verified")
+} catch (e) {
+  console.error(
+    "Failed at",
+    stage,
+    String(e).replaceAll(credentials.password, "[redacted]").slice(0, 900),
+  )
+  for (const [i, c] of browser.contexts().entries()) {
+    const p = c.pages().at(-1)
+    if (p) await p.screenshot({ path: join(output, "failed-" + i + ".png") }).catch(() => {})
+  }
+  process.exitCode = 1
+} finally {
+  save()
+  await browser.close()
+}

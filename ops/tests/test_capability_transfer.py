@@ -410,3 +410,33 @@ class TradePaths(Questions, IntakeCase, AgentCase):
         newer = self.query("这个还能复核吗？", first, **scope)
         self.assertEqual(newer["agent"]["goals"][0]["status"], "blocked")
         self.assertIn("归档", newer["answer"])
+
+
+class LiveIsolation(AgentCase):
+    def test_sample_writers_require_the_real_connection_to_a_new_training_database(self):
+        import tempfile
+        from types import SimpleNamespace
+
+        from django.db import connection
+
+        from scripts.agent_sample import isolated_db, populate
+        from scripts.check_glm import ROOT, CheckFailed
+
+        existing = connection.settings_dict["NAME"]
+        before = snapshot()
+        with tempfile.TemporaryDirectory(prefix="agent-training-", dir=ROOT / ".local") as location:
+            temporary = SimpleNamespace(name=location)
+            with self.assertRaises(CheckFailed):
+                populate(self.owner, self.workspace, temporary, live=True)
+            with self.assertRaises(CheckFailed):
+                isolated_db(connection, temporary)
+            if connection.vendor == "sqlite":
+                # Even a settings override must not hide an already-open connection.
+                with patch.dict(
+                    connection.settings_dict, {"NAME": str(location) + "/synthetic.sqlite3"}
+                ):
+                    with self.assertRaises(CheckFailed):
+                        isolated_db(connection, temporary)
+        self.assertEqual(connection.settings_dict["NAME"], existing)
+        self.assertEqual(before, snapshot())
+        self.http.assert_not_called()
