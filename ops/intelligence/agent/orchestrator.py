@@ -1,0 +1,363 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+"""A bounded plan → observation → optional review → answer loop for the work assistant."""
+
+from django.conf import settings
+from django.http import Http404
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+
+from ...assistant import ProviderError
+from .. import guide
+from . import advice, calendar, deliberation, evidence, intent, knowledge, live, runtime
+from .registry import title
+
+REASONS = {
+    "uncovered": (
+        "这部分要求没有对应的回答，请保留原条件单独追问。",
+        "This part has no answer yet. Ask it separately with its constraints.",
+    ),
+    "unsupported": (
+        "尚未找到适用且有权查看的业务依据。",
+        "No applicable, authorised evidence was found.",
+    ),
+    "method": (
+        "只有概念说明，尚未核实所需的操作入口。",
+        "Only a definition is available. The required steps are unverified.",
+    ),
+    "selection": (
+        "请选择一份对应的业务，再核对当前条件。",
+        "Select one applicable record to check current conditions.",
+    ),
+    "scope": (
+        "还不能完整核实这一项的对象和范围，没有扩大查询。",
+        "The exact scope could not be verified. No broader query ran.",
+    ),
+    "unsafe": (
+        "模型说明无法核实，仅保留可查证的依据。",
+        "The model explanation is unverified. Only sourced evidence is shown.",
+    ),
+    "conflict": (
+        "这组依据不足以解释原问题，请核对办理目标。",
+        "The evidence does not answer this request. Check the intended outcome.",
+    ),
+    "draft": (
+        "这里只能定位办理入口，请在原业务页面准备草稿。",
+        "Open the business page to prepare this draft.",
+    ),
+    "limit": (
+        "已达到本轮核查数量上限，请分开核查剩余事项。",
+        "The per-turn check limit was reached. Verify the remaining items separately.",
+    ),
+    "unavailable": (
+        "模型未完成本次核查，暂时无法确认这项操作。",
+        "The model did not complete the check. This operation remains unverified.",
+    ),
+}
+
+
+def issue(row, q, reason):
+    row.update(status="pending", reason=reason, note=q.t(*REASONS[reason]))
+
+
+def missing(q, i, part, reason="uncovered"):
+    row = dict(parts=[i], subject=part, kind="clarify", cards=[], reads=[], text="")
+    issue(row, q, reason)
+    return row
+
+
+def available(ctx, q, goal, parts, results):
+    kind = goal["kind"]
+    source = "\n".join(parts[i] for i in sorted(goal["parts"]))
+    row = dict(
+        parts=goal["parts"],
+        subject=source,
+        kind=kind,
+        status="grounded",
+        cards=[],
+        reads=[],
+        text="",
+    )
+    keys = goal["keys"]
+    prose = goal["text"].strip()
+    valid = deliberation.permitted_text(prose)
+    if kind in ("talk", "clarify"):
+        if keys or not prose or not valid:
+            issue(row, q, "unsupported" if valid else "unsafe")
+        else:
+            row.update(status="conversation" if kind == "talk" else "pending", text=prose)
+        return row
+    if not keys:
+        issue(row, q, "unsupported")
+        return row
+    for key in keys:
+        if key in ctx.reads:
+            if kind not in ("read", "open", "prepare"):
+                issue(row, q, "method")
+                continue
+            if len(results) >= 6:
+                issue(row, q, "limit")
+                continue
+            try:
+                result = live.read(
+                    ctx,
+                    q,
+                    key,
+                    q.text if key == knowledge.ENQUIRIES else source,
+                    editable=kind == "prepare",
+                )
+            except (calendar.Unclear, ValidationError, NotFound, PermissionDenied, Http404):
+                result = None
+            if not result or not result.get("answer"):
+                issue(row, q, "scope")
+                continue
+            proof = result.get("proof") or {}
+            if result.get("interaction") and any(v.get("interaction") for v in results):
+                issue(row, q, "scope")
+                continue
+            results.append(result)
+            row["reads"].append(
+                dict(
+                    tool=key,
+                    text=result["answer"],
+                    title=proof.get("title", ""),
+                    to=proof.get("to", ""),
+                    index=len(results) - 1,
+                )
+            )
+            if not (
+                result.get("interaction")
+                or proof.get("to")
+                or proof.get("rows")
+                or proof.get("report")
+                or proof.get("calendar")
+                or proof.get("agenda")
+                or proof.get("rfq")
+                or key in ("get_me", "get_work_context", "read_report")
+            ):
+                issue(row, q, "scope")
+            continue
+        card = ctx.catalog.card(key)
+        if not card:
+            issue(row, q, "unsupported")
+            continue
+        if kind == "read":
+            issue(row, q, "scope")
+            continue
+        if card["category"] == "term" and kind not in ("define", "open"):
+            if not any(ctx.catalog.category(k) in ("path", "action") for k in keys):
+                issue(row, q, "method")
+            continue
+        if card["category"] != "term":
+            card = evidence.inspect(ctx, key, kind == "prepare")
+            if kind in ("inspect", "prepare") and card.get("selection_required"):
+                issue(row, q, "selection")
+            elif card.get("issue") and row["status"] != "pending":
+                row["status"] = "blocked"
+            elif kind == "prepare" and not card.get("document"):
+                issue(row, q, "draft")
+            elif kind == "inspect" and not card.get("record"):
+                issue(row, q, "scope")
+        row["cards"].append(card)
+    if row["status"] not in ("pending", "blocked") and kind != "read":
+        if valid:
+            row["text"] = prose
+        else:
+            issue(row, q, "unsafe")
+    return row
+
+
+def check_gaps(ctx, q, rows, parts):
+    """Scheduling coverage is independent from whether the provider returned valid JSON."""
+    seen = set()
+    for row in rows:
+        if (
+            len(row["parts"]) > 1
+            and row["kind"] in ("how", "define", "open", "inspect")
+            and len(row["cards"]) < len(row["parts"])
+        ):
+            # A shared high-level subject must not absorb distinct requests.
+            issue(row, q, "conflict")
+        seen.update(row["parts"])
+    for i, part in parts.items():
+        if i not in seen:
+            rows.append(missing(q, i, part))
+    rows.sort(key=lambda row: min(row["parts"]))
+
+
+def feedback(ctx, q, parts, rows):
+    observations = {}
+    for i, row in enumerate(rows, 1):
+        if row["status"] not in ("grounded", "blocked"):
+            continue
+        observations[i] = dict(
+            parts=row["parts"],
+            kind=row["kind"],
+            cards=[evidence.describe(c) for c in row["cards"]],
+            # Never include the text, location or amounts of a live result.
+            tools=[r["tool"] for r in row["reads"]],
+        )
+    if not observations or not ctx.prefs.get("review_steps"):
+        return False
+    try:
+        review = deliberation.review(ctx, q, parts, observations)
+    except ProviderError:
+        if not ctx.fallback:
+            raise
+        return True
+    for item in review["items"]:
+        row = rows[item["id"] - 1]
+        if item["supported"]:
+            if item["text"].strip() and row["status"] != "blocked" and row["cards"]:
+                row["text"] = item["text"].strip()
+                row["reviewed"] = True
+        else:
+            issue(row, q, "conflict")
+            row["text"] = ""
+    for row in rows:
+        if set(row["parts"]).intersection(review["missing"]):
+            issue(row, q, "conflict")
+    return False
+
+
+def ordered(values):
+    return list(dict.fromkeys(values))
+
+
+def next_choices(ctx, rows, proof):
+    terms = []
+    paths = []
+    for row in rows:
+        if row["status"] == "pending" and row.get("reason") not in ("selection", "draft"):
+            continue
+        for card in row["cards"]:
+            if card["category"] == "term":
+                terms.append(card["key"])
+            else:
+                paths.append(card["key"])
+    ctx.terms = tuple(ordered(terms))
+    if stage := (proof.get("rfq") or {}).get("stage"):
+        terms.append("rfq." + stage)
+    # Use the visible order of suggestions, never the order of catalogue matches.
+    if not paths:
+        paths = [step for key in terms for step in ctx.catalog.next_for(key)]
+    ctx.choices = ordered(paths or terms)[: deliberation.LIMIT]
+    return [dict(key=k, title=ctx.catalog.card(k)["title"]) for k in ctx.choices]
+
+
+def plain(row):
+    lines = [row["text"]]
+    for card in row["cards"]:
+        lines.extend(evidence.lines(card))
+    lines.extend(r["text"] for r in row["reads"])
+    lines.append(row.get("note", ""))
+    return "\n".join(ordered(x for x in lines if x))
+
+
+def finish(ctx, q, rows, results, options, *, degraded=False):
+    # Keep existing evidence panels, signed continuations and references intact.
+    primary = next((r for r in results if (r.get("proof") or {}).get("context")), None)
+    primary = primary or (results[0] if results else {})
+    base = dict(primary) if primary else q.result("", q.t("业务依据", "Product evidence"))
+    proof = base.get("proof") or {}
+    terms = [c for row in rows for c in row["cards"] if c["category"] == "term"]
+    if terms:
+        proof["definitions"] = terms
+        if primary:
+            proof["live_answer"] = primary["answer"]
+        base["proof"] = proof
+    elif not primary:
+        base.pop("proof", None)
+    supplements = [r for r in results if r is not primary]
+    if supplements:
+        proof["additional"] = [s["proof"] for s in supplements if s.get("proof")]
+        base["proof"] = proof
+        base["sources"] = [s for r in results for s in r.get("sources", ())]
+    for result in results:
+        if "interaction" in result:
+            base["interaction"] = result["interaction"]
+    keys = ordered(read["tool"] for row in rows for read in row["reads"])
+    steps = [
+        dict(tool=k, title=live.NAMES[k].split("|")[q.en] if k in live.NAMES else title(k, q.en))
+        for k in keys
+    ]
+    if any(row["cards"] for row in rows):
+        steps.insert(0, dict(tool=knowledge.EXPLAIN, title=title(knowledge.EXPLAIN, q.en)))
+    main = keys[0] if keys else knowledge.EXPLAIN if steps else "welcome" if options else "clarify"
+    trace = ctx.trace(main, steps=steps)
+    trace.update(
+        version=2,
+        goals=rows,
+        choices=next_choices(ctx, rows, proof),
+        pending=sum(r["status"] == "pending" for r in rows),
+    )
+    base.update(
+        answer="\n\n".join(plain(row) for row in rows), agent=trace, mode=settings.AI_PROVIDER
+    )
+    if degraded:
+        base.update(degraded=True, mode="local")
+    if options and all(r["kind"] == "talk" for r in rows):
+        choices = guide.choices(q.req, q.en)
+        base["guidance"] = dict(
+            kind="welcome", options=[dict(key=k, title=choices[k]) for k in options]
+        )
+    return base
+
+
+def offline(ctx, q, parts):
+    # Local evidence is explicitly provisional. In particular an old parent
+    # topic must not impersonate a complete procedure when the model is down.
+    rows = [missing(q, i, p, "unavailable") for i, p in parts.items()]
+    results = []
+    try:
+        local = intent.identify(ctx, q.text)
+        if local and local.tool == knowledge.EXPLAIN and ctx.business:
+            # Only provide the definitions actually visible to this role.
+            for row in rows:
+                row["cards"] = [
+                    ctx.catalog.card(k)
+                    for k in knowledge.matches(row["subject"])
+                    if ctx.catalog.category(k) == "term"
+                ]
+        elif local and local.tool in ctx.reads and local.tool != "prepare_action":
+            answer = live.read(ctx, q, local.tool, q.text)
+            if answer and not ctx.draft:
+                results.append(answer)
+                proof = answer.get("proof") or {}
+                rows[0]["reads"].append(
+                    dict(
+                        tool=local.tool,
+                        text=answer["answer"],
+                        title=proof.get("title", ""),
+                        to=proof.get("to", ""),
+                        index=0,
+                    )
+                )
+    except (ValidationError, PermissionDenied, NotFound, Http404, calendar.Unclear):
+        pass
+    return finish(ctx, q, rows, results, [], degraded=True)
+
+
+def run(ctx, q):
+    runtime.authorize(ctx)
+    ctx.reads = live.available(ctx)
+    parts = deliberation.passages(q.text)
+    try:
+        plan = deliberation.propose(ctx, q, parts)
+    except ProviderError:
+        if not ctx.fallback:
+            raise
+        return offline(ctx, q, parts)
+    results = []
+    rows = [available(ctx, q, g, parts, results) for g in plan["goals"]]
+    check_gaps(ctx, q, rows, parts)
+    base = finish(ctx, q, rows, results, plan["options"])
+    advice.advise(ctx, base, remote=True)
+    if len(ctx.req.model_attempts) == 1:
+        degraded = feedback(ctx, q, parts, rows)
+        if degraded:
+            base["review_failed"] = True
+        base["answer"] = "\n\n".join(plain(row) for row in rows)
+        base["agent"].update(
+            pending=sum(r["status"] == "pending" for r in rows),
+            choices=next_choices(ctx, rows, base.get("proof") or {}),
+        )
+    return base

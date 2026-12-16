@@ -35,7 +35,7 @@ class Adjust(Scoped, APIView):
         )
 
 
-def interpret(request, thread, view):
+def interpret(request, thread, view, *, allow_external=True):
     if request.data.get("purpose", "answer") != "answer":
         return
     continuing = request.data.get("context") or (
@@ -49,6 +49,8 @@ def interpret(request, thread, view):
         if operations := compose.plan(request, text, view):
             return explain(request, operations=operations)
     except compose.UnknownField as unknown:
+        if not allow_external:
+            return
         return clarify(request, unknown, text, view)
     if question := freight.question(core):
         return explain(request, question, layout=layout)

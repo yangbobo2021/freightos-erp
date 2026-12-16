@@ -15,6 +15,7 @@ from ..quality.usage import observe
 from .review import finish
 
 PURPOSES = {
+    "assistant_review": "工具依据复核|Tool evidence review",
     "assistant_tools": "对话与工具选择|Conversation and tool selection",
     "work_priority": "工作安排建议|Planning advice",
     "dialogue": "对话与办理指引|Conversation and guidance",
@@ -29,6 +30,7 @@ PURPOSES = {
     "answer": "业务问答|Business question",
 }
 SCOPES = {
+    "tool_results": "本次问题、产品操作说明和工具可用状态|Question, product procedures and tool availability",
     "context": "本次问题、机构时钟、岗位、视图类别、计划条件与可用工具|Question, office clock, role, view type, planning conditions and available tools",
     "context_counts": "问答上下文及本人工作分类计数|Conversation context and personal work counts",
     "plan_counts": "计划分类计数与可选建议|Planning counts and available recommendations",

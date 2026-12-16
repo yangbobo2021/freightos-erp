@@ -90,6 +90,9 @@ class Context:
         self.work_snapshot = None
         self.draft = None
         self.intent = None
+        self.catalog = None
+        self.choices = []
+        self.observed_choice = {}
         self.business = None
         self.discover_terms = False
         self.terms = ()
@@ -219,6 +222,10 @@ class Context:
 
     def remember(self, name):
         result = dict(recent=[*self.history.get("recent", []), name][-4:])
+        if self.choices:
+            result["choices"] = self.choices
+            if self.observed_choice:
+                result["choice_target"] = self.observed_choice
         if self.terms:
             result["terms"] = list(self.terms)
         elif self.business and not self.business.unclear:

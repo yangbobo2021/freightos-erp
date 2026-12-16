@@ -15,17 +15,19 @@ from ..explore.library import guard
 from ..foundation import providers
 from ..foundation.fingerprints import native
 from ..intelligence import guide, worklist
-from ..intelligence.agent import briefing, intent, rfq_terms, runtime, tools
+from ..intelligence.agent import briefing, intent, orchestrator, rfq_terms, runtime, tools
 from ..intelligence.agent import context as facts
 from ..models import Workspace
 from ..questions.context import Question
 from ..questions.router import shipment_codes
+from .capabilities import directory
 from .threads import identity
 from .views import interpret, transform
 
 
 class Preferences(s.Serializer):
-    version = s.ChoiceField(choices=(1,))
+    version = s.ChoiceField(choices=(1, 2))
+    review_steps = s.BooleanField(default=False)
     order = s.ChoiceField(choices=facts.ORDERS, default="priority")
     share_counts = s.BooleanField(default=False)
 
@@ -40,7 +42,10 @@ class Conversation(s.Serializer):
     agent = s.DictField(required=False)
 
     def validate_agent(self, value):
-        if "share_counts" in value and type(value["share_counts"]) is not bool:
+        if any(
+            key in value and type(value[key]) is not bool
+            for key in ("share_counts", "review_steps")
+        ):
             raise ValidationError("请检查动作参数，存在未声明的字段。")
         return schema.valid(Preferences(), value)
 
@@ -149,10 +154,14 @@ class WorkAssistant(Assistant):
         question = request.data.get("question")
         topic = ""
         if request.data.get("purpose", "answer") == "answer" and isinstance(question, str):
-            text = guide.normalize_question(question)
+            native_model = bool(
+                work.get("agent", {}).get("version") == 2 and providers.selected(request)
+            )
+            text = question.strip() if native_model else guide.normalize_question(question)
             if (
                 item
                 and work["carry"]
+                and (not native_model or not (item.memory.get("agent") or {}).get("choices"))
                 and (
                     choice := guide.select(
                         request, item.memory, text, request.data.get("lang") == "en"
@@ -174,7 +183,35 @@ class WorkAssistant(Assistant):
                 work.setdefault("agent", {"version": 1})
             if work.get("agent"):
                 ctx = facts.Context(request, work, view, item)
-                if topic not in ("hello", "help", "identity", "thanks"):
+                # A specific, previously opened worklist refinement stays local.
+                agenda = (
+                    item.memory.get("scope", {}).get("agenda") if item and work["carry"] else None
+                )
+                refinement = worklist.interpret(text, agenda) if agenda else None
+                if refinement and refinement.choice and refinement.followup and not ctx.plan:
+                    request.data["mode"] = "local"
+                if native_model and providers.selected(request):
+                    # No classifier has filtered the question or picked the evidence.
+                    topic = "capabilities"
+                    ctx.catalog = directory(request, ctx.en)
+
+                    def adjust(source, editable):
+                        # Reuse only an independently bound, local View API operation.
+                        original = request.data["question"]
+                        request.data["question"] = source
+                        try:
+                            response = interpret(request, item, view, allow_external=False)
+                            if not response:
+                                return None
+                            value = response.data
+                            if value.get("interaction", {}).get("draft") and not editable:
+                                return None
+                            return value
+                        finally:
+                            request.data["question"] = original
+
+                    ctx.adjust = adjust
+                elif topic not in ("hello", "help", "identity", "thanks"):
                     ctx.intent = intent.identify(ctx, text)
                 request.assistant_context = ctx
                 if selected:
@@ -242,6 +279,15 @@ class WorkAssistant(Assistant):
                 values["draft"] = adjusted["draft"]
         else:
             reply["level"] = 2 if reply.get("proof") or reply.get("offers") else 0
+            if (
+                ctx
+                and ctx.catalog
+                and not any(
+                    r.get("reads") or any(c.get("record") for c in r["cards"])
+                    for r in reply.get("agent", {}).get("goals", [])
+                )
+            ):
+                reply["level"] = 0
         # Recheck the grant and observed business versions after a slow provider response.
         with finish(request):
             if turn := service.previous(request, key, signature):
@@ -296,9 +342,13 @@ class WorkAssistant(Assistant):
         context = request.data.pop("work")
         try:
             ctx = getattr(request, "assistant_context", None)
-            if ctx and ctx.intent:
+            if ctx and (ctx.intent or ctx.catalog):
                 q = Question(request, request.data["question"], ctx.en)
-                answer = runtime.run(ctx, q, remote=providers.selected(request))
+                answer = (
+                    orchestrator.run(ctx, q)
+                    if ctx.catalog
+                    else runtime.run(ctx, q, remote=providers.selected(request))
+                )
                 if ctx.draft:
                     answer["interaction"] = transform(
                         request, view, thread.draft if thread else {}, [ctx.draft]

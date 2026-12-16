@@ -293,7 +293,7 @@ def reason_for(row, text, q):
     return lines
 
 
-def single(ctx, q, text, lookup):
+def single(ctx, q, text, lookup, *, focus=""):
     def load(now):
         source = records(q.ws, details=True).filter(**lookup).first()
         return details(q.req, source, now=now) if source else {}
@@ -312,11 +312,13 @@ def single(ctx, q, text, lookup):
     explain_state = bool(
         knowledge.WHY.search(text) or knowledge.rfq_stages(knowledge.matches(text))
     )
+    if focus:
+        explain_state = focus == "status"
     if explain_state:
         values.extend(reason_for(row, text, q))
-    if terms.CLAIM.search(text):
+    if not focus and terms.CLAIM.search(text):
         values.append(claim(ctx, q, row))
-    elif not explain_state and terms.BIDS.search(text):
+    elif focus == "bids" or not focus and not explain_state and terms.BIDS.search(text):
         require(q.req, SALES)
         count = len(row["bids"])
         n = sum(not b["block"] for b in row["bids"])
@@ -329,7 +331,7 @@ def single(ctx, q, text, lookup):
         shown = comparisons(row, q, values)
         rows = bid_rows(row, q, shown)
         link.extend(dict(bid=b["id"]) for b in shown)
-        if not count or "草稿" in text or "draft" in text:
+        if not focus and (not count or "草稿" in text or "draft" in text):
             draft = row["supplier_draft"].get(q.t("zh", "en"))
             if draft:
                 values.append(draft)
@@ -339,7 +341,7 @@ def single(ctx, q, text, lookup):
                         "Check cargo, sensitive fields and addressee before sending.",
                     )
                 )
-    elif not explain_state and terms.CLARIFY.search(text):
+    elif focus == "clarify" or not focus and not explain_state and terms.CLARIFY.search(text):
         draft = row["draft"].get(q.t("zh", "en"))
         if row["conflicts"]:
             notes.append(

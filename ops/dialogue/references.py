@@ -164,7 +164,16 @@ def references_in_answer(answer):
         ):
             refs.append(dict(kind=kind, id=key))
     proof = answer.get("proof") or {}
-    rows = [*proof.get("rows", []), *(proof.get("schedule") or {}).get("handover", [])]
+    # New clients can combine independently verified goals in one turn.
+    for extra in proof.get("additional", []):
+        refs.extend(references_in_answer(dict(proof=extra)))
+    cards = [
+        card
+        for row in answer.get("agent", {}).get("goals", ())
+        for card in row.get("cards", ())
+        if card.get("record")
+    ]
+    rows = [*cards, *proof.get("rows", []), *(proof.get("schedule") or {}).get("handover", [])]
     tasks = [dict(to=r["task_to"]) for r in rows if isinstance(r, dict) and r.get("task_to")]
     for entry in [proof, *rows, *tasks, *sources]:
         if isinstance(entry, dict):

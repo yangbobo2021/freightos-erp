@@ -86,6 +86,8 @@ def report_key(reply):
 
 
 def guard_reply(req, reply):
+    for supplement in ((reply or {}).get("proof") or {}).get("additional", []):
+        guard_reply(req, dict(proof=supplement))
     if value := report_key(reply):
         from ..explore.publication import guard_report
 
@@ -187,10 +189,16 @@ def amend(req, thread, values, *, kind="edit", request_key=None, signature=""):
         memory = thread.memory
         if memory.get("scope", {}).get("schedule"):
             data["memory"] = {key: memory[key] for key in ("scope", "agent") if key in memory}
-        elif terms := (memory.get("agent") or {}).get("terms"):
-            # A definition can be compared across pages. Only its public vocabulary
-            # keys survive. The next turn checks the current role again.
-            data["memory"] = {"agent": {"terms": terms}}
+        elif any(k in (memory.get("agent") or {}) for k in ("terms", "choices")):
+            # Keep ordered public references and a snapshot for change detection only.
+            # They never select a new record or grant permission.
+            data["memory"] = {
+                "agent": {
+                    k: v
+                    for k, v in memory["agent"].items()
+                    if k in ("terms", "choices", "choice_target")
+                }
+            }
         else:
             data["memory"] = {}
     if not data:
