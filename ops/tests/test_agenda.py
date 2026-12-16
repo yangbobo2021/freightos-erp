@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
+from unittest.mock import patch
 
 from django.utils import timezone
 
@@ -203,6 +204,21 @@ class Evidence(Agenda, BusinessCase):
 
 
 class AirAgenda(Agenda, AirCase):
+    def test_repeated_hour_does_not_extend_the_three_hour_cutoff_warning(self):
+        self.workspace.time_zone = "America/New_York"
+        self.workspace.save(update_fields=["time_zone"])
+        self.base = datetime.fromisoformat("2026-11-01T04:30Z")
+        with patch("django.utils.timezone.now", return_value=self.base) as clock:
+            self.use(self.owner, self.workspace)
+            self.setup_file()
+            self.book([self.flight("PN304", "PVG", "FRA", 4.5, 16)])
+            (row,) = self.actions(group="air", scope="mine")
+            self.assertEqual(row["at"], "2026-11-01T03:00:00-05:00")
+            self.assertEqual(row["priority"], 1)
+            clock.return_value += timedelta(minutes=30)
+            (row,) = self.actions(group="air", scope="mine")
+            self.assertEqual(row["priority"], 0)
+
     def test_first_live_leg_cutoff_and_change_path(self):
         self.setup_file()
         p = self.flight("PN301", "PVG", "DOH", 3, 12)

@@ -90,6 +90,7 @@ export type Decision = {
   priority: number
   due?: string
   at?: string
+  utc_offset?: string
   window: "late" | "today" | "future" | "none"
   title?: string
   customer?: string

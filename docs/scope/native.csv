@@ -135,6 +135,8 @@ N03 N04 N05 N12,ops/tests/test_interaction.py::StatedPayments.test_next_instruct
 N03 N04 N05 N10 N11 N12,web/tests/companion.spec.ts::A stated EUR receipt stays a draft through a human edit and a phone verifies its balance
 N04,ops/tests/test_agent.py::OfficeContext.test_private_preview_and_time_are_bound_to_office_and_actor
 N04 N12,ops/tests/test_agent.py::OfficeContext.test_preflight_resumes_only_the_current_authorized_plan_and_never_calls_a_provider
+N04 N07,ops/tests/test_agent.py::OfficeContext.test_calendar_days_survive_midnight_leap_day_and_a_skipped_hour
+N04 N07,ops/tests/test_agent.py::OfficeContext.test_repeated_hour_distinguishes_instants_and_overlapping_deadlines
 N04 N07 N12,ops/tests/test_agent.py::OfficeContext.test_schedule_totals_absence_conflict_and_new_evidence_after_reopen
 N04 N07,ops/tests/test_agent.py::OfficeContext.test_time_ranges_preferences_and_unknown_conditions
 N04 N07,ops/tests/test_agent.py::OfficeContext.test_team_and_private_work_are_distinct_and_grant_bound

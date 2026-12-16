@@ -230,7 +230,7 @@ def house_proofs(ctx, order, hop):
         or not order.pending_loads
     ):
         return
-    gap = overdue_proof([hop], ctx.now)
+    gap = overdue_proof([hop], ctx.instant)
     if not gap:
         return
     for load in order.pending_loads:
@@ -353,13 +353,13 @@ def air(ctx):
         else:
             name = "核实到货交接|Check terminal handover"
             next_step = "核对理货差异与异常处理结果后再交接。|Check tally discrepancies and incident resolution before handover."
-        if due and due > ctx.now + timedelta(days=2) and r.state != "requested":
+        if due and due > ctx.instant + timedelta(hours=48) and r.state != "requested":
             continue
         level = (
             0
-            if due and due <= ctx.now + timedelta(hours=3)
+            if due and due <= ctx.instant + timedelta(hours=3)
             else 1
-            if not due or due <= ctx.now + timedelta(hours=24)
+            if not due or due <= ctx.instant + timedelta(hours=24)
             else 2
         )
         yield ctx.signal(
@@ -572,7 +572,7 @@ def open_tasks(ctx):
                     continue
                 path = t.work_link
                 group = task_group(path)
-            target = timezone.localtime(t.target_at) if t.target_at else None
+            target = timezone.localtime(t.target_at, ctx.now.tzinfo) if t.target_at else None
             day = target.date() if target else t.due_on
             record = ctx.signal(
                 t,
@@ -587,7 +587,7 @@ def open_tasks(ctx):
                 if t.managed
                 else "确认办理结果并记录依据。|Record the outcome and evidence.",
                 priority=0
-                if (target and target <= ctx.now) or (t.priority == "high" and day <= ctx.today)
+                if (target and target <= ctx.instant) or (t.priority == "high" and day <= ctx.today)
                 else 1
                 if t.priority == "high" or day <= ctx.today
                 else 2,

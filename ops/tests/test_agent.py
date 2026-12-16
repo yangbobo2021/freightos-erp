@@ -149,6 +149,77 @@ class OfficeContext(AgentCase):
         self.call("get", "assist", data, status=404)
         self.http.assert_not_called()
 
+    def test_calendar_days_survive_midnight_leap_day_and_a_skipped_hour(self):
+        for offset in range(5):
+            self.task(f"T350000{offset}", offset - 1)
+        cases = [
+            ("Pacific/Auckland", "2026-12-31T10:59Z", "2026-12-31T23:59:00+13:00", "星期四"),
+            ("Pacific/Auckland", "2026-12-31T11:01Z", "2027-01-01T00:01:00+13:00", "星期五"),
+            ("Asia/Kathmandu", "2028-02-28T18:16Z", "2028-02-29T00:01:00+05:45", "星期二"),
+            ("Europe/Berlin", "2026-03-29T00:59Z", "2026-03-29T01:59:00+01:00", "星期日"),
+            ("Europe/Berlin", "2026-03-29T01:01Z", "2026-03-29T03:01:00+02:00", "星期日"),
+        ]
+        for zone, instant, expected, weekday in cases:
+            with self.subTest(instant=instant):
+                self.workspace.time_zone = zone
+                self.workspace.save(update_fields=["time_zone"])
+                self.clock.return_value = datetime.fromisoformat(instant)
+                self.use(self.owner, self.workspace)
+                today = datetime.fromisoformat(expected).date()
+                for offset in range(5):
+                    Task.objects.filter(workspace=self.workspace, number=f"T350000{offset}").update(
+                        due_on=today + timedelta(days=offset - 1)
+                    )
+                day = self.ask("今天几月几号？")
+                self.assertEqual(day["agent"]["now"], expected)
+                self.assertIn(weekday, day["answer"])
+                plan = self.ask(PLAN, day)
+                self.assertEqual(self.listing(plan)["count"], 3)
+                self.assertEqual(
+                    [d["date"] for d in plan["proof"]["schedule"]["days"]],
+                    [str(today + timedelta(days=i)) for i in range(3)],
+                )
+        self.http.assert_not_called()
+
+    def test_repeated_hour_distinguishes_instants_and_overlapping_deadlines(self):
+        self.workspace.time_zone = "America/New_York"
+        self.workspace.save(update_fields=["time_zone"])
+        self.clock.return_value = datetime.fromisoformat("2026-11-01T05:15Z")
+        self.day = self.clock.return_value.date()
+        for i, at in enumerate(("05:45", "06:05", "06:45", "06:45")):
+            self.task(f"T360000{i}", target_at=datetime.fromisoformat(f"2026-11-01T{at}Z"))
+        self.task("T3600004")
+        first = self.ask(PLAN, prefs={"order": "time"})
+        self.assertEqual(first["proof"]["agenda"]["late"], 0)
+        self.assertEqual(self.call("get", "assist")["utc_offset"], "-04:00")
+        self.clock.return_value += timedelta(hours=1)
+        profile = self.call("get", "assist")
+        self.assertEqual(profile["utc_offset"], "-05:00")
+        self.assertEqual(profile["counts"]["late"], 2)
+        self.assertEqual(profile["counts"]["urgent"], 2)
+        self.assertIn("01:15 UTC-05:00", self.ask("现在几点？")["answer"])
+        revised = self.ask("重新查询", first)
+        result = self.listing(revised)
+        self.assertEqual(
+            [row["number"] for row in result["results"]], [f"T360000{i}" for i in range(5)]
+        )
+        self.assertEqual(
+            [row["window"] for row in result["results"]],
+            ["late", "late", "today", "today", "today"],
+        )
+        self.assertEqual([r["priority"] for r in result["results"]], [0, 0, 1, 1, 1])
+        items = revised["proof"]["rows"]
+        self.assertEqual([r["overlap"] for r in items], [False, False, True, True, False])
+        self.assertIn("01:45 UTC-04:00", items[0]["note"])
+        self.assertIn("01:45 UTC-05:00", items[2]["note"])
+        plan = revised["proof"]["schedule"]
+        self.assertEqual(plan["first"]["deadline"], items[0]["note"])
+        self.assertEqual(
+            [(r["time"], r["count"]) for r in plan["overlaps"]], [("2026-11-01T01:45-05:00", 2)]
+        )
+        self.assertEqual(self.ask("今天有哪些任务需要我跟踪处理？")["proof"]["agenda"]["late"], 2)
+        self.http.assert_not_called()
+
     def test_schedule_totals_absence_conflict_and_new_evidence_after_reopen(self):
         self.task("T0999999", -1)
         self.task("T2000000")

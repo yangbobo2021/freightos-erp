@@ -20,7 +20,7 @@ def orders(ctx):
         OceanBill.objects.filter(
             state="released",
             workspace=ctx.ws,
-            valid_until__lte=ctx.now + timedelta(hours=48),
+            valid_until__lte=ctx.instant + timedelta(hours=48),
             booking__state__in=("confirmed", "moving", "received"),
         )
         .filter((Q(part=None) & Exists(pending)) | Q(part__active=True))
@@ -30,7 +30,7 @@ def orders(ctx):
     for bill in records.iterator(chunk_size=250):
         b = bill.booking
         j = bill.part.shipment if bill.part_id else None
-        overdue = bill.valid_until <= ctx.now
+        overdue = bill.valid_until <= ctx.instant
         yield ctx.signal(
             bill,
             "sea_order",
@@ -44,7 +44,7 @@ def orders(ctx):
             else "主单仍有未提离的装载单元。|Units remain to be collected under this master.",
             "核对实际交接与提货期限。尚未交接时，须先向签发方核实延期。|Check actual handover and expiry. Verify any extension with the issuer before outstanding collection.",
             due=bill.valid_until,
-            priority=0 if bill.valid_until <= ctx.now + timedelta(hours=6) else 1,
+            priority=0 if bill.valid_until <= ctx.instant + timedelta(hours=6) else 1,
             owner=j.owner_id if j else None,
             review=ctx.role in LEADS,
             refs=[

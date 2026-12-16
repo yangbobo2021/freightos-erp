@@ -112,7 +112,8 @@ export function WorkPlan({
           </summary>
           {plan.overlaps.map((row) => (
             <Link key={row.time} to={row.to} onClick={leave}>
-              {row.time.replace("T", " ")} · {row.count} {t("项", "items")}
+              {row.time.slice(0, 16).replace("T", " ")}
+              {row.time.length > 16 && " UTC" + row.time.slice(16)} · {row.count} {t("项", "items")}
               <ArrowUpRight size={13} />
             </Link>
           ))}

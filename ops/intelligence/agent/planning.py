@@ -3,7 +3,7 @@
 
 import re
 from collections import Counter, defaultdict
-from datetime import date
+from datetime import date, datetime
 from urllib.parse import urlencode
 
 from ...agenda.queue import WorkSignature, worklist
@@ -107,6 +107,12 @@ def grouped(row, away):
     return row["window"]
 
 
+def deadline_minute(row):
+    # Fixed-offset instants distinguish both occurrences of the same local minute.
+    if row["at"]:
+        return datetime.fromisoformat(row["at"]).replace(second=0, microsecond=0)
+
+
 @consistent_read
 def collect(req, plan, now):
     params = filters(plan)
@@ -125,8 +131,8 @@ def collect(req, plan, now):
         blocks[category] += 1
         due = str(row["due"] or "")
         totals[row["window"]] += 1
-        if row["at"]:
-            hours[row["at"][:16]] += 1
+        if minute := deadline_minute(row):
+            hours[minute] += 1
         if due and due == away:
             totals["affected"] += 1
             # Retain the first matching work in the same order as its linked
@@ -263,7 +269,7 @@ def read(ctx, q, plan):
             reason=row["why"][q.en],
             bucket=grouped(row, plan.get("away")),
             away=bool(plan.get("away") and str(row["due"]) == plan["away"]),
-            overlap=bool(row["at"] and row["at"][:16] in result["overlaps"]),
+            overlap=deadline_minute(row) in result["overlaps"],
         )
         items.append(item)
     totals = result["totals"]
@@ -343,7 +349,7 @@ def read(ctx, q, plan):
         for key, counts in sorted(result["days"].items(), key=lambda p: p[0] or "9999-12-31")
     ]
     collisions = [
-        dict(time=k, count=v, to=dated(params, k[:10]))
+        dict(time=k.isoformat(timespec="minutes"), count=v, to=dated(params, str(k.date())))
         for k, v in sorted(result["overlaps"].items())
     ]
     forecast = dict(

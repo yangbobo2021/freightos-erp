@@ -74,6 +74,9 @@ def entries(ctx):
                 or (task["at"] and task["due"] == row["due"])
             ):
                 row.update(due=task["due"], at=task["at"], window=task["window"])
+                row.pop("utc_offset", None)
+                if offset := task.get("utc_offset"):
+                    row["utc_offset"] = offset
             row["refs"].append(task["number"])
             row.pop("proposal", None)
         elif plan := pending.get((row["id"], None)):

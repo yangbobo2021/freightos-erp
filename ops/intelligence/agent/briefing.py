@@ -45,6 +45,8 @@ def calendar(ctx, q):
     start, end = dates.start or ctx.today, dates.end or ctx.today
     day = day_text(start, q.en)
     now = ctx.now.strftime("%H:%M")
+    if offset := ctx.clock.get("utc_offset"):
+        now += " UTC" + offset
     zone = ctx.req.workspace.time_zone
     if start != end:
         answer = q.t(

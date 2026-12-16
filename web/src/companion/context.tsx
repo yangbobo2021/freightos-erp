@@ -12,6 +12,7 @@ type Profile = {
   name: string
   office: string
   now: string
+  utc_offset?: string
   today: string
   weekday: string
   zone: string
@@ -81,6 +82,7 @@ export function ContextPanel({
             <div>
               <strong>
                 {data.today} · {data.weekday} · {data.now.slice(11, 16)}
+                {data.utc_offset && " UTC" + data.utc_offset}
               </strong>
               <span>{data.zone}</span>
             </div>

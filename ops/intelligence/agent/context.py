@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from ...access import Conflict
 from ...agenda.queue import WorkSignature, worklist
+from ...agenda.signals import repeated_offset
 from ...foundation.roles import Role
 from ...report_read import consistent_read
 from ...semantics.catalogue import allowed
@@ -104,12 +105,15 @@ class Context:
 
     @property
     def clock(self):
-        return dict(
+        clock = dict(
             now=self.now.isoformat(timespec="seconds"),
             today=self.today.isoformat(),
             weekday=weekday(self.today, self.en),
             zone=self.req.workspace.time_zone,
         )
+        if offset := repeated_offset(self.now):
+            clock["utc_offset"] = offset
+        return clock
 
     @property
     def screen(self):

@@ -1,4 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
+from datetime import datetime, timedelta
+from unittest.mock import patch
+
 from django.utils import timezone
 
 from ops.models import Milestone, Role, Shipment, Stage, Task
@@ -234,6 +237,31 @@ class OceanProgressTests(OceanAdviceCase):
         self.assertFalse(self.refresh(a)["sea_plan"]["next"])
         self.advance(a, "delivered")
         self.assertIn("还箱", self.refresh(a)["sea_plan"]["next"]["title"][0])
+
+    def test_skipped_hour_does_not_shorten_the_delivery_order_warning(self):
+        self.workspace.time_zone = "America/New_York"
+        self.workspace.save(update_fields=["time_zone"])
+        self.now = datetime.fromisoformat("2026-03-08T06:00Z")
+        with (
+            timezone.override(self.workspace.time_zone),
+            patch("django.utils.timezone.now", return_value=self.now),
+        ):
+            self.day = timezone.localdate()
+            self.use(self.owner, self.workspace)
+            _, jobs = self.loaded_import()
+            for job, hours in zip(jobs, (5.5, 47.5), strict=True):
+                OceanBill.objects.filter(part__shipment_id=job["id"]).update(
+                    valid_until=self.now + timedelta(hours=hours)
+                )
+            rows = self.call("get", "decisions", dict(group="sea"))["results"]
+        self.assertEqual(
+            {
+                r["shipment"]: r["priority"]
+                for r in rows
+                if r["kind"] == "sea_order" and r["shipment"]
+            },
+            {jobs[0]["id"]: 0, jobs[1]["id"]: 1},
+        )
 
     def test_expiring_master_and_house_orders_follow_actual_collection_and_delivery(self):
         r, jobs = self.loaded_import()

@@ -76,6 +76,8 @@ def evidence(q, row):
     elif row["kind"] != "task" and row.get("customer"):
         title += " · " + row["customer"]
     due = row["at"][:16].replace("T", " ") if row["at"] else str(row["due"] or "")
+    if offset := row.get("utc_offset"):
+        due += " UTC" + offset
     time = WINDOWS[row["window"]][q.en].removesuffix(" only")
     return dict(
         number=row["number"],

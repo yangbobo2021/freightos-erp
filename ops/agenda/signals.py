@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 from collections import Counter
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from functools import cached_property
 from heapq import nsmallest
 
@@ -22,6 +22,14 @@ GROUPS = {
     "plan": "智能方案|Plans",
     "task": "团队任务|Tasks",
 }
+END_OF_DAY = datetime.max.replace(tzinfo=UTC)
+
+
+def repeated_offset(local):
+    """Only a repeated wall minute needs its UTC offset to identify the deadline."""
+    if local.utcoffset() != local.replace(fold=1 - local.fold).utcoffset():
+        return local.isoformat(timespec="minutes")[16:]
+    return ""
 
 
 @dataclass
@@ -32,6 +40,11 @@ class Context:
     @property
     def today(self):
         return self.now.date()
+
+    @cached_property
+    def instant(self):
+        # Same-zone datetime comparison and arithmetic ignore a repeated hour.
+        return self.now.astimezone(UTC)
 
     @property
     def role(self):
@@ -71,17 +84,14 @@ class Context:
             owner = None
         moment = None
         if isinstance(due, datetime):
-            moment = timezone.localtime(due)
+            moment = timezone.localtime(due, self.now.tzinfo)
+            late = moment.astimezone(UTC) < self.instant
+            if offset := repeated_offset(moment):
+                extra["utc_offset"] = offset
             due = moment.date()
-        deadline = (
-            "late"
-            if moment and moment < self.now or due and due < self.today
-            else "today"
-            if due == self.today
-            else "future"
-            if due
-            else "none"
-        )
+        else:
+            late = due and due < self.today
+        deadline = "late" if late else "today" if due == self.today else "future" if due else "none"
         return dict(
             key=f"{kind}.{obj.number}.{obj.pk}",
             kind=kind,
@@ -127,7 +137,7 @@ class Filters(serializers.Serializer):
 def score(row, chronological=False):
     deadline = row["due"] or date.max
     # For date-only commitments do not invent a midnight deadline.
-    clock = (row["at"] or "")[11:19] or "24:00:00"
+    clock = datetime.fromisoformat(row["at"]) if row["at"] else END_OF_DAY
     priority = row["priority"]
     if chronological:
         return (deadline, clock, priority, not row["mine"], row["key"])

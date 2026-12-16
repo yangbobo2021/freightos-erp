@@ -148,6 +148,7 @@ function SourceDetail({ row, group }: { row: Decision; group: string }) {
             <span>{t("时限", "Due")}</span>
             <strong className={row.window === "late" ? "past" : ""}>
               {row.at ? timestamp(row.at) : row.due}
+              {row.utc_offset && " UTC" + row.utc_offset}
             </strong>
           </div>
         )}
@@ -494,6 +495,7 @@ export function Decisions() {
                       </span>
                       <span className="agenda-time">
                         <b className={row.window === "late" ? "past" : ""}>{due(row, t) || "—"}</b>
+                        {row.utc_offset && <small>UTC{row.utc_offset}</small>}
                         <small>
                           <Responsibility row={row} />
                         </small>
