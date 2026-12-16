@@ -32,6 +32,7 @@ meta.md       规约的规约
 | [DR-003](decisions/003-native-work.md) | 003-native-work.md | 货代业务内核与跨端协作 |
 | [DR-004](decisions/004-model-authorization.md) | 004-model-authorization.md | 按服务商授权的助手 |
 | [DR-005](decisions/005-assistant-context.md) | 005-assistant-context.md | 按轮核实上下文和工具结果 |
+| [DR-006](decisions/006-enquiry-desk.md) | 006-enquiry-desk.md | 从来询到成交的同一份需求 |
 
 ## 规约包
 
@@ -145,6 +146,7 @@ meta.md       规约的规约
 | [agenda.md](packages/agenda.md) | 按岗位处理业务 |
 | [routingdesk.md](packages/routingdesk.md) | 业务团队与任务分派 |
 | [directory.md](packages/directory.md) | 往来单位、网点与常用货品 |
+| [rfq.md](packages/rfq.md) | 客户询价工作台 |
 | [pipeline.md](packages/pipeline.md) | 运输需求与销售机会 |
 | [care.md](packages/care.md) | 客户服务与追加作业 |
 | [correspondence.md](packages/correspondence.md) | 询价往来与补件 |
