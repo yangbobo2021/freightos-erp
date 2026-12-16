@@ -16,16 +16,15 @@ def system_result(catalog, row):
     """A draft, observation or action entry cannot carry a model-authored receipt.
 
     Both planning and verification use the same rule. A module's correspondence
-    operation can show an action on a specific record without there being any
-    evidence the user made contact. Keep instructions for unbound procedures.
+    operation describes what a user can do. Even without a selected record
+    it cannot establish that a message was sent or contact was logged.
     """
     if row["kind"] in ("prepare", "inspect"):
         return True
     for card in row["cards"]:
         if card.get("entry_only"):
             return True
-        path = catalog.paths.get(card["key"])
-        if card.get("record") and path and path.draft:
+        if catalog.draft_description(card["key"]):
             return True
     return False
 

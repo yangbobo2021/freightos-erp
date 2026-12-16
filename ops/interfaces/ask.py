@@ -232,7 +232,12 @@ class WorkAssistant(Assistant):
                 plan = worklist.interpret(text, prior_scope.get("agenda"))
                 if plan and plan.choice:
                     topic = "agenda"
-        interaction = None if topic else interpret(request, item, view)
+        # A complete structured query is local. Resolve an unknown field
+        # with the narrow fields protocol before sending any free-form turn.
+        if topic == "capabilities":
+            interaction = interpret(request, item, view, query_only=True)
+        else:
+            interaction = None if topic else interpret(request, item, view)
         if interaction is None:
             prior(request, item, view, work["carry"])
         try:

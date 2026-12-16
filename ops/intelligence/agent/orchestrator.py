@@ -225,6 +225,22 @@ def available(ctx, q, goal, parts, results, rows):
                 issue(row, q, "scope")
         row["cards"].append(card)
     if evidence.system_result(ctx.catalog, row):
+        # A method can be explained before selection, but a draft operation
+        # never proves contact. The same directory supplies both the model's
+        # capability descriptions and the user's verified instructions.
+        if row["status"] == "grounded" and kind in ("how", "open"):
+            documents = [
+                description
+                for card in row["cards"]
+                if not card.get("related")
+                and card.get("selection_required")
+                and (description := ctx.catalog.draft_description(card["key"]))
+            ]
+            if documents:
+                if valid and evidence.sourced_labels(prose, row["cards"], source):
+                    row["text"] = "\n".join(documents)
+                else:
+                    issue(row, q, "unsafe")
         return row
     if row["status"] not in ("pending", "blocked") and kind != "read" and not row["reads"]:
         if valid and evidence.sourced_labels(prose, row["cards"], source):
@@ -240,7 +256,11 @@ def check_gaps(ctx, q, rows, parts):
     for row in rows:
         scope = row["parts"] + row.get("limits", [])
         questions = sum(parts[i].endswith(("?", "？")) for i in scope)
-        sources = tuple(c["key"] for c in row["cards"] if not c.get("related"))
+        # Principal requests need independent support even without question
+        # marks. Context clauses may still be shared by a real observation.
+        if row["kind"] in ("how", "define", "open"):
+            questions = max(questions, len(row["parts"]))
+        sources = frozenset(c["key"] for c in row["cards"] if not c.get("related"))
         if (
             not row["reads"]
             and row["status"] != "pending"

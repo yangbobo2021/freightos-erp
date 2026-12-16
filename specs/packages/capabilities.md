@@ -95,6 +95,18 @@
 
 当成员允许降级且模型不能形成可用计划时，助手应保留仍能在本地核实的独立身份、日历与工作依据，同时明确显示未完成的模型处理 [[capabilities-7](#capabilities-7)]。
 
+### capabilities-31
+
+当模型将分开的请求合入同一静态说明时，系统应按各项目标原文核对独立依据，不能因其中一项省略问号就将上级概念当作完整答案 [[capabilities-2](#capabilities-2)]。
+
+### capabilities-32
+
+当询问涉及联络的操作时，无论是否选中记录，助手均应从业务能力和经核实的记录说明文稿与联络状态，不得使用模型自由文字作联络证明 [[capabilities-26](#capabilities-26)]。
+
+### capabilities-33
+
+当用户在多目标助手中提出适用独立字段辨认协议的视图查询时，系统应遵守字段外发范围 [[modeluse-12](modeluse.md#modeluse-12)]，用户核准措辞并重新提问前不得查询 [[modeluse-13](modeluse.md#modeluse-13)]。
+
 ## 验证
 
 ### capabilities-9
@@ -128,3 +140,7 @@
 ### capabilities-10
 
 系统测试应验证桌面与手机上的操作依据 [[capabilities-3](#capabilities-3)]、建议续办 [[capabilities-4](#capabilities-4)]、人工接管 [[capabilities-5](#capabilities-5)] 和返回原对象后跨设备恢复 [[capabilities-20](#capabilities-20)]，实调验收 [[capabilities-8](#capabilities-8)] 单独记录模型、结果和成本。
+
+### capabilities-34
+
+集成测试应核查不同分隔符下的错误合并与独立目标 [[capabilities-31](#capabilities-31)]、有无选中记录时的首轮和回查 [[capabilities-32](#capabilities-32)]，以及开启助手后完整视图查询的字段发送范围 [[capabilities-33](#capabilities-33)]。

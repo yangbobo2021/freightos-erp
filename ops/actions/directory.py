@@ -61,6 +61,10 @@ class Directory:
             return "action"
         return ""
 
+    def draft_description(self, key):
+        path = self.paths.get(key)
+        return pair(path.draft)[self.en] if path and path.draft else ""
+
     def describe(self):
         """A small, complete index. No language matching takes place here."""
         terms = {}
@@ -87,7 +91,7 @@ class Directory:
             actions=actions,
             record_paths=records,
             editable_documents={
-                p.key: pair(p.draft)[self.en] for p in self.paths.values() if p.draft
+                p.key: self.draft_description(p.key) for p in self.paths.values() if p.draft
             },
             observations={p.key: p.observation for p in self.paths.values() if p.observation},
         )

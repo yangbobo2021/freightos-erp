@@ -20,7 +20,7 @@ def observations(ws, q):
             **q.window("created_at", True),
         )
         .select_related("user")
-        .order_by("created_at", "pk")
+        .order_by("-created_at", "-pk")
         .iterator(chunk_size=300)
     )
     for batch in chunks(requests):

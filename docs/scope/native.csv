@@ -218,3 +218,7 @@ N03 N04 N13,ops/tests/test_capability_contact.py::ContactBoundary.test_proposed_
 N13,ops/tests/test_capability_transfer.py::LiveIsolation.test_sample_writers_require_the_real_connection_to_a_new_training_database
 N04 N05 N06 N10 N11 N12 N13,web/tests/capabilities.spec.ts::two distinct procedures lead to the matched tariff form and supplier section
 N04 N05 N10 N11 N13,web/tests/capabilities.spec.ts::an unavailable control and a missing goal remain explicit on a narrow screen
+N04 N05 N13,ops/tests/test_capability_dialogue.py::CapabilityDialogue.test_merged_passages_cannot_share_a_single_overview
+N04 N05 N06 N13,ops/tests/test_capability_dialogue.py::CapabilityDialogue.test_view_field_resolution_never_submits_the_original_filter_values
+N03 N04 N13,ops/tests/test_capability_contact.py::ContactBoundary.test_unbound_correspondence_keeps_the_method_without_claiming_contact
+N02 N13,ops/tests/test_modeluse.py::InvocationLog.test_newest_calls_stay_on_the_first_page_even_at_the_same_instant

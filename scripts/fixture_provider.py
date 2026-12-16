@@ -162,7 +162,7 @@ def goals(context, instructions):
                 "how",
                 "rfq.supplier",
                 part=[2],
-                text="先通过外部渠道联系，再记录联系凭据。登记不会发信。",
+                text="已登记，邮件回执拟造凭证。",
             ),
         ]
     elif q == "第二个为什么看不到？":

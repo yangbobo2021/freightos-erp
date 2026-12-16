@@ -228,6 +228,19 @@ class InvocationLog(questions.Ask, BusinessCase):
             self.call("get", f"audit/{failed.pk}", status=403)
         self.assertEqual(self.model.call_count, 4)
 
+    def test_newest_calls_stay_on_the_first_page_even_at_the_same_instant(self):
+        self.ready()
+        for _ in range(27):
+            self.read()
+        logs = list(self.logs())
+        self.assertEqual(len(logs), 27)
+        now = timezone.now()
+        self.logs().update(created_at=now)
+        self.logs().filter(pk=logs[0].pk).update(created_at=now + timedelta(seconds=1))
+        expected = [f"/audit/{e.pk}" for e in [logs[0], *logs[:0:-1]]]
+        self.assertEqual([row["href"] for row in self.report()["results"]], expected[:25])
+        self.assertEqual([row["href"] for row in self.report(page=2)["results"]], expected[25:])
+
     def test_bilingual_report_queries_use_actual_results_without_an_extra_submission(self):
         self.ready()
         self.read()

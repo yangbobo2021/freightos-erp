@@ -139,7 +139,12 @@ class CapabilityDialogue(Questions, DeskTools, IntakeCase, AgentCase):
             for i, row in enumerate(reply["agent"]["goals"]):
                 self.assertEqual(row["subject"], parts[i])
                 self.assertEqual(row["cards"][0]["key"], keys[i])
-                self.assertIn(f"说明 {i + 1}", reply["answer"])
+                if keys[i] == SUPPLIER:
+                    self.assertEqual(row["text"], context["editable_documents"][SUPPLIER])
+                    self.assertIn("不外发也不登记", row["text"])
+                    self.assertNotIn(f"说明 {i + 1}", reply["answer"])
+                else:
+                    self.assertIn(f"说明 {i + 1}", reply["answer"])
             for word in (
                 "对客报价",
                 "创建报价",
@@ -234,6 +239,53 @@ class CapabilityDialogue(Questions, DeskTools, IntakeCase, AgentCase):
         self.assertEqual(reply["agent"]["pending"], 1)
         self.assertEqual(reply["agent"]["goals"][0]["reason"], "conflict")
         self.assertFalse(SupplierBid.objects.exists())
+
+    def test_merged_passages_cannot_share_a_single_overview(self):
+        examples = [
+            "如果手里没有价，我想找承运人要个数；已有合同价又该去哪里挑？",
+            "我需要请船东回价。\n也需要找到已有的协议价格。",
+            "Get rates from the carrier; where are the contracted rates?",
+        ]
+        for text in examples:
+            for kind, key in [("define", "rfq.process"), ("how", SUPPLIER), ("open", RATES)]:
+                with self.subTest(text=text, kind=kind):
+                    self.http.return_value = proposed(goal(kind, key, part=[1, 2], text="单个来源"))
+                    answer = self.query(text)
+                    self.assertEqual(answer["agent"]["pending"], 1)
+                    self.assertEqual(answer["agent"]["goals"][0]["reason"], "conflict")
+                    self.assertNotIn("单个来源", answer["answer"])
+                    self.assertEqual(answer["agent"]["choices"], [])
+                    self.assertNotIn("interaction", answer)
+            self.http.return_value = proposed(goal("how", RATES, part=2), goal("how", SUPPLIER))
+            good = self.query(text)
+            self.assertEqual(good["agent"]["pending"], 0)
+            self.assertEqual([row["key"] for row in good["agent"]["choices"]], [SUPPLIER, RATES])
+        self.assertFalse(Quote.objects.exists() or SupplierBid.objects.exists())
+
+    def test_view_field_resolution_never_submits_the_original_filter_values(self):
+        query = "查询空运出口单票，含包装的重量超过 327.85 kg，客户为“澜湾 X982”，按目的地分组"
+        self.http.return_value = result('{"field":"weight"}')
+        with patch("ops.explore.service.Query.run") as execute:
+            answer = self.query(query, review=True)
+            execute.assert_not_called()
+        self.assertEqual(self.http.call_count, 1)
+        instructions, payload = self.packets()
+        self.assertEqual(set(payload), {"phrase", "fields"})
+        self.assertEqual(payload["phrase"], "含包装的重量")
+        self.assertEqual(payload["fields"]["weight"]["unit"], "kg")
+        for value in ["327.85", "澜湾", "X982", "目的地分组"]:
+            self.assertNotIn(value, str((instructions, payload)))
+        self.assertEqual(answer["model_calls"][0]["scope"], "fields")
+        self.assertNotIn("interaction", answer)
+        corrected = query.replace("含包装的重量", "毛重")
+        self.assertEqual(answer["suggestion"]["question"], corrected)
+        after = self.query(corrected, answer)
+        self.assertEqual(after["mode"], "local")
+        self.assertEqual(after["interaction"]["view"]["group"], ["destination"])
+        self.assertEqual(
+            after["interaction"]["view"]["definition"]["where"]["all"][0]["value"], "327.85"
+        )
+        self.assertEqual(self.http.call_count, 1)
 
     def test_follow_up_rechecks_desk_instead_of_copying_a_snapshot(self):
         mail = self.send(self.letter)

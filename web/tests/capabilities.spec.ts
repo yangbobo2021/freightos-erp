@@ -84,7 +84,10 @@ test("two distinct procedures lead to the matched tariff form and supplier secti
     await expect(cards.first()).toContainText("核对路线和计费方式")
     await expect(cards.first()).toContainText("可用运价")
     await expect(cards.last()).toContainText("复制草稿")
-    await expect(cards.last()).toContainText("登记不会发信")
+    await expect(cards.last().locator(".pf-explanation")).toContainText("不外发也不登记")
+    await expect(cards.last()).toContainText("登记只记录已发生的联系，不会发信")
+    expect(initial.answer).not.toContain("拟造凭证")
+    await expect(answer).not.toContainText("拟造凭证")
     await proof(p, "dual-desk", initial)
     await cards
       .first()

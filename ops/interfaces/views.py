@@ -35,7 +35,7 @@ class Adjust(Scoped, APIView):
         )
 
 
-def interpret(request, thread, view, *, allow_external=True):
+def interpret(request, thread, view, *, allow_external=True, query_only=False):
     if request.data.get("purpose", "answer") != "answer":
         return
     continuing = request.data.get("context") or (
@@ -43,7 +43,7 @@ def interpret(request, thread, view, *, allow_external=True):
     )
     text = request.data.get("question")
     core, layout = compose.presentation(text)
-    if question := freight.named(request, core):
+    if not query_only and (question := freight.named(request, core)):
         return explain(request, question, layout=layout)
     try:
         if operations := compose.plan(request, text, view):
@@ -52,6 +52,8 @@ def interpret(request, thread, view, *, allow_external=True):
         if not allow_external:
             return
         return clarify(request, unknown, text, view)
+    if query_only:
+        return
     if question := freight.question(core):
         return explain(request, question, layout=layout)
     ops = navigation.plan(request, text, view, continuing=continuing)

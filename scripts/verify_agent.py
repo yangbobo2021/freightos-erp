@@ -118,6 +118,11 @@ def check_answer(row):
             ),
             "The two separate actions do not match the order of the question.",
         )
+        instruction = goals[expected.index("rfq.supplier")]["text"]
+        require(
+            "可编辑" in instruction and "不外发也不登记" in instruction,
+            "An unbound contact procedure has no verified draft boundary.",
+        )
         require(
             all(
                 w in row["answer"]

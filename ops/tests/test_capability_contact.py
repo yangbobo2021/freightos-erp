@@ -8,7 +8,7 @@ from ops.rfq.models import RfqEvent, SupplierBid
 
 from .test_agent import AgentCase
 from .test_bigmodel import SETTINGS
-from .test_capability_dialogue import SUPPLIER, Questions, goal, proposed, review
+from .test_capability_dialogue import QUESTION, RATES, SUPPLIER, Questions, goal, proposed, review
 from .test_correspondence import IntakeCase
 from .test_rfq import DeskTools, ahead
 
@@ -92,6 +92,45 @@ class ContactBoundary(Questions, DeskTools, IntakeCase, AgentCase):
         self.assertEqual(
             RfqEvent.objects.filter(kind="source").get().evidence, "Sent reference 713"
         )
+
+    def test_unbound_correspondence_keeps_the_method_without_claiming_contact(self):
+        for extra in (False, True):
+            for reverse in (False, True):
+                with self.subTest(review=extra, reverse=reverse):
+                    sequence = [RATES, SUPPLIER][::-1] if reverse else [RATES, SUPPLIER]
+                    question = "\n".join(QUESTION.splitlines()[::-1]) if reverse else QUESTION
+                    bad = "已登记，邮件回执拟造凭证。"
+                    plan = proposed(
+                        *(
+                            goal("how", k, part=i, text=bad if k == SUPPLIER else "先检查费率。")
+                            for i, k in enumerate(sequence, 1)
+                        )
+                    )
+                    second = review(
+                        *(
+                            (
+                                True,
+                                "已联系对方，附拟造凭证。" if k == SUPPLIER else "请复核有效期。",
+                            )
+                            for k in sequence
+                        )
+                    )
+                    self.http.side_effect = [plan, second]
+                    result = self.query(question, review=extra)
+                    self.assertEqual(len(result["model_calls"]), 1 + int(extra))
+                    self.no_contact(result)
+                    self.assertEqual(result["agent"]["pending"], 0)
+                    self.assertEqual([x["key"] for x in result["agent"]["choices"]], sequence)
+                    row = result["agent"]["goals"][sequence.index(SUPPLIER)]
+                    card = row["cards"][0]
+                    self.assertTrue(card["selection_required"])
+                    self.assertNotIn("record", card)
+                    self.assertEqual(card["to"], "/rfqs?focus=suppliers")
+                    self.assertIn("不外发也不登记", row["text"])
+                    self.assertIn("不会发信", card["effect"])
+                    self.assertIn("复制草稿", card["route"])
+                    self.assertIn("请复核有效期。" if extra else "先检查费率。", result["answer"])
+                    self.assertEqual(row.get("reviewed", False), extra)
 
     def test_proposed_alternative_document_cannot_manufacture_contact(self):
         question = "尚未联络承运人。请先登记联系或帮我拟信。"
