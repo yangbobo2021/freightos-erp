@@ -2,7 +2,7 @@
 import { useLayoutEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { Check, ChevronRight, ClipboardCheck, LoaderCircle } from "lucide-react"
-import { useApp, useLang } from "../api"
+import { ApiError, useApp, useLang } from "../api"
 import { leads, money, roles, timestamp } from "../labels"
 import { nameOf } from "../movement"
 import { Flag, FormFooter, Modal, useSubmit } from "../ui"
@@ -318,11 +318,15 @@ export function CommandDialog({
     expand(false)
     set(proposal)
   })
+  const [stale, markStale] = useState(false)
   const confirm = useSubmit(async (_, key) => {
-    if (!plan) return
+    if (!plan || stale) return
     const reply = await api<Result>("actions/" + plan.uid, {
       key,
       data: { confirm: true, fingerprint: plan.fingerprint },
+    }).catch((error) => {
+      if (error instanceof ApiError && error.status === 409) markStale(true)
+      throw error
     })
     done(reply)
   })
@@ -348,7 +352,10 @@ export function CommandDialog({
       set(undefined)
       note("")
     }
-    if (exit) close()
+    if (exit) {
+      if (stale) refresh()
+      close()
+    }
   }
   return (
     <Modal size="large" title={title + " · " + row.number} close={() => void back(true)} locked={busy}>
@@ -497,18 +504,31 @@ export function CommandDialog({
           <footer className="form-footer">
             {(problem || confirm.error) && <Flag danger>{problem || confirm.error}</Flag>}
             <div className="actions">
-              <button type="button" disabled={busy} className="btn" onClick={() => void back()}>
-                {t("返回修改", "Revise")}
-              </button>
-              <button
-                disabled={busy}
-                type="submit"
-                className={"btn " + (danger ? "destructive" : "primary")}
-              >
-                {busy ? <LoaderCircle size={16} className="spin" /> : <Check size={16} />}
-                {t("确认执行", "Confirm action")}
-                <ChevronRight size={14} />
-              </button>
+              {stale ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="btn primary"
+                  onClick={() => void back(true)}
+                >
+                  {t("关闭并刷新询价", "Close and refresh enquiry")}
+                </button>
+              ) : (
+                <>
+                  <button type="button" disabled={busy} className="btn" onClick={() => void back()}>
+                    {t("返回修改", "Revise")}
+                  </button>
+                  <button
+                    disabled={busy}
+                    type="submit"
+                    className={"btn " + (danger ? "destructive" : "primary")}
+                  >
+                    {busy ? <LoaderCircle size={16} className="spin" /> : <Check size={16} />}
+                    {t("确认执行", "Confirm action")}
+                    <ChevronRight size={14} />
+                  </button>
+                </>
+              )}
             </div>
           </footer>
         </form>
