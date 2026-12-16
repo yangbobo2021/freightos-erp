@@ -971,7 +971,8 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
     refresh()
     close()
     request.onSave?.(row)
-    if (!request.stay && !edit) navigate("/" + kind + "/" + row.id)
+    if (!request.stay && !edit)
+      navigate("/" + (request.rfq && kind === "inbox" ? "rfqs" : kind) + "/" + row.id)
   })
   const update = (key: string, value: Value) => {
     if (references[key] || key === "category" || key === "customer")

@@ -20,7 +20,7 @@ class CheckFailed(Exception):
     pass
 
 
-def exercise(client, workspace, *, agenda=False, planning=False):
+def exercise(client, workspace, *, agenda=False, planning=False, enquiries=False):
     def submit(path, body, previous=None, *, create=False):
         headers = {
             "HTTP_X_WORKSPACE": str(workspace),
@@ -47,8 +47,10 @@ def exercise(client, workspace, *, agenda=False, planning=False):
         )
 
     enabled = submit("team", {"action": "ai", "active": True, "provider": PROVIDER})
-    if planning:
+    if planning or enquiries:
         office = next(row for row in enabled["workspaces"] if row["id"] == workspace)
+        if enquiries:
+            return check_enquiries(workspace, submit, office["chat_scope"])
         return check_plan(workspace, submit, office["chat_scope"])
     if agenda:
         return check_agenda(workspace, submit, question)
@@ -94,6 +96,98 @@ def exercise(client, workspace, *, agenda=False, planning=False):
         synthetic_shipments=2,
         filtered_air_exports=1,
         observations=observations(workspace, 2),
+    )
+
+
+def check_enquiries(workspace, submit, grant):
+    """One external tool selection, one local follow-up. No uploads or commitments."""
+    from zoneinfo import ZoneInfo
+
+    from django.utils import timezone
+
+    from ops.models import Quote, Shipment, Workspace
+    from ops.rfq.models import RfqEvent, RfqFile
+
+    zone = ZoneInfo(Workspace.objects.get(pk=workspace).time_zone)
+    today = str(timezone.localdate(timezone=zone))
+    paths = set()
+    air_import = ""
+    for lane in ("空运出口 PVG-FRA", "空运进口 FRA-PVG", "海运出口 CNSHA-NLRTM"):
+        message = submit(
+            "inbox",
+            dict(subject="Fictional request " + lane, body="纸张样品，100 kg，需核对体积。"),
+            create=True,
+        )
+        path = f"/rfqs/{message['id']}"
+        if "进口" in lane:
+            air_import = path
+        paths.add(path)
+    work = dict(agent={"version": 1}, scope="global", fallback=False)
+    turn = submit(
+        "assist",
+        dict(
+            question="今天收到的客户询价有哪些还没有人认领？",
+            lang="zh",
+            mode=PROVIDER,
+            chat_scope=grant,
+            work=work,
+        ),
+    )
+    calls = turn.get("model_calls", [])
+    if (
+        turn.get("mode") != PROVIDER
+        or turn.get("degraded")
+        or turn.get("agent", {}).get("tool") != "get_enquiries"
+        or len(calls) != 1
+        or any(
+            calls[0].get(k) != v
+            for k, v in dict(
+                status="returned", model=MODEL, provider=PROVIDER, scope="context"
+            ).items()
+        )
+    ):
+        raise CheckFailed("未取得指定模型选择询价查询的唯一回执。")
+    filters = dict(from_on=today, through=today, scope="unowned")
+    for index in range(2):
+        if index:
+            prior = turn["work"]
+            turn = submit(
+                "assist",
+                dict(
+                    question="只看空运进口",
+                    lang="zh",
+                    mode="local",
+                    work=dict(agent={"version": 1}, thread=prior["uid"], carry=True),
+                ),
+                prior,
+            )
+            if turn.get("mode") != "local" or turn.get("model_calls") or turn.get("model_call"):
+                raise CheckFailed("缩小询价范围未在本地完成。")
+            filters.update(mode="air", direction="import")
+            paths = {air_import}
+        proof = turn.get("proof", {})
+        report = proof.get("rfq", {})
+        if (
+            report.get("filters") != filters
+            or report.get("total") != len(paths)
+            or {r["to"] for r in proof.get("rows", [])} != paths
+        ):
+            raise CheckFailed("询价期间、认领范围或原始依据不一致。")
+    if RfqFile.objects.filter(workspace_id=workspace, owner=None, version=1).count() != 3 or any(
+        m.objects.filter(workspace_id=workspace).exists() for m in (RfqEvent, Quote, Shipment)
+    ):
+        raise CheckFailed("读取过程改变了虚构业务数据。")
+    return dict(
+        provider=PROVIDER,
+        model=MODEL,
+        verified_replies=1,
+        tool="get_enquiries",
+        office_day=today,
+        synthetic_enquiries=3,
+        unassigned=3,
+        filtered_air_imports=1,
+        unchanged=3,
+        observations=observations(workspace, 1),
     )
 
 
@@ -264,7 +358,7 @@ def observations(workspace, expected):
     ]
 
 
-def isolated(*, agenda=False, planning=False):
+def isolated(*, agenda=False, planning=False, enquiries=False):
     """Select a fresh memory-only database before importing the web application."""
     if os.environ.get("PORTFOLD_ENV") == "production" or os.environ.get("PORTFOLD_SANDBOX"):
         raise CheckFailed("请在开发用工作目录运行。")
@@ -312,7 +406,7 @@ def isolated(*, agenda=False, planning=False):
     client = APIClient()
     client.force_login(operator)
     try:
-        return exercise(client, office.pk, agenda=agenda, planning=planning)
+        return exercise(client, office.pk, agenda=agenda, planning=planning, enquiries=enquiries)
     except CheckFailed as error:
         from ops.assistant import ProviderError
 
@@ -338,6 +432,9 @@ def main():
     modes.add_argument(
         "--planning", action="store_true", help="虚构计划、请假假设和匿名计数建议，至多三次请求"
     )
+    modes.add_argument(
+        "--enquiries", action="store_true", help="只实调一次询价工具选择，再在本地追问空运进口"
+    )
     args = parser.parse_args()
     if not args.live:
         parser.error("须明确指定 --live 才会联系智谱标准服务。")
@@ -345,13 +442,15 @@ def main():
     os.chdir(ROOT)
     logging.disable(logging.CRITICAL)
     try:
-        report = isolated(agenda=args.agenda, planning=args.planning)
+        report = isolated(agenda=args.agenda, planning=args.planning, enquiries=args.enquiries)
     except CheckFailed as error:
         raise SystemExit(f"联调未通过。{error}") from None
     except Exception:
         raise SystemExit("联调异常终止。请检查本机运行环境。") from None
     print(json.dumps(report, ensure_ascii=False, allow_nan=False))
-    if args.planning:
+    if args.enquiries:
+        print("指定模型选择了询价查询。在本地从三份虚构询价筛至一份空运进口，未认领、报价或转单。")
+    elif args.planning:
         print("已核对未来三天计划、请假假设和三次模型回执，五项虚构任务均未更改。")
     elif args.agenda:
         print("指定模型选择了个人待办查询。本机核对三项虚构任务，今天需跟进两项，其中一项已逾期。")

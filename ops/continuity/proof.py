@@ -19,6 +19,7 @@ ORIGINALS = {
     "ops_enquiry": "original",
     "ops_enquiryreply": "original",
     "ops_attachment": "data",
+    "ops_biddocument": "data",
     "ops_paperissue": "data",
     "ops_receiptadvice": "data",
     "ops_supplierpacket": "data",

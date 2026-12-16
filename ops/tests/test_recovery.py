@@ -20,12 +20,14 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import connection
 from django.test import TransactionTestCase
+from django.utils import timezone
 from psycopg import sql
 from rest_framework.test import APIClient
 
 from ops.accounts import initialize
 from ops.continuity import archive
 from ops.continuity.proof import encode, inventory
+from ops.rfq.models import BidDocument, SupplierBid
 
 
 class ArchiveCase(TransactionTestCase):
@@ -365,6 +367,50 @@ class Backup(ArchiveCase):
             self.assertEqual(
                 db.execute("SELECT subject FROM ops_enquiry").fetchone()[0], "Pre-alert to Hamburg"
             )
+
+    def test_supplier_evidence_is_verified_during_backup_and_restored_with_its_enquiry(self):
+        raw = b"Port to port USD 500 surcharge included"
+        owner = self.workspace.membership_set.get(user=self.owner)
+        bid = SupplierBid.objects.create(
+            workspace=self.workspace,
+            number="SR1",
+            enquiry_id=self.mail["id"],
+            supplier="Depot",
+            service="Door",
+            edition=0,
+            cargo={},
+            requester=owner,
+            channel="email",
+            request_proof="Supplier request",
+            due_at=timezone.now(),
+        )
+        BidDocument.objects.create(
+            workspace=self.workspace,
+            bid=bid,
+            actor=owner,
+            filename="price.txt",
+            mime="text/plain",
+            data=raw,
+            checksum=hashlib.sha256(raw).hexdigest(),
+        )
+        if not self.pg:
+            # Refresh the disposable disk copy after creating the supplier evidence.
+            with closing(sqlite3.connect(self.root / "source")) as copy:
+                connection.connection.backup(copy)
+        good = archive.backup(self.filepath)
+        self.assertEqual(archive.verify(good)["inventory"]["checked"], 5)
+        target = self.destination()
+        self.command("restore", good, "--to", target)
+        self.restored(target)
+        with self.open_db(target) as db:
+            row = db.execute(
+                "SELECT d.data, b.enquiry_id FROM ops_biddocument d JOIN ops_supplierbid b ON d.bid_id=b.id"
+            ).fetchone()
+            self.assertEqual((bytes(row[0]), row[1]), (raw, self.mail["id"]))
+        with self.open_db() as db:
+            db.execute("UPDATE ops_biddocument SET checksum='invalid'")
+        with self.assertRaisesRegex(CommandError, "file checksum mismatch"):
+            archive.backup(self.root / "unverified")
 
     def test_inconsistent_original_stops_publication_without_overwriting_other_backups(self):
         good = archive.backup(self.filepath)

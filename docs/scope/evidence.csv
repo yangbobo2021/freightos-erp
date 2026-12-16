@@ -855,6 +855,10 @@ F114,"web/tests/care.spec.ts::review extra services, check the customer copy and
 F115,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
 F115,ops/tests/test_correspondence.py::Correspondence.test_customer_amendments_reach_sales_without_disclosing_quotes
 F115,ops/tests/test_correspondence.py::Correspondence.test_missing_volume_customer_question_reply_and_deadline_rerank
+F115,ops/tests/test_native_air.py::AirJourneys.test_air_export
+F115,ops/tests/test_native_air.py::AirJourneys.test_air_import
+F115,ops/tests/test_native_ocean.py::OceanJourneys.test_ocean_export
+F115,ops/tests/test_native_ocean.py::OceanJourneys.test_ocean_import
 F115,ops/tests/test_offers.py::CustomerQuotes.test_owner_scope_role_and_expiry
 F115,ops/tests/test_offers.py::CustomerQuotes.test_question_reply_rate_comparison_repricing_and_actual_arrival_trace
 F115,ops/tests/test_offers.py::CustomerQuotes.test_reply_reassignment_and_commitment_are_separate_from_conversion
@@ -871,6 +875,7 @@ F115,ops/tests/test_rfq.py::CustomerDesk.test_release_is_distinct_from_approval_
 F115,ops/tests/test_rfq.py::CustomerDesk.test_review_without_opportunity_stays_in_queue_and_double_claim_fails
 F115,ops/tests/test_rfq.py::Ownership.test_ineligible_assignment_and_transfer_reuse_the_original_clocks
 F115,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
+F115,web/tests/firstwork.spec.ts::Open the first ocean export enquiry and choose among multiple requests before pricing
 F115,web/tests/inquiries.spec.ts::a client checks an air request and answers a specific question from operations
 F115,"web/tests/offers.spec.ts::record an issued offer, reprice with approval and trace customer consent to the shipment"
 F115,web/tests/pipeline.spec.ts::qualify an opportunity and follow an air quote through approval into a shipment
@@ -881,6 +886,7 @@ F116,ops/tests/test_offers.py::CustomerQuotes.test_deadline_basis_and_suspended_
 F116,ops/tests/test_offers.py::CustomerQuotes.test_requote_request_stays_in_its_scope_and_internal_closure_is_distinct
 F116,ops/tests/test_offers.py::CustomerQuotes.test_sales_copy_keeps_billing_units_and_omits_purchase_only_costs
 F116,ops/tests/test_pricing.py::PricingTests.test_approval_snapshot_duplicate_requests_and_conversion
+F116,ops/tests/test_recovery.py::Backup.test_supplier_evidence_is_verified_during_backup_and_restored_with_its_enquiry
 F116,ops/tests/test_sourcing.py::Sourcing.test_air_bid_documents_cost_proof_and_payable_without_customer_leakage
 F116,ops/tests/test_sourcing.py::Sourcing.test_ocean_import_weight_measure_minimum_and_unrelated_supplier_are_checked
 F116,ops/tests/test_sourcing.py::Sourcing.test_only_comparable_current_bids_rank_and_supplement_stops_old_selection
@@ -1674,7 +1680,9 @@ G016,ops/tests/test_correspondence.py::Correspondence.test_updated_sources_conti
 G016,ops/tests/test_enquiry_questions.py::EnquiryQuestions.test_changed_targets_and_unrecorded_history_not_counted_as_success
 G016,ops/tests/test_enquiry_questions.py::EnquiryQuestions.test_contextual_refinement_across_pages_dates_and_revalidation
 G016,ops/tests/test_enquiry_questions.py::EnquiryQuestions.test_grounded_draft_claim_is_explicit_only_and_tied_to_current_evidence
+G016,ops/tests/test_enquiry_questions.py::EnquiryQuestions.test_probe_refuses_an_unrelated_tool_or_local_fallback
 G016,ops/tests/test_enquiry_questions.py::EnquiryQuestions.test_provider_receives_no_implicit_party_or_prices_and_runs_the_same_read
+G016,ops/tests/test_enquiry_questions.py::EnquiryQuestions.test_real_enquiry_probe_requires_one_approved_read_and_no_external_followup
 G016,ops/tests/test_enquiry_questions.py::EnquiryQuestions.test_reasons_repeated_customers_and_equal_window_use_unique_checked_enquiries
 G016,ops/tests/test_enquiry_questions.py::EnquiryQuestions.test_revisions_are_not_additive_and_pending_acceptance_is_not_a_win
 G016,ops/tests/test_enquiry_questions.py::EnquiryQuestions.test_unsupported_conditions_do_not_expand_or_act_on_scope

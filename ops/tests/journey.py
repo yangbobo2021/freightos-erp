@@ -136,6 +136,21 @@ class Forwarder(Act, Intake):
         self.assertEqual(mail["fields"]["weight"], self.kg)
         self.assertEqual(mail["attachments"][0]["checksum"], sha256(self.listing).hexdigest())
         self.assertEqual(self.get_file(f"inbox/{mail['id']}/original"), self.original)
+        desk = f"rfqs/{mail['id']}"
+        initial = self.call("get", desk)
+        self.assertEqual(
+            (initial["channel"], initial["stage"], initial["owner"]), ("mail", "review", None)
+        )
+        self.assertEqual((initial["mode"], initial["direction"]), (mode, direction))
+        assignment = self.preview(
+            "rfqs.assign",
+            initial,
+            dict(owner=initial["me"], basis=initial["basis"], evidence="Regional desk handover"),
+            channel="human",
+        )
+        self.assertIsNone(self.call("get", desk)["owner"])
+        self.confirm(assignment)
+        self.assertEqual(self.call("get", desk)["owner"], initial["me"])
         args = dict(source=mail["id"], customer=self.owner_id, strategy="cost")
         # Test the actual extraction client with one wrong suggestion or a lost provider.
         read = dict(source=mail["id"], use_model=True)
@@ -204,6 +219,11 @@ class Forwarder(Act, Intake):
         self.offer_plan = done = book_offer()
         self.assertEqual(book_offer(), done)
         self.assertEqual(done["enquiry"], mail["id"])
+        pending = self.call("get", desk)
+        self.assertEqual(
+            (pending["stage"], pending["first_at"], pending["issued_at"]), ("approval", None, None)
+        )
+        self.assertEqual(pending["initial_due"], initial["initial_due"])
         q = self.call("get", f"quotes/{done['quote']}")
         approved = dict(decision="approved", note="Offer and instruction checked")
         self.preview("quotes.review", q, approved, status=403)
@@ -211,6 +231,8 @@ class Forwarder(Act, Intake):
         proposal = self.preview("quotes.review", q, approved, channel="human")
         self.assertEqual(Quote.objects.get().state, "draft")
         q = self.confirm(proposal)["result"]
+        ready = self.call("get", desk)
+        self.assertEqual((ready["stage"], ready["issued_at"]), ("release", None))
         self.as_role("pricing")
         released = self.call(
             "post",
@@ -225,6 +247,11 @@ class Forwarder(Act, Intake):
             ),
             version=q["version"],
         )
+        out = self.call("get", desk)
+        self.assertEqual(
+            (out["stage"], out["first_via"], out["shipment"]), ("feedback", "quote", None)
+        )
+        self.assertEqual(out["issued_at"], out["first_at"])
         choice = self.preview(
             "quotes.accept", released, dict(evidence="Signed customer order"), channel="workflow"
         )
@@ -232,6 +259,11 @@ class Forwarder(Act, Intake):
         created = self.confirm(choice)
         self.assertEqual(self.confirm(choice), created)
         self.pk = created["result"]["id"]
+        won = self.call("get", desk)
+        self.assertEqual(
+            (won["stage"], won["shipment"]["id"], won["owner"]), ("won", self.pk, initial["me"])
+        )
+        self.assertEqual([offer["id"] for offer in won["offers"]], [q["id"]])
         self.url = f"shipments/{self.pk}"
         self.job_info = j = self.job_record()
         self.assertEqual(Shipment.objects.get().quote_id, done["quote"])
@@ -243,6 +275,9 @@ class Forwarder(Act, Intake):
         self.assertEqual(j["incoterm"], "DDP")
         self.assertEqual(self.provider.call_count, 1)
         self.as_role("ops")
+        handover = self.call("get", desk)
+        self.assertEqual(handover["shipment"], won["shipment"])
+        self.assertFalse({"offers", "events", "bids"} & handover.keys())
         doc = Document.objects.get(shipment_id=self.pk, checksum=sha256(self.listing).hexdigest())
         self.source_doc = self.call(
             "post",

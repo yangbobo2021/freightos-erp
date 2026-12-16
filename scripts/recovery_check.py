@@ -105,7 +105,7 @@ def fingerprints(name, postgres):
                 n += 1
             result[table] = (n, h.hexdigest())
         for data, checksum in conn.execute(
-            "SELECT data,checksum FROM ops_document UNION ALL SELECT data,checksum FROM ops_attachment UNION ALL SELECT data,checksum FROM ops_paperissue"
+            "SELECT data,checksum FROM ops_document UNION ALL SELECT data,checksum FROM ops_attachment UNION ALL SELECT data,checksum FROM ops_paperissue UNION ALL SELECT data,checksum FROM ops_biddocument"
         ):
             assert hashlib.sha256(data).hexdigest() == checksum
         transient = [

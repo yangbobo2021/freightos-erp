@@ -40,6 +40,34 @@ async function start(p: Page, add: Add) {
   return { id: office.id, local, panel }
 }
 
+test("Open the first ocean export enquiry and choose among multiple requests before pricing", async ({
+  page: p,
+  add,
+}) => {
+  const { id, panel, local } = await start(p, add)
+  await panel.getByRole("button", { name: /新建客户询价/ }).click()
+  await expect(dialog(p).getByRole("heading")).toContainText("新建询价")
+  await fill(dialog(p), { subject: "CNSHA 至 DEHAM " + unique(), body: "海运出口 1 x 40HQ 普货" })
+  await save(p, "保存")
+  await expect(p).toHaveURL(/\/rfqs\/\d+$/)
+  const path = new URL(p.url()).pathname
+  const first = await currentRecord(p, path, id)
+  expect(first.mode).toBe("ocean")
+  expect(first.direction).toBe("export")
+  await expect(p.locator(".rq-profile")).toContainText("待认领")
+  await p.goto("/")
+  for (const name of [/跟进已有询价/, /准备第一份报价/])
+    await expect(panel.getByRole("link", { name })).toHaveAttribute("href", path)
+  await local("inbox", { subject: "第二份询价 " + unique(), body: "空运进口 FRA-PVG" })
+  await p.reload()
+  const link = panel.getByRole("link", { name: /准备第一份报价/ })
+  await expect(link).toHaveAttribute("href", "/rfqs")
+  await link.click()
+  await expect(p.locator("a.rq-row")).toHaveCount(2)
+  for (const kind of ["shipments", "quotes"])
+    expect((await currentRecord(p, "/" + kind, id)).results).toHaveLength(0)
+})
+
 test("Prepare the first shipment from a pre-alert or direct instruction without a dummy quote", async ({
   page: p,
   add,

@@ -43,6 +43,27 @@ class EnquiryQuestions(DeskTools, Act, IntakeCase, AgentCase):
         self.assertEqual(proof["rfq"]["review"], report["review"])
         return f
 
+    def test_real_enquiry_probe_requires_one_approved_read_and_no_external_followup(self):
+        from scripts.check_glm import exercise
+
+        self.http.return_value = read("get_enquiries")
+        report = exercise(self.client, self.workspace.pk, enquiries=True)
+        self.assertEqual(report["filtered_air_imports"], 1)
+        self.assertEqual(report["unchanged"], 3)
+        self.assertEqual(len(report["observations"]), 1)
+        self.http.assert_called_once()
+        packet = str(self.http.call_args.kwargs["json"]["messages"])
+        self.assertNotIn("Fictional request", packet)
+        self.assertNotIn("纸张样品", packet)
+
+    def test_probe_refuses_an_unrelated_tool_or_local_fallback(self):
+        from scripts.check_glm import CheckFailed, exercise
+
+        self.http.return_value = read("get_my_tasks")
+        with self.assertRaises(CheckFailed):
+            exercise(self.client, self.workspace.pk, enquiries=True)
+        self.http.assert_called_once()
+
     def test_contextual_refinement_across_pages_dates_and_revalidation(self):
         sample = self.incoming(0)
         item = Enquiry.objects.get(pk=sample["id"])

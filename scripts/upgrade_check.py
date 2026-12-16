@@ -41,6 +41,15 @@ def old_orders(connection):
 
     member = insert("Membership", user=actor, role="admin")
     client = insert("Customer", number="AC1", name="Shipping client")
+    insert(
+        "Enquiry",
+        number="E1",
+        customer=client,
+        subject="Legacy ocean enquiry",
+        body="Original request",
+        fields={"mode": "ocean"},
+        source_hash="a" * 64,
+    )
     lane = dict(customer=client, origin="CNSHA", destination="DEHAM", equipment="40HQ", quantity=1)
     quote = insert(
         "Quote",
@@ -85,6 +94,7 @@ def apply(legacy, identity):
 
     from ops.billing.models import AccountEntry
     from ops.models import Charge, Quote, Workspace
+    from ops.rfq.models import RfqEvent, RfqFile
 
     assert not settings.PRODUCTION and os.getenv("PORTFOLD_ENV") == "test"
     assert connection.settings_dict["NAME"] == identity
@@ -124,6 +134,26 @@ def apply(legacy, identity):
     assert history.applied_migrations().keys() == applied.keys()
     if legacy:
         assert AccountEntry.objects.count() == 2
+        case = RfqFile.objects.select_related("enquiry").get()
+        assert (case.enquiry.number, case.enquiry.body, case.enquiry.source_hash) == (
+            "E1",
+            "Original request",
+            "a" * 64,
+        )
+        assert case.enquiry.workspace_id == case.workspace_id
+        assert case.rule == {"legacy": True}
+        assert not any(
+            (
+                case.owner_id,
+                case.reply_due,
+                case.initial_due,
+                case.price_due,
+                case.contacted_at,
+                case.next_at,
+            )
+        )
+        assert not RfqEvent.objects.exists()
+        print("Preserved the original enquiry without assigning an owner or inventing targets.")
     check = MigrationExecutor(connection)
     assert not check.migration_plan(check.loader.graph.leaf_nodes())
 

@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { useEffect, useState } from "react"
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
+import { Link, useParams, useSearchParams } from "react-router-dom"
 import {
   BarChart3,
   ChevronRight,
@@ -195,7 +195,6 @@ function ListPage() {
   const { workspace, ask, open } = useApp(),
     { t } = useLang()
   const { showRows } = useDesk()
-  const navigate = useNavigate()
   const [p, set] = useSearchParams(),
     get = (key: string) => p.get(key) || ""
   const [term, edit] = useState(get("q"))
@@ -235,7 +234,7 @@ function ListPage() {
     setAdvanced(false)
   }
   function create() {
-    open({ kind: "inbox", rfq: true, stay: true, onSave: (item) => navigate("/rfqs/" + item.id) })
+    open({ kind: "inbox", rfq: true })
   }
   const any = Array.from(p.keys()).some((k) => k !== "by" && k !== "group_page")
   const extra = more.filter((k) => p.has(k)).length

@@ -220,7 +220,8 @@ function Intake({ ready }: { ready: Ready }) {
     : (["customers", "inbox"] as const)
   function show(key: "customers" | "inbox" | "quotes") {
     const item = ready.single[key]
-    return item ? "/" + key + "/" + item.id : "/" + key
+    const path = key === "inbox" ? "/rfqs" : "/" + key
+    return item ? path + "/" + item.id : path
   }
   const records: Action[] = [
     {
@@ -235,17 +236,17 @@ function Intake({ ready }: { ready: Ready }) {
     },
     {
       label: ready.inbox
-        ? t("核对已有委托", "Review enquiries")
-        : t("导入客户委托", "Import an enquiry"),
+        ? t("跟进已有询价", "Follow up enquiries")
+        : t("新建客户询价", "New customer enquiry"),
       icon: Inbox,
       done: ready.inbox,
       note:
         ready.single.inbox?.number ||
         (ready.inbox
-          ? t("从收件箱选择原件", "Select a source in the inbox")
+          ? t("从询价工作台选择来件", "Choose a request in the enquiry desk")
           : t("粘贴原文或导入邮件和文件", "Paste text or import mail and files")),
       to: ready.inbox ? show("inbox") : undefined,
-      create: { kind: "inbox" },
+      create: { kind: "inbox", rfq: true },
     },
   ]
   if (canPrice)
@@ -259,7 +260,7 @@ function Intake({ ready }: { ready: Ready }) {
           ? t("选择需核对的报价", "Select a quote")
           : ready.inbox
             ? t("从来件核对并比选方案", "Check the enquiry and compare options")
-            : t("可手工录入询价", "Enter an enquiry directly")),
+            : t("也可直接填写报价", "Enter a quote directly")),
       to: ready.quotes ? show("quotes") : ready.inbox ? show("inbox") : undefined,
       create: { kind: "quotes" },
     })
