@@ -23,7 +23,7 @@ DEFINITION = re.compile(
     r"意思|含义|意味着|指什么|指的是|啥意|啥叫|是啥|是什么|什么是|怎么理解|什么叫|如何理解|怎么区分|"
     r"区别|差别|差异在哪|不同|一回事|一样吗|定义|解释|说说|我想了解|讲讲|介绍|科普|不懂|不明白|看不懂|用途|用来做什么|是做什么|干嘛|干什么|咋办|用在哪|哪一步|哪个环节|是不是要|是否需要|"
     r"怎么(?:样)?(?:才|能|算|做|进|转|用|操|处|走|办|到|核|审|切|变|从|看|报)|如何|怎样|流程|口径|怎么算|怎么计算|计算方法|计算公式|"
-    r"什么(?:情况|条件|时候|要求|含义|步骤)|哪些条件|为什么.{0,6}(?:不能|没法|无法|不可以)|谁能|谁可以|需要什么|"
+    r"什么(?:情况|条件|时候|要求|含义|步骤)|哪些条件|先做哪|为什么.{0,6}(?:不能|没法|无法|不可以)|谁能|谁可以|需要什么|"
     r"\b(?:explain|define|definition|describe|mean(?:ing|s)?|difference|differ|distinguish|versus|vs|"
     r"how (?:can|do|to|is|are|does|should)|what (?:is|are|does|do)|why (?:can't|cannot|can not)|"
     r"calculated?|requirements?|walk me through|tell me about)\b"
@@ -40,17 +40,36 @@ TARGET = re.compile(
 )
 WHY = re.compile(r"为什么|怎么还|为何|为啥|什么原因|哪里没|卡在|为什么会|怎么会|\bwhy\b")
 REQUEST = re.compile(
-    r"多少|几(?:条|个|份|票|笔|单)|哪些(?!条件)|有没|有没有|列出|查(?:找|看|询|一下)|筛选|"
+    r"多少|几(?:条|个|份|票|笔|单)|哪些(?!(?:条件|资料|字段|步骤|内容|材料|东西|事项|项目|要点))|有没|有没有|列出|查(?:找|看|询|一下)|筛选|"
     r"帮我(?:查|看|安排|处理|跟进)|待跟进的|今日|今天|昨天|本月|上月|本周|最近|近期|今年|这周|"
     r"\b(?:which|how many|how much|count|list|show me|find|today|yesterday|this month|recently|now|currently)\b"
+)
+# A named phase with a learning question is a concept unless a clause
+# actually asks for data or work. Product labels alone never establish a lookup.
+QUESTION_FORM = re.compile(
+    r"什么|啥|谁|哪一?种|哪些|怎样|怎么|为何|有何|还是|明白|清楚|懂|[吗嘛么呀啊]$|"
+    r"\b(?:who|what|how|why|when|where|can you)\b"
+)
+OVERVIEW = re.compile(
+    r"(?:状态|阶段|环节)(?:都有|总共|一共|有|分别是|包括|分为|分成|分)?(?:哪些|几种|几个|几步|多少|什么)|"
+    r"(?:哪些|几种|几个|几步|多少)(?:询价|客户询价|不同的|业务)?(?:状态|阶段|环节)|"
+    r"\b(?:stages|statuses)\b"
+)
+OPERATING = re.compile(
+    r"认领|接手|改派|分配|指派|负责人|分派|当前|目前|现在|几时|条件下|名单|客户名|编号|截止|"
+    r"\b(?:claim|assign|owner|assigned|due|customer name)\b"
 )
 STAGE_FOLLOW = re.compile(
     r"^(?:那|还有|那么|再说说|另外|那再看看).{1,36}(?:呢|呐|吗|[?？])(?:[?？])?$|"
     r"^(?:and|what about|how about) .{1,70}$"
 )
 SAME = re.compile(
-    r"这(?:[两二三四五六2-6](?:种|个)(?:阶段|状态)?|样的?|一?类|一?种|个状态|个阶段|些)|它们|刚才的|上述|其中|那(?:类|种)|"
+    r"这(?:[两二三四五六2-6](?:种|个)(?:阶段|状态|环节|步骤)?|样的?|一?类|一?种|个状态|个阶段|些)|它们|刚才的|上述|其中|那(?:类|种)|"
     r"\b(?:of (?:these|those|them)|like (?:this|that)|such|in (?:this|that) (?:stage|status))\b"
+)
+BY_STAGE = re.compile(
+    r"(?:各(?:个|种)?|每(?:个|种)|按|这些|所有)(?:询价)?(?:阶段|状态|环节)(?:分组)?|"
+    r"\b(?:at|in|for|by|across) (?:each |all )?(?:stages?|status(?:es)?)\b"
 )
 EACH = re.compile(r"分别|各自?|每种|每个阶段|每个状态|\b(?:each|respectively)\b")
 COUNTS = re.compile(r"多少|几(?:条|个|份|票|笔|单)|数量|\b(?:how many|counts?)\b")
@@ -69,7 +88,7 @@ PREPARE = re.compile(
     r"\b(?:organise|organize|prioriti[sz]e|take care of|handle|next step)\b"
 )
 # Broad subjects supply context for the narrower phrase, e.g. 'quotation approval'.
-GENERAL = {"rfq.process", "quotes.offer", "shipments.job", "tasks.work"}
+GENERAL = {"rfq.process", "rfq.stages", "quotes.offer", "shipments.job", "tasks.work"}
 MAX_TERMS = 6
 
 
@@ -168,14 +187,47 @@ def known_context(ctx):
     return tuple(k for k in previous if k in visible)
 
 
+def stage_index(text, keys, *, enquiry_context):
+    """Only an explicit request for the workflow vocabulary can request the index."""
+    if not enquiry_context or any(k not in ("rfq.process", "rfq.stages") for k in keys):
+        return False
+    if RECORD.search(text) or TARGET.search(text) or rfq_terms.CLAIM.search(text):
+        return False
+    if operational_query(text):
+        return False
+    if not OVERVIEW.search(text):
+        return False
+    # A list of labels can be answered from the directory. Requests to count
+    # records in those stages must retain their live scope.
+    remainder = OVERVIEW.sub(" ", text)
+    return not REQUEST.search(re.sub(r"\b(?:list|show me|how many)\b", " ", remainder))
+
+
+def operational_query(rest):
+    if any(
+        p.search(rest)
+        for p in (
+            OPERATING,
+            rfq_terms.PERSONAL,
+            rfq_terms.ANALYSIS,
+            rfq_terms.BLOCK,
+            rfq_terms.DUE,
+            rfq_terms.RECENT,
+            rfq_terms.MATCH,
+        )
+    ):
+        return True
+    return any(re.search(p, rest) for p in rfq_terms.LENSES.values())
+
+
 def explain_clause(text, keys, prior):
     if REQUEST.search(text) or RECORD.search(text) or TARGET.search(text):
         return False
     if rfq_terms.CLAIM.search(text):
         return False
-    if len(keys) == 1 and rfq_stages(keys):
-        name = PHASES[keys[0][4:]]
-        if text.strip(' "“”「」') in {label.lower() for label in name.names}:
+    if len(keys) == 1 and (keys[0] == "rfq.stages" or rfq_stages(keys)):
+        _, labels = index()
+        if labels.fullmatch(text.strip(' "“”「」')):
             return True
     if DEFINITION.search(text):
         if rfq_terms.ANALYSIS.search(text) and WHY.search(text):
@@ -183,6 +235,8 @@ def explain_clause(text, keys, prior):
         if re.search(r"\bwhat is (?:the |our )?(?:enquiry |rfq )?(?:win|conversion) rate\b", text):
             return False
         return True
+    if rfq_stages(keys) and QUESTION_FORM.search(text):
+        return not operational_query(rfq_terms.PHRASES.sub(" ", text))
     if prior and STAGE_FOLLOW.search(text) and keys:
         return True
     return False
@@ -211,12 +265,17 @@ def interpret(ctx, question):
     asking = False
     for part in parts:
         terms = matches(part, screen=screen)
-        if explain_clause(part, terms, prior):
+        if stage_index(part, terms, enquiry_context=page or rfq_terms.SUBJECT.search(part)):
+            asking = True
+            keys.append("rfq.stages")
+        elif explain_clause(part, terms, prior):
             asking = True
             keys.extend(terms)
         else:
             remaining.append(part)
     topics = tuple(dict.fromkeys(keys))
+    if "rfq.stages" in topics and rfq_stages(topics):
+        topics = tuple(k for k in topics if k != "rfq.stages")
     query = " ".join(remaining)
     if not query and asking:
         if not topics and prior and SAME.search(text):
@@ -238,14 +297,15 @@ def interpret(ctx, question):
     if not query:
         return
     linked = tuple(k for k in (topics or prior) if k.startswith("rfq."))
-    separate = bool(EACH.search(query) and COUNTS.search(query))
+    by_stage = BY_STAGE.search(query)
+    separate = bool((EACH.search(query) or by_stage) and COUNTS.search(query))
     refers = bool(linked and (SAME.search(query) or STAGE_FOLLOW.search(query) or separate))
     stages = rfq_terms.stage_words(query)
     target = bool(TARGET.search(query) or rfq_terms.REFERENCE.search(query))
     is_enquiry = (
         rfq_terms.requested(ctx, text)
-        or (refers or topics and linked or stages)
-        and REQUEST.search(query)
+        or (refers or topics and linked or stages or page and by_stage)
+        and (REQUEST.search(query) or separate)
         or (page or linked)
         and target
     )
@@ -253,6 +313,8 @@ def interpret(ctx, question):
         return
     inherited = rfq_stages(linked) if not stages and (refers or topics) and not target else ()
     categories = stages or inherited
+    if separate and not categories and (by_stage or "rfq.stages" in linked):
+        categories = tuple(PHASES)
     grouped = categories if separate and len(categories) > 1 else ()
     # A count followed by a separate request for today's personal priorities
     # has two scopes. Preserve the first scope, then intersect it on the server.
@@ -274,17 +336,7 @@ def interpret(ctx, question):
         planning=preparing,
         analysis=analysis,
         unclear=(
-            (
-                len(categories) > 1
-                and (
-                    not grouped
-                    or analysis
-                    or preparing
-                    or priority
-                    or target
-                    or len(categories) > MAX_TERMS
-                )
-            )
+            (len(categories) > 1 and (not grouped or analysis or preparing or priority or target))
             or len(topics) > MAX_TERMS
             or priority
             and (len(priorities) != 1 or not simple_priority(priorities[0]))

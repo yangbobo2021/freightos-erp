@@ -667,7 +667,8 @@ def breakdown(ctx, q, text, prior, stages):
     """One consistent full-scope count with a matching desk link per phase."""
     if (customer := terms.MATCH.search(text)) and terms.PHRASES.search(customer[0]):
         raise calendar.Unclear()
-    text = knowledge.EACH.sub(" ", knowledge.SAME.sub(" ", terms.PHRASES.sub(" ", text)))
+    text = knowledge.BY_STAGE.sub(" ", terms.PHRASES.sub(" ", text))
+    text = knowledge.EACH.sub(" ", knowledge.SAME.sub(" ", text))
     f = terms.bind(ctx, text, prior.get("filters"))
     if f.get("by") or f.get("segment") or f.get("pattern"):
         raise calendar.Unclear()

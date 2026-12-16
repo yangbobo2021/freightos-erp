@@ -47,6 +47,10 @@
 
 当成员明确要求按多个询价阶段分别计数时，助手应按同一授权范围逐项列出数量和查看入口 [[rfq-12](rfq.md#rfq-12)]，保留零项，对未说明如何组合的条件请成员澄清。
 
+### guidance-15
+
+当成员询问有哪些询价阶段时，助手应从工作台采用的阶段清单 [[rfq-5](rfq.md#rfq-5)] 说明可能的状态，区分规则和具体记录上的当前状态。
+
 ### guidance-12
 
 当维护者明确选择实调业务说明时，工具应仅在临时培训机构向指定模型提出一次固定的双阶段解释问题，核对回执、两项权威定义、无业务读取和无业务变更，不允许将降级结果计为通过 [[quality-2](quality.md#quality-2)]。
@@ -55,7 +59,7 @@
 
 ### guidance-10
 
-集成测试应覆盖询价、报价、单票、订舱运输、单证、账款和经营口径的解释 [[guidance-1](#guidance-1)]，验证记录变更 [[guidance-2](#guidance-2)]、分项范围 [[guidance-3](#guidance-3)]、阶段计数 [[guidance-14](#guidance-14)]、归因限制 [[guidance-4](#guidance-4)] 和办理边界 [[guidance-5](#guidance-5)]。
+集成测试应覆盖询价、报价、单票、订舱运输、单证、账款和经营口径的解释 [[guidance-1](#guidance-1)]，验证阶段清单 [[guidance-15](#guidance-15)]、记录变更 [[guidance-2](#guidance-2)]、分项范围 [[guidance-3](#guidance-3)]、阶段计数 [[guidance-14](#guidance-14)]、归因限制 [[guidance-4](#guidance-4)] 和办理边界 [[guidance-5](#guidance-5)]。
 
 ### guidance-11
 

@@ -39,7 +39,7 @@ STEPS = {
 
 # Follow phase() precedence. These describe a state, not a command to set it.
 MEANINGS = {
-    "review": "客户需求还没核对完，或尚未关联客户。先确认客户要运什么、从哪里运到哪里，再找运价。|The request still needs human verification or a linked customer. Establish the cargo and route before sourcing rates.",
+    "review": "客户需求还没核对完，或尚未关联客户。经办人先确认客户要运什么、从哪里运到哪里，再找运价。|The request still needs human verification or a linked customer. The operator verifies cargo and routing before sourcing rates.",
     "supplement": "客户发来了补充资料，新版本尚未核对。旧版核对结果不能代替本次确认。|The customer supplied new details. The current revision still needs its own review.",
     "waiting": "已向客户追问，仍有问题待答或当前版本正在等补充资料。|A question is unanswered or more details are awaited for this revision.",
     "source": "客户和运输需求已核对，这一版需求还没有可用的供应商回价，也没有待回复的询价。向供应商询价后会进入“待供应商回价”。|The customer and request are verified. There is no usable supplier bid or outstanding request for these requirements. Requesting a rate moves the enquiry to Awaiting supplier.",
@@ -57,6 +57,20 @@ MEANINGS = {
     "lost": "这份需求已记录流失结论，计入成交率分母。|A loss has been recorded. It counts in the win-rate denominator.",
     "archived": "来件已归档，退出在办队列。归档本身不计流失。|The message left the active queue. Archiving alone does not count as a loss.",
 }
+
+
+def stage_list():
+    zh, en = zip(*(title.split("|") for title in STAGES.values()), strict=True)
+    return (
+        f"工作台有 {len(STAGES)} 个阶段，由当前业务事实决定。不同询价可以走不同的路径。"
+        + "、".join(zh)
+        + "。|"
+        + f"The desk derives one of {len(STAGES)} stages from current facts. Paths vary by enquiry. "
+        + ", ".join(en)
+        + "."
+    )
+
+
 WIN_RATE = (
     "按机构收件日期和当前结果统计，一份询价只计一次。成交率 = 成交转单 ÷（成交转单 + 流失）。"
     "在办、签约和归档不计入分母。没有转单或流失时，成交率暂无结果。|"

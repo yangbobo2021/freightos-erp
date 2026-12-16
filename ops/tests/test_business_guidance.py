@@ -481,3 +481,80 @@ class BusinessGuidance(DeskTools, IntakeCase, AgentCase):
         self.assertNotIn("毛利", restricted["answer"])
         self.assertEqual(self.http.call_count, 4)
         self.assertEqual(Enquiry.objects.get().version, mail["version"])
+
+    def test_stage_questions_bind_concepts_without_requiring_a_stock_phrase(self):
+        self.grant = self.enable()["chat_scope"]
+        mail = self.send(self.letter)
+        view = {**DESK, "selected": [dict(kind="inbox", id=mail["id"])]}
+        cases = (
+            ("客户询价中待询运价和待核对各代表什么？", ("rfq.source", "rfq.review")),
+            ("客户询价的待核对和待询运价两个状态，能帮我讲明白吗？", ("rfq.review", "rfq.source")),
+            ("待核对与待询运价分别是在等谁？", ("rfq.review", "rfq.source")),
+            ("待询运价是要我们询价还是等别人报价？", ("rfq.source",)),
+            ("客户询价中的待核对需要谁来核对？", ("rfq.review",)),
+            ("待核对需要核对哪些东西？", ("rfq.review",)),
+            ("待询运价、待核对分别是什么？我应该先做哪件事？", ("rfq.source", "rfq.review")),
+            ("Who handles the Verify request step?", ("rfq.review",)),
+        )
+        with patch(
+            "ops.intelligence.agent.enquiries.read", side_effect=AssertionError("unexpected read")
+        ):
+            for question, expected in cases:
+                for remote in (False, True):
+                    with self.subTest(question=question, remote=remote):
+                        self.http.return_value = read("explain_business", topics=list(expected))
+                        res = self.ask(
+                            question,
+                            view=view,
+                            remote=remote,
+                            lang="en" if question.isascii() else "zh",
+                        )
+                        self.assertFalse(res.get("degraded"))
+                        self.assertNotIn(mail["number"], str(res["answer"]))
+                        self.assertEqual(
+                            tuple(row["key"] for row in res["proof"]["definitions"]), expected
+                        )
+        self.assertEqual(self.http.call_count, len(cases))
+        compared = self.ask("待询运价和待核对分别是什么意思？这两个环节分别有多少票？")
+        self.assertEqual(compared["proof"]["rfq"]["breakdown"], dict(source=0, review=1))
+        live = self.ask("哪些询价还处于待核对？", view=view)
+        self.assertEqual(live["proof"]["rfq"]["filters"], dict(stage="review"))
+        self.assertNotIn("definitions", live["proof"])
+
+    def test_stage_overview_only_describes_the_real_desk_vocabulary(self):
+        all_stages = [
+            rule
+            for key, rule in self.directory().items()
+            if key.startswith("rfq.") and "?stage=" in rule["to"]
+        ]
+        self.assertEqual(len(all_stages), 17)
+        for lang, question in (
+            ("zh", "询价阶段"),
+            ("zh", "询价中的状态有哪些？"),
+            ("zh", "客户询价一共有几个阶段？"),
+            ("en", "Can you walk me through the customer enquiry stages?"),
+            ("en", "What are the RFQ statuses?"),
+        ):
+            with self.subTest(question=question):
+                reply = self.ask(question, lang=lang)
+                self.assertEqual(reply["proof"]["definitions"][0]["key"], "rfq.stages")
+                self.assertNotIn("rfq", reply["proof"])
+                for stage in all_stages:
+                    self.assertIn(stage["title"][lang == "en"], reply["answer"])
+        mail = self.send(self.letter)
+        view = {**DESK, "selected": [dict(kind="inbox", id=mail["id"])]}
+        for response in (
+            self.ask("这些阶段各有几份？", reply),
+            self.ask("今天空运出口询价各阶段有多少票？"),
+            self.ask("How many RFQs in each stage?", lang="en"),
+        ):
+            with self.subTest(question=response["answer"]):
+                self.assertEqual(len(response["proof"]["rows"]), 17)
+                group = response["proof"]["rfq"]
+                self.assertEqual(group["breakdown"]["review"], 1)
+                self.assertEqual(group["total"], 1)
+                self.assertNotIn("definitions", response["proof"])
+        live = self.ask("这份询价目前是哪个阶段？", view=view)
+        self.assertEqual(live["proof"]["rfq"]["stage"], "review")
+        self.assertNotIn("definitions", live["proof"])
+        self.http.assert_not_called()

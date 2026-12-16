@@ -79,6 +79,17 @@ ENQUIRIES = (
         SALES,
     ),
     Definition(
+        "rfq.stages",
+        "inbox",
+        "询价阶段|Enquiry stages",
+        rfq.stage_list(),
+        "可按阶段筛选询价，或选择一份询价核对当前阶段的原因。|Filter by stage or select an enquiry to check why it is in that stage.",
+        ("询价状态", "rfq stages", "rfq statuses", "enquiry statuses", "inquiry stages"),
+        "/rfqs",
+        DESK,
+        source=ENQUIRY_EVIDENCE,
+    ),
+    Definition(
         "rfq.first",
         "inbox",
         "首响|First response",
