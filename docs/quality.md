@@ -67,11 +67,13 @@
 
 ## 浏览器复测
 
-基础版持续集成在完整浏览器检查后，用第二份临时数据库按智谱标准接口的请求与响应格式重跑首次对话、组合查询、单证复核和[海空进出口四条流程](native-acceptance.md)。最后用无密钥环境核对首次引导和连续查询。两个附加步骤使用当前模型结构建库并在进程内模拟外部服务，不读取本机测试凭据，不增加基本目标的样本分母。
+基础版持续集成在完整浏览器检查后，按智谱标准接口的请求与响应格式分组重跑首次对话、业务说明、组合查询、单证复核和[海空进出口四条流程](native-acceptance.md)。最后在未配置模型的环境核对首次引导、连续查询和状态解释。每组使用独立的临时数据库和测试账号，避免不同场景的密集提问共用同一账号的限额。所有组均保留应用限流，使用当前数据模型建库并在进程内模拟外部服务，不读取本机测试凭据，不增加基本目标的样本分母。
 
 准备前端构建和浏览器依赖后，可在仓库目录运行以下命令。
 
 ```sh
-PORTFOLD_BROWSER_PROVIDER=bigmodel PORTFOLD_BROWSER_QUICK=1 npm --prefix web run e2e -- tests/dialogue.spec.ts tests/explore.spec.ts tests/provenance.spec.ts tests/native.spec.ts
-PORTFOLD_BROWSER_PROVIDER=none PORTFOLD_BROWSER_QUICK=1 npm --prefix web run e2e -- tests/dialogue.spec.ts -g "An unconnected assistant"
+PORTFOLD_BROWSER_PROVIDER=bigmodel PORTFOLD_BROWSER_QUICK=1 npm --prefix web run e2e -- tests/dialogue.spec.ts
+PORTFOLD_BROWSER_PROVIDER=bigmodel PORTFOLD_BROWSER_QUICK=1 npm --prefix web run e2e -- tests/guidance.spec.ts
+PORTFOLD_BROWSER_PROVIDER=bigmodel PORTFOLD_BROWSER_QUICK=1 npm --prefix web run e2e -- tests/explore.spec.ts tests/provenance.spec.ts tests/native.spec.ts
+PORTFOLD_BROWSER_PROVIDER=none PORTFOLD_BROWSER_QUICK=1 npm --prefix web run e2e -- tests/dialogue.spec.ts tests/guidance.spec.ts -g "An unconnected assistant|Business definitions"
 ```
