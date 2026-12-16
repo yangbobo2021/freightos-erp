@@ -75,15 +75,25 @@ def bank_entry(request, direction, party, currency, reference, amount, paid_on, 
     )
 
 
-def reversed_group(request, group, payments, reason):
+def reversible(group):
     move = FundsMovement.objects.filter(remittance=group).select_related("order").first()
+    if not move:
+        return
+    if move.kind == "offset":
+        if move.order.refunds.filter(state__in=("review", "approved")).exists():
+            raise Conflict("请先处理待办的预款退回申请。")
+    elif move.kind != "payment":
+        raise ValidationError("此收付需在原预款申请中办理退回。")
+    return move
+
+
+def reversed_group(request, group, payments, reason):
+    move = reversible(group)
     if not move:
         return
     order = move.order
     changed = sum(p.amount for p in payments)
     if move.kind == "offset":
-        if order.refunds.filter(state__in=("review", "approved")).exists():
-            raise Conflict("请先处理待办的预款退回申请。")
         revise(
             order,
             remaining=order.remaining + changed,
@@ -93,8 +103,6 @@ def reversed_group(request, group, payments, reason):
     elif move.kind == "payment":
         state = "partial" if group.allocations.filter(reversed_reason="").exists() else "reversed"
         revise(order, state=state, last_on=timezone.localdate())
-    else:
-        raise ValidationError("此收付需在原预款申请中办理退回。")
     record_event(
         request, order, "reverse", amount=changed, reason=reason, reference=group.reference
     )

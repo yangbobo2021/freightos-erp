@@ -45,8 +45,7 @@ def review(*items, missing=()):
     )
 
 
-@override_settings(**SETTINGS)
-class CapabilityDialogue(DeskTools, IntakeCase, AgentCase):
+class Questions:
     def setUp(self):
         super().setUp()
         self.grant = self.enable()["chat_scope"]
@@ -94,6 +93,9 @@ class CapabilityDialogue(DeskTools, IntakeCase, AgentCase):
             self.packets(index)[0].split("Verified system context\n", 1)[1].splitlines()[0]
         )
 
+
+@override_settings(**SETTINGS)
+class CapabilityDialogue(Questions, DeskTools, IntakeCase, AgentCase):
     def checked(self, mail):
         return self.call(
             "post",

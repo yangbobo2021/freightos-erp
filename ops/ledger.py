@@ -9,9 +9,8 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
-from . import product
 from .access import FINANCE, LEADS, Conflict, record_event, revise
-from .billing import account, allocation, payment_rules
+from .billing import account, allocation, payment_rules, reversals
 from .charge_sources import ensure_editable, payable, with_sources
 from .localization import message as localized
 from .models import Charge, Payment, Remittance, Role
@@ -109,34 +108,7 @@ def settle(request, entries, paid_on, reference, total, *, order=None, conversio
 
 
 def reverse_allocations(request, payments, reason, group):
-    if not payments:
-        raise ValidationError("此流水没有有效核销。")
-    if group and hasattr(group, "conversion"):
-        from .billing.crosspay import whole
-
-        whole(group, payments)
-    for p in payments:
-        charge = p.charge
-        ensure_editable(charge)
-        if (
-            p.reversed_reason
-            or p.workspace_id != request.workspace.pk
-            or charge.workspace_id != request.workspace.pk
-            or charge.state not in ("invoiced", "paid")
-        ):
-            raise ValidationError("账单已撤销或核销已冲回。")
-        if (
-            product.tracked(request.workspace, "customs")
-            and charge.pass_through
-            and (notice := getattr(charge, "duty_payable", None))
-        ):
-            if notice.moves.exclude(state__in=("void", "rejected")).exists():
-                raise ValidationError("该付款已进入消费税运输，请先核对关联依据。")
-        if (
-            product.tracked(request.workspace, "liner")
-            and charge.agency_movements.filter(voided="").exists()
-        ):
-            raise ValidationError("该核销已进入船代收支，须先核实原归集凭证。")
+    reversals.check(request, payments, group)
     for p in payments:
         charge = p.charge
         revise(p, reversed_reason=reason)
