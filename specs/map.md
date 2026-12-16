@@ -33,6 +33,7 @@ meta.md       规约的规约
 | [DR-004](decisions/004-model-authorization.md) | 004-model-authorization.md | 按服务商授权的助手 |
 | [DR-005](decisions/005-assistant-context.md) | 005-assistant-context.md | 按轮核实上下文和工具结果 |
 | [DR-006](decisions/006-enquiry-desk.md) | 006-enquiry-desk.md | 从来询到成交的同一份需求 |
+| [DR-007](decisions/007-grounded-assistant.md) | 007-grounded-assistant.md | 按问题选择依据 |
 
 ## 规约包
 
@@ -260,3 +261,4 @@ meta.md       规约的规约
 | [concepts.md](packages/concepts.md) | 企业业务口径和指标 |
 | [dialogue.md](packages/dialogue.md) | 助手接入与首次对话 |
 | [agent.md](packages/agent.md) | 助手上下文、工具与连续工作安排 |
+| [guidance.md](packages/guidance.md) | 助手业务解释与分项核实 |
