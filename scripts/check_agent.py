@@ -151,6 +151,15 @@ def receipts():
     return logs
 
 
+def evidence_digests(output):
+    """Bind the browser observations to this run, including partial failures."""
+    return {
+        p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+        for p in sorted(output.iterdir())
+        if p.is_file() and (p.suffix == ".png" or p.name in ("browser.json", "browser.log"))
+    }
+
+
 def revision():
     rev = subprocess.run(
         ["git", "rev-parse", "HEAD"], stdout=subprocess.PIPE, check=True, text=True
@@ -309,6 +318,7 @@ def main():
             "Browser timeout" if isinstance(exc, subprocess.TimeoutExpired) else str(exc)
         )
     finally:
+        report["files"] = evidence_digests(output)
         report["finished"] = datetime.now(UTC).isoformat()
         (output / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
     print(

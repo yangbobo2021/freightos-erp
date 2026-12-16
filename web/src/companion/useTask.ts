@@ -255,13 +255,13 @@ export function useTask() {
   useEffect(() => {
     if (key === lastView.current) return
     lastView.current = key
-    if (
-      !thread ||
-      thread.state !== "active" ||
-      JSON.stringify({ ...thread.view, visible: undefined }) === key
-    )
-      return
+    if (!thread || thread.state !== "active") return
+    // An intermediate list can still be queued or in flight when the user
+    // returns to the very same detail. Compare against the newest intent.
+    const scheduled = pending.current.view || thread.view
+    if (JSON.stringify({ ...scheduled, visible: undefined }) === key) return
     edit({ view })
+    if (view.selected?.length === 1 && /\/\d+$/.test(view.route || "")) void flush().catch(() => {})
   }, [key])
   const pendingWrite = useRef(flush)
   pendingWrite.current = flush

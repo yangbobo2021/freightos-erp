@@ -66,7 +66,12 @@ def populate(operator, office, sandbox, *, live=False):
         subject="展示样品 · 空运出口 PVG - FRA",
         body="普货 1 x LOOSE\n品名：展示样品\n毛重：100 kg",
     )
-    post(f"inbox/{mail['id']}/review", dict(customer=buyer["id"], fields=mail["fields"]), mail)
+    cargo = dict(
+        mail["fields"],
+        ready_on=str(today + timedelta(days=1)),
+        deliver_by=str(today + timedelta(days=5)),
+    )
+    post(f"inbox/{mail['id']}/review", dict(customer=buyer["id"], fields=cargo), mail)
     create(
         "rates",
         mode="air",
@@ -90,7 +95,10 @@ def populate(operator, office, sandbox, *, live=False):
         row = client.get(f"/api/{url}/", HTTP_X_WORKSPACE=str(office.pk)).json()
         return post(url + "/" + cmd, dict(basis=row["basis"], **data), row)
 
-    for name, cost, days in [("蓝帆样品航运", "562.50", 4), ("蒲公英航空", "627.60", 2)]:
+    for name, cost, extra, days in [
+        ("蓝帆样品航运", "550.00", "12.50", 4),
+        ("蒲公英航空", "600.00", "27.60", 2),
+    ]:
         bid = operate(
             "source",
             supplier=name,
@@ -109,6 +117,7 @@ def populate(operator, office, sandbox, *, live=False):
                 carrier="Fictional",
                 rate_basis="job",
                 buy=cost,
+                extras=[dict(item="Handling", basis="job", buy=extra)],
                 valid_until=str(today + timedelta(days=12)),
                 transit_days=days,
             ),
@@ -159,6 +168,7 @@ def populate(operator, office, sandbox, *, live=False):
         rfq=dict(id=mail["id"], number=mail["number"]),
         bank=dict(id=bank["id"], number=bank["number"]),
         today=str(today),
+        deliver_by=cargo["deliver_by"],
         task=task.title,
     )
 

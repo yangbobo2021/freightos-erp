@@ -170,6 +170,28 @@ def comparisons(item, q, values):
     return list(leaders.values())
 
 
+def estimate_basis(item, q):
+    # window() uses the later of today's office date and the reviewed readiness.
+    fields = item["fields"]
+    ready, due = fields.get("ready_on"), fields.get("deliver_by")
+    basis = (
+        q.t(f"按备货日 {ready} 与今天中较晚者起算", f"From the later of {ready} and today")
+        if ready
+        else q.t("未填备货日，暂按今天起算", "No readiness date. Estimated from today")
+    )
+    deadline = (
+        q.t(f"要求交付日 {due}", f"Deliver by {due}")
+        if due
+        else q.t(
+            "未填交付期限，无法判断能否按期交付", "No deadline. Cannot assess on-time delivery"
+        )
+    )
+    return q.t(
+        f"{basis}，{deadline}。采购总成本包含已登记的采购附加费。",
+        f"{basis}. {deadline}. Total costs include recorded purchase surcharges.",
+    )
+
+
 def bid_rows(item, q, bids):
     rows = []
     for bid in bids:
@@ -187,6 +209,8 @@ def bid_rows(item, q, bids):
             parts.append(price["carrier"])
             if bid["arrival"]:
                 parts.append(q.t("预计到达 ", "ETA ") + str(bid["arrival"]))
+                if not bid["block"] and item["fields"].get("deliver_by"):
+                    parts.append(q.t("预计满足交期", "Projected on time"))
         rows.append(
             dict(
                 label=bid["supplier"] + " · " + bid["service"],
@@ -349,10 +373,12 @@ def single(ctx, q, text, lookup, *, focus=""):
         shown = comparisons(row, q, values)
         if focus:
             proof["comparison"] = comparison_category(row)
+            if count:
+                values.append(estimate_basis(row, q))
             notes.append(
                 q.t(
-                    "到达时间按备货日和运输时效估算，需另向供应商确认。",
-                    "Arrival is estimated from readiness and transit time. Confirm with the supplier.",
+                    "到达时间按运输时效估算，需另向供应商确认。",
+                    "Arrival is estimated using transit time. Confirm with the supplier.",
                 )
             )
         rows = bid_rows(row, q, shown)

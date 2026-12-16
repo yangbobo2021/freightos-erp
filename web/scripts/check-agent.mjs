@@ -115,6 +115,8 @@ async function chat(p, url, { phone = false, resume = false } = {}) {
     await chat.getByLabel("搜索对话").fill("比选有效运价如何")
     await chat.locator(".pf-history .pf-row").filter({ hasText: "比选有效运价如何" }).first().click()
     await expect(chat.locator(".answer").first().locator(".pf-goal")).toHaveCount(2)
+    await expect(p).toHaveURL(origin + rfq)
+    await expect(chat.locator(".context-line")).toContainText("已选 1 条")
   }
   // The workspace capability arrives asynchronously, including after restoring a thread.
   const toggle = chat.getByRole("button", { name: /切到 AI|切回本地/ })
@@ -127,6 +129,7 @@ async function chat(p, url, { phone = false, resume = false } = {}) {
 async function ask(p, id, text, count = 1) {
   step("question " + id)
   const chat = panel(p)
+  const previous = await chat.locator(".answer").count()
   await chat.getByLabel("业务问题").fill(text)
   const [reply] = await Promise.all([
     p.waitForResponse((r) => r.url() === origin + "/api/assist/" && r.request().method() === "POST", {
@@ -144,12 +147,20 @@ async function ask(p, id, text, count = 1) {
     choices: data.agent?.choices,
     time: data.agent?.now,
     mode: data.mode,
+    protocol: data.agent?.version,
+    degraded: !!(data.degraded || data.review_failed),
+    editableAction: !!data.interaction,
+    today: data.agent?.today,
+    agendaCount: data.proof?.agenda?.total,
+    comparison: data.proof?.rfq?.comparison,
+    rows: data.proof?.rows?.map(({ label, value, note, to }) => ({ label, value, note, to })),
     calls: data.model_calls || [],
     pending: data.agent?.pending,
     passed: false,
   }
   responses.push(result)
   save()
+  await expect(chat.locator(".answer")).toHaveCount(previous + 1)
   const current = chat.locator(".answer").last()
   await expect(current).toBeVisible()
   await shot(p, id)
@@ -188,12 +199,15 @@ async function enquiry() {
   expect(first.result.answer).toContain("外部渠道")
   await expect(cards.last()).toContainText("登记供应商询价")
   await controls(desktop, first.current)
+  await expect(panel(desktop).locator(".pf-head small")).toContainText("比选有效运价如何")
+  await button(panel(desktop), "关闭").click()
+  await expect(panel(desktop)).toBeHidden()
   first.result.passed = true
   save()
   await desktop.context().close()
   step("new phone login and resume")
   const mobile = await screen(true)
-  const phone = await chat(mobile, rfq, { phone: true, resume: true })
+  const phone = await chat(mobile, "/", { phone: true, resume: true })
   const next = await ask(mobile, "draft", "第二个，替我准备一份给对方的邮件草稿，先别发也别登记。")
   expect(next.data.work.uid).toBe(first.data.work.uid)
   const document = next.current.locator(".pf-document")
@@ -211,13 +225,16 @@ async function enquiry() {
   await editor.fill(revised)
   await button(phone, "对话").click()
   await button(phone, "关闭").click()
+  await expect(phone).toBeHidden()
   await mobile.context().close()
   step("third login and verify persisted handover")
   const fresh = await screen()
-  const desk = await chat(fresh, rfq, { resume: true })
+  const desk = await chat(fresh, "/", { resume: true })
   await button(desk, "办理").click()
   await expect(desk.getByLabel("工作笔记")).toHaveValue(revised)
   await shot(fresh, "resumed", desk.getByLabel("工作笔记"))
+  next.result.sameThread = next.data.work.uid === first.data.work.uid
+  next.result.editRestored = (await desk.getByLabel("工作笔记").inputValue()) === revised
   next.result.passed = true
   save()
   await fresh.context().close()
@@ -234,13 +251,24 @@ async function comparison() {
   const { current, result, data } = await ask(
     p,
     "bids",
-    "这两家供应商中，哪家能更早到？比最便宜的贵多少？只比一下，别改报价。",
+    "这两家能赶上交期吗，哪家能更早到？比最便宜的贵多少？只比一下，别改报价。",
     2,
   )
   expect(data.proof.rfq.comparison).toBe("cost_speed_tradeoff")
   expect(data.proof.rows).toHaveLength(2)
-  for (const text of ["蓝帆样品航运", "蒲公英航空", "早 2 天", "USD 65.10"])
+  for (const row of data.proof.rows) expect(row.note).toContain("预计满足交期")
+  for (const text of [
+    "蓝帆样品航运",
+    "蒲公英航空",
+    "早 2 天",
+    "USD 65.10",
+    fixture.deliver_by,
+    "采购附加费",
+    "562.50",
+    "627.60",
+  ])
     await expect(current).toContainText(text)
+  expect(result.goals.some((g) => g.reviewed && g.text)).toBeTruthy()
   await expect(current.locator(".pf-explanation").first()).toBeVisible()
   await shot(p, "tradeoff", current.locator(".pf-goals"))
   result.passed = true

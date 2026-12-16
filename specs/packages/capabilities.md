@@ -59,6 +59,14 @@
 
 当回查涉及多段原话时，系统应按原业务目标逐项核对回查覆盖，明确指出缺少目标或原话关联错误的原因，不得追加重试 [[capabilities-6](#capabilities-6)]。
 
+### capabilities-18
+
+当成员核对供应商回价时，系统应分别说明预计到达相对已登记交付期限的结果和可比总采购成本，缺失备货日或交期须交代估算口径 [[rfq-25](rfq.md#rfq-25)]。
+
+### capabilities-20
+
+当成员经中间列表返回同一选中对象后续办时，系统应保存最后到达的视图和对象，防止排队中的列表状态覆盖选择 [[threads-1](threads.md#threads-1)]。
+
 ## 验证
 
 ### capabilities-9
@@ -69,10 +77,14 @@
 
 集成测试应区分目标与后续步骤 [[capabilities-14](#capabilities-14)]、当前对象与其他入口 [[capabilities-15](#capabilities-15)]、目标和原话的覆盖 [[capabilities-16](#capabilities-16)]。
 
+### capabilities-19
+
+集成测试应核对供应商交期与费用比较 [[capabilities-18](#capabilities-18)]，覆盖无交期、超过交期、含附加费和不可直接比较的条件。
+
 ### capabilities-13
 
 集成测试应核对依赖无法满足时的独立回答 [[capabilities-11](#capabilities-11)] 和授权范围内的更正测算 [[capabilities-12](#capabilities-12)]。
 
 ### capabilities-10
 
-系统测试应验证桌面与手机上的操作依据 [[capabilities-3](#capabilities-3)]、建议续办 [[capabilities-4](#capabilities-4)] 和人工接管 [[capabilities-5](#capabilities-5)]，实调验收 [[capabilities-8](#capabilities-8)] 单独记录模型、结果和成本。
+系统测试应验证桌面与手机上的操作依据 [[capabilities-3](#capabilities-3)]、建议续办 [[capabilities-4](#capabilities-4)]、人工接管 [[capabilities-5](#capabilities-5)] 和返回原对象后跨设备恢复 [[capabilities-20](#capabilities-20)]，实调验收 [[capabilities-8](#capabilities-8)] 单独记录模型、结果和成本。

@@ -458,50 +458,81 @@ class CapabilityDialogue(Questions, DeskTools, IntakeCase, AgentCase):
         self.assertNotIn("document", rows[1])
         self.assertFalse(SupplierBid.objects.exists() or Quote.objects.exists())
 
+    def priced_bid(self, mail, supplier, cost, days, currency, handling="0.00"):
+        current = self.command(
+            self.desk(mail),
+            "source",
+            dict(
+                supplier=supplier,
+                service="Airport",
+                due_at=ahead(120),
+                channel="email",
+                evidence="Private mail",
+            ),
+        )["bid"]
+        self.command(
+            self.desk(mail),
+            "bid",
+            dict(
+                bid=current,
+                status="priced",
+                evidence="Private reply",
+                terms=dict(
+                    currency=currency,
+                    carrier="Airline",
+                    rate_basis="job",
+                    buy=cost,
+                    extras=[dict(item="Handling", basis="job", buy=handling)]
+                    if handling != "0.00"
+                    else [],
+                    valid_until=str(self.day + timedelta(days=12)),
+                    transit_days=days,
+                ),
+            ),
+        )
+
+    def test_due_date_and_cost_use_distinct_eligibility_and_include_handling(self):
+        mail = self.send(self.letter)
+        due = str(self.day + timedelta(days=5))
+        mail["fields"].update(ready_on=str(self.day + timedelta(days=1)), deliver_by=due)
+        self.checked(mail)
+        for name, cost, days, handling in [
+            ("Slow", "1", 5, "30"),
+            ("Regular", "550", 4, "12.50"),
+            ("Early", "600", 2, "27.60"),
+        ]:
+            self.priced_bid(mail, name, cost, days, "USD", handling)
+        self.http.return_value = proposed(goal("read", "compare_bids"))
+        data = self.query("谁能按期，快的多花多少？", selection=[mail])
+        self.assertEqual(data["agent"]["pending"], 0)
+        self.assertIn("要求交付日 " + due, data["answer"])
+        self.assertIn("已登记的采购附加费", data["answer"])
+        self.assertIn("USD 65.10", data["answer"])
+        self.assertNotIn("USD 50.00", data["answer"])
+        rows = {x["label"].split(" · ")[0]: x for x in data["proof"]["rows"]}
+        self.assertIn("达不到要求日期", rows["Slow"]["note"])
+        self.assertNotIn("预计满足交期", rows["Slow"]["note"])
+        for name, amount in (("Regular", "USD 562.50"), ("Early", "USD 627.60")):
+            self.assertIn("预计满足交期", rows[name]["note"])
+            self.assertEqual(rows[name]["value"], amount)
+        self.assertNotIn(due, str(self.packets()))
+        self.assertFalse(Quote.objects.exists())
+
     def test_comparison_review_shares_only_outcome_category_and_preserves_exact_local_totals(self):
         mail = self.send(self.letter)
         self.checked(mail)
-
-        def bid(supplier, cost, days, currency):
-            current = self.command(
-                self.desk(mail),
-                "source",
-                dict(
-                    supplier=supplier,
-                    service="Airport",
-                    due_at=ahead(120),
-                    channel="email",
-                    evidence="Private mail",
-                ),
-            )["bid"]
-            self.command(
-                self.desk(mail),
-                "bid",
-                dict(
-                    bid=current,
-                    status="priced",
-                    evidence="Private reply",
-                    terms=dict(
-                        currency=currency,
-                        carrier="Airline",
-                        rate_basis="job",
-                        buy=cost,
-                        valid_until=str(self.day + timedelta(days=12)),
-                        transit_days=days,
-                    ),
-                ),
-            )
-
         question = "这两家谁到得快？比便宜那家贵多少？仅比较，别动报价。"
         plan = proposed(dict(goal("read", "compare_bids", part=[1, 2]), limits=[3]))
-        bid("Regular", "562.50", 4, "USD")
-        bid("Alternate", "20", 3, "EUR")
+        self.priced_bid(mail, "Regular", "562.50", 4, "USD")
+        self.priced_bid(mail, "Alternate", "20", 3, "EUR")
         self.http.return_value = plan
         incomplete = self.query(question, selection=[mail], review=True)
         self.assertEqual(incomplete["agent"]["pending"], 1)
         self.assertEqual(incomplete["agent"]["goals"][0]["reason"], "comparison")
         self.assertEqual(len(incomplete["model_calls"]), 1)
-        bid("Express", "627.60", 2, "USD")
+        self.assertIn("暂按今天起算", incomplete["answer"])
+        self.assertIn("未填交付期限", incomplete["answer"])
+        self.priced_bid(mail, "Express", "627.60", 2, "USD")
         self.http.side_effect = [plan, review((True, "时间和成本需要取舍，请按交期决定。"))]
         answer = self.query(question, selection=[mail], review=True)
         self.assertEqual(answer["agent"]["pending"], 0)
