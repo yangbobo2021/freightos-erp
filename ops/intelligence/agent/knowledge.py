@@ -21,7 +21,7 @@ ENQUIRIES = "get_enquiries"
 
 DEFINITION = re.compile(
     r"意思|含义|意味着|指什么|指的是|啥意|啥叫|是啥|是什么|什么是|怎么理解|什么叫|如何理解|怎么区分|"
-    r"区别|差别|差异在哪|不同|一回事|一样吗|定义|解释|说说|讲讲|介绍|科普|不懂|不明白|看不懂|用途|用来做什么|是做什么|干嘛|干什么|咋办|用在哪|哪一步|哪个环节|是不是要|是否需要|"
+    r"区别|差别|差异在哪|不同|一回事|一样吗|定义|解释|说说|我想了解|讲讲|介绍|科普|不懂|不明白|看不懂|用途|用来做什么|是做什么|干嘛|干什么|咋办|用在哪|哪一步|哪个环节|是不是要|是否需要|"
     r"怎么(?:样)?(?:才|能|算|做|进|转|用|操|处|走|办|到|核|审|切|变|从|看|报)|如何|怎样|流程|口径|怎么算|怎么计算|计算方法|计算公式|"
     r"什么(?:情况|条件|时候|要求|含义|步骤)|哪些条件|为什么.{0,6}(?:不能|没法|无法|不可以)|谁能|谁可以|需要什么|"
     r"\b(?:explain|define|definition|describe|mean(?:ing|s)?|difference|differ|distinguish|versus|vs|"
@@ -304,8 +304,18 @@ def simple_priority(text):
     return not re.search(r"[\w%<>]", rest)
 
 
+def may_suggest(text):
+    """A learning question may map a paraphrase to a public rule, not to a file."""
+    words = calendar.words(text)
+    return not any(
+        test.search(words) for test in (REQUEST, RECORD, TARGET, rfq_terms.CLAIM, rfq_terms.BLOCK)
+    )
+
+
 def model_topics(ctx):
     """Role-visible vocabulary only, never the contents of a previous turn or a file."""
+    if ctx.discover_terms:
+        return {key: rule.title for key, rule in definitions(ctx.req.member.role).items()}
     reading = ctx.business
     if not reading or reading.unclear or not reading.choices:
         return {}
@@ -331,6 +341,14 @@ def explain(ctx, q, ids, reply=None):
         )
         return reply
     rows, lines = [], []
+    if ctx.business and ctx.business.abstract and not ctx.business.topics:
+        # A paraphrase is an interpretation. Present the real labels so the
+        # operator can check what matched without mistaking it for a live state.
+        reply["proof"]["matching_note"] = q.t(
+            "模型根据你的描述匹配了以下术语。请核对名称，尚未查询具体记录。",
+            "The model matched your wording to these terms. Check the labels. No records were read.",
+        )
+        lines.append(reply["proof"]["matching_note"])
     for entry in entries:
         data = entry.public(q.req.member.role)
         row = {k: v[q.en] if isinstance(v, list) else v for k, v in data.items()}

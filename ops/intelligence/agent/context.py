@@ -91,6 +91,7 @@ class Context:
         self.draft = None
         self.intent = None
         self.business = None
+        self.discover_terms = False
         self.terms = ()
 
     @property

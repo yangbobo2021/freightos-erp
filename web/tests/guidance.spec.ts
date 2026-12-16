@@ -131,6 +131,13 @@ test("A verified interpretation shows separate desk totals and personal prioriti
     await expect(p.getByLabel("询价阶段", { exact: true })).toHaveValue("review")
     const current = await currentRecord(p, "/rfqs/" + mail.id)
     expect(current.owner).toBe(file.me)
+    const inferred = await ask(p, "我想了解航空舱位申请的操作方法")
+    expect(inferred.agent.tool).toBe("explain_business")
+    expect(inferred.proof.definitions[0].key).toBe("air.request")
+    expect(inferred.proof.rfq).toBeUndefined()
+    await expect(panel.locator(".answer").last()).toContainText("模型根据你的描述匹配")
+    await expect(panel.locator(".answer").last()).toContainText("航司确认")
+    await capture(p, "inferred-term")
   } finally {
     await add("team", { action: "ai", active: false })
   }

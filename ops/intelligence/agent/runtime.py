@@ -76,6 +76,8 @@ def offered(ctx, q):
     # A model can discover reads on a paraphrase. Team/financial access and draft
     # preparation always require a request scoped to that purpose by the operator.
     names = dict(ctx.tools)
+    if ctx.discover_terms:
+        return {key: value for key, value in names.items() if key == knowledge.EXPLAIN}
     names.pop("prepare_action", None)
     if not knowledge.model_topics(ctx):
         names.pop(knowledge.EXPLAIN, None)
@@ -126,6 +128,15 @@ def check(result, options, names, ctx, q):
         raise ProviderError(diagnostic="format")
     if guide.DANGEROUS.search(answer) or PROSE.search(answer):
         raise ProviderError(diagnostic="conflict")
+    if ctx.discover_terms:
+        if topics and selected != [knowledge.EXPLAIN]:
+            raise ProviderError(diagnostic="parameters")
+        if knowledge.CLAIMS.search(answer):
+            raise ProviderError(diagnostic="conflict")
+        if selected:
+            if not topics:
+                raise ProviderError(diagnostic="evidence")
+            return
     reading = ctx.business
     if reading and (reading.abstract or reading.topics):
         # An enquiry selector is a domain hint on an explanation. It cannot grant
@@ -263,8 +274,13 @@ def run(ctx, q, *, remote, topic="unknown"):
         remote = False
     decision = None
     if remote:
+        ctx.discover_terms = bool(
+            not request and topic == "learn" and knowledge.may_suggest(q.text)
+        )
         decision = choose(ctx, q)
         reads = decision["tools"]
+        if ctx.discover_terms and knowledge.EXPLAIN in reads:
+            ctx.business = knowledge.Reading("", abstract=True)
         if not reads and not ctx.business:
             return guidance(ctx, q, decision, topic)
         if not request:

@@ -80,6 +80,9 @@ def contextual(context, schema, system):
         # Exercise both the correct plan and a valid response with an inapplicable read.
         if question == "账单复核是什么意思？":
             return dict(tools=["get_my_tasks"], topics=[], answer="", options=[])
+        if question == "我想了解航空舱位申请的操作方法":
+            assert "air.request" in facts["topics"] and "get_enquiries" not in facts["tools"]
+            return dict(tools=["explain_business"], topics=["air.request"], answer="", options=[])
         tools = ["explain_business"]
         if "有多少" in question:
             tools.append("get_enquiries")

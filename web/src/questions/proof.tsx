@@ -28,6 +28,7 @@ type Evidence = {
 export interface Proof {
   title: string
   definitions?: BusinessDefinition[]
+  matching_note?: string
   live_answer?: string
   rfq?: {
     total?: number

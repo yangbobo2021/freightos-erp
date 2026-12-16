@@ -445,3 +445,39 @@ class BusinessGuidance(DeskTools, IntakeCase, AgentCase):
         ):
             self.assertNotIn("rfq", self.ask(text)["proof"])
         self.http.assert_not_called()
+
+    def test_model_can_match_a_paraphrase_to_visible_terms_only_without_a_live_read(self):
+        self.grant = self.enable()["chat_scope"]
+        question = "我想了解航空舱位申请的操作方法"
+        mail = self.send(self.letter)
+        view = {**DESK, "selected": [dict(kind="inbox", id=mail["id"])]}
+        self.http.return_value = read("explain_business", topics=["air.request"])
+        answer = self.ask(question, remote=True, view=view)
+        self.http.assert_called_once()
+        self.assertEqual(answer["agent"]["tool"], "explain_business")
+        self.assertEqual(answer["agent"]["proposed"], ["explain_business"])
+        self.assertEqual(answer["agent"]["facets"], ["explain"])
+        self.assertEqual(answer["proof"]["definitions"][0]["key"], "air.request")
+        self.assertIn("航司", answer["answer"])
+        self.assertIn("匹配", answer["proof"]["matching_note"])
+        self.assertNotIn("rfq", answer["proof"])
+        packet = str(self.http.call_args.kwargs["json"]["messages"])
+        self.assertIn("air.request", packet)
+        for value in (mail["number"], "Lumen", self.grant, self.owner.username, "get_enquiries"):
+            self.assertNotIn(value, packet.split("Verified system context")[-1])
+        self.http.return_value = read("get_enquiries", topics=["air.request"])
+        denied = self.ask(question, remote=True, view=view)
+        self.assertEqual(denied["model_call"]["diagnostic"], "tool")
+        self.assertNotIn(mail["number"], str(denied))
+        self.http.return_value = read("explain_business")
+        missing = self.ask(question, remote=True)
+        self.assertEqual(missing["model_call"]["diagnostic"], "evidence")
+        self.use(self.member("ops"), self.workspace)
+        self.grant = self.call("get", "session")["workspaces"][0]["chat_scope"]
+        self.http.return_value = read("explain_business", topics=["profit.projected"])
+        restricted = self.ask(question, remote=True)
+        self.assertTrue(restricted["degraded"])
+        self.assertNotIn("profit.projected", str(self.http.call_args.kwargs["json"]["messages"]))
+        self.assertNotIn("毛利", restricted["answer"])
+        self.assertEqual(self.http.call_count, 4)
+        self.assertEqual(Enquiry.objects.get().version, mail["version"])

@@ -24,6 +24,7 @@ export function BusinessAnswer({ reply, leave }: { reply: Answer; leave: () => v
   return (
     <div className="pf-guidance">
       <section aria-label={t("业务说明", "Business guidance")}>
+        {proof.matching_note && <p className="pf-term-step">{proof.matching_note}</p>}
         {proof.definitions.map((d) => (
           <article key={d.key}>
             <div className="pf-term-title">
