@@ -67,16 +67,19 @@ class Directory:
             if links := self.next_for(k):
                 terms[k].append(links)
         paths = {}
+        records = {}
         for k, path in self.paths.items():
             info = path.describe(self.en)
             paths[k] = [info["title"], " → ".join(info["route"]), info["condition"], info["effect"]]
+            if path.inspect and path.subject:
+                records.setdefault(path.subject, []).append(k)
         actions = {}
         for cmd in self.commands.values():
             group = actions.setdefault(cmd.kind, {})
             if cmd.board and not group:
                 group["_"] = pair(BOARDS[cmd.kind].title)[self.en]
             group[cmd.verb] = pair(cmd.title)[self.en]
-        return dict(paths=paths, terms=terms, actions=actions)
+        return dict(paths=paths, terms=terms, actions=actions, record_paths=records)
 
     def card(self, key):
         category = self.category(key)

@@ -20,6 +20,14 @@ const failureNames: Record<string, [string, string]> = {
     "模型建议的工具不适用于本次问题，未调用该工具。",
     "The proposed tool was not applicable and was not used.",
   ],
+  goal_coverage: [
+    "回查遗漏了业务目标或引用了其他目标，已保留初次核实的结果。",
+    "The review missed a goal or referenced another goal. Original results retained.",
+  ],
+  passage_coverage: [
+    "回查引用的原话编号无法与本轮问题对应，已保留初次核实的结果。",
+    "The review referenced an invalid question passage. Original results retained.",
+  ],
   parameters: [
     "模型建议的参数超出本次问题的范围或彼此冲突。",
     "The proposed parameters conflict or exceed the request.",

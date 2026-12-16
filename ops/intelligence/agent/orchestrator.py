@@ -173,6 +173,17 @@ def available(ctx, q, goal, parts, results, rows):
             if not any(ctx.catalog.category(k) in ("path", "action") for k in keys):
                 issue(row, q, "method")
             continue
+        # A follow-on cited as guidance does not acquire another record,
+        # displace a numbered choice or become an implicit draft.
+        if (
+            kind == "how"
+            and len(goal["parts"]) == 1
+            and row["cards"]
+            and key in row["cards"][0]["follows"]
+        ):
+            card["related"] = True
+            row["cards"].append(card)
+            continue
         if card["category"] != "term":
             try:
                 card = evidence.inspect(ctx, key, kind == "prepare", source)
@@ -213,7 +224,7 @@ def check_gaps(ctx, q, rows, parts):
     for row in rows:
         scope = row["parts"] + row.get("limits", [])
         questions = sum(parts[i].endswith(("?", "？")) for i in scope)
-        sources = tuple(c["key"] for c in row["cards"])
+        sources = tuple(c["key"] for c in row["cards"] if not c.get("related"))
         if row["kind"] in ("how", "define", "open", "inspect") and (
             len(sources) < questions
             and questions > 1
@@ -284,6 +295,8 @@ def next_choices(ctx, rows, proof):
         if row["status"] == "pending" and row.get("reason") not in ("selection", "draft"):
             continue
         for card in row["cards"]:
+            if card.get("related"):
+                continue
             if card["category"] == "term":
                 terms.append(card["key"])
             else:

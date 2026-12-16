@@ -175,6 +175,7 @@ export type Capability = {
   revision: string
   changed?: "record" | "version" | "explicit"
   entry_only?: boolean
+  related?: boolean
   summary?: string
   impact?: { label: string; before: string; after: string; to?: string }[]
   record?: string

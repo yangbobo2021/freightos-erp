@@ -38,7 +38,7 @@ def reason(response):
     return "unavailable"
 
 
-def payload(model, instructions, text, image, schema):
+def payload(model, instructions, text, image, schema, *, bounded=False):
     if schema:
         instructions += (
             "\nReturn one JSON object only, with no markdown. Follow this JSON Schema exactly:\n"
@@ -60,6 +60,7 @@ def payload(model, instructions, text, image, schema):
         ],
         "max_tokens": 4096,
         "stream": False,
+        **({"reasoning_effort": "low"} if bounded else {}),
         **({"response_format": {"type": "json_object"}} if schema else {}),
     }
 
@@ -77,13 +78,13 @@ def usage(data, model):
     return info
 
 
-def complete(post, *, key, model, instructions, text, image, schema, observe, pairs):
+def complete(post, *, key, model, instructions, text, image, schema, observe, pairs, bounded=False):
     if not key or model != "glm-5.3-flash":
         raise Rejected("access")
     response = post(
         URL,
         headers={"Authorization": f"Bearer {key}"},
-        json=payload(model, instructions, text, image, schema),
+        json=payload(model, instructions, text, image, schema, bounded=bounded),
         timeout=httpx.Timeout(65, connect=8),
         follow_redirects=False,
         trust_env=False,

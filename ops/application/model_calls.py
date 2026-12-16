@@ -75,6 +75,8 @@ PROVIDER_STAGES = {
 }
 VALIDATION_STAGES = {
     "format": "response",
+    "goal_coverage": "validation",
+    "passage_coverage": "validation",
     "tool": "intent",
     "parameters": "intent",
     "permission": "authorisation",

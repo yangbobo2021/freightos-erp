@@ -106,6 +106,11 @@ class ModuleMigration(Questions, Foreign, AgentCase):
         reply = self.preview(group, review_steps=True)
         self.assertEqual(self.packets(-2)[0].split("Verified system context")[0], prompt)
         self.assertNotIn(WHOLE, prompt)
+        facts = self.context(-2)
+        self.assertEqual(facts["screen"]["selected_kinds"], ["remittances"])
+        self.assertEqual(facts["record_paths"]["remittances"], [WHOLE])
+        self.assertEqual(facts["record_paths"]["charges"], ["cash.unapply"])
+        self.assertNotIn(group["number"], str(facts))
         self.assertEqual(reply["agent"]["pending"], 0, reply["answer"])
         card = reply["agent"]["goals"][0]["cards"][0]
         self.assertEqual(card["command"], "remittances.reverse")

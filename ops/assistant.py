@@ -75,7 +75,7 @@ def distinct(pairs):
     return values
 
 
-def model_response(instructions, context, *, keys=(), image=None, schema=None):
+def model_response(instructions, context, *, keys=(), image=None, schema=None, bounded=False):
     text = JSONRenderer().render(context).decode()
     url = None
     if image:
@@ -101,6 +101,7 @@ def model_response(instructions, context, *, keys=(), image=None, schema=None):
                 schema=schema,
                 observe=observe_usage,
                 pairs=distinct,
+                bounded=bounded,
             )
         else:
             answer = openai_response(instructions, text, url, schema)

@@ -98,6 +98,8 @@ def describe(card):
         for k in ("key", "title", "route", "condition", "effect", "meaning", "step", "restricted")
         if k in card
     }
+    if card.get("related"):
+        static["related"] = True
     if card.get("selection_required"):
         static["state"] = "unselected"
     elif card.get("record"):

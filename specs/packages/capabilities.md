@@ -47,11 +47,27 @@
 
 当成员要求核对更正影响时，系统应按授权对象复用更正规则展示可验证的金额变化、受限原因与凭据，保留确认前的原始账款 [[settlement-5](settlement.md#settlement-5)]。
 
+### capabilities-14
+
+当一个操作目标附带后续步骤时，系统应以有序主入口续接指代，保留关联步骤的名称与入口，不能将后续步骤插入其他目标的序号 [[capabilities-4](#capabilities-4)]。
+
+### capabilities-15
+
+当成员在记录上核对可用操作时，模型应能区分不同操作适用的对象类型，服务端应以授权对象验证目标，缺少所需对象时不得推测 [[capabilities-3](#capabilities-3)]。
+
+### capabilities-16
+
+当回查涉及多段原话时，系统应按原业务目标逐项核对回查覆盖，明确指出缺少目标或原话关联错误的原因，不得追加重试 [[capabilities-6](#capabilities-6)]。
+
 ## 验证
 
 ### capabilities-9
 
 集成测试应验证能力发现 [[capabilities-1](#capabilities-1)]、问题覆盖 [[capabilities-2](#capabilities-2)]、回查边界 [[capabilities-6](#capabilities-6)] 和显式降级 [[capabilities-7](#capabilities-7)]，以跨模块未知问法和错误模型提议校验。
+
+### capabilities-17
+
+集成测试应区分目标与后续步骤 [[capabilities-14](#capabilities-14)]、当前对象与其他入口 [[capabilities-15](#capabilities-15)]、目标和原话的覆盖 [[capabilities-16](#capabilities-16)]。
 
 ### capabilities-13
 

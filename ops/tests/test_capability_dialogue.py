@@ -38,7 +38,7 @@ def review(*items, missing=()):
     return result(
         json.dumps(
             dict(
-                items=[dict(id=i, text=t, supported=ok) for i, (ok, t) in enumerate(items, 1)],
+                items={f"g{i}": dict(text=t, supported=ok) for i, (ok, t) in enumerate(items, 1)},
                 missing=missing,
             )
         )
@@ -161,6 +161,49 @@ class CapabilityDialogue(Questions, DeskTools, IntakeCase, AgentCase):
             Enquiry.objects.exists() or Quote.objects.exists() or SupplierBid.objects.exists()
         )
 
+    def test_added_follow_on_does_not_take_another_goals_number(self):
+        self.http.return_value = proposed(
+            goal("how", SUPPLIER, "rfq.reply", text="收到回复后再按凭据记录。"),
+            goal("how", RATES, part=2),
+        )
+        reply = self.query("我得另找一家拿数；有签过的价又怎么办？")
+        first, second = reply["agent"]["goals"]
+        self.assertEqual([c["key"] for c in first["cards"]], [SUPPLIER, "rfq.reply"])
+        self.assertTrue(first["cards"][1]["related"])
+        self.assertNotIn("record", first["cards"][1])
+        self.assertEqual(second["cards"][0]["key"], RATES)
+        self.assertEqual([c["key"] for c in reply["agent"]["choices"]], [SUPPLIER, RATES])
+        self.http.return_value = proposed(goal("how", RATES))
+        self.query("后一种具体看哪？", reply)
+        self.assertEqual(self.context()["previous_choices"], [SUPPLIER, RATES])
+        self.assertTrue(
+            all(c.kwargs["json"]["reasoning_effort"] == "low" for c in self.http.call_args_list)
+        )
+
+    def test_bad_review_distinguishes_question_passages_from_evidence_ids(self):
+        text = "先说操作方法。入口在哪？不要执行。"
+        plan = proposed(dict(goal("how", RATES, part=2), limits=[1, 3]))
+        for invalid, reason in [
+            (review((True, "依据之一"), (True, "另一个目标")), "goal_coverage"),
+            (review(), "goal_coverage"),
+            (review((True, "核实"), missing=[4]), "passage_coverage"),
+            (review((True, "核实"), missing=[True]), "passage_coverage"),
+            (review((True, "核实"), missing=[2, 2]), "passage_coverage"),
+        ]:
+            self.http.side_effect = [plan, invalid]
+            reply = self.query(text, review=True)
+            self.assertTrue(reply["review_failed"])
+            self.assertEqual(len(reply["model_calls"]), 2)
+            final = reply["model_calls"][-1]
+            self.assertEqual((final["diagnostic"], final["stage"]), (reason, "validation"))
+            self.assertIn("可用运价", reply["answer"])
+            self.assertNotIn("另一个目标", reply["answer"])
+            schema = json.loads(self.packets()[0].splitlines()[-1])
+            self.assertEqual(schema["properties"]["items"]["required"], ["g1"])
+            self.assertEqual(set(self.packets()[1]["observations"]), {"g1"})
+            self.assertEqual(self.http.call_args.kwargs["json"]["reasoning_effort"], "low")
+        self.assertFalse(Quote.objects.exists())
+
     def test_partial_answers_are_not_silently_counted_as_coverage(self):
         for bad, reason in [
             (None, "uncovered"),
@@ -239,7 +282,7 @@ class CapabilityDialogue(Questions, DeskTools, IntakeCase, AgentCase):
         self.assertIn("CNPVG", reply["answer"])
         self.assertNotIn("CNPVG", str(self.packets()))
         self.assertEqual(set(self.packets()[1]), {"question", "parts", "observations"})
-        self.assertEqual(self.packets()[1]["observations"]["1"]["cards"][0]["state"], "available")
+        self.assertEqual(self.packets()[1]["observations"]["g1"]["cards"][0]["state"], "available")
         for private in (
             "Lumen",
             mail["number"],
@@ -463,7 +506,7 @@ class CapabilityDialogue(Questions, DeskTools, IntakeCase, AgentCase):
         answer = self.query(question, selection=[mail], review=True)
         self.assertEqual(answer["agent"]["pending"], 0)
         self.assertEqual(
-            self.packets()[1]["observations"]["1"]["comparisons"], ["cost_speed_tradeoff"]
+            self.packets()[1]["observations"]["g1"]["comparisons"], ["cost_speed_tradeoff"]
         )
         for word in (
             "562.50",

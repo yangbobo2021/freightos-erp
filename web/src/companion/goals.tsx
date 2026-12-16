@@ -85,7 +85,12 @@ function Source({
   return (
     <div className="pf-grounding" data-capability={card.key}>
       <div className="pf-term-title">
-        {showTitle && <strong>{card.title}</strong>}
+        {showTitle && (
+          <strong>
+            {card.related && t("关联步骤 · ", "Related step · ")}
+            {card.title}
+          </strong>
+        )}
         <Link to={card.to} onClick={leave} aria-label={linkName + " · " + card.title}>
           {linkName} <ArrowUpRight size={14} aria-hidden />
         </Link>
@@ -178,7 +183,8 @@ function Result({
   ...props
 }: Props & { row: Goal; index: number; total: number; reply: Answer }) {
   const { t } = useLang()
-  const one = row.cards.length === 1 ? row.cards[0] : null
+  const primary = row.cards.filter((c) => !c.related)
+  const one = primary.length === 1 ? primary[0] : null
   const heading = row.status === "pending" ? row.subject : one?.title || (total > 1 ? row.subject : "")
   const read = reply.proof
   const live = read?.rfq?.priority

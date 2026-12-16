@@ -183,10 +183,10 @@ def answer(context, schema, instructions=""):
         return goals(context, instructions)
     if schema and "missing" in schema["properties"]:
         return dict(
-            items=[
-                dict(id=int(i), supported=True, text="复制后请人工核对，系统不会发信。")
+            items={
+                i: dict(supported=True, text="复制后请人工核对，系统不会发信。")
                 for i in context["observations"]
-            ],
+            },
             missing=[],
         )
     if schema and "tools" in schema["properties"]:
