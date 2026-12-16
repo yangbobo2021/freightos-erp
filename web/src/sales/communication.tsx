@@ -20,7 +20,7 @@ const events: Vocabulary = {
   declined: ["客户拒绝", "Declined"],
   closed: ["不再改报", "Repricing closed"],
 }
-const channels: Vocabulary = {
+export const channels: Vocabulary = {
   email: ["邮件", "Email"],
   message: ["即时消息", "Message"],
   call: ["电话", "Phone"],

@@ -115,6 +115,7 @@ export interface FormRequest {
   edit?: AnyRow
   stay?: boolean
   enquiryFiles?: boolean
+  rfq?: boolean
   camera?: boolean
   onSave?: (row: AnyRow) => void
 }

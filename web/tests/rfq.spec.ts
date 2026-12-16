@@ -1,0 +1,320 @@
+// SPDX-FileCopyrightText: 2026 yangbobo2021
+import { expect, type Page } from "@playwright/test"
+import { day } from "../src/labels"
+import {
+  button,
+  colleague,
+  currentRecord,
+  dialog,
+  field,
+  fill,
+  fit,
+  link,
+  open,
+  save,
+  test,
+  unique,
+} from "./support"
+
+const phone = { width: 375, height: 812 }
+const desktop = { width: 1440, height: 960 }
+async function capture(p: Page, key: string) {
+  await fit(p)
+  if (process.env.PORTFOLD_RFQ_SCREENSHOTS)
+    await p.screenshot({ path: test.info().outputPath(key + ".png"), animations: "disabled" })
+}
+
+async function preview(p: Page) {
+  const response = p.waitForResponse(
+    (r) => r.url().endsWith("/api/actions/preview/") && r.request().method() === "POST",
+  )
+  await button(dialog(p), "预览影响").click()
+  const value = await response
+  expect(value.ok(), (await value.text()).slice(0, 250)).toBeTruthy()
+  await expect(dialog(p).locator(".rq-impact")).toBeVisible()
+  return value.json()
+}
+async function act(p: Page) {
+  await preview(p)
+  await save(p, "确认执行")
+}
+async function ask(p: Page, text: string) {
+  const panel = dialog(p)
+  await panel.getByLabel("业务问题").fill(text)
+  const reply = p.waitForResponse(
+    (r) => r.url().endsWith("/api/assist/") && r.request().method() === "POST",
+  )
+  await button(panel, "提问").click()
+  const value = await reply
+  expect(value.ok(), (await value.text()).slice(0, 250)).toBeTruthy()
+  return value.json()
+}
+
+test("an air export enquiry moves through a reviewed AI claim and supplier costing into one customer job", async ({
+  page: p,
+  add,
+}) => {
+  const key = unique(),
+    customer = "云桥印务 " + key,
+    subject = "上海浦东至法兰克福 · 空运出口 " + key,
+    email = "team-" + key + "@example.org"
+  await add("customers", { name: customer, email })
+  await p.goto("/")
+  await link(p.locator(".rail .nav-set").first(), "客户询价").click()
+  await expect(p.locator("h1")).toHaveText("客户询价")
+  await open(p, "新建询价", {
+    subject,
+    sender: email,
+    body: "空运出口 PVG → FRA 普货 1 x LOOSE\n品名：纸张样品\n毛重：120 kg",
+  })
+  await save(p, "保存")
+  await expect(p.locator(".rq-profile")).toContainText("待认领")
+  const path = new URL(p.url()).pathname
+  const start = await currentRecord(p, path)
+  expect(start.first_at).toBeNull()
+  expect(start.owner).toBeNull()
+  await capture(p, "unclaimed")
+  await button(p, "打开助手").click()
+  const details = await ask(p, "这条询价还缺什么？帮我起草追问")
+  expect(details.proof.rfq.id).toBe(start.id)
+  expect(details.answer).toContain("体积")
+  const proposal = await ask(p, "帮我认领这份询价")
+  expect(proposal.interaction.draft.action).toBe("rfqs.assign")
+  const chat = dialog(p)
+  await expect(chat.locator(".pf-brief").first()).toContainText(start.number)
+  await expect(field(chat, "basis")).toHaveCount(0)
+  await button(chat, "预览影响").click()
+  await expect(chat.locator(".pf-preview")).toContainText("林远")
+  await expect(chat.locator(".pf-preview .pf-impact").first()).toContainText("林远")
+  await expect(chat.locator(".pf-preview summary")).toHaveText("核对操作明细")
+  expect((await currentRecord(p, path)).owner).toBeNull()
+  await chat.locator(".pf-preview").scrollIntoViewIfNeeded()
+  await capture(p, "claim-preview")
+  await button(chat, "确认执行").click()
+  await expect(p.locator(".rq-profile")).toContainText("林远")
+  await button(chat, "收起助手").click()
+  await open(p, "已向客户追问", { evidence: "业务部邮件 " + key, next_step: "核对体积和交付时限" })
+  await act(p)
+  await expect(p.locator(".rq-profile")).toContainText("待客户补充")
+  await p.setViewportSize(phone)
+  await capture(p, "follow-up")
+  await open(p, "登记补件", { evidence: "客户装箱单 " + key, body: "请参考最终装箱明细。" })
+  await field(dialog(p), "file").setInputFiles({
+    name: "confirmed.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("件数,15\n体积,1.3 CBM\n"),
+  })
+  await save(p, "保存补件")
+  await expect(p.locator(".rq-profile")).toContainText("补件待核对")
+  await link(p, "核对原件").click()
+  await expect(field(p, "volume")).toHaveValue("1.3")
+  const candidate = p.locator(".suggestions button").filter({ hasText: customer })
+  if (await candidate.isVisible()) await candidate.click()
+  await button(p, "确认复核").click()
+  await expect(button(p, "创建报价")).toBeEnabled()
+  await link(p, "询价进度").click()
+  await expect(p.locator(".rq-profile")).toContainText("待询运价")
+  await p.setViewportSize(desktop)
+  await open(p, "登记供应商询价", {
+    supplier: "江海代理",
+    service: "机场到机场",
+    evidence: "询价邮件 " + key,
+  })
+  await act(p)
+  await expect(p.locator(".rq-bid")).toContainText("江海代理")
+  await open(p, "登记回价", {
+    carrier: "Portfold Air",
+    buy: "2.50",
+    transit_days: "4",
+    valid_until: day(12),
+    conditions: "仅内部核价",
+    evidence: "供应商书面确认 " + key,
+  })
+  await field(dialog(p), "currency").selectOption("USD")
+  await button(dialog(p), "添加采购附加费").click()
+  await fill(dialog(p), { extra_item: "安检", extra_buy: "20.00" })
+  await preview(p)
+  // 1.3 m³ at 6,000 cm³/kg rounds up to 217 kg, above the 120 kg gross weight.
+  await expect(dialog(p).locator(".rq-impact")).toContainText("217.000")
+  await expect(dialog(p).locator(".rq-impact")).toContainText("562.50")
+  await save(p, "确认执行")
+  await expect(p.locator(".rq-bid")).toContainText("USD 562.50")
+  await p.locator(".rq-bid summary").click()
+  await open(p, "上传回价原件", { evidence: "原始回价" })
+  await field(dialog(p), "file").setInputFiles({
+    name: "bid.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Portfold Air USD 2.5/kg"),
+  })
+  await save(p, "确认上传")
+  await expect(p.locator(".rq-bid")).toContainText("bid.txt")
+  await capture(p, "sourcing")
+  await open(p, "用回价起草报价", {
+    sell: "4.00",
+    customer_terms: "机场到机场，含安检",
+    evidence: "符合交期及利润要求",
+  })
+  await preview(p)
+  await expect(dialog(p).locator(".rq-impact .rq-three")).toContainText("USD 868.00")
+  await expect(dialog(p).locator(".rq-impact .rq-three")).toContainText("USD 305.50")
+  await capture(p, "quote-preview")
+  await save(p, "确认执行")
+  await expect(p).toHaveURL(/\/quotes\/\d+$/)
+  await open(p, "批准报价")
+  await save(p)
+  await expect(p.locator("article.only-print")).not.toContainText("江海代理")
+  await expect(p.locator("article.only-print")).not.toContainText("仅内部核价")
+  await open(p, "登记出具报价", { evidence: "已邮件发送 " + key })
+  await save(p, "登记出具")
+  await open(p, "登记客户反馈", { evidence: "客户签字 " + key })
+  await field(dialog(p), "kind").selectOption("accepted")
+  await save(p, "保存反馈")
+  await expect(p.locator(".client-reply")).toContainText("客户已接受")
+  await link(p, "查看询价与采购依据").click()
+  await expect(p.locator(".rq-profile")).toContainText("接受待转单")
+  expect((await currentRecord(p, path)).shipment).toBeNull()
+  await p.locator(".rq-quote").click()
+  await open(p, "确认成交并转单", { evidence: "正式委托 " + key })
+  await save(p)
+  await expect(p).toHaveURL(/\/shipments\/\d+$/)
+  const job = Number(new URL(p.url()).pathname.split("/").pop())
+  const after = await currentRecord(p, path)
+  expect(after.shipment.id).toBe(job)
+  expect(after.stage).toBe("won")
+  expect(after.first_via).toBe("external")
+  expect(after.issued_at).toBeTruthy()
+  await p.goto("/rfqs?q=" + key)
+  await expect(p.locator("a.rq-row")).toHaveCount(1)
+  await button(p, "成交复盘").click()
+  await expect(p.locator(".rq-totals")).toContainText("100%")
+  await expect(p.locator(".rq-group").last()).toContainText("林远")
+  await capture(p, "conversion")
+  await p.setViewportSize(phone)
+  await button(p, "个人菜单").click()
+  await button(p, "English").click()
+  await expect(p.locator(".rq-totals")).toContainText("Converted")
+  await capture(p, "mobile-review")
+  await p.locator("a.rq-row").click()
+  await expect(p.locator(".rq-progress")).toContainText(after.shipment.number)
+  await expect(p.locator(".rq-quotes a.primary")).toHaveAttribute("href", "/shipments/" + job)
+  await capture(p, "mobile-sale")
+})
+
+test("an ocean import keeps the promised clock and original owner when a manager reopens a loss", async ({
+  page: p,
+  add,
+  browser,
+}) => {
+  const id = unique()
+  const original = await currentRecord(p, "/rfqs/policy")
+  const admin = original.staff.find((m: { name: string }) => m.name === "林远")
+  await p.goto("/rfqs")
+  await open(p, "时限与分派", { reply_minutes: "45", reason: "海运进口在中国区值班" })
+  await button(dialog(p), "添加分派规则").click()
+  const route = dialog(p).locator(".rq-route-edit select")
+  await route.nth(0).selectOption("ocean")
+  await route.nth(1).selectOption("import")
+  await route.nth(2).selectOption(String(admin.id))
+  await capture(p, "routing")
+  await save(p, "保存新规则")
+  let path: string
+  try {
+    const item = await add("inbox", {
+      subject: "海运进口 NLRTM → CNSHA " + id,
+      body: "海运进口 1 x 20GP 普货，请报运价。",
+    })
+    path = "/rfqs/" + item.id
+  } finally {
+    const { version } = await currentRecord(p, "/rfqs/policy")
+    const { reply_minutes, price_minutes, warning_minutes, routes } = original
+    await add("rfqs/configure", {
+      version,
+      reply_minutes,
+      price_minutes,
+      warning_minutes,
+      routes,
+      reason: "完成交接",
+    })
+  }
+  await p.goto(path)
+  const before = await currentRecord(p, path)
+  expect(before.owner).toBe(admin.id)
+  expect(Date.parse(before.reply_due) - Date.parse(before.received_at)).toBe(45 * 60000)
+  await expect(p.locator(".rq-profile")).toContainText("林远")
+  await open(p, "登记流失", { evidence: "客户确认因回复时间过长已委托其他方" })
+  await field(dialog(p), "reason").selectOption("response")
+  await act(p)
+  await expect(p.locator(".rq-profile")).toContainText("已流失")
+  await expect(button(p, "登记跟进")).toHaveCount(0)
+  const peer = await colleague(browser, add, "service")
+  try {
+    await peer.goto("/rfqs?q=" + id)
+    await expect(peer.locator("a.rq-row")).toHaveCount(1)
+    await expect(button(peer, "成交复盘")).toHaveCount(0)
+    await expect(button(peer, "时限与分派")).toHaveCount(0)
+    await peer.locator("a.rq-row").click()
+    await expect(peer.locator(".rq-profile")).toContainText("已流失")
+    await expect(button(peer, "重新跟进")).toHaveCount(0)
+    await expect(peer.locator("#suppliers")).toHaveCount(0)
+    await expect(peer.locator("main")).not.toContainText("已委托其他方")
+    const service = await currentRecord(peer, path)
+    for (const k of ["basis", "bids", "offers", "events", "staff", "loss"])
+      expect(service).not.toHaveProperty(k)
+  } finally {
+    await peer.close()
+  }
+  await p.setViewportSize(phone)
+  await open(p, "重新跟进", { evidence: "客户改期要求重新报价", next_step: "核对新的交期" })
+  await expect(field(dialog(p), "owner")).toHaveValue(String(admin.id))
+  await preview(p)
+  await button(dialog(p), "返回修改").click()
+  await expect(field(dialog(p), "next_step")).toHaveValue("核对新的交期")
+  await fill(dialog(p), { next_step: "复查运价及舱位" })
+  await act(p)
+  await expect(p.locator(".rq-profile")).toContainText("待核对")
+  const reopened = await currentRecord(p, path)
+  expect(reopened.owner).toBe(before.owner)
+  expect(reopened.reply_due).toBe(before.reply_due)
+  expect(reopened.first_at).toBeNull()
+  expect(reopened.events.map((e: { kind: string }) => e.kind).sort()).toEqual(["lost", "reopen"])
+  expect(reopened.follow).toBe("复查运价及舱位")
+  await capture(p, "reopened")
+})
+
+test("two sales desks preview the same air import but only one claim reaches the live file", async ({
+  page: p,
+  add,
+  browser,
+}) => {
+  const key = unique()
+  const item = await add("inbox", { subject: "空运进口 FRA → PVG " + key, body: "空运进口 30 kg 普货" })
+  const path = "/rfqs/" + item.id
+  const peer = await colleague(browser, add, "sales")
+  try {
+    await peer.setViewportSize(phone)
+    await p.goto(path)
+    await peer.goto(path)
+    await open(p, "认领询价")
+    await open(peer, "认领询价")
+    await preview(p)
+    const plan = await preview(peer)
+    await save(p, "确认执行")
+    await expect(p.locator(".rq-profile")).toContainText("林远")
+    const response = peer.waitForResponse(
+      (r) => r.url().endsWith("/api/actions/" + plan.uid + "/") && r.request().method() === "POST",
+    )
+    await button(dialog(peer), "确认执行").click()
+    expect((await response).status()).toBe(409)
+    await expect(dialog(peer).getByRole("alert")).toBeVisible()
+    await capture(peer, "concurrent-claim")
+    const final = await currentRecord(peer, path)
+    expect(final.owner_name).toBe("林远")
+    expect(final.events.map((e: { kind: string }) => e.kind)).toEqual(["assign"])
+    await peer.reload()
+    await expect(peer.locator(".rq-profile")).toContainText("林远")
+    await expect(button(peer, "认领询价")).toHaveCount(0)
+    await expect(button(peer, "转交询价")).toHaveCount(0)
+  } finally {
+    await peer.close()
+  }
+})

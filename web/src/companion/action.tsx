@@ -112,7 +112,8 @@ function Preview({ uid, task }: { uid: string; task: TaskSession }) {
   const [cancel, show] = useState(false)
   const [reason, set] = useState("")
   if (!data) return <Load error={error} retry={retry} />
-  const impact = [...data.impact].sort((a, b) => Number(!!b.statement) - Number(!!a.statement))
+  const priority = (r: Proposal["impact"][number]) => (r.statement ? 2 : r.kind === "rfq-events" ? 0 : 1)
+  const impact = [...data.impact].sort((a, b) => priority(b) - priority(a))
   const charges = new Map(
     impact
       .filter((r) => r.kind === "charges" && r.id && r.number && r.statement?.currency)
@@ -137,7 +138,17 @@ function Preview({ uid, task }: { uid: string; task: TaskSession }) {
               · {t(...term(row.kind))} {row.number || ""}
             </b>
             <Amounts statement={row.statement} />
-            <DeltaRows items={row.changes} kind={row.kind} statement={row.statement || linked} />
+            {row.kind === "rfq-events" ? (
+              <>
+                <p>{String(row.changes.evidence?.[1] || "")}</p>
+                <details>
+                  <summary>{t("核对操作明细", "Review log details")}</summary>
+                  <DeltaRows items={row.changes} kind={row.kind} />
+                </details>
+              </>
+            ) : (
+              <DeltaRows items={row.changes} kind={row.kind} statement={row.statement || linked} />
+            )}
           </div>
         )
       })}
@@ -218,10 +229,11 @@ function Form({ task, draft }: { task: TaskSession; draft: Draft }) {
     draft.version != null &&
     (data.current !== draft.version || (!!cash.data && cash.data.version !== draft.version))
   const related = task.thread?.references.find(
-    (ref) => ref.kind === data.kind && ref.id === draft.target,
+    (ref) => ref.kind === (data.kind === "rfqs" ? "inbox" : data.kind) && ref.id === draft.target,
   )
   const identity = related ? identify(related.then, related) : cash.data?.number || "#" + draft.target
   let fields = data.parameters
+  if (draft.action === "rfqs.assign") fields = fields.filter((v) => v.key !== "basis")
   const delta: Delta = {}
   const proposal = task.thread?.proposal && !task.changed
   if (draft.action === "shipments.partial_update")
@@ -289,7 +301,11 @@ function Form({ task, draft }: { task: TaskSession; draft: Draft }) {
             field={f}
             key={f.key}
             raw={args[f.key]}
-            locked={!!proposal || task.thread?.state === "done"}
+            locked={
+              !!proposal ||
+              task.thread?.state === "done" ||
+              (draft.action === "rfqs.assign" && f.key === "owner")
+            }
             change={(v) => task.amend({ arguments: { ...args, [f.key]: v } })}
           />
         ))}

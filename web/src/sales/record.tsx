@@ -296,9 +296,16 @@ export function DealRecord({ id }: { id: string }) {
               title={t("需求与承诺", "Requirement and commitments")}
               actions={
                 mail && (
-                  <Link className="link" to={"/inbox/" + mail.id}>
-                    {mail.number} <ArrowRight size={14} />
-                  </Link>
+                  <>
+                    <Link className="link" to={"/inbox/" + mail.id}>
+                      {mail.number} <ArrowRight size={14} />
+                    </Link>
+                    {seller && (
+                      <Link className="link" to={"/rfqs/" + mail.id}>
+                        {t("询价进度", "Enquiry progress")} →
+                      </Link>
+                    )}
+                  </>
                 )
               }
             >

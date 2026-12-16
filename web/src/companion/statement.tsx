@@ -2,6 +2,7 @@
 import { useApp, useLang } from "../api"
 import { costStages, money, stages, states, type T } from "../labels"
 import { categories, directions, modes } from "../movement"
+import { events as enquiryEvents, statuses as bidStates } from "../rfq/data"
 import type { Pair, Statement } from "./types"
 
 const captions: Record<string, Pair> = {
@@ -94,10 +95,15 @@ const stagesByKind: Record<string, Record<string, Pair>> = {
     cancelled: ["已取消", "Cancelled"],
     void: ["已作废", "Voided"],
   },
+  inbox: states,
   quotes: states,
   charges: states,
 }
 export function choice(t: T, key: string, raw: string, kind?: string) {
+  if (kind === "rfq-events" && key === "kind" && Object.hasOwn(enquiryEvents, raw))
+    return t(...enquiryEvents[raw])
+  if (kind === "rfq-bids" && key === "status" && Object.hasOwn(bidStates, raw))
+    return t(...bidStates[raw])
   const list =
     key === "state" && kind && Object.hasOwn(stagesByKind, kind)
       ? stagesByKind[kind]
@@ -113,8 +119,8 @@ export function useDisplay() {
     if (raw == null || raw === "") return undefined
     if (typeof raw === "boolean") return raw ? t("是", "Yes") : t("否", "No")
     if (
-      (key === "owner" && ["tasks", "shipments"].includes(kind || "")) ||
-      (key === "actor" && ["payments", "remittances", "postings"].includes(kind || "")) ||
+      (key === "owner" && ["tasks", "shipments", "rfq-files", "rfqs"].includes(kind || "")) ||
+      (key === "actor" && ["payments", "remittances", "postings", "rfq-events"].includes(kind || "")) ||
       (key === "approved_by" && kind === "quotes") ||
       (["preparer", "reviewer"].includes(key) && kind === "bills")
     ) {

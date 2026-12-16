@@ -871,8 +871,12 @@ F115,ops/tests/test_rfq.py::CustomerDesk.test_release_is_distinct_from_approval_
 F115,ops/tests/test_rfq.py::CustomerDesk.test_review_without_opportunity_stays_in_queue_and_double_claim_fails
 F115,ops/tests/test_rfq.py::Ownership.test_ineligible_assignment_and_transfer_reuse_the_original_clocks
 F115,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
+F115,web/tests/inquiries.spec.ts::a client checks an air request and answers a specific question from operations
 F115,"web/tests/offers.spec.ts::record an issued offer, reprice with approval and trace customer consent to the shipment"
 F115,web/tests/pipeline.spec.ts::qualify an opportunity and follow an air quote through approval into a shipment
+F115,web/tests/rfq.spec.ts::an air export enquiry moves through a reviewed AI claim and supplier costing into one customer job
+F115,web/tests/rfq.spec.ts::an ocean import keeps the promised clock and original owner when a manager reopens a loss
+F115,web/tests/rfq.spec.ts::two sales desks preview the same air import but only one claim reaches the live file
 F116,ops/tests/test_offers.py::CustomerQuotes.test_deadline_basis_and_suspended_price
 F116,ops/tests/test_offers.py::CustomerQuotes.test_requote_request_stays_in_its_scope_and_internal_closure_is_distinct
 F116,ops/tests/test_offers.py::CustomerQuotes.test_sales_copy_keeps_billing_units_and_omits_purchase_only_costs
@@ -882,6 +886,7 @@ F116,ops/tests/test_sourcing.py::Sourcing.test_ocean_import_weight_measure_minim
 F116,ops/tests/test_sourcing.py::Sourcing.test_only_comparable_current_bids_rank_and_supplement_stops_old_selection
 F116,ops/tests/test_sourcing.py::Sourcing.test_repricing_validity_and_correction_preserve_supplier_history
 F116,"web/tests/offers.spec.ts::record an issued offer, reprice with approval and trace customer consent to the shipment"
+F116,web/tests/rfq.spec.ts::an air export enquiry moves through a reviewed AI claim and supplier costing into one customer job
 F117,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
 F117,ops/tests/test_allotments.py::ContractTests.test_contract_only_for_assigned_customer_and_versioned_independent_approval
 F117,web/tests/pricing.spec.ts::publish restricted terms with a second reviewer and carry the required service into a quote
@@ -1544,6 +1549,7 @@ G013,"web/tests/airshortage.spec.ts::Close an unrecovered import without a relea
 G013,web/tests/catalog.spec.ts::Switch from an individual shipment to office metrics without carrying private job scope
 G013,web/tests/goal.spec.ts::Resolve duplicate captions and ask by visible groups from the homepage without preparing an enquiry
 G013,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
+G013,web/tests/rfq.spec.ts::an air export enquiry moves through a reviewed AI claim and supplier costing into one customer job
 G013,web/tests/submissions.spec.ts::a service request follows one original through mobile upload and staff document review
 G014,ops/tests/test_baseanalysis.py::BaseAnalysis.test_profit_excludes_another_office_and_currency_and_respects_the_operations_role
 G014,ops/tests/test_baseanalysis.py::BaseAnalysis.test_volume_corrects_the_right_air_house_and_keeps_ocean_separate
@@ -1685,6 +1691,7 @@ G016,"web/tests/impact.spec.ts::Review a new air rate, recalculate and continue 
 G016,web/tests/loadsheet.spec.ts::review row totals through air pricing and import only the checked cargo
 G016,"web/tests/offers.spec.ts::record an issued offer, reprice with approval and trace customer consent to the shipment"
 G016,"web/tests/results.spec.ts::Compare the accepted air plan against live payments, then revisit the original assessment after a reversal"
+G016,web/tests/rfq.spec.ts::an air export enquiry moves through a reviewed AI claim and supplier costing into one customer job
 G017,ops/tests/test_airlimits.py::PairedProof.test_partner_and_local_on_one_flight_have_different_acceptance_deadlines
 G017,ops/tests/test_airlimits.py::PendingProof.test_scheduled_flight_needs_confirmation_and_clear_review_before_reminder
 G017,ops/tests/test_airterms.py::ProgressWords.test_air_import_prealert_replaces_booking_in_draft_current_facts_and_change_review

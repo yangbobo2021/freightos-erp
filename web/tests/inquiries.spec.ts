@@ -1,6 +1,18 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { expect } from "@playwright/test"
-import { test, button, link, dialog, field, fill, open, save, fit, unique } from "./support"
+import {
+  test,
+  button,
+  currentRecord,
+  link,
+  dialog,
+  field,
+  fill,
+  open,
+  save,
+  fit,
+  unique,
+} from "./support"
 import { portal } from "./client"
 
 test("a client checks an air request and answers a specific question from operations", async ({
@@ -30,13 +42,18 @@ test("a client checks an air request and answers a specific question from operat
     await button(guest, "提交询价").click()
     await expect(guest.locator(".cm-result")).toHaveText("已提交")
     const inquiry = guest.url().split("/").pop()
-    await p.goto("/inbox/" + inquiry)
+    await p.goto("/rfqs/" + inquiry)
+    await expect(p.locator(".rq-profile")).toContainText("客户门户")
+    await link(p, "核对原件").click()
     await expect(p.locator(".client-reference")).toContainText("Vida")
     await open(p, "向客户提问")
     await expect(field(dialog(p), "message")).toHaveValue(/体积/)
     await button(dialog(p), "英文建议").click()
     await expect(field(dialog(p), "message")).toHaveValue(/volume/)
     await save(p, "发布问题")
+    const progress = await currentRecord(p, "/rfqs/" + inquiry)
+    expect(progress.first_via).toBe("portal")
+    expect(progress.stage).toBe("waiting")
     await button(guest, "刷新").click()
     await expect(guest.locator(".ci-open")).toContainText("volume")
     await open(guest, "回复或补充", { body: "Please replace the attached list. Volume: 2.1" })
@@ -56,6 +73,9 @@ test("a client checks an air request and answers a specific question from operat
     await expect(p.locator(".enquiry-thread")).toContainText("已答复")
     await expect(p.locator(".enquiry-thread")).toContainText("Volume: 2.1")
     await expect(field(p, "volume")).toHaveValue("2.1")
+    await link(p, "询价进度").click()
+    await expect(p.locator(".rq-profile")).toContainText("补件待核对")
+    expect((await currentRecord(p, "/rfqs/" + inquiry)).first_at).toBe(progress.first_at)
   } finally {
     await guest.close()
   }

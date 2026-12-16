@@ -34,7 +34,8 @@ export const records = [
 ]
 function base(pathname: string, search: string): View {
   const parts = pathname.split("/").filter(Boolean)
-  const [key, id] = parts[0] === "work" ? parts.slice(1) : parts
+  const [name, id] = parts[0] === "work" ? parts.slice(1) : parts
+  const key = name === "rfqs" ? "inbox" : name
   const view: View = { route: /^\/(?:[a-zA-Z0-9_-]+\/?)*$/.test(pathname) ? pathname : "/" }
   if (records.includes(key)) {
     view.kind = key

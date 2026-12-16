@@ -374,6 +374,7 @@ export type Exchange = {
   release?: Publication
 }
 export interface Quote extends Pricing {
+  sourcing?: { number: string; supplier: string; service: string; reason: string } | null
   customer_terms: string
   estimated_on: string | null
   timing: {

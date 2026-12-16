@@ -254,11 +254,15 @@ export function EvidencePanel({
         {proof.to && (!active || proof.attention?.to !== proof.to) && (
           <Link className="btn" onClick={go} to={proof.to}>
             <Files size={14} />
-            {proof.to.startsWith("/analytics/branches")
-              ? t("打开分支对照", "Open comparison")
-              : report
-                ? t("打开报表", "Open report")
-                : t("打开原记录", "Open record")}
+            {proof.to.startsWith("/rfqs")
+              ? proof.to.startsWith("/rfqs/")
+                ? t("打开询价", "Open enquiry")
+                : t("查看全部匹配询价", "Open matching enquiries")
+              : proof.to.startsWith("/analytics/branches")
+                ? t("打开分支对照", "Open comparison")
+                : report
+                  ? t("打开报表", "Open report")
+                  : t("打开原记录", "Open record")}
           </Link>
         )}
         {report?.matching && (

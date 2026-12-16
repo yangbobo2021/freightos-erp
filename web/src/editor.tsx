@@ -1011,7 +1011,9 @@ export function Editor({ request, close }: { request: FormRequest; close: () => 
     : fileInput
       ? kind === "documents"
         ? t("上传单证", "Upload document")
-        : t("导入委托", "Import enquiry")
+        : request.rfq
+          ? t("新建询价", "New enquiry")
+          : t("导入委托", "Import enquiry")
       : t("新建", "New ") + t(...nouns[kind])
   return (
     <Modal

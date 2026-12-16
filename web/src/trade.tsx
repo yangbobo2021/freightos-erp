@@ -187,6 +187,19 @@ export function QuoteView({ row, run }: PanelProps<Quote>) {
           actions={actions}
         />
         <div className="stack">
+          {seller && row.enquiry && (
+            <div className="actions">
+              <Link className="link" to={"/rfqs/" + row.enquiry}>
+                {t("查看询价与采购依据", "Enquiry and sourcing evidence")} <ArrowRight size={14} />
+              </Link>
+              {row.sourcing && (
+                <small>
+                  {row.sourcing.number} · {row.sourcing.supplier} · {row.sourcing.service} ·{" "}
+                  {row.sourcing.reason}
+                </small>
+              )}
+            </div>
+          )}
           <RelatedPlans kind="quotes" row={row} />
           {row.source_changed && row.state !== "void" && (
             <Flag danger>

@@ -2,6 +2,7 @@
 import { lazy, Suspense, useLayoutEffect, useRef } from "react"
 import {
   leads,
+  desk,
   finance,
   ops,
   commercial,
@@ -31,6 +32,7 @@ import {
   FileSpreadsheet,
   Globe2,
   Inbox,
+  MessagesSquare,
   LayoutDashboard,
   LogOut,
   Map,
@@ -84,6 +86,7 @@ const Settings = lazy(() => import("./settings").then((m) => ({ default: m.Setti
 const Remittances = lazy(() => import("./ledger").then((m) => ({ default: m.Remittances })))
 const RemittanceView = lazy(() => import("./ledger").then((m) => ({ default: m.RemittanceView })))
 const Aging = lazy(() => import("./ledger").then((m) => ({ default: m.Aging })))
+const Enquiries = lazy(() => import("./rfq"))
 const Pipeline = lazy(() => import("./sales"))
 const Catalogue = lazy(() => import("./directory/catalogue"))
 const AccessGrants = lazy(() => import("./client/grants"))
@@ -124,6 +127,7 @@ function navigation(
   reporting: boolean,
   handover: boolean,
   notices: boolean,
+  enquiries: boolean,
 ): [string, Navigation[]][] {
   const entry = (kind: Kind, icon: LucideIcon, count?: number): Navigation => [
     "/" + kind,
@@ -137,6 +141,7 @@ function navigation(
       [
         ["/", LayoutDashboard, ["运营总览", "Overview"]],
         ...(planning ? [["/studio", Sparkles, ["智能作业台", "AI workbench"]] as Navigation] : []),
+        ...(enquiries ? [["/rfqs", MessagesSquare, ["客户询价", "Enquiries"]] as Navigation] : []),
         entry("inbox", Inbox, info?.mail),
         ["/decisions", CircleAlert, ["待处理", "Action center"], info?.urgent],
         ["/explore", PanelsTopLeft, ["业务视图", "Business views"]],
@@ -313,6 +318,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
     reporting,
     handover,
     noticeAccess(workspace.role),
+    desk.includes(workspace.role),
   )
   const accessible = (Object.keys(labels) as Kind[]).filter(
     (kind) =>
@@ -676,6 +682,16 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
               )}
               <Routes>
                 <Route path="/" element={<Dashboard />} />
+                {desk.includes(workspace.role) && (
+                  <Route
+                    path="/rfqs/:id?"
+                    element={
+                      <Suspense fallback={<Load />}>
+                        <Enquiries key={pathname} />
+                      </Suspense>
+                    }
+                  />
+                )}
                 <Route
                   path="/studio"
                   element={

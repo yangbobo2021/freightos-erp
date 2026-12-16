@@ -14,7 +14,7 @@ import { OriginalImage, Thread, AskClient, ReplyButton, AttachmentEvidence } fro
 import { Link, useNavigate } from "react-router-dom"
 import { Archive, Check, FileText, Paperclip, Sparkles, ArrowRight, RotateCcw } from "lucide-react"
 import { ApiError, useApp, useLang, useQuery } from "./api"
-import { documents, writers, sales, timestamp } from "./labels"
+import { desk, documents, writers, sales, timestamp } from "./labels"
 import { label, Evidence, Coverage } from "./recall/scope"
 import { ReuseControl } from "./recall/controls"
 import { describe } from "./movement"
@@ -369,6 +369,11 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
                 <Archive size={16} />
                 {t("归档", "Archive")}
               </button>
+            )}
+            {isMail && desk.includes(workspace.role) && (
+              <Link to={"/rfqs/" + row.id} className="btn">
+                {t("询价进度", "Enquiry progress")}
+              </Link>
             )}
             {isMail && edit && row.client && (
               <AskClient
