@@ -6,6 +6,7 @@ from ..sales.service import summary
 from ..sales.views import person
 from ..semantics.rfq import MEANINGS
 from . import actions, purchase, routing
+from .accessibility import availability
 from .guidance import clarify, vendor
 from .models import BidDocument
 from .progress import project, reference, released
@@ -90,4 +91,5 @@ def details(req, item, *, now):
             for e in item.rfq_events.select_related("actor__user")
         ],
     )
+    row["entry_blocks"] = availability(row)
     return row

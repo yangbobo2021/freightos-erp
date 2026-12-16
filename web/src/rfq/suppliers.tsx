@@ -204,7 +204,7 @@ export function Suppliers({ row: r, show }: { row: Dossier; show: Show }) {
   const { t } = useLang(),
     { ask } = useApp()
   const bids = r.bids || []
-  const ready = !!(r.active && r.customer_active && r.supplier_draft?.zh)
+  const ready = !!r.entry_blocks && !r.entry_blocks.supplier
   return (
     <div id="suppliers">
       <Card

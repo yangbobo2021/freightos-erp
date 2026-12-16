@@ -293,7 +293,6 @@ function Quotes({ row: r }: { row: Dossier }) {
   const { t } = useLang(),
     { open } = useApp()
   const available = r.active && r.reviewed && r.customer_active && r.stage !== "waiting"
-  const revise = r.offers?.some((q) => q.revision_needed)
   function create() {
     open({
       kind: "quotes",
@@ -318,8 +317,8 @@ function Quotes({ row: r }: { row: Dossier }) {
         </>
       }
       actions={
-        available &&
-        !revise && (
+        r.entry_blocks &&
+        !r.entry_blocks.rates && (
           <button className="btn tiny" onClick={create}>
             <Plus size={14} />
             {t("创建报价", "Create quote")}
@@ -495,8 +494,8 @@ export function RecordPage({ id }: { id: string }) {
   const [selected, choose] = useState<{ row: Dossier; command: Selection }>()
   useFresh(retry, !!selected)
   useEffect(() => {
-    if (hash === "#suppliers" && r?.id)
-      document.getElementById("suppliers")?.scrollIntoView({ block: "start" })
+    if (["#suppliers", "#customer-offers"].includes(hash) && r?.id)
+      document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" })
   }, [hash, r?.id])
   if (!r)
     return (
@@ -601,7 +600,9 @@ export function RecordPage({ id }: { id: string }) {
             {r.basis && (
               <>
                 <Suppliers row={r} show={show} />
-                <Quotes row={r} />
+                <div id="customer-offers">
+                  <Quotes row={r} />
+                </div>
               </>
             )}
           </div>

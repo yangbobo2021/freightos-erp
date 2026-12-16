@@ -18,6 +18,7 @@ from ..models import CURRENCIES
 from ..movement import Basis
 from ..sales import offers
 from . import actions, purchase
+from .accessibility import procurement_ready
 from .models import BidDocument, BidSelection, SupplierBid
 
 
@@ -80,12 +81,7 @@ def target(req, item, pk):
 
 def request_price(req, item):
     case, data = actions.checked(req, item, Enquire)
-    if not (
-        item.reviewed_by_id
-        and item.customer_id
-        and item.customer.active
-        and all(item.fields.get(k) for k in REQUIRED)
-    ):
+    if not procurement_ready(item):
         raise ValidationError("请先核对客户、路线、品名、货类、装载单元及数量。")
     party = resolve(req, "carrier", data.pop("party")) if "party" in data else {}
     if party and party["name"] != data["supplier"]:

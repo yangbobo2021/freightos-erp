@@ -285,6 +285,7 @@ export type Dossier = Entry & {
   portal: boolean
   attachment_count: number
   draft: Partial<Record<Lang, string>>
+  entry_blocks?: Partial<Record<"supplier" | "rates" | "select" | "compare" | "reply", [string, string]>>
   supplier_draft?: Partial<Record<Lang, string>>
   questions: { message: string; answered_id: number | null; created_at: string; id: number }[]
   replies: { id: number; subject: string; created_at: string; edition: number }[]
