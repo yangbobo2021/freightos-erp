@@ -80,6 +80,13 @@ class ReplyDetail(RecordSerializer):
 
 
 class MailDetail(MailSerializer):
+    channel = serializers.SerializerMethodField()
+
+    def get_channel(self, obj):
+        from .rfq.progress import source
+
+        return source(obj)
+
     scan_review = serializers.SerializerMethodField()
 
     def get_scan_review(self, obj):

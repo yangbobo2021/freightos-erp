@@ -17,7 +17,8 @@ import { ApiError, useApp, useLang, useQuery } from "./api"
 import { desk, documents, writers, sales, timestamp } from "./labels"
 import { label, Evidence, Coverage } from "./recall/scope"
 import { ReuseControl } from "./recall/controls"
-import { describe } from "./movement"
+import { describe, nameOf } from "./movement"
+import { channels } from "./rfq/data"
 import { DownloadButton, Flag, Heading, Spinner, Status, useSubmit, DetailList } from "./ui"
 import { RelatedCard, Card, See, Difference, type PanelProps } from "./panels"
 import { CustomerField, ReviewFields } from "./editor"
@@ -326,7 +327,9 @@ export function ReviewView({ row, run }: PanelProps<Mail | Doc>) {
           <>
             {row.number} ·{" "}
             {isMail ? (
-              row.sender || t("手动导入", "Manual import")
+              [nameOf(t, channels, row.channel), row.client?.contact || row.sender]
+                .filter(Boolean)
+                .join(" · ")
             ) : (
               <>
                 <See kind="shipments" id={row.shipment} tab="documents">

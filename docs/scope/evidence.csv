@@ -712,6 +712,7 @@ F089,ops/tests/test_rfq.py::CustomerChannel.test_shared_questions_count_as_respo
 F089,web/tests/clientquotes.spec.ts::a buyer follows a released air tariff back to the request and accepts before conversion
 F089,web/tests/clientrates.spec.ts::client uses released tariff with live estimates and old visibility ends on withdrawal
 F089,web/tests/inquiries.spec.ts::a client checks an air request and answers a specific question from operations
+F089,web/tests/portalrfq.spec.ts::customer and forwarder complete the same portal enquiry without sharing procurement
 F094,ops/tests/test_supply.py::SupplyTests.test_channel_sale_and_incremental_factory_handovers
 F094,ops/tests/test_supply.py::SupplyTests.test_qualify_products_order_changes_and_two_responses
 F094,web/tests/supply.spec.ts::confirm a purchase order with both parties and allocate ready goods to a new shipment
@@ -883,6 +884,7 @@ F115,web/tests/firstwork.spec.ts::Open the first ocean export enquiry and choose
 F115,web/tests/inquiries.spec.ts::a client checks an air request and answers a specific question from operations
 F115,"web/tests/offers.spec.ts::record an issued offer, reprice with approval and trace customer consent to the shipment"
 F115,web/tests/pipeline.spec.ts::qualify an opportunity and follow an air quote through approval into a shipment
+F115,web/tests/portalrfq.spec.ts::customer and forwarder complete the same portal enquiry without sharing procurement
 F115,web/tests/rfq.spec.ts::an air export enquiry moves through a reviewed AI claim and supplier costing into one customer job
 F115,web/tests/rfq.spec.ts::an ocean import keeps the promised clock and original owner when a manager reopens a loss
 F115,web/tests/rfq.spec.ts::paste a request into the assistant and review the original before starting any clocks
@@ -898,6 +900,7 @@ F116,ops/tests/test_sourcing.py::Sourcing.test_ocean_import_weight_measure_minim
 F116,ops/tests/test_sourcing.py::Sourcing.test_only_comparable_current_bids_rank_and_supplement_stops_old_selection
 F116,ops/tests/test_sourcing.py::Sourcing.test_repricing_validity_and_correction_preserve_supplier_history
 F116,"web/tests/offers.spec.ts::record an issued offer, reprice with approval and trace customer consent to the shipment"
+F116,web/tests/portalrfq.spec.ts::customer and forwarder complete the same portal enquiry without sharing procurement
 F116,web/tests/rfq.spec.ts::an air export enquiry moves through a reviewed AI claim and supplier costing into one customer job
 F117,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
 F117,ops/tests/test_allotments.py::ContractTests.test_contract_only_for_assigned_customer_and_versioned_independent_approval
@@ -1709,6 +1712,7 @@ G016,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile th
 G016,"web/tests/impact.spec.ts::Review a new air rate, recalculate and continue from a confirmed quote to a verified job plan"
 G016,web/tests/loadsheet.spec.ts::review row totals through air pricing and import only the checked cargo
 G016,"web/tests/offers.spec.ts::record an issued offer, reprice with approval and trace customer consent to the shipment"
+G016,web/tests/portalrfq.spec.ts::customer and forwarder complete the same portal enquiry without sharing procurement
 G016,"web/tests/results.spec.ts::Compare the accepted air plan against live payments, then revisit the original assessment after a reversal"
 G016,web/tests/rfq.spec.ts::an air export enquiry moves through a reviewed AI claim and supplier costing into one customer job
 G016,web/tests/rfq.spec.ts::paste a request into the assistant and review the original before starting any clocks

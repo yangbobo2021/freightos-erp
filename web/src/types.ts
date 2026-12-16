@@ -745,6 +745,7 @@ export interface EnquiryReply extends Row {
   previous: Record<string, string>
 }
 export interface Mail extends Row {
+  channel: string
   scan_review?: import("./scan/data").RecordOfScan | null
   client?: {
     contact: string

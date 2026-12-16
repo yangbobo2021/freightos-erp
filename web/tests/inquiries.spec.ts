@@ -45,6 +45,7 @@ test("a client checks an air request and answers a specific question from operat
     await p.goto("/rfqs/" + inquiry)
     await expect(p.locator(".rq-profile")).toContainText("客户门户")
     await link(p, "核对原件").click()
+    await expect(p.locator(".heading .subtitle")).toContainText("客户门户 · Vida")
     await expect(p.locator(".client-reference")).toContainText("Vida")
     await open(p, "向客户提问")
     await expect(field(dialog(p), "message")).toHaveValue(/体积/)

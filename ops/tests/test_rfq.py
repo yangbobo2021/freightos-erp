@@ -64,6 +64,7 @@ class CustomerDesk(DeskTools, Act, IntakeCase):
             dict(customer=self.client_org["id"], fields=mail["fields"]),
             version=mail["version"],
         )
+        self.assertEqual(review["channel"], initial["channel"])
         self.assertEqual(self.agenda("unowned")[0]["number"], review["number"])
         self.assertEqual(self.agenda("mine"), [])
         self.assertEqual(self.enquiries(scope="unowned", mode="air", destination="DE")["count"], 1)
@@ -309,6 +310,8 @@ class CustomerChannel(DeskTools, PortalCase):
         )
         item = self.desk(mail)
         self.assertEqual(item["channel"], "portal")
+        inbox = self.call("get", f"inbox/{mail['id']}")
+        self.assertEqual(inbox["channel"], item["channel"])
         self.command(
             item,
             "contact",
