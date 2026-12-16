@@ -39,11 +39,23 @@
 
 当维护者明确选择真实模型验收时，工具应以独立的虚构培训机构、有限请求和真实浏览器核对多目标答复、追问、实际入口及业务副作用，排除模拟或降级通过 [[quality-2](quality.md#quality-2)]。
 
+### capabilities-11
+
+当同一请求包含依赖条件或限制时，系统应保留相应原话，阻止缺少前项依据的后续建议冒充可办理结果。
+
+### capabilities-12
+
+当成员要求核对更正影响时，系统应按授权对象复用更正规则展示可验证的金额变化、受限原因与凭据，保留确认前的原始账款 [[settlement-5](settlement.md#settlement-5)]。
+
 ## 验证
 
 ### capabilities-9
 
 集成测试应验证能力发现 [[capabilities-1](#capabilities-1)]、问题覆盖 [[capabilities-2](#capabilities-2)]、回查边界 [[capabilities-6](#capabilities-6)] 和显式降级 [[capabilities-7](#capabilities-7)]，以跨模块未知问法和错误模型提议校验。
+
+### capabilities-13
+
+集成测试应核对依赖无法满足时的独立回答 [[capabilities-11](#capabilities-11)] 和授权范围内的更正测算 [[capabilities-12](#capabilities-12)]。
 
 ### capabilities-10
 

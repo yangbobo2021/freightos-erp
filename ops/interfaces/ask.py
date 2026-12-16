@@ -175,7 +175,7 @@ class WorkAssistant(Assistant):
                 request.data.pop("context", None)
                 request.data.pop("shipment", None)
             request.data["question"] = text
-            topic = guide.kind(text)
+            topic = "" if native_model else guide.kind(text)
             pasted = rfq_terms.INTAKE.fullmatch(text)
             if pasted:
                 # The delimited text is source evidence, not a request for a remote read.

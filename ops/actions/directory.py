@@ -36,7 +36,9 @@ class Directory:
         self.terms = definitions(role)
         self.paths = {}
         for path in paths:
-            if path.command not in self.commands:
+            if not path.command and path.read_term not in self.terms:
+                continue
+            if path.command and path.command not in self.commands:
                 continue
             if path.key in self.paths or path.key in self.terms or path.key.startswith("do."):
                 raise ValueError("Ambiguous business capability")
@@ -120,6 +122,7 @@ class Directory:
                 route=[caption, title],
                 subject=cmd.kind,
                 target=not cmd.creates,
+                entry_only=True,
             )
         data.update(key=key, category=category, follows=self.next_for(key))
         data["revision"] = digest(data)[:16]

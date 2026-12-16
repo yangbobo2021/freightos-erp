@@ -2,6 +2,7 @@
 """Product-level regression for goal coverage. Fake only the remote transport."""
 
 import json
+from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import uuid4
@@ -18,7 +19,7 @@ from ops.rfq.models import SupplierBid
 from .test_agent import AgentCase
 from .test_bigmodel import SETTINGS, result
 from .test_correspondence import IntakeCase
-from .test_rfq import DeskTools
+from .test_rfq import DeskTools, ahead
 
 QUESTION = "比选有效运价如何在系统中操作？\n向供应商询价在系统中如何操作？"
 RATES = "rfq.rates"
@@ -62,6 +63,7 @@ class CapabilityDialogue(DeskTools, IntakeCase, AgentCase):
         key=None,
         lang="zh",
         share=False,
+        subject="inbox",
     ):
         work = dict(
             agent=dict(version=2, review_steps=review, share_counts=share),
@@ -72,9 +74,9 @@ class CapabilityDialogue(DeskTools, IntakeCase, AgentCase):
             work["thread"] = previous["work"]["uid"]
         if selection is not None:
             work["view"] = dict(
-                route="/rfqs",
-                kind="inbox",
-                selected=[dict(kind="inbox", id=m["id"]) for m in selection],
+                route="/rfqs" if subject == "inbox" else "/" + subject,
+                kind=subject,
+                selected=[dict(kind=subject, id=m["id"]) for m in selection],
             )
         return self.answer(
             dict(mode="bigmodel", question=text, lang=lang, chat_scope=self.grant, work=work),
@@ -159,6 +161,9 @@ class CapabilityDialogue(DeskTools, IntakeCase, AgentCase):
             (goal("how", "do.rfqs.send_external", part=2, text="伪造的按钮"), "unsupported"),
             (goal("how", SUPPLIER, part=2, text="已经替你发信"), "unsafe"),
             (goal("how", SUPPLIER, part=2, text="https://invalid.example/"), "unsafe"),
+            (goal("how", SUPPLIER, part=2, text="点击「一键发送邮件」"), "unsafe"),
+            (goal("how", RATES, part=2, text="用同一步搪塞另一项目标。"), "conflict"),
+            (goal("anything", SUPPLIER, part=2, text="格式错误的目标"), "format"),
         ]:
             goals = [goal("how", RATES, text="先看运价有效期。")]
             if bad:
@@ -364,3 +369,142 @@ class CapabilityDialogue(DeskTools, IntakeCase, AgentCase):
             self.assertEqual(reply["model_call"]["status"], "failed")
             self.http.assert_called_once()
             self.assertFalse(SupplierBid.objects.exists())
+
+    def test_explicit_reference_cannot_silently_fall_back_to_selected_enquiry(self):
+        selected = self.send(self.letter)
+        self.checked(selected)
+        actual = self.send({**self.letter, "subject": "Another booking"})
+        self.http.return_value = proposed(goal("prepare", SUPPLIER))
+        answer = self.query(f"帮我准备 {actual['number']} 的草稿", selection=[selected])
+        row = answer["agent"]["goals"][0]
+        self.assertEqual(row["status"], "blocked")
+        self.assertEqual(row["cards"][0]["changed"], "explicit")
+        self.assertEqual(row["cards"][0]["record"], actual["number"])
+        self.assertNotIn("document", row["cards"][0])
+        self.assertTrue(
+            WorkTurn.objects.get().references.filter(kind="inbox", target=actual["id"]).exists()
+        )
+        for target in ("E99999999999", actual["number"] + " 和 " + selected["number"]):
+            row = self.query(f"{target} 帮我准备草稿", selection=[selected])["agent"]["goals"][0]
+            self.assertNotIn("document", row["cards"][0])
+            self.assertEqual(row["reason"], "selection")
+        self.assertFalse(SupplierBid.objects.exists() or Quote.objects.exists())
+
+    def test_dependent_goal_pauses_without_losing_an_independent_live_read(self):
+        self.http.return_value = proposed(
+            goal("inspect", SUPPLIER),
+            dict(goal("prepare", SUPPLIER, part=2), after=[1], limits=[3]),
+            goal("read", "get_me", part=4),
+        )
+        answer = self.query("请确认条件。满足才起草。别发。顺便告诉我登录人是谁？")
+        rows = answer["agent"]["goals"]
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(rows[0]["reason"], "selection")
+        self.assertEqual(rows[1]["reason"], "dependency")
+        self.assertIn("别发", rows[1]["subject"])
+        self.assertEqual(rows[2]["status"], "grounded")
+        self.assertIn(self.owner.username, answer["answer"])
+        self.assertNotIn("interaction", answer)
+        self.assertNotIn("document", rows[1])
+        self.assertFalse(SupplierBid.objects.exists() or Quote.objects.exists())
+
+    def test_comparison_review_shares_only_outcome_category_and_preserves_exact_local_totals(self):
+        mail = self.send(self.letter)
+        self.checked(mail)
+
+        def bid(supplier, cost, days, currency):
+            current = self.command(
+                self.desk(mail),
+                "source",
+                dict(
+                    supplier=supplier,
+                    service="Airport",
+                    due_at=ahead(120),
+                    channel="email",
+                    evidence="Private mail",
+                ),
+            )["bid"]
+            self.command(
+                self.desk(mail),
+                "bid",
+                dict(
+                    bid=current,
+                    status="priced",
+                    evidence="Private reply",
+                    terms=dict(
+                        currency=currency,
+                        carrier="Airline",
+                        rate_basis="job",
+                        buy=cost,
+                        valid_until=str(self.day + timedelta(days=12)),
+                        transit_days=days,
+                    ),
+                ),
+            )
+
+        question = "这两家谁到得快？比便宜那家贵多少？仅比较，别动报价。"
+        plan = proposed(dict(goal("read", "compare_bids", part=[1, 2]), limits=[3]))
+        bid("Regular", "562.50", 4, "USD")
+        bid("Alternate", "20", 3, "EUR")
+        self.http.return_value = plan
+        incomplete = self.query(question, selection=[mail], review=True)
+        self.assertEqual(incomplete["agent"]["pending"], 1)
+        self.assertEqual(incomplete["agent"]["goals"][0]["reason"], "comparison")
+        self.assertEqual(len(incomplete["model_calls"]), 1)
+        bid("Express", "627.60", 2, "USD")
+        self.http.side_effect = [plan, review((True, "时间和成本需要取舍，请按交期决定。"))]
+        answer = self.query(question, selection=[mail], review=True)
+        self.assertEqual(answer["agent"]["pending"], 0)
+        self.assertEqual(
+            self.packets()[1]["observations"]["1"]["comparisons"], ["cost_speed_tradeoff"]
+        )
+        for word in (
+            "562.50",
+            "627.60",
+            "65.10",
+            "Express",
+            "Regular",
+            mail["number"],
+            "Private mail",
+            "Private reply",
+        ):
+            self.assertNotIn(word, str(self.packets()))
+        for word in ("Express", "Regular", "早 2 天", "USD 65.10", "时间和成本需要取舍"):
+            self.assertIn(word, answer["answer"])
+        self.assertFalse(Quote.objects.exists())
+        self.assertNotIn("interaction", answer)
+        self.assertEqual(len(answer["proof"]["rows"]), 3)
+        self.assertEqual(SupplierBid.objects.count(), 3)
+
+    def test_action_draft_requires_agreement_with_view_api_and_does_not_execute(self):
+        mail = self.send(self.letter)
+        command = "do.rfqs.assign"
+        suggestion = proposed(goal("prepare", command))
+        self.http.return_value = suggestion
+        denied = self.query("介绍一下怎么分派就好", selection=[mail])
+        self.assertNotIn("interaction", denied)
+        self.assertEqual(denied["agent"]["pending"], 1)
+        self.http.return_value = proposed(goal("prepare", "do.quotes.create"))
+        wrong = self.query("帮我认领这份询价", selection=[mail])
+        self.assertNotIn("interaction", wrong)
+        self.http.side_effect = [suggestion, review((False, "请核对用户要求。"))]
+        stopped = self.query("帮我认领这份询价", selection=[mail], review=True)
+        self.assertNotIn("interaction", stopped)
+        self.assertEqual(stopped["agent"]["pending"], 1)
+        self.http.side_effect = None
+        self.http.return_value = suggestion
+        answer = self.query("帮我认领这份询价", selection=[mail])
+        self.assertEqual(answer["agent"]["pending"], 0, answer["answer"])
+        form = answer["interaction"]["draft"]
+        self.assertEqual(form["action"], "rfqs.assign")
+        self.assertEqual(form["target"], mail["id"])
+        self.assertEqual(form["arguments"]["owner"], self.me.pk)
+        self.assertIsNone(self.desk(mail)["owner"])
+        preview = self.create(
+            "threads/" + answer["work"]["uid"] + "/preview",
+            dict(form, channel="ai"),
+            version=answer["work"]["version"],
+        )
+        self.assertTrue(preview["proposal"])
+        self.assertIsNone(self.desk(mail)["owner"])
+        self.assertFalse(Quote.objects.exists() or SupplierBid.objects.exists())

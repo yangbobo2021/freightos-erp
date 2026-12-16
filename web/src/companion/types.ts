@@ -173,7 +173,10 @@ export type Capability = {
   meaning?: string
   step?: string
   revision: string
-  changed?: "record" | "version"
+  changed?: "record" | "version" | "explicit"
+  entry_only?: boolean
+  summary?: string
+  impact?: { label: string; before: string; after: string; to?: string }[]
   record?: string
   version?: number
   issue?: string

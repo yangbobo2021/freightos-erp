@@ -95,6 +95,24 @@ def freeze(ctx, read):
     return value
 
 
+def comparison_category(item):
+    """Project only a finite conclusion; suppliers and quantities always stay local."""
+    bids = item["bids"]
+    groups = list(tradeoffs(bids))
+    if not groups:
+        return (
+            "different_services_or_currencies"
+            if sum(not b["block"] for b in bids) > 1
+            else "insufficient_eligible_bids"
+        )
+    if len(groups) > 1:
+        return "separate_comparison_groups"
+    ties = groups[0]["ties"]
+    if ties:
+        return "tied_on_both" if ties > 1 else "same_bid_cheapest_and_fastest"
+    return "cost_speed_tradeoff"
+
+
 def comparisons(item, q, values):
     bids = item["bids"]
     groups = list(tradeoffs(bids))
@@ -329,6 +347,14 @@ def single(ctx, q, text, lookup, *, focus=""):
             )
         )
         shown = comparisons(row, q, values)
+        if focus:
+            proof["comparison"] = comparison_category(row)
+            notes.append(
+                q.t(
+                    "到达时间按备货日和运输时效估算，需另向供应商确认。",
+                    "Arrival is estimated from readiness and transit time. Confirm with the supplier.",
+                )
+            )
         rows = bid_rows(row, q, shown)
         link.extend(dict(bid=b["id"]) for b in shown)
         if not focus and (not count or "草稿" in text or "draft" in text):

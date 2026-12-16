@@ -144,3 +144,30 @@
     width: 100%;
   }
 }
+
+.pf-goals .pf-goal-summary {
+  margin-top: 6px;
+  font-weight: 520;
+}
+.pf-goals .pf-impact {
+  display: grid;
+  margin-block: 10px;
+  border: 1px solid var(--line);
+  padding: 10px;
+  border-radius: 6px;
+  background: white;
+  overflow-wrap: anywhere;
+}
+.pf-goals .pf-impact dl {
+  margin: 0;
+  font-size: 13px;
+}
+.pf-goals .pf-impact dl > div {
+  padding-top: 7px;
+  margin-top: 7px;
+  border-top: 1px solid var(--line);
+}
+.pf-goals .pf-impact dd {
+  font-variant-numeric: tabular-nums;
+  margin: 3px 0 0;
+}

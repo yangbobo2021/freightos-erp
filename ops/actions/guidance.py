@@ -18,6 +18,8 @@ class Path:
     follows: tuple[str, ...] = ()
     # Only a module resolver can add a current record, a blocker or an editable document.
     inspect: object = None
+    reference: str = ""
+    read_term: str = ""
 
     def describe(self, en):
         return dict(

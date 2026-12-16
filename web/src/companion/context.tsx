@@ -191,8 +191,8 @@ export function ContextPanel({
               </label>
               <p>
                 {t(
-                  "需要时再发送一次本次问题、所用工具名称、产品说明和可用状态。不会附带业务原文、金额或编号。与工作量建议合计每轮最多两次请求，可能增加费用。此浏览器记住选择。",
-                  "When needed, resend this question, tool names, product instructions and availability. No record text, amounts or IDs are attached. Up to two requests per turn including workload advice. Extra costs may apply. Saved in this browser.",
+                  "需要时再发送一次本次问题、工具名称、操作说明、可用状态和比选结论类别（如成本与时效需要取舍）。不会附带业务原文、金额或编号。与工作量建议合计每轮最多两次请求，可能增加费用。此浏览器记住选择。",
+                  "When needed, resend this question, tool names, instructions, availability and the comparison category (such as a cost vs speed trade-off). No record text, amounts or IDs attached. Up to two requests per turn including workload advice. Extra costs may apply. Saved in this browser.",
                 )}
               </p>
               <label className="pf-context-permission">

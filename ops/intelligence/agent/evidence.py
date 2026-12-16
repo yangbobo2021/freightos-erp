@@ -1,17 +1,59 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Resolve declarative UI paths and facts under today's grants; never trust a model URL."""
 
+import re
+
 from ...access import Conflict
+from ...application.history import permitted
 from ...foundation.fingerprints import digest
 from . import records
 
+NUMBER = re.compile(r"(?<![a-z0-9])([a-z]{1,5})(\d{7,20})(?![a-z0-9])", re.I | re.ASCII)
+QUOTED = re.compile(r'「([^」\n]+)」|【([^】\n]+)】|“([^”\n]+)”|"([^"\n]+)"')
 
-def inspect(ctx, key, prepare):
+
+def sourced_labels(prose, cards, source):
+    # A quoted control must occur in the actual product data or in the
+    # user's question. Never let a model supply its own navigation target.
+    if not cards:
+        return True
+    labels = [source]
+    for card in cards:
+        labels.extend(lines(card))
+    return all(
+        any(value.casefold() in text.casefold() for text in labels if text)
+        for match in QUOTED.finditer(prose)
+        for value in match.groups()
+        if value
+    )
+
+
+def selection(ctx, path, source):
+    if path.reference:
+        targets = {
+            (prefix + digits).upper()
+            for prefix, digits in NUMBER.findall(source)
+            if prefix.upper() == path.reference
+        }
+        if len(targets) > 1:
+            return []
+        if targets:
+            # Never silently fall back to a page record for an inaccessible
+            # or stale explicit number.
+            return list(
+                permitted(ctx.req, path.subject)
+                .qs.filter(number=targets.pop())
+                .values_list("pk", flat=True)[:2]
+            )
+    return records.chosen(ctx, path.subject)
+
+
+def inspect(ctx, key, prepare, source):
     card = ctx.catalog.card(key)
     path = ctx.catalog.paths.get(key)
     if not path or not path.inspect:
         return card
-    selected = records.chosen(ctx, path.subject)
+    selected = selection(ctx, path, source)
     if len(selected) != 1:
         card["selection_required"] = True
         if path.anchor:
@@ -35,7 +77,10 @@ def inspect(ctx, key, prepare):
     ctx.checks.append(check)
     current = {"kind": path.subject, "id": pk, "basis": observation["basis"]}
     previous = ctx.history.get("choice_target")
-    if previous and previous != current:
+    screen = records.chosen(ctx, path.subject)
+    if screen and screen != [pk]:
+        card["changed"] = "explicit"
+    elif previous and previous != current:
         card["changed"] = (
             "record"
             if previous.get("id") != pk or previous.get("kind") != path.subject
@@ -57,6 +102,10 @@ def describe(card):
         static["state"] = "unselected"
     elif card.get("record"):
         static["state"] = "blocked" if card.get("issue") else "available"
+        if card.get("impact"):
+            static["impact"] = "Verified locally. Exact before and after values shown to user."
+        if card.get("document"):
+            static["draft"] = "Prepared locally for editing. Not submitted."
     return static
 
 
@@ -68,5 +117,7 @@ def lines(card):
         " → ".join(card["route"]),
         card.get("issue") or card["condition"],
         card["effect"],
+        card.get("summary", ""),
+        *(f"{r['label']} · {r['before']} → {r['after']}" for r in card.get("impact", [])),
         card.get("document", ""),
     ]

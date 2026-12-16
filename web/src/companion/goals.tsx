@@ -90,9 +90,14 @@ function Source({
       </div>
       {card.changed && (
         <p className="pf-goal-note">
-          {card.changed === "record"
-            ? t("已切换记录，以下按当前选择核对。", "Selection changed. Checked the current record.")
-            : t("业务有更新，以下按最新资料核对。", "Data changed. Current details checked.")}
+          {card.changed === "explicit"
+            ? t(
+                "问题中指定了另一份记录，以下按指定编号核对。",
+                "Checked the number in your question. It differs from the page selection.",
+              )
+            : card.changed === "record"
+              ? t("已切换记录，以下按当前选择核对。", "Selection changed. Checked the current record.")
+              : t("业务有更新，以下按最新资料核对。", "Data changed. Current details checked.")}
         </p>
       )}
       {card.record && (
@@ -107,6 +112,39 @@ function Source({
           {card.issue}
         </p>
       )}
+      {card.summary && <p className="pf-goal-summary">{card.summary}</p>}
+      {card.impact && card.impact.length > 0 && (
+        <section className="pf-impact" aria-label={t("影响预览", "Impact preview")}>
+          <b>{t("影响预览", "Impact preview")}</b>
+          <small>{t("当前 → 预计变化后 · 尚未执行", "Now → projected · not executed")}</small>
+          <dl>
+            {card.impact.map((line, i) => (
+              <div key={i}>
+                <dt>
+                  {line.to ? (
+                    <Link className="link" to={line.to} onClick={leave}>
+                      {line.label} ↗
+                    </Link>
+                  ) : (
+                    line.label
+                  )}
+                </dt>
+                <dd>
+                  <span>{line.before}</span> → <strong>{line.after}</strong>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+      {card.entry_only && (
+        <small>
+          {t(
+            "业务目录入口，具体操作须在页面核对。",
+            "Module entry. Check the available controls on the page.",
+          )}
+        </small>
+      )}
       {card.route && (
         <ol className="pf-breadcrumb" aria-label={t("操作路径", "Steps")}>
           {card.route.map((step, i) => (
@@ -117,7 +155,7 @@ function Source({
           ))}
         </ol>
       )}
-      {!hasText || term || card.issue ? (
+      {!hasText || term || card.issue || card.impact ? (
         contents
       ) : (
         <details>

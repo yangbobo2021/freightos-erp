@@ -30,7 +30,7 @@ PURPOSES = {
     "answer": "业务问答|Business question",
 }
 SCOPES = {
-    "tool_results": "本次问题、产品操作说明和工具可用状态|Question, product procedures and tool availability",
+    "tool_results": "本次问题、产品操作说明、工具可用状态和比选结论类别|Question, procedures, tool availability and comparison category",
     "context": "本次问题、机构时钟、岗位、视图类别、计划条件与可用工具|Question, office clock, role, view type, planning conditions and available tools",
     "context_counts": "问答上下文及本人工作分类计数|Conversation context and personal work counts",
     "plan_counts": "计划分类计数与可选建议|Planning counts and available recommendations",

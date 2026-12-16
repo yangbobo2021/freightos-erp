@@ -64,6 +64,7 @@ PATHS = (
         "customer-offers",
         ("rfq.supplier",),
         observe,
+        reference="E",
     ),
     Path(
         "rfq.supplier",
@@ -83,6 +84,7 @@ PATHS = (
         "suppliers",
         ("rfq.reply", "rfq.compare"),
         observe,
+        reference="E",
     ),
     Path(
         "rfq.reply",
@@ -96,6 +98,7 @@ PATHS = (
         "suppliers",
         ("rfq.compare",),
         observe,
+        reference="E",
     ),
     Path(
         "rfq.compare",
@@ -109,6 +112,7 @@ PATHS = (
         "suppliers",
         ("rfq.select",),
         observe,
+        reference="E",
     ),
     Path(
         "rfq.select",
@@ -122,6 +126,7 @@ PATHS = (
         "suppliers",
         (),
         observe,
+        reference="E",
     ),
 )
 

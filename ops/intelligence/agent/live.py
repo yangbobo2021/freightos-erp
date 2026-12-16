@@ -118,3 +118,27 @@ def read(parent, q, name, text, *, editable=False):
             return None
         parent.draft = ctx.draft
     return result
+
+
+def form(ctx, q, command):
+    """A proposal and an independently bound View API action must agree.
+
+    Nothing from a model can supply the target, field values, version or recipient.
+    Keep the same business validators as manual entry and local assistance.
+    """
+    if ctx.draft or enquiries.occupied(ctx):
+        return None
+    bound = ctx.adjust(q.text, True)
+    if bound:
+        draft = (bound.get("interaction") or {}).get("draft") or {}
+        return bound if draft.get("action") == command else None
+    local = copy(ctx)
+    local.draft = None
+    identified = intent.identify(local, q.text)
+    if not identified or identified.tool not in (knowledge.ENQUIRIES, "prepare_action"):
+        return None
+    result = tools.execute(local, q, identified)
+    if not local.draft or local.draft["action"] != command:
+        return None
+    ctx.draft = local.draft
+    return result

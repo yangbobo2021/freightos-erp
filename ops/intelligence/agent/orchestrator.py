@@ -11,6 +11,18 @@ from . import advice, calendar, deliberation, evidence, intent, knowledge, live,
 from .registry import title
 
 REASONS = {
+    "format": (
+        "这一项的模型回复格式不完整，无法安全采用。",
+        "This part of the model response was incomplete and could not be used.",
+    ),
+    "dependency": (
+        "请先核实前一项所需的依据，再继续这一步。",
+        "Resolve the required earlier step before proceeding.",
+    ),
+    "comparison": (
+        "当前缺少同服务、同币种的有效回价组合，无法确认差额。",
+        "No eligible pair shares a service and currency. The difference is unverified.",
+    ),
     "uncovered": (
         "这部分要求没有对应的回答，请保留原条件单独追问。",
         "This part has no answer yet. Ask it separately with its constraints.",
@@ -55,7 +67,7 @@ REASONS = {
 
 
 def issue(row, q, reason):
-    row.update(status="pending", reason=reason, note=q.t(*REASONS[reason]))
+    row.update(status="pending", reason=reason, note=q.t(*REASONS[reason]), text="")
 
 
 def missing(q, i, part, reason="uncovered"):
@@ -64,11 +76,19 @@ def missing(q, i, part, reason="uncovered"):
     return row
 
 
-def available(ctx, q, goal, parts, results):
+def available(ctx, q, goal, parts, results, rows):
+    if goal.get("invalid"):
+        ids = goal["parts"] or [i for i in parts if not any(i in r["parts"] for r in rows)]
+        ids = ids or list(parts)
+        return dict(missing(q, ids[0], "\n".join(parts[i] for i in ids), "format"), parts=ids)
     kind = goal["kind"]
-    source = "\n".join(parts[i] for i in sorted(goal["parts"]))
+    limits = [i for i in goal.get("limits", []) if i not in goal["parts"]]
+    source = "\n".join(parts[i] for i in sorted([*goal["parts"], *limits]))
     row = dict(
         parts=goal["parts"],
+        limits=limits,
+        after=goal.get("after", []),
+        order=len(rows) + 1,
         subject=source,
         kind=kind,
         status="grounded",
@@ -76,6 +96,9 @@ def available(ctx, q, goal, parts, results):
         reads=[],
         text="",
     )
+    if any(rows[i - 1]["status"] != "grounded" for i in row["after"]):
+        issue(row, q, "dependency")
+        return row
     keys = goal["keys"]
     prose = goal["text"].strip()
     valid = deliberation.permitted_text(prose)
@@ -101,7 +124,7 @@ def available(ctx, q, goal, parts, results):
                     ctx,
                     q,
                     key,
-                    q.text if key == knowledge.ENQUIRIES else source,
+                    q.text if key == knowledge.ENQUIRIES or kind == "prepare" else source,
                     editable=kind == "prepare",
                 )
             except (calendar.Unclear, ValidationError, NotFound, PermissionDenied, Http404):
@@ -110,6 +133,9 @@ def available(ctx, q, goal, parts, results):
                 issue(row, q, "scope")
                 continue
             proof = result.get("proof") or {}
+            category = (proof.get("rfq") or {}).get("comparison")
+            if category in ("different_services_or_currencies", "insufficient_eligible_bids"):
+                issue(row, q, "comparison")
             if result.get("interaction") and any(v.get("interaction") for v in results):
                 issue(row, q, "scope")
                 continue
@@ -121,6 +147,7 @@ def available(ctx, q, goal, parts, results):
                     title=proof.get("title", ""),
                     to=proof.get("to", ""),
                     index=len(results) - 1,
+                    comparison=category,
                 )
             )
             if not (
@@ -139,7 +166,7 @@ def available(ctx, q, goal, parts, results):
         if not card:
             issue(row, q, "unsupported")
             continue
-        if kind == "read":
+        if kind == "read" and not (key in ctx.catalog.paths and ctx.catalog.paths[key].inspect):
             issue(row, q, "scope")
             continue
         if card["category"] == "term" and kind not in ("define", "open"):
@@ -147,18 +174,33 @@ def available(ctx, q, goal, parts, results):
                 issue(row, q, "method")
             continue
         if card["category"] != "term":
-            card = evidence.inspect(ctx, key, kind == "prepare")
-            if kind in ("inspect", "prepare") and card.get("selection_required"):
+            try:
+                card = evidence.inspect(ctx, key, kind == "prepare", source)
+                if (
+                    kind == "prepare"
+                    and not card.get("document")
+                    and not card.get("issue")
+                    and card.get("command")
+                    and not card.get("selection_required")
+                    and not any(r.get("interaction") for r in results)
+                    and (bound := live.form(ctx, q, card["command"]))
+                ):
+                    results.append(bound)
+                    card["form_ready"] = True
+            except (ValidationError, NotFound, PermissionDenied, Http404):
+                issue(row, q, "scope")
+                continue
+            if kind in ("read", "inspect", "prepare") and card.get("selection_required"):
                 issue(row, q, "selection")
             elif card.get("issue") and row["status"] != "pending":
                 row["status"] = "blocked"
-            elif kind == "prepare" and not card.get("document"):
+            elif kind == "prepare" and not (card.get("document") or card.get("form_ready")):
                 issue(row, q, "draft")
-            elif kind == "inspect" and not card.get("record"):
+            elif kind in ("read", "inspect") and not card.get("record"):
                 issue(row, q, "scope")
         row["cards"].append(card)
     if row["status"] not in ("pending", "blocked") and kind != "read":
-        if valid:
+        if valid and evidence.sourced_labels(prose, row["cards"], source):
             row["text"] = prose
         else:
             issue(row, q, "unsafe")
@@ -167,16 +209,22 @@ def available(ctx, q, goal, parts, results):
 
 def check_gaps(ctx, q, rows, parts):
     """Scheduling coverage is independent from whether the provider returned valid JSON."""
-    seen = set()
+    seen, answered = set(), set()
     for row in rows:
-        if (
-            len(row["parts"]) > 1
-            and row["kind"] in ("how", "define", "open", "inspect")
-            and len(row["cards"]) < len(row["parts"])
+        scope = row["parts"] + row.get("limits", [])
+        questions = sum(parts[i].endswith(("?", "？")) for i in scope)
+        sources = tuple(c["key"] for c in row["cards"])
+        if row["kind"] in ("how", "define", "open", "inspect") and (
+            len(sources) < questions
+            and questions > 1
+            or sources
+            and (row["kind"], sources) in answered
+            and not seen.intersection(scope)
         ):
             # A shared high-level subject must not absorb distinct requests.
             issue(row, q, "conflict")
-        seen.update(row["parts"])
+        answered.add((row["kind"], sources))
+        seen.update(scope)
     for i, part in parts.items():
         if i not in seen:
             rows.append(missing(q, i, part))
@@ -190,10 +238,12 @@ def feedback(ctx, q, parts, rows):
             continue
         observations[i] = dict(
             parts=row["parts"],
+            limits=row["limits"],
             kind=row["kind"],
             cards=[evidence.describe(c) for c in row["cards"]],
             # Never include the text, location or amounts of a live result.
             tools=[r["tool"] for r in row["reads"]],
+            comparisons=[r["comparison"] for r in row["reads"] if r.get("comparison")],
         )
     if not observations or not ctx.prefs.get("review_steps"):
         return False
@@ -206,14 +256,19 @@ def feedback(ctx, q, parts, rows):
     for item in review["items"]:
         row = rows[item["id"] - 1]
         if item["supported"]:
-            if item["text"].strip() and row["status"] != "blocked" and row["cards"]:
+            if (
+                item["text"].strip()
+                and row["status"] != "blocked"
+                and (row["cards"] or any(r.get("comparison") for r in row["reads"]))
+                and evidence.sourced_labels(item["text"], row["cards"], row["subject"])
+            ):
                 row["text"] = item["text"].strip()
                 row["reviewed"] = True
         else:
             issue(row, q, "conflict")
             row["text"] = ""
     for row in rows:
-        if set(row["parts"]).intersection(review["missing"]):
+        if set(row["parts"] + row.get("limits", [])).intersection(review["missing"]):
             issue(row, q, "conflict")
     return False
 
@@ -347,7 +402,9 @@ def run(ctx, q):
             raise
         return offline(ctx, q, parts)
     results = []
-    rows = [available(ctx, q, g, parts, results) for g in plan["goals"]]
+    rows = []
+    for goal in plan["goals"]:
+        rows.append(available(ctx, q, goal, parts, results, rows))
     check_gaps(ctx, q, rows, parts)
     base = finish(ctx, q, rows, results, plan["options"])
     advice.advise(ctx, base, remote=True)
@@ -360,4 +417,13 @@ def run(ctx, q):
             pending=sum(r["status"] == "pending" for r in rows),
             choices=next_choices(ctx, rows, base.get("proof") or {}),
         )
+    if any(r["status"] == "pending" for r in rows):
+        # A later check may have invalidated an earlier proposal. Do not
+        # persist an editable action from an incomplete or rejected plan.
+        ctx.draft = None
+        if (base.get("interaction") or {}).get("draft"):
+            base.pop("interaction")
+        for row in rows:
+            for card in row["cards"]:
+                card.pop("form_ready", None)
     return base

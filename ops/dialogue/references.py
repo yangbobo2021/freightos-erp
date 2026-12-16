@@ -169,11 +169,17 @@ def references_in_answer(answer):
         refs.extend(references_in_answer(dict(proof=extra)))
     cards = [
         card
-        for row in answer.get("agent", {}).get("goals", ())
+        for row in (answer.get("agent") or {}).get("goals", ())
         for card in row.get("cards", ())
         if card.get("record")
     ]
-    rows = [*cards, *proof.get("rows", []), *(proof.get("schedule") or {}).get("handover", [])]
+    impact = [change for card in cards for change in card.get("impact", ())]
+    rows = [
+        *cards,
+        *impact,
+        *proof.get("rows", []),
+        *(proof.get("schedule") or {}).get("handover", []),
+    ]
     tasks = [dict(to=r["task_to"]) for r in rows if isinstance(r, dict) and r.get("task_to")]
     for entry in [proof, *rows, *tasks, *sources]:
         if isinstance(entry, dict):
