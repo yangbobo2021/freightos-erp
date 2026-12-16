@@ -2,6 +2,7 @@
 import { ArrowUpRight, CornerDownRight, Files, ListTree } from "lucide-react"
 import { Link } from "react-router-dom"
 import { useApp, useLang } from "../api"
+import type { BusinessDefinition } from "../companion/guidance"
 import type { Prompt } from "../decisions"
 import { Prepare } from "../studio"
 import { WorkPlan, type Plan } from "../companion/plan"
@@ -26,6 +27,12 @@ type Evidence = {
 
 export interface Proof {
   title: string
+  definitions?: BusinessDefinition[]
+  live_answer?: string
+  rfq?: {
+    total?: number
+    priority?: { to: string; total: number; overdue: number; today: number }
+  }
   schedule?: Plan
   agenda?: {
     total: number
@@ -85,7 +92,7 @@ function Worklist({
       aria-label={proof.schedule?.team ? t("团队工作量", "Team workload") : t("我的待办", "My worklist")}
     >
       <div className="pf-worklist-top">
-        <b>{proof.title}</b>
+        <b>{proof.rfq?.priority ? t("本人待跟进", "My follow-ups") : proof.title}</b>
         <Link to={proof.to} onClick={leave}>
           {agenda.total
             ? t("查看全部 " + agenda.total + " 项", "View all " + agenda.total)
@@ -251,20 +258,28 @@ export function EvidencePanel({
             <ArrowUpRight size={14} />
           </Link>
         )}
-        {proof.to && (!active || proof.attention?.to !== proof.to) && (
-          <Link className="btn" onClick={go} to={proof.to}>
+        {proof.rfq?.priority && !proof.definitions?.length && (
+          <Link className="btn" onClick={go} to={proof.rfq.priority.to}>
             <Files size={14} />
-            {proof.to.startsWith("/rfqs")
-              ? proof.to.startsWith("/rfqs/")
-                ? t("打开询价", "Open enquiry")
-                : t("查看全部匹配询价", "Open matching enquiries")
-              : proof.to.startsWith("/analytics/branches")
-                ? t("打开分支对照", "Open comparison")
-                : report
-                  ? t("打开报表", "Open report")
-                  : t("打开原记录", "Open record")}
+            {t("查看本人待跟进", "Open my follow-ups")} · {proof.rfq.priority.total}
           </Link>
         )}
+        {proof.to &&
+          !(proof.rfq?.priority && proof.definitions?.length) &&
+          (!active || proof.attention?.to !== proof.to) && (
+            <Link className="btn" onClick={go} to={proof.to}>
+              <Files size={14} />
+              {proof.to.startsWith("/rfqs")
+                ? proof.to.startsWith("/rfqs/")
+                  ? t("打开询价", "Open enquiry")
+                  : t("查看全部匹配询价", "Open matching enquiries")
+                : proof.to.startsWith("/analytics/branches")
+                  ? t("打开分支对照", "Open comparison")
+                  : report
+                    ? t("打开报表", "Open report")
+                    : t("打开原记录", "Open record")}
+            </Link>
+          )}
         {report?.matching && (
           <Link className="btn" onClick={go} to={report.matching}>
             {report.scope.report === "cases"

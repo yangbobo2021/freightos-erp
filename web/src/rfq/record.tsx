@@ -66,6 +66,10 @@ function Progress({ row: r, show }: { row: Dossier; show: Show }) {
         </div>
         <Deadline entry={r} />
       </div>
+      <details className="rq-stage-help">
+        <summary>{t("为什么是这个阶段？", "Why this stage?")}</summary>
+        <p>{t(...r.stage_meaning)}</p>
+      </details>
       <ol className="rq-trail">
         {[
           [t("收件", "Received"), r.received_at, ""],

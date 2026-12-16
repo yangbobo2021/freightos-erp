@@ -185,11 +185,14 @@ def amend(req, thread, values, *, kind="edit", request_key=None, signature=""):
         # A personal schedule is independent of the page opened to inspect a source.
         # Never carry record selection, proposals or a report into a different view.
         memory = thread.memory
-        data["memory"] = (
-            {key: memory[key] for key in ("scope", "agent") if key in memory}
-            if memory.get("scope", {}).get("schedule")
-            else {}
-        )
+        if memory.get("scope", {}).get("schedule"):
+            data["memory"] = {key: memory[key] for key in ("scope", "agent") if key in memory}
+        elif terms := (memory.get("agent") or {}).get("terms"):
+            # A definition can be compared across pages. Only its public vocabulary
+            # keys survive. The next turn checks the current role again.
+            data["memory"] = {"agent": {"terms": terms}}
+        else:
+            data["memory"] = {}
     if not data:
         raise ValidationError("请指定要更新的任务内容。")
     frames = references.freeze(req, schema.selected(data.get("view", thread.view)))

@@ -306,9 +306,11 @@ def explain(ctx, q, ids, reply=None):
                 "当前岗位只能查看这项说明，请交由有权限的同事办理。",
                 "Your role can review the guidance. Ask an authorised colleague to take this step.",
             )
-        lines.append(row["title"] + q.t("。", ". ") + row["meaning"])
+        lines.append(row["title"] + "\n" + row["meaning"])
         if row["step"]:
-            lines.append(q.t("下一步，", "Next, ") + row["step"])
+            lines.append(
+                row["step"] if row["restricted"] else q.t("下一步，", "Next step · ") + row["step"]
+            )
         rows.append(row)
     proof = reply["proof"]
     proof["definitions"] = rows

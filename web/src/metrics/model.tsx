@@ -2,6 +2,7 @@
 import { Link } from "react-router-dom"
 import { useApp, useLang } from "../api"
 import { timestamp, leads } from "../labels"
+import { failureMessage, stageName } from "../companion/diagnostics"
 import { Card } from "../panels"
 import { Heading, DetailList } from "../ui"
 import type { EventRow } from "../types"
@@ -30,6 +31,14 @@ export function ModelReceipt({ entry: m, event }: { entry: Call; event: EventRow
       />
       <div className="stack">
         <Card title={text(t, m.status)}>
+          {(m.failure || m.diagnostic) && (
+            <div className="pf-receipt-issue" role="note">
+              <strong>
+                {t("失败环节", "Failure stage")} · {stageName(t, m)}
+              </strong>
+              <p>{failureMessage(t, m)}</p>
+            </div>
+          )}
           <DetailList
             items={[
               [t("经办人", "Requested by"), m.actor],

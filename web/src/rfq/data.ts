@@ -205,6 +205,7 @@ export type Totals = {
   lost_with_quote: number
 }
 export type Review = {
+  win_rate_basis: [string, string]
   by: string
   pattern: string
   group_count: number
@@ -274,6 +275,7 @@ export type TermsOffer = Offer & {
   predecessor: number | null
 }
 export type Dossier = Entry & {
+  stage_meaning: [string, string]
   zone: string
   as_of: string
   fields: Record<string, string>

@@ -75,12 +75,8 @@ export function ReviewPanel({
         ))}
       </div>
       <p className="hint">
-        {t(
-          "按机构收件日期和当前结果统计，一份询价只计一次。成交率 = 成交转单 ÷（成交转单 + 流失）。",
-          "Each enquiry is counted once by receipt date and current outcome. Win rate = converted ÷ (converted + lost).",
-        )}{" "}
-        {t("在办", "Open")} {x.open} · {t("签约", "Contracts")} {x.contract} · {t("归档", "Archived")}{" "}
-        {x.archived} · {t("平均首响", "Mean first response")}{" "}
+        {t(...d.win_rate_basis)} {t("在办", "Open")} {x.open} · {t("签约", "Contracts")} {x.contract} ·{" "}
+        {t("归档", "Archived")} {x.archived} · {t("平均首响", "Mean first response")}{" "}
         {x.avg_minutes == null ? "—" : x.avg_minutes + t(" 分钟", " min")}
       </p>
       <div className="rq-goals">

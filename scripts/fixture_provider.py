@@ -74,6 +74,16 @@ def contextual(context, schema, system):
     assert facts["user"] == "self"
     assert not {"name", "office", "history", "selected"} & set(facts)
     question = context["question"]
+    if "topics" in facts:
+        assert set(facts["topics"]) == set(schema["properties"]["topics"]["items"]["enum"])
+        assert "explain_business" in facts["tools"]
+        # Exercise both the correct plan and a valid response with an inapplicable read.
+        if question == "账单复核是什么意思？":
+            return dict(tools=["get_my_tasks"], topics=[], answer="", options=[])
+        tools = ["explain_business"]
+        if "有多少" in question:
+            tools.append("get_enquiries")
+        return dict(tools=tools, topics=list(facts["topics"]), answer="", options=[])
     if question in ("你好", "我可以做什么？", "你能做什么？"):
         reply = conversation(context)
         return dict(tools=[], answer=reply["answer"], options=reply["options"])

@@ -155,6 +155,8 @@ export type ModelAttempt = {
   purpose: string
   status: "returned" | "failed"
   failure?: string
+  stage?: string
+  diagnostic?: string
   usage?: { input: number; output: number }
   elapsed_ms?: number
   estimate?: { amount: string; currency: string }
@@ -165,6 +167,8 @@ export interface Answer {
   model_calls?: ModelAttempt[]
   agent?: {
     tool: string
+    facets?: string[]
+    proposed?: string[]
     now: string
     weekday: string
     zone: string

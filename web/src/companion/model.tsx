@@ -6,6 +6,7 @@ import { useApp, useLang } from "../api"
 import { auditors, staff, type T } from "../labels"
 import type { Workspace } from "../types"
 import { Flag, Spinner } from "../ui"
+import { failureMessage, stageName } from "./diagnostics"
 import type { Answer } from "./types"
 
 export function providerTitle(provider: string, t: T) {
@@ -75,31 +76,13 @@ export function ModelCheck() {
   )
 }
 
-const failureNames: Record<string, [string, string]> = {
-  authentication: [
-    "密钥验证失败，请管理员检查密钥。",
-    "Authentication failed. Ask an administrator to check the key.",
-  ],
-  key_type: ["需要智谱标准 API 密钥。", "A Zhipu standard API key is required."],
-  access: ["模型或接口未授权。", "Model or endpoint access denied."],
-  balance: ["标准服务账户余额不足。", "Insufficient standard API credit."],
-  limit: ["模型用量或速率受限。", "Model usage or rate limit reached."],
-  content: ["模型服务拒绝处理本次内容。", "The provider declined this request."],
-  request: ["模型无法接受本次输入。", "The provider rejected this input."],
-  wrong_model: ["返回模型不符，已丢弃。", "Unexpected model. Response discarded."],
-  invalid: ["模型答复未通过校验。", "The model response failed validation."],
-  incomplete: ["模型答复不完整。", "Incomplete model response."],
-  timeout: ["模型响应超时。", "The model timed out."],
-  unavailable: ["外部模型不可用。", "Model unavailable."],
-}
-
 export function Fallback({ reply }: { reply: Answer }) {
   const { t } = useLang()
-  const failure = reply.model_call?.failure || "unavailable"
+  const call = reply.model_call
   return (
     <Flag>
-      {reply.model_call && <strong>{reply.model_call.model} · </strong>}
-      {t(...(failureNames[failure] || failureNames.unavailable))}{" "}
+      {call && <strong>{call.stage ? stageName(t, call) : call.model} · </strong>}
+      {failureMessage(t, call)}{" "}
       {t(
         "本次已改用本地规则，未自动重试。",
         "Local rules handled this turn. The request was not retried.",
@@ -108,7 +91,7 @@ export function Fallback({ reply }: { reply: Answer }) {
   )
 }
 
-export function Origin({ reply }: { reply: Answer }) {
+export function Origin({ reply, leave }: { reply: Answer; leave: () => void }) {
   const { t } = useLang()
   const { workspace } = useApp()
   const call = reply.model_call
@@ -117,7 +100,7 @@ export function Origin({ reply }: { reply: Answer }) {
     (reply.model_calls ?? (call ? [call] : [])).map(
       (item) =>
         item.id && (
-          <Link key={item.id} className="link pf-model-receipt" to={"/audit/" + item.id}>
+          <Link key={item.id} className="link pf-model-receipt" onClick={leave} to={"/audit/" + item.id}>
             {t("回执", "Receipt")} AI-{item.id}
           </Link>
         ),
@@ -129,11 +112,16 @@ export function Origin({ reply }: { reply: Answer }) {
         <span>
           {reply.proof?.agenda
             ? t("本地查询 · 待处理事项", "Local query · Action center")
-            : t("本地规则", "Local rules")}
+            : reply.proof?.definitions?.length
+              ? t("系统业务说明", "Business guidance")
+              : t("本地规则", "Local rules")}
           {reply.degraded || call
             ? reply.model_calls?.length === 2
               ? t(" · 意图已核对，模型建议不可用", " · Intent verified, advice unavailable")
-              : t(" · 模型未成功返回", " · Model call failed")
+              : call?.stage &&
+                  ["intent", "verification", "authorisation", "response"].includes(call.stage)
+                ? t(" · 未采用模型答复", " · Model reply discarded")
+                : t(" · 模型未成功返回", " · Model call failed")
             : t(" · 未调用模型", " · No model call")}
         </span>
         {receipt}
@@ -156,11 +144,15 @@ export function Origin({ reply }: { reply: Answer }) {
         {call.scope === "plan_counts" &&
           t(" · 工作量建议，本地查待办", " · Workload advice, local worklist")}
         {["guidance", "context", "context_counts"].includes(call.scope) &&
-          (reply.proof?.agenda
-            ? t(" · 识别意图，本地查待办", " · Interpretation, local worklist")
-            : reply.agent?.steps.length
-              ? t(" · 调用本地工具", " · Local tool read")
-              : t(" · 模型答复", " · Model reply"))}
+          (reply.proof?.definitions?.length
+            ? reply.proof?.rfq
+              ? t(" · 理解问题，系统核实定义和数据", " · Interpretation, verified rules and data")
+              : t(" · 理解问题，系统提供定义", " · Interpretation, system definitions")
+            : reply.proof?.agenda
+              ? t(" · 识别意图，本地查待办", " · Interpretation, local worklist")
+              : reply.agent?.steps.length
+                ? t(" · 调用本地工具", " · Local tool read")
+                : t(" · 模型答复", " · Model reply"))}
       </span>
       {receipt}
     </small>
@@ -204,6 +196,11 @@ export function ToolTrace({ reply }: { reply: Answer }) {
                   ? " · " + t("估算 ", "Est. ") + call.estimate.currency + " " + call.estimate.amount
                   : t(" · 费用未知", " · Cost unknown")}
               </span>
+              {call.status === "failed" && (
+                <span>
+                  {stageName(t, call)} · {failureMessage(t, call)}
+                </span>
+              )}
             </section>
           ))}
           <span>

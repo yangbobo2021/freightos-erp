@@ -817,6 +817,9 @@ export interface Doc extends Attachment {
 }
 export interface EventRow extends Row {
   model_call?: {
+    stage?: string | null
+    diagnostic?: string | null
+    failure?: string | null
     served_model?: string
     elapsed_ms?: number | null
     usage?: { input: number; cached: number | null; output: number }

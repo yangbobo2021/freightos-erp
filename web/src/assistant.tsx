@@ -27,6 +27,7 @@ import { MetricCatalog } from "./questions/catalog"
 import { TrackingForm, type TrackingKey } from "./questions/tracking"
 
 import { availability, Fallback, NextReads, Origin, providerTitle, ToolTrace } from "./companion/model"
+import { BusinessAnswer } from "./companion/guidance"
 import { ContextPanel } from "./companion/context"
 import { useAgentPreferences } from "./companion/preferences"
 import { useChatMode } from "./companion/chatMode"
@@ -639,11 +640,11 @@ export function Assistant({
               {entry.data && (
                 <div className="answer">
                   <div className="section-header">
-                    <Origin reply={entry.data} />
+                    <Origin reply={entry.data} leave={leaveWorklist} />
                     <Copy value={entry.data.answer} />
                   </div>
                   {entry.data.degraded && <Fallback reply={entry.data} />}
-                  <p className="prose">{entry.data.proof?.agenda?.summary ?? entry.data.answer}</p>
+                  <BusinessAnswer reply={entry.data} leave={leaveWorklist} />
                   <ToolTrace reply={entry.data} />
                   {i === results.length - 1 && (
                     <NextReads
@@ -682,24 +683,25 @@ export function Assistant({
                       )}
                     </div>
                   )}
-                  {entry.data.proof && (
-                    <EvidencePanel
-                      proof={entry.data.proof}
-                      busy={busy}
-                      active={entry.data.proof === scope}
-                      ask={request}
-                      planAction={
-                        i === results.length - 1 && !query.trim() && task.thread?.state !== "done"
-                          ? (text) => void request(text, undefined, undefined, "plan")
-                          : undefined
-                      }
-                      close={
-                        entry.data.proof.agenda || entry.data.proof.to?.startsWith("/rfqs")
-                          ? leaveWorklist
-                          : close
-                      }
-                    />
-                  )}
+                  {entry.data.proof &&
+                    (!entry.data.proof.definitions?.length || entry.data.proof.live_answer) && (
+                      <EvidencePanel
+                        proof={entry.data.proof}
+                        busy={busy}
+                        active={entry.data.proof === scope}
+                        ask={request}
+                        planAction={
+                          i === results.length - 1 && !query.trim() && task.thread?.state !== "done"
+                            ? (text) => void request(text, undefined, undefined, "plan")
+                            : undefined
+                        }
+                        close={
+                          entry.data.proof.agenda || entry.data.proof.to?.startsWith("/rfqs")
+                            ? leaveWorklist
+                            : close
+                        }
+                      />
+                    )}
                   {entry.data.offers.map((rate) => (
                     <RateOption key={rate.id} row={rate} close={close} />
                   ))}
