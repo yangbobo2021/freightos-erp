@@ -36,6 +36,7 @@ def availability(row):
     procurement = block or ("" if row["supplier_draft"].get("zh") else CARGO)
     bids = row["bids"]
     reasons = {
+        "follow": "" if row["active"] else CLOSED,
         "rates": costs,
         "supplier": procurement,
         "reply": procurement or ("" if any(b["block"] == "pending" for b in bids) else PENDING),

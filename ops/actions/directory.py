@@ -42,6 +42,8 @@ class Directory:
                 continue
             if path.key in self.paths or path.key in self.terms or path.key.startswith("do."):
                 raise ValueError("Ambiguous business capability")
+            if path.preview_only and (path.draft or not path.inspect):
+                raise ValueError("A preview needs a resolver and cannot record correspondence")
             if (path.draft or path.observation) and not (path.subject and path.inspect):
                 raise ValueError("An active capability needs a business object and a resolver")
             self.paths[path.key] = path
@@ -110,7 +112,11 @@ class Directory:
         elif category == "path":
             path = self.paths[key]
             data = dict(
-                **path.describe(self.en), to=path.to, command=path.command, subject=path.subject
+                **path.describe(self.en),
+                to=path.to,
+                command=path.command,
+                subject=path.subject,
+                requires_receipt=path.requires_receipt,
             )
         else:
             cmd = self.commands[key[3:]]

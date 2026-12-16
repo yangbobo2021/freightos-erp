@@ -12,21 +12,15 @@ NUMBER = re.compile(r"(?<![a-z0-9])([a-z]{1,5})(\d{7,20})(?![a-z0-9])", re.I | r
 QUOTED = re.compile(r'「([^」\n]+)」|【([^】\n]+)】|“([^”\n]+)”|"([^"\n]+)"')
 
 
-def system_result(catalog, row):
-    """A draft, observation or action entry cannot carry a model-authored receipt.
+def system_result(row):
+    """Only the product can state an operational effect, in either model pass.
 
-    Both planning and verification use the same rule. A module's correspondence
-    operation describes what a user can do. Even without a selected record
-    it cannot establish that a message was sent or contact was logged.
+    Resolve this on trusted directory cards, including secondary steps. A
+    record, a resolver and an editable draft are all optional for an action.
     """
-    if row["kind"] in ("prepare", "inspect"):
-        return True
-    for card in row["cards"]:
-        if card.get("entry_only"):
-            return True
-        if catalog.draft_description(card["key"]):
-            return True
-    return False
+    return row["kind"] in ("prepare", "inspect") or any(
+        card.get("entry_only") or card.get("requires_receipt") for card in row["cards"]
+    )
 
 
 def sourced_labels(prose, cards, source):

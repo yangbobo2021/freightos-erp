@@ -40,7 +40,7 @@ def observe(path, request, selected, now, en, prepare):
         basis=row["basis"],
         stage=row["stage"],
         issue=block[en] if block else "",
-        to=f"/rfqs/{row['id']}#" + path.anchor,
+        to=f"/rfqs/{row['id']}" + (f"#{path.anchor}" if path.anchor else ""),
     )
     if prepare and path.draft and not block:
         observation["document"] = row["supplier_draft"].get("en" if en else "zh", "")
@@ -94,6 +94,8 @@ PATHS = (
         "rfqs.contact",
         "inbox",
         follows=("rfq.verify",),
+        inspect=observe,
+        reference="E",
     ),
     Path(
         "rfq.end",
@@ -124,6 +126,7 @@ PATHS = (
         ("rfq.supplier",),
         observe,
         reference="E",
+        preview_only=True,
     ),
     Path(
         "rfq.supplier",
@@ -174,6 +177,7 @@ PATHS = (
         observe,
         reference="E",
         observation="compare_bids",
+        preview_only=True,
     ),
     Path(
         "rfq.select",

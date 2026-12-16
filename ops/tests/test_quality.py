@@ -62,12 +62,39 @@ class Metering(BusinessCase):
             self.assertEqual(data["usage"][0]["latency"]["n"], 1)
             self.assertEqual(data["usage"][0]["tokens"]["input"], 1000)
             self.assertEqual(data["usage"][0]["estimates"][0]["edition"], "2026Q4")
+            self.assertEqual(data["usage"][0]["served"], "test-response-v1")
+            self.assertEqual(data["usage"][0]["uncosted"], 0)
+            self.assertIsNone(data["usage"][1]["served"])
+            self.assertIsNone(data["usage"][1]["tokens"]["input"])
+            self.assertEqual(data["usage"][1]["estimates"], [])
+            self.assertEqual(data["usage"][1]["uncosted"], 1)
             self.assertIsNone(data["effort"]["mean_minutes"])
         self.assertEqual(len(data["usage"]), 2)
         self.use(self.member("ops"), self.workspace)
         self.call("get", "quality", status=403)
         self.use(self.owner, self.remote)
         self.assertEqual(self.call("get", "quality")["usage"], [])
+
+    @patch("ops.assistant.httpx.post")
+    def test_usage_groups_have_their_own_order_even_with_missing_model_receipts(self, send):
+        self.call("post", "team", dict(action="ai", active=True))
+        for model in [None, "test-response-v1", "b-response", None, "test-response-v1"]:
+            send.return_value.json.return_value = (
+                dict(RESPONSE, model=model) if model else {"status": "incomplete"}
+            )
+            self.call(
+                "post",
+                "studio/read",
+                dict(text="Synthetic job details", use_model=True),
+                200 if model else 502,
+            )
+        usage = self.call("get", "quality")["usage"]
+        self.assertEqual([x["served"] for x in usage], ["b-response", "test-response-v1", None])
+        self.assertEqual([x["total"] for x in usage], [1, 2, 2])
+        self.assertEqual([x["tokens"]["input"] for x in usage], [1000, 2000, None])
+        self.assertEqual([x["priced"] for x in usage], [0, 2, 0])
+        self.assertEqual([x["uncosted"] for x in usage], [1, 0, 2])
+        self.assertEqual(Decimal(usage[1]["estimates"][0]["amount"]), Decimal("0.00248"))
 
     def test_price_and_duration_are_independent_of_missing_usage(self):
         for usage in (

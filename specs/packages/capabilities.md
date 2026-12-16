@@ -107,6 +107,18 @@
 
 当用户在多目标助手中提出适用独立字段辨认协议的视图查询时，系统应遵守字段外发范围 [[modeluse-12](modeluse.md#modeluse-12)]，用户核准措辞并重新提问前不得查询 [[modeluse-13](modeluse.md#modeluse-13)]。
 
+### capabilities-35
+
+当操作能够登记业务事实或完成正式办理时，系统应仅使用业务模块和实时核验结果说明其条件与后果，无论文稿、记录选择或额外核查是否存在，均不得展示或保存模型拟造的办理凭据 [[capabilities-32](#capabilities-32)]。
+
+### capabilities-36
+
+当更正涉及预款抵扣时，助手应同时核对费用与原预款的余额变化 [[funds-10](funds.md#funds-10)]，预款退回处理中应说明实际限制 [[funds-11](funds.md#funds-11)]，不得提供不可执行的影响预览 [[capabilities-12](#capabilities-12)]。
+
+### capabilities-39
+
+当成员询问客户跟进时，助手应按当前选中询价或明确编号核对在办状态，无记录时可说明办理方法，已结束时应按业务页面的可用性说明限制 [[capabilities-3](#capabilities-3)]。
+
 ## 验证
 
 ### capabilities-9
@@ -144,3 +156,11 @@
 ### capabilities-34
 
 集成测试应核查不同分隔符下的错误合并与独立目标 [[capabilities-31](#capabilities-31)]、有无选中记录时的首轮和回查 [[capabilities-32](#capabilities-32)]，以及开启助手后完整视图查询的字段发送范围 [[capabilities-33](#capabilities-33)]。
+
+### capabilities-37
+
+集成测试应对无文稿的客户跟进、供应商联络、对客报价、承运人回执及新增动作核对首轮和回查中的登记来源 [[capabilities-35](#capabilities-35)]，覆盖未选择、在办、已结束 [[capabilities-39](#capabilities-39)] 及非主入口，核对保存的答复和实际业务记录。
+
+### capabilities-38
+
+集成测试应对照整笔和单项抵扣的预览、实际更正与退款前后限制 [[capabilities-36](#capabilities-36)]，验证其他费用余额、原申请及核销记录。

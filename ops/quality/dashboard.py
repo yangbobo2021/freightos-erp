@@ -93,7 +93,9 @@ def calls(workspace, q):
                 ],
             )
         )
-    return rows
+    # The call log is newest first. Summary order must not depend on which
+    # model happened to respond last, or whether the latest request failed.
+    return sorted(rows, key=lambda x: (x["requested"], not x["served"], x["served"] or ""))
 
 
 def outcomes(ws, q):

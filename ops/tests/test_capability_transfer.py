@@ -6,7 +6,7 @@ from unittest.mock import patch
 from django.test import override_settings
 from django.utils import timezone
 
-from ops.billing.models import AccountEntry, PeriodReview
+from ops.billing.models import AccountEntry, FundsMovement, FundsOrder, PeriodReview
 from ops.dialogue.models import WorkTurn
 from ops.interfaces import capabilities
 from ops.models import Charge, Membership, Payment, Remittance
@@ -18,6 +18,7 @@ from .test_bigmodel import SETTINGS
 from .test_capability_dialogue import Questions, goal, proposed, review
 from .test_correspondence import IntakeCase
 from .test_crosspay import Foreign
+from .test_funds import FundsCase
 
 WHOLE = "cash.reverse"
 LINE = "cash.unapply"
@@ -155,7 +156,12 @@ class ModuleMigration(Questions, Foreign, AgentCase):
         self.assertEqual([inspect["kind"], how["kind"]], ["inspect", "how"])
         self.assertEqual(len(inspect["cards"][0]["impact"]), 2)
         self.assertNotIn("impact", how["cards"][0])
-        self.assertIn("审核后按凭据确认。", answer["answer"])
+        # The guidance is preserved in the verified route and effect. Even
+        # plausible free prose cannot supply a reversal instruction.
+        self.assertNotIn("审核后按凭据确认。", answer["answer"])
+        self.assertIn("冲销原因和凭据", how["cards"][0]["route"])
+        self.assertIn("只错一项时", how["cards"][0]["effect"])
+        self.assertIn(how["cards"][0]["effect"], answer["answer"])
         self.assertEqual(answer["answer"].count("105.09"), 1)
         self.assertEqual(snapshot(), before)
         self.assertNotIn("interaction", answer)
@@ -441,6 +447,170 @@ class ModuleMigration(Questions, Foreign, AgentCase):
             self.assertNotIn(forbidden, self.context()["paths"])
         self.assertNotIn("/analytics", output["answer"])
         self.assertIn("智能选路", output["answer"])
+
+
+@override_settings(**SETTINGS)
+class AdvanceImpact(Questions, FundsCase, AgentCase):
+    def ledger(self):
+        return snapshot() + [
+            list(model.objects.order_by("id").values()) for model in (FundsOrder, FundsMovement)
+        ]
+
+    def check_preview(self, ref, whole, expected=None):
+        before = self.ledger()
+        key, kind = (WHOLE, "remittances") if whole else (LINE, "charges")
+        self.http.side_effect = [
+            proposed(goal("inspect", key, text="已冲回抵扣，见拟造凭证。")),
+            review((True, "已恢复全部余额，见拟造凭证。")),
+        ]
+        reply = self.query(
+            "这笔抵扣整笔冲回时预款和费用会怎样？" if whole else "只冲回这项抵扣会有哪些变化？",
+            selection=[{"id": ref}],
+            subject=kind,
+            review=True,
+        )
+        self.assertEqual(self.ledger(), before)
+        self.assertNotIn("interaction", reply)
+        self.assertNotIn("拟造凭证", str(reply))
+        self.assertEqual(len(reply["model_calls"]), 2)
+        item = reply["agent"]["goals"][0]
+        card = item["cards"][0]
+        self.assertEqual(card["key"], key)
+        self.assertEqual(card["to"], f"/{kind}/{ref}")
+        self.assertTrue(item["reviewed"])
+        for source in (
+            "150.00",
+            "165.78",
+            "90.00",
+            "105.78",
+            "60.00",
+            "50.00",
+            "110.00",
+            self.party,
+            self.advance_order["number"],
+        ):
+            self.assertNotIn(source, str(self.packets()))
+        if expected is None:
+            self.assertEqual(item["status"], "blocked")
+            self.assertIn("请先处理待办的预款退回申请", card["issue"])
+            self.assertNotIn("impact", card)
+            self.assertNotIn("summary", card)
+            return
+        self.assertEqual(item["status"], "grounded")
+        self.assertEqual(len(card["impact"]), len(expected))
+        changes = {line["to"]: (line["before"], line["after"]) for line in card["impact"]}
+        self.assertEqual(changes, expected)
+        refs = WorkTurn.objects.order_by("id").last().references
+        original = FundsOrder.objects.get(pk=self.advance_order["id"])
+        self.assertEqual(
+            list(refs.filter(kind="funds").values_list("target", "observed")),
+            [(original.pk, original.version)],
+        )
+        affected = {
+            int(path.rsplit("/", 1)[1]) for path in expected if path.startswith("/charges/")
+        }
+        self.assertEqual(
+            set(refs.filter(kind="charges").values_list("target", flat=True)), affected
+        )
+        funds = next(x for x in card["impact"] if x["to"] == self.funds_path)
+        self.assertEqual(funds["label"], self.advance_order["number"] + " · 可用预款")
+        self.assertIn(funds["label"], reply["answer"])
+        self.assertNotIn("银行流水", card["summary"])
+        return changes
+
+    def setUp(self):
+        super().setUp()
+        self.advance_order = self.record(
+            self.approve(self.advance(direction="AR")), day=self.date(-5)
+        )
+        self.funds_path = f"/funds/{self.advance_order['id']}"
+        first, second = self.invoice(direction="AR"), self.invoice(direction="AR", ref="B")
+        self.one, self.two = first["charge"], second["charge"]
+        self.a, self.b = f"/charges/{self.one}", f"/charges/{self.two}"
+        self.used = self.offset(
+            self.advance_order, dict(first, amount="90"), dict(second, amount="60")
+        )
+        self.tx = self.remittance(self.used, 1)["id"]
+        self.assertEqual(self.order(self.advance_order)["remaining"], "0.00")
+        self.assertEqual(self.outstanding(self.a), "75.78")
+        self.assertEqual(self.outstanding(self.b), "105.78")
+
+    def outstanding(self, path):
+        return self.call("get", path.lstrip("/"))["outstanding"]
+
+    def test_whole_offset_restores_both_lines_and_the_original_advance(self):
+        expected = {
+            self.a: ("USD 75.78", "USD 165.78"),
+            self.b: ("USD 105.78", "USD 165.78"),
+            self.funds_path: ("USD 0.00", "USD 150.00"),
+        }
+        self.check_preview(self.tx, True, expected)
+        self.call("post", f"remittances/{self.tx}/reverse", dict(reason="Wrong offset"), version=1)
+        self.assertEqual(self.order(self.advance_order)["remaining"], "150.00")
+        self.assertEqual(self.outstanding(self.a), "165.78")
+        self.assertEqual(self.outstanding(self.b), "165.78")
+        self.assertEqual(
+            Payment.objects.filter(remittance_id=self.tx, reversed_reason="Wrong offset").count(), 2
+        )
+
+    def test_partial_offset_refund_blocks_then_releases_the_remaining_allocation(self):
+        chosen = Payment.objects.get(charge_id=self.one)
+        untouched = Payment.objects.filter(charge_id=self.two).values().get()
+        before_charge = Charge.objects.filter(pk=self.two).values().get()
+        self.check_preview(
+            self.one,
+            False,
+            {
+                self.a: ("USD 75.78", "USD 165.78"),
+                self.funds_path: ("USD 0.00", "USD 90.00"),
+            },
+        )
+        self.call(
+            "post",
+            f"charges/{self.one}/reverse",
+            dict(payment=chosen.pk, reason="Wrong fee"),
+            version=3,
+        )
+        self.assertEqual(self.outstanding(self.a), "165.78")
+        self.assertEqual(self.outstanding(self.b), "105.78")
+        self.assertEqual(self.order(self.advance_order)["remaining"], "90.00")
+        self.assertEqual(Payment.objects.get(pk=chosen.pk).reversed_reason, "Wrong fee")
+        self.assertEqual(Payment.objects.filter(charge_id=self.two).values().get(), untouched)
+        self.assertEqual(Charge.objects.filter(pk=self.two).values().get(), before_charge)
+
+        request = self.post(self.order(self.used), "refund", 201, **self.data("40"))
+        for stage in ("review", "approved"):
+            if stage == "approved":
+                request = self.approve(request)
+            self.assertEqual(request["state"], stage)
+            self.check_preview(self.tx, True)
+            self.check_preview(self.two, False)
+            before = self.ledger()
+            self.call("post", f"remittances/{self.tx}/reverse", dict(reason="Blocked"), 409, 2)
+            self.call(
+                "post",
+                f"charges/{self.two}/reverse",
+                dict(payment=untouched["id"], reason="Blocked"),
+                409,
+                3,
+            )
+            self.assertEqual(self.ledger(), before)
+            self.assertEqual(self.order(self.advance_order)["remaining"], "90.00")
+            self.assertEqual(Payment.objects.filter(charge_id=self.two).values().get(), untouched)
+        self.record(request, reference="RETURN")
+        self.assertEqual(self.order(self.advance_order)["remaining"], "50.00")
+        expected = {
+            self.b: ("USD 105.78", "USD 165.78"),
+            self.funds_path: ("USD 50.00", "USD 110.00"),
+        }
+        self.check_preview(self.two, False, expected)
+        self.check_preview(self.tx, True, expected)
+        self.call("post", f"remittances/{self.tx}/reverse", dict(reason="Reverse"), version=2)
+        self.assertEqual(self.order(self.advance_order)["remaining"], "110.00")
+        self.assertEqual(self.outstanding(self.a), "165.78")
+        self.assertEqual(self.outstanding(self.b), "165.78")
+        self.assertEqual(Payment.objects.get(pk=chosen.pk).reversed_reason, "Wrong fee")
+        self.assertEqual(Payment.objects.get(pk=untouched["id"]).reversed_reason, "Reverse")
 
 
 @override_settings(**SETTINGS)

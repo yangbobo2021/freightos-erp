@@ -224,7 +224,7 @@ def available(ctx, q, goal, parts, results, rows):
             elif kind in ("read", "inspect") and not card.get("record"):
                 issue(row, q, "scope")
         row["cards"].append(card)
-    if evidence.system_result(ctx.catalog, row):
+    if evidence.system_result(row):
         # A method can be explained before selection, but a draft operation
         # never proves contact. The same directory supplies both the model's
         # capability descriptions and the user's verified instructions.
@@ -347,7 +347,7 @@ def feedback(ctx, q, parts, rows):
     for item in review:
         row = rows[item["id"] - 1]
         if item["supported"]:
-            if evidence.system_result(ctx.catalog, row):
+            if evidence.system_result(row):
                 row["reviewed"] = True
                 continue
             if (
