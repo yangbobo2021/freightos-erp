@@ -14,6 +14,9 @@ REQUIRED = (
 
 
 ASK = {
+    "ready_on": ("备货日期", "cargo ready date"),
+    "deliver_by": ("期望送达日期", "requested delivery date"),
+    "incoterm": ("贸易术语及约定地点", "Incoterm and named place"),
     "mode": ("运输方式", "transport mode"),
     "direction": ("进出口方向或境内、中转安排", "direction or transit arrangement"),
     "origin": ("起运地及交货地点", "origin and handover point"),

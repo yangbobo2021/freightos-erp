@@ -14,6 +14,7 @@ from ..access import DESK, SALES, require
 from ..metrics.query import instant
 from ..movement import Direction, Mode
 from ..sales.models import LOST
+from .analytics import GROUPS, REGIONS, Review, dimensions
 from .progress import STAGES, project, records
 
 LENSES = (
@@ -28,12 +29,17 @@ LENSES = (
     "no_quote",
     "closed",
     "issued",
+    "due",
+    "reply_late",
+    "quote_late",
 )
 SIZE = 30
 
 
 class Selection(s.Serializer):
     scope = s.ChoiceField(choices=LENSES, default="all")
+    also = s.CharField(max_length=180, required=False, allow_blank=True, default="")
+    pattern = s.ChoiceField(choices=("repeat",), allow_blank=True, default="")
     q = s.CharField(max_length=120, allow_blank=True, default="")
     stage = s.ChoiceField(choices=tuple(STAGES), allow_blank=True, default="")
     channel = s.ChoiceField(
@@ -43,7 +49,13 @@ class Selection(s.Serializer):
     customer = s.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
     mode = s.ChoiceField(choices=Mode.choices, allow_blank=True, default="")
     direction = s.ChoiceField(choices=Direction.choices, allow_blank=True, default="")
-    origin = s.RegexField(r"^[a-zA-Z0-9]{2,5}$", required=False, allow_blank=True)
+    origin = s.RegexField(r"^(?:[a-zA-Z0-9]{2,5}|shanghai)$", required=False, allow_blank=True)
+    destination_region = s.ChoiceField(choices=tuple(REGIONS), required=False, allow_blank=True)
+    due_from = s.DateField(required=False)
+    due_through = s.DateField(required=False)
+    by = s.ChoiceField(choices=GROUPS, allow_blank=True, default="")
+    segment = s.CharField(max_length=48, required=False, allow_blank=True)
+    group_page = s.IntegerField(min_value=1, max_value=1000000, default=1)
     destination = s.RegexField(r"^[a-zA-Z0-9]{2,5}$", required=False, allow_blank=True)
     loss = s.ChoiceField(choices=LOST, required=False, allow_blank=True)
     from_on = s.DateField(required=False)
@@ -54,6 +66,14 @@ class Selection(s.Serializer):
     def validate(self, attrs):
         start = attrs.get("from_on", date(1900, 1, 1))
         end = attrs.get("through", date(9998, 12, 31))
+        if attrs["also"] and any(key not in LENSES for key in attrs["also"].split(",")):
+            raise ValidationError("请核对询价筛选条件。")
+        if attrs["pattern"] and attrs["by"] != "customer":
+            raise ValidationError("请核对询价筛选条件。")
+        if attrs.get("segment") and not attrs.get("by"):
+            raise ValidationError("请核对询价筛选条件。")
+        if attrs.get("due_from", date.min) > attrs.get("due_through", date.max):
+            raise ValidationError("请核对日期。")
         if not date(1900, 1, 1) <= start <= end <= date(9998, 12, 31):
             raise ValidationError("请核对日期。")
         return attrs
@@ -66,13 +86,13 @@ def filters(req, params):
         raise ValidationError("请核对询价筛选条件。")
     form.is_valid(raise_exception=True)
     f = form.validated_data
-    if f.get("loss"):
+    if f.get("loss") or f["by"]:
         require(req, SALES)
     return f
 
 
 def source_rows(req, f):
-    source = records(req.workspace)
+    source = records(req.workspace, analysis=bool(f["by"]))
     if f.get("customer"):
         source = source.filter(customer_id=f["customer"])
     if start := f.get("from_on"):
@@ -91,21 +111,33 @@ def source_rows(req, f):
         if f.get(k):
             source = source.filter(**{"fields__" + k: f[k]})
     for k in ("origin", "destination"):
-        if f.get(k):
+        if f.get(k) == "shanghai":
+            source = source.filter(fields__origin__in=("CNPVG", "CNSHA"))
+        elif f.get(k):
             source = source.filter(**{"fields__" + k + "__istartswith": f[k].upper()})
     return source.order_by("-pk")
 
 
-def lenses(row, req, today):
+def lenses(row, req, today, now):
     yield "all"
     if timezone.localdate(row["received_at"]) == today:
         yield "today"
     if row["issued_at"]:
         yield "issued"
+    for key, due, at in (
+        ("reply_late", "reply_due", "first_at"),
+        ("quote_late", "initial_due", "issued_at"),
+    ):
+        if row[due] and (
+            (row[at] and row[at] > row[due]) or (not row[at] and row["active"] and now > row[due])
+        ):
+            yield key
     if not row["active"]:
         yield "closed"
         return
     yield "open"
+    if row["due"] and timezone.localdate(row["due"]) <= today:
+        yield "due"
     if row["owner"] == req.member.pk:
         yield "mine"
     if not row["owner"]:
@@ -130,6 +162,7 @@ def browse(req, params, *, now=None, size=SIZE, observe=None):
     today = timezone.localdate(now)
     counts = Counter(dict.fromkeys(LENSES, 0))
     stages = Counter()
+    review = Review(now, f["by"]) if f["by"] else None
     first = (f["page"] - 1) * size
 
     def selected():
@@ -137,7 +170,21 @@ def browse(req, params, *, now=None, size=SIZE, observe=None):
             row = project(item, now, role=req.member.role)
             if any(f.get(k) and f[k] != row.get(k) for k in ("owner", "channel", "loss")):
                 continue
-            options = list(lenses(row, req, today))
+            if (
+                f.get("destination_region")
+                and row["destination"][:2] not in REGIONS[f["destination_region"]]
+            ):
+                continue
+            if f.get("due_from") or f.get("due_through"):
+                if not row["due"] or not f.get("due_from", date.min) <= timezone.localdate(
+                    row["due"]
+                ) <= f.get("due_through", date.max):
+                    continue
+            if f.get("segment") and dimensions(row, f["by"])[0] != f["segment"]:
+                continue
+            options = list(lenses(row, req, today, now))
+            if f["also"] and not set(f["also"].split(",")).issubset(options):
+                continue
             if f["scope"] in options:
                 stages[row["stage"]] += 1
             if f["stage"] and f["stage"] != row["stage"]:
@@ -145,6 +192,8 @@ def browse(req, params, *, now=None, size=SIZE, observe=None):
             counts.update(options)
             if f["scope"] not in options:
                 continue
+            if review:
+                review.observe(row, item)
             if observe:
                 observe(row)
             yield row
@@ -159,4 +208,5 @@ def browse(req, params, *, now=None, size=SIZE, observe=None):
         size=size,
         zone=req.workspace.time_zone,
         as_of=now,
+        review=review.result(f["group_page"], f["pattern"]) if review else None,
     )

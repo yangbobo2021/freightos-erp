@@ -172,9 +172,14 @@ def references_in_answer(answer):
             if isinstance(path, str) and (
                 hit := re.match(r"^/(?:work/)?([a-z-]+)/(\d+)(?:/|[?#]|$)", path)
             ):
-                kind = hit[1]
+                kind = "inbox" if hit[1] == "rfqs" else hit[1]
                 if kind in SUBJECTS or kind in EXTRAS or kind in BOARDS or kind == "rates":
                     refs.append(dict(kind=kind, id=int(hit[2])))
+    for row in proof.get("rfq_records", []):
+        if row.get("bid"):
+            refs.append(dict(kind="rfq-bids", id=row["bid"]))
+        if row.get("file"):
+            refs.append(dict(kind="rfq-files", id=row["file"]))
     return refs
 
 

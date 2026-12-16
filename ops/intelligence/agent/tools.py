@@ -4,7 +4,7 @@
 from rest_framework.exceptions import PermissionDenied
 
 from ...questions import worklist
-from . import briefing, calendar, planning, records
+from . import briefing, calendar, enquiries, planning, records
 from .intent import OBJECT, REFERENCE
 
 BASIC = {
@@ -56,6 +56,8 @@ def execute(ctx, q, request):
         )
     ):
         return records.read(ctx, q, tool)
+    if tool == "get_enquiries":
+        return enquiries.read(ctx, q)
     if tool == "prepare_action":
         if records.chosen(ctx, "tasks") or records.TASK.search(calendar.words(q.text)):
             return records.prepare(ctx, q)

@@ -708,6 +708,7 @@ F089,ops/tests/test_inquiries.py::LinkedInquiry.test_quote_request_checks_curren
 F089,ops/tests/test_inquiries.py::PortalInquiry.test_client_packing_totals_before_submission_and_desk_review
 F089,ops/tests/test_inquiries.py::PortalInquiry.test_preflight_without_persisting_and_separation_of_internal_mail
 F089,ops/tests/test_inquiries.py::PortalInquiry.test_staff_questions_corrections_replacement_and_quote_staleness
+F089,ops/tests/test_rfq.py::CustomerChannel.test_shared_questions_count_as_responses_without_exposing_internal_notes
 F089,web/tests/clientquotes.spec.ts::a buyer follows a released air tariff back to the request and accepts before conversion
 F089,web/tests/clientrates.spec.ts::client uses released tariff with live estimates and old visibility ends on withdrawal
 F089,web/tests/inquiries.spec.ts::a client checks an air request and answers a specific question from operations
@@ -862,6 +863,13 @@ F115,ops/tests/test_offers.py::CustomerQuotes.test_sales_copy_keeps_billing_unit
 F115,ops/tests/test_pipeline.py::Pipeline.test_alternatives_are_mutually_exclusive_with_one_operating_job
 F115,ops/tests/test_pipeline.py::Pipeline.test_reviewed_source_and_ai_offer_share_one_opportunity
 F115,ops/tests/test_pricing.py::PricingTests.test_approval_snapshot_duplicate_requests_and_conversion
+F115,ops/tests/test_rfq.py::CustomerChannel.test_shared_questions_count_as_responses_without_exposing_internal_notes
+F115,ops/tests/test_rfq.py::CustomerDesk.test_loss_rechecks_alternatives_and_reopening_never_reactivates_quotes
+F115,ops/tests/test_rfq.py::CustomerDesk.test_office_clock_preserved_across_policy_change_escalation_and_first_contact
+F115,ops/tests/test_rfq.py::CustomerDesk.test_opportunity_ownership_and_suppressed_commercial_material
+F115,ops/tests/test_rfq.py::CustomerDesk.test_release_is_distinct_from_approval_and_a_sale_only_counts_after_conversion
+F115,ops/tests/test_rfq.py::CustomerDesk.test_review_without_opportunity_stays_in_queue_and_double_claim_fails
+F115,ops/tests/test_rfq.py::Ownership.test_ineligible_assignment_and_transfer_reuse_the_original_clocks
 F115,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
 F115,"web/tests/offers.spec.ts::record an issued offer, reprice with approval and trace customer consent to the shipment"
 F115,web/tests/pipeline.spec.ts::qualify an opportunity and follow an air quote through approval into a shipment
@@ -869,6 +877,10 @@ F116,ops/tests/test_offers.py::CustomerQuotes.test_deadline_basis_and_suspended_
 F116,ops/tests/test_offers.py::CustomerQuotes.test_requote_request_stays_in_its_scope_and_internal_closure_is_distinct
 F116,ops/tests/test_offers.py::CustomerQuotes.test_sales_copy_keeps_billing_units_and_omits_purchase_only_costs
 F116,ops/tests/test_pricing.py::PricingTests.test_approval_snapshot_duplicate_requests_and_conversion
+F116,ops/tests/test_sourcing.py::Sourcing.test_air_bid_documents_cost_proof_and_payable_without_customer_leakage
+F116,ops/tests/test_sourcing.py::Sourcing.test_ocean_import_weight_measure_minimum_and_unrelated_supplier_are_checked
+F116,ops/tests/test_sourcing.py::Sourcing.test_only_comparable_current_bids_rank_and_supplement_stops_old_selection
+F116,ops/tests/test_sourcing.py::Sourcing.test_repricing_validity_and_correction_preserve_supplier_history
 F116,"web/tests/offers.spec.ts::record an issued offer, reprice with approval and trace customer consent to the shipment"
 F117,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
 F117,ops/tests/test_allotments.py::ContractTests.test_contract_only_for_assigned_customer_and_versioned_independent_approval
@@ -1507,10 +1519,14 @@ G013,ops/tests/test_caseanalysis.py::CaseAnalysis.test_deadline_change_does_not_
 G013,ops/tests/test_caseanalysis.py::CaseAnalysis.test_new_team_deadline_and_reallocation_count_do_not_duplicate_a_case
 G013,ops/tests/test_casepapers.py::CustomerOriginals.test_first_public_reply_and_repeated_returns_belong_to_one_service_case
 G013,ops/tests/test_catalog.py::Names.test_ambiguous_names_need_a_choice_in_each_language
+G013,ops/tests/test_enquiry_questions.py::EnquiryQuestions.test_changed_targets_and_unrecorded_history_not_counted_as_success
+G013,ops/tests/test_enquiry_questions.py::EnquiryQuestions.test_reasons_repeated_customers_and_equal_window_use_unique_checked_enquiries
+G013,ops/tests/test_enquiry_questions.py::EnquiryQuestions.test_revisions_are_not_additive_and_pending_acceptance_is_not_a_win
 G013,ops/tests/test_learning.py::CustomerLearning.test_first_arrival_is_shared_by_offer_progress_review_reports_and_learning
 G013,ops/tests/test_metrics.py::TrafficReports.test_service_initial_and_revised_schedule_missing_receipt_and_open_dwell
 G013,ops/tests/test_ocean_corridor.py::OceanCorridor.test_two_lcl_shipments_cross_offices_without_duplicate_equipment_or_imported_clearance
 G013,ops/tests/test_ocean_cycle.py::OceanBusiness.test_lcl_volume_correction_late_arrival_extra_cost_and_recovered_balance
+G013,ops/tests/test_rfq.py::CustomerDesk.test_release_is_distinct_from_approval_and_a_sale_only_counts_after_conversion
 G013,ops/tests/test_sailings.py::SailingCommitments.test_rejected_original_later_accepted_revisions_and_actual_cancellation
 G013,ops/tests/test_sailings.py::SailingCommitments.test_water_modes_do_not_mix_end_to_end_multimodal_dates_with_ship_calls
 G013,ops/tests/test_sailings.py::VesselEvidence.test_changed_eta_does_not_erase_first_advice_or_late_local_arrival
@@ -1649,12 +1665,21 @@ G016,ops/tests/test_airmatch.py::Assemble.test_group_quote_and_standalone_jobs_r
 G016,ops/tests/test_airservice.py::AirService.test_split_connection_compares_last_batch_to_customer_date_and_replans
 G016,ops/tests/test_correspondence.py::Correspondence.test_missing_volume_customer_question_reply_and_deadline_rerank
 G016,ops/tests/test_correspondence.py::Correspondence.test_updated_sources_continue_from_the_signed_task_without_replaying_manual_overrides
+G016,ops/tests/test_enquiry_questions.py::EnquiryQuestions.test_changed_targets_and_unrecorded_history_not_counted_as_success
+G016,ops/tests/test_enquiry_questions.py::EnquiryQuestions.test_contextual_refinement_across_pages_dates_and_revalidation
+G016,ops/tests/test_enquiry_questions.py::EnquiryQuestions.test_grounded_draft_claim_is_explicit_only_and_tied_to_current_evidence
+G016,ops/tests/test_enquiry_questions.py::EnquiryQuestions.test_provider_receives_no_implicit_party_or_prices_and_runs_the_same_read
+G016,ops/tests/test_enquiry_questions.py::EnquiryQuestions.test_reasons_repeated_customers_and_equal_window_use_unique_checked_enquiries
+G016,ops/tests/test_enquiry_questions.py::EnquiryQuestions.test_revisions_are_not_additive_and_pending_acceptance_is_not_a_win
+G016,ops/tests/test_enquiry_questions.py::EnquiryQuestions.test_unsupported_conditions_do_not_expand_or_act_on_scope
 G016,ops/tests/test_impact.py::FollowCommercial.test_converted_business_keeps_original_confirmation_and_single_successor
 G016,ops/tests/test_loadsheet.py::Sheets.test_air_intake_requires_checked_sheet_for_ai_pricing_and_document
 G016,ops/tests/test_ocean_cycle.py::OceanBusiness.test_lcl_volume_correction_late_arrival_extra_cost_and_recovered_balance
 G016,ops/tests/test_offers.py::CustomerQuotes.test_question_reply_rate_comparison_repricing_and_actual_arrival_trace
 G016,ops/tests/test_origins.py::Origins.test_requested_requote_and_follow_up_stay_distinct_from_accepted_origin
 G016,ops/tests/test_recall.py::RecallTests.test_plan_rechecks_disabled_clue_and_preserves_independent_user_facts
+G016,ops/tests/test_sourcing.py::Sourcing.test_air_bid_documents_cost_proof_and_payable_without_customer_leakage
+G016,ops/tests/test_sourcing.py::Sourcing.test_only_comparable_current_bids_rank_and_supplement_stops_old_selection
 G016,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
 G016,"web/tests/impact.spec.ts::Review a new air rate, recalculate and continue from a confirmed quote to a verified job plan"
 G016,web/tests/loadsheet.spec.ts::review row totals through air pricing and import only the checked cargo

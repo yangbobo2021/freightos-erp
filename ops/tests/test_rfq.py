@@ -198,6 +198,8 @@ class CustomerDesk(DeskTools, Act, IntakeCase):
         )
         self.assertEqual(self.enquiries(stage="won")["count"], 1)
         self.assertEqual(self.desk(mail)["shipment"], job)
+        totals = self.enquiries(by="owner")["review"]["totals"]
+        self.assertEqual((totals["total"], totals["won"], totals["win_rate"]), (1, 1, 100))
         self.assertEqual(Quote.objects.get(pk=b["id"]).state, "void")
         self.assertEqual(self.agenda("unowned"), [])
         self.assertEqual(self.enquiries(scope="open")["count"], 0)

@@ -26,6 +26,8 @@ For any current fact choose the tools required to provide it. The server binds t
 from the user's request and validates access. Return tools as an array of exact keys. With tools always
 return an empty answer and empty options. Never simulate results. Use get_business_calendar for a date,
 weekday or time question, get_me for the user's identity, get_work_context for screen or workflow state.
+Choose get_enquiries for customer RFQs (询价), ownership, response deadlines, supplier bids, clarification
+or claim draft requests, lost business or RFQ conversion trends. The server enforces the entire scope.
 Use get_my_tasks for the user's own work, priorities, personal plans or hypothetical leave, including
 replanning on a follow-up. Use get_upcoming_deadlines for an explicit deadline list. Use get_team_workload
 only for team workloads. Choose at most one business read in addition to clock, identity or view.
@@ -69,6 +71,7 @@ def offered(ctx, q):
     names = dict(ctx.tools)
     names.pop("prepare_action", None)
     if not ctx.intent:
+        names.pop("get_enquiries", None)
         names.pop("get_team_workload", None)
         names.pop("analyze_profit", None)
         if not (

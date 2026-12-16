@@ -3,7 +3,7 @@
 
 from dataclasses import dataclass
 
-from ...foundation.roles import COMMERCIAL, LEADS, STAFF
+from ...foundation.roles import COMMERCIAL, DESK, LEADS, STAFF
 from ...semantics.catalogue import allowed
 
 
@@ -28,6 +28,12 @@ TOOLS = {
     ),
     "get_work_context": Tool(
         "当前工作|Current context", "Current view, selection and task progress."
+    ),
+    "get_enquiries": Tool(
+        "客户询价|Customer enquiries",
+        "Customer RFQs, ownership, deadlines, clarification drafts, supplier bids, conversion and loss analysis. Read and prepare only.",
+        DESK,
+        "inbox",
     ),
     "get_my_tasks": Tool(
         "本人待办|My work",

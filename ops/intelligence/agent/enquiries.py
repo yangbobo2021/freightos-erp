@@ -1,0 +1,516 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+"""Ground replies in the same live rows as the desk. No workflow writes on a read."""
+
+import re
+from datetime import date
+from urllib.parse import urlencode
+
+from django.utils import timezone
+from rest_framework.exceptions import ValidationError
+
+from ...access import SALES, Conflict, require
+from ...foundation.fingerprints import digest
+from ...report_read import consistent_read
+from ...rfq.analytics import REASONS
+from ...rfq.detail import details
+from ...rfq.progress import STAGES, records
+from ...rfq.query import browse
+from . import calendar
+from . import rfq_terms as terms
+
+LIMIT = 10
+
+SCOPES = {
+    "all": "全部|All",
+    "open": "在办|Open",
+    "mine": "我的在办|My open enquiries",
+    "unowned": "待认领|Unassigned",
+    "late": "已超时|Overdue",
+    "soon": "即将超时|Due soon",
+    "closed": "已结案|Closed",
+    "no_reply": "未首响|No first response",
+    "today": "今天收到|Received today",
+    "no_quote": "未首次报价|Not quoted",
+    "issued": "已出具|Issued",
+    "due": "今天或之前到期|Due through today",
+    "reply_late": "首响超时|First response late",
+    "quote_late": "报价超时|Quotation late",
+}
+BLOCKS = {
+    "late": "达不到要求日期|Arrival too late",
+    "expired": "回价已失效|Expired",
+    "closed": "询价已结束|Closed",
+    "pending": "待回价|Awaiting price",
+    "declined": "供应商拒绝|Declined",
+    "inactive": "客户已停用|Inactive customer",
+    "withdrawn": "已撤回|Withdrawn",
+    "superseded": "需求已变更|Requirements changed",
+    "unavailable": "到达日期无法核实|Arrival unknown",
+}
+
+
+def path(f):
+    return "/rfqs" + ("?" + urlencode(f) if f else "")
+
+
+def clock(dt):
+    return timezone.localtime(dt).strftime("%Y-%m-%d %H:%M") if dt else ""
+
+
+def sample(row, q):
+    return dict(
+        label=row["number"] + " · " + (row["customer_name"] or row["subject"]),
+        value=STAGES[row["stage"]].split("|")[q.en],
+        note=" · ".join(
+            v
+            for v in (
+                row["owner_name"] or q.t("无人认领", "Unassigned"),
+                clock(row["due"]),
+                row["next_step"][q.en],
+            )
+            if v
+        ),
+        to=f"/rfqs/{row['id']}",
+    )
+
+
+def freeze(ctx, read):
+    def snapshot(now):
+        result = read(now)
+        result.pop("as_of", None)
+        return result
+
+    value = snapshot(ctx.now)
+    stamp = digest(value)
+
+    def check(now):
+        if digest(snapshot(now)) != stamp:
+            raise Conflict()
+
+    ctx.checks.append(check)
+    return value
+
+
+def bid_rows(item, q):
+    rows = []
+    for bid in item["bids"][:LIMIT]:
+        price = bid["terms"]
+        value = []
+        if price:
+            value.extend(
+                (
+                    price["currency"] + " " + price["total"],
+                    price["carrier"],
+                    str(bid["arrival"] or "—"),
+                )
+            )
+            if "cost" in bid["tags"]:
+                value.append(q.t("同组最低", "Lowest in group"))
+            if "speed" in bid["tags"]:
+                value.append(q.t("同组最快", "Fastest in group"))
+        note = BLOCKS.get(bid["block"], "可用|Available").split("|")[q.en]
+        rows.append(
+            dict(
+                label=bid["supplier"] + " · " + bid["service"],
+                value=" · ".join(value) or bid["number"],
+                note=note,
+                to=f"/rfqs/{item['id']}#suppliers",
+            )
+        )
+    return rows
+
+
+def claim(ctx, q, row):
+    require(q.req, SALES)
+    if not row["active"] or row["owner"]:
+        return q.t(
+            "已有有效负责人或询价已结案，未准备认领。",
+            "Already assigned or closed. No draft prepared.",
+        )
+    if ctx.thread and (ctx.thread.proposal or ctx.thread.draft.get("action")):
+        return q.t(
+            "请先处理对话中的已有草稿或预览。", "Review your existing draft or preview first."
+        )
+    number = row["number"]
+    ctx.draft = dict(
+        op="fill",
+        action="rfqs.assign",
+        target=row["id"],
+        version=row["version"],
+        arguments=dict(
+            owner=q.req.member.pk,
+            basis=row["basis"],
+            evidence=q.t(f"本人申请接手询价 {number}", f"I request ownership of {number}"),
+        ),
+        purpose=q.t(f"认领询价 {number}", f"Claim enquiry {number}"),
+    )
+    return q.t(
+        "已准备认领草稿。请核对并预览，确认后才会分派。",
+        "Review and preview the claim draft. Assignment requires confirmation.",
+    )
+
+
+def single(ctx, q, text, lookup):
+    def load(now):
+        source = records(q.ws, details=True).filter(**lookup).first()
+        return details(q.req, source, now=now) if source else {}
+
+    row = freeze(ctx, load)
+    if not row:
+        raise calendar.Unclear()
+    title = row["number"] + " · " + STAGES[row["stage"]].split("|")[q.en]
+    values = [title]
+    notes = []
+    proof = dict(
+        id=row["id"], stage=row["stage"], missing=row["missing"], conflicts=row["conflicts"]
+    )
+    link = [{"file": row["file"]}] if row.get("file") else []
+    rows = []
+    if terms.CLAIM.search(text):
+        values.append(claim(ctx, q, row))
+    elif terms.BIDS.search(text):
+        require(q.req, SALES)
+        count = len(row["bids"])
+        n = sum(not b["block"] for b in row["bids"])
+        values.append(
+            q.t(
+                f"{count} 份供应商询价，目前可用 {n} 份。同服务、同币种内按当前货量比较总成本和预计到达日期。",
+                f"{n} of {count} supplier requests are usable. Costs and arrival estimates are compared only within the same service and currency.",
+            )
+        )
+        rows = bid_rows(row, q)
+        link.extend(dict(bid=b["id"]) for b in row["bids"][:LIMIT])
+        if not count or "草稿" in text or "draft" in text:
+            draft = row["supplier_draft"].get(q.t("zh", "en"))
+            if draft:
+                values.append(draft)
+                notes.append(
+                    q.t(
+                        "请核对品名、敏感资料和收件人后自行发送。",
+                        "Check cargo, sensitive fields and addressee before sending.",
+                    )
+                )
+    elif terms.CLARIFY.search(text):
+        draft = row["draft"].get(q.t("zh", "en"))
+        if row["conflicts"]:
+            notes.append(
+                q.t("原件之间有冲突，请先核对凭据。", "Sources conflict. Check the originals.")
+            )
+        if draft:
+            values.append(draft)
+            notes.append(
+                q.t(
+                    "仅为追问草稿，尚未联系客户。",
+                    "Clarification draft only. The customer has not been contacted.",
+                )
+            )
+        else:
+            values.append(
+                q.t(
+                    "没有待起草的补充问题，请复核原件、特殊要求和商业条件。",
+                    "No clarification draft. Review the originals, special handling and commercial terms.",
+                )
+            )
+    else:
+        values.append(row["owner_name"] or q.t("无人认领", "Unassigned"))
+        if row["due"]:
+            values.append(q.t("最近时限 ", "Next deadline ") + clock(row["due"]))
+        if row["active"]:
+            values.append(row["next_step"][q.en])
+            if row["missing"]:
+                notes.append(
+                    q.t(
+                        "可先核对缺项并起草追问。",
+                        "Review missing details and draft a clarification.",
+                    )
+                )
+        if job := row["shipment"]:
+            rows.append(
+                dict(
+                    label=job["number"],
+                    value=q.t("成交单票", "Converted shipment"),
+                    note="",
+                    to=f"/shipments/{job['id']}",
+                )
+            )
+        if row.get("loss"):
+            values.append(REASONS[row["loss"]].split("|")[q.en])
+    return q.result(
+        "\n".join(values),
+        title,
+        to=f"/rfqs/{row['id']}",
+        scope={"rfq": {"id": row["id"]}},
+        rfq=proof,
+        rfq_records=link,
+        notes=notes,
+        rows=rows,
+        options=[q.t("这份询价还缺什么？", "What is missing from this enquiry?")]
+        if row["active"] and row["missing"] and not terms.CLARIFY.search(text)
+        else [],
+    )
+
+
+def percent(number, q):
+    return q.t("样本不足", "No denominator") if number is None else f"{number:g}%"
+
+
+def period(f, q):
+    values = []
+    if f.get("from_on") or f.get("through"):
+        values.append(
+            q.t("收件 ", "Received ")
+            + (f.get("from_on") or "…")
+            + " – "
+            + (f.get("through") or "…")
+        )
+    if f.get("due_from") or f.get("due_through"):
+        values.append(
+            q.t("到期 ", "Due ")
+            + (f.get("due_from") or "…")
+            + " – "
+            + (f.get("due_through") or "…")
+        )
+    for k in ("mode", "direction", "origin", "destination", "destination_region", "channel", "q"):
+        if f.get(k):
+            values.append(str(f[k]))
+    if f.get("stage"):
+        values.append(STAGES[f["stage"]].split("|")[q.en])
+    if f.get("owner"):
+        values.append(
+            q.t("本人", "Mine")
+            if str(f["owner"]) == str(q.req.member.pk)
+            else q.t("指定负责人", "Filtered owner")
+        )
+    if f.get("customer"):
+        values.append(q.t("指定客户", "Filtered customer"))
+    if f.get("loss"):
+        values.append(REASONS[f["loss"]].split("|")[q.en])
+    for k in [f.get("scope", "all"), *f.get("also", "").split(",")]:
+        if k and k != "all":
+            values.append(SCOPES[k].split("|")[q.en])
+    return " · ".join(values) or q.t("机构全部询价", "All office enquiries")
+
+
+def loss_words(data, q):
+    return " · ".join(
+        REASONS[key].split("|")[q.en] + " " + str(n)
+        for key, n in sorted(data["losses"].items(), key=lambda a: -a[1])
+    )
+
+
+def review(ctx, q, text, f, d, rows, notes):
+    report = d["review"]
+    x = report["totals"]
+    n = x["total"]
+    won, lost = x["won"], x["lost"]
+    ratio = percent(x["win_rate"], q)
+    phrasing = [
+        q.t(
+            f"{n} 份询价，已转单 {won}，流失 {lost}，在办 {x['open']}。成交率 {ratio}。",
+            f"{n} enquiries, {won} converted, {lost} lost and {x['open']} open. Win rate {ratio}.",
+        )
+    ]
+    notes.append(
+        q.t(
+            "按询价去重。成交率为转单数除以转单与流失之和。单独签约、接受待转单以及归档均不计入。",
+            "Win rate uses distinct converted enquiries divided by converted plus lost. Contracts, acceptance without conversion and archives are excluded.",
+        )
+    )
+    for k, zh, en in (("reply", "首响", "First response"), ("quote", "首次报价", "First quote")):
+        m = x[k]
+        notes.append(
+            q.t(
+                f"{zh}按时 {m['met']}/{m['eligible']}，已超时未完成 {m['missed']}，时限未知 {m['unknown']}。",
+                f"{en} on time {m['met']}/{m['eligible']}, overdue and outstanding {m['missed']}, unknown target {m['unknown']}.",
+            )
+        )
+    if x["avg_minutes"] is not None:
+        notes.append(
+            q.t(
+                f"有记录的首响平均用时 {x['avg_minutes']} 分钟。",
+                f"Recorded responses averaged {x['avg_minutes']} minutes.",
+            )
+        )
+    if x["losses"]:
+        phrasing.append(q.t("已登记原因为 ", "Recorded reasons were ") + loss_words(x, q))
+    if f.get("loss") == "response":
+        amount = " · ".join(k + " " + v for k, v in sorted(x["quoted"].items())) or "—"
+        unknown = lost - x["lost_with_quote"]
+        phrasing = [
+            q.t(
+                f"明确因回复过慢流失 {lost} 份。每份最后一次出具的报价合计 {amount}。其中 {unknown} 份没有可核实报价。",
+                f"{lost} losses attributed to slow response. Last issued quotes total {amount}. {unknown} have no verified amount.",
+            )
+        ]
+        notes.insert(
+            0,
+            q.t(
+                "仅用已登记的流失原因。各币种独立合计，报价金额不能当作已发生的收入或利润损失。",
+                "Only recorded loss reasons count. Quoted amounts by currency do not establish lost revenue or profit.",
+            ),
+        )
+    if f.get("pattern") == "repeat":
+        phrasing = [
+            q.t(
+                f"在 {n} 份询价中，{report['group_count']} 家客户符合高频询价、低成交的筛查条件。",
+                f"{report['group_count']} customers met the frequent enquiry, low conversion test across {n} enquiries.",
+            )
+        ]
+        notes.insert(
+            0,
+            q.t(
+                "筛查条件为至少 3 份询价、至少 2 份有结论且成交率低于三分之一。排除未识别客户。",
+                "At least three enquiries, at least two outcomes and a win rate below one third. Unidentified customers excluded.",
+            ),
+        )
+        rows.clear()
+        for g in report["groups"]:
+            drill = {**f, "segment": g["key"]}
+            drill.pop("pattern")
+            rows.append(
+                dict(
+                    label=g["title"],
+                    value=percent(g["win_rate"], q),
+                    note=q.t(
+                        f"{g['total']} 份 · 转单 {g['won']} · 流失 {g['lost']}",
+                        f"{g['total']} enquiries · {g['won']} converted · {g['lost']} lost",
+                    ),
+                    to=path(drill),
+                )
+            )
+    elif terms.COMPARE.search(text) and not f.get("loss"):
+        if f.get("from_on") and f.get("through"):
+            start, end = date.fromisoformat(f["from_on"]), date.fromisoformat(f["through"])
+            span = (end - start).days + 1
+            if not 1 <= span <= 366 or start.year <= 1901:
+                raise calendar.Unclear()
+            prior = {
+                **f,
+                "from_on": str(start - span * calendar.DAY),
+                "through": str(start - calendar.DAY),
+            }
+            old = freeze(ctx, lambda now: browse(q.req, prior, now=now, size=0))["review"]["totals"]
+            prior_rate = percent(old["win_rate"], q)
+            rows.insert(
+                0,
+                dict(
+                    label=period(prior, q),
+                    value=prior_rate,
+                    note=loss_words(old, q) or "—",
+                    to=path(prior),
+                ),
+            )
+            if None in (old["win_rate"], x["win_rate"]):
+                phrasing.append(
+                    q.t(
+                        "相邻等长期间缺少有结论样本，无法判断变化方向。",
+                        "Insufficient outcomes to compare the preceding equal period.",
+                    )
+                )
+            else:
+                diff = x["win_rate"] - old["win_rate"]
+                phrasing.append(
+                    q.t(
+                        f"前期成交率 {prior_rate}，本期变化 {diff:+.1f} 个百分点。",
+                        f"Prior win rate {prior_rate}. Change {diff:+.1f} percentage points.",
+                    )
+                )
+            notes.append(
+                q.t(
+                    "按收件日期划分相邻等长期间，使用当前已知结论。未决询价和样本量会影响比较，不能仅凭超时推断流失原因。",
+                    "Equal receipt windows use known outcomes to date. Open cases and sample size can affect comparisons. Lateness alone does not prove causation.",
+                )
+            )
+        else:
+            notes.append(
+                q.t(
+                    "请指定收件期间，以便与上一等长期间比较。",
+                    "Specify a receipt period for comparison.",
+                )
+            )
+    return "\n".join(phrasing)
+
+
+def listing(ctx, q, text, prior):
+    params = terms.bind(ctx, text, prior.get("filters"))
+    d = freeze(ctx, lambda now: browse(q.req, params, now=now, size=LIMIT))
+    rows = [sample(r, q) for r in d["results"]]
+    n = d["count"]
+    notes = []
+    if n > len(rows):
+        notes.append(
+            q.t(
+                f"显示前 {len(rows)} 份，打开工作台可查看全部匹配记录。",
+                f"First {len(rows)} shown. Open the desk for all matches.",
+            )
+        )
+    if d["review"]:
+        answer = review(ctx, q, text, params, d, rows, notes)
+    else:
+        answer = q.t(f"共 {n} 份匹配询价。", f"{n} matching enquiries.")
+        if n and params.get("order", "due") == "due" and (first := d["results"][0])["active"]:
+            answer += (
+                q.t(f"先看 {first['number']}。", f" Start with {first['number']}. ")
+                + first["next_step"][q.en]
+            )
+    summary = period(params, q)
+    return q.result(
+        summary + "\n" + answer,
+        q.t("客户询价", "Customer enquiries"),
+        scope={"rfq": {"filters": params}},
+        to=path(params),
+        rows=rows,
+        notes=notes,
+        rfq=dict(filters=params, total=n, review=d["review"]),
+        rfq_records=[{"file": r["file"]} for r in d["results"] if r.get("file")],
+    )
+
+
+@consistent_read
+def read(ctx, q):
+    text = calendar.words(q.text)
+    prior = q.prior.get("rfq", {})
+    codes = set(terms.REFERENCE.findall(text))
+    selected = ctx.view.get("selected", []) if ctx.carry else []
+    try:
+        if (
+            len(codes) > 1
+            or terms.BLOCK.search(text)
+            or re.search(
+                r"分配给(?!我)|指派给(?!我)|认领所有|批量|全部认领|跟进并|接手所有|(?:claim|assign) all",
+                text,
+            )
+        ):
+            raise calendar.Unclear()
+        targeted = (
+            terms.SINGLE.search(text)
+            or terms.CLAIM.search(text)
+            or (
+                (terms.CLARIFY.search(text) or terms.BIDS.search(text))
+                and not any(re.search(p, text) for p in terms.STEP.values())
+            )
+        )
+        if codes or targeted:
+            if codes:
+                lookup = {"number__iexact": next(iter(codes))}
+            elif len(selected) == 1 and selected[0]["kind"] == "inbox":
+                lookup = {"pk": selected[0]["id"]}
+            elif not selected and prior.get("id"):
+                lookup = {"pk": prior["id"]}
+            else:
+                raise calendar.Unclear()
+            return single(ctx, q, text, lookup)
+        return listing(ctx, q, text, prior)
+    except (calendar.Unclear, ValidationError):
+        return q.result(
+            q.t(
+                "还不能完整核对这组询价条件。请选中一份询价或提供完整编号，也可指定收件期间、运输方式、方向、起讫代码和状态。没有扩大查询或办理业务。",
+                "I could not verify the full scope. Select one enquiry or supply its number, receipt dates, mode, direction, route codes and status. No broader search or change was made.",
+            ),
+            q.t("核对询价范围", "Check enquiry scope"),
+            scope=q.prior or None,
+            options=[
+                q.t("哪些询价无人认领？", "Which enquiries are unassigned?"),
+                q.t("今天收到的空运出口询价", "Air export enquiries received today"),
+            ],
+        )

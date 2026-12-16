@@ -84,6 +84,8 @@ class Transfer(ThreadWrite):
 
 
 def linked(command, target):
+    if target and command.kind == "rfqs":
+        return [dict(kind="inbox", id=target)]
     if target and (
         command.kind in references.EXTRAS
         or command.kind in references.SUBJECTS

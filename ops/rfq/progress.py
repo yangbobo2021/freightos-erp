@@ -52,7 +52,7 @@ STEPS = {
 }
 
 
-def records(ws, *, details=False):
+def records(ws, *, details=False, analysis=False):
     questions = ClientQuestion.objects.filter(workspace=ws, enquiry_id=OuterRef("pk"))
     offers = (
         Quote.objects.filter(workspace=ws)
@@ -79,6 +79,7 @@ def records(ws, *, details=False):
             "publication__abandoned_at",
             "publication__version",
             "shipment__number",
+            *(["publication__presentation"] if analysis else []),
         )
     else:
         offers = offers.select_related("selection").defer("publication__presentation")
@@ -300,6 +301,7 @@ def project(item, now, *, role):
     )
     if sale:
         row.update(
+            file=case.pk,
             quotes=len(item.alternatives),
             loss=(opp.outcome.get("reason") if opp and opp.phase == "lost" else case.loss),
             opportunity=opp.pk if opp else None,
