@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -237,9 +238,70 @@ def reconcile(folder, requested):
     )
 
 
+def verify_copy(rows):
+    """Rebuild the plain copy with the product renderer, without live records or a provider."""
+    import secrets
+
+    require(
+        "django" not in sys.modules and os.environ.get("PORTFOLD_ENV") != "production",
+        "Recheck from a fresh development process.",
+    )
+    os.environ.update(
+        DJANGO_SETTINGS_MODULE="portfold.test_settings",
+        PORTFOLD_ENV="test",
+        PORTFOLD_DATABASE_URL="sqlite:///:memory:",
+        PORTFOLD_SANDBOX="",
+        PORTFOLD_SECRET_KEY=secrets.token_urlsafe(64),
+    )
+    import django
+
+    django.setup()
+    from ops.intelligence.agent.orchestrator import plain
+
+    for row in rows:
+        require(
+            row["answer"] == "\n\n".join(plain(g) for g in row["goals"]),
+            "Copied answer differs from the verified steps and results.",
+        )
+    return len(rows)
+
+
+def ui(output):
+    """Exercise the regular offline GLM browser suite and reconcile the copyable text."""
+    if os.environ.get("PORTFOLD_ENV") == "production":
+        raise CheckFailed("This command requires a development checkout.")
+    tags = ("dual-desk", "dual-phone", "blocked", "gap")
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if not k.startswith("PORTFOLD_")
+        or k in {"PORTFOLD_BROWSER", "PORTFOLD_TEST_ASSETS", "PORTFOLD_BROWSER_QUICK"}
+    }
+    with tempfile.TemporaryDirectory(prefix="question-ui-") as scratch:
+        folder = Path(scratch)
+        env.update(PORTFOLD_AGENT_UI_EVIDENCE=scratch, PORTFOLD_BROWSER_PROVIDER="bigmodel")
+        proc = subprocess.run(
+            ["npm", "--prefix", "web", "run", "e2e", "--", "tests/capabilities.spec.ts"],
+            cwd=ROOT,
+            env=env,
+        )
+        if output:
+            for p in folder.iterdir():
+                if p.is_file() and p.suffix in (".png", ".json"):
+                    shutil.copyfile(p, Path(output) / p.name)
+        require(proc.returncode == 0, "Offline browser suite failed.")
+        rows = [json.loads((folder / (name + ".json")).read_text()) for name in tags]
+        return dict(mode="simulated_provider_browser", new_calls=0, copy_checks=verify_copy(rows))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("run", help="Directory name from scripts/check_agent.py --live")
+    parser.add_argument(
+        "--offline-ui",
+        action="store_true",
+        help="Run local Playwright coverage with simulated transport only.",
+    )
+    parser.add_argument("run", nargs="?", help="Directory name from scripts/check_agent.py --live")
     parser.add_argument(
         "--require",
         choices=list(QUESTIONS),
@@ -247,7 +309,16 @@ def main():
         help="Require specific journeys. By default all six are required.",
     )
     args = parser.parse_args()
-    if not re.fullmatch(r"\d{8}T\d{6}Z-[a-f0-9]{6}", args.run):
+    if args.offline_ui:
+        if args.run or args.require:
+            parser.error("Do not combine offline tests with saved observations.")
+        try:
+            print(json.dumps(ui(os.environ.get("ACCEPTANCE_EVIDENCE_DIR")), indent=2))
+        except (OSError, ValueError, CheckFailed) as exc:
+            print(f"FAIL offline UI verification: {exc}", file=sys.stderr)
+            return 1
+        return 0
+    if not re.fullmatch(r"\d{8}T\d{6}Z-[a-f0-9]{6}", args.run or ""):
         parser.error("Expected a saved live run ID")
     base = ROOT / ".local" / "agent-checks"
     folder = base / args.run
@@ -259,6 +330,7 @@ def main():
             "Not a saved run.",
         )
         summary = reconcile(folder, args.require)
+        summary["copy_checks"] = verify_copy(json.loads((folder / "browser.json").read_text()))
         dest = os.environ.get("ACCEPTANCE_EVIDENCE_DIR")
         if dest:
             for name in ["report.json", *evidence_digests(folder)]:

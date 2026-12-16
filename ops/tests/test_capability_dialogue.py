@@ -34,15 +34,13 @@ def proposed(*goals):
     return result(json.dumps(dict(goals=goals, options=[])))
 
 
-def review(*items, missing=()):
-    return result(
-        json.dumps(
-            dict(
-                items={f"g{i}": dict(text=t, supported=ok) for i, (ok, t) in enumerate(items, 1)},
-                missing=missing,
-            )
-        )
-    )
+def review(*items, parts=None):
+    response = {}
+    for i, (ok, t) in enumerate(items, 1):
+        response[f"g{i}_text"] = t
+        for p in parts or [i]:
+            response[f"g{i}_p{p}"] = ok
+    return result(json.dumps(response))
 
 
 class Questions:
@@ -186,9 +184,12 @@ class CapabilityDialogue(Questions, DeskTools, IntakeCase, AgentCase):
         for invalid, reason in [
             (review((True, "依据之一"), (True, "另一个目标")), "goal_coverage"),
             (review(), "goal_coverage"),
-            (review((True, "核实"), missing=[4]), "passage_coverage"),
-            (review((True, "核实"), missing=[True]), "passage_coverage"),
-            (review((True, "核实"), missing=[2, 2]), "passage_coverage"),
+            (review((True, "核实"), parts=[1, 2, 3, 4]), "passage_coverage"),
+            (review((True, "核实"), parts=[1, 2]), "passage_coverage"),
+            (
+                result(json.dumps(dict(g1_p1=1, g1_p2=True, g1_p3=True, g1_text="核实"))),
+                "passage_coverage",
+            ),
         ]:
             self.http.side_effect = [plan, invalid]
             reply = self.query(text, review=True)
@@ -199,7 +200,7 @@ class CapabilityDialogue(Questions, DeskTools, IntakeCase, AgentCase):
             self.assertIn("可用运价", reply["answer"])
             self.assertNotIn("另一个目标", reply["answer"])
             schema = json.loads(self.packets()[0].splitlines()[-1])
-            self.assertEqual(schema["properties"]["items"]["required"], ["g1"])
+            self.assertCountEqual(schema["required"], ["g1_p1", "g1_p2", "g1_p3", "g1_text"])
             self.assertEqual(set(self.packets()[1]["observations"]), {"g1"})
             self.assertEqual(self.http.call_args.kwargs["json"]["reasoning_effort"], "low")
         self.assertFalse(Quote.objects.exists())
@@ -304,12 +305,13 @@ class CapabilityDialogue(Questions, DeskTools, IntakeCase, AgentCase):
         reply = proposed(goal("how", RATES, text="先确认适用条件。"), goal("how", SUPPLIER, part=2))
         self.http.side_effect = [
             reply,
-            review((True, "复核有效期。"), (False, "不支持该效果。"), missing=[2]),
+            review((True, "复核有效期。"), (False, "不支持该效果。")),
         ]
         answer = self.query(QUESTION, review=True)
         self.assertEqual(answer["agent"]["pending"], 1)
         self.assertIn("复核有效期。", answer["answer"])
         self.assertEqual(answer["agent"]["goals"][1]["reason"], "conflict")
+        self.assertEqual(answer["agent"]["goals"][1]["unverified_parts"], [2])
         self.http.reset_mock()
         self.http.side_effect = [reply, httpx.ReadTimeout("private")]
         fallback = self.query(QUESTION, review=True)
@@ -318,6 +320,26 @@ class CapabilityDialogue(Questions, DeskTools, IntakeCase, AgentCase):
         self.assertEqual([c["status"] for c in fallback["model_calls"]], ["returned", "failed"])
         self.assertEqual(self.http.call_count, 2)
         self.assertNotIn("private", str(fallback))
+
+    def test_review_of_one_goal_cannot_release_a_dependent_document_or_silence_its_sibling(self):
+        mail = self.send(self.letter)
+        self.checked(mail)
+        plan = proposed(
+            goal("inspect", RATES),
+            dict(goal("prepare", SUPPLIER, part=2), after=[1]),
+            goal("read", "get_business_calendar", part=3),
+        )
+        self.http.side_effect = [plan, review((False, "待查"), (True, "请审阅"), (True, ""))]
+        reply = self.query("先核对可用条件。再替我拟信。今天几号？", selection=[mail], review=True)
+        first, second, third = reply["agent"]["goals"]
+        self.assertEqual(first["unverified_parts"], [1])
+        self.assertEqual(second["reason"], "dependency")
+        self.assertNotIn("document", second["cards"][0])
+        self.assertNotIn("请审阅", reply["answer"])
+        self.assertEqual(third["status"], "grounded")
+        self.assertEqual(third["reads"][0]["tool"], "get_business_calendar")
+        self.assertEqual(reply["agent"]["pending"], 2)
+        self.assertFalse(SupplierBid.objects.exists())
 
     def test_new_module_uses_the_same_model_contract_without_new_phrases(self):
         probe = Path(
@@ -540,7 +562,10 @@ class CapabilityDialogue(Questions, DeskTools, IntakeCase, AgentCase):
         self.assertIn("暂按今天起算", incomplete["answer"])
         self.assertIn("未填交付期限", incomplete["answer"])
         self.priced_bid(mail, "Express", "627.60", 2, "USD")
-        self.http.side_effect = [plan, review((True, "时间和成本需要取舍，请按交期决定。"))]
+        self.http.side_effect = [
+            plan,
+            review((True, "时间和成本需要取舍，请按交期决定。"), parts=[1, 2, 3]),
+        ]
         answer = self.query(question, selection=[mail], review=True)
         self.assertEqual(answer["agent"]["pending"], 0)
         self.assertEqual(
@@ -606,7 +631,7 @@ class CapabilityDialogue(Questions, DeskTools, IntakeCase, AgentCase):
         ]:
             self.http.side_effect = [
                 proposed(goal(kind, key, part=[1, 2, 3], text="预计早九天，差额未经核算。")),
-                review((True, "根据时间与总成本的差异决定。")),
+                review((True, "根据时间与总成本的差异决定。"), parts=[1, 2, 3]),
             ]
             data = self.query(text, selection=[mail], review=True)
             self.assertEqual(self.context(-2)["observations"]["rfq.compare"], "compare_bids")

@@ -80,7 +80,11 @@ def available(ctx, q, goal, parts, results, rows):
     if goal.get("invalid"):
         ids = goal["parts"] or [i for i in parts if not any(i in r["parts"] for r in rows)]
         ids = ids or list(parts)
-        return dict(missing(q, ids[0], "\n".join(parts[i] for i in ids), "format"), parts=ids)
+        return dict(
+            missing(q, ids[0], "\n".join(parts[i] for i in ids), "format"),
+            parts=ids,
+            order=len(rows) + 1,
+        )
     kind = goal["kind"]
     limits = [i for i in goal.get("limits", []) if i not in goal["parts"]]
     source = "\n".join(parts[i] for i in sorted([*goal["parts"], *limits]))
@@ -252,7 +256,45 @@ def check_gaps(ctx, q, rows, parts):
     for i, part in parts.items():
         if i not in seen:
             rows.append(missing(q, i, part))
-    rows.sort(key=lambda row: min(row["parts"]))
+    # Keep a prerequisite before any step depending on it, even when the
+    # user stated background first. Only earlier plan nodes are valid edges.
+    pending = sorted(rows, key=lambda row: min(row["parts"]))
+    done = set()
+    rows.clear()
+    while pending:
+        i = next(n for n, row in enumerate(pending) if set(row.get("after", ())) <= done)
+        row = pending.pop(i)
+        rows.append(row)
+        if row.get("order"):
+            done.add(row["order"])
+
+    # One verified before/after table per observation, even if the same
+    # question also asks for the method. Keep each distinct answer and route.
+    displayed = set()
+    for row in sorted(rows, key=lambda r: r["kind"] not in ("inspect", "read")):
+        for card in row["cards"]:
+            if not card.get("impact") or not card.get("record"):
+                continue
+            ref = (card["key"], card["record"], card["version"], card["to"])
+            if ref in displayed:
+                card.pop("impact")
+                card.pop("summary", None)
+            displayed.add(ref)
+
+
+def protect_dependents(q, rows):
+    """Coverage or review can invalidate an earlier proposal after planning."""
+    verified = set()
+    for row in rows:
+        if set(row.get("after", ())) - verified:
+            issue(row, q, "dependency")
+        if row["status"] == "grounded" and row.get("order"):
+            verified.add(row["order"])
+        if row["status"] == "pending":
+            row.pop("reviewed", None)
+            for item in row["cards"]:
+                item.pop("form_ready", None)
+                item.pop("document", None)
 
 
 def feedback(ctx, q, parts, rows):
@@ -278,7 +320,7 @@ def feedback(ctx, q, parts, rows):
         if not ctx.fallback:
             raise
         return True
-    for item in review["items"]:
+    for item in review:
         row = rows[item["id"] - 1]
         if item["supported"]:
             if (
@@ -292,11 +334,7 @@ def feedback(ctx, q, parts, rows):
         else:
             issue(row, q, "conflict")
             row["unsupported_evidence"] = True
-    for row in rows:
-        gaps = set(row["parts"] + row.get("limits", [])).intersection(review["missing"])
-        if gaps:
-            issue(row, q, "conflict")
-            row["unverified_parts"] = sorted(gaps)
+            row["unverified_parts"] = item["missing"]
     return False
 
 
@@ -441,10 +479,12 @@ def run(ctx, q):
     for goal in plan["goals"]:
         rows.append(available(ctx, q, goal, parts, results, rows))
     check_gaps(ctx, q, rows, parts)
+    protect_dependents(q, rows)
     base = finish(ctx, q, rows, results, plan["options"])
     advice.advise(ctx, base, remote=True)
     if len(ctx.req.model_attempts) == 1:
         degraded = feedback(ctx, q, parts, rows)
+        protect_dependents(q, rows)
         if degraded:
             base["review_failed"] = True
         base["answer"] = "\n\n".join(plain(row) for row in rows)

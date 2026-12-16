@@ -79,6 +79,10 @@
 
 当成员允许模型回查比价时，系统应提供已核算字段的说明及交期、成本与时效的结论类别，不得附带承运人、业务日期或金额 [[capabilities-6](#capabilities-6)]。
 
+### capabilities-25
+
+当同一对象的操作说明和影响核实分别回答时，系统应按前置关系排列，保留每项目标，并对相同版本的同一影响只展示一份余额变化 [[capabilities-12](#capabilities-12)]。
+
 ## 验证
 
 ### capabilities-9
@@ -99,7 +103,7 @@
 
 ### capabilities-13
 
-集成测试应核对依赖无法满足时的独立回答 [[capabilities-11](#capabilities-11)] 和授权范围内的更正测算 [[capabilities-12](#capabilities-12)]。
+集成测试应核对依赖无法满足时的独立回答 [[capabilities-11](#capabilities-11)]、授权范围内的更正测算 [[capabilities-12](#capabilities-12)] 和相关目标下预览去重 [[capabilities-25](#capabilities-25)]。
 
 ### capabilities-10
 

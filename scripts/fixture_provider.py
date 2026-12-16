@@ -181,14 +181,11 @@ def goals(context, instructions):
 def answer(context, schema, instructions=""):
     if schema and "goals" in schema["properties"]:
         return goals(context, instructions)
-    if schema and "missing" in schema["properties"]:
-        return dict(
-            items={
-                i: dict(supported=True, text="复制后请人工核对，系统不会发信。")
-                for i in context["observations"]
-            },
-            missing=[],
-        )
+    if schema and "observations" in context:
+        return {
+            key: ("复制后请人工核对，系统不会发信。" if key.endswith("_text") else True)
+            for key in schema["properties"]
+        }
     if schema and "tools" in schema["properties"]:
         return contextual(context, schema, instructions)
     if set(context) == {"counts", "options"}:

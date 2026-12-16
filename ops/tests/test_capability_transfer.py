@@ -101,7 +101,7 @@ class ModuleMigration(Questions, Foreign, AgentCase):
             prompt = self.packets()[0].split("Verified system context")[0]
         self.http.side_effect = [
             proposed(dict(goal("inspect", WHOLE, part=2), limits=[1])),
-            review((True, "请先核对所有分配。")),
+            review((True, "请先核对所有分配。"), parts=[1, 2]),
         ]
         reply = self.preview(group, review_steps=True)
         self.assertEqual(self.packets(-2)[0].split("Verified system context")[0], prompt)
@@ -141,6 +141,24 @@ class ModuleMigration(Questions, Foreign, AgentCase):
         for row in card["impact"]:
             after = self.call("get", row["to"].lstrip("/"))
             self.assertEqual("USD " + after["outstanding"], row["after"])
+
+    def test_same_fact_in_guidance_and_impact_is_presented_once_after_reordering(self):
+        group = self.make_payment()
+        self.http.return_value = proposed(
+            goal("inspect", WHOLE, part=2, text="先核对未结余额。"),
+            dict(goal("how", WHOLE, part=1, text="审核后按凭据确认。"), after=[1]),
+        )
+        before = snapshot()
+        answer = self.query(IMPACT, selection=[group], subject="remittances")
+        self.assertEqual(answer["agent"]["pending"], 0)
+        inspect, how = answer["agent"]["goals"]
+        self.assertEqual([inspect["kind"], how["kind"]], ["inspect", "how"])
+        self.assertEqual(len(inspect["cards"][0]["impact"]), 2)
+        self.assertNotIn("impact", how["cards"][0])
+        self.assertIn("审核后按凭据确认。", answer["answer"])
+        self.assertEqual(answer["answer"].count("105.09"), 1)
+        self.assertEqual(snapshot(), before)
+        self.assertNotIn("interaction", answer)
 
     def test_single_allocation_preview_leaves_the_other_one_active(self):
         group = self.make_payment()

@@ -1,16 +1,53 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { expect, type Page } from "@playwright/test"
+import { writeFileSync } from "node:fs"
+import { join } from "node:path"
 import { ask } from "./rfqSteps"
 import { button, currentRecord, dialog, fit, fixtureProvider, test, unique } from "./support"
 
 const both = "比选有效运价如何在系统中操作？\n向供应商询价在系统中如何操作？"
-async function proof(p: Page, tag: string) {
+async function proof(p: Page, tag: string, observed?: { answer: string; agent: { goals: unknown[] } }) {
   await fit(p)
   await expect
     .poll(() => dialog(p).evaluate((d) => d.scrollWidth - d.clientWidth))
     .toBeLessThanOrEqual(1)
-  if (process.env.PORTFOLD_ACCEPTANCE_IMAGES === "1")
-    await p.screenshot({ path: "../.local/agent9/" + tag + ".png", animations: "disabled" })
+  const output = process.env.PORTFOLD_AGENT_UI_EVIDENCE
+  if (output || process.env.PORTFOLD_ACCEPTANCE_IMAGES === "1") {
+    await p.screenshot({
+      path: join(output || "../.local/capability-ui", tag + ".png"),
+      animations: "disabled",
+    })
+    if (output && observed) {
+      const {
+        answer,
+        agent: { goals },
+      } = observed
+      const clipboard = dialog(p)
+        .locator(".answer")
+        .last()
+        .locator(":scope > .section-header")
+        .getByRole("button", { name: "复制", exact: true })
+      await expect(clipboard).toBeVisible()
+      await p
+        .context()
+        .grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(p.url()).origin })
+      await clipboard.click()
+      await expect(
+        dialog(p)
+          .locator(".answer")
+          .last()
+          .locator(":scope > .section-header")
+          .getByRole("button", { name: "已复制", exact: true }),
+      ).toBeVisible()
+      expect(
+        await p.evaluate(
+          async (expected) => (await navigator.clipboard.readText()) === expected,
+          answer,
+        ),
+      ).toBe(true)
+      writeFileSync(join(output, tag + ".json"), JSON.stringify({ answer, goals }))
+    }
+  }
 }
 
 test("two distinct procedures lead to the matched tariff form and supplier section", async ({
@@ -48,7 +85,7 @@ test("two distinct procedures lead to the matched tariff form and supplier secti
     await expect(cards.first()).toContainText("可用运价")
     await expect(cards.last()).toContainText("复制草稿")
     await expect(cards.last()).toContainText("登记不会发信")
-    await proof(p, "dual-desk")
+    await proof(p, "dual-desk", initial)
     await cards
       .first()
       .getByRole("link", { name: /选择记录/ })
@@ -97,7 +134,7 @@ test("two distinct procedures lead to the matched tariff form and supplier secti
     expect(draft.model_calls.map((x: { scope: string }) => x.scope)).toEqual(["context", "tool_results"])
     await expect(answer.locator(".pf-document")).toContainText("CNPVG")
     await expect(answer.locator(".pf-document")).not.toContainText(name)
-    await proof(p, "dual-phone")
+    await proof(p, "dual-phone", draft)
     await button(panel, "继续编辑草稿").click()
     const note = panel.getByLabel("工作笔记")
     await expect(note).toHaveValue(/DEFRA/)
@@ -140,14 +177,14 @@ test("an unavailable control and a missing goal remain explicit on a narrow scre
     const second = await ask(p, "第二个为什么看不到？")
     expect(second.agent.goals[0].status).toBe("blocked")
     await expect(latest).toContainText("请先核对有效客户")
-    await proof(p, "blocked")
+    await proof(p, "blocked", second)
     const incomplete = await ask(p, "我想先核对已有合同价。找船东拿价呢？")
     expect(incomplete.agent.pending).toBe(1)
     await expect(latest.locator(".pf-goal")).toHaveCount(2)
     await expect(latest).toContainText("可用运价")
     await expect(latest).toContainText("找船东拿价呢")
     await expect(latest).toContainText("待核实")
-    await proof(p, "gap")
+    await proof(p, "gap", incomplete)
     const after = await currentRecord(p, "/rfqs/" + mail.id)
     expect(after.version).toBe(mail.version)
     expect(after.bids).toEqual([])
