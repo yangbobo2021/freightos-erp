@@ -22,6 +22,8 @@ macOS 也可以双击仓库中的 `启动港序.command`。默认打开 [127.0.0
 
 在正式机构，[开第一票](docs/workspace.md#第一票怎么开)可以从客户询价、进口预报或已确认的运输委托开始。财务和交接人员会看到各自岗位的入口。
 
+进入[客户询价](docs/enquiries.md)，点「用助手收件」，粘贴客户原话，核对后再登记。销售可跟进首响、补件、比选供应商回价、申请报价并确认转单。主管可在「成交复盘」查看逾期、流失原因和按询价计算的成交率。可用[空运出口练习资料](docs/rfq-practice/README.md)复算两家供应商的成本和时效。
+
 首页的[统一收件](docs/intelligence.md#统一收件)可拖入一封邮件，先核对原文，再选择客户委托、空运或水运通知、客户报付或[供应商凭据](docs/billing.md#从邮件核对应付资料)。
 
 在培训空间打开助手，问「本月票量按运输方式」，追问「只看空运进口」「按客户」「查看来源」。再从单票查看交接、费用和未完成事项，或在工作台按[空运询价流程](docs/intelligence.md)比较可选方案。提问只读取获授权的数据。建立方案后，确认执行、后续审批与最终业务结果分开核对。
@@ -65,7 +67,7 @@ macOS 也可以双击仓库中的 `启动港序.command`。默认打开 [127.0.0
 
 | 日常工作 | 操作指南 |
 | --- | --- |
-| 接收委托、维护客户、形成报价 | [作业台](docs/workspace.md) · [往来单位](docs/directory.md) · [来件](docs/correspondence.md) · [批量运价](docs/ratefiles.md) · [报价](docs/offers.md) |
+| 受理询价、维护客户、形成报价 | [客户询价](docs/enquiries.md) · [作业台](docs/workspace.md) · [往来单位](docs/directory.md) · [来件](docs/correspondence.md) · [批量运价](docs/ratefiles.md) · [报价](docs/offers.md) |
 | 海空运进出口、主分单、装载、交接与放货 | [空运](docs/aviation.md) · [海运](docs/maritime.md) · [用箱与堆存](docs/dwell.md) · [单证](docs/dossiers.md) |
 | 核对航班改期、停航、船期、换船与实船回执 | [从承运来件追到单票](docs/carrierchanges.md) |
 | 公路、铁路、内河、多式联运和快递委托 | [外包提送](docs/carriage.md) · [中转](docs/hubs.md) · [报关行协作](docs/dossiers.md#与受托报关行协作) |
