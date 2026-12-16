@@ -75,6 +75,12 @@ PROVIDER_STAGES = {
 }
 VALIDATION_STAGES = {
     "format": "response",
+    "provider_message": "response",
+    "json_content": "response",
+    "plan_shape": "validation",
+    "goal_shape": "validation",
+    "goal_references": "validation",
+    "menu_options": "validation",
     "goal_coverage": "validation",
     "passage_coverage": "validation",
     "tool": "intent",

@@ -16,6 +16,30 @@ const failureNames: Record<string, [string, string]> = {
   invalid: ["模型答复未通过校验。", "The model response failed validation."],
   incomplete: ["模型答复不完整。", "Incomplete model response."],
   format: ["模型返回的内容不符合约定格式。", "The reply did not match the required format."],
+  provider_message: [
+    "服务没有返回单一可用的助手消息。",
+    "The provider did not return one usable assistant message.",
+  ],
+  json_content: [
+    "模型返回内容无法解析成有效的 JSON，或存在重复字段。",
+    "The generated content was not valid JSON or contained duplicate fields.",
+  ],
+  plan_shape: [
+    "模型没有给出结构完整、数量合规的目标列表。",
+    "The proposed goal list was missing, malformed or out of bounds.",
+  ],
+  goal_shape: [
+    "模型给出的目标类型、操作标识或字段不完整。",
+    "The goal type, capability references or fields were invalid.",
+  ],
+  goal_references: [
+    "模型的目标无法对应本次原话或前置步骤。",
+    "The goals could not be matched to the request or earlier steps.",
+  ],
+  menu_options: [
+    "模型建议了当前不可用的导航选项。",
+    "The proposed navigation options were invalid or unavailable.",
+  ],
   tool: [
     "模型建议的工具不适用于本次问题，未调用该工具。",
     "The proposed tool was not applicable and was not used.",

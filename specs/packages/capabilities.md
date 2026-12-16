@@ -87,6 +87,14 @@
 
 当操作处于文稿准备、表单准备或当前记录检查阶段时，助手应以业务模块核实的内容说明办理状态，禁止规划和回查中的自由文字替代实际联络凭据或操作回执 [[capabilities-5](#capabilities-5)]。
 
+### capabilities-28
+
+当结构化规划未通过核对时，回执应区分服务响应、内容解析、计划结构、目标引用和导航选项问题，限用固定分类，不记录原始回复。
+
+### capabilities-29
+
+当成员允许降级且模型不能形成可用计划时，助手应保留仍能在本地核实的独立身份、日历与工作依据，同时明确显示未完成的模型处理 [[capabilities-7](#capabilities-7)]。
+
 ## 验证
 
 ### capabilities-9
@@ -108,6 +116,10 @@
 ### capabilities-13
 
 集成测试应核对依赖无法满足时的独立回答 [[capabilities-11](#capabilities-11)]、授权范围内的更正测算 [[capabilities-12](#capabilities-12)] 和相关目标下预览去重 [[capabilities-25](#capabilities-25)]。
+
+### capabilities-30
+
+集成测试应核对结构失败分类 [[capabilities-28](#capabilities-28)]、局部可用事实 [[capabilities-29](#capabilities-29)]、不重试和拒绝使用未验证的工具选择。
 
 ### capabilities-27
 

@@ -1,6 +1,8 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """A bounded plan → observation → optional review → answer loop for the work assistant."""
 
+from copy import copy
+
 from django.conf import settings
 from django.http import Http404
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
@@ -435,37 +437,75 @@ def finish(ctx, q, rows, results, options, *, degraded=False):
     return base
 
 
+def offline_target(ctx, local, rows, text):
+    """Only isolate a work question when the other questions are independent facts."""
+    matches = [intent.identify(copy(ctx), row["subject"]) for row in rows]
+    positions = [i for i, item in enumerate(matches) if item and item.tool == local.tool]
+    if len(positions) != 1:
+        return rows[0], text
+    index = positions[0]
+    owner = rows[index]
+    if local.tool not in intent.PLANNERS or local.problem:
+        return owner, text
+    for i, (row, item) in enumerate(zip(rows, matches, strict=True)):
+        if i == index:
+            continue
+        part = row["subject"]
+        if (
+            not part.endswith(("?", "？"))
+            or not item
+            or item.tool not in intent.basic_requests(part)
+            or intent.problem(calendar.words(part))
+            or intent.WORK.search(calendar.words(part))
+        ):
+            return owner, text
+    return owner, owner["subject"]
+
+
 def offline(ctx, q, parts):
-    # Local evidence is explicitly provisional. In particular an old parent
-    # topic must not impersonate a complete procedure when the model is down.
+    # Keep each request visibly unverified by the model. Independent basic
+    # facts may be answered locally. Never split a business query into
+    # broader reads that would lose an owner, deadline or restriction.
     rows = [missing(q, i, p, "unavailable") for i, p in parts.items()]
     results = []
-    try:
-        local = intent.identify(ctx, q.text)
-        if local and local.tool == knowledge.EXPLAIN and ctx.business:
-            # Only provide the definitions actually visible to this role.
-            for row in rows:
-                row["cards"] = [
-                    ctx.catalog.card(k)
-                    for k in knowledge.matches(row["subject"])
-                    if ctx.catalog.category(k) == "term"
-                ]
-        elif local and local.tool in ctx.reads and local.tool != "prepare_action":
-            answer = live.read(ctx, q, local.tool, q.text)
-            if answer and not ctx.draft:
-                results.append(answer)
-                proof = answer.get("proof") or {}
-                rows[0]["reads"].append(
-                    dict(
-                        tool=local.tool,
-                        text=answer["answer"],
-                        title=proof.get("title", ""),
-                        to=proof.get("to", ""),
-                        index=0,
-                    )
-                )
-    except (ValidationError, PermissionDenied, NotFound, Http404, calendar.Unclear):
-        pass
+    supplied = set()
+
+    def retain(row, tool, source):
+        if tool not in ctx.reads or tool in supplied or len(results) >= 6:
+            return
+        try:
+            answer = live.read(ctx, q, tool, source)
+        except (ValidationError, PermissionDenied, NotFound, Http404, calendar.Unclear):
+            return
+        if not answer or ctx.draft or answer.get("interaction"):
+            return
+        proof = answer.get("proof") or {}
+        row["reads"].append(
+            dict(
+                tool=tool,
+                text=answer["answer"],
+                title=proof.get("title", ""),
+                to=proof.get("to", ""),
+                index=len(results),
+            )
+        )
+        results.append(answer)
+        supplied.add(tool)
+
+    local = intent.identify(ctx, q.text)
+    if local and local.tool == knowledge.EXPLAIN and ctx.business:
+        for row in rows:
+            row["cards"] = [
+                ctx.catalog.card(k)
+                for k in knowledge.matches(row["subject"])
+                if ctx.catalog.category(k) == "term"
+            ]
+    elif local and local.tool != "prepare_action":
+        owner, source = offline_target(ctx, local, rows, q.text)
+        retain(owner, local.tool, source)
+    for row in rows:
+        for tool in intent.basic_requests(row["subject"]):
+            retain(row, tool, row["subject"])
     return finish(ctx, q, rows, results, [], degraded=True)
 
 

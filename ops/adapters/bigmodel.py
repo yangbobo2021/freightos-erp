@@ -60,7 +60,7 @@ def payload(model, instructions, text, image, schema, *, bounded=False):
         ],
         "max_tokens": 4096,
         "stream": False,
-        **({"reasoning_effort": "low"} if bounded else {}),
+        **({"reasoning_effort": "low", "do_sample": False} if bounded else {}),
         **({"response_format": {"type": "json_object"}} if schema else {}),
     }
 

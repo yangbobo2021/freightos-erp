@@ -106,9 +106,12 @@ def model_response(instructions, context, *, keys=(), image=None, schema=None, b
         else:
             answer = openai_response(instructions, text, url, schema)
         if not answer.strip() or re.search(r"[\x00-\x08\x0b-\x1f\ud800-\udfff]", answer):
-            raise ProviderError(diagnostic="format")
+            raise ProviderError(diagnostic="json_content" if bounded else "format")
         if structured:
-            return json.loads(answer, object_pairs_hook=distinct)
+            try:
+                return json.loads(answer, object_pairs_hook=distinct)
+            except (ValueError, RecursionError):
+                raise ProviderError(diagnostic="json_content" if bounded else "format") from None
         if keys:
             values = json.loads(answer, object_pairs_hook=distinct)
             if (
@@ -132,7 +135,10 @@ def model_response(instructions, context, *, keys=(), image=None, schema=None, b
         return answer.strip()
     except bigmodel.Rejected as error:
         raise ProviderError(
-            error.reason, diagnostic="format" if error.reason == "invalid" else None
+            error.reason,
+            diagnostic=("provider_message" if bounded else "format")
+            if error.reason == "invalid"
+            else None,
         ) from None
     except httpx.TimeoutException:
         raise ProviderError("timeout") from None

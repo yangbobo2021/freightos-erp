@@ -136,35 +136,46 @@ def indices(values, domain):
 def validate(plan, parts, options):
     if not (
         isinstance(plan, dict)
-        and set(plan) == {"goals", "options"}
-        and isinstance(plan["goals"], list)
+        and set(plan) <= {"goals", "options"}
+        and isinstance(plan.get("goals"), list)
         and 1 <= len(plan["goals"]) <= LIMIT
-        and strings(plan["options"], 3)
-        and all(x in options for x in plan["options"])
     ):
-        raise ProviderError(diagnostic="format")
+        raise ProviderError(diagnostic="plan_shape")
+    # Only optional presentation can be absent. Never infer a business key,
+    # passage, argument, scope or dependency from malformed provider output.
+    menu = plan.setdefault("options", [])
+    if not strings(menu, 3) or not all(x in options for x in menu):
+        raise ProviderError(diagnostic="menu_options")
     valid = 0
+    failure = "goal_shape"
     for n, goal in enumerate(plan["goals"]):
-        if (
+        if isinstance(goal, dict) and goal.get("kind") == "read":
+            goal.setdefault("text", "")
+        shape = (
             isinstance(goal, dict)
             and not set(goal) - {"parts", "limits", "after", "kind", "keys", "text"}
             and goal.get("kind") in TASKS
             and strings(goal.get("keys"), 8)
+            and isinstance(goal.get("text"), str)
+            and len(goal["text"]) <= 1400
+        )
+        if (
+            shape
             and goal.get("parts")
             and indices(goal["parts"], parts)
             and indices(goal.get("limits", []), parts)
             and indices(goal.get("after", []), range(1, n + 1))
-            and isinstance(goal.get("text"), str)
-            and len(goal["text"]) <= 1400
         ):
             valid += 1
             continue
+        if shape:
+            failure = "goal_references"
         # Never execute even the plausible fields of a malformed item or shift
         # positional dependencies. Other independently grounded goals survive.
         refs = goal.get("parts") if isinstance(goal, dict) else []
         plan["goals"][n] = {"invalid": True, "parts": refs if indices(refs, parts) else []}
     if not valid:
-        raise ProviderError(diagnostic="format")
+        raise ProviderError(diagnostic=failure)
     return plan
 
 

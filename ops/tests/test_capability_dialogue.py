@@ -391,6 +391,88 @@ class CapabilityDialogue(Questions, DeskTools, IntakeCase, AgentCase):
         )
         self.http.assert_called_once()
 
+    def test_missing_presentation_is_not_permission_to_invent_a_tool_or_drop_a_question(self):
+        self.http.return_value = result(
+            json.dumps(dict(goals=[dict(kind="read", keys=["get_me"], parts=[1])]))
+        )
+        reply = self.query("我是谁？哪天到期？")
+        self.assertEqual(reply["mode"], "bigmodel")
+        self.assertEqual(reply["model_call"]["status"], "returned")
+        self.assertFalse(self.http.call_args.kwargs["json"]["do_sample"])
+        identity, gap = reply["agent"]["goals"]
+        self.assertEqual(identity["reads"][0]["tool"], "get_me")
+        self.assertIn(self.owner.username, identity["reads"][0]["text"])
+        self.assertEqual(gap["reason"], "uncovered")
+        self.assertEqual(gap["subject"], "哪天到期？")
+        self.assertNotIn("interaction", reply)
+        self.http.return_value = result(json.dumps(dict(goals=[dict(kind="read", parts=[1])])))
+        invalid = self.query("我是谁？")
+        self.assertEqual(invalid["mode"], "local")
+        self.assertEqual(invalid["model_call"]["diagnostic"], "goal_shape")
+
+    def test_invalid_plans_explain_failure_without_losing_independent_local_facts(self):
+        task = self.task("T0911025")
+        question = "我是谁？今天几月几日？今天有哪些任务需要我跟踪处理？"
+        marker = "NEVER-LOG-RAW"
+        for error, response in [
+            ("provider_message", result(None)),
+            ("json_content", result('{"goals":[],"goals":[],"options":[]}')),
+            ("json_content", result("{" + marker)),
+            ("plan_shape", result(json.dumps(dict(goals=[], other=marker)))),
+            ("goal_shape", proposed(goal("invalid", marker))),
+            ("goal_references", proposed(goal("read", "get_my_tasks", part=8))),
+            (
+                "menu_options",
+                result(json.dumps(dict(goals=[goal("read", "get_me")], options=[marker]))),
+            ),
+        ]:
+            with self.subTest(error=error):
+                self.http.reset_mock()
+                self.http.return_value = response
+                reply = self.query(question, review=True)
+                self.http.assert_called_once()
+                self.assertEqual(reply["mode"], "local")
+                self.assertTrue(reply["degraded"])
+                self.assertNotIn("interaction", reply)
+                self.assertEqual(reply["model_call"]["status"], "failed")
+                self.assertEqual(reply["model_call"]["diagnostic"], error)
+                self.assertEqual(reply["agent"]["pending"], 3)
+                items = reply["agent"]["goals"]
+                self.assertEqual(
+                    [r["tool"] for g in items for r in g["reads"]],
+                    ["get_me", "get_business_calendar", "get_my_tasks"],
+                )
+                for item, expected in zip(
+                    items, (self.owner.username, "2026年12月15日", task.title), strict=True
+                ):
+                    self.assertIn(expected, item["reads"][0]["text"])
+                self.assertEqual(reply["proof"]["agenda"]["total"], 1)
+                self.assertNotIn(marker, str(reply))
+        self.assertFalse(SupplierBid.objects.exists() or Quote.objects.exists())
+        self.assertNotIn(marker, str(list(Audit.objects.values_list("changes", flat=True))))
+        self.assertNotIn(marker, str(list(WorkTurn.objects.values_list("reply", flat=True))))
+
+    def test_degraded_calendar_preserves_the_requested_work_window_and_exclusions(self):
+        today = self.task("T0911038")
+        tomorrow = self.task("T0911039", day=1)
+        self.http.side_effect = httpx.ReadTimeout("No provider")
+        reply = self.query("今天星期几？明天我的待办有哪些？")
+        self.assertTrue(reply["degraded"])
+        date, agenda = reply["agent"]["goals"]
+        self.assertIn("2026年12月15日", date["reads"][0]["text"])
+        self.assertIn(tomorrow.title, agenda["reads"][0]["text"])
+        self.assertNotIn(today.title, reply["answer"])
+        self.assertEqual(reply["proof"]["agenda"]["total"], 1)
+        # A separate qualifier is not a basic question. It must still bind
+        # the full work read rather than turning this into an unfiltered list.
+        limited = self.query("我是谁？明天我的待办有哪些？不要显示客户的任务。")
+        self.assertIn(self.owner.username, limited["answer"])
+        self.assertNotIn(today.title, limited["answer"])
+        self.assertNotIn(tomorrow.title, limited["answer"])
+        self.assertNotIn("interaction", limited)
+        self.assertNotIn("agenda", limited.get("proof", {}))
+        self.assertEqual(self.http.call_count, 2)
+
     def test_denied_module_and_revocation_do_not_leak_prior_access(self):
         self.http.return_value = proposed(goal("how", SUPPLIER))
         old = self.query("我想跟船东要一个价")
