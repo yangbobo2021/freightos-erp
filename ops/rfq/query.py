@@ -14,8 +14,9 @@ from ..access import DESK, SALES, require
 from ..metrics.query import instant
 from ..movement import Direction, Mode
 from ..sales.models import LOST
+from ..semantics.rfq import STAGES
 from .analytics import GROUPS, REGIONS, Review, dimensions
-from .progress import STAGES, project, records
+from .progress import project, records
 
 LENSES = (
     "all",

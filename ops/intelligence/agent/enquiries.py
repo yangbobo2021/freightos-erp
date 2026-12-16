@@ -14,9 +14,10 @@ from ...report_read import consistent_read
 from ...rfq.analytics import REASONS
 from ...rfq.detail import details
 from ...rfq.guidance import intake
-from ...rfq.progress import STAGES, records
+from ...rfq.progress import records
 from ...rfq.purchase import tradeoffs
 from ...rfq.query import browse
+from ...semantics.rfq import STAGES
 from . import calendar
 from . import rfq_terms as terms
 

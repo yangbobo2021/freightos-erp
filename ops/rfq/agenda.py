@@ -2,7 +2,8 @@
 """Keep enquiries visible until another actionable sales obligation takes over."""
 
 from ..access import LEADS, SALES
-from .progress import STAGES, project, records
+from ..semantics.rfq import STAGES
+from .progress import project, records
 
 
 def reminders(ctx):

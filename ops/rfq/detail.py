@@ -4,6 +4,7 @@
 from ..access import SALES
 from ..sales.service import summary
 from ..sales.views import person
+from ..semantics.rfq import MEANINGS
 from . import actions, purchase, routing
 from .guidance import clarify, vendor
 from .models import BidDocument
@@ -18,6 +19,7 @@ def details(req, item, *, now):
         zone=req.workspace.time_zone,
         fields=item.fields,
         reviewed=bool(item.reviewed_by_id),
+        stage_meaning=MEANINGS[row["stage"]].split("|"),
         missing=advice["missing"],
         conflicts=advice["conflicts"],
         portal=bool(item.portal_id),

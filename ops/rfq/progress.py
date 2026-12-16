@@ -12,44 +12,9 @@ from ..models import Enquiry, Quote
 from ..portal.models import ClientQuestion
 from ..sales.service import rep_ok
 from ..sales.views import person
+from ..semantics.rfq import CLOSED, STEPS
 from . import purchase
 from .models import RfqFile, SupplierBid
-
-STAGES = {
-    "review": "待核对|Verify request",
-    "supplement": "补件待核对|Review changes",
-    "waiting": "待客户补充|Awaiting details",
-    "source": "待询运价|Source rates",
-    "buying": "待供应商回价|Awaiting supplier",
-    "price": "待报价|Prepare quote",
-    "approval": "待审批|In review",
-    "revise": "待改报|Reprice",
-    "release": "待出具|Ready to issue",
-    "feedback": "待客户反馈|Awaiting feedback",
-    "accepted": "接受待转单|Ready to convert",
-    "declined": "客户拒绝待跟进|Follow up refusal",
-    "expired": "报价过期待跟进|Review expired offer",
-    "won": "已成交转单|Converted",
-    "contract": "协议签约|Contract signed",
-    "lost": "已流失|Lost",
-    "archived": "已归档|Archived",
-}
-CLOSED = ("won", "contract", "lost", "archived")
-STEPS = {
-    "review": "对照原件确认客户、起讫地、货量和时限。|Check the customer, route, cargo and dates.",
-    "supplement": "核对客户补件与受影响的旧方案。|Check new evidence and affected offers.",
-    "waiting": "跟进缺项，收到回复后重新核对。|Obtain missing details and review the reply.",
-    "source": "比选有效运价，或向供应商询价。|Compare tariffs or request supplier prices.",
-    "buying": "催收回价，核实成本、时效和有效期。|Follow up on costs, transit and validity.",
-    "price": "选择可用方案，复算采购成本与售价。|Select an option and verify costs and selling price.",
-    "approval": "核实成本、利润和时效，等待主管审批。|Verify cost, margin and transit for approval.",
-    "revise": "核对变更、重新核价并送审。|Check the changes, reprice and seek approval.",
-    "release": "核实对客版本并登记出具或发布至门户。|Check the customer copy and issue it.",
-    "feedback": "核实客户反馈和下次联系时间。|Check the customer's decision and follow-up.",
-    "accepted": "核实接受依据及订舱委托，再确认转单。|Verify acceptance and booking instructions before conversion.",
-    "declined": "核实是否需要其他方案，或注明流失原因。|Check alternatives or record the loss.",
-    "expired": "核实客户意向后改报或终止。|Confirm intent and reprice or withdraw.",
-}
 
 
 def records(ws, *, details=False, analysis=False):

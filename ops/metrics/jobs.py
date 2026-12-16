@@ -12,6 +12,7 @@ from ..models import Audit, Container, Milestone, Shipment, Stage
 from ..movement import CONTAINERS
 from ..opening.dates import opened
 from ..sea.models import Stuffing
+from ..semantics.procedures import SERVICE_BASIS
 from .definitions import (
     JOBS,
     Fact,
@@ -362,7 +363,7 @@ VOLUME = Report(
 SERVICE = Report(
     "service",
     "准点与停留|Service & dwell",
-    "按单票比较全程节点与计划。原计划取最初集运日期，空运建档后以全量确认的最后一批为最新计划。缺少实际或对应计划时不计其准点率。|Compare milestones with the original master schedule and current dates. Air files use the final batch once all space is confirmed. Rates require both an actual and the relevant plan.",
+    SERVICE_BASIS,
     {"eta": DATES["eta"], **DATES},
     JOBS,
     (

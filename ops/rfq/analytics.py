@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from ..localization import english
 from ..sales.models import LOST
+from ..semantics.rfq import WIN_RATE
 
 # UN Statistics Division, Standard country or area codes for statistical use (M49).
 # https://unstats.un.org/unsd/methodology/m49/overview/ · ISO alpha-2, accessed 2026-12-16.
@@ -173,6 +174,7 @@ class Review:
             groups = [k for k in groups if k != "0" and repeat_low(self.values[k].tally)]
         return dict(
             pattern=pattern,
+            win_rate_basis=WIN_RATE.split("|"),
             all_groups=all_groups,
             totals=self.sample.totals(),
             by=self.by,
