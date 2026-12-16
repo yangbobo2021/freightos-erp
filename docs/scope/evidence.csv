@@ -854,6 +854,8 @@ F114,ops/tests/test_servicecosts.py::ServiceAccounts.test_service_cost_and_aging
 F114,ops/tests/test_servicecosts.py::ServiceAccounts.test_supplier_actual_follows_currency_selection_posting_and_reversal
 F114,"web/tests/care.spec.ts::review extra services, check the customer copy and hand work off before finance can bill"
 F115,ops/tests/test_allotments.py::ContractTests.test_ai_compares_price_with_services_space_and_working_times
+F115,ops/tests/test_business_guidance.py::BusinessGuidance.test_directory_follows_roles_and_matches_live_desk_and_outcome_basis
+F115,ops/tests/test_business_guidance.py::BusinessGuidance.test_meaning_flow_approval_and_accounting_basis_across_business_areas
 F115,ops/tests/test_correspondence.py::Correspondence.test_customer_amendments_reach_sales_without_disclosing_quotes
 F115,ops/tests/test_correspondence.py::Correspondence.test_missing_volume_customer_question_reply_and_deadline_rerank
 F115,ops/tests/test_enquiry_questions.py::EnquiryQuestions.test_changed_invisible_routing_blocks_an_old_intake_preview_for_service
@@ -1534,6 +1536,8 @@ G013,ops/tests/test_activity.py::SeaActivity.test_report_initial_acceptance_auto
 G013,ops/tests/test_activity.py::SeaActivity.test_written_reconciliation_does_not_count_as_instant_reply
 G013,ops/tests/test_airservice.py::AirService.test_confirmed_plan_retains_original_and_counts_delay_from_flight_in_ai
 G013,ops/tests/test_airservice.py::AirService.test_split_connection_compares_last_batch_to_customer_date_and_replans
+G013,ops/tests/test_business_guidance.py::BusinessGuidance.test_reporting_scope_priorities_and_uncertainty_are_explicit
+G013,ops/tests/test_business_guidance.py::BusinessGuidance.test_trend_compares_actual_outcomes_without_a_list_page
 G013,ops/tests/test_carriage.py::HandoverKpis.test_followup_estimates_do_not_reset_original_pickup_or_delivery_promises
 G013,ops/tests/test_caseanalysis.py::CaseAnalysis.test_deadline_change_does_not_rewrite_the_promised_date_or_hide_rework
 G013,ops/tests/test_caseanalysis.py::CaseAnalysis.test_new_team_deadline_and_reallocation_count_do_not_duplicate_a_case
@@ -1684,6 +1688,8 @@ G015,web/tests/podmail.spec.ts::air delivery receipts preserve ordered preview a
 G015,web/tests/profit.spec.ts::verify two currencies against a reviewed rate table from one job to charge detail
 G016,ops/tests/test_airmatch.py::Assemble.test_group_quote_and_standalone_jobs_rank_routes_and_link_charges_once
 G016,ops/tests/test_airservice.py::AirService.test_split_connection_compares_last_batch_to_customer_date_and_replans
+G016,ops/tests/test_business_guidance.py::BusinessGuidance.test_current_status_reads_only_the_named_or_selected_enquiry
+G016,ops/tests/test_business_guidance.py::BusinessGuidance.test_follow_up_and_mixed_question_keep_desk_total_separate_from_my_queue
 G016,ops/tests/test_correspondence.py::Correspondence.test_missing_volume_customer_question_reply_and_deadline_rerank
 G016,ops/tests/test_correspondence.py::Correspondence.test_updated_sources_continue_from_the_signed_task_without_replaying_manual_overrides
 G016,ops/tests/test_enquiry_questions.py::EnquiryQuestions.test_changed_invisible_routing_blocks_an_old_intake_preview_for_service
@@ -1709,6 +1715,8 @@ G016,ops/tests/test_recall.py::RecallTests.test_plan_rechecks_disabled_clue_and_
 G016,ops/tests/test_sourcing.py::Sourcing.test_air_bid_documents_cost_proof_and_payable_without_customer_leakage
 G016,ops/tests/test_sourcing.py::Sourcing.test_only_comparable_current_bids_rank_and_supplement_stops_old_selection
 G016,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
+G016,web/tests/guidance.spec.ts::A verified interpretation shows separate desk totals and personal priorities
+G016,web/tests/guidance.spec.ts::Business definitions stay available without a provider on desktop and phone
 G016,"web/tests/impact.spec.ts::Review a new air rate, recalculate and continue from a confirmed quote to a verified job plan"
 G016,web/tests/loadsheet.spec.ts::review row totals through air pricing and import only the checked cargo
 G016,"web/tests/offers.spec.ts::record an issued offer, reprice with approval and trace customer consent to the shipment"
@@ -2315,6 +2323,17 @@ N012,ops/tests/test_billflow.py::DeliveryBilling.test_bilingual_inquiry_matches_
 N012,ops/tests/test_branches.py::BranchReports.test_follow_up_changes_measure_without_adding_conditions_or_currency
 N012,ops/tests/test_branches.py::BranchReports.test_follow_up_respects_selection_local_windows_and_current_authority
 N012,ops/tests/test_branches.py::SeaBranches.test_automation_weighted_by_known_requests_and_actual_replies
+N012,ops/tests/test_business_guidance.py::BusinessGuidance.test_comparison_never_requires_an_enquiry_or_selects_a_live_file
+N012,ops/tests/test_business_guidance.py::BusinessGuidance.test_current_status_reads_only_the_named_or_selected_enquiry
+N012,ops/tests/test_business_guidance.py::BusinessGuidance.test_each_phase_has_its_own_live_count_and_desk_link_including_zero
+N012,ops/tests/test_business_guidance.py::BusinessGuidance.test_field_and_profit_definitions_do_not_replace_live_shipment_questions
+N012,ops/tests/test_business_guidance.py::BusinessGuidance.test_follow_up_and_mixed_question_keep_desk_total_separate_from_my_queue
+N012,ops/tests/test_business_guidance.py::BusinessGuidance.test_full_stage_labels_are_preserved_in_desk_filters_and_workload
+N012,ops/tests/test_business_guidance.py::BusinessGuidance.test_incomplete_live_intent_falls_back_to_authorised_results_and_respects_downgrade
+N012,ops/tests/test_business_guidance.py::BusinessGuidance.test_meaning_flow_approval_and_accounting_basis_across_business_areas
+N012,ops/tests/test_business_guidance.py::BusinessGuidance.test_model_can_match_a_paraphrase_to_visible_terms_only_without_a_live_read
+N012,ops/tests/test_business_guidance.py::BusinessGuidance.test_reporting_scope_priorities_and_uncertainty_are_explicit
+N012,ops/tests/test_business_guidance.py::BusinessGuidance.test_trend_compares_actual_outcomes_without_a_list_page
 N012,ops/tests/test_casepapers.py::CustomerOriginals.test_old_file_reference_distinguishes_archive_from_current_follow_up
 N012,ops/tests/test_casepapers.py::CustomerOriginals.test_only_a_specific_shipment_or_file_can_select_service_from_the_report
 N012,ops/tests/test_casepapers.py::CustomerOriginals.test_service_question_follows_the_live_duty_to_a_replacement_and_back
@@ -2394,6 +2413,8 @@ N012,web/tests/closeout.spec.ts::Recheck a delivered shipment after a finance co
 N012,"web/tests/goal.spec.ts::Read a house, ask for a report and handle long input without creating a plan"
 N012,web/tests/goal.spec.ts::Resolve duplicate captions and ask by visible groups from the homepage without preparing an enquiry
 N012,web/tests/goal.spec.ts::service references stay in local queries on the dashboard and lead back to the right case
+N012,web/tests/guidance.spec.ts::A verified interpretation shows separate desk totals and personal priorities
+N012,web/tests/guidance.spec.ts::Business definitions stay available without a provider on desktop and phone
 N012,web/tests/jobresults.spec.ts::Reconcile one shipment in each currency and carry the same job and dates to analytics
 N012,"web/tests/oceanadvice.spec.ts::receive an agent sea manifest, reconcile an existing job and trace delivery back to terminal dwell"
 N012,"web/tests/questions.spec.ts::Ask for a job share, read the full bill and start a separate plan on a phone"
@@ -2424,6 +2445,10 @@ N014,ops/tests/test_teamwork.py::TeamTests.test_scope_gate_and_automatic_rule_wi
 N014,ops/tests/test_teamwork.py::TeamTests.test_team_ownership_cross_workspace_revocation_and_commit_conflict
 N014,web/tests/duties.spec.ts::office handovers preserve original deadlines and refresh stale recommendations
 N014,"web/tests/teamwork.spec.ts::assign a live task, record personal acceptance and revisit the decision"
+N015,ops/tests/test_business_guidance.py::BusinessGuidance.test_failures_have_bounded_reasons_and_one_receipt_without_request_content
+N015,ops/tests/test_business_guidance.py::BusinessGuidance.test_incomplete_live_intent_falls_back_to_authorised_results_and_respects_downgrade
+N015,ops/tests/test_business_guidance.py::BusinessGuidance.test_live_guidance_probe_matters_only_with_one_returned_call_and_no_customer_data
+N015,ops/tests/test_business_guidance.py::BusinessGuidance.test_model_can_match_a_paraphrase_to_visible_terms_only_without_a_live_read
 N015,ops/tests/test_decisions.py::DecisionsTests.test_model_limits_and_role_changes
 N015,ops/tests/test_insights.py::InsightsTests.test_assisted_draft_receives_only_the_selected_suggestion
 N015,ops/tests/test_insights.py::InsightsTests.test_explicit_job_overrides_context_and_limits_email_facts
@@ -2443,6 +2468,7 @@ N015,ops/tests/test_provenance.py::ProviderChecks.test_document_proposal_audit_a
 N015,ops/tests/test_provenance.py::ProviderChecks.test_suggestions_on_distinct_documents_require_a_separate_current_human_review
 N015,ops/tests/test_provenance.py::ProviderChecks.test_validate_quotes_scope_and_reprice_only_after_individual_review
 N015,ops/tests/test_questions.py::Reporting.test_model_can_name_only_authorized_metrics_without_business_record_context
+N015,web/tests/guidance.spec.ts::A mismatched tool leaves an explanation and a content-free receipt
 N015,web/tests/provenance.spec.ts::Keep provider advice separate from inbox fields and retry locally after interruption
 N015,web/tests/provenance.spec.ts::reconcile one authorized model request from the workbench to the scoped activity record
 N016,ops/tests/test_carrierchanges.py::Flights.test_deliberate_manual_choice_required_for_mixed_clock_evidence

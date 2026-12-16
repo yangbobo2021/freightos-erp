@@ -158,3 +158,20 @@ N04 N12 N13,ops/tests/test_agent_provider.py::AgentProvider.test_in_flight_membe
 N04 N07 N12 N13,ops/tests/test_agent_provider.py::AgentProvider.test_advice_rechecks_every_match_and_personal_counts_beyond_the_plan
 N04 N10 N11 N12 N13,"web/tests/agent.spec.ts::an office clock, optional workload review and a private absence plan survive a mobile resume"
 N03 N04 N05 N11,web/tests/agent.spec.ts::a local plan links to the matching dates and prepares a reviewable handover without assigning
+N06,ops/tests/test_business_guidance.py::BusinessGuidance.test_directory_follows_roles_and_matches_live_desk_and_outcome_basis
+N04 N06 N13,ops/tests/test_business_guidance.py::BusinessGuidance.test_comparison_never_requires_an_enquiry_or_selects_a_live_file
+N06 N13,ops/tests/test_business_guidance.py::BusinessGuidance.test_meaning_flow_approval_and_accounting_basis_across_business_areas
+N04 N07,ops/tests/test_business_guidance.py::BusinessGuidance.test_current_status_reads_only_the_named_or_selected_enquiry
+N04 N07 N13,ops/tests/test_business_guidance.py::BusinessGuidance.test_follow_up_and_mixed_question_keep_desk_total_separate_from_my_queue
+N04 N07 N13,ops/tests/test_business_guidance.py::BusinessGuidance.test_reporting_scope_priorities_and_uncertainty_are_explicit
+N02 N13,ops/tests/test_business_guidance.py::BusinessGuidance.test_failures_have_bounded_reasons_and_one_receipt_without_request_content
+N04 N13,ops/tests/test_business_guidance.py::BusinessGuidance.test_incomplete_live_intent_falls_back_to_authorised_results_and_respects_downgrade
+N06 N13,ops/tests/test_business_guidance.py::BusinessGuidance.test_live_guidance_probe_matters_only_with_one_returned_call_and_no_customer_data
+N07,ops/tests/test_business_guidance.py::BusinessGuidance.test_trend_compares_actual_outcomes_without_a_list_page
+N06 N07,ops/tests/test_business_guidance.py::BusinessGuidance.test_field_and_profit_definitions_do_not_replace_live_shipment_questions
+N04 N07,ops/tests/test_business_guidance.py::BusinessGuidance.test_full_stage_labels_are_preserved_in_desk_filters_and_workload
+N04 N07,ops/tests/test_business_guidance.py::BusinessGuidance.test_each_phase_has_its_own_live_count_and_desk_link_including_zero
+N04 N06 N13,ops/tests/test_business_guidance.py::BusinessGuidance.test_model_can_match_a_paraphrase_to_visible_terms_only_without_a_live_read
+N04 N05 N06 N10 N11,web/tests/guidance.spec.ts::Business definitions stay available without a provider on desktop and phone
+N04 N07 N10 N13,web/tests/guidance.spec.ts::A verified interpretation shows separate desk totals and personal priorities
+N02 N11 N13,web/tests/guidance.spec.ts::A mismatched tool leaves an explanation and a content-free receipt
