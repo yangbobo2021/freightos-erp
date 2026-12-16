@@ -116,8 +116,10 @@ async function chat(p, url, { phone = false, resume = false } = {}) {
     await chat.locator(".pf-history .pf-row").filter({ hasText: "比选有效运价如何" }).first().click()
     await expect(chat.locator(".answer").first().locator(".pf-goal")).toHaveCount(2)
   }
-  const toggle = chat.getByRole("button", { name: /切到 AI/ })
-  if (await toggle.count()) await toggle.click()
+  // The workspace capability arrives asynchronously, including after restoring a thread.
+  const toggle = chat.getByRole("button", { name: /切到 AI|切回本地/ })
+  await expect(toggle).toBeEnabled()
+  if ((await toggle.getAttribute("aria-pressed")) === "false") await toggle.click()
   await expect(chat.getByRole("button", { name: /切回本地/ })).toContainText("glm-5.3-flash")
   return chat
 }
