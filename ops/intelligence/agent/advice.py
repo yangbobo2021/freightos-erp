@@ -46,23 +46,23 @@ def evidence(schedule):
 
 def check(reply, counts):
     if not isinstance(reply, dict) or set(reply) != {"focus", "reason"}:
-        raise ProviderError()
+        raise ProviderError(diagnostic="format")
     keys = reply["focus"]
     reason = reply["reason"]
     if (
         not isinstance(keys, list)
         or not 1 <= len(keys) <= 3
-        or any(not isinstance(key, str) or key not in counts for key in keys)
+        or any(not isinstance(key, str) for key in keys)
         or len(set(keys)) != len(keys)
-        or "away" in counts
-        and "away" not in keys
         or not isinstance(reason, str)
         or not 1 <= len(reason.strip()) <= 260
-        or DANGEROUS.search(reason)
-        or UNVERIFIED.search(reason)
         or not reason.strip().isprintable()
     ):
-        raise ProviderError()
+        raise ProviderError(diagnostic="format")
+    if any(key not in counts for key in keys) or "away" in counts and "away" not in keys:
+        raise ProviderError(diagnostic="evidence")
+    if DANGEROUS.search(reason) or UNVERIFIED.search(reason):
+        raise ProviderError(diagnostic="conflict")
 
 
 def consult(ctx, counts):

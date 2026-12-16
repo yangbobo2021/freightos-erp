@@ -5,13 +5,14 @@ from datetime import timedelta
 from unittest.mock import patch
 from urllib.parse import parse_qsl, urlsplit
 
+import httpx
 from django.test import override_settings
 
-from ops.models import Enquiry, Quote, Shipment
+from ops.models import Audit, Enquiry, Quote, Shipment
 
 from .test_agent import NOW, AgentCase
 from .test_agent_provider import read
-from .test_bigmodel import SETTINGS
+from .test_bigmodel import SETTINGS, result
 from .test_correspondence import IntakeCase
 from .test_rfq import DeskTools
 
@@ -238,4 +239,65 @@ class BusinessGuidance(DeskTools, IntakeCase, AgentCase):
         self.assertEqual(proposal["proof"]["rfq"]["filters"], dict(scope="soon", order="due"))
         self.assertNotIn("interaction", proposal)
         self.assertIn("没有改派", str(proposal["proof"]["notes"]))
+        self.http.assert_not_called()
+
+    def test_failures_have_bounded_reasons_and_one_receipt_without_request_content(self):
+        self.grant = self.enable()["chat_scope"]
+        secret = "Private supplier example 42013"
+        for fixture, stage, diagnostic in (
+            (httpx.ConnectTimeout(secret), "connection", "timeout"),
+            (httpx.Response(403, json={"error": {"message": secret}}), "service", "access"),
+            (result(secret), "response", "format"),
+            (result('{"tools":[],"answer":""}'), "response", "format"),
+            (read("execute_quote", answer=secret), "intent", "tool"),
+            (read("prepare_action"), "intent", "tool"),
+            (read("explain_business", topics=["bills.review"]), "intent", "parameters"),
+            (read("get_enquiries", target=secret), "intent", "parameters"),
+            (read(answer="目前有 678 份询价。" + secret), "verification", "conflict"),
+            (read("explain_business", answer="已发送报价。" + secret), "verification", "conflict"),
+        ):
+            with self.subTest(diagnostic=diagnostic):
+                self.http.reset_mock()
+                self.http.side_effect = [fixture]
+                reply = self.ask(QUESTION, remote=True, view=DESK)
+                self.http.assert_called_once()
+                self.assertEqual(reply["mode"], "local")
+                self.assertTrue(reply["degraded"])
+                self.assertEqual(reply["agent"]["tool"], "explain_business")
+                self.assertIn("供应商", reply["answer"])
+                self.assertEqual(len(reply["model_calls"]), 1)
+                call = reply["model_call"]
+                row = Audit.objects.get(action="model_result", target=call["id"])
+                receipt = self.call("get", "audit/" + str(call["id"]))["model_call"]
+                for record in (call, reply["model_calls"][0], row.changes, receipt):
+                    self.assertEqual(record["stage"], stage)
+                    self.assertEqual(record["diagnostic"], diagnostic)
+                    self.assertNotIn(QUESTION, str(record))
+                    self.assertNotIn(secret, str(record))
+                    self.assertNotIn(self.grant, str(record))
+                self.assertNotIn(secret, str(reply))
+        self.assertNotIn(secret, str(self.call("get", "quality")))
+        self.assertFalse(Enquiry.objects.exists() or Quote.objects.exists())
+
+    def test_incomplete_live_intent_falls_back_to_authorised_results_and_respects_downgrade(self):
+        self.grant = self.enable()["chat_scope"]
+        self.send(self.letter)
+        self.http.return_value = read("explain_business", topics=["rfq.review"])
+        reply = self.ask("待核对是什么意思？现在有多少这样的询价？", remote=True)
+        self.assertEqual(reply["model_call"]["diagnostic"], "evidence")
+        self.assertEqual(reply["proof"]["rfq"]["total"], 1)
+        self.assertIn("尚未关联", reply["answer"])
+        self.http.assert_called_once()
+        self.http.reset_mock()
+        self.use(self.member("ops"), self.workspace)
+        self.grant = self.call("get", "session")["workspaces"][0]["chat_scope"]
+        self.http.return_value = read("analyze_profit")
+        other = self.ask(QUESTION, remote=True, view=DESK)
+        self.assertEqual(other["model_call"]["diagnostic"], "permission")
+        self.assertNotIn("采购成本", str(other))
+        self.assertTrue(all(r["restricted"] for r in other["proof"]["definitions"]))
+        self.http.assert_called_once()
+        self.http.reset_mock()
+        self.ask("实际毛利率的口径是什么？", remote=True, status=403)
+        self.ask(QUESTION, reply, status=404)
         self.http.assert_not_called()

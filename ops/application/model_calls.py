@@ -55,6 +55,46 @@ STATUSES = {
 }
 
 
+# Never persist exception text, a provider response, arbitrary labels or tool arguments.
+# Keep the legacy 'failure' field for analytics and clients that predate these codes.
+PROVIDER_STAGES = {
+    "timeout": "connection",
+    "unavailable": "connection",
+    "authentication": "service",
+    "key_type": "service",
+    "access": "service",
+    "balance": "service",
+    "limit": "service",
+    "content": "service",
+    "request": "service",
+    "wrong_model": "response",
+    "incomplete": "response",
+    "invalid": "validation",
+}
+VALIDATION_STAGES = {
+    "format": "response",
+    "tool": "intent",
+    "parameters": "intent",
+    "permission": "authorisation",
+    "evidence": "verification",
+    "conflict": "verification",
+}
+
+
+def failure_details(error, status):
+    if status == "restricted":
+        return dict(stage="authorisation", diagnostic="permission")
+    if status == "stale":
+        return dict(stage="verification", diagnostic="changed")
+    failure = getattr(error, "provider_failure", None)
+    if not isinstance(failure, str) or failure not in PROVIDER_STAGES:
+        return dict(stage="processing", diagnostic="unknown")
+    code = getattr(error, "diagnostic", None)
+    if failure == "invalid" and isinstance(code, str) and code in VALIDATION_STAGES:
+        return dict(failure=failure, stage=VALIDATION_STAGES[code], diagnostic=code)
+    return dict(failure=failure, stage=PROVIDER_STAGES[failure], diagnostic=failure)
+
+
 def current(request, source, version):
     if not Workspace.objects.filter(
         pk=request.workspace.pk, version=request.workspace.version
@@ -134,9 +174,9 @@ def invocation(request, source, purpose, scope, *, row=None, verify=None):
         elif isinstance(exc, Conflict):
             status = "stale"
         request.model_attempt["status"] = status
-        if failure := getattr(exc, "provider_failure", None):
-            measures["failure"] = failure
-            request.model_attempt["failure"] = failure
+        details = failure_details(exc, status)
+        measures.update(details)
+        request.model_attempt.update(details)
         with transaction.atomic():
             if serving(writer=True):
                 outcome(ticket, status, measures)
@@ -177,6 +217,8 @@ def describe(event):
         model=data["model"],
         provider=data.get("provider", "openai"),
         failure=result.changes.get("failure") if result else None,
+        stage=result.changes.get("stage") if result else None,
+        diagnostic=result.changes.get("diagnostic") if result else None,
         usage=result.changes.get("usage") if result else None,
         estimate=result.changes.get("estimate") if result else None,
         elapsed_ms=result.changes.get("elapsed_ms") if result else None,
