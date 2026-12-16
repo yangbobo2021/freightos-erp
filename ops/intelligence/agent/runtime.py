@@ -13,8 +13,8 @@ from ...assistant import ProviderError, model_response
 from ...foundation import providers
 from ...foundation.roles import STAFF
 from .. import guide, worklist
-from . import advice, calendar, intent, tools
-from .registry import title
+from . import advice, calendar, intent, knowledge, tools
+from .registry import TOOLS, title
 
 CONTRACT = """You are Portfold (港序), the assistant inside a freight forwarding ERP.
 Use the verified system context below. The clock is the current office time, independent of the device.
@@ -26,8 +26,15 @@ For any current fact choose the tools required to provide it. The server binds t
 from the user's request and validates access. Return tools as an array of exact keys. With tools always
 return an empty answer and empty options. Never simulate results. Use get_business_calendar for a date,
 weekday or time question, get_me for the user's identity, get_work_context for screen or workflow state.
-Choose get_enquiries for customer RFQs (询价), ownership, response deadlines, supplier bids, clarification
-or claim draft requests, lost business or RFQ conversion trends. The server enforces the entire scope.
+Understand the complete question. Distinguish explanations of the product, live facts, analysis and
+requests to prepare work. A domain word is not a request to open records. When available, choose
+explain_business for labels, comparisons, transition conditions, approval rules or formulas.
+When the schema offers topics, select the relevant topic keys from the supplied bilingual catalogue,
+in the order asked. Never interpret compared terms as simultaneous filters. The system renders official
+definitions and next steps locally. Choose get_enquiries for live RFQs, current reasons on one record,
+deadlines, supplier bids, clarification or claim drafts, priorities and conversion analysis.
+Use both tools for questions combining an explanation with live RFQ facts. The system verifies the
+whole scope and independently computes totals and personal priorities.
 Use get_my_tasks for the user's own work, priorities, personal plans or hypothetical leave, including
 replanning on a follow-up. Use get_upcoming_deadlines for an explicit deadline list. Use get_team_workload
 only for team workloads. Choose at most one business read in addition to clock, identity or view.
@@ -70,6 +77,8 @@ def offered(ctx, q):
     # preparation always require a request scoped to that purpose by the operator.
     names = dict(ctx.tools)
     names.pop("prepare_action", None)
+    if not knowledge.model_topics(ctx):
+        names.pop(knowledge.EXPLAIN, None)
     if not ctx.intent:
         names.pop("get_enquiries", None)
         names.pop("get_team_workload", None)
@@ -87,50 +96,84 @@ def offered(ctx, q):
 
 
 def check(result, options, names, ctx, q):
-    if not isinstance(result, dict) or set(result) != {"tools", "answer", "options"}:
-        raise ProviderError()
+    """Validate proposals according to the evidence each part of the question needs."""
+    required = {"tools", "answer", "options"}
+    if not isinstance(result, dict) or not required.issubset(result):
+        raise ProviderError(diagnostic="format")
+    if set(result) - required - {"topics"}:
+        raise ProviderError(diagnostic="parameters")
     selected, answer, steps = result["tools"], result["answer"], result["options"]
-    if (
-        not isinstance(selected, list)
-        or len(selected) > 3
-        or any(not isinstance(name, str) or name not in names for name in selected)
-        or len(set(selected)) != len(selected)
-        or len(set(selected).difference(tools.BASIC)) > 1
-        or not isinstance(answer, str)
-        or not isinstance(steps, list)
-        or len(steps) > 3
-        or any(not isinstance(k, str) or k not in options for k in steps)
-        or len(set(steps)) != len(steps)
+    topics = result.get("topics", [])
+    if not isinstance(answer, str) or any(
+        not isinstance(items, list) or any(not isinstance(key, str) for key in items)
+        for items in (selected, steps, topics)
     ):
-        raise ProviderError()
+        raise ProviderError(diagnostic="format")
+    if any(key not in ctx.tools and key in TOOLS for key in selected):
+        raise ProviderError(diagnostic="permission")
+    if any(key not in names for key in selected):
+        raise ProviderError(diagnostic="tool")
+    if (
+        len(selected) > 3
+        or len(steps) > 3
+        or len(topics) > knowledge.MAX_TERMS
+        or any(len(set(items)) != len(items) for items in (selected, steps, topics))
+        or any(key not in options for key in steps)
+        or set(topics).difference(knowledge.model_topics(ctx))
+    ):
+        raise ProviderError(diagnostic="parameters")
+    if len(answer) > 1200:
+        raise ProviderError(diagnostic="format")
+    if guide.DANGEROUS.search(answer) or PROSE.search(answer):
+        raise ProviderError(diagnostic="conflict")
+    reading = ctx.business
+    if reading and (reading.abstract or reading.topics):
+        # An enquiry selector is a domain hint on an explanation. It cannot grant
+        # a list read. Only the explicit live clause can bind a record or filters.
+        permitted = {knowledge.EXPLAIN}
+        if not reading.abstract or any(key.startswith("rfq.") for key in reading.choices):
+            permitted.add(knowledge.ENQUIRIES)
+        if set(selected) - permitted:
+            raise ProviderError(diagnostic="tool")
+        if not reading.abstract and knowledge.ENQUIRIES not in selected:
+            raise ProviderError(diagnostic="evidence")
+        if not selected and not answer.strip() and not topics:
+            raise ProviderError(diagnostic="format")
+        if not (reading.topics or topics):
+            raise ProviderError(diagnostic="evidence")
+        if knowledge.CLAIMS.search(answer):
+            raise ProviderError(diagnostic="conflict")
+        # Preserve every explicitly named term. The server supplies product
+        # definitions and workflow steps even when the model suggests prose.
+        return
+    if len(set(selected).difference(tools.BASIC)) > 1:
+        raise ProviderError(diagnostic="tool")
     if selected:
-        if answer or steps:
-            raise ProviderError()
+        if answer.strip() or steps:
+            raise ProviderError(diagnostic="parameters")
         expected = ctx.intent.tool if ctx.intent else None
         extras = set(selected).intersection({"get_me", "get_work_context"})
         primary = expected or next((key for key in selected if key not in tools.BASIC), selected[0])
         extras.discard(primary)
         if extras.difference(intent.basic_requests(q.text)):
-            raise ProviderError()
+            raise ProviderError(diagnostic="parameters")
         if expected:
             if expected not in selected or set(selected).difference(tools.BASIC, {expected}):
-                raise ProviderError()
+                raise ProviderError(diagnostic="tool")
         elif (set(selected) & set(intent.PLANNERS)) and intent.problem(calendar.words(q.text)):
-            raise ProviderError()
+            raise ProviderError(diagnostic="parameters")
         return
-    if (
-        ctx.intent
-        or not 1 <= len(answer.strip()) <= 1200
-        or guide.DANGEROUS.search(answer)
-        or PROSE.search(answer)
-    ):
-        raise ProviderError()
+    if ctx.intent:
+        raise ProviderError(diagnostic="evidence")
+    if not answer.strip():
+        raise ProviderError(diagnostic="format")
 
 
 def choose(ctx, q):
     options = guide.choices(q.req, q.en)
     names = offered(ctx, q)
     facts = {}
+    topics = knowledge.model_topics(ctx)
 
     def verify():
         ctx.check()
@@ -139,6 +182,8 @@ def choose(ctx, q):
             # authorization check, never while waiting for the provider.
             facts.update(ctx.projection())
             facts.update(tools=names, constraints=binding(ctx, q))
+            if topics:
+                facts["topics"] = topics
 
     schema = {
         "type": "object",
@@ -150,6 +195,12 @@ def choose(ctx, q):
         "required": ["tools", "answer", "options"],
         "additionalProperties": False,
     }
+    if topics:
+        schema["properties"]["topics"] = {
+            "type": "array",
+            "items": {"type": "string", "enum": list(topics)},
+        }
+        schema["required"].append("topics")
     scope = "context_counts" if ctx.share else "context"
     with invocation(q.req, q.ws, "assistant_tools", scope, verify=verify):
         instructions = (
@@ -210,24 +261,33 @@ def run(ctx, q, *, remote, topic="unknown"):
         and not ctx.plan
     ):
         remote = False
+    decision = None
     if remote:
         decision = choose(ctx, q)
         reads = decision["tools"]
-        if not reads:
+        if not reads and not ctx.business:
             return guidance(ctx, q, decision, topic)
         if not request:
             tool = next((r for r in reads if r not in tools.BASIC), reads[0])
             request = intent.Intent(tool, continuing=bool(ctx.plan))
     else:
         reads = [request.tool]
+    if reading := ctx.business:
+        ctx.terms = reading.topics or tuple((decision or {}).get("topics", ()))
+        if reading.unclear and reading.abstract:
+            ctx.terms = ()
+        if reading.abstract or reading.topics:
+            reads = [knowledge.EXPLAIN] + ([] if reading.abstract else [knowledge.ENQUIRIES])
     if request.tool in tools.BASIC:
         # A compound question must not lose a fact in local mode or if the
         # provider only recognizes the first part of a user's request.
         reads = list(dict.fromkeys([*reads, *intent.basic_requests(q.text)]))
     reply = tools.execute(ctx, q, request)
+    if ctx.terms and request.tool != knowledge.EXPLAIN:
+        knowledge.explain(ctx, q, ctx.terms, reply)
     supplements = []
     for name in reads:
-        if name != request.tool:
+        if name != request.tool and name != knowledge.EXPLAIN:
             result = tools.BASIC[name](ctx, q)
             supplements.append(dict(tool=name, text=result["answer"]))
     if supplements:
@@ -238,6 +298,10 @@ def run(ctx, q, *, remote, topic="unknown"):
     trace = ctx.trace(
         request.tool, steps=[dict(tool=name, title=title(name, q.en)) for name in reads]
     )
+    if ctx.business:
+        trace["facets"] = ctx.business.facets
+        if decision is not None:
+            trace["proposed"] = decision["tools"]
     if supplements:
         trace["supplements"] = supplements
     reply["agent"] = trace

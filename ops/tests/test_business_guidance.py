@@ -1,9 +1,16 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Verify the public directory, dialogue and desk together using synthetic files."""
 
+from datetime import timedelta
+from unittest.mock import patch
+from urllib.parse import parse_qsl, urlsplit
+
 from django.test import override_settings
 
-from .test_agent import AgentCase
+from ops.models import Enquiry, Quote, Shipment
+
+from .test_agent import NOW, AgentCase
+from .test_agent_provider import read
 from .test_bigmodel import SETTINGS
 from .test_correspondence import IntakeCase
 from .test_rfq import DeskTools
@@ -63,4 +70,172 @@ class BusinessGuidance(DeskTools, IntakeCase, AgentCase):
         billing = self.directory()
         self.assertNotIn("rfq.source", billing)
         self.assertIn("payments.apply", billing)
+        self.http.assert_not_called()
+
+    def test_comparison_never_requires_an_enquiry_or_selects_a_live_file(self):
+        self.grant = self.enable()["chat_scope"]
+        catalogue = self.directory()
+        mail = self.send(self.letter)
+        view = {**DESK, "selected": [dict(kind="inbox", id=mail["id"])]}
+        fixtures = (
+            None,
+            read(answer="先核实需求，之后才开始询价。"),
+            read("explain_business", topics=["rfq.source", "rfq.review"]),
+            read("get_enquiries"),
+            read("get_enquiries", answer="待核对是需求确认。"),
+        )
+        with patch(
+            "ops.intelligence.agent.enquiries.read", side_effect=AssertionError("unexpected read")
+        ):
+            for fixture in fixtures:
+                self.http.reset_mock()
+                self.http.return_value = fixture
+                reply = self.ask(QUESTION, remote=bool(fixture), view=view)
+                self.assertEqual(self.http.call_count, int(bool(fixture)))
+                self.assertNotIn("degraded", reply)
+                self.assertEqual(reply["mode"], "bigmodel" if fixture else "local")
+                self.assertEqual(reply["agent"]["tool"], "explain_business")
+                self.assertEqual(reply["agent"]["facets"], ["explain"])
+                self.assertNotIn("rfq", reply["proof"])
+                self.assertNotIn(mail["number"], reply["answer"])
+                self.assertNotIn("Lumen", str(reply))
+                self.assertNotIn("interaction", reply)
+                rules = reply["proof"]["definitions"]
+                self.assertEqual([r["key"] for r in rules], ["rfq.source", "rfq.review"])
+                for r in rules:
+                    expected = catalogue[r["key"]]
+                    self.assertEqual(r["meaning"], expected["meaning"][0])
+                    self.assertEqual(r["to"], expected["to"])
+                    self.assertIn(r["step"], reply["answer"])
+                    self.assertIn(r["meaning"], reply["answer"])
+                if fixture:
+                    self.assertEqual(reply["model_call"]["status"], "returned")
+                    packet = str(self.http.call_args.kwargs["json"]["messages"])
+                    for secret in ("Lumen", mail["number"], self.owner.username, self.grant):
+                        self.assertNotIn(secret, packet)
+        self.assertEqual(Enquiry.objects.get().version, mail["version"])
+        self.assertFalse(Quote.objects.exists() or Shipment.objects.exists())
+
+    def test_meaning_flow_approval_and_accounting_basis_across_business_areas(self):
+        cases = [
+            ("待询运价是什么意思？", ["rfq.source"]),
+            ("待询运价和待核对有什么区别？", ["rfq.source", "rfq.review"]),
+            ("询价里怎么才能进入待报价状态？", ["rfq.price"]),
+            ("补件待核对和待核对是一回事吗，有何区别？", ["rfq.supplement", "rfq.review"]),
+            ("为什么我不能审批报价？", ["quotes.review"]),
+            ("报价怎么转单？", ["quotes.convert"]),
+            ("单票和集运有什么区别？", ["shipments.job", "consols.group"]),
+            ("海运订舱和空运订舱有什么不同，怎么操作？", ["ocean.request", "air.request"]),
+            ("运输段是什么？", ["legs.progress"]),
+            ("怎么核对单证？", ["documents.review"]),
+            ("账单复核有哪些条件？", ["bills.review"]),
+            ("应收和应付有什么区别？", ["charges.sides"]),
+            ("收付款、核销和冲销分别是什么意思？", ["remittances.cash", "payments.apply"]),
+            ("实际毛利率的计算口径是什么？", ["shipments.margin_pct"]),
+            ("询价成交率怎么算？", ["rfq.win_rate"]),
+            ("抵港准点率的定义是什么？", ["service.punctuality"]),
+        ]
+        for question, expected in cases:
+            with self.subTest(question=question):
+                reply = self.ask(question)
+                rules = reply.get("proof", {}).get("definitions", [])
+                self.assertEqual([r["key"] for r in rules], expected, reply["answer"])
+                self.assertNotIn("interaction", reply)
+        reply = self.ask("What do Source rates and Verify request mean for an RFQ?", lang="en")
+        self.assertIn("supplier bid", reply["answer"])
+        self.assertIn("human verification", reply["answer"])
+        self.assertNotIn("核对", reply["answer"])
+        self.http.assert_not_called()
+
+    def test_current_status_reads_only_the_named_or_selected_enquiry(self):
+        mail = self.send(self.letter)
+        view = {**DESK, "selected": [dict(kind="inbox", id=mail["id"])]}
+        prompt = "为什么这份询价处于待核对？"
+        missing = self.ask(prompt)
+        self.assertIn("选中一份", missing["answer"])
+        self.assertNotIn("rfq", missing["proof"])
+        current = self.ask(prompt, view=view)
+        self.assertEqual(current["proof"]["rfq"]["id"], mail["id"])
+        self.assertIn("尚未完成人工核对", current["answer"])
+        self.assertIn("体积", current["answer"])
+        self.checked(mail)
+        changed = self.ask(prompt, current)
+        self.assertEqual(changed["proof"]["rfq"]["stage"], "source")
+        self.assertIn("当前显示为“待询运价”", changed["answer"])
+        other = self.send(dict(self.letter, subject="Second file"))
+        override = self.ask("为什么 " + other["number"] + " 还是待核对？", view=view)
+        self.assertEqual(override["proof"]["rfq"]["id"], other["id"])
+        self.assertNotIn(mail["number"], override["answer"])
+        prepared = self.ask("帮我处理这份询价", view=view)
+        self.assertEqual(prepared["proof"]["to"], f"/rfqs/{mail['id']}")
+        self.assertNotIn("interaction", prepared)
+        self.assertIn("未替你", str(prepared["proof"]["notes"]))
+        self.assertIsNone(self.desk(mail)["owner"])
+
+    def test_follow_up_and_mixed_question_keep_desk_total_separate_from_my_queue(self):
+        self.clock.return_value = NOW - timedelta(days=1)
+        backlog = self.checked(self.send(dict(self.letter, subject="Old request")))
+        self.command(
+            self.desk(backlog), "assign", dict(owner=self.me.pk, evidence="Previous shift")
+        )
+        self.clock.return_value = NOW
+        current = self.checked(self.send(self.letter))
+        self.command(self.desk(current), "assign", dict(owner=self.me.pk, evidence="Current shift"))
+        self.checked(self.send(dict(self.letter, subject="Unassigned")))
+        self.send(dict(self.letter, subject="Needs review"))
+        self.grant = self.enable()["chat_scope"]
+        question = "待询运价是什么意思？目前有多少这样的询价？哪些需要我今天优先处理？"
+        for fixture in (
+            None,
+            read("get_enquiries"),
+            read("explain_business", "get_enquiries", topics=["rfq.source"]),
+        ):
+            self.http.reset_mock()
+            self.http.return_value = fixture
+            answer = self.ask(question, remote=bool(fixture))
+            self.assertNotIn("degraded", answer)
+            self.assertEqual(self.http.call_count, int(bool(fixture)))
+            proof = answer["proof"]
+            self.assertEqual(proof["definitions"][0]["key"], "rfq.source")
+            group = proof.get("rfq", {})
+            self.assertEqual(group.get("total"), 3, answer["answer"])
+            self.assertEqual(group["filters"], {"stage": "source"})
+            self.assertEqual(group["priority"]["total"], 2)
+            self.assertEqual(group["priority"]["overdue"], 1)
+            self.assertIn(backlog["number"], answer["answer"])
+            for scope, n in ((proof["to"], 3), (group["priority"]["to"], 2)):
+                actual = self.enquiries(**dict(parse_qsl(urlsplit(scope).query)))
+                self.assertEqual(actual["count"], n)
+            self.assertIn(backlog["number"], proof["rows"][0]["label"])
+            self.assertEqual(len(proof["rows"]), 2)
+            self.assertNotIn("interaction", answer)
+        intro = self.ask("待核对指什么？")
+        next_term = self.ask("那待询运价呢？", intro, view=DESK)
+        self.assertEqual(next_term["proof"]["definitions"][0]["key"], "rfq.source")
+        related = self.ask(
+            "那这类今天有几份？", next_term, view={"route": "/shipments", "kind": "shipments"}
+        )
+        self.assertEqual(related["proof"]["rfq"]["total"], 2)
+        self.assertEqual(related["proof"]["rfq"]["filters"]["stage"], "source")
+        ambiguous = self.ask("有多少这样的询价？", self.ask(QUESTION))
+        self.assertNotIn("rfq", ambiguous["proof"])
+        self.assertIn("一个阶段", ambiguous["answer"])
+
+    def test_reporting_scope_priorities_and_uncertainty_are_explicit(self):
+        self.send(self.letter)
+        current = self.ask("今天有多少询价还没报价？")
+        group = current["proof"]["rfq"]
+        self.assertEqual(group["total"], 1)
+        self.assertEqual(
+            group["filters"], dict(scope="no_quote", from_on=str(self.day), through=str(self.day))
+        )
+        comparison = self.ask("为什么最近询价成交率下降？")
+        period = comparison["proof"]["rfq"]["filters"]
+        self.assertEqual(period["from_on"], str(self.day - timedelta(days=29)))
+        self.assertIn("无法判断", comparison["answer"])
+        self.assertIn("近 30", str(comparison["proof"]["notes"]))
+        proposal = self.ask("哪些询价即将超时，帮我安排一下")
+        self.assertEqual(proposal["proof"]["rfq"]["filters"], dict(scope="soon", order="due"))
+        self.assertNotIn("interaction", proposal)
+        self.assertIn("没有改派", str(proposal["proof"]["notes"]))
         self.http.assert_not_called()

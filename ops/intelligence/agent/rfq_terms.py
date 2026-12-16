@@ -9,6 +9,7 @@ from ...airports import airport_code
 from ...movement import Direction, Mode
 from ...regions import master_data
 from ...rfq.analytics import REGIONS
+from ...semantics.rfq import STAGES
 from . import calendar
 
 REFERENCE = re.compile(r"(?<![a-z0-9])e\d{7,20}(?![a-z0-9])")
@@ -93,6 +94,12 @@ STEP = {
     "source": r"待询运价|待采购|source rates",
     "supplement": r"补件待核对|review changes",
 }
+for _key, _title in STAGES.items():
+    _zh, _en = _title.split("|")
+    STEP[_key] = "|".join(
+        filter(None, (STEP.get(_key), re.escape(_zh), r"\b" + re.escape(_en.lower()) + r"\b"))
+    )
+
 GROUP = {
     "customer": r"按客户|哪些客户|客户分组|by customer|which (?:clients?|customers?)",
     "lane": r"按航线|按线路|by (?:lane|route)",
@@ -307,7 +314,9 @@ def bind(ctx, text, previous):
     ):
         raise calendar.Unclear()
     current = dates(clean.replace("每周", "按周"), ctx.today)
-    workload = FOLLOW_UP.search(clean) and not DUE.search(clean)
+    workload = (
+        FOLLOW_UP.search(clean) or "优先处理" in clean or "prioritize" in clean
+    ) and not DUE.search(clean)
     due = bool((workload or DUE.search(clean)) and not FRESH.search(clean))
     if due and workload and current.start == current.end == ctx.today:
         # Work due by today includes the backlog. "Due today" means today only.

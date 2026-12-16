@@ -90,6 +90,8 @@ class Context:
         self.work_snapshot = None
         self.draft = None
         self.intent = None
+        self.business = None
+        self.terms = ()
 
     @property
     def share(self):
@@ -215,7 +217,10 @@ class Context:
             raise Conflict()
 
     def remember(self, name):
-        return dict(recent=[*self.history.get("recent", []), name][-4:])
+        result = dict(recent=[*self.history.get("recent", []), name][-4:])
+        if self.terms:
+            result["terms"] = list(self.terms)
+        return result
 
     def trace(self, name, *, steps=()):
         return dict(

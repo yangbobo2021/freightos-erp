@@ -48,7 +48,8 @@ class ProviderError(APIException):
     status_code = 502
     default_detail = "模型暂时不可用或返回内容不完整，请重试或改用本地模式。"
 
-    def __init__(self, reason="invalid"):
+    def __init__(self, reason="invalid", *, diagnostic=None):
+        self.diagnostic = diagnostic
         failures = {
             "authentication": message("模型服务未通过身份验证，请管理员检查密钥。"),
             "key_type": message("请使用智谱标准 API 密钥，编程套餐密钥不适用于此应用。"),

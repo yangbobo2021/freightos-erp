@@ -9,6 +9,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from ...access import SALES, Conflict, require
+from ...application.clarify import ASK
 from ...foundation.fingerprints import digest
 from ...report_read import consistent_read
 from ...rfq.analytics import REASONS
@@ -17,8 +18,8 @@ from ...rfq.guidance import intake
 from ...rfq.progress import records
 from ...rfq.purchase import tradeoffs
 from ...rfq.query import browse
-from ...semantics.rfq import STAGES
-from . import calendar
+from ...semantics.rfq import STAGES, STEPS
+from . import calendar, knowledge
 from . import rfq_terms as terms
 
 LIMIT = 10
@@ -257,6 +258,41 @@ def claim(ctx, q, row):
     )
 
 
+def reason_for(row, text, q):
+    state = row["stage"]
+    asked = knowledge.rfq_stages(knowledge.matches(text))
+    lines = []
+    if asked and state not in asked:
+        old = " / ".join(STAGES[s].split("|")[q.en] for s in asked)
+        current = STAGES[state].split("|")[q.en]
+        lines.append(
+            q.t(
+                f"你问的是“{old}”。重新核对后，这份询价当前显示为“{current}”。",
+                f"You asked about {old}. This enquiry now shows {current}.",
+            )
+        )
+    if state == "review":
+        if not row["reviewed"]:
+            lines.append(
+                q.t("当前版本尚未完成人工核对。", "The current version has not been reviewed.")
+            )
+        if not row["customer"]:
+            lines.append(q.t("尚未关联客户。", "No customer has been linked."))
+        if row["conflicts"]:
+            lines.append(q.t("原件之间有冲突，请逐项核对。", "Check conflicting original sources."))
+        missing = [ASK[key][q.en] for key in row["missing"] if key in ASK]
+        if missing:
+            lines.append(
+                q.t("建议一并核实", "Also check ") + q.t("、", ", ").join(missing) + q.t("。", ".")
+            )
+    else:
+        lines.append(row["stage_meaning"][q.en])
+    if step := STEPS.get(state):
+        if row["next_step"][q.en] != step.split("|")[q.en]:
+            lines.append(step.split("|")[q.en])
+    return lines
+
+
 def single(ctx, q, text, lookup):
     def load(now):
         source = records(q.ws, details=True).filter(**lookup).first()
@@ -273,9 +309,14 @@ def single(ctx, q, text, lookup):
     )
     link = [{"file": row["file"]}] if row.get("file") else []
     rows = []
+    explain_state = bool(
+        knowledge.WHY.search(text) or knowledge.rfq_stages(knowledge.matches(text))
+    )
+    if explain_state:
+        values.extend(reason_for(row, text, q))
     if terms.CLAIM.search(text):
         values.append(claim(ctx, q, row))
-    elif terms.BIDS.search(text):
+    elif not explain_state and terms.BIDS.search(text):
         require(q.req, SALES)
         count = len(row["bids"])
         n = sum(not b["block"] for b in row["bids"])
@@ -298,7 +339,7 @@ def single(ctx, q, text, lookup):
                         "Check cargo, sensitive fields and addressee before sending.",
                     )
                 )
-    elif terms.CLARIFY.search(text):
+    elif not explain_state and terms.CLARIFY.search(text):
         draft = row["draft"].get(q.t("zh", "en"))
         if row["conflicts"]:
             notes.append(
@@ -320,6 +361,14 @@ def single(ctx, q, text, lookup):
                 )
             )
     else:
+        if ctx.business.planning:
+            notes.insert(
+                0,
+                q.t(
+                    "建议先核实以下步骤。未替你认领、分派、发信或出具报价。",
+                    "Check the suggested steps. No claim, reassignment, message or quote was issued.",
+                ),
+            )
         values.append(row["owner_name"] or q.t("无人认领", "Unassigned"))
         if row["due"]:
             values.append(q.t("最近时限 ", "Next deadline ") + clock(row["due"]))
@@ -539,13 +588,106 @@ def review(ctx, q, text, f, d, rows, notes):
     return "\n".join(phrasing)
 
 
+REASONS_DUE = {
+    "reply": "还没有首响凭据|No first response recorded",
+    "price": "对客报价承诺将到期或已过期|Customer quote due or overdue",
+    "supplier": "需催收供应商回价|Follow up with the supplier",
+    "follow": "约定了下一次跟进|Promised follow-up",
+    "sale": "销售机会待跟进|Opportunity follow-up",
+    "feedback": "需核实客户反馈|Customer response due",
+    "revision": "需评估改报|Revision pending",
+    "validity": "报价有效期|Offer validity",
+}
+
+
+def priority_list(ctx, q, params):
+    """Intersect the full authorised selection with the desk's mine and due lenses."""
+    if params.get("by") or params.get("segment"):
+        raise calendar.Unclear()
+    qualifiers = [*params.get("also", "").split(","), "mine", "due"]
+    also = ",".join(dict.fromkeys(k for k in qualifiers if k and k != params.get("scope")))
+    filters = {**params, "order": "due", "also": also}
+
+    def read(now):
+        overdue = 0
+
+        def observe(row):
+            nonlocal overdue
+            overdue += int(row["urgency"] == "late")
+
+        d = browse(q.req, filters, now=now, size=LIMIT, observe=observe)
+        d["overdue"] = overdue
+        return d
+
+    d = freeze(ctx, read)
+    n = d["count"]
+    late = d["overdue"]
+    shown = d["results"]
+    message = q.t(
+        f"其中由你负责、截至今天需跟进 {n} 份，已超时 {late} 份，今天尚未超时 {n - late} 份。",
+        f"Of these, {n} are yours and due by today. {late} overdue, {n - late} still due today.",
+    )
+    if shown:
+        first = shown[0]
+        why = REASONS_DUE.get(first["clock"], STAGES[first["stage"]]).split("|")[q.en]
+        message += (
+            q.t(
+                f"先看 {first['number']}，{why}，时限 {clock(first['due'])}。",
+                f" Start with {first['number']}. {why}, due {clock(first['due'])}. ",
+            )
+            + first["next_step"][q.en]
+        )
+    return (
+        dict(total=n, overdue=late, today=n - late, filters=filters, to=path(filters)),
+        message,
+        shown,
+    )
+
+
+def priorities_note(q):
+    return q.t(
+        "按机构当地时间和最近待办时限排序，逾期在前。仅给出建议，没有改派、改期或联系客户。",
+        "Ordered by nearest deadline in office time, overdue first. Advice only. No reassignment, rescheduling or outreach.",
+    )
+
+
 def listing(ctx, q, text, prior):
+    reading = ctx.business
+    if reading.stage:
+        text = knowledge.SAME.sub(" ", text)
+    # A relative period for a trend is always labelled, including the default.
+    default_window = bool(
+        reading.analysis
+        and terms.COMPARE.search(text)
+        and re.search(r"最近(?!的?\s*(?:\d|[一二两三四五六七八九十]))|近期|\brecently\b", text)
+    )
+    if default_window:
+        text = re.sub(r"最近|近期|\brecently\b", "近30天", text, count=1)
+    text = re.sub(r"帮我安排(?:一下|下)?(?:优先级)?|安排一下(?:优先级)?", " ", text)
     params = terms.bind(ctx, text, prior.get("filters"))
+    if reading.stage:
+        params["stage"] = reading.stage
+    if reading.planning:
+        params["order"] = "due"
     d = freeze(ctx, lambda now: browse(q.req, params, now=now, size=LIMIT))
-    rows = [sample(r, q) for r in d["results"]]
     n = d["count"]
     notes = []
-    if n > len(rows):
+    if default_window:
+        notes.append(
+            q.t(
+                "“最近”暂按含今天的近 30 个自然日，和此前 30 天比较。可指定其他收件期间。",
+                "Recently means the last 30 calendar days including today, compared with the preceding 30. You can specify another receipt period.",
+            )
+        )
+    shown = d["results"]
+    rfq = dict(filters=params, total=n, review=d["review"])
+    if reading.priority:
+        focus, message, shown = priority_list(ctx, q, params)
+        rfq["priority"] = focus
+        notes.append(priorities_note(q))
+    rows = [sample(r, q) for r in shown]
+    count = rfq.get("priority", rfq)["total"]
+    if count > len(rows):
         notes.append(
             q.t(
                 f"显示前 {len(rows)} 份，打开工作台可查看全部匹配记录。",
@@ -556,11 +698,15 @@ def listing(ctx, q, text, prior):
         answer = review(ctx, q, text, params, d, rows, notes)
     else:
         answer = q.t(f"共 {n} 份匹配询价。", f"{n} matching enquiries.")
-        if n and params.get("order", "due") == "due" and (first := d["results"][0])["active"]:
+        if reading.priority:
+            answer += "\n" + message
+        elif n and params.get("order", "due") == "due" and (first := shown[0])["active"]:
             answer += (
                 q.t(f"先看 {first['number']}。", f" Start with {first['number']}. ")
                 + first["next_step"][q.en]
             )
+        if reading.planning and not reading.priority:
+            notes.append(priorities_note(q))
     summary = period(params, q)
     return q.result(
         summary + "\n" + answer,
@@ -569,8 +715,8 @@ def listing(ctx, q, text, prior):
         to=path(params),
         rows=rows,
         notes=notes,
-        rfq=dict(filters=params, total=n, review=d["review"]),
-        rfq_records=[{"file": r["file"]} for r in d["results"] if r.get("file")],
+        rfq=rfq,
+        rfq_records=[{"file": r["file"]} for r in shown if r.get("file")],
     )
 
 
@@ -578,14 +724,25 @@ def listing(ctx, q, text, prior):
 def read(ctx, q):
     if message := terms.INTAKE.fullmatch(q.text):
         return receive(ctx, q, message)
-    text = calendar.words(q.text)
+    text = ctx.business.query
     prior = q.prior.get("rfq", {})
+    if ctx.business.unclear:
+        return q.result(
+            q.t(
+                "没法唯一确定要统计的阶段和优先范围。请分别指定一个阶段或一组条件。没有扩大查询或办理业务。",
+                "Please specify one stage and one set of priority conditions. No broader lookup or changes were made.",
+            ),
+            q.t("确认统计范围", "Check the scope"),
+            scope=q.prior or None,
+        )
     codes = set(terms.REFERENCE.findall(text))
     selected = ctx.view.get("selected", []) if ctx.carry else []
     try:
         if (
             len(codes) > 1
             or terms.BLOCK.search(text)
+            or terms.CLAIM.search(text)
+            and ctx.business.topics
             or re.search(
                 r"分配给(?!我)|指派给(?!我)|认领所有|批量|全部认领|跟进并|接手所有|(?:claim|assign) all",
                 text,
@@ -593,7 +750,8 @@ def read(ctx, q):
         ):
             raise calendar.Unclear()
         targeted = (
-            terms.SINGLE.search(text)
+            ctx.business.current
+            or terms.SINGLE.search(text)
             or terms.CLAIM.search(text)
             or (
                 (terms.CLARIFY.search(text) or terms.BIDS.search(text))
@@ -608,7 +766,15 @@ def read(ctx, q):
             elif not selected and prior.get("id"):
                 lookup = {"pk": prior["id"]}
             else:
-                raise calendar.Unclear()
+                return q.result(
+                    q.t(
+                        "请选中一份询价或给出完整编号，我才能核实当前阶段、原因和下一步。没有办理业务。",
+                        "Select one enquiry or give its full reference to verify its stage, reasons and next steps. No changes made.",
+                    ),
+                    q.t("选择一份询价", "Select an enquiry"),
+                    to="/rfqs",
+                    scope=q.prior or None,
+                )
             return single(ctx, q, text, lookup)
         return listing(ctx, q, text, prior)
     except (calendar.Unclear, ValidationError):

@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass
 
 from .. import worklist
-from . import calendar, rfq_terms
+from . import calendar, knowledge, rfq_terms
 
 PERSON = re.compile(
     r"我是谁|我叫什么|我的(?:账号|名字|身份|角色|岗位|职位|权限)|我(?:现在|当前)?(?:是|在)(?:什么|哪个|哪家|哪种)(?:公司|机构|岗位|角色|工作空间|部门)|"
@@ -126,8 +126,11 @@ def identify(ctx, question):
     text = calendar.words(question)
     prior = ctx.plan
     selected = ctx.screen["selected_kinds"]
-    if rfq_terms.requested(ctx, text):
-        return Intent("get_enquiries")
+    ctx.business = knowledge.interpret(ctx, question)
+    if ctx.business:
+        return Intent(knowledge.EXPLAIN if ctx.business.abstract else knowledge.ENQUIRIES)
+    if rfq_terms.INTAKE.fullmatch(question):
+        return Intent(knowledge.ENQUIRIES)
     if BLOCK.search(text) or REPORT.search(text):
         return
     if HANDOVER.search(text) and PREPARE.search(text):

@@ -29,9 +29,13 @@ TOOLS = {
     "get_work_context": Tool(
         "当前工作|Current context", "Current view, selection and task progress."
     ),
+    "explain_business": Tool(
+        "业务说明|Business guidance",
+        "Explain or compare forwarding concepts, stages, calculations and workflow rules. No record is required.",
+    ),
     "get_enquiries": Tool(
         "客户询价|Customer enquiries",
-        "Customer RFQs, ownership, deadlines, clarification drafts, supplier bids, conversion and loss analysis. Read and prepare only.",
+        "Live customer RFQs, ownership, deadlines, clarification drafts, supplier bids, conversion and loss analysis. Read and prepare only.",
         DESK,
         "inbox",
     ),
