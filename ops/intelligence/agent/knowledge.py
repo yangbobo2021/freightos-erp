@@ -49,9 +49,11 @@ STAGE_FOLLOW = re.compile(
     r"^(?:and|what about|how about) .{1,70}$"
 )
 SAME = re.compile(
-    r"这(?:样的?|一?类|一?种|个状态|个阶段|些)|它们|刚才的|上述|其中|那(?:类|种)|"
+    r"这(?:[两二三四五六2-6](?:种|个)(?:阶段|状态)?|样的?|一?类|一?种|个状态|个阶段|些)|它们|刚才的|上述|其中|那(?:类|种)|"
     r"\b(?:of (?:these|those|them)|like (?:this|that)|such|in (?:this|that) (?:stage|status))\b"
 )
+EACH = re.compile(r"分别|各自?|每种|每个阶段|每个状态|\b(?:each|respectively)\b")
+COUNTS = re.compile(r"多少|几(?:条|个|份|票|笔|单)|数量|\b(?:how many|counts?)\b")
 # Split between requests, never on a comma between the terms being compared.
 BREAK = re.compile(
     r"[?？！!。;\n]+|[,，](?=(?:那|请|帮我|还有|再|目前|现在|今天|我|要|共|哪些|多少|有几|how many|which|what about))|"
@@ -79,6 +81,7 @@ class Reading:
     topics: tuple = ()
     choices: tuple = ()
     stage: str = ""
+    breakdown: tuple = ()
     current: bool = False
     priority: bool = False
     planning: bool = False
@@ -235,8 +238,9 @@ def interpret(ctx, question):
     if not query:
         return
     linked = tuple(k for k in (topics or prior) if k.startswith("rfq."))
-    refers = bool(linked and (SAME.search(query) or STAGE_FOLLOW.search(query)))
-    stages = rfq_stages(matches(query, screen=screen))
+    separate = bool(EACH.search(query) and COUNTS.search(query))
+    refers = bool(linked and (SAME.search(query) or STAGE_FOLLOW.search(query) or separate))
+    stages = rfq_terms.stage_words(query)
     target = bool(TARGET.search(query) or rfq_terms.REFERENCE.search(query))
     is_enquiry = (
         rfq_terms.requested(ctx, text)
@@ -248,6 +252,8 @@ def interpret(ctx, question):
     if not is_enquiry:
         return
     inherited = rfq_stages(linked) if not stages and (refers or topics) and not target else ()
+    categories = stages or inherited
+    grouped = categories if separate and len(categories) > 1 else ()
     # A count followed by a separate request for today's personal priorities
     # has two scopes. Preserve the first scope, then intersect it on the server.
     priorities = [part for part in remaining if TODAY_PRIORITY.search(part) and PERSON.search(part)]
@@ -261,13 +267,24 @@ def interpret(ctx, question):
         query,
         topics,
         choices,
-        stage=next(iter(inherited), ""),
+        stage=next(iter(inherited), "") if not grouped else "",
+        breakdown=grouped,
         current=target,
         priority=priority,
         planning=preparing,
         analysis=analysis,
         unclear=(
-            len(inherited) > 1
+            (
+                len(categories) > 1
+                and (
+                    not grouped
+                    or analysis
+                    or preparing
+                    or priority
+                    or target
+                    or len(categories) > MAX_TERMS
+                )
+            )
             or len(topics) > MAX_TERMS
             or priority
             and (len(priorities) != 1 or not simple_priority(priorities[0]))

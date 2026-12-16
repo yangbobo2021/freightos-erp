@@ -404,3 +404,44 @@ class BusinessGuidance(DeskTools, IntakeCase, AgentCase):
         self.assertNotIn("definitions", unknown["proof"])
         self.assertIn("页面上的名称", unknown["answer"])
         self.http.assert_not_called()
+
+    def test_each_phase_has_its_own_live_count_and_desk_link_including_zero(self):
+        self.send(dict(self.letter, subject=self.letter["subject"] + " To verify"))
+        self.checked(self.send(dict(self.letter, subject=self.letter["subject"] + " Checked")))
+        self.checked(
+            self.send(dict(self.letter, subject=self.letter["subject"] + " Checked again"))
+        )
+        intro = self.ask(QUESTION, view=DESK)
+        reply = self.ask("这两种状态各有多少份？", intro)
+        direct = self.ask("待核对和待询运价分别有几份？")
+        also = self.ask("今天的空运出口询价，待核对、待询运价和待报价各有多少？")
+        for answer in (reply, direct, also):
+            with self.subTest(answer=answer["answer"]):
+                proof = answer["proof"]
+                expected = dict(review=1, source=2)
+                if answer is also:
+                    expected["price"] = 0
+                    self.assertEqual(proof["rfq"]["filters"]["mode"], "air")
+                    self.assertEqual(proof["rfq"]["filters"]["direction"], "export")
+                self.assertEqual(proof["rfq"]["breakdown"], expected)
+                self.assertEqual(proof["rfq"]["total"], 3)
+                self.assertFalse(proof["to"])
+                self.assertEqual(len(proof["rows"]), len(expected))
+                for row in proof["rows"]:
+                    f = dict(parse_qsl(urlsplit(row["to"]).query))
+                    self.assertEqual(expected[f["stage"]], int(row["value"]))
+                    self.assertEqual(self.enquiries(**f)["count"], int(row["value"]))
+        narrowed = self.ask("只看海运", reply)
+        self.assertEqual(narrowed["proof"]["rfq"]["breakdown"], {"source": 0, "review": 0})
+        self.assertEqual(narrowed["proof"]["rfq"]["filters"], {"mode": "ocean"})
+        follow = self.ask("那待报价呢？", direct, view=DESK)
+        self.assertEqual(follow["proof"]["rfq"]["filters"], {"stage": "price"})
+        continued = self.ask("那待报价呢？", also, view=DESK)
+        self.assertEqual(continued["proof"]["rfq"]["filters"]["stage"], "price")
+        for text in (
+            "待核对和待询运价的询价",
+            "待核对和待询运价各有多少，不含空运？",
+            "待核对和待询运价各有多少份？其中需要我今天优先处理哪些？",
+        ):
+            self.assertNotIn("rfq", self.ask(text)["proof"])
+        self.http.assert_not_called()

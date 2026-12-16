@@ -220,6 +220,17 @@ class Context:
         result = dict(recent=[*self.history.get("recent", []), name][-4:])
         if self.terms:
             result["terms"] = list(self.terms)
+        elif self.business and not self.business.unclear:
+            # Counting a previously explained category does not end the
+            # discussion. Preserve its vocabulary only, never rows or totals.
+            keys = self.business.breakdown or (self.business.stage,)
+            related = [
+                "rfq." + key
+                for key in keys
+                if key and "rfq." + key in self.history.get("terms", ())
+            ]
+            if related:
+                result["terms"] = related
         return result
 
     def trace(self, name, *, steps=()):

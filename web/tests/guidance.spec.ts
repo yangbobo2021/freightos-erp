@@ -35,6 +35,19 @@ test("Business definitions stay available without a provider on desktop and phon
   await expect(definitions).toContainText("待供应商回价")
   await expect(definitions).toContainText("尚未关联客户")
   await capture(p, "desktop-glossary")
+  const byStage = await ask(p, "这两种状态分别有几份？")
+  expect(byStage.proof.rfq.breakdown.review).toBeGreaterThanOrEqual(1)
+  expect(byStage.proof.rows).toHaveLength(2)
+  for (const row of byStage.proof.rows) {
+    expect((await currentRecord(p, row.to)).count).toBe(Number(row.value))
+    await expect(
+      panel
+        .locator(".answer")
+        .last()
+        .locator('a[href="' + row.to + '"]'),
+    ).toBeVisible()
+  }
+  await capture(p, "enquiries-by-stage")
   await link(definitions, "查看待核对").click()
   await expect(p.getByLabel("询价阶段", { exact: true })).toHaveValue("review")
   await expect(panel).toBeVisible()
@@ -95,7 +108,10 @@ test("A verified interpretation shows separate desk totals and personal prioriti
     const result = await ask(p, prompt)
     const { total, priority } = result.proof.rfq
     expect(total).toBeGreaterThanOrEqual(1)
-    expect(priority.total).toBeGreaterThanOrEqual(1)
+    // The promised response may be after midnight in the office. Compare both
+    // links against the signed-in desk instead of assuming it is due today.
+    expect((await currentRecord(p, priority.to)).count).toBe(priority.total)
+    expect((await currentRecord(p, result.proof.to)).count).toBe(total)
     expect(priority.total).toBeLessThanOrEqual(total)
     expect(result.interaction).toBeUndefined()
     const latest = panel.locator(".answer").last()

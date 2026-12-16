@@ -663,8 +663,46 @@ def priorities_note(q):
     )
 
 
+def breakdown(ctx, q, text, prior, stages):
+    """One consistent full-scope count with a matching desk link per phase."""
+    if (customer := terms.MATCH.search(text)) and terms.PHRASES.search(customer[0]):
+        raise calendar.Unclear()
+    text = knowledge.EACH.sub(" ", knowledge.SAME.sub(" ", terms.PHRASES.sub(" ", text)))
+    f = terms.bind(ctx, text, prior.get("filters"))
+    if f.get("by") or f.get("segment") or f.get("pattern"):
+        raise calendar.Unclear()
+    f.pop("stage", None)
+
+    def tally(now):
+        counts = browse(q.req, f, now=now, size=0)["stages"]
+        return {key: counts.get(key, 0) for key in stages}
+
+    counts = freeze(ctx, tally)
+    rows, summary = [], [period(f, q)]
+    for key, n in counts.items():
+        label = STAGES[key].split("|")[q.en]
+        summary.append(q.t(f"{label} {n} 份", f"{label} · {n}"))
+        rows.append(dict(label=label, value=str(n), note="", to=path({**f, "stage": key})))
+    return q.result(
+        "\n".join(summary),
+        q.t("各阶段询价数", "Enquiries by stage"),
+        scope={"rfq": {"filters": f, "breakdown": list(stages)}},
+        rows=rows,
+        rfq=dict(filters=f, total=sum(counts.values()), breakdown=counts),
+    )
+
+
 def listing(ctx, q, text, prior):
     reading = ctx.business
+    if reading.breakdown:
+        return breakdown(ctx, q, text, prior, reading.breakdown)
+    if (
+        prior.get("breakdown")
+        and terms.REFINE.search(text)
+        and not terms.stage_words(text)
+        and not reading.stage
+    ):
+        return breakdown(ctx, q, text, prior, prior["breakdown"])
     if reading.stage:
         text = knowledge.SAME.sub(" ", text)
     # A relative period for a trend is always labelled, including the default.
@@ -741,8 +779,8 @@ def read(ctx, q):
     if ctx.business.unclear:
         return q.result(
             q.t(
-                "没法唯一确定要统计的阶段和优先范围。请分别指定一个阶段或一组条件。没有扩大查询或办理业务。",
-                "Please specify one stage and one set of priority conditions. No broader lookup or changes were made.",
+                "请指定一个阶段，或明确要分别统计各阶段的数量。没有扩大查询或办理业务。",
+                "Choose one stage or request a separate count for each stage. No broader lookup or changes were made.",
             ),
             q.t("确认统计范围", "Check the scope"),
             scope=q.prior or None,
