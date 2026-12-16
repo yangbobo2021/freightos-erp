@@ -220,6 +220,9 @@ class Inbound(ReadRecords):
             candidates=candidates,
             **data,
         )
+        from .rfq.routing import register
+
+        register(item)
         correspondence.attach(request, item, files)
         trace(request, "inbox", item)
         record_event(request, item, "receive", attachments=len(files), checksum=item.source_hash)

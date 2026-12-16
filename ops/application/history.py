@@ -7,7 +7,7 @@ from django.db import models
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import NotFound
 
-from ..access import DESK, FINANCE, LEADS, OPERATIONS, Role, positive_id
+from ..access import DESK, FINANCE, LEADS, OPERATIONS, SALES, Role, positive_id
 from ..air.models import AirAdvice, AirFile
 from ..billing.models import AccountEntry, BillCredit, BillLine
 from ..explore.models import BusinessConcept
@@ -20,6 +20,7 @@ from ..payables.models import SupplierEnvelope, SupplierLink, SupplierPacket
 from ..portal.models import ReceiptAdvice
 from ..quality.models import JobEffort
 from ..ratefiles import READERS
+from ..rfq.models import RfqEvent, RfqFile, RfqPolicy
 from ..sea.models import OceanAdvice
 from ..semantics.catalogue import INTERNAL, SUBJECTS, permitted_fields
 from ..semantics.fields import scalar
@@ -33,6 +34,13 @@ BOOKKEEPERS = (*FINANCE, Role.AUDITOR)
 # Non-catalogue attachments and transaction children retain the rules of the originating endpoint.
 EXTRAS = {
     **PROOFS,
+    "rfq-files": (
+        RfqFile,
+        SALES,
+        "enquiry owner rule reply_due initial_due price_due warning_minutes contacted_at waiting_edition next_step next_at loss ended_at",
+    ),
+    "rfq-events": (RfqEvent, SALES, "enquiry actor kind evidence details"),
+    "rfq-policies": (RfqPolicy, LEADS, "reply_minutes price_minutes warning_minutes routes"),
     "concepts": (
         BusinessConcept,
         LEADS,

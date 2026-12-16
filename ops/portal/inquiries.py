@@ -94,6 +94,9 @@ def create(req):
         candidates=candidates,
         **data,
     )
+    from ..rfq.routing import register
+
+    register(item)
     correspondence.attach(req, item, files)
     record_event(
         req,

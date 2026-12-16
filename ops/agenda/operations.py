@@ -18,8 +18,9 @@ from ..boards.related import permitted_batch
 from ..checks import FIELDS, document_differences
 from ..commitments import due as arrival_due
 from ..commitments import shipment_dates
-from ..models import Enquiry, PlanAssignment, Quote, Shipment, Stage, Task
+from ..models import PlanAssignment, Quote, Shipment, Stage, Task
 from ..opening.models import OpeningBatch
+from ..rfq.agenda import reminders
 from ..teamwork.access import disqualified
 from ..transport import FINAL
 
@@ -433,23 +434,7 @@ def desk(ctx):
                 refs=[q.origin + " → " + q.destination],
             )
     if ctx.role in DESK:
-        for m in (
-            Enquiry.objects.filter(workspace=ctx.ws, state="new")
-            .only("number", "subject", "sender", "edition")
-            .iterator()
-        ):
-            yield ctx.signal(
-                m,
-                "mail",
-                "sales",
-                "补件待核对|Review reply" if m.edition else "新委托待处理|New enquiry",
-                f"/inbox/{m.pk}",
-                "委托尚未核对。|The source has not been checked.",
-                "对照来件确认客户、路线、时限和货量。|Verify the customer, lane, deadline and freight.",
-                title=m.subject,
-                refs=[m.sender],
-                **({"proposal": {"source": m.pk}} if not m.edition else {"priority": 1}),
-            )
+        yield from reminders(ctx)
 
 
 def plans(ctx):

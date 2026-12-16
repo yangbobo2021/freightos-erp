@@ -2239,5 +2239,16 @@
   "请写明收款或付款、币种、金额、日期和流水号，例如「登记收款 USD 120，今天，流水号 R-1」。": "Include receipt or payment, currency, amount, date and reference. For example, record receipt USD 120 today, reference R-1.",
   "收付款方向与所选费用不一致，请核对本次银行流水。": "The payment direction does not match the selected charge. Check the bank reference.",
   "请核对收付款日期。": "Check the date of the receipt or payment.",
-  "请先选中一张单票，再回查凭据。": "Select one shipment to trace its evidence."
+  "请先选中一张单票，再回查凭据。": "Select one shipment to trace its evidence.",
+  "询价、负责人或关联方案已变更，请刷新后重新核对。": "The enquiry, owner or linked proposals changed. Refresh and check again.",
+  "当前询价状态不能办理此操作。": "This action is unavailable at the current enquiry stage.",
+  "已经由该同事负责。": "This colleague already owns the enquiry.",
+  "请选择有效的未来时刻。": "Choose a valid future time.",
+  "已经出具报价，不能修改首次报价承诺。": "The first quote deadline cannot change after issue.",
+  "请核对对客沟通渠道和收件人。": "Check the channel and recipient of the customer communication.",
+  "沟通时间须在收到询价之后且不晚于当前时间。": "The contact must be between receipt and now.",
+  "内部备注不能登记为客户回复。": "An internal note does not count as a reply to the customer.",
+  "请核对询价筛选条件。": "Check the enquiry filters.",
+  "首响时限和预警窗口不能超过报价时限。": "The response time and warning window cannot exceed the quote time.",
+  "已有更早的分派规则覆盖这个范围，请调整顺序或删除重复项。": "An earlier assignment rule already covers this scope. Reorder or remove duplicates."
 }

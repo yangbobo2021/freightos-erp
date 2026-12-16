@@ -21,6 +21,7 @@ export const losses: Vocabulary = {
   scope: ["服务范围", "Scope"],
   credit: ["账期或信用条件", "Payment terms"],
   postponed: ["计划搁置", "Postponed"],
+  response: ["回复过慢", "Slow response"],
   other: ["其他", "Other"],
 }
 export const kinds: Vocabulary = {

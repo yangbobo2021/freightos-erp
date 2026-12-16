@@ -56,6 +56,7 @@ from .portal.receipt_desk import Receipts
 from .portal.urls import urlpatterns as client_urls
 from .ratefiles import service as rate_sources
 from .reading.intake import Triage
+from .rfq.views import Enquiries
 from .road.field import FieldUpdates
 from .road.kit import DriverKit
 from .sales.views import Opportunities
@@ -97,6 +98,7 @@ router.register("quotes", Quotes)
 router.register("pipeline", Opportunities)
 router.register("documents", Documents)
 router.register("inbox", Inbound)
+router.register("rfqs", Enquiries, basename="rfqs")
 router.register("audit", History)
 urlpatterns = (
     router.urls

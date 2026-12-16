@@ -186,6 +186,15 @@ def issue(req, q, *, portal=None):
         last_on=data["event_on"],
     )
     revise(q)
+    if q.enquiry_id and (case := getattr(q.enquiry, "rfq", None)):
+        # The issued offer now carries its own next contact. Keep prior notes as history.
+        changes = {}
+        if not case.owner_id and not getattr(q.enquiry, "opportunity", None):
+            changes["owner"] = result.owner
+        if case.next_at:
+            changes.update(next_step="", next_at=None, waiting_edition=None)
+        if changes:
+            revise(case, **changes)
     record(req, q, result, "issued", data)
     service.changed(req, q, "issued")
 

@@ -22,6 +22,7 @@ from ..models import Rule, Shipment, Stage
 from ..notices.models import CarrierNotice
 from ..opening.models import OpeningBatch, OpeningReturn
 from ..payables.models import SupplierCorrection
+from ..rfq.models import RfqFile
 from ..sales.models import OPEN, Opportunity, QuoteRelease
 from ..sales.offers import monitoring
 from .planner import queue
@@ -163,6 +164,22 @@ def registers(ws):
             STAFF,
             number="",
             related=("stage", "offset_days"),
+        ),
+        Register(
+            "rfq",
+            "direct",
+            RfqFile.objects.filter(workspace=ws, enquiry__workspace=ws, enquiry__opportunity=None)
+            .exclude(enquiry__state__in=("won", "archived"))
+            .annotate(
+                target_on=Case(When(contacted_at=None, then=F("reply_due")), default=F("price_due"))
+            ),
+            "/rfqs/",
+            "enquiry__subject",
+            SALES,
+            "target_on",
+            target="enquiry_id",
+            number="enquiry__number",
+            related=("enquiry__version", "enquiry__state", "price_due"),
         ),
         Register(
             "sale",

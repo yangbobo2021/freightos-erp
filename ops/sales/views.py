@@ -61,6 +61,14 @@ class OpportunityForm(RecordSerializer):
 
     def validate(self, attrs):
         req = self.context["request"]
+        if source := attrs.get("enquiry"):
+            case = getattr(source, "rfq", None)
+            if case and case.owner and service.rep_ok(case.owner):
+                attrs.setdefault("owner", case.owner)
+                if attrs["owner"] != case.owner and req.member != case.owner:
+                    from ..access import require
+
+                    require(req, LEADS)
         attrs.setdefault("owner", rep(req.member))
         customer = attrs["customer"]
         if not customer.active:

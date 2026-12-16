@@ -7,7 +7,7 @@ from ..movement import Mode
 
 P = m.PROTECT
 OPEN = ("lead", "qualified", "offered")
-LOST = ("price", "capacity", "timing", "scope", "credit", "postponed", "other")
+LOST = ("price", "capacity", "timing", "scope", "credit", "postponed", "response", "other")
 
 
 class Opportunity(Numbered):

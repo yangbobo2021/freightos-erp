@@ -126,11 +126,15 @@ def projection(req, journal, command, output):
         stable = {}
         for key, (a, b) in changes.items():
             field = columns[key]
-            if (
-                b
-                and isinstance(field, models.DateTimeField)
-                and key not in ("depart_at", "arrive_at", "departed_at", "arrived_at", "target_at")
-            ):
+            scheduled = key in (
+                "depart_at",
+                "arrive_at",
+                "departed_at",
+                "arrived_at",
+                "target_at",
+                "next_at",
+            ) or (key == "price_due" and old is not None)
+            if b and isinstance(field, models.DateTimeField) and not scheduled:
                 # The time of approval, assignment or completion is generated at commit.
                 changes[key] = [a, {"at_execution": True}]
             if key not in ("source", "reference") or old:

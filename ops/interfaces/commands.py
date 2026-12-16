@@ -35,6 +35,8 @@ from ..movement import CostStage
 from ..payables.service import Commit
 from ..payables.views import Packets
 from ..quality import effort
+from ..rfq import actions as enquiry
+from ..rfq.views import Enquiries
 from ..sales import offers
 from ..semantics.catalogue import SUBJECTS
 from ..transport import Consols, Containers, Shipments
@@ -45,6 +47,7 @@ CONTROLLERS = {
     "concepts": Concepts,
     "customers": Customers,
     "inbox": Inbound,
+    "rfqs": Enquiries,
     "quotes": Quotes,
     "rates": Rates,
     "shipments": Shipments,
@@ -66,6 +69,7 @@ class Explanation(s.Serializer):
 
 
 class Acceptance(s.Serializer):
+    opportunity_version = s.IntegerField(required=False)
     evidence = s.CharField(max_length=300)
 
 
@@ -148,6 +152,43 @@ class QuoteBasis(s.Serializer):
 
 
 MUTATIONS = {
+    "rfqs": [
+        (
+            "assign",
+            "分派询价|Assign enquiry",
+            enquiry.Assign,
+            "有效商务人员与当前责任|Eligible rep and live assignment",
+            "confirm",
+            "rfqs.assign",
+        ),
+        (
+            "contact",
+            "登记沟通|Record contact",
+            enquiry.Contact,
+            "实际联系或内部跟进|Recorded contact or internal follow-up",
+        ),
+        (
+            "promise",
+            "调整报价承诺|Change quote deadline",
+            enquiry.Promise,
+            "首次出具前，延期须主管|Before issue, lead required for extension",
+        ),
+        (
+            "loss",
+            "登记询价流失|Record lost enquiry",
+            enquiry.Loss,
+            "核实结论和待作废报价|Check outcome and affected quotes",
+            "confirm",
+            "rfqs.reopen",
+        ),
+        (
+            "reopen",
+            "重开询价|Reopen enquiry",
+            enquiry.Reopen,
+            "主管核实新依据|Lead verifies new evidence",
+            "lead",
+        ),
+    ],
     "inbox": [
         ("create", "登记委托|Register enquiry", Input, "未重复的来件|Unique request"),
         (

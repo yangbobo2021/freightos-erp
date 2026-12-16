@@ -17,6 +17,7 @@ export const labels = (t: T) => ({
   "notice-ocean": t("船期调整", "Sailing change"),
   task: t("一般任务", "Task"),
   rule: t("固定派单", "Milestone rule"),
+  rfq: t("客户询价", "Customer enquiry"),
   sale: t("销售机会", "Opportunity"),
   offer: t("报价跟进", "Quote follow-up"),
   queue: t("分派任务", "Routed task"),

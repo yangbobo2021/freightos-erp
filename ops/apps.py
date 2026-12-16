@@ -45,6 +45,7 @@ class OpsConfig(AppConfig):
         from .quality import models as quality_models  # noqa: F401
         from .rail import models as rail_models  # noqa: F401
         from .railnet import models as rail_exchange_models  # noqa: F401
+        from .rfq import models as rfq_models  # noqa: F401
         from .river import models as river_models  # noqa: F401
         from .road import models as road_models  # noqa: F401
         from .sales import models as sales_models  # noqa: F401

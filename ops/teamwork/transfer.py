@@ -86,6 +86,17 @@ def write(req, desk, rows, client, reason):
                 )
             else:
                 revise(item, owner=client.recipient)
+                if kind == "rfq":
+                    from ..rfq.actions import log
+
+                    log(
+                        req,
+                        item.enquiry,
+                        "assign",
+                        reason,
+                        before=client.previous_id,
+                        after=client.recipient_id,
+                    )
             record_event(
                 req,
                 item,

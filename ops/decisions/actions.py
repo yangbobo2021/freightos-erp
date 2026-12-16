@@ -68,6 +68,9 @@ def persist_source(request, plan):
             fields=fields,
             candidates=candidates,
         )
+        from ..rfq.routing import register
+
+        register(original, actor=request.member)
         record_event(request, original, "receive", from_brief=plan.number, attachments=0)
     return original
 

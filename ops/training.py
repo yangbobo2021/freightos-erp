@@ -382,7 +382,9 @@ def populate(space, user):
         if i == 2:
             subject = "空运出口询价 | PVG → FRA · 电子产品"
             body = f"您好，上海至法兰克福的空运出口，请比较时效和成本。\nPVG → FRA，电子产品，1 × LOOSE\n品名：工业显示模块\n毛重：180 kg，体积：1.501 CBM，件数：12\n货好日期：{day(1)}。最迟 {day(4)} 到。\n请提供方案，谢谢。"
-        Enquiry.objects.create(
+        from .rfq.routing import register
+
+        enquiry = Enquiry.objects.create(
             workspace=space,
             number=number("E", 3 - i),
             subject=subject,
@@ -392,6 +394,7 @@ def populate(space, user):
             fields=extract(body, MAIL_KEYS),
             source_hash=hashlib.sha256(body.encode()).hexdigest(),
         )
+        register(enquiry)
     Rule.objects.create(
         workspace=space, title="确认提柜时间与装箱计划", stage=Stage.BOOKED, offset_days=1
     )
