@@ -65,6 +65,20 @@
 使用相同的参数选择范围生成新旧型号两份报告，第二次带上第一次的 `--compare` 路径。
 比较时按 `provider_attempts` 核对逐项耗时、实际型号、用量和有依据的费用，单次运行不能证明通用表现。
 
+## 多目标问答回归
+
+从一条完整业务要求出发，先写下需要回答的目标、允许的副作用和不能凭空补齐的信息，再核对实际业务结果。看懂一个业务术语、收到了 JSON 或提供了一条链接，都不足以认定用户完成了任务。
+
+| 核对项 | 会使案例失败的行为 |
+| --- | --- |
+| 操作方法 | 两条要求都指向同一个入口、错把后续步骤当成第二项、界面已没有对应控件 |
+| 追问与接管 | 换单后仍引用旧对象、撤权后仍给出受限金额、手机编辑的内容在桌面只能恢复开头 |
+| 实时数据 | 把最快和最便宜的供应商对调、价格正确但来源错误、跨币种虚构差额 |
+| 更正影响 | 将单项误当整笔、改变旁项的有效状态、有多笔可选核销时擅自指定一笔 |
+| 缺少依据 | 未答项被隐藏、失败自动多扣一次调用、依赖失效后继续提供办理草稿 |
+
+新增一个业务入口时，核对同一份业务条件在界面和助手两处的表现。用反向顺序、否定表达、缺少条件和不同岗位测试。模型升级时再用业务人员提供的未公开问法检查遗漏与错误关联，保留失败样本和修订记录。模拟传输负责稳定触发错误路径。[真实浏览器联调](assistant.md#端到端核对多目标问答)仅在获得授权后使用虚构数据，分开记录响应、回执与业务状态。跨端使用独立登录。复核历史结果不产生新的模型调用。
+
 ## 浏览器复测
 
 基础版持续集成在完整浏览器检查后，按智谱标准接口的请求与响应格式分组重跑首次对话、业务说明、组合查询、单证复核和[海空进出口四条流程](native-acceptance.md)。最后在未配置模型的环境核对首次引导、连续查询和状态解释。每组使用独立的临时数据库和测试账号，避免不同场景的密集提问共用同一账号的限额。所有组均保留应用限流，使用当前数据模型建库并在进程内模拟外部服务，不读取本机测试凭据，不增加基本目标的样本分母。
@@ -74,6 +88,7 @@
 ```sh
 PORTFOLD_BROWSER_PROVIDER=bigmodel PORTFOLD_BROWSER_QUICK=1 npm --prefix web run e2e -- tests/dialogue.spec.ts
 PORTFOLD_BROWSER_PROVIDER=bigmodel PORTFOLD_BROWSER_QUICK=1 npm --prefix web run e2e -- tests/guidance.spec.ts
+PORTFOLD_BROWSER_QUICK=1 .venv/bin/python -I scripts/verify_agent.py --offline-ui
 PORTFOLD_BROWSER_PROVIDER=bigmodel PORTFOLD_BROWSER_QUICK=1 npm --prefix web run e2e -- tests/explore.spec.ts tests/provenance.spec.ts tests/native.spec.ts
 PORTFOLD_BROWSER_PROVIDER=none PORTFOLD_BROWSER_QUICK=1 npm --prefix web run e2e -- tests/dialogue.spec.ts tests/guidance.spec.ts -g "An unconnected assistant|Business definitions"
 ```
