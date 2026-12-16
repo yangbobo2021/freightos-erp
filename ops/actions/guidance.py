@@ -20,6 +20,10 @@ class Path:
     inspect: object = None
     reference: str = ""
     read_term: str = ""
+    # Distinguish an editable correspondence draft from its eventual command.
+    draft: str = ""
+    # The business projection behind this feature when actual values are requested.
+    observation: str = ""
 
     def describe(self, en):
         return dict(

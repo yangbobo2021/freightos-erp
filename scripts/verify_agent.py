@@ -1,0 +1,277 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+"""Reconcile a saved live run locally. Never call a provider or create a business record."""
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from scripts.check_agent import (  # noqa: E402
+    COST,
+    MODEL,
+    PROVIDER,
+    CheckFailed,
+    evidence_digests,
+)
+
+QUESTIONS = {
+    "enquiry": ("dual", "draft"),
+    "comparison": ("bids",),
+    "finance": ("impact",),
+    "language": ("new-words",),
+    "freight": ("freight",),
+    "work": ("work",),
+}
+VIEWS = {
+    "enquiry": ("rates", "suppliers", "contact", "draft-contents", "resumed"),
+    "comparison": ("tradeoff",),
+    "finance": ("impact-detail",),
+    "freight": ("feature-0", "feature-1", "feature-2"),
+    "work": ("work-data",),
+}
+PRODUCT = [
+    "ops",
+    ":(exclude)ops/tests",
+    "portfold",
+    "web/src",
+    "web/scripts/check-agent.mjs",
+    "scripts/agent_sample.py",
+    "scripts/check_agent.py",
+    "scripts/check_glm.py",
+    "web/package-lock.json",
+    "uv.lock",
+]
+
+
+def require(valid, check):
+    if not valid:
+        raise CheckFailed(check)
+
+
+def check_answer(row):
+    key = row["id"]
+    goals = row["goals"]
+    paths = [p["key"] for p in row["choices"]]
+    cards = [c for g in goals for c in g["cards"]]
+    reads = [r["tool"] for g in goals for r in g["reads"]]
+    require(
+        row["passed"]
+        and row["protocol"] == 2
+        and row["mode"] == PROVIDER
+        and row["degraded"] is False
+        and row["editableAction"] is False
+        and row["pending"] == 0
+        and goals
+        and all(g["status"] == "grounded" for g in goals),
+        "Incomplete coverage: " + key,
+    )
+    if key in ("dual", "new-words"):
+        expected = ["rfq.rates", "rfq.supplier"]
+        if key == "new-words":
+            expected.reverse()
+        require(
+            paths == expected
+            and len(goals) == 2
+            and all(
+                g["cards"][0]["key"] == ref and g["kind"] == "how" and g["text"].strip()
+                for g, ref in zip(goals, expected, strict=True)
+            ),
+            "The two separate actions do not match the order of the question.",
+        )
+        require(
+            all(
+                w in row["answer"]
+                for w in ("可用运价", "复制草稿", "登记供应商询价", "回填", "不会发信")
+            ),
+            "The procedure lacks a verified effect.",
+        )
+    elif key == "draft":
+        doc = next((c.get("document") for c in cards if c["key"] == "rfq.supplier"), "")
+        require(
+            doc
+            and "CNPVG" in doc
+            and "DEFRA" in doc
+            and "星桥样品贸易" not in doc
+            and "4.20" not in doc
+            and row["sameThread"]
+            and row["editRestored"],
+            "Missing draft or handover.",
+        )
+    elif key == "bids":
+        require(
+            "compare_bids" in reads
+            and row["comparison"] == "cost_speed_tradeoff"
+            and any(g.get("reviewed") and g["text"] for g in goals)
+            and all(w in row["answer"] for w in ("USD 65.10", "早 2 天", "附加费", "要求交付日"))
+            and sorted(r["value"] for r in row["rows"]) == ["USD 562.50", "USD 627.60"]
+            and all("预计满足交期" in r["note"] for r in row["rows"]),
+            "Bid evidence, deadlines, total purchase costs or verification missing.",
+        )
+    elif key == "impact":
+        changes = [
+            (r["before"], r["after"])
+            for c in cards
+            if c["key"] == "cash.reverse"
+            for r in c.get("impact", [])
+        ]
+        require(
+            changes == [("USD 50.00", "USD 85.08"), ("USD 0.00", "USD 70.01")]
+            and "105.09" in row["answer"],
+            "Incorrect reversal preview.",
+        )
+    elif key == "freight":
+        require(
+            paths == ["air.space", "ocean.confirm", "profit.report"],
+            "Missing independent freight paths.",
+        )
+    elif key == "work":
+        require(
+            {"get_me", "get_business_calendar", "get_my_tasks"} <= set(reads)
+            and row["agendaCount"] >= 1
+            and "林航" in row["answer"],
+            "Live employee, date or task evidence missing.",
+        )
+    return len(goals)
+
+
+def reconcile(folder, requested):
+    report = json.loads((folder / "report.json").read_text())
+    require(
+        report["mode"] == "live"
+        and report["training"] is True
+        and not report["extensions"]
+        and report["model"] == MODEL
+        and report["passed"] is True
+        and not report["dirty"],
+        "Require a passed live run from a clean synthetic training checkout.",
+    )
+    revision = report["commit"]
+    require(re.fullmatch(r"[a-f0-9]{40}", revision), "No application revision.")
+    require(
+        subprocess.run(["git", "diff", "--quiet", revision, "--", *PRODUCT], cwd=ROOT).returncode
+        == 0,
+        "Runtime changed since the observation. Run live checks on this revision.",
+    )
+    journeys = report["journeys"]
+    require(
+        set(requested or QUESTIONS) <= set(journeys) <= QUESTIONS.keys()
+        and len(set(journeys)) == len(journeys),
+        "Journeys are missing or repeated.",
+    )
+    expected = [q for j in journeys for q in QUESTIONS[j]]
+    files = evidence_digests(folder)
+    pictures = [*expected, *(v for j in journeys for v in VIEWS.get(j, ()))]
+    require(
+        report["files"] == files and all(f"{p}.png" in files for p in pictures),
+        "Missing or changed browser evidence.",
+    )
+    require(
+        not report["changed_tables"]
+        and report["before"] == report["after"]
+        and len(report["after"]) >= 25,
+        "Business records have changed.",
+    )
+    for table, count in {
+        "ops_supplierbid": 2,
+        "ops_quote": 0,
+        "ops_payment": 2,
+        "ops_remittance": 1,
+    }.items():
+        require(
+            report["after"][table]["rows"] == count,
+            "Unexpected synthetic finance or sales population.",
+        )
+    answers = json.loads((folder / "browser.json").read_text())
+    require(
+        len(answers) == report["answered"] and [a["id"] for a in answers] == expected,
+        "Missing answers.",
+    )
+    receipts = report["calls"]
+    require(
+        [i["id"] for a in answers for i in a["calls"]] == [c["id"] for c in receipts]
+        and len(set(c["id"] for c in receipts))
+        == len(receipts)
+        == report["budget"]
+        == sum(COST[j] for j in journeys),
+        "Model attempts or receipts do not match.",
+    )
+    calls = {c["id"]: c for c in receipts}
+    total = 0
+    for answer in answers:
+        total += check_answer(answer)
+        scopes = ["context", "tool_results"] if answer["id"] == "bids" else ["context"]
+        require([r["scope"] for r in answer["calls"]] == scopes, "Incorrect sharing scope.")
+        for r in answer["calls"]:
+            require(
+                r["status"] == "returned"
+                and r["model"] == r["served_model"] == MODEL
+                and r["provider"] == PROVIDER
+                and r["usage"]["input"] > 0
+                and r["usage"]["output"] > 0
+                and all(
+                    calls[r["id"]][k] == r[k]
+                    for k in ("scope", "status", "provider", "served_model", "usage", "elapsed_ms")
+                ),
+                "Provider audit differs from what the user saw.",
+            )
+    return dict(
+        mode="recheck_saved_live_evidence",
+        run=folder.name,
+        commit=revision,
+        journeys=journeys,
+        questions=len(answers),
+        goals=total,
+        actual_calls=len(receipts),
+        new_calls=0,
+        input_tokens=sum(c["usage"]["input"] for c in receipts),
+        output_tokens=sum(c["usage"]["output"] for c in receipts),
+        unchanged_tables=len(report["after"]),
+        screenshots=len(pictures),
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("run", help="Directory name from scripts/check_agent.py --live")
+    parser.add_argument(
+        "--require",
+        choices=list(QUESTIONS),
+        action="append",
+        help="Require specific journeys. By default all six are required.",
+    )
+    args = parser.parse_args()
+    if not re.fullmatch(r"\d{8}T\d{6}Z-[a-f0-9]{6}", args.run):
+        parser.error("Expected a saved live run ID")
+    base = ROOT / ".local" / "agent-checks"
+    folder = base / args.run
+    try:
+        require(
+            folder.is_dir()
+            and not folder.is_symlink()
+            and not any(p.is_symlink() for p in folder.iterdir()),
+            "Not a saved run.",
+        )
+        summary = reconcile(folder, args.require)
+        dest = os.environ.get("ACCEPTANCE_EVIDENCE_DIR")
+        if dest:
+            for name in ["report.json", *evidence_digests(folder)]:
+                shutil.copyfile(folder / name, Path(dest) / name)
+        print(json.dumps(summary, ensure_ascii=False, indent=2))
+    except CheckFailed as exc:
+        print(f"FAIL {exc}", file=sys.stderr)
+        return 1
+    except (OSError, ValueError, TypeError, AttributeError, KeyError, IndexError):
+        print("FAIL incomplete or unreadable saved evidence.", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

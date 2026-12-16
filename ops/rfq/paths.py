@@ -42,7 +42,7 @@ def observe(path, request, selected, now, en, prepare):
         issue=block[en] if block else "",
         to=f"/rfqs/{row['id']}#" + path.anchor,
     )
-    if prepare and path.key == "rfq.supplier" and not block:
+    if prepare and path.draft and not block:
         observation["document"] = row["supplier_draft"].get("en" if en else "zh", "")
     if block and row["stage"] in ("review", "supplement"):
         observation["to"] = f"/inbox/{row['id']}"
@@ -144,6 +144,7 @@ PATHS = (
         ("rfq.reply", "rfq.compare"),
         observe,
         reference="E",
+        draft="根据所选询价准备给供应商的询价邮件或消息草稿，可编辑，不外发也不登记。|Prepare an editable supplier RFQ email or message from the selected enquiry. No transmission or contact log.",
     ),
     Path(
         "rfq.reply",
@@ -172,6 +173,7 @@ PATHS = (
         ("rfq.select",),
         observe,
         reference="E",
+        observation="compare_bids",
     ),
     Path(
         "rfq.select",

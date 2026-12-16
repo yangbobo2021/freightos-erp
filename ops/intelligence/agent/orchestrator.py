@@ -103,7 +103,8 @@ def available(ctx, q, goal, parts, results, rows):
     prose = goal["text"].strip()
     valid = deliberation.permitted_text(prose)
     if kind in ("talk", "clarify"):
-        if keys or not prose or not valid:
+        question_only = prose.endswith(("?", "？")) and len(deliberation.passages(prose)) == 1
+        if keys or not prose or not valid or (kind == "clarify" and not question_only):
             issue(row, q, "unsupported" if valid else "unsafe")
         else:
             row.update(status="conversation" if kind == "talk" else "pending", text=prose)
@@ -111,9 +112,15 @@ def available(ctx, q, goal, parts, results, rows):
     if not keys:
         issue(row, q, "unsupported")
         return row
+    observed = {p.observation for p in ctx.catalog.paths.values() if p.observation}
     for key in keys:
+        path = ctx.catalog.paths.get(key)
+        if kind in ("inspect", "read") and path and path.observation:
+            key = path.observation
         if key in ctx.reads:
-            if kind not in ("read", "open", "prepare"):
+            if kind not in ("read", "open", "prepare") and not (
+                kind == "inspect" and key in observed
+            ):
                 issue(row, q, "method")
                 continue
             if len(results) >= 6:
@@ -210,7 +217,7 @@ def available(ctx, q, goal, parts, results, rows):
             elif kind in ("read", "inspect") and not card.get("record"):
                 issue(row, q, "scope")
         row["cards"].append(card)
-    if row["status"] not in ("pending", "blocked") and kind != "read":
+    if row["status"] not in ("pending", "blocked") and kind != "read" and not row["reads"]:
         if valid and evidence.sourced_labels(prose, row["cards"], source):
             row["text"] = prose
         else:
@@ -225,12 +232,17 @@ def check_gaps(ctx, q, rows, parts):
         scope = row["parts"] + row.get("limits", [])
         questions = sum(parts[i].endswith(("?", "？")) for i in scope)
         sources = tuple(c["key"] for c in row["cards"] if not c.get("related"))
-        if row["kind"] in ("how", "define", "open", "inspect") and (
-            len(sources) < questions
-            and questions > 1
-            or sources
-            and (row["kind"], sources) in answered
-            and not seen.intersection(scope)
+        if (
+            not row["reads"]
+            and row["status"] != "pending"
+            and row["kind"] in ("how", "define", "open", "inspect")
+            and (
+                len(sources) < questions
+                and questions > 1
+                or sources
+                and (row["kind"], sources) in answered
+                and not seen.intersection(scope)
+            )
         ):
             # A shared high-level subject must not absorb distinct requests.
             issue(row, q, "conflict")
@@ -307,6 +319,12 @@ def next_choices(ctx, rows, proof):
     # Use the visible order of suggestions, never the order of catalogue matches.
     if not paths:
         paths = [step for key in terms for step in ctx.catalog.next_for(key)]
+    if not paths and not terms and rows and all(r["kind"] == "clarify" for r in rows):
+        # A clarification does not replace the last visible sequence with
+        # an empty one. Resolve the identifiers again in the current role.
+        paths = deliberation.previous(ctx)
+        if paths:
+            ctx.observed_choice = ctx.history.get("choice_target", {})
     ctx.choices = ordered(paths or terms)[: deliberation.LIMIT]
     return [dict(key=k, title=ctx.catalog.card(k)["title"]) for k in ctx.choices]
 

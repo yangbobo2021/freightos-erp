@@ -557,6 +557,60 @@ class CapabilityDialogue(Questions, DeskTools, IntakeCase, AgentCase):
         self.assertEqual(len(answer["proof"]["rows"]), 3)
         self.assertEqual(SupplierBid.objects.count(), 3)
 
+    def test_declared_draft_is_distinct_from_logging_a_contact_or_refusing_without_evidence(self):
+        mail = self.send(self.letter)
+        self.checked(mail)
+        self.http.return_value = proposed(goal("how", RATES), goal("how", SUPPLIER, part=2))
+        start = self.query(QUESTION, selection=[mail])
+        self.assertIn("可编辑", self.context()["editable_documents"][SUPPLIER])
+        self.assertNotIn("rfq.reply", self.context()["editable_documents"])
+        self.assertNotIn("Lumen", str(self.context()))
+        text = "刚刚提到的后一种，先拟信，等我看过再说。"
+        self.http.return_value = proposed(goal("clarify", text="这里不能拟信。是要我直接登记吗？"))
+        wrong = self.query(text, start, selection=[mail])
+        self.assertEqual(wrong["agent"]["pending"], 1)
+        self.assertNotIn("这里不能拟信", wrong["answer"])
+        self.assertEqual([p["key"] for p in wrong["agent"]["choices"]], [RATES, SUPPLIER])
+        self.http.return_value = proposed(goal("prepare", SUPPLIER))
+        live = self.query(text, wrong, selection=[mail])
+        self.assertEqual(self.context()["previous_choices"], [RATES, SUPPLIER])
+        card = live["agent"]["goals"][0]["cards"][0]
+        self.assertIn("CNPVG", card["document"])
+        self.assertNotIn("Lumen", card["document"])
+        self.assertFalse(SupplierBid.objects.exists())
+        self.assertNotIn("interaction", live)
+
+    def test_bound_read_is_identical_for_an_inspection_or_data_request(self):
+        mail = self.send(self.letter)
+        self.checked(mail)
+        self.priced_bid(mail, "Regular", "562.50", 4, "USD")
+        self.priced_bid(mail, "Express", "627.60", 2, "USD")
+        text = "哪边到得早点？多花多少？先别动。"
+        for kind, key in [
+            ("inspect", "compare_bids"),
+            ("inspect", "rfq.compare"),
+            ("read", "rfq.compare"),
+        ]:
+            self.http.side_effect = [
+                proposed(goal(kind, key, part=[1, 2, 3], text="预计早九天，差额未经核算。")),
+                review((True, "根据时间与总成本的差异决定。")),
+            ]
+            data = self.query(text, selection=[mail], review=True)
+            self.assertEqual(self.context(-2)["observations"]["rfq.compare"], "compare_bids")
+            self.assertEqual(data["agent"]["pending"], 0, data["answer"])
+            self.assertEqual(len(data["model_calls"]), 2)
+            self.assertIn("USD 65.10", data["answer"])
+            self.assertIn("早 2 天", data["answer"])
+            self.assertNotIn("早九天", data["answer"])
+            self.assertEqual(data["agent"]["goals"][0]["reads"][0]["tool"], "compare_bids")
+            self.assertFalse(Quote.objects.exists())
+        self.http.side_effect = None
+        self.http.return_value = proposed(goal("how", "rfq.compare"))
+        guide = self.query("我想了解比选入口", selection=[mail])
+        self.assertEqual(guide["agent"]["goals"][0]["reads"], [])
+        self.assertNotIn("USD 65.10", guide["answer"])
+        self.assertNotIn("interaction", guide)
+
     def test_action_draft_requires_agreement_with_view_api_and_does_not_execute(self):
         mail = self.send(self.letter)
         command = "do.rfqs.assign"

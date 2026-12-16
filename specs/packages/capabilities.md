@@ -67,6 +67,14 @@
 
 当成员经中间列表返回同一选中对象后续办时，系统应保存最后到达的视图和对象，防止排队中的列表状态覆盖选择 [[threads-1](threads.md#threads-1)]。
 
+### capabilities-21
+
+当业务操作可以生成未提交文稿或核实当前数值时，所属模块应声明可准备的内容或绑定的只读工具，问法和入口不得扩大这些能力 [[capabilities-5](#capabilities-5)]。
+
+### capabilities-22
+
+当模型提出澄清时，系统应把尚待补充的要求与核实结果区分，避免在缺少依据时断言系统支持或不支持某项操作，继续提供上一轮仍可见的有序建议 [[capabilities-4](#capabilities-4)]。
+
 ## 验证
 
 ### capabilities-9
@@ -80,6 +88,10 @@
 ### capabilities-19
 
 集成测试应核对供应商交期与费用比较 [[capabilities-18](#capabilities-18)]，覆盖无交期、超过交期、含附加费和不可直接比较的条件。
+
+### capabilities-23
+
+集成测试应核实文稿和工具的声明 [[capabilities-21](#capabilities-21)]、无依据的澄清 [[capabilities-22](#capabilities-22)] 及同一读取回答多个相关问题的范围。
 
 ### capabilities-13
 

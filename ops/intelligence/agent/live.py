@@ -34,8 +34,9 @@ def available(ctx):
         )
         reads["get_enquiry_status"] = RFQ_READS["get_enquiry_status"]
         reads["get_missing_details"] = RFQ_READS["get_missing_details"]
-    if "rfq.compare" in ctx.catalog.paths:
-        reads["compare_bids"] = RFQ_READS["compare_bids"]
+    for path in ctx.catalog.paths.values():
+        if path.observation in RFQ_READS:
+            reads[path.observation] = RFQ_READS[path.observation]
     reads.update(SCOPE_READS)
     return reads
 

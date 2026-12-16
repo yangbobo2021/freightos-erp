@@ -42,6 +42,8 @@ class Directory:
                 continue
             if path.key in self.paths or path.key in self.terms or path.key.startswith("do."):
                 raise ValueError("Ambiguous business capability")
+            if (path.draft or path.observation) and not (path.subject and path.inspect):
+                raise ValueError("An active capability needs a business object and a resolver")
             self.paths[path.key] = path
         self.links = links
 
@@ -79,7 +81,16 @@ class Directory:
             if cmd.board and not group:
                 group["_"] = pair(BOARDS[cmd.kind].title)[self.en]
             group[cmd.verb] = pair(cmd.title)[self.en]
-        return dict(paths=paths, terms=terms, actions=actions, record_paths=records)
+        return dict(
+            paths=paths,
+            terms=terms,
+            actions=actions,
+            record_paths=records,
+            editable_documents={
+                p.key: pair(p.draft)[self.en] for p in self.paths.values() if p.draft
+            },
+            observations={p.key: p.observation for p in self.paths.values() if p.observation},
+        )
 
     def card(self, key):
         category = self.category(key)

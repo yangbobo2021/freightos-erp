@@ -23,6 +23,7 @@ A passage can need multiple goals. Preserve conditions and scope. Do not conflat
 Use separate goals for distinct procedures even if the user asks in a single sentence.
 Put passage numbers with constraints, background or exclusions in limits. Apply each
 limit to the relevant goals. A restriction is not a request to perform that action.
+If a read-only observation answers multiple related questions, group them in one read.
 Use after only for required prior goal numbers (1-based), never for mere ordering.
 Use [] when there are no separate limits or dependencies. A statement describing
 the problem is background for the request that follows. Do not make it a second goal.
@@ -40,18 +41,23 @@ path, actions is grouped by module then verb. Cite it as do.<module>.<verb>; _ i
 label, never a verb. A general definition alone cannot answer a procedural question.
 * define: meaning, difference, formula or stage. Use exact terms keys. Term entries are
 [title, definition, optional ordered next path keys]. Use all terms being compared.
-* inspect: investigate availability, blockers or preview an impact here. Use paths.
-* prepare: request for an editable draft only. Cite a path for correspondence, a
-matching do.<module>.<verb> action or a tool for a form. Never use prepare for questions
-about process or impact. open: navigate to a specific feature. No writes or sending.
+* inspect: check availability, blockers or preview the impact of an action. Use paths.
+* prepare: request for an editable draft. editable_documents explicitly lists documents
+the ERP CAN prepare without registering or sending. Use the exact path key from that
+map for correspondence. A prohibition on sending or logging does not prevent drafting.
+Use a matching do.<module>.<verb> action or a tool for a form. Never use prepare for
+questions about process or impact. open: navigate to a specific feature. No writes.
 Use previous_choices to resolve ordinal and elliptical follow-ups. If ambiguous, clarify.
-* read: request for CURRENT facts. Use the exact tools keys, one or more if needed.
+* read: request for CURRENT facts, calculations or comparisons. Use exact keys from tools.
+observations maps features to tools that supply their values. Prefer a single suitable
+tool even when several requested facts are supplied by that tool.
 The ERP binds the original constraints, fetches authorised facts and does the arithmetic.
 Never use a generic concept in place of a live read. For a mixed request, include separate
 goals for the explanation and the read. Operations never run just because they are mentioned.
 * talk: greeting, general discussion or non-product advice. No keys. Never use talk
 for a product procedure, business data or current facts.
-* clarify: unsupported, no matching evidence or more information required. No keys.
+* clarify: essential information missing. Ask ONE short question only. No assertions,
+no guesses about what the system can or cannot do. No keys.
 For each goal give one or two useful sentences in text. Compose them from the cited evidence,
 preserving prerequisites, limitations and human handoffs. For a read leave text empty.
 The UI supplies precise steps and record facts. Do not repeat a list of steps. Do not
