@@ -31,11 +31,15 @@
 
 当用户选中单票或复核办理依据时，助手应在权限内显示可辨认的单票编号、负责人、状态及金额币种。
 
+### companion-10
+
+当页面转入后台或正常离开时，助手应立即尝试保存待写入的视图或草稿，沿用版本校验 [[threads-7](threads.md#threads-7)]，不触发任何业务办理。
+
 ## 验证
 
 ### companion-4
 
-系统测试应验证桌面非阻塞操作 [[companion-1](#companion-1)]、手机切换 [[companion-2](#companion-2)] 与跨端恢复 [[companion-3](#companion-3)]。
+系统测试应验证桌面非阻塞操作 [[companion-1](#companion-1)]、手机切换 [[companion-2](#companion-2)]、跨端恢复 [[companion-3](#companion-3)] 与离开询价页后续看原件 [[companion-10](#companion-10)]。
 
 ### companion-7
 

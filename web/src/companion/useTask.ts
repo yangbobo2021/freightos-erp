@@ -83,6 +83,8 @@ export function useTask() {
       data: values,
       version: item?.version,
       method: item ? "PATCH" : "POST",
+      // Only task state may finish after navigation. Never replay a business action.
+      keepalive: true,
     })
     replace(result)
     if (pending.current === changes) discard()
@@ -264,14 +266,16 @@ export function useTask() {
   const pendingWrite = useRef(flush)
   pendingWrite.current = flush
   useEffect(() => {
-    function leave() {
-      if (document.hidden && Object.keys(pending.current).length)
+    function leave(event: Event) {
+      if ((document.hidden || event.type === "pagehide") && Object.keys(pending.current).length)
         void pendingWrite.current().catch(() => {})
     }
     document.addEventListener("visibilitychange", leave)
+    window.addEventListener("pagehide", leave)
     return () => {
       window.clearTimeout(timer.current)
       document.removeEventListener("visibilitychange", leave)
+      window.removeEventListener("pagehide", leave)
     }
   }, [])
   return {

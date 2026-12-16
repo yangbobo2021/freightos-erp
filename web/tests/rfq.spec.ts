@@ -400,5 +400,12 @@ test("paste a request into the assistant and review the original before starting
   await button(panel, "收起助手").click()
   await link(p, "核对原件").click()
   await expect(field(p, "weight")).toHaveValue("210")
+  // Leave the document before the normal delayed save, without explicitly saving the task.
+  await p.reload()
+  await expect(field(p, "weight")).toHaveValue("210")
+  await expect
+    .poll(async () => (await currentRecord(p, "/threads/" + response.work.uid)).view)
+    .toMatchObject({ route: "/inbox/" + entry.id, selected: [{ kind: "inbox", id: entry.id }] })
+  expect((await currentRecord(p, "/inbox/" + entry.id)).body).toBe(message)
   expect((await currentRecord(p, "/rfqs")).count).toBe(before + 1)
 })

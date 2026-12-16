@@ -40,6 +40,7 @@ export type Options = {
   version?: number
   key?: string
   signal?: AbortSignal
+  keepalive?: boolean
   download?: boolean
 }
 type Request = <T = unknown>(path: string, options?: Options) => Promise<T>
@@ -77,6 +78,8 @@ export function createClient(
       body,
       headers,
       signal: options.signal,
+      // Larger drafts still use ordinary fetch, outside the browser's keepalive quota.
+      keepalive: options.keepalive && typeof body === "string" && new Blob([body]).size <= 64 * 1024,
       credentials: "same-origin",
       cache: "no-store",
     })
