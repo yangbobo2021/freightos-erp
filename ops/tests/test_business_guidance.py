@@ -324,3 +324,24 @@ class BusinessGuidance(DeskTools, IntakeCase, AgentCase):
         self.assertFalse(
             Enquiry.objects.exists() or Quote.objects.exists() or Shipment.objects.exists()
         )
+
+    def test_trend_compares_actual_outcomes_without_a_list_page(self):
+        for days, reason in ((36, "price"), (1, "response")):
+            self.clock.return_value = NOW - timedelta(days=days)
+            row = self.desk(self.checked(self.send(dict(self.letter, subject=reason))))
+            self.command(
+                row,
+                "loss",
+                dict(reason=reason, evidence="Buyer confirmed", alternatives=row["alternatives"]),
+            )
+        self.clock.return_value = NOW
+        result = self.ask("为什么最近询价成交率下降？")
+        prior = result["proof"]["rows"][0]
+        check = self.enquiries(**dict(parse_qsl(urlsplit(prior["to"]).query)))
+        self.assertEqual(check["review"]["totals"]["losses"], {"price": 1})
+        self.assertEqual(prior["value"], "0%")
+        self.assertIn("变化 +0.0 个百分点", result["answer"])
+        self.assertNotIn("无法判断", result["answer"])
+        self.assertIn("未显示成交率下降", result["answer"])
+        self.assertIn("前期有结论 1 份，本期有结论 1 份", str(result["proof"]["notes"]))
+        self.assertIn("不能仅凭超时推断", str(result["proof"]["notes"]))

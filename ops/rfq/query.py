@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Read a whole company scope once, group before pagination, retain filterable evidence."""
 
-from collections import Counter
+from collections import Counter, deque
 from datetime import UTC, date, datetime, timedelta
 from heapq import nsmallest
 
@@ -199,7 +199,13 @@ def browse(req, params, *, now=None, size=SIZE, observe=None):
                 observe(row)
             yield row
 
-    rows = nsmallest(first + size, selected(), key=lambda row: rank(row, f["order"]))[first:]
+    if size:
+        rows = nsmallest(first + size, selected(), key=lambda row: rank(row, f["order"]))[first:]
+    else:
+        # A totals-only request must still visit every matching row. nsmallest(0)
+        # would return immediately without evaluating filters or recording outcomes.
+        deque(selected(), maxlen=0)
+        rows = []
     return dict(
         results=rows,
         count=counts[f["scope"]],

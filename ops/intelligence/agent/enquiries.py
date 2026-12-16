@@ -548,6 +548,14 @@ def review(ctx, q, text, f, d, rows, notes):
             }
             old = freeze(ctx, lambda now: browse(q.req, prior, now=now, size=0))["review"]["totals"]
             prior_rate = percent(old["win_rate"], q)
+            decided = won + lost
+            prior_n = old["won"] + old["lost"]
+            notes.append(
+                q.t(
+                    f"前期有结论 {prior_n} 份，本期有结论 {decided} 份。",
+                    f"Decided enquiries: {prior_n} in the prior period and {decided} in the current period.",
+                )
+            )
             rows.insert(
                 0,
                 dict(
@@ -566,6 +574,10 @@ def review(ctx, q, text, f, d, rows, notes):
                 )
             else:
                 diff = x["win_rate"] - old["win_rate"]
+                if diff >= 0 and re.search(r"下降|降低|下滑|drop|declin|fall|fell", text):
+                    phrasing.append(
+                        q.t("比较结果未显示成交率下降。", "The comparison does not show a decline.")
+                    )
                 phrasing.append(
                     q.t(
                         f"前期成交率 {prior_rate}，本期变化 {diff:+.1f} 个百分点。",
