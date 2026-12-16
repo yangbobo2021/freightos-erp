@@ -169,7 +169,7 @@ def at_end(day):
     return timezone.make_aware(datetime.combine(day, time.max)).astimezone(UTC)
 
 
-def clocks(item, case, stage, first, sent, opp):
+def clocks(item, case, stage, first, sent, opp, *, sale):
     if stage in CLOSED:
         return
     if not sent:
@@ -182,6 +182,10 @@ def clocks(item, case, stage, first, sent, opp):
         yield case.price_due, "price"
     if case.next_at and (case.waiting_edition is None or case.waiting_edition == item.edition):
         yield case.next_at, "follow"
+    # Only commercial roles receive separate opportunity and offer reminders.
+    # A hidden follow-up must not displace the next visible enquiry deadline.
+    if not sale:
+        return
     if opp:
         yield at_end(opp.next_on), "sale"
     for q in live(item):
@@ -213,7 +217,8 @@ def project(item, now, *, role):
         ),
         default=(None, None),
     )
-    due, clock = min(clocks(item, case, stage, first, issued, opp), default=(None, None))
+    sale = role in SALES
+    due, clock = min(clocks(item, case, stage, first, issued, opp, sale=sale), default=(None, None))
     urgent = "none"
     if due:
         remaining = due - now.astimezone(UTC)
@@ -224,7 +229,6 @@ def project(item, now, *, role):
             if remaining <= timedelta(minutes=case.warning_minutes)
             else "on_time"
         )
-    sale = role in SALES
     route = {k: item.fields.get(k, "") for k in ("mode", "direction", "origin", "destination")}
     winner = next(
         (q.shipment for q in item.alternatives if q.state == "won" and hasattr(q, "shipment")), None

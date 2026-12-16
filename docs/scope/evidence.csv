@@ -881,6 +881,9 @@ F115,ops/tests/test_rfq.py::CustomerDesk.test_opportunity_ownership_and_suppress
 F115,ops/tests/test_rfq.py::CustomerDesk.test_release_is_distinct_from_approval_and_a_sale_only_counts_after_conversion
 F115,ops/tests/test_rfq.py::CustomerDesk.test_review_without_opportunity_stays_in_queue_and_double_claim_fails
 F115,ops/tests/test_rfq.py::Ownership.test_ineligible_assignment_and_transfer_reuse_the_original_clocks
+F115,ops/tests/test_rfq_agenda.py::EnquiryReminders.test_amendment_at_the_last_hour_stays_visible_across_the_local_date
+F115,ops/tests/test_rfq_agenda.py::EnquiryReminders.test_first_response_before_the_sales_deadline
+F115,ops/tests/test_rfq_agenda.py::EnquiryReminders.test_issued_offer_only_replaces_the_reminder_for_roles_who_can_follow_it
 F115,"web/tests/correspondence.spec.ts::ask for missing air volume, reconcile the replacement list and reprice within the deadline"
 F115,web/tests/firstwork.spec.ts::Open the first ocean export enquiry and choose among multiple requests before pricing
 F115,web/tests/inquiries.spec.ts::a client checks an air request and answers a specific question from operations
