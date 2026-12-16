@@ -169,8 +169,9 @@ def goals(context, instructions):
         assert facts["previous_choices"] == ["rfq.rates", "rfq.supplier"]
         actions = [item("inspect", "rfq.supplier")]
     elif q == "替我准备后者的草稿，先不要联系。":
-        assert "rfq.supplier" in facts["previous_choices"]
-        actions = [item("prepare", "rfq.supplier")]
+        choices = facts["previous_choices"]
+        assert choices == ["rfq.rates", "rfq.supplier"]
+        actions = [item("prepare", choices[1])]
     elif q == "我想先核对已有合同价。找船东拿价呢？":
         actions = [item("how", "rfq.rates", part=[1], text="确认装载单元匹配。")]
     else:

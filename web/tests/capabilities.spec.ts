@@ -127,6 +127,27 @@ test("two distinct procedures lead to the matched tariff form and supplier secti
     await expect(cards).toHaveCount(2)
     await expect(p).toHaveURL(new RegExp(path + "$"))
     await expect(panel.locator(".context-line")).toContainText("已选 1 条")
+    const restored = [
+      ["rfq.rates", "比选有效运价", "customer-offers", "可用运价"],
+      ["rfq.supplier", "向供应商询价", "suppliers", "供应商询价草稿"],
+    ] as const
+    for (const [index, [key, title, focus, step]] of restored.entries()) {
+      const card = cards.nth(index)
+      await expect(card).toHaveAccessibleName(title)
+      await expect(card.locator(".pf-goal-head span")).toHaveText("0" + (index + 1))
+      await expect(card).toHaveAttribute("data-status", "grounded")
+      const entry = card.locator(".pf-grounding")
+      await expect(entry).toHaveAttribute("data-capability", key)
+      await expect(entry).toContainText(step)
+      const link = entry.getByRole("link", { name: "选择记录 · " + title, exact: true })
+      await expect(link).toHaveAttribute("href", "/rfqs?focus=" + focus)
+      await card.scrollIntoViewIfNeeded()
+      await expect(entry).toBeInViewport({ ratio: 0.95 })
+      await expect(link).toBeInViewport({ ratio: 0.95 })
+      await proof(p, "dual-reopened-" + focus)
+    }
+    await expect(answer).not.toContainText("拟造凭证")
+    await expect(cards.last()).toContainText("不外发也不登记")
     await button(panel, "问答上下文").click()
     const consent = panel.getByRole("checkbox", { name: "允许模型回查工具依据" })
     await expect(consent).not.toBeChecked()
@@ -134,6 +155,19 @@ test("two distinct procedures lead to the matched tariff form and supplier secti
     await button(panel, "完成设置").click()
     const draft = await ask(p, "替我准备后者的草稿，先不要联系。")
     expect(draft.work.uid).toBe(initial.work.uid)
+    expect(draft.agent.pending).toBe(0)
+    expect(draft.agent.goals).toMatchObject([
+      {
+        kind: "prepare",
+        status: "grounded",
+        reviewed: true,
+        cards: [
+          { key: "rfq.supplier", record: mail.number, version: start.version, to: path + "#suppliers" },
+        ],
+      },
+    ])
+    expect(draft.interaction).toBeUndefined()
+    expect(draft.model_calls.map((x: { status: string }) => x.status)).toEqual(["returned", "returned"])
     expect(draft.model_calls.map((x: { scope: string }) => x.scope)).toEqual(["context", "tool_results"])
     await expect(answer.locator(".pf-document")).toContainText("CNPVG")
     await expect(answer.locator(".pf-document")).not.toContainText(name)
@@ -156,6 +190,7 @@ test("two distinct procedures lead to the matched tariff form and supplier secti
     await expect(panel.getByLabel("工作笔记")).toHaveValue(revised)
     await proof(p, "dual-restored")
     const end = await currentRecord(p, path)
+    expect(end.version).toBe(start.version)
     expect(end.basis).toBe(start.basis)
     expect(end.bids).toEqual([])
     expect(end.offers).toEqual([])
