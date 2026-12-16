@@ -155,6 +155,7 @@ export function Assistant({
   const preferences = useAgentPreferences()
   const [profile, displayProfile] = useState(false)
   const [localEdit, editLocally] = useState(false)
+  const [enquiryDraft, intake] = useState(!!context.enquiryDraft)
   const [catalog, browse] = useState(false)
   const entry = useRef<HTMLButtonElement>(null)
   const [tracking, setTracking] = useState<TrackingKey>()
@@ -196,6 +197,7 @@ export function Assistant({
   const controller = useRef<AbortController | null>(null)
   const form = useRef<HTMLFormElement>(null)
   function resume(item?: Thread) {
+    intake(false)
     displayProfile(false)
     const messages: Entry[] = []
     for (const turn of item?.turns || []) {
@@ -234,7 +236,14 @@ export function Assistant({
   const localReason = availability(ws, !!session.sandbox, t)
   const enabled = !localReason && !!ws.chat_scope && !scope?.comparison
   const provider = providerTitle(ws.ai_provider, t)
-  const modelSelected = !!(mode.remote && enabled && !tracking && !scope?.tracking && !localEdit)
+  const modelSelected = !!(
+    mode.remote &&
+    enabled &&
+    !tracking &&
+    !scope?.tracking &&
+    !localEdit &&
+    !enquiryDraft
+  )
   const picked =
     carry && !scope && !job && view.selected?.length === 1 && view.selected[0].kind === "shipments"
       ? view.selected[0]
@@ -368,6 +377,7 @@ export function Assistant({
       )
       if (!ctrl.signal.aborted) {
         continueWith(true)
+        intake(false)
         if (!key && !metric) editLocally(false)
         if (data.interaction?.draft) task.show("work")
         else if (data.interaction?.view.evidence?.length) task.show("evidence")
@@ -421,7 +431,7 @@ export function Assistant({
       <div className="copilot" style={catalog ? { display: "none" } : undefined}>
         <div className="context-line">
           <button
-            disabled={!enabled || busy || !!tracking || scope?.tracking}
+            disabled={!enabled || busy || !!tracking || scope?.tracking || enquiryDraft}
             className={modelSelected ? "selected" : ""}
             aria-pressed={modelSelected}
             title={
@@ -437,14 +447,16 @@ export function Assistant({
               mode.choose(!modelSelected)
             }}
           >
-            {scope?.comparison
-              ? t("本地对照", "Local comparison")
-              : tracking || scope?.tracking
-                ? t("本地查件", "Local tracking")
-                : modelSelected
-                  ? ws.model
-                  : t("本地规则", "Local rules")}
-            {enabled && !tracking && !scope?.tracking && (
+            {enquiryDraft
+              ? t("本地收件", "Local intake")
+              : scope?.comparison
+                ? t("本地对照", "Local comparison")
+                : tracking || scope?.tracking
+                  ? t("本地查件", "Local tracking")
+                  : modelSelected
+                    ? ws.model
+                    : t("本地规则", "Local rules")}
+            {enabled && !enquiryDraft && !tracking && !scope?.tracking && (
               <span> · {modelSelected ? t("切回本地", "Local") : t("切到 AI", "Use AI")}</span>
             )}
           </button>
@@ -512,12 +524,17 @@ export function Assistant({
         {!profile && !modelSelected && !tracking && !scope?.tracking && !scope?.comparison && (
           <div className="pf-model-state">
             <span>
-              {localReason ||
-                (localEdit
-                  ? t("本次字段复查在本地完成", "This field review stays local")
-                  : t("本地问答，可切换到 ", "Local chat. Switch to ") + provider + " " + ws.model)}
+              {enquiryDraft
+                ? t(
+                    "在冒号后粘贴或口述客户原话。先拟草稿，确认后登记。",
+                    "Paste or dictate after the colon. Confirm the draft before intake.",
+                  )
+                : localReason ||
+                  (localEdit
+                    ? t("本次字段复查在本地完成", "This field review stays local")
+                    : t("本地问答，可切换到 ", "Local chat. Switch to ") + provider + " " + ws.model)}
             </span>
-            {ws.role === "admin" && !session.sandbox && (
+            {!enquiryDraft && ws.role === "admin" && !session.sandbox && (
               <Link to="/settings#assistant-model" onClick={collapse}>
                 {t("连接设置", "Model settings")}
               </Link>

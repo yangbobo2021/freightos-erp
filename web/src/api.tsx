@@ -123,6 +123,7 @@ export type MenuRequest = {
   resume?: string
   evidence?: boolean
   runLocally?: boolean
+  enquiryDraft?: boolean
   question?: string
   shipment?: number
   number?: string

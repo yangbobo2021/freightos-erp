@@ -215,6 +215,12 @@ export function useTask() {
       })
       replace(await read(item.uid))
       refresh()
+      if (!cancel && result.action === "inbox.create" && result.result?.id)
+        go({
+          route: "/rfqs/" + result.result.id,
+          kind: "inbox",
+          selected: [{ kind: "inbox", id: result.result.id }],
+        })
       notice(
         cancel
           ? t("已撤回方案", "Proposal withdrawn")

@@ -1,6 +1,11 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Drafts use checked facts only for vendors. Neither draft sends a message."""
 
+import re
+
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
+
 from ..application.clarify import REQUIRED, questions
 from ..documents import conflicts
 
@@ -19,6 +24,45 @@ VENDOR_FIELDS = {
     "deliver_by": ("交付期限", "Deliver by"),
     "incoterm": ("贸易术语", "Incoterm"),
 }
+
+
+def intake(source, en):
+    """Preserve the entire paste. Use explicit headers and the same parser as a saved request."""
+    from ..correspondence import collect_fields
+
+    lines = source.splitlines()
+    sender = ""
+    headers = {}
+    for line in lines[:3]:
+        match = re.fullmatch(r"(发件人|from|主题|subject)\s*[：:]\s*(.+)", line, re.I)
+        if not match:
+            break
+        kind = "subject" if match[1].lower() in ("主题", "subject") else "sender"
+        headers.setdefault(kind, []).append(match[2].strip())
+    if len(headers.get("sender", [])) == 1:
+        value = headers["sender"][0]
+        try:
+            validate_email(value)
+            if len(value) <= 254:
+                sender = value
+        except ValidationError:
+            pass
+    fields, variants = collect_fields("", source, [])
+    lane = " → ".join([fields.get(k) or "?" for k in ("origin", "destination")])
+    default = ("Freight enquiry" if en else "货运询价") + (
+        " · " + lane if "?" not in lane else " · " + lines[0][:80]
+    )
+    name = headers["subject"][0] if len(headers.get("subject", [])) == 1 else default
+    hints = []
+    if "?" not in lane:
+        hints.append(("Route to verify · " if en else "待核对路线 · ") + lane)
+    if any(len({v["value"] for v in options}) > 1 for options in variants.values()):
+        hints.append(
+            "Multiple values detected. Check the original."
+            if en
+            else "资料中有多种取值，请回查原文。"
+        )
+    return dict(subject=name[:250], body=source, sender=sender), hints
 
 
 def clarify(item):

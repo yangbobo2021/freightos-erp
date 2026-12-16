@@ -113,6 +113,7 @@ function SourceDetail({ row, group }: { row: Decision; group: string }) {
     { workspace } = useApp()
   const Icon = agendaIcon(row)
   const text = row.title || row.customer
+  const enquiry = row.kind === "mail" && row.path === "/rfqs/" + row.id
   return (
     <section className="agenda-detail" aria-label={t("处理依据", "Decision details")}>
       <div className={"agenda-mark level-" + row.priority}>
@@ -201,13 +202,20 @@ function SourceDetail({ row, group }: { row: Decision; group: string }) {
         <Link className="btn primary" to={row.path}>
           {row.review
             ? t("前往复核", "Go to review")
-            : row.managed
-              ? t("处理源业务", "Open workflow")
-              : row.kind === "plan"
-                ? t("查看方案", "Open plan")
-                : t("打开记录", "Open record")}
+            : enquiry
+              ? t("跟进询价", "Open enquiry")
+              : row.managed
+                ? t("处理源业务", "Open workflow")
+                : row.kind === "plan"
+                  ? t("查看方案", "Open plan")
+                  : t("打开记录", "Open record")}
           <ArrowRight size={15} />
         </Link>
+        {enquiry && (
+          <Link className="link" to={"/inbox/" + row.id}>
+            {t("核对原件", "Review source")}
+          </Link>
+        )}
         {row.proposal && <Prepare key={row.key} input={row.proposal} focus={row.focus} />}
         {row.managed && (
           <Link className="link" to={"/tasks/" + row.id}>

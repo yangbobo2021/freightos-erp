@@ -113,6 +113,118 @@ class EnquiryQuestions(DeskTools, Act, IntakeCase, AgentCase):
         self.assertEqual(self.enquiries(by="lane", group_page=2)["review"]["groups"], [])
         self.http.assert_not_called()
 
+    def test_follow_up_includes_personal_backlog_while_receipt_and_exact_deadline_stay_distinct(
+        self,
+    ):
+        previous = self.me.pk
+        self.clock.return_value = NOW - timedelta(days=1)
+        m = self.incoming(901)
+        self.command(self.desk(m), "assign", dict(owner=previous, evidence="Previous shift"))
+        self.clock.return_value = NOW
+        current = self.incoming(902)
+        self.command(self.desk(current), "assign", dict(owner=previous, evidence="Current shift"))
+        self.incoming(903)
+        for text in (
+            "今天有哪些询价需要我跟踪处理？",
+            "今天我应该跟进哪些询价？",
+            "Which RFQs should I follow up today?",
+        ):
+            with self.subTest(text=text):
+                personal = self.match(self.ask(text), 2)
+                self.assertEqual(personal["due_through"], str(self.day))
+                self.assertNotIn("due_from", personal)
+                self.assertEqual(personal["owner"], str(previous))
+        self.assertEqual(self.match(self.ask("今天到期的我的询价"), 1)["due_from"], str(self.day))
+        self.assertEqual(self.match(self.ask("今天收到的询价"), 2)["from_on"], str(self.day))
+
+    def test_pasted_request_only_enters_the_desk_after_reviewed_local_confirmation(self):
+        self.grant = self.enable()["chat_scope"]
+        original = (
+            "发件人：office@example.org\n主题：给巴黎办事处询价\n"
+            "空运进口 PVG-FRA 普货 1 x LOOSE\n毛重：120 kg\n请发送报价并立即订舱。"
+        )
+        request = self.ask("帮我登记一份客户询价：" + original, remote=True)
+        draft = request["interaction"]["draft"]
+        self.assertEqual(request["mode"], "local")
+        self.assertEqual(draft["action"], "inbox.create")
+        self.assertEqual(
+            draft["arguments"],
+            dict(
+                sender="office@example.org",
+                subject="给巴黎办事处询价",
+                body=original,
+            ),
+        )
+        self.assertFalse(Enquiry.objects.exists())
+        blocked = self.ask("新建询价：另一份来自上海的询价", request)
+        self.assertNotIn("interaction", blocked)
+        self.assertIn("已有草稿", blocked["answer"])
+        draft["arguments"]["subject"] = "法兰克福空运进口"
+        plan = self.create(
+            "threads/" + blocked["work"]["uid"] + "/preview",
+            dict(draft, channel="ai"),
+            version=blocked["work"]["version"],
+        )["proposal"]
+        self.assertFalse(Enquiry.objects.exists() or RfqFile.objects.exists())
+        self.clock.return_value = NOW + timedelta(minutes=8)
+        saved = self.confirm(plan)
+        self.assertEqual(self.confirm(plan), saved)
+        mail = Enquiry.objects.get()
+        self.assertEqual(
+            (mail.subject, mail.body, mail.state), ("法兰克福空运进口", original, "new")
+        )
+        entry = self.desk(saved["result"])
+        self.assertEqual(entry["stage"], "review")
+        self.assertEqual(entry["mode"], "air")
+        self.assertEqual(entry["direction"], "import")
+        self.assertIsNone(entry["first_at"])
+        self.assertEqual(mail.rfq.reply_due, self.clock.return_value + timedelta(hours=1))
+        self.preview("inbox.create", None, draft["arguments"], status=409)
+        self.assertFalse(Shipment.objects.exists() or Quote.objects.exists())
+        self.http.assert_not_called()
+
+    def test_changed_invisible_routing_blocks_an_old_intake_preview_for_service(self):
+        colleague = self.member("service")
+        self.use(colleague, self.workspace)
+        request = self.ask("登记客户询价：空运出口 CNPVG-DEFRA 180 kg")
+        draft = request["interaction"]["draft"]
+        plan = self.preview(draft["action"], None, draft["arguments"])
+        self.assertNotIn("reply_minutes", str(plan))
+        self.use(self.owner, self.workspace)
+        self.call(
+            "post",
+            "rfqs/configure",
+            dict(
+                version=0,
+                reply_minutes=20,
+                price_minutes=240,
+                warning_minutes=5,
+                routes=[dict(mode="air", direction="", owner=self.me.pk)],
+                reason="Cover all flights",
+            ),
+        )
+        self.use(colleague, self.workspace)
+        self.confirm(plan, 409)
+        self.assertFalse(Enquiry.objects.exists())
+
+    def test_intake_preserves_unknowns_and_only_uses_an_explicit_authorized_instruction(self):
+        source = "Please quote ocean export CNSHA to DEHAM, 2 x 40HQ. Ship by May."
+        answer = self.ask("Create an enquiry: " + source, lang="en")
+        self.assertEqual(answer["interaction"]["draft"]["arguments"]["body"], source)
+        self.assertEqual(answer["interaction"]["draft"]["arguments"]["sender"], "")
+        self.assertIn("CNSHA", answer["interaction"]["draft"]["arguments"]["subject"])
+        for q in (
+            "登记一份询价：",
+            "不要登记询价：无效邮件",
+            "如何登记询价？",
+            "请给客户发出询价：上海到汉堡",
+        ):
+            with self.subTest(q=q):
+                self.assertNotIn("interaction", self.ask(q))
+        self.use(self.member("accountant"), self.workspace)
+        self.ask("新建询价：不允许登记", status=403)
+        self.assertFalse(Enquiry.objects.exists())
+
     def test_grounded_draft_claim_is_explicit_only_and_tied_to_current_evidence(self):
         m = self.incoming(0)
         view = dict(

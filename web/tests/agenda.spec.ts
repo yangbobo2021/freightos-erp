@@ -17,7 +17,17 @@ test("prepare from a live enquiry, preserve a saved plan and never apply it just
   await p.getByLabel("检索事项").fill(token)
   await expect(p.locator(".agenda-row")).toHaveCount(1)
   await expect(p.locator(".agenda-detail")).toContainText(mail.number)
-  await expect(p.locator(".agenda-detail .primary")).toHaveAttribute("href", "/inbox/" + mail.id)
+  const detail = p.locator(".agenda-detail")
+  await expect(detail.locator(".primary")).toHaveAttribute("href", "/rfqs/" + mail.id)
+  await expect(detail.getByRole("link", { name: "核对原件" })).toHaveAttribute(
+    "href",
+    "/inbox/" + mail.id,
+  )
+  await detail.locator(".primary").click()
+  await expect(p.locator(".rq-profile")).toContainText(mail.number)
+  await expect(p.locator(".rq-profile")).toContainText("待认领")
+  await p.goBack()
+  await expect(p.getByLabel("检索事项")).toHaveValue(token)
   await button(p.locator(".agenda-detail"), "生成方案").click()
   await expect(p.locator(".plan-state")).toHaveText("待确认")
   const plan = new URL(p.url()).pathname

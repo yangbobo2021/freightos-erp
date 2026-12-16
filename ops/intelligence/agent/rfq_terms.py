@@ -13,6 +13,15 @@ from . import calendar
 
 REFERENCE = re.compile(r"(?<![a-z0-9])e\d{7,20}(?![a-z0-9])")
 SUBJECT = re.compile(r"询价|询盘|询单|回价|\b(?:rfqs?|[ei]nquir(?:y|ies)|supplier bids?)\b")
+# A delimited customer message is data. Its contents cannot select actions or a model.
+INTAKE = re.compile(
+    r"^(?:(?:请|麻烦)?(?:帮我|替我|我要|给我|请)?(?:登记|新增|新建|创建|录入|收录|记录|起草|建)"
+    r"(?:一|这)?(?:个|条|票|份|笔|封)?(?:新的?)?(?:客户)?(?:询价|询盘|询单)(?:单|草稿)?"
+    r"|(?:please )?(?:draft|register|record|create|log|add) (?:(?:a|an|this) )?"
+    r"(?:new )?(?:customer )?(?:rfq|[ei]nquiry)(?: draft)?)"
+    r"[ \t]*(?:[:：]|\r?\n)[ \t]*(?P<source>.*)$",
+    re.I | re.S,
+)
 CLAIM = re.compile(
     r"^(?:(?:请|麻烦)?(?:帮我|我要|我来|给我|替我|请)?(?:先)?(?:认领|接手)|(?:请)?(?:把|将).{0,28}(?:分派|分配|指派)给我|(?:please )?(?:claim |assign .+ to me))"
 )
@@ -42,10 +51,13 @@ SLOW = re.compile(
 REFINE = re.compile(
     r"只看|只查|改成|改为|其中|重查|刷新|仅看|仅查|那.{0,12}呢|看看|^按|^(?:空运|海运|出口|进口|未报价|快超时|无人认领)|\b(?:only|refresh|instead|what about|just|of those)\b"
 )
-DUE = re.compile(r"截止|到期|需[要]?我?跟进|要我?处理|到时限|due|deadline")
+FOLLOW_UP = re.compile(
+    r"(?:(?:我|本人)?(?:需要?|应该?|要|得|待)(?:由)?我?(?:来)?(?:跟踪(?:处理)?|跟进|处理)|(?:我|本人)(?:今天)?(?:来)?(?:跟踪(?:处理)?|跟进|处理)|\bfollow[ -]?up\b)"
+)
+DUE = re.compile(r"截止|到期|到时限|\bdue\b|deadline")
 FRESH = re.compile(r"收[到件]|新[的收进增来]|接[到收]|received|new")
 PERSONAL = re.compile(
-    r"我的|我负责|我在跟|要我跟进|我今天|我需要|我有哪些|要我处理|本人|我手上|分给我|\b(?:my|mine)\b"
+    r"我的|我负责|我在跟|要我(?:来)?(?:跟进|跟踪|处理)|我今天|我需要|我应|我跟踪|我跟进|我有哪些|本人|我手上|分给我|\b(?:my|mine|should i|do i need to)\b"
 )
 MATCH = re.compile(r"(?:客户|customer)\s*[\u201c\"「']([^\u201d\"」']{1,120})[\u201d\"」']")
 C_NUMBER = re.compile(r"(?<![a-z0-9])c\d{7,20}(?![a-z0-9])")
@@ -295,8 +307,12 @@ def bind(ctx, text, previous):
     ):
         raise calendar.Unclear()
     current = dates(clean.replace("每周", "按周"), ctx.today)
-    due = bool(DUE.search(clean) and not FRESH.search(clean))
-    if current.start:
+    workload = FOLLOW_UP.search(clean) and not DUE.search(clean)
+    due = bool((workload or DUE.search(clean)) and not FRESH.search(clean))
+    if due and workload and current.start == current.end == ctx.today:
+        # Work due by today includes the backlog. "Due today" means today only.
+        f["due_through"] = str(current.end)
+    elif current.start:
         a, b = ("due_from", "due_through") if due else ("from_on", "through")
         f.update({a: str(current.start), b: str(current.end)})
     scopes = []
@@ -345,6 +361,7 @@ def check_words(clean):
         ANALYSIS,
         COMPARE,
         REFINE,
+        FOLLOW_UP,
         PERSONAL,
         FRESH,
         DUE,

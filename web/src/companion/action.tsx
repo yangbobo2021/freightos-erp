@@ -7,6 +7,7 @@ import type { Charge } from "../types"
 import { Flag, Load } from "../ui"
 import { ShipmentField } from "../editor"
 import { Amounts, choice } from "./statement"
+import { EnquirySummary } from "./enquiry"
 import { identify } from "./types"
 import { DeltaRows, term, instant } from "./facts"
 import { useDesk } from "./view"
@@ -86,10 +87,10 @@ function Input({
             </option>
           ))}
         </select>
-      ) : ["notes", "note", "reason", "evidence", "resolution"].includes(name) ? (
+      ) : ["notes", "note", "reason", "evidence", "resolution", "body"].includes(name) ? (
         <textarea
           {...input}
-          rows={2}
+          rows={name === "body" ? 6 : 2}
           maxLength={Number(field.max_length) || undefined}
           onChange={(e) => change(e.target.value)}
         />
@@ -124,34 +125,38 @@ function Preview({ uid, task }: { uid: string; task: TaskSession }) {
       <h4>
         <ClipboardCheck size={16} /> {t("本次影响", "Proposed changes")} · {data.impact.length}
       </h4>
-      {impact.map((row, index) => {
-        const charge = row.changes.charge?.[1] ?? row.changes.charge?.[0]
-        const linked = typeof charge === "number" ? charges.get(charge) : undefined
-        return (
-          <div key={index} className="pf-impact">
-            <b>
-              {row.effect === "create"
-                ? t("新增", "Create")
-                : row.effect === "delete"
-                  ? t("移除", "Remove")
-                  : t("更新", "Update")}{" "}
-              · {t(...term(row.kind))} {row.number || ""}
-            </b>
-            <Amounts statement={row.statement} />
-            {row.kind === "rfq-events" ? (
-              <>
-                <p>{String(row.changes.evidence?.[1] || "")}</p>
-                <details>
-                  <summary>{t("核对操作明细", "Review log details")}</summary>
-                  <DeltaRows items={row.changes} kind={row.kind} />
-                </details>
-              </>
-            ) : (
-              <DeltaRows items={row.changes} kind={row.kind} statement={row.statement || linked} />
-            )}
-          </div>
-        )
-      })}
+      {data.action === "inbox.create" ? (
+        <EnquirySummary rows={impact} />
+      ) : (
+        impact.map((row, index) => {
+          const charge = row.changes.charge?.[1] ?? row.changes.charge?.[0]
+          const linked = typeof charge === "number" ? charges.get(charge) : undefined
+          return (
+            <div key={index} className="pf-impact">
+              <b>
+                {row.effect === "create"
+                  ? t("新增", "Create")
+                  : row.effect === "delete"
+                    ? t("移除", "Remove")
+                    : t("更新", "Update")}{" "}
+                · {t(...term(row.kind))} {row.number || ""}
+              </b>
+              <Amounts statement={row.statement} />
+              {row.kind === "rfq-events" ? (
+                <>
+                  <p>{String(row.changes.evidence?.[1] || "")}</p>
+                  <details>
+                    <summary>{t("核对操作明细", "Review log details")}</summary>
+                    <DeltaRows items={row.changes} kind={row.kind} />
+                  </details>
+                </>
+              ) : (
+                <DeltaRows items={row.changes} kind={row.kind} statement={row.statement || linked} />
+              )}
+            </div>
+          )
+        })
+      )}
       <small>
         {t("确认有效期至", "Confirm by")} {instant(data.expires_at, workspace.time_zone, lang)} ·{" "}
         {workspace.time_zone}
@@ -250,6 +255,14 @@ function Form({ task, draft }: { task: TaskSession; draft: Draft }) {
           {t(...data.title)} {draft.target ? " · " + identity + " v" + draft.version : ""}
         </strong>
         <small>{t(...data.prerequisite)}</small>
+        {draft.action === "inbox.create" && (
+          <small>
+            {t(
+              "客户原话在本地处理。确认后在询价工作台认领或按规则分派，尚未向客户发送消息。",
+              "The message stays local. Confirmation starts routing or leaves the request for a colleague to claim. No message is sent.",
+            )}
+          </small>
+        )}
         {data.approval === "independent" && (
           <Flag>
             {t("须由另一位有权限的同事审核。", "A different authorized reviewer is required.")}

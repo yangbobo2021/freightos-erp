@@ -13,6 +13,7 @@ from ...foundation.fingerprints import digest
 from ...report_read import consistent_read
 from ...rfq.analytics import REASONS
 from ...rfq.detail import details
+from ...rfq.guidance import intake
 from ...rfq.progress import STAGES, records
 from ...rfq.query import browse
 from . import calendar
@@ -120,6 +121,54 @@ def bid_rows(item, q):
     return rows
 
 
+def occupied(ctx):
+    return ctx.thread and (ctx.thread.proposal or ctx.thread.draft.get("action"))
+
+
+def receive(ctx, q, message):
+    title = q.t("询价登记草稿", "Enquiry intake draft")
+    if occupied(ctx):
+        return q.result(
+            q.t(
+                "请先处理已有草稿或预览。未替换内容，未登记新询价。",
+                "Review the existing draft or preview first. Nothing was replaced or registered.",
+            ),
+            title,
+        )
+    source = message["source"].strip()
+    if not source:
+        return q.result(
+            q.t(
+                "请在冒号后粘贴客户询价原话。原始邮件或附件可以从工作台导入。",
+                "Paste the request after the colon. Use the desk to import a message file or attachments.",
+            ),
+            title,
+            to="/rfqs",
+        )
+    values, hints = intake(source, q.en)
+    ctx.draft = dict(
+        op="fill",
+        action="inbox.create",
+        arguments=values,
+        purpose=q.t("根据客户原话准备新询价", "Prepare a new enquiry from the customer message"),
+    )
+    return q.result(
+        q.t(
+            "已在本地整理询价草稿。请核对原话、主题和发件人。确认登记后才会开始分派并计时。",
+            "Draft prepared locally. Check the message, subject and sender. Routing and timing start only on confirmation.",
+        ),
+        title,
+        notes=[
+            *hints,
+            q.t(
+                "未联系外部人员，尚未生成报价或单票。",
+                "No external message, quote or shipment has been created.",
+            ),
+        ],
+        to="/rfqs",
+    )
+
+
 def claim(ctx, q, row):
     require(q.req, SALES)
     if not row["active"] or row["owner"]:
@@ -127,7 +176,7 @@ def claim(ctx, q, row):
             "已有有效负责人或询价已结案，未准备认领。",
             "Already assigned or closed. No draft prepared.",
         )
-    if ctx.thread and (ctx.thread.proposal or ctx.thread.draft.get("action")):
+    if occupied(ctx):
         return q.t(
             "请先处理对话中的已有草稿或预览。", "Review your existing draft or preview first."
         )
@@ -468,6 +517,8 @@ def listing(ctx, q, text, prior):
 
 @consistent_read
 def read(ctx, q):
+    if message := terms.INTAKE.fullmatch(q.text):
+        return receive(ctx, q, message)
     text = calendar.words(q.text)
     prior = q.prior.get("rfq", {})
     codes = set(terms.REFERENCE.findall(text))

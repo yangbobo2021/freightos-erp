@@ -254,10 +254,19 @@ function ListPage() {
             )}
             <button
               className="btn ai"
-              onClick={() => ask({ question: t("哪些询价即将超时？", "Which enquiries are due soon?") })}
+              onClick={() =>
+                ask(
+                  review
+                    ? { question: t("询价转化率是多少？", "What is the enquiry win rate?") }
+                    : {
+                        enquiryDraft: true,
+                        question: t("登记客户询价：", "Register customer enquiry: "),
+                      },
+                )
+              }
             >
               <Sparkles size={15} />
-              {t("问询价助手", "Ask about enquiries")}
+              {review ? t("询问转化率", "Ask about conversion") : t("用助手收件", "Draft from text")}
             </button>
             <Add onClick={create}>{t("新建询价", "New enquiry")}</Add>
           </>

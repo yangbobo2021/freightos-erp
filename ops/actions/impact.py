@@ -140,6 +140,10 @@ def projection(req, journal, command, output):
                 changes[key] = [a, {"at_execution": True}]
             if key not in ("source", "reference") or old:
                 stable[key] = changes[key]
+        if origin == "rfqfile" and not old and new:
+            # The desk may not display sales routing. A changed assignment or
+            # interval still invalidates the preview before the clock starts.
+            stable["routing"] = digest(new.rule)
         checks.append([ws, origin, prior, bool(new), stable])
         if ws != req.workspace.pk or (not changes and old and new):
             continue

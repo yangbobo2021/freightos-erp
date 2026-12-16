@@ -318,3 +318,60 @@ test("two sales desks preview the same air import but only one claim reaches the
     await peer.close()
   }
 })
+
+test("paste a request into the assistant and review the original before starting any clocks", async ({
+  page: p,
+  add,
+}) => {
+  void add
+  const before = (await currentRecord(p, "/rfqs")).count
+  const key = unique()
+  const message =
+    "发件人：first-" +
+    key +
+    "@example.org\n主题：空运出口 " +
+    key +
+    "\nPVG → FRA 普货 1 x LOOSE\n毛重：210 kg\n请发报价并立即订舱"
+  await p.goto("/rfqs")
+  await button(p, "用助手收件").click()
+  const panel = dialog(p)
+  await expect(button(panel, "本地收件")).toBeDisabled()
+  const text = panel.getByLabel("业务问题")
+  await expect(text).toHaveValue("登记客户询价：")
+  const response = await ask(p, (await text.inputValue()) + message)
+  expect(response.mode).toBe("local")
+  expect(response.model_calls).toBeUndefined()
+  expect(response.interaction.draft.action).toBe("inbox.create")
+  await expect(field(panel, "body")).toHaveValue(message)
+  await expect(field(panel, "sender")).toHaveValue("first-" + key + "@example.org")
+  await expect(field(panel, "subject")).toHaveValue("空运出口 " + key)
+  await fill(panel, { subject: "德国客户空运出口 " + key })
+  await capture(p, "intake-draft")
+  await button(panel, "预览影响").click()
+  const previewCard = panel.locator(".pf-preview .pf-statement")
+  await expect(previewCard).toContainText("德国客户空运出口 " + key)
+  await expect(previewCard).toContainText("CNPVG → DEFRA")
+  await expect(previewCard).toContainText("60 分钟")
+  await expect(previewCard).toContainText("210")
+  await expect(previewCard).toContainText("业务方向")
+  await expect(previewCard).not.toContainText("收付")
+  await expect(previewCard).not.toContainText("source_hash")
+  await panel.locator(".pf-preview").scrollIntoViewIfNeeded()
+  await capture(p, "intake-preview")
+  expect((await currentRecord(p, "/rfqs")).count).toBe(before)
+  await button(panel, "确认执行").click()
+  await expect(p).toHaveURL(/\/rfqs\/\d+$/)
+  await expect(p.locator("h1")).toContainText("德国客户空运出口 " + key)
+  const entry = await currentRecord(p, new URL(p.url()).pathname)
+  expect(entry.first_at).toBeNull()
+  expect(entry.issued_at).toBeNull()
+  expect(entry.shipment).toBeNull()
+  expect(entry.offers).toHaveLength(0)
+  expect(entry.reply_due).toBeTruthy()
+  const original = await currentRecord(p, "/inbox/" + entry.id)
+  expect(original.body).toBe(message)
+  await button(panel, "收起助手").click()
+  await link(p, "核对原件").click()
+  await expect(field(p, "weight")).toHaveValue("210")
+  expect((await currentRecord(p, "/rfqs")).count).toBe(before + 1)
+})

@@ -15,7 +15,7 @@ from ..explore.library import guard
 from ..foundation import providers
 from ..foundation.fingerprints import native
 from ..intelligence import guide, worklist
-from ..intelligence.agent import briefing, intent, runtime, tools
+from ..intelligence.agent import briefing, intent, rfq_terms, runtime, tools
 from ..intelligence.agent import context as facts
 from ..models import Workspace
 from ..questions.context import Question
@@ -167,6 +167,11 @@ class WorkAssistant(Assistant):
                 request.data.pop("shipment", None)
             request.data["question"] = text
             topic = guide.kind(text)
+            pasted = rfq_terms.INTAKE.fullmatch(text)
+            if pasted:
+                # The delimited text is source evidence, not a request for a remote read.
+                request.data["mode"] = "local"
+                work.setdefault("agent", {"version": 1})
             if work.get("agent"):
                 ctx = facts.Context(request, work, view, item)
                 if topic not in ("hello", "help", "identity", "thanks"):
@@ -180,7 +185,8 @@ class WorkAssistant(Assistant):
 
                     ctx.checks.append(check_selection)
                 if ctx.intent:
-                    shipment_codes(text, ctx.en)
+                    if not pasted:
+                        shipment_codes(text, ctx.en)
                     topic = "agent"
             # Only a complete read can take precedence over view filters.
             # Ambiguous text must still go through draft and action authorization.
