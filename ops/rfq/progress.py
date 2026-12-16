@@ -12,7 +12,8 @@ from ..models import Enquiry, Quote
 from ..portal.models import ClientQuestion
 from ..sales.service import rep_ok
 from ..sales.views import person
-from .models import RfqFile
+from . import purchase
+from .models import RfqFile, SupplierBid
 
 STAGES = {
     "review": "待核对|Verify request",
@@ -58,7 +59,9 @@ def records(ws, *, details=False):
         .select_related("publication", "successor", "shipment")
         .order_by("-pk")
     )
+    bids = SupplierBid.objects.filter(workspace=ws).order_by("-pk")
     if not details:
+        bids = bids.only("version", "enquiry_id", "edition", "cargo", "due_at", "status", "terms")
         offers = offers.only(
             "number",
             "version",
@@ -78,7 +81,7 @@ def records(ws, *, details=False):
             "shipment__number",
         )
     else:
-        offers = offers.defer("publication__presentation")
+        offers = offers.select_related("selection").defer("publication__presentation")
     excluded = ["original", "body", "recalled"]
     if not details:
         excluded.append("candidates")
@@ -90,7 +93,10 @@ def records(ws, *, details=False):
             first_question=Subquery(questions.order_by("created_at").values("created_at")[:1]),
             unanswered=Exists(questions.filter(answered=None)),
         )
-        .prefetch_related(Prefetch("quotes", queryset=offers, to_attr="alternatives"))
+        .prefetch_related(
+            Prefetch("quotes", queryset=offers, to_attr="alternatives"),
+            Prefetch("bids", queryset=bids, to_attr="orders"),
+        )
     )
 
 
@@ -163,6 +169,10 @@ def phase(item, case, opp, today):
         return "revise"
     if item.alternatives and (r := released(item.alternatives[0])) and r.status == "declined":
         return "declined"
+    if any(not purchase.unavailable(b, item, today) for b in item.orders):
+        return "price"
+    if any(b.status == "pending" and purchase.matches(b, item) for b in item.orders):
+        return "buying"
     return "source"
 
 
@@ -179,6 +189,7 @@ def reference(item):
             case.version if case else 0,
             [opp.pk, opp.version] if opp else None,
             item.customer.version if item.customer_id else None,
+            [(bid.pk, bid.version) for bid in item.orders],
             [
                 [q.pk, q.version, released(q).version if released(q) else None]
                 for q in item.alternatives
@@ -195,6 +206,10 @@ def at_end(day):
 def clocks(item, case, stage, first, sent, opp):
     if stage in CLOSED:
         return
+    if not sent:
+        for bid in item.orders:
+            if bid.status == "pending" and purchase.matches(bid, item):
+                yield bid.due_at, "supplier"
     if not first and case.reply_due:
         yield case.reply_due, "reply"
     if not sent and case.price_due:

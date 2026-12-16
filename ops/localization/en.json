@@ -2250,5 +2250,14 @@
   "内部备注不能登记为客户回复。": "An internal note does not count as a reply to the customer.",
   "请核对询价筛选条件。": "Check the enquiry filters.",
   "首响时限和预警窗口不能超过报价时限。": "The response time and warning window cannot exceed the quote time.",
-  "已有更早的分派规则覆盖这个范围，请调整顺序或删除重复项。": "An earlier assignment rule already covers this scope. Reorder or remove duplicates."
+  "已有更早的分派规则覆盖这个范围，请调整顺序或删除重复项。": "An earlier assignment rule already covers this scope. Reorder or remove duplicates.",
+  "请选择当前询价中的供应商记录。": "Select a supplier request from this enquiry.",
+  "请先核对客户、路线、品名、货类、装载单元及数量。": "Verify the customer, lane, goods, category, loading unit and quantity first.",
+  "同一供应商和服务范围已有待回复的询价。": "A request for this supplier and scope is already pending.",
+  "请提供完整回价，拒绝时请移除价格。": "Enter the full offer or remove prices for a refusal.",
+  "请先作废引用回价的有效报价，或核对询价是否已结束。": "Void any active quotes using this offer first, or check whether the request has closed.",
+  "回价依据、成本或可用时效已改变，请重新核价。": "The source, costs or delivery estimate changed. Verify the supplier offer again.",
+  "此回价已有在办报价，请从原报价继续。": "Continue from the existing active quote for this supplier offer.",
+  "此供应商凭据已经登记。": "This supplier document is already on file.",
+  "供应商原件不属于该询价或指纹不一致。": "The supplier document belongs to a different enquiry or failed its checksum."
 }

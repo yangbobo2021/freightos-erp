@@ -19,6 +19,7 @@ from .money import digits, unit_text
 from .movement import TARIFF_FIELDS
 from .ratefiles import READERS
 from .records import EditRecords, RecordSerializer, text_input
+from .rfq import purchase
 from .sales import offers, presentation
 from .sales import service as pipeline
 from .workflow import trigger
@@ -136,6 +137,7 @@ class QuoteSerializer(PriceSerializer):
             if validated_data.get("customer", instance.customer).pk != item.customer_id:
                 raise ValidationError("不可更改已关联机会的报价客户。")
         quote = super().update(instance, validated_data)
+        purchase.confirm(quote)
         pipeline.changed(self.context["request"], quote, "amend")
         return quote
 
@@ -262,7 +264,31 @@ class QuoteSerializer(PriceSerializer):
         return attrs
 
 
+def register_quote(request, form):
+    quote = form.save(workspace=request.workspace, number=next_number(request.workspace, "Q"))
+    record_event(request, quote, "create")
+    if quote.enquiry:
+        revise(quote.enquiry, state="quoted", customer=quote.customer)
+        record_event(request, quote.enquiry, "quote", quote=quote.number)
+    return quote
+
+
 class QuoteDetail(QuoteSerializer):
+    sourcing = serializers.SerializerMethodField()
+
+    def get_sourcing(self, obj):
+        if self.context["request"].member.role in SALES and (
+            selection := getattr(obj, "selection", None)
+        ):
+            bid = selection.bid
+            return dict(
+                number=bid.number,
+                supplier=bid.supplier,
+                service=bid.service,
+                reason=selection.reason,
+            )
+        return None
+
     exchange = serializers.SerializerMethodField()
 
     def get_exchange(self, obj):
@@ -337,13 +363,16 @@ def convert(request, quote, evidence, *, order=None):
         ]:
             if not price:
                 continue
+            directory = price_party(quote, direction, party)
+            if direction == "AP":
+                party, directory = purchase.payable(quote, party, directory)
             charge = Charge.objects.create(
                 workspace=workspace,
                 number=next_number(workspace, direction),
                 shipment=job,
                 direction=direction,
                 party=party,
-                directory=price_party(quote, direction, party),
+                directory=directory,
                 item=line["item"],
                 cost_stage="carriage" if index == 0 else "unclassified",
                 currency=line["currency"],
@@ -453,11 +482,7 @@ class Quotes(EditRecords):
         return self.saved(quote)
 
     def perform_create(self, serializer):
-        super().perform_create(serializer)
-        quote = serializer.instance
-        if quote.enquiry:
-            revise(quote.enquiry, state="quoted", customer=quote.customer)
-            record_event(self.request, quote.enquiry, "quote", quote=quote.number)
+        register_quote(self.request, serializer)
 
     @action(detail=True, methods=["post"])
     def review(self, request, pk=None):

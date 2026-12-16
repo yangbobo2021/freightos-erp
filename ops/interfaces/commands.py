@@ -36,6 +36,7 @@ from ..payables.service import Commit
 from ..payables.views import Packets
 from ..quality import effort
 from ..rfq import actions as enquiry
+from ..rfq import buying
 from ..rfq.views import Enquiries
 from ..sales import offers
 from ..semantics.catalogue import SUBJECTS
@@ -153,6 +154,36 @@ class QuoteBasis(s.Serializer):
 
 MUTATIONS = {
     "rfqs": [
+        (
+            "source",
+            "登记供应商询价|Log supplier request",
+            buying.Enquire,
+            "已核对货量与联络凭据|Verified cargo and contact",
+            "confirm",
+            "rfqs.withdraw",
+        ),
+        (
+            "bid",
+            "登记供应商答复|Record supplier response",
+            buying.Reply,
+            "待回复的供应商询价|Pending supplier enquiry",
+            "confirm",
+            "rfqs.withdraw",
+        ),
+        (
+            "withdraw",
+            "撤销采购依据|Withdraw supplier request",
+            buying.Request,
+            "无引用中的有效报价|No open quote uses the bid",
+        ),
+        (
+            "select",
+            "按回价起草报价|Draft quote from bid",
+            buying.Select,
+            "回价可用且满足时效|Current bid and feasible delivery",
+            "review_required",
+            "quotes.void",
+        ),
         (
             "assign",
             "分派询价|Assign enquiry",

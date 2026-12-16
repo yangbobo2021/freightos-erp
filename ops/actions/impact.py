@@ -66,7 +66,7 @@ def statement(req, command, output, record):
         return details
     if not req.commercial:
         return None
-    if command.kind == "quotes":
+    if command.kind == "quotes" or command.code == "rfqs.select":
         from ..pricing import totals
 
         return dict(totals=totals(record), origin=record.origin, destination=record.destination)
@@ -133,6 +133,7 @@ def projection(req, journal, command, output):
                 "arrived_at",
                 "target_at",
                 "next_at",
+                "due_at",
             ) or (key == "price_due" and old is not None)
             if b and isinstance(field, models.DateTimeField) and not scheduled:
                 # The time of approval, assignment or completion is generated at commit.
@@ -151,7 +152,8 @@ def projection(req, journal, command, output):
                 continue
         kind = source.kind if visible else origin
         review = None
-        if visible and source.kind == command.kind and new:
+        related_quote = command.code == "rfqs.select" and origin == "quote" and not old
+        if visible and (source.kind == command.kind or related_quote) and new:
             review = statement(req, command, output, new)
             if review:
                 checks.append(["statement", review])

@@ -82,7 +82,10 @@ def readiness(q):
 
 
 def current(q):
+    from ..rfq.purchase import confirm
+
     require_current(q)
+    confirm(q)
     if not q.customer.active:
         raise ValidationError("客户已停用。")
     codes = set(readiness(q)) - {"changed"}

@@ -6,7 +6,7 @@ from ..semantics.catalogue import BY_MODEL
 
 RELATED = """
     EnquiryReply Attachment Rate RateFile Milestone TaskAllocation
-    RfqFile RfqEvent RfqPolicy
+    RfqFile RfqEvent RfqPolicy SupplierBid BidSelection BidDocument
     Brief DecisionReview PlanAssignment
     Waybill AirFile House Flight AirLoad Hop GroundReceipt ULD Packing AirIncident AirCredential
     AirAdvice AirRecovery AirChargeCheck AirDisclosure

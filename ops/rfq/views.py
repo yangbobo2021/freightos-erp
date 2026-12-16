@@ -1,16 +1,19 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
+from hashlib import sha256
+
 from django.utils import timezone
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from ..access import DESK, LEADS, SALES, require
+from ..access import DESK, LEADS, SALES, Conflict, require, scoped
 from ..application.clarify import REQUIRED, questions
-from ..documents import conflicts
+from ..documents import conflicts, download
 from ..records import ReadRecords
 from ..report_read import consistent_read
 from ..sales.service import summary
 from ..sales.views import person
-from . import actions, routing
+from . import actions, buying, purchase, routing
+from .models import BidDocument
 from .progress import project, records, reference, released
 from .query import browse
 
@@ -41,6 +44,11 @@ def details(req, item):
         return row
     case = getattr(item, "rfq", None)
     opp = getattr(item, "opportunity", None)
+    item.bid_files = (
+        BidDocument.objects.filter(workspace=req.workspace, bid__enquiry=item)
+        .defer("data")
+        .order_by("pk")
+    )
     quotes = []
     for q in item.alternatives:
         r = released(q)
@@ -54,6 +62,12 @@ def details(req, item):
                 follow_on=r.follow_on if r else None,
                 replied_on=r.replied_on if r else None,
                 accepted_at=q.accepted_at,
+                revision_needed=bool(
+                    r
+                    and r.status == "change"
+                    and not r.abandoned_at
+                    and not hasattr(q, "successor")
+                ),
             )
         )
     row.update(
@@ -68,6 +82,7 @@ def details(req, item):
         if row["active"] or row["stage"] == "lost"
         else [],
         offers=quotes,
+        bids=purchase.compare(item, now, row["active"]),
         alternatives=actions.open_versions(item),
         events=[
             dict(
@@ -110,6 +125,35 @@ class Enquiries(ReadRecords):
     @action(detail=False, methods=["post"])
     def configure(self, request):
         return Response(routing.configure(request))
+
+    @action(detail=True, methods=["post"])
+    def source(self, request, pk=None):
+        return self.handle(request, buying.request_price)
+
+    @action(detail=True, methods=["post"])
+    def bid(self, request, pk=None):
+        return self.handle(request, buying.reply)
+
+    @action(detail=True, methods=["post"])
+    def withdraw(self, request, pk=None):
+        return self.handle(request, buying.withdraw)
+
+    @action(detail=True, methods=["post"])
+    def select(self, request, pk=None):
+        return self.handle(request, buying.select)
+
+    @action(detail=True, methods=["post"])
+    def attach(self, request, pk=None):
+        return self.handle(request, buying.attach)
+
+    @action(detail=True)
+    def file(self, request, pk=None):
+        require(request, SALES)
+        item = self.get_object()
+        doc = scoped(request, BidDocument, request.query_params.get("id"))
+        if doc.bid.enquiry_id != item.pk or sha256(bytes(doc.data)).hexdigest() != doc.checksum:
+            raise Conflict("供应商原件不属于该询价或指纹不一致。")
+        return download(doc)
 
     def handle(self, request, method):
         item = self.get_object()

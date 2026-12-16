@@ -20,7 +20,7 @@ from ..payables.models import SupplierEnvelope, SupplierLink, SupplierPacket
 from ..portal.models import ReceiptAdvice
 from ..quality.models import JobEffort
 from ..ratefiles import READERS
-from ..rfq.models import RfqEvent, RfqFile, RfqPolicy
+from ..rfq.models import BidDocument, BidSelection, RfqEvent, RfqFile, RfqPolicy, SupplierBid
 from ..sea.models import OceanAdvice
 from ..semantics.catalogue import INTERNAL, SUBJECTS, permitted_fields
 from ..semantics.fields import scalar
@@ -34,6 +34,13 @@ BOOKKEEPERS = (*FINANCE, Role.AUDITOR)
 # Non-catalogue attachments and transaction children retain the rules of the originating endpoint.
 EXTRAS = {
     **PROOFS,
+    "rfq-bids": (
+        SupplierBid,
+        SALES,
+        "number enquiry edition cargo party supplier service requester channel request_proof due_at status response_proof responded_at received_by terms withdrawn",
+    ),
+    "rfq-selections": (BidSelection, SALES, "bid quote actor reason procurement"),
+    "rfq-documents": (BidDocument, SALES, "bid actor filename mime checksum data"),
     "rfq-files": (
         RfqFile,
         SALES,

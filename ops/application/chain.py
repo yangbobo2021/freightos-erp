@@ -43,6 +43,13 @@ def links(req, job):
                 yield Link("source", "inbox", Q(pk=mail), "number", "subject")
                 yield Link("source", "attachments", Q(enquiry_id=mail), "filename", "kind")
                 yield Link("source", "replies", Q(enquiry_id=mail), "subject", "sender")
+                yield Link("source", "rfq-files", Q(enquiry_id=mail), "id", "next_step")
+                yield Link("source", "rfq-events", Q(enquiry_id=mail), "kind", "evidence")
+                yield Link("pricing", "rfq-bids", Q(enquiry_id=mail), "number", "supplier")
+                yield Link(
+                    "pricing", "rfq-documents", Q(bid__enquiry_id=mail), "filename", "checksum"
+                )
+                yield Link("pricing", "rfq-selections", Q(quote_id=job.quote_id), "bid", "reason")
             if source["rate_id"]:
                 yield Link(
                     "pricing", "rates", Q(pk=source["rate_id"]), "number", "carrier", "reference"

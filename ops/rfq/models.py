@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 from django.db import models as m
 
-from ..models import Enquiry, Membership, Record
+from ..models import Enquiry, Membership, Numbered, Quote, Record
 
 P = m.PROTECT
 
@@ -69,3 +69,62 @@ class RfqEvent(Record):
     class Meta:
         ordering = ["-pk"]
         indexes = [m.Index(fields=["workspace", "enquiry", "-id"])]
+
+
+class SupplierBid(Numbered):
+    """One response to one supplier request, scoped to the checked cargo."""
+
+    enquiry = m.ForeignKey(Enquiry, on_delete=P, related_name="bids")
+    edition = m.PositiveIntegerField()
+    cargo = m.JSONField()
+    party = m.JSONField(default=dict)
+    supplier = m.CharField(max_length=100)
+    service = m.CharField(max_length=200)
+    requester = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    channel = m.CharField(max_length=20)
+    request_proof = m.CharField(max_length=600)
+    due_at = m.DateTimeField()
+    status = m.CharField(max_length=16, default="pending")
+    response_proof = m.CharField(max_length=600, blank=True)
+    responded_at = m.DateTimeField(null=True)
+    received_by = m.ForeignKey(Membership, on_delete=P, related_name="+", null=True)
+    terms = m.JSONField(default=dict)
+    withdrawn = m.CharField(max_length=600, blank=True)
+
+    class Meta(Numbered.Meta):
+        indexes = [m.Index(fields=["workspace", "enquiry", "status"])]
+        constraints = [
+            *Numbered.Meta.constraints,
+            m.CheckConstraint(
+                name="rfq_supplier_state",
+                condition=(
+                    m.Q(status="pending", responded_at=None, received_by=None)
+                    | m.Q(
+                        status__in=["priced", "declined"],
+                        responded_at__isnull=False,
+                        received_by__isnull=False,
+                    )
+                    | (m.Q(status="withdrawn") & ~m.Q(withdrawn=""))
+                ),
+            ),
+        ]
+
+
+class BidSelection(Record):
+    bid = m.ForeignKey(SupplierBid, on_delete=P, related_name="selections")
+    quote = m.OneToOneField(Quote, on_delete=P, related_name="selection")
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    reason = m.CharField(max_length=600)
+    procurement = m.JSONField()
+
+
+class BidDocument(Record):
+    bid = m.ForeignKey(SupplierBid, on_delete=P, related_name="documents")
+    actor = m.ForeignKey(Membership, on_delete=P, related_name="+")
+    filename = m.CharField(max_length=200)
+    mime = m.CharField(max_length=120)
+    checksum = m.CharField(max_length=64)
+    data = m.BinaryField()
+
+    class Meta:
+        constraints = [m.UniqueConstraint(fields=["bid", "checksum"], name="rfq_bid_unique_file")]
