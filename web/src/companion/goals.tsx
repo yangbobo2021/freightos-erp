@@ -59,11 +59,13 @@ function Source({
 }: Props & { card: Capability; showTitle: boolean; hasText: boolean }) {
   const { t } = useLang()
   const term = card.category === "term"
-  const linkName = card.record
-    ? t("定位入口", "Locate step")
-    : card.selection_required
-      ? t("选择记录", "Select record")
-      : t("打开查看", "Open")
+  const linkName = card.issue
+    ? t("核实前提", "Check prerequisites")
+    : card.record
+      ? t("定位入口", "Locate step")
+      : card.selection_required
+        ? t("选择记录", "Select record")
+        : t("打开查看", "Open")
   const contents = term ? (
     <>
       <p>{card.meaning}</p>

@@ -73,7 +73,12 @@ class Questions:
             work["thread"] = previous["work"]["uid"]
         if selection is not None:
             work["view"] = dict(
-                route="/rfqs" if subject == "inbox" else "/" + subject,
+                route="/rfqs"
+                if subject == "inbox"
+                else (
+                    "/work/" if subject in ("air-bookings", "air-files", "ocean-bookings") else "/"
+                )
+                + subject,
                 kind=subject,
                 selected=[dict(kind=subject, id=m["id"]) for m in selection],
             )

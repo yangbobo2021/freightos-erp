@@ -11,9 +11,12 @@ from ops.dialogue.models import WorkTurn
 from ops.interfaces import capabilities
 from ops.models import Charge, Membership, Payment, Remittance
 
+from .air import AirCase
+from .sea import SeaCase
 from .test_agent import AgentCase
 from .test_bigmodel import SETTINGS
 from .test_capability_dialogue import Questions, goal, proposed, review
+from .test_correspondence import IntakeCase
 from .test_crosspay import Foreign
 
 WHOLE = "cash.reverse"
@@ -223,3 +226,187 @@ class ModuleMigration(Questions, Foreign, AgentCase):
         self.assertNotIn(LINE, self.context()["paths"])
         self.assertNotIn("reverse", self.context()["actions"]["remittances"])
         self.assertNotIn(group["number"], unauthorised["answer"])
+
+    def test_cross_module_question_follows_the_cited_controls_in_both_languages(self):
+        plan = (
+            "air.space",
+            "air.confirm",
+            "air.prealert",
+            "ocean.submit",
+            "ocean.confirm",
+            "ocean.prealert",
+            "papers.verify",
+            "profit.report",
+            "bills.approval",
+        )
+        self.http.return_value = proposed(
+            *(goal("how", key, part=i) for i, key in enumerate(plan, 1))
+        )
+        text = "从哪儿向航空公司要位？哪儿记航司答复？空运进口预报呢？\n海上向船东要位呢？收到船东确认后要点哪？海外的海运预报怎么接？\n怎样对照装箱单核准？经营结果在哪核？业务账单怎么过审？"
+        reply = self.query(text)
+        self.assertEqual(reply["agent"]["pending"], 0, reply["answer"])
+        cards = [g["cards"][0] for g in reply["agent"]["goals"]]
+        self.assertEqual([c["key"] for c in cards], list(plan))
+        for expected, card in zip(
+            (
+                "登记订舱",
+                "承运确认",
+                "接收代理预报",
+                "登记订舱申请",
+                "登记订舱回执",
+                "接收海运预报",
+                "确认复核",
+                "实际业务毛利",
+                "复核并入账",
+            ),
+            cards,
+            strict=True,
+        ):
+            self.assertEqual(expected, card["route"][-1])
+        self.assertEqual(cards[0]["to"], "/work/air-files")
+        self.assertEqual(cards[1]["to"], "/work/air-bookings")
+        self.assertEqual(cards[3]["to"], "/work/ocean-bookings")
+        self.assertEqual(cards[7]["to"], "/analytics?report=profit")
+        self.http.return_value = proposed(
+            goal("how", "ocean.confirm"), goal("how", "papers.verify", part=2)
+        )
+        en = self.query(
+            "Where is the line's decision recorded? How can I reconcile the original with the extracted data?",
+            lang="en",
+        )
+        self.assertIn("Record carrier reply", en["answer"])
+        self.assertIn("Confirm review", en["answer"])
+        self.assertNotIn("interaction", en)
+        self.assertEqual(
+            [c["key"] for c in en["agent"]["choices"]], ["ocean.confirm", "papers.verify"]
+        )
+
+    def test_paths_and_next_steps_are_discoverable_without_permission_leaks(self):
+        self.http.return_value = proposed(goal("define", "air.request"))
+        result = self.query("航司的申请和确认是一个意思吗？")
+        public = self.context()
+        self.assertEqual(
+            [c["key"] for c in result["agent"]["choices"]],
+            ["air.space", "air.confirm", "air.prealert"],
+        )
+        for module in capabilities.MODULES:
+            for path in module.PATHS:
+                self.assertIn(path.key, public["paths"])
+                self.assertTrue(path.to.startswith("/") and "//" not in path.to)
+                self.assertFalse(any(not value for value in public["paths"][path.key]))
+                for step in path.follows:
+                    self.assertIn(step, public["paths"])
+            for name, keys in module.SUGGESTIONS.items():
+                self.assertIn(name, public["terms"])
+                for key in keys:
+                    self.assertIn(key, public["paths"])
+        Membership.objects.filter(pk=self.me.pk).update(role="ops", version=self.me.version + 1)
+        self.grant = next(
+            ws["chat_scope"]
+            for ws in self.call("get", "session")["workspaces"]
+            if ws["id"] == self.workspace.pk
+        )
+        self.http.return_value = proposed(
+            goal("how", "air.space"), goal("how", "profit.report", part=2)
+        )
+        output = self.query("去哪儿要航空舱位？毛利在哪看？")
+        self.assertEqual(output["agent"]["pending"], 1)
+        for forbidden in (
+            "profit.report",
+            "cash.reverse",
+            "offer.approve",
+            "rfq.rates",
+            "bills.approval",
+        ):
+            self.assertNotIn(forbidden, self.context()["paths"])
+        self.assertNotIn("/analytics", output["answer"])
+        self.assertIn("智能选路", output["answer"])
+
+
+@override_settings(**SETTINGS)
+class AirPaths(Questions, AirCase, AgentCase):
+    def test_confirmation_is_available_only_while_the_actual_booking_is_pending(self):
+        self.setup_file()
+        order = self.book([self.flight()])
+        self.http.return_value = proposed(goal("inspect", "air.confirm"))
+        before = self.query("能录航司回执了吗？", selection=[order], subject="air-bookings")
+        line = before["agent"]["goals"][0]
+        self.assertEqual(line["status"], "grounded", before["answer"])
+        self.assertEqual(line["cards"][0]["to"], order["link"])
+        self.assertIn("承运确认", str(self.view(order)["commands"]))
+        self.act(order, "accept", {"evidence": "Accepted space"})
+        after = self.query("现在呢？", before, selection=[order], subject="air-bookings")
+        row = after["agent"]["goals"][0]
+        self.assertEqual(row["status"], "blocked")
+        self.assertEqual(row["cards"][0]["changed"], "version")
+        self.assertNotIn("承运确认", str(self.view(order)["commands"]))
+
+
+@override_settings(**SETTINGS)
+class OceanPaths(Questions, SeaCase, AgentCase):
+    def test_ocean_carrier_reply_and_application_match_visible_steps(self):
+        booking = self.booking()
+        self.attach(booking, self.job())
+        self.http.return_value = proposed(
+            goal("inspect", "ocean.submit"), goal("inspect", "ocean.confirm", part=2)
+        )
+        question = "可以报送了吗？可以登记回执了吗？"
+        check = dict(selection=[booking], subject="ocean-bookings")
+        first = self.query(question, **check)
+        self.assertEqual([g["status"] for g in first["agent"]["goals"]], ["grounded", "blocked"])
+        self.assertIn("登记订舱申请", str(self.view(booking)["commands"]))
+        self.request(booking)
+        sent = self.query(question, first, **check)
+        self.assertEqual([g["status"] for g in sent["agent"]["goals"]], ["blocked", "grounded"])
+        self.assertIn("登记订舱回执", str(self.view(booking)["commands"]))
+        self.response(booking)
+        self.assertNotIn("登记订舱回执", str(self.view(booking)["commands"]))
+
+
+@override_settings(**SETTINGS)
+class TradePaths(Questions, IntakeCase, AgentCase):
+    def test_advice_changes_on_quote_approval_and_document_archive(self):
+        _, item = self.data()
+        quote = self.quote(item)
+        self.http.return_value = proposed(
+            goal("inspect", "offer.approve"), goal("inspect", "offer.issue", part=2)
+        )
+        text = "这版可批准吗？能登记出具了吗？"
+        scope = dict(selection=[quote], subject="quotes")
+        before = self.query(text, **scope)
+        self.assertEqual([g["status"] for g in before["agent"]["goals"]], ["grounded", "blocked"])
+        self.call(
+            "post",
+            f"quotes/{quote['id']}/review",
+            dict(decision="approved"),
+            version=quote["version"],
+        )
+        after = self.query(text, before, **scope)
+        self.assertEqual([g["status"] for g in after["agent"]["goals"]], ["blocked", "grounded"])
+        job = self.create(
+            "shipments",
+            dict(
+                origin="CNSHA",
+                destination="DEHAM",
+                equipment="20GP",
+                quantity=1,
+                customer=self.client_org["id"],
+            ),
+        )
+        paper = self.create(
+            "documents", dict(shipment=job["id"], kind="packing", text="Packages: 9")
+        )
+        self.http.return_value = proposed(goal("inspect", "papers.verify"))
+        scope = dict(selection=[paper], subject="documents")
+        first = self.query("Can I check this packing list?", lang="en", **scope)
+        self.assertEqual(first["agent"]["goals"][0]["status"], "grounded")
+        self.assertNotIn("Packages: 9", str(self.packets()))
+        self.call(
+            "post",
+            f"documents/{paper['id']}/archive",
+            dict(reason="Superseded"),
+            version=paper["version"],
+        )
+        newer = self.query("这个还能复核吗？", first, **scope)
+        self.assertEqual(newer["agent"]["goals"][0]["status"], "blocked")
+        self.assertIn("归档", newer["answer"])

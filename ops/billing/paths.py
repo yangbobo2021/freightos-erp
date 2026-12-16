@@ -16,7 +16,7 @@ from ..report_read import consistent_read
 from . import reversals
 
 REMITTANCES = "收付流水|Remittances"
-CHARGES = "费用结算|Charges"
+CHARGES = "费用结算|Billing"
 HISTORY = "核销流水|Settlements"
 ENTRY = "收付款详情|Payment details"
 

@@ -3,10 +3,14 @@
 
 from ..actions.directory import Directory
 from ..billing import paths as accounting
+from ..boards import paths as bookings
+from ..dossiers import paths as documents
+from ..metrics import paths as analytics
 from ..rfq import paths as procurement
+from ..sales import paths as sales
 from . import commands
 
-MODULES = (procurement, accounting)
+MODULES = (procurement, sales, bookings, documents, accounting, analytics)
 
 
 def directory(request, en):

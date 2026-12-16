@@ -2,6 +2,8 @@
 """Paths and bounded observations supplied by the enquiry desk."""
 
 from ..actions.guidance import Path
+from ..foundation.fingerprints import digest
+from ..models import Enquiry
 from ..report_read import consistent_read
 from .detail import details
 from .progress import records
@@ -42,10 +44,67 @@ def observe(path, request, selected, now, en, prepare):
     )
     if prepare and path.key == "rfq.supplier" and not block:
         observation["document"] = row["supplier_draft"].get("en" if en else "zh", "")
+    if block and row["stage"] in ("review", "supplement"):
+        observation["to"] = f"/inbox/{row['id']}"
     return observation
 
 
+@consistent_read
+def source(path, request, selected, now, en, prepare):
+    item = Enquiry.objects.filter(workspace=request.workspace, pk=selected).first()
+    if not item:
+        return {}
+    return dict(
+        record=item.number,
+        version=item.version,
+        to=f"/inbox/{item.pk}",
+        basis=digest([item.version, item.edition, item.state]),
+        issue=("The enquiry is closed." if en else "询价已结束。")
+        if item.state in ("won", "archived")
+        else "",
+    )
+
+
 PATHS = (
+    Path(
+        "rfq.verify",
+        "核对客户来件与补件|Verify an enquiry and amendments",
+        "/inbox",
+        (
+            "委托收件箱|Inbox",
+            "委托原文|Original message",
+            "识别与复核|Extract & review",
+            "确认复核|Confirm review",
+        ),
+        "核对委托与最新补件、客户、起讫地、货量和时限，逐项解决差异。|Check the current message, amendments, customer, routing, quantities and deadlines. Resolve discrepancies.",
+        "保存本版核对结果与原件依据，仍须另行报价。|Save this review with original evidence. A quote is a separate step.",
+        "inbox.review",
+        "inbox",
+        follows=("rfq.rates", "rfq.supplier"),
+        inspect=source,
+        reference="E",
+    ),
+    Path(
+        "rfq.follow",
+        "跟进客户与补充资料|Follow up with the customer",
+        "/rfqs",
+        (ROOT, DETAIL, "登记跟进|Log follow-up"),
+        "询价在办，按实际联系或内部跟进记录凭据。客户补件用登记补件。|Open enquiry. Record actual contact or an internal follow-up. Use Add reply for additional material.",
+        "记录渠道、凭据及跟进计划。补件后须核对最新委托。|Record channel, evidence and follow-up plan. Review new material separately.",
+        "rfqs.contact",
+        "inbox",
+        follows=("rfq.verify",),
+    ),
+    Path(
+        "rfq.end",
+        "登记询价流失|Record an enquiry loss",
+        "/rfqs",
+        (ROOT, DETAIL, "登记流失|Record loss"),
+        "在办询价，当前经办人有权处理，已核实客户结论和相关报价。|Open and assigned or authorised. Verify the customer decision and related quotes.",
+        "保留原因和记录，核实受影响的有效报价后方可结束跟进。|Record the reason and review affected active offers before closing.",
+        "rfqs.loss",
+        "inbox",
+    ),
     Path(
         "rfq.rates",
         "比选有效运价|Compare valid tariffs",
@@ -131,6 +190,12 @@ PATHS = (
 )
 
 SUGGESTIONS = {
+    "rfq.review": ("rfq.verify",),
+    "rfq.supplement": ("rfq.verify",),
+    "rfq.waiting": ("rfq.follow", "rfq.verify"),
+    "rfq.revise": ("offer.reprice",),
+    "rfq.declined": ("rfq.follow", "rfq.end"),
+    "rfq.expired": ("rfq.follow", "rfq.end"),
     "rfq.source": ("rfq.rates", "rfq.supplier"),
     "rfq.buying": ("rfq.reply", "rfq.compare"),
     "rfq.price": ("rfq.compare", "rfq.select"),

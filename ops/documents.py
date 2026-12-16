@@ -410,6 +410,15 @@ class Original(DocumentSerializer):
         exclude = ("workspace", "data")
 
 
+def reviewable(doc):
+    ensure_open(doc.shipment)
+    if doc.archived_reason:
+        raise ValidationError("已归档单证不可更改。")
+    optional.protect_document(doc)
+    if doc.certificates.filter(state__in=("received", "verified")).exists():
+        raise ValidationError("已经作为签发凭据，请先登记原证明撤销。")
+
+
 class Documents(ReadRecords):
     action_roles = {"prepare_cargo": Cargo.write_roles, "adopt": Cargo.write_roles}
     write_roles = (*DESK, "warehouse", "dispatch", "customs")
@@ -503,12 +512,7 @@ class Documents(ReadRecords):
     @action(detail=True, methods=["post"])
     def review(self, request, pk=None):
         doc = self.get_object()
-        ensure_open(doc.shipment)
-        if doc.archived_reason:
-            raise ValidationError("已归档单证不可更改。")
-        optional.protect_document(doc)
-        if doc.certificates.filter(state__in=("received", "verified")).exists():
-            raise ValidationError("已经作为签发凭据，请先登记原证明撤销。")
+        reviewable(doc)
         before = doc.fields
         fields = normalize_fields(request.data.get("fields"), FIELDS)
         evidence = proposal_evidence(request, doc, fields)
