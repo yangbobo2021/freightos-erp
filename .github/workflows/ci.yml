@@ -109,6 +109,7 @@ jobs:
           # don't exhaust one user's minute of requests across unrelated suites.
           npm --prefix web run e2e -- tests/dialogue.spec.ts
           npm --prefix web run e2e -- tests/guidance.spec.ts
+          npm --prefix web run e2e -- tests/capabilities.spec.ts
           npm --prefix web run e2e -- tests/explore.spec.ts tests/provenance.spec.ts tests/native.spec.ts
           PORTFOLD_BROWSER_PROVIDER=none npm --prefix web run e2e -- tests/dialogue.spec.ts tests/guidance.spec.ts -g "An unconnected assistant|Business definitions"
 
