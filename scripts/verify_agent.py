@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
-"""Reconcile a saved live run locally. Never call a provider or create a business record."""
+"""Reconcile saved live runs locally. Never call a provider or create a business record."""
 
 import argparse
 import json
@@ -142,7 +142,7 @@ def check_answer(row):
     return len(goals)
 
 
-def reconcile(folder, requested):
+def reconcile(folder):
     report = json.loads((folder / "report.json").read_text())
     require(
         report["mode"] == "live"
@@ -162,7 +162,8 @@ def reconcile(folder, requested):
     )
     journeys = report["journeys"]
     require(
-        set(requested or QUESTIONS) <= set(journeys) <= QUESTIONS.keys()
+        bool(journeys)
+        and set(journeys) <= QUESTIONS.keys()
         and len(set(journeys)) == len(journeys),
         "Journeys are missing or repeated.",
     )
@@ -226,6 +227,7 @@ def reconcile(folder, requested):
         mode="recheck_saved_live_evidence",
         run=folder.name,
         commit=revision,
+        assets=report["assets"],
         journeys=journeys,
         questions=len(answers),
         goals=total,
@@ -301,7 +303,7 @@ def main():
         action="store_true",
         help="Run local Playwright coverage with simulated transport only.",
     )
-    parser.add_argument("run", nargs="?", help="Directory name from scripts/check_agent.py --live")
+    parser.add_argument("run", nargs="*", help="Directory names from scripts/check_agent.py --live")
     parser.add_argument(
         "--require",
         choices=list(QUESTIONS),
@@ -318,23 +320,57 @@ def main():
             print(f"FAIL offline UI verification: {exc}", file=sys.stderr)
             return 1
         return 0
-    if not re.fullmatch(r"\d{8}T\d{6}Z-[a-f0-9]{6}", args.run or ""):
-        parser.error("Expected a saved live run ID")
+    if not args.run or any(not re.fullmatch(r"\d{8}T\d{6}Z-[a-f0-9]{6}", r) for r in args.run):
+        parser.error("Expected one or more saved live run IDs")
     base = ROOT / ".local" / "agent-checks"
-    folder = base / args.run
     try:
+        require(len(args.run) <= len(QUESTIONS), "Too many runs.")
+        folders = [base / run for run in args.run]
+        summaries, answers, journeys = [], [], []
+        for folder in folders:
+            require(
+                folder.is_dir()
+                and not folder.is_symlink()
+                and not any(p.is_symlink() for p in folder.iterdir()),
+                "Not a saved run.",
+            )
+            run = reconcile(folder)
+            summaries.append(run)
+            answers.extend(json.loads((folder / "browser.json").read_text()))
+            journeys.extend(run["journeys"])
         require(
-            folder.is_dir()
-            and not folder.is_symlink()
-            and not any(p.is_symlink() for p in folder.iterdir()),
-            "Not a saved run.",
+            len({(s["commit"], s["assets"]) for s in summaries}) == 1,
+            "Run revisions or frontend builds differ.",
         )
-        summary = reconcile(folder, args.require)
-        summary["copy_checks"] = verify_copy(json.loads((folder / "browser.json").read_text()))
+        require(
+            set(args.require or QUESTIONS) <= set(journeys) and len(journeys) == len(set(journeys)),
+            "Required journeys are missing or repeated across runs.",
+        )
+        summary = dict(
+            mode="recheck_saved_live_evidence",
+            runs=summaries,
+            journeys=journeys,
+            **{
+                k: sum(s[k] for s in summaries)
+                for k in (
+                    "questions",
+                    "goals",
+                    "actual_calls",
+                    "new_calls",
+                    "input_tokens",
+                    "output_tokens",
+                    "screenshots",
+                )
+            },
+            copy_checks=verify_copy(answers),
+        )
         dest = os.environ.get("ACCEPTANCE_EVIDENCE_DIR")
         if dest:
-            for name in ["report.json", *evidence_digests(folder)]:
-                shutil.copyfile(folder / name, Path(dest) / name)
+            for folder in folders:
+                target = Path(dest) / folder.name
+                target.mkdir(exist_ok=False)
+                for name in ["report.json", *evidence_digests(folder)]:
+                    shutil.copyfile(folder / name, target / name)
         print(json.dumps(summary, ensure_ascii=False, indent=2))
     except CheckFailed as exc:
         print(f"FAIL {exc}", file=sys.stderr)
