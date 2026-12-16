@@ -12,6 +12,24 @@ NUMBER = re.compile(r"(?<![a-z0-9])([a-z]{1,5})(\d{7,20})(?![a-z0-9])", re.I | r
 QUOTED = re.compile(r'「([^」\n]+)」|【([^】\n]+)】|“([^”\n]+)”|"([^"\n]+)"')
 
 
+def system_result(catalog, row):
+    """A draft, observation or action entry cannot carry a model-authored receipt.
+
+    Both planning and verification use the same rule. A module's correspondence
+    operation can show an action on a specific record without there being any
+    evidence the user made contact. Keep instructions for unbound procedures.
+    """
+    if row["kind"] in ("prepare", "inspect"):
+        return True
+    for card in row["cards"]:
+        if card.get("entry_only"):
+            return True
+        path = catalog.paths.get(card["key"])
+        if card.get("record") and path and path.draft:
+            return True
+    return False
+
+
 def sourced_labels(prose, cards, source):
     # A quoted control must occur in the actual product data or in the
     # user's question. Never let a model supply its own navigation target.

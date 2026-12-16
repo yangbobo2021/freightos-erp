@@ -210,6 +210,8 @@ N01 N04 N05 N06,ops/tests/test_capability_transfer.py::ModuleMigration.test_path
 N03 N04 N05,ops/tests/test_capability_transfer.py::AirPaths.test_confirmation_is_available_only_while_the_actual_booking_is_pending
 N03 N04 N05,ops/tests/test_capability_transfer.py::OceanPaths.test_ocean_carrier_reply_and_application_match_visible_steps
 N03 N04 N05,ops/tests/test_capability_transfer.py::TradePaths.test_advice_changes_on_quote_approval_and_document_archive
+N03 N04 N13,ops/tests/test_capability_contact.py::ContactBoundary.test_available_action_does_not_supply_contact_or_evidence
+N03 N04 N13,ops/tests/test_capability_contact.py::ContactBoundary.test_proposed_alternative_document_cannot_manufacture_contact
 N13,ops/tests/test_capability_transfer.py::LiveIsolation.test_sample_writers_require_the_real_connection_to_a_new_training_database
 N04 N05 N06 N10 N11 N12 N13,web/tests/capabilities.spec.ts::two distinct procedures lead to the matched tariff form and supplier section
 N04 N05 N10 N11 N13,web/tests/capabilities.spec.ts::an unavailable control and a missing goal remain explicit on a narrow screen

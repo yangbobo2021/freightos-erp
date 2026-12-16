@@ -222,6 +222,8 @@ def available(ctx, q, goal, parts, results, rows):
             elif kind in ("read", "inspect") and not card.get("record"):
                 issue(row, q, "scope")
         row["cards"].append(card)
+    if evidence.system_result(ctx.catalog, row):
+        return row
     if row["status"] not in ("pending", "blocked") and kind != "read" and not row["reads"]:
         if valid and evidence.sourced_labels(prose, row["cards"], source):
             row["text"] = prose
@@ -323,6 +325,9 @@ def feedback(ctx, q, parts, rows):
     for item in review:
         row = rows[item["id"] - 1]
         if item["supported"]:
+            if evidence.system_result(ctx.catalog, row):
+                row["reviewed"] = True
+                continue
             if (
                 item["text"].strip()
                 and row["status"] != "blocked"

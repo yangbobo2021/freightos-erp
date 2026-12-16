@@ -279,7 +279,13 @@ class CapabilityDialogue(Questions, DeskTools, IntakeCase, AgentCase):
         self.assertEqual(self.http.call_count, 2)
         self.assertEqual([c["scope"] for c in reply["model_calls"]], ["context", "tool_results"])
         self.assertEqual([c["status"] for c in reply["model_calls"]], ["returned", "returned"])
-        self.assertIn("核实服务范围后另行联系。", reply["answer"])
+        # Review can confirm support, but never author the state of a draft.
+        checked = reply["agent"]["goals"][0]
+        self.assertTrue(checked["reviewed"])
+        self.assertEqual(checked["text"], "")
+        self.assertNotIn("核实服务范围后另行联系。", reply["answer"])
+        self.assertNotIn("草拟后由经办人核对。", reply["answer"])
+        self.assertIn("登记只记录已发生的联系，不会发信", reply["answer"])
         self.assertIn("CNPVG", reply["answer"])
         self.assertNotIn("CNPVG", str(self.packets()))
         self.assertEqual(set(self.packets()[1]), {"question", "parts", "observations"})

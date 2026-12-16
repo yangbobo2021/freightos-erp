@@ -83,6 +83,10 @@
 
 当同一对象的操作说明和影响核实分别回答时，系统应按前置关系排列，保留每项目标，并对相同版本的同一影响只展示一份余额变化 [[capabilities-12](#capabilities-12)]。
 
+### capabilities-26
+
+当操作处于文稿准备、表单准备或当前记录检查阶段时，助手应以业务模块核实的内容说明办理状态，禁止规划和回查中的自由文字替代实际联络凭据或操作回执 [[capabilities-5](#capabilities-5)]。
+
 ## 验证
 
 ### capabilities-9
@@ -104,6 +108,10 @@
 ### capabilities-13
 
 集成测试应核对依赖无法满足时的独立回答 [[capabilities-11](#capabilities-11)]、授权范围内的更正测算 [[capabilities-12](#capabilities-12)] 和相关目标下预览去重 [[capabilities-25](#capabilities-25)]。
+
+### capabilities-27
+
+集成测试应核对真实联络缺失时的登记边界 [[capabilities-26](#capabilities-26)]，分别验证首轮、回查与原业务提交，保留合法草稿并阻止虚假办理声明及写入。
 
 ### capabilities-10
 

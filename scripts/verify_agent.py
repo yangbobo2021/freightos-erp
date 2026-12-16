@@ -133,6 +133,8 @@ def check_answer(row):
             and "DEFRA" in doc
             and "星桥样品贸易" not in doc
             and "4.20" not in doc
+            and all(g["kind"] == "prepare" and not g["text"] for g in goals)
+            and "登记只记录已发生的联系，不会发信" in row["answer"]
             and row["sameThread"]
             and row["editRestored"],
             "Missing draft or handover.",
