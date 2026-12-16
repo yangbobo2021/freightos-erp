@@ -10,7 +10,7 @@ from django.utils import timezone
 from .. import pricing
 from ..access import Conflict
 from ..models import Quote
-from ..money import unit_text
+from ..money import formatted, unit_text
 
 CARGO = (
     "mode",
@@ -88,6 +88,33 @@ def amount(bid):
     return dict(total=str(cost), base=str(lines[0]["buy"]), units=str(lines[0]["units"]))
 
 
+def cohort(service, currency):
+    return service.strip().casefold(), currency
+
+
+def tradeoffs(rows):
+    """Show the earliest low-cost option and the least costly earliest arrival."""
+    groups = defaultdict(list)
+    for r in rows:
+        if r["tags"] and not r["block"]:
+            groups[cohort(r["service"], r["terms"]["currency"])].append(r)
+
+    def cost(r):
+        return Decimal(r["terms"]["total"])
+
+    for (_, currency), group in groups.items():
+        low = min(group, key=lambda r: (cost(r), r["arrival"]))
+        fast = min(group, key=lambda r: (r["arrival"], cost(r)))
+        yield dict(
+            service=low["service"],
+            low=low,
+            fast=fast,
+            ties=sum(len(r["tags"]) == 2 for r in group),
+            premium=currency + " " + formatted(cost(fast) - cost(low), currency),
+            days=(low["arrival"] - fast["arrival"]).days,
+        )
+
+
 def compare(item, now, active):
     rows = []
     groups = defaultdict(list)
@@ -129,7 +156,7 @@ def compare(item, now, active):
         if terms:
             row["arrival"] = window(bid, today)[0]
             if not block:
-                groups[(bid.service.casefold().strip(), terms["currency"])].append(row)
+                groups[cohort(bid.service, terms["currency"])].append(row)
         rows.append(row)
     for choices in groups.values():
         cheapest = min(Decimal(r["terms"]["total"]) for r in choices)

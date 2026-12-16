@@ -253,6 +253,74 @@ class EnquiryQuestions(DeskTools, Act, IntakeCase, AgentCase):
         self.assertEqual(self.match(self.ask("我的在办询价"), 1)["owner"], str(self.me.pk))
         self.assertFalse(Shipment.objects.exists())
 
+    def test_supplier_comparison_checks_all_bids_and_preserves_tradeoffs_and_ties(self):
+        m = self.checked(2)
+        view = dict(
+            route=f"/rfqs/{m['id']}", kind="inbox", selected=[dict(kind="inbox", id=m["id"])]
+        )
+
+        def record(supplier, cost, days, currency="USD", service="Airport"):
+            bid = self.command(
+                self.desk(m),
+                "source",
+                dict(
+                    supplier=supplier,
+                    service=service,
+                    due_at=ahead(120),
+                    channel="email",
+                    evidence="Request",
+                ),
+            )["bid"]
+            self.command(
+                self.desk(m),
+                "bid",
+                dict(
+                    bid=bid,
+                    status="priced",
+                    evidence="Confirmation",
+                    terms=dict(
+                        currency=currency,
+                        carrier="Airline",
+                        rate_basis="job",
+                        buy=cost,
+                        valid_until=str(self.day + timedelta(days=9)),
+                        transit_days=days,
+                    ),
+                ),
+            )
+            return bid
+
+        low = record("Regular", "562.50", 4)
+        record("Other currency", "30", 1, currency="EUR")
+        record("Trucking", "20", 1, service="Door")
+        prompt = "比选这份询价的供应商回价"
+        singletons = self.ask(prompt, view=view)
+        self.assertIn("没有同服务、同币种", singletons["answer"])
+        fast = record("Express", "627.60", 2, service="AIRPORT")
+        for i in range(10):
+            record(f"Extra {i}", "700.00", 5)
+        answer = self.ask(prompt, view=view)
+        self.assertIn("早 2 天", answer["answer"])
+        self.assertIn("多 USD 65.10", answer["answer"])
+        self.assertIn("14", answer["answer"])
+        self.assertIn("10", answer["answer"])
+        self.assertEqual(len(answer["proof"]["rows"]), 10)
+        for key, label in [(low, "Regular"), (fast, "Express")]:
+            self.assertTrue(WorkReference.objects.filter(kind="rfq-bids", target=key).exists())
+            entry = next(r for r in answer["proof"]["rows"] if label in r["label"])
+            self.assertEqual(entry["to"], f"/rfqs/{m['id']}#bid-{key}")
+        self.command(self.desk(m), "withdraw", dict(bid=fast, evidence="Capacity withdrawn"))
+        changed = self.ask("Compare supplier bids for this enquiry", view=view, lang="en")
+        self.assertIn("Regular", changed["answer"])
+        self.assertNotIn("65.10", changed["answer"])
+        self.assertIn("lowest", changed["answer"])
+        record("Same terms", "562.50", 4)
+        tied = self.ask(prompt, view=view)
+        self.assertIn("2 份回价并列", tied["answer"])
+        self.assertNotIn("多 USD", tied["answer"])
+        self.assertFalse(Quote.objects.exists())
+        self.assertFalse(Shipment.objects.exists())
+
     def test_provider_receives_no_implicit_party_or_prices_and_runs_the_same_read(self):
         m = self.checked(1)
         bid = self.command(

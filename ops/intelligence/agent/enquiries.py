@@ -15,6 +15,7 @@ from ...rfq.analytics import REASONS
 from ...rfq.detail import details
 from ...rfq.guidance import intake
 from ...rfq.progress import STAGES, records
+from ...rfq.purchase import tradeoffs
 from ...rfq.query import browse
 from . import calendar
 from . import rfq_terms as terms
@@ -92,30 +93,86 @@ def freeze(ctx, read):
     return value
 
 
-def bid_rows(item, q):
-    rows = []
-    for bid in item["bids"][:LIMIT]:
-        price = bid["terms"]
-        value = []
-        if price:
-            value.extend(
-                (
-                    price["currency"] + " " + price["total"],
-                    price["carrier"],
-                    str(bid["arrival"] or "—"),
-                )
+def comparisons(item, q, values):
+    bids = item["bids"]
+    groups = list(tradeoffs(bids))
+    if not groups and sum(not b["block"] for b in bids) > 1:
+        values.append(
+            q.t(
+                "没有同服务、同币种的可比回价。",
+                "No two eligible bids share a service and currency.",
             )
-            if "cost" in bid["tags"]:
-                value.append(q.t("同组最低", "Lowest in group"))
-            if "speed" in bid["tags"]:
-                value.append(q.t("同组最快", "Fastest in group"))
-        note = BLOCKS.get(bid["block"], "可用|Available").split("|")[q.en]
+        )
+    leaders = {}
+    for group in groups[:3]:
+        low, fast = group["low"], group["fast"]
+        for option in (low, fast):
+            leaders[option["id"]] = option
+        name = low["supplier"]
+        service = group["service"] + " · " + low["terms"]["currency"]
+        days, amount, ties = group["days"], group["premium"], group["ties"]
+        if ties > 1:
+            sentence = q.t(
+                f"{service}，{ties} 份回价并列最低成本和最早预计到达。",
+                f"{service} has {ties} bids tied for lowest cost and earliest arrival.",
+            )
+        elif ties:
+            sentence = q.t(
+                f"{service}，{name} 成本最低且预计最早到达。",
+                f"For {service}, {name} offers both the lowest cost and earliest arrival.",
+            )
+        else:
+            other = fast["supplier"]
+            sentence = q.t(
+                f"{service}，{name} 成本最低。相比之下，{other} 预计早 {days} 天到达，多 {amount}。",
+                f"For {service}, {name} has the lowest cost. {other} is expected to arrive "
+                f"{days} {'day' if days == 1 else 'days'} earlier for {amount} more.",
+            )
+        values.append(sentence)
+    if len(groups) > 3:
+        values.append(
+            q.t(
+                f"共 {len(groups)} 个可比组，以上说明其中 3 组。",
+                f"Showing three of {len(groups)} comparable groups.",
+            )
+        )
+    if len(bids) > LIMIT:
+        values.append(
+            q.t(
+                f"已核对全部 {len(bids)} 份，列出 {LIMIT} 份，可打开询价查看全部依据。",
+                f"Checked all {len(bids)}. Showing {LIMIT}. Open the enquiry for all sources.",
+            )
+        )
+    for bid in bids:
+        if len(leaders) >= LIMIT:
+            break
+        leaders.setdefault(bid["id"], bid)
+    return list(leaders.values())
+
+
+def bid_rows(item, q, bids):
+    rows = []
+    for bid in bids:
+        price = bid["terms"]
+        value = bid["number"]
+        parts = []
+        if "cost" in bid["tags"]:
+            parts.append(q.t("同组最低", "Lowest in group"))
+        if "speed" in bid["tags"]:
+            parts.append(q.t("同组最快", "Fastest in group"))
+        if not parts:
+            parts.append(BLOCKS.get(bid["block"], "可用|Available").split("|")[q.en])
+        if price:
+            value = price["currency"] + " " + price["total"]
+            parts.append(price["carrier"])
+            if bid["arrival"]:
+                parts.append(q.t("预计到达 ", "ETA ") + str(bid["arrival"]))
         rows.append(
             dict(
                 label=bid["supplier"] + " · " + bid["service"],
-                value=" · ".join(value) or bid["number"],
-                note=note,
-                to=f"/rfqs/{item['id']}#suppliers",
+                value=value,
+                note=" · ".join(parts),
+                to=f"/rfqs/{item['id']}#bid-{bid['id']}",
             )
         )
     return rows
@@ -227,8 +284,9 @@ def single(ctx, q, text, lookup):
                 f"{n} of {count} supplier requests are usable. Costs and arrival estimates are compared only within the same service and currency.",
             )
         )
-        rows = bid_rows(row, q)
-        link.extend(dict(bid=b["id"]) for b in row["bids"][:LIMIT])
+        shown = comparisons(row, q, values)
+        rows = bid_rows(row, q, shown)
+        link.extend(dict(bid=b["id"]) for b in shown)
         if not count or "草稿" in text or "draft" in text:
             draft = row["supplier_draft"].get(q.t("zh", "en"))
             if draft:

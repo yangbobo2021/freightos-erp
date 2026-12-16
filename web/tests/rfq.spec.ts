@@ -1,5 +1,7 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { expect, type Page } from "@playwright/test"
+import { readFileSync } from "node:fs"
+import { fileURLToPath } from "node:url"
 import { day } from "../src/labels"
 import {
   button,
@@ -16,6 +18,8 @@ import {
   unique,
 } from "./support"
 
+const sample = (name: string) =>
+  fileURLToPath(new URL("../../docs/rfq-practice/" + name, import.meta.url))
 const phone = { width: 375, height: 812 }
 const desktop = { width: 1440, height: 960 }
 async function capture(p: Page, key: string) {
@@ -50,27 +54,72 @@ async function ask(p: Page, text: string) {
   return value.json()
 }
 
+async function supplier(
+  p: Page,
+  name: string,
+  carrier: string,
+  rate: string,
+  days: string,
+  expected: string,
+  file: string,
+) {
+  await open(p, "登记供应商询价", {
+    supplier: name,
+    service: "机场到机场",
+    evidence: "QY-017 询价邮件 " + name,
+  })
+  await act(p)
+  const bid = p.locator(".rq-bid").filter({ hasText: name })
+  await button(bid, "登记回价").click()
+  await fill(dialog(p), {
+    carrier,
+    buy: rate,
+    transit_days: days,
+    valid_until: day(12),
+    conditions: "仅内部核价",
+    evidence: "书面确认 " + file,
+  })
+  await field(dialog(p), "currency").selectOption("USD")
+  await button(dialog(p), "添加采购附加费").click()
+  await fill(dialog(p), { extra_item: "安检", extra_buy: "20.00" })
+  await preview(p)
+  // 1.3 m³ at 6,000 cm³/kg rounds up to 217 kg, above the 120 kg gross weight.
+  await expect(dialog(p).locator(".rq-impact")).toContainText("217.000")
+  await expect(dialog(p).locator(".rq-impact")).toContainText(expected)
+  await save(p, "确认执行")
+  await expect(bid).toContainText("USD " + expected)
+  await bid.locator("summary").click()
+  await button(bid, "上传回价原件").click()
+  await fill(dialog(p), { evidence: "原始回价" })
+  await field(dialog(p), "file").setInputFiles(sample(file))
+  return bid
+}
+
 test("an air export enquiry moves through a reviewed AI claim and supplier costing into one customer job", async ({
   page: p,
   add,
 }) => {
+  test.setTimeout(90000)
   const key = unique(),
     customer = "云桥印务 " + key,
-    subject = "上海浦东至法兰克福 · 空运出口 " + key,
     email = "team-" + key + "@example.org"
   await add("customers", { name: customer, email })
   await p.goto("/")
   await link(p.locator(".rail .nav-set").first(), "客户询价").click()
   await expect(p.locator("h1")).toHaveText("客户询价")
-  await open(p, "新建询价", {
-    subject,
-    sender: email,
-    body: "空运出口 PVG → FRA 普货 1 x LOOSE\n品名：纸张样品\n毛重：120 kg",
+  await open(p, "新建询价")
+  await button(dialog(p), "导入 .eml").click()
+  const message = readFileSync(sample("01-enquiry.eml"), "utf8").replace("rfq-qy017@example.org", email)
+  await field(dialog(p), "file").setInputFiles({
+    name: "01-enquiry.eml",
+    mimeType: "message/rfc822",
+    buffer: Buffer.from(message),
   })
   await save(p, "保存")
   await expect(p.locator(".rq-profile")).toContainText("待认领")
   const path = new URL(p.url()).pathname
   const start = await currentRecord(p, path)
+  expect(start.attachment_count).toBe(1)
   expect(start.first_at).toBeNull()
   expect(start.owner).toBeNull()
   await capture(p, "unclaimed")
@@ -99,15 +148,13 @@ test("an air export enquiry moves through a reviewed AI claim and supplier costi
   await p.setViewportSize(phone)
   await capture(p, "follow-up")
   await open(p, "登记补件", { evidence: "客户装箱单 " + key, body: "请参考最终装箱明细。" })
-  await field(dialog(p), "file").setInputFiles({
-    name: "confirmed.csv",
-    mimeType: "text/csv",
-    buffer: Buffer.from("件数,15\n体积,1.3 CBM\n"),
-  })
+  await field(dialog(p), "file").setInputFiles(sample("02-packing.csv"))
   await save(p, "保存补件")
   await expect(p.locator(".rq-profile")).toContainText("补件待核对")
   await link(p, "核对原件").click()
-  await expect(field(p, "volume")).toHaveValue("1.3")
+  await expect(field(p, "volume")).toHaveValue("1.300")
+  await expect(field(p, "weight")).toHaveValue("120")
+  await p.getByRole("checkbox", { name: "已核对原件、逐行换算及合计" }).check()
   const candidate = p.locator(".suggestions button").filter({ hasText: customer })
   if (await candidate.isVisible()) await candidate.click()
   await button(p, "确认复核").click()
@@ -115,41 +162,63 @@ test("an air export enquiry moves through a reviewed AI claim and supplier costi
   await link(p, "询价进度").click()
   await expect(p.locator(".rq-profile")).toContainText("待询运价")
   await p.setViewportSize(desktop)
-  await open(p, "登记供应商询价", {
-    supplier: "江海代理",
-    service: "机场到机场",
-    evidence: "询价邮件 " + key,
+  const low = await supplier(p, "江海代理", "Portfold Air", "2.50", "4", "562.50", "03-bid.txt")
+  // Hold the real refresh while a second supplier would otherwise use the old file.
+  let release!: () => void
+  const held = new Promise<void>((done) => {
+    release = done
   })
-  await act(p)
-  await expect(p.locator(".rq-bid")).toContainText("江海代理")
-  await open(p, "登记回价", {
-    carrier: "Portfold Air",
-    buy: "2.50",
-    transit_days: "4",
-    valid_until: day(12),
-    conditions: "仅内部核价",
-    evidence: "供应商书面确认 " + key,
-  })
-  await field(dialog(p), "currency").selectOption("USD")
-  await button(dialog(p), "添加采购附加费").click()
-  await fill(dialog(p), { extra_item: "安检", extra_buy: "20.00" })
-  await preview(p)
-  // 1.3 m³ at 6,000 cm³/kg rounds up to 217 kg, above the 120 kg gross weight.
-  await expect(dialog(p).locator(".rq-impact")).toContainText("217.000")
-  await expect(dialog(p).locator(".rq-impact")).toContainText("562.50")
-  await save(p, "确认执行")
-  await expect(p.locator(".rq-bid")).toContainText("USD 562.50")
-  await p.locator(".rq-bid summary").click()
-  await open(p, "上传回价原件", { evidence: "原始回价" })
-  await field(dialog(p), "file").setInputFiles({
-    name: "bid.txt",
-    mimeType: "text/plain",
-    buffer: Buffer.from("Portfold Air USD 2.5/kg"),
-  })
+  await p.route(
+    "**/api" + path + "/",
+    async (route) => {
+      await held
+      await route.continue()
+    },
+    { times: 1 },
+  )
+  try {
+    await save(p, "确认上传")
+    await expect(button(p, "登记供应商询价")).toBeDisabled()
+    await expect(button(p, "用回价起草报价")).toBeDisabled()
+    await expect(p.getByText("正在更新询价，请稍候。", { exact: true })).toBeVisible()
+  } finally {
+    release()
+  }
+  await expect(button(p, "登记供应商询价")).toBeEnabled()
+  await expect(button(low, "03-bid.txt")).toBeVisible()
+  await low.locator("summary").click()
+  const fast = await supplier(p, "远帆代理", "Portfold Express", "2.80", "2", "627.60", "04-bid.txt")
   await save(p, "确认上传")
-  await expect(p.locator(".rq-bid")).toContainText("bid.txt")
+  await expect(button(fast, "04-bid.txt")).toBeVisible()
+  await fast.locator("summary").click()
+  await expect(low).toContainText("同组最低")
+  await expect(fast).toContainText("同组最快")
+  await button(p, "辅助比选").click()
+  const compare = "比选这份询价的供应商回价"
+  await expect(dialog(p).getByLabel("业务问题")).toHaveValue(compare)
+  const comparison = await ask(p, compare)
+  expect(comparison.answer).toContain("早 2 天")
+  expect(comparison.answer).toContain("多 USD 65.10")
+  for (const value of ["同组最低", "同组最快", "562.50", "627.60"])
+    await expect(dialog(p)).toContainText(value)
   await capture(p, "sourcing")
-  await open(p, "用回价起草报价", {
+  await dialog(p).getByRole("link").filter({ hasText: "江海代理" }).click()
+  await expect(low).toHaveAttribute("aria-current", "true")
+  await expect(button(low, "03-bid.txt")).toBeVisible()
+  await expect(button(fast, "04-bid.txt")).not.toBeVisible()
+  await button(dialog(p), "收起助手").click()
+  await low.locator("summary").click()
+  await p.setViewportSize(phone)
+  await button(p, "打开助手").click()
+  await dialog(p).getByRole("link").filter({ hasText: "远帆代理" }).click()
+  await expect(dialog(p)).not.toBeVisible()
+  await expect(fast).toHaveAttribute("aria-current", "true")
+  await expect(button(fast, "04-bid.txt")).toBeVisible()
+  await expect(button(low, "03-bid.txt")).not.toBeVisible()
+  await capture(p, "bid-proof")
+  await p.setViewportSize(desktop)
+  await button(low, "用回价起草报价").click()
+  await fill(dialog(p), {
     sell: "4.00",
     customer_terms: "机场到机场，含安检",
     evidence: "符合交期及利润要求",
@@ -162,11 +231,13 @@ test("an air export enquiry moves through a reviewed AI claim and supplier costi
   await expect(p).toHaveURL(/\/quotes\/\d+$/)
   await open(p, "批准报价")
   await save(p)
+  await expect(p.locator("article.only-print")).toContainText("868.00")
   await expect(p.locator("article.only-print")).not.toContainText("江海代理")
+  await expect(p.locator("article.only-print")).not.toContainText("远帆代理")
   await expect(p.locator("article.only-print")).not.toContainText("仅内部核价")
   await open(p, "登记出具报价", { evidence: "已邮件发送 " + key })
   await save(p, "登记出具")
-  await open(p, "登记客户反馈", { evidence: "客户签字 " + key })
+  await open(p, "登记客户反馈", { evidence: readFileSync(sample("05-customer.txt"), "utf8") })
   await field(dialog(p), "kind").selectOption("accepted")
   await save(p, "保存反馈")
   await expect(p.locator(".client-reply")).toContainText("客户已接受")
@@ -180,6 +251,8 @@ test("an air export enquiry moves through a reviewed AI claim and supplier costi
   const job = Number(new URL(p.url()).pathname.split("/").pop())
   const after = await currentRecord(p, path)
   expect(after.shipment.id).toBe(job)
+  expect(after.bids).toHaveLength(2)
+  expect(after.attachment_count).toBe(2)
   expect(after.stage).toBe("won")
   expect(after.first_via).toBe("external")
   expect(after.issued_at).toBeTruthy()

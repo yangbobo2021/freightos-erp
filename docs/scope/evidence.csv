@@ -887,6 +887,7 @@ F115,web/tests/rfq.spec.ts::an air export enquiry moves through a reviewed AI cl
 F115,web/tests/rfq.spec.ts::an ocean import keeps the promised clock and original owner when a manager reopens a loss
 F115,web/tests/rfq.spec.ts::paste a request into the assistant and review the original before starting any clocks
 F115,web/tests/rfq.spec.ts::two sales desks preview the same air import but only one claim reaches the live file
+F116,ops/tests/test_enquiry_questions.py::EnquiryQuestions.test_supplier_comparison_checks_all_bids_and_preserves_tradeoffs_and_ties
 F116,ops/tests/test_offers.py::CustomerQuotes.test_deadline_basis_and_suspended_price
 F116,ops/tests/test_offers.py::CustomerQuotes.test_requote_request_stays_in_its_scope_and_internal_closure_is_distinct
 F116,ops/tests/test_offers.py::CustomerQuotes.test_sales_copy_keeps_billing_units_and_omits_purchase_only_costs
@@ -1694,6 +1695,7 @@ G016,ops/tests/test_enquiry_questions.py::EnquiryQuestions.test_provider_receive
 G016,ops/tests/test_enquiry_questions.py::EnquiryQuestions.test_real_enquiry_probe_requires_one_approved_read_and_no_external_followup
 G016,ops/tests/test_enquiry_questions.py::EnquiryQuestions.test_reasons_repeated_customers_and_equal_window_use_unique_checked_enquiries
 G016,ops/tests/test_enquiry_questions.py::EnquiryQuestions.test_revisions_are_not_additive_and_pending_acceptance_is_not_a_win
+G016,ops/tests/test_enquiry_questions.py::EnquiryQuestions.test_supplier_comparison_checks_all_bids_and_preserves_tradeoffs_and_ties
 G016,ops/tests/test_enquiry_questions.py::EnquiryQuestions.test_unsupported_conditions_do_not_expand_or_act_on_scope
 G016,ops/tests/test_impact.py::FollowCommercial.test_converted_business_keeps_original_confirmation_and_single_successor
 G016,ops/tests/test_loadsheet.py::Sheets.test_air_intake_requires_checked_sheet_for_ai_pricing_and_document

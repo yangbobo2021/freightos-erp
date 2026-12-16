@@ -693,7 +693,11 @@ export function Assistant({
                           ? (text) => void request(text, undefined, undefined, "plan")
                           : undefined
                       }
-                      close={entry.data.proof.agenda ? leaveWorklist : close}
+                      close={
+                        entry.data.proof.agenda || entry.data.proof.to?.startsWith("/rfqs")
+                          ? leaveWorklist
+                          : close
+                      }
                     />
                   )}
                   {entry.data.offers.map((rate) => (

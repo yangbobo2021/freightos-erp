@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { useState } from "react"
-import { Link } from "react-router-dom"
+import { useEffect, useRef, useState } from "react"
+import { Link, useLocation } from "react-router-dom"
 import { Clock3, FileUp, Plus, Sparkles, Truck } from "lucide-react"
 import { useApp, useLang } from "../api"
 import { money, states, timestamp } from "../labels"
@@ -49,13 +49,21 @@ export function Letter({
 
 function Option({ bid: b, row: r, show }: { bid: Bid; row: Dossier; show: Show }) {
   const { t } = useLang()
+  const { hash, key } = useLocation()
+  const selected = hash === "#bid-" + b.id
+  const proof = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    if (!selected || !proof.current) return
+    proof.current.open = true
+    proof.current.closest("article")?.scrollIntoView({ block: "start" })
+  }, [selected, key])
   const v = b.terms
   const price = !!v.currency
   const pending = b.status === "pending" && b.block === "pending"
   const eligible = !b.used.some((x) => x.state !== "void") && r.active
   const late = pending && Date.parse(b.due_at) < Date.parse(r.as_of)
   return (
-    <article className="rq-bid">
+    <article className="rq-bid" id={"bid-" + b.id} aria-current={selected || undefined}>
       <div className="rq-bid-title">
         <div>
           <b>{b.supplier}</b>
@@ -104,7 +112,7 @@ function Option({ bid: b, row: r, show }: { bid: Bid; row: Dossier; show: Show }
           {late ? t("回价已超时", "Reply overdue") : t("回价截止", "Reply due")} · {timestamp(b.due_at)}
         </div>
       ) : null}
-      <details>
+      <details ref={proof}>
         <summary>
           {t("计费条件与沟通凭据", "Pricing and contact evidence")} · {b.documents.length}{" "}
           {t("份原件", "files")}

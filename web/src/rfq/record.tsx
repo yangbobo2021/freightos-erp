@@ -509,14 +509,18 @@ export function RecordPage({ id }: { id: string }) {
   const returnTo =
     "/rfqs" + (typeof state?.filters === "string" && state.filters ? "?" + state.filters : "")
   return (
-    <div className="rq-desk">
+    <fieldset className="rq-desk rq-detail" aria-label={r.number} disabled={loading}>
       <Heading
         back={returnTo}
         title={r.subject}
         subtitle={
           <span>
             {r.number} · {t("来件版本", "Source version")} {r.edition + 1} · {t("核对时间", "As of")}{" "}
-            {timestamp(r.as_of)}
+            {loading ? (
+              <span role="status">{t("正在更新询价，请稍候。", "Updating enquiry. Please wait.")}</span>
+            ) : (
+              timestamp(r.as_of)
+            )}
           </span>
         }
         actions={
@@ -614,6 +618,6 @@ export function RecordPage({ id }: { id: string }) {
       {selected && (
         <CommandDialog row={selected.row} selection={selected.command} close={() => choose(undefined)} />
       )}
-    </div>
+    </fieldset>
   )
 }
