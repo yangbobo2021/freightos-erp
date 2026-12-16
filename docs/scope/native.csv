@@ -230,3 +230,7 @@ N02 N03 N04 N13,ops/tests/test_capability_transfer.py::AdvanceImpact.test_whole_
 N02 N03 N04 N13,ops/tests/test_capability_transfer.py::AdvanceImpact.test_partial_offset_refund_blocks_then_releases_the_remaining_allocation
 N13,ops/tests/test_quality.py::Metering.test_usage_groups_have_their_own_order_even_with_missing_model_receipts
 N03 N04 N05 N13,ops/tests/test_capability_contact.py::ContactBoundary.test_follow_up_checks_current_status_even_without_an_editable_document
+N02 N03 N04 N13,ops/tests/test_capability_contact.py::AirReply.test_method_preserves_pending_and_recorded_airline_reply
+N02 N03 N04 N13,ops/tests/test_capability_contact.py::OceanReply.test_reply_cannot_fill_or_overwrite_a_carrier_request
+N02 N03 N04 N13,ops/tests/test_capability_contact.py::CustomerOffer.test_approval_never_substitutes_for_actual_delivery
+N02 N03 N04 N13,ops/tests/test_capability_contact.py::CustomerOffer.test_customer_reply_cannot_be_created_or_replaced_by_a_model

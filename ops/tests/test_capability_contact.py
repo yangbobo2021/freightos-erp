@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
-"""A real supplier enquiry needs real contact, even when the requested action exists."""
+"""A method, a draft or an available command is never proof of actual contact."""
 
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -7,14 +7,22 @@ from unittest.mock import patch
 from django.test import override_settings
 
 from ops.actions.guidance import Path
+from ops.air.models import AirBooking, AirFile, AirLoad, Hop
 from ops.dialogue.models import WorkThread
+from ops.facts.models import Operation
 from ops.interfaces import capabilities
+from ops.models import Charge, Quote, Shipment
 from ops.rfq.models import RfqEvent, SupplierBid
+from ops.sales.models import QuoteContact, QuoteRelease
+from ops.sea.models import Booking, CarrierRequest, SeaEvent, SeaPart
 
+from .air import AirCase
+from .sea import SeaCase
 from .test_agent import AgentCase
 from .test_bigmodel import SETTINGS
 from .test_capability_dialogue import QUESTION, RATES, SUPPLIER, Questions, goal, proposed, review
 from .test_correspondence import IntakeCase
+from .test_offers import QuoteTools
 from .test_rfq import DeskTools, ahead
 
 
@@ -306,3 +314,156 @@ class ContactBoundary(Questions, DeskTools, IntakeCase, AgentCase):
                 self.assertEqual(row.get("reviewed", False), additional)
                 self.assertEqual(row["cards"][0]["document"], self.current["supplier_draft"]["zh"])
                 self.assertIn("CNPVG", row["cards"][0]["document"])
+
+
+class SelectedEvidence(Questions):
+    """Even a currently executable command supplies no proof that it was run."""
+
+    def check_method(self, item, path, key, command, question, available=True):
+        current = self.records[0].objects.get(pk=item["id"])
+
+        def facts():
+            return [list(model.objects.order_by("pk").values()) for model in self.records]
+
+        original = facts()
+        for kind in ("how", "inspect"):
+            for extra in (False, True):
+                with self.subTest(key=key, available=available, kind=kind, review=extra):
+                    self.http.side_effect = [
+                        proposed(goal(kind, key, text="已登记，邮件回执拟造凭证。")),
+                        review((True, "Contact confirmed, reference MRK-UNVERIFIED.")),
+                    ]
+                    response = self.query(
+                        question, selection=[item], subject=self.subject, review=extra
+                    )
+                    self.assertEqual(facts(), original)
+                    self.assertNotIn("interaction", response)
+                    self.assertEqual(len(response["model_calls"]), 1 + int(extra))
+                    thread = WorkThread.objects.get(uid=response["work"]["uid"])
+                    turn = thread.turns.get(kind="answer")
+                    self.assertFalse(thread.proposal or turn.proposal)
+                    audit = Operation.objects.get(uid=turn.operation, workspace=self.workspace)
+                    self.assertIn("assist", audit.source)
+                    self.assertFalse(thread.draft.get("action"))
+                    for value in (
+                        response,
+                        turn.reply,
+                        turn.snapshot,
+                        list(turn.references.values()),
+                        thread.steps,
+                        thread.draft,
+                        thread.memory,
+                    ):
+                        self.assertNotIn("拟造凭证", str(value))
+                        self.assertNotIn("MRK-UNVERIFIED", str(value))
+                    self.assertEqual(response["agent"]["pending"], 0)
+                    (result,) = response["agent"]["goals"]
+                    self.assertEqual(result.get("reviewed", False), extra)
+                    self.assertEqual(result["status"], "grounded" if available else "blocked")
+                    card = result["cards"][0]
+                    self.assertEqual(card["key"], key)
+                    self.assertEqual(card["command"], command)
+                    self.assertEqual(card["to"], path)
+                    self.assertEqual(card["record"], current.number)
+                    self.assertEqual(card["version"], current.version)
+                    self.assertEqual(bool(card["issue"]), not available)
+                    self.assertTrue(card["route"] and card["effect"])
+                    for item_text in (
+                        [card["route"][-1], card["effect"]] if available else [card["issue"]]
+                    ):
+                        self.assertIn(item_text, response["answer"])
+                        self.assertIn(item_text, turn.reply["answer"])
+
+
+@override_settings(**SETTINGS)
+class AirReply(SelectedEvidence, AirCase, AgentCase):
+    subject = "air-bookings"
+    records = (AirBooking, AirLoad, Hop, AirFile)
+
+    def test_method_preserves_pending_and_recorded_airline_reply(self):
+        self.setup_file()
+        order = self.book([self.flight()])
+        args = (order, order["link"], "air.confirm", "air-bookings.accept", "怎么登记航司确认？")
+        before = AirBooking.objects.get(pk=order["id"])
+        self.assertEqual(before.state, "requested")
+        self.assertFalse(before.confirmation or before.answered_at or before.first_plan)
+        self.assertIn("承运确认", str(self.view(order)["commands"]))
+        self.check_method(*args)
+        self.act(order, "accept", {"evidence": "Approved space AC-1"})
+        after = AirBooking.objects.get(pk=order["id"])
+        self.assertEqual(after.confirmation, "Approved space AC-1")
+        self.assertTrue(after.first_plan)
+        self.assertNotIn("承运确认", str(self.view(order)["commands"]))
+        self.check_method(*args, available=False)
+
+
+@override_settings(**SETTINGS)
+class OceanReply(SelectedEvidence, SeaCase, AgentCase):
+    subject = "ocean-bookings"
+    records = (Booking, CarrierRequest, SeaPart, SeaEvent)
+
+    def test_reply_cannot_fill_or_overwrite_a_carrier_request(self):
+        booking = self.booking()
+        self.attach(booking, self.job())
+        source = (booking, booking["link"])
+        submit = (*source, "ocean.submit", "ocean-bookings.request", "如何报送这份订舱？")
+        confirm = (*source, "ocean.confirm", "ocean-bookings.reply", "船公司回执怎么登记？")
+        self.assertFalse(CarrierRequest.objects.exists())
+        self.check_method(*submit)
+        self.check_method(*confirm, available=False)
+        self.request(booking)
+        pending = CarrierRequest.objects.get(booking_id=booking["id"])
+        self.assertEqual(pending.reply, "pending")
+        self.assertFalse(pending.response or pending.reply_time)
+        self.assertIn("登记订舱回执", str(self.view(booking)["commands"]))
+        self.check_method(*submit, available=False)
+        self.check_method(*confirm)
+        self.response(booking, evidence="Accepted by line OC-2")
+        pending.refresh_from_db()
+        self.assertEqual(pending.reply, "accept")
+        self.assertEqual(pending.response, "Accepted by line OC-2")
+        self.assertNotIn("登记订舱回执", str(self.view(booking)["commands"]))
+        self.check_method(*confirm, available=False)
+
+
+@override_settings(**SETTINGS)
+class CustomerOffer(SelectedEvidence, QuoteTools, AgentCase):
+    subject = "quotes"
+    records = (Quote, QuoteRelease, QuoteContact, Shipment, Charge)
+
+    def test_approval_never_substitutes_for_actual_delivery(self):
+        draft = self.create("quotes", self.payload)
+        source = (draft, f"/quotes/{draft['id']}")
+        approve = (*source, "offer.approve", "quotes.review", "主管怎么审批报价？")
+        issue = (*source, "offer.issue", "quotes.issue", "如何登记已批准的报价出具？")
+        self.check_method(*approve)
+        self.check_method(*issue, available=False)
+        approved = self.act(draft, "review", dict(decision="approved"))
+        self.assertEqual(approved["state"], "approved")
+        self.assertFalse(QuoteRelease.objects.exists() or QuoteContact.objects.exists())
+        self.check_method(*approve, available=False)
+        self.check_method(*issue)
+        self.assertFalse(QuoteRelease.objects.exists() or QuoteContact.objects.exists())
+
+    def test_customer_reply_cannot_be_created_or_replaced_by_a_model(self):
+        approved = self.approved()
+        source = (approved, f"/quotes/{approved['id']}")
+        issue = (*source, "offer.issue", "quotes.issue", "如何登记已批准的报价出具？")
+        feedback = (*source, "offer.response", "quotes.respond", "如何登记客户反馈？")
+        self.check_method(*feedback, available=False)
+        issued = self.issue(approved, evidence="Issued via EM-3")
+        proof = QuoteRelease.objects.get(quote_id=approved["id"])
+        self.assertEqual(proof.status, "issued")
+        self.assertEqual(QuoteContact.objects.get(release=proof).evidence, "Issued via EM-3")
+        self.check_method(*issue, available=False)
+        self.check_method(*feedback)
+        self.reply(issued, "accepted", evidence="Customer accepted EM-4")
+        proof.refresh_from_db()
+        self.assertEqual(proof.status, "accepted")
+        self.assertEqual(
+            QuoteContact.objects.get(release=proof, kind="accepted").evidence,
+            "Customer accepted EM-4",
+        )
+        self.check_method(*feedback, available=False)
+        self.check_method(*source, "offer.convert", "quotes.accept", "核实成交后如何转单？")
+        self.assertFalse(Shipment.objects.exists())
