@@ -1,0 +1,50 @@
+<!-- SPDX-FileCopyrightText: 2026 yangbobo2021 -->
+# capabilities: 业务能力发现和逐项回答
+
+## 意图
+
+让经办人能连续追问多项操作、当前依据及可接管的下一步 [DR-008](../decisions/008-capability-dialogue.md)。
+
+## 外部行为
+
+### capabilities-1
+
+当成员使用新版模型问答时，系统应向模型提供本次完整问题和当前岗位可用的标准业务能力，不以本地术语命中限制候选 [[agent-2](agent.md#agent-2)]。
+
+### capabilities-2
+
+当问题包含多项要求时，助手应分项关联用户原话、回答和可核查来源，明确指出漏项、依据不足或不支持的部分。
+
+### capabilities-3
+
+当成员询问操作方法时，助手应提供所选业务能力的真实路径、适用条件和操作后果，查询与方法说明不得代替正式办理 [[interaction-5](interaction.md#interaction-5)]。
+
+### capabilities-4
+
+当成员跨轮追问已有建议时，系统应依序关联本人可见的建议并按当前选择、权限和记录版本重新核实 [[agent-11](agent.md#agent-11)]。
+
+### capabilities-5
+
+当成员要求准备业务时，助手应保持草稿可编辑，避免静默覆盖或绕开预览、确认及审批 [[interaction-6](interaction.md#interaction-6)]。
+
+### capabilities-6
+
+当成员另行选择工具回查时，助手应只以明确说明的有限结果补充至多一次模型调用，与工作量建议 [[agent-12](agent.md#agent-12)] 共用上限并逐次核实回执 [[agent-14](agent.md#agent-14)]。
+
+### capabilities-7
+
+当模型或部分工具不能提供依据时，助手应保留其他已核实结果和实际调用状态，不以重试、泛化定义或虚构操作掩盖缺口。
+
+### capabilities-8
+
+当维护者明确选择真实模型验收时，工具应以独立的虚构培训机构、有限请求和真实浏览器核对多目标答复、追问、实际入口及业务副作用，排除模拟或降级通过 [[quality-2](quality.md#quality-2)]。
+
+## 验证
+
+### capabilities-9
+
+集成测试应验证能力发现 [[capabilities-1](#capabilities-1)]、问题覆盖 [[capabilities-2](#capabilities-2)]、回查边界 [[capabilities-6](#capabilities-6)] 和显式降级 [[capabilities-7](#capabilities-7)]，以跨模块未知问法和错误模型提议校验。
+
+### capabilities-10
+
+系统测试应验证桌面与手机上的操作依据 [[capabilities-3](#capabilities-3)]、建议续办 [[capabilities-4](#capabilities-4)] 和人工接管 [[capabilities-5](#capabilities-5)]，实调验收 [[capabilities-8](#capabilities-8)] 单独记录模型、结果和成本。
