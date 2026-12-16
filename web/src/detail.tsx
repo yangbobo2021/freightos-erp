@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { ModelReceipt } from "./metrics/model"
-import { RelatedPlans } from "./outcomes/related"
+import { RefreshingSource, RelatedPlans } from "./outcomes/related"
 import { RelatedWork } from "./work/related"
 import { BandList } from "./prices"
 import { BatchButton } from "./ratefiles/link"
@@ -649,7 +649,9 @@ export function Details({ kind }: { kind: Kind }) {
   return (
     <>
       <div aria-busy={result.loading} inert={result.loading}>
-        <RecordView kind={kind} row={result.data} run={run} />
+        <RefreshingSource.Provider value={result.loading}>
+          <RecordView kind={kind} row={result.data} run={run} />
+        </RefreshingSource.Provider>
       </div>
       {auditors.includes(workspace.role) && kind !== "audit" && (
         <details className="log-box noprint" onToggle={(e) => expand(e.currentTarget.open)}>

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { useState } from "react"
+import { createContext, useContext, useState } from "react"
 import { Link } from "react-router-dom"
 import { ArrowUpRight, ChevronDown, ListTree } from "lucide-react"
 import { useApp, useLang, useQuery } from "../api"
@@ -8,6 +8,8 @@ import { briefStates } from "../decisions"
 import { nameOf } from "../movement"
 import { verdicts } from "./data"
 import "./related.css"
+
+export const RefreshingSource = createContext(false)
 
 type Kind = "inbox" | "quotes" | "shipments" | "tasks" | "bills" | "funds"
 type Props = { kind: Kind; row: { id: number; version: number } }
@@ -91,7 +93,9 @@ function List({ kind, row }: Props) {
     "&version=" +
     row.version +
     (cursor ? "&before=" + cursor : "")
-  const { data, error, retry, loading } = useQuery<Links>(path)
+  // Refreshing the parent and its version-bound links in parallel would query the old revision.
+  const refreshing = useContext(RefreshingSource)
+  const { data, error, retry, loading } = useQuery<Links>(refreshing ? null : path)
   if (error)
     return (
       <div className="origin-fail noprint">

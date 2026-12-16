@@ -28,6 +28,24 @@ async function capture(p: Page, key: string) {
     await p.screenshot({ path: test.info().outputPath(key + ".png"), animations: "disabled" })
 }
 
+async function checkRelatedVersion(p: Page, change: () => Promise<unknown>) {
+  const path = new URL(p.url()).pathname
+  const [kind, id] = path.slice(1).split("/")
+  const before = await currentRecord(p, path)
+  const next = p.waitForRequest((r) => {
+    const { pathname, searchParams } = new URL(r.url())
+    return (
+      pathname === "/api/briefs/related/" &&
+      searchParams.get("kind") === kind &&
+      searchParams.get("target") === id
+    )
+  })
+  await change()
+  const version = new URL((await next).url()).searchParams.get("version")
+  expect(Number(version)).toBeGreaterThan(before.version)
+  expect(Number(version)).toBe((await currentRecord(p, path)).version)
+}
+
 async function preview(p: Page) {
   const response = p.waitForResponse(
     (r) => r.url().endsWith("/api/actions/preview/") && r.request().method() === "POST",
@@ -157,7 +175,7 @@ test("an air export enquiry moves through a reviewed AI claim and supplier costi
   await p.getByRole("checkbox", { name: "已核对原件、逐行换算及合计" }).check()
   const candidate = p.locator(".suggestions button").filter({ hasText: customer })
   if (await candidate.isVisible()) await candidate.click()
-  await button(p, "确认复核").click()
+  await checkRelatedVersion(p, () => button(p, "确认复核").click())
   await expect(button(p, "创建报价")).toBeEnabled()
   await link(p, "询价进度").click()
   await expect(p.locator(".rq-profile")).toContainText("待询运价")
@@ -230,7 +248,7 @@ test("an air export enquiry moves through a reviewed AI claim and supplier costi
   await save(p, "确认执行")
   await expect(p).toHaveURL(/\/quotes\/\d+$/)
   await open(p, "批准报价")
-  await save(p)
+  await checkRelatedVersion(p, () => save(p))
   await expect(p.locator("article.only-print")).toContainText("868.00")
   await expect(p.locator("article.only-print")).not.toContainText("江海代理")
   await expect(p.locator("article.only-print")).not.toContainText("远帆代理")
