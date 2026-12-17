@@ -36,6 +36,7 @@ meta.md       规约的规约
 | [DR-007](decisions/007-grounded-assistant.md) | 007-grounded-assistant.md | 按问题选择依据 |
 | [DR-008](decisions/008-capability-dialogue.md) | 008-capability-dialogue.md | 由目标和业务能力组织对话 |
 | [DR-009](decisions/009-continuous-ownership.md) | 在办事项始终由一人负责推进 |
+| [DR-010](decisions/010-view-directory.md) | 010-view-directory.md | 统一视图标识和授权导航 |
 
 ## 规约包
 
@@ -257,6 +258,7 @@ meta.md       规约的规约
 | [actions.md](packages/actions.md) | 业务动作与确认 |
 | [threads.md](packages/threads.md) | 持续对话与岗位交接 |
 | [interaction.md](packages/interaction.md) | 视图指令与人工接管 |
+| [destinations.md](packages/destinations.md) | 业务视图导航 |
 | [companion.md](packages/companion.md) | 桌面助手与手机工作模式 |
 | [explore.md](packages/explore.md) | 跨对象业务查询与计算 |
 | [views.md](packages/views.md) | 动态业务视图与团队共享 |
