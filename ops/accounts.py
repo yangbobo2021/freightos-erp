@@ -23,6 +23,7 @@ from rest_framework.views import APIView
 from . import product, vision
 from .access import Scoped, check_version, record_event, require, revise, scoped
 from .foundation import providers
+from .interaction.directory import shell
 from .localization import message
 from .models import Audit, Invitation, LoginAttempt, Membership, Role, Workspace
 
@@ -105,6 +106,7 @@ def session_data(request):
                     "role": m.role,
                     "roles": product.roles(m.workspace),
                     "extensions": m.workspace.extensions,
+                    "navigation": shell(m.workspace, m.role),
                     "training": m.workspace.training,
                     "payment_review": m.workspace.payment_review,
                     "fee_policy": m.workspace.fee_policy,

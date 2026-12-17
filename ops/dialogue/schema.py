@@ -34,6 +34,7 @@ class Bookmark(s.Serializer):
 
 
 class View(s.Serializer):
+    destination = s.RegexField(r"^[A-Za-z0-9_.-]+$", max_length=120, required=False)
     library = Bookmark(required=False)
     route = s.RegexField(
         r"^/(?:[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*)?/?$", max_length=240, required=False

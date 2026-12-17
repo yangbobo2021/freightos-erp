@@ -4,8 +4,7 @@ from django.urls import path
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .. import product
-from ..access import STATION_BOARDS, Conflict, Scoped, record_event
+from ..access import Conflict, Scoped, record_event
 from ..advance import reports as advance_reports  # noqa: F401
 from ..agency import accounts as agency_accounts  # noqa: F401
 from ..agency import statements as principal_statements  # noqa: F401
@@ -85,44 +84,19 @@ from ..warehouse import transfers as stock_transfers  # noqa: F401
 from ..yard import boards as yard_resources  # noqa: F401
 from ..yard import visit_board as yard_gate  # noqa: F401
 from .base import BOARDS, resolve
+from .catalogue import MODULES, visible
 from .forms import pair
 from .related import Related
-
-MODULES = {
-    "trade": "商务与运力|Contracts & capacity",
-    "stock": "仓库与库存|Warehouse & stock",
-    "road": "公路与车队|Road & fleet",
-    "yard": "场站与堆场|Yards & depots",
-    "rail": "铁路与车皮|Rail & wagons",
-    "river": "内河与驳船|Inland waterways",
-    "supply": "采购与订单|Orders & supply",
-    "ocean": "海运运营|Ocean operations",
-    "land": "提送与承运|Collection & carriage",
-    "hubs": "联运枢纽|Transfer hubs",
-    "liner": "班轮与船代|Liner and agency",
-    "finance": "企业财务|Finance",
-    "customs": "报关与归类|Customs & tariff",
-    "controls": "贸易合规|Trade compliance",
-    "services": "客户服务|Customer service",
-    "dossiers": "交单与证明|Trade documents",
-    "air": "空运运营|Air operations",
-}
 
 
 class Catalog(Scoped, APIView):
     station_access = True
 
     def get(self, request):
+        boards = visible(request.workspace, request.member.role)
         modules = []
         for key, title in MODULES.items():
-            resources = [
-                b.info()
-                for b in BOARDS.values()
-                if b.module == key
-                and product.permitted(request.workspace, b)
-                and request.member.role in b.read
-                and b.slug in STATION_BOARDS.get(request.member.role, (b.slug,))
-            ]
+            resources = [b.info() for b in boards if b.module == key]
             if resources:
                 modules.append({"key": key, "title": pair(title), "boards": resources})
         return Response(modules)

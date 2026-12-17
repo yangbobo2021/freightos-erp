@@ -43,7 +43,7 @@ from .interfaces.quality import Quality
 from .interfaces.readers import Notices, PacketReader
 from .interfaces.retention import Inventory, Policy, Retained
 from .interfaces.threads import Prepare, Thread, Threads, Transfer
-from .interfaces.views import Adjust
+from .interfaces.views import Adjust, Destinations
 from .ledger import Remittances
 from .metrics.branches import Branches
 from .metrics.saved import SavedViews
@@ -194,6 +194,7 @@ urlpatterns = (
         path("performance/branches/", Branches.as_view()),
         path("analytics/", Analytics.as_view()),
         path("assist/", WorkAssistant.as_view()),
+        path("views/destinations/", Destinations.as_view()),
         path("views/adjust/", Adjust.as_view()),
         path("explore/", Explore.as_view()),
         path("concepts/", Concepts.as_view()),

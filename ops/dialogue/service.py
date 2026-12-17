@@ -22,6 +22,7 @@ from ..explore import library
 from ..foundation.fingerprints import digest, native
 from ..foundation.models import Membership
 from ..foundation.tracking import active_write
+from ..interaction import opening
 from ..semantics.catalogue import INTERNAL
 from . import references, schema
 from .models import WorkReference, WorkThread, WorkTurn
@@ -85,7 +86,20 @@ def report_key(reply):
     return scope.get("concept") if isinstance(scope, dict) else None
 
 
+def destinations(reply):
+    reply = reply or {}
+    primary = (reply.get("interaction") or {}).get("view")
+    if primary and primary.get("destination"):
+        yield primary
+    for goal in (reply.get("agent") or {}).get("goals", []):
+        if view := goal.get("navigation"):
+            if view.get("destination") and view != primary:
+                yield view
+
+
 def guard_reply(req, reply):
+    for view in destinations(reply):
+        opening.guard(req, view)
     for supplement in ((reply or {}).get("proof") or {}).get("additional", []):
         guard_reply(req, dict(proof=supplement))
     if value := report_key(reply):
@@ -111,6 +125,7 @@ def previous(req, request_key, signature):
         raise PermissionDenied()
     references.grouped(req, [{"kind": r.kind, "id": r.target} for r in turn.references.all()])
     library.guard(req, turn.snapshot.get("view"))
+    opening.guard(req, turn.snapshot.get("view"))
     guard_reply(req, turn.reply)
     return turn
 
@@ -285,13 +300,18 @@ def restored(req, thread, before=None):
 
     def permitted_view(view, reply=None):
         term = report_key(reply)
-        if not term and (
-            not view or not (view.get("library") or view.get("definition", {}).get("concept"))
+        openings = list(destinations(reply))
+        if (
+            not term
+            and not openings
+            and not (view or {}).get("destination")
+            and (not view or not (view.get("library") or view.get("definition", {}).get("concept")))
         ):
             return True
-        key = digest([view, term])
+        key = digest([view, term, openings])
         if key not in checks:
             try:
+                opening.guard(req, view)
                 library.guard(req, view)
                 guard_reply(req, reply)
                 checks[key] = True

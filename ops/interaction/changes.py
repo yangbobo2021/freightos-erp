@@ -4,7 +4,7 @@
 from copy import deepcopy
 
 from django.shortcuts import get_object_or_404
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import ValidationError
 
 from ..access import Conflict, positive_id
 from ..actions.definition import check_keys, check_shape
@@ -13,8 +13,9 @@ from ..dialogue import references, schema
 from ..explore.library import guard
 from ..explore.service import Query
 from ..semantics.catalogue import SUBJECTS
+from . import opening
+from .directory import by_key
 
-PAGES = {"home": "/", "reports": "/analytics", "studio": "/studio", "decisions": "/decisions"}
 LISTS = {"select": "selected", "highlight": "highlight", "evidence": "evidence"}
 NO_LIST = {"payments", "cargo", "legs"}
 
@@ -26,12 +27,11 @@ def unsupported():
 def page(request, kind):
     if not isinstance(kind, str):
         raise unsupported()
-    if kind in PAGES:
-        if kind == "reports" and not request.commercial:
-            raise PermissionDenied()
-        return dict(route=PAGES[kind])
+    if kind in ("home", "reports", "studio", "decisions"):
+        return dict(route=by_key(request, "analytics" if kind == "reports" else kind).path)
     spec = subject_for(request, kind)
-    return dict(route="/explore" if kind in NO_LIST else "/" + spec.route, kind=kind)
+    key = "analysis." + kind if kind in NO_LIST else spec.route.replace("/", ".")
+    return dict(route=by_key(request, key).path, kind=kind)
 
 
 def targets(request, view, change):
@@ -109,6 +109,7 @@ def display(request, view, op, value):
     else:
         raise unsupported()
     view.pop("visible", None)
+    view.pop("destination", None)
     view["route"] = "/explore"
 
 
@@ -167,7 +168,13 @@ def apply(request, view, draft, operations, contract):
     for change in operations:
         if not isinstance(change, dict) or not isinstance(op := change.get("op"), str):
             raise unsupported()
-        if op == "open":
+        if op == "open" and "view" in change:
+            # A named destination is an atomic operation. Never drop an extra condition.
+            check_keys(change, ("op", "view"))
+            if len(operations) != 1:
+                raise unsupported()
+            view = state["view"] = opening.resolve(request, change["view"], view)
+        elif op == "open":
             check_keys(change, ("op", "kind"))
             view = state["view"] = page(request, change.get("kind"))
         elif op == "trail":

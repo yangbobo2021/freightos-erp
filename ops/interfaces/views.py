@@ -10,7 +10,7 @@ from ..assistant import ProviderError
 from ..dialogue import schema
 from ..explore.service import Query
 from ..intelligence import compose, field_choice, freight, navigation
-from ..interaction import changes
+from ..interaction import changes, directory
 from ..report_read import consistent_read
 from . import commands
 
@@ -21,6 +21,12 @@ def contract(request, action, target):
 
 def transform(request, view, draft, operations):
     return changes.apply(request, view, draft, operations, contract)
+
+
+class Destinations(Scoped, APIView):
+    @consistent_read
+    def get(self, request):
+        return Response(directory.places(request))
 
 
 class Adjust(Scoped, APIView):
