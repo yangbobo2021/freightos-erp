@@ -308,10 +308,16 @@ def census():
         f"{len(REPORTS)} reports, {len(source['portal'])} separately granted portal modules, "
         f"{len(subjects)} distinct staff destinations including {sum(bool(v.requires) for v in subjects.values())} with prerequisites."
     )
-    return subjects, scopes
+    separate = {
+        (str(role), "/work/" + slug) for role, boards in STATION_BOARDS.items() for slug in boards
+    }
+    separate.add((str(Role.HR), "/people"))
+    for key in ("home", "access", *(v["path"] for v in source["portal"])):
+        separate.add(("client", "/client/" + key))
+    return subjects, scopes, separate
 
 
-def check_rendered(folder, subjects, scopes):
+def check_rendered(folder, subjects, scopes, separate):
     """Require a working browser observation of every distinct staff key."""
     from urllib.parse import urlsplit
 
@@ -325,6 +331,8 @@ def check_rendered(folder, subjects, scopes):
             role = record.get("role", "admin")
             require(key in subjects and role in scopes[key], f"{key}: unexpected role or view")
             view = subjects[key]
+            method = "office-switch" if view.requires == "office" else "open"
+            require(record.get("via") == method, f"{key}: missing evidence for {method}")
             actual = urlsplit(record["path"])
             require(
                 not actual.scheme and not actual.netloc and not actual.fragment,
@@ -347,6 +355,14 @@ def check_rendered(folder, subjects, scopes):
             seen.append(key)
     compare("browser observations", seen, subjects.keys())
     print(f"Verified {len(seen)} distinct loaded staff destinations against the directory.")
+    independent = []
+    for path in folder.glob("*/restricted.jsonl"):
+        for line in path.read_text().splitlines():
+            record = json.loads(line)
+            require(record["heading"].strip(), "Missing the separately granted page heading")
+            independent.append((record["role"], record["path"]))
+    compare("independently granted destinations", independent, separate)
+    print(f"Verified {len(independent)} separate station, personnel and portal entries.")
 
 
 def main():
@@ -364,9 +380,9 @@ def main():
     import django
 
     django.setup()
-    subjects, scopes = census()
+    subjects, scopes, separate = census()
     if args.rendered:
-        check_rendered(args.rendered, subjects, scopes)
+        check_rendered(args.rendered, subjects, scopes, separate)
     if args.csv:
         with args.csv.open("w", newline="", encoding="utf-8-sig") as stream:
             rows = csv.writer(stream)

@@ -2,6 +2,7 @@
 import { appendFileSync } from "node:fs"
 import { expect, type Page } from "@playwright/test"
 import {
+  type Add,
   button,
   colleague,
   currentRecord,
@@ -12,10 +13,28 @@ import {
   unique,
 } from "../tests/support"
 import { direct } from "../tests/air-direct"
+import { portal } from "../tests/client"
 import { day } from "../src/labels"
 import type { Place } from "../src/destinations"
+import type { Interaction, Pointer } from "../src/companion/types"
+import { locationFor } from "../src/companion/view"
 
-async function visit(p: Page, entry: Place) {
+// Exercise the assistant's public operation and the client-side URL builder.
+// A URL from search alone could work while structured navigation is broken.
+async function openView(add: Add, key: string, selection?: Pointer) {
+  const operations = [{ op: "open", view: key }]
+  const view = selection ? { selected: [selection] } : { route: "/explore", kind: "shipments" }
+  const change = (await add("views/adjust", { view, operations })) as unknown as Interaction
+  expect(change, key).toMatchObject({ level: 1, operations, view: { destination: key } })
+  expect(change, key).not.toHaveProperty("draft")
+  expect(change, key).not.toHaveProperty("form")
+  if (selection) expect(change.view.selected).toEqual([{ ...selection, version: expect.any(Number) }])
+  return { path: locationFor(change.view), via: "open" as const }
+}
+
+type Reached = { path: string; via: "open" | "office-switch" }
+
+async function visit(p: Page, entry: Place, reached: Reached) {
   const failures: string[] = []
   const responses: string[] = []
   const record = (error: Error) => failures.push(error.message.slice(0, 550))
@@ -27,10 +46,11 @@ async function visit(p: Page, entry: Place) {
     if (!r.ok() && r.status() !== 304) failures.push(path + " " + r.status())
   }
   p.on("response", observed)
-  const result = { key: entry.key, path: entry.path, heading: "", failures, responses }
+  const result = { key: entry.key, ...reached, heading: "", failures, responses }
   try {
+    expect(reached.path, entry.key).toBe(entry.path)
     const [status, overview] = await Promise.all([
-      p.goto(entry.path),
+      p.goto(reached.path),
       p.waitForResponse((r) => new URL(r.url()).pathname === "/api/overview/", { timeout: 30000 }),
     ])
     expect(overview.ok()).toBe(true)
@@ -102,7 +122,7 @@ test("render every authorised destination with its actual API and declared param
   async function run(p: Page) {
     let v
     while ((v = queue.shift())) {
-      const record = await visit(p, v)
+      const record = await visit(p, v, await openView(add, v.key))
       appendFileSync(file, JSON.stringify(record) + "\n")
       n++
       if (record.failures.length) {
@@ -128,8 +148,8 @@ test("open a role-specific report and all record-bound destinations", async ({
   add,
 }, info) => {
   const file = info.outputPath("views.jsonl")
-  async function check(p: Page, key: string, path: string, role = "admin") {
-    const observed = await visit(p, { key, path, name: ["", ""], kind: ["", ""] })
+  async function check(p: Page, key: string, path: string, reached: Reached, role = "admin") {
+    const observed = await visit(p, { key, path, name: ["", ""], kind: ["", ""] }, reached)
     appendFileSync(file, JSON.stringify({ ...observed, role }) + "\n")
     expect(observed.failures, key).toEqual([])
   }
@@ -138,22 +158,13 @@ test("open a role-specific report and all record-bound destinations", async ({
     const places: Place[] = await currentRecord(peer, "/views/destinations")
     const home = places.find((v) => v.key === "performance")!
     expect(home.path).toBe("/performance")
-    await check(peer, home.key, home.path, "viewer")
+    await check(peer, home.key, home.path, await openView(await peerAccess(peer), home.key), "viewer")
   } finally {
     await peer.context().close()
   }
 
   async function selected(key: string, kind: string, id: number, base: string) {
-    const change = (await add("views/adjust", {
-      view: { selected: [{ kind, id }] },
-      operations: [{ op: "open", view: key }],
-    })) as unknown as { view: { destination: string; route: string } }
-    expect(change.view).toMatchObject({
-      destination: key,
-      route: base + "/" + id,
-      selected: [{ kind, id, version: expect.any(Number) }],
-    })
-    await check(page, key, change.view.route)
+    await check(page, key, base + "/" + id, await openView(add, key, { kind, id }))
   }
   const { file: master, customer } = await direct(add, "791", 4)
   await selected("air-charges", "air-files", master.id, "/air-charges")
@@ -273,6 +284,118 @@ test("open a role-specific report and all record-bound destinations", async ({
   await expect(page.locator(".mt-records")).toContainText(sample.number)
   const reached = new URL(page.url())
   expect(reached.pathname).toBe("/analytics/office/" + office.id)
-  await check(page, "office", reached.pathname + reached.search)
+  await check(page, "office", reached.pathname + reached.search, {
+    path: reached.pathname + reached.search,
+    via: "office-switch",
+  })
   await expect(page.locator(".mt-records")).toContainText(sample.number)
+})
+
+// These surfaces have separate grants. Discover their entries using the
+// applicable account and require that none include the staff assistant.
+test("keep station, personnel and client pages available under their own grants", async ({
+  add,
+  browser,
+}, info) => {
+  const file = info.outputPath("restricted.jsonl")
+  async function check(p: Page, role: string, path: string, heading?: string) {
+    const errors: string[] = []
+    const record = (err: Error) => errors.push(err.message.slice(0, 240))
+    const monitor = (r: import("@playwright/test").Response) => {
+      const endpoint = new URL(r.url()).pathname
+      if (
+        endpoint.startsWith("/api/") &&
+        ((!r.ok() && r.status() !== 304) ||
+          endpoint === "/api/views/destinations/" ||
+          endpoint === "/api/overview/")
+      ) {
+        errors.push(endpoint + " " + r.status())
+      }
+    }
+    p.on("response", monitor)
+    p.on("pageerror", record)
+    try {
+      expect((await p.goto(path))?.ok()).toBe(true)
+      const main = p.locator("main")
+      const title = main.locator("h1").first()
+      await expect(title).toBeVisible()
+      if (heading) await expect(title).toContainText(heading)
+      await expect(main.locator('.status-box[role="status"]')).toHaveCount(0)
+      await expect(p).toHaveURL(path)
+      if (role === "client") {
+        await expect(p.locator('.portal-nav a[aria-current="page"]')).toHaveAttribute("href", path)
+      } else {
+        await expect(p.locator(".station-view")).toBeVisible()
+      }
+      await expect(button(p, "打开助手")).toHaveCount(0)
+      await expect(main.getByRole("button", { name: "重试", exact: true })).toHaveCount(0)
+      expect(errors).toEqual([])
+      appendFileSync(file, JSON.stringify({ role, path, heading: await title.innerText() }) + "\n")
+    } finally {
+      p.off("response", monitor)
+      p.off("pageerror", record)
+    }
+  }
+  for (const role of ["hr", "handler", "driver", "counter", "gate"]) {
+    const peer = await colleague(browser, add, role)
+    try {
+      const session = await (await peer.request.get("/api/session/")).json()
+      const office = session.workspaces[0]
+      expect(office.role).toBe(role)
+      expect(office.navigation.rail).toEqual([])
+      expect(office.navigation.panels).toEqual([])
+      expect(
+        (
+          await peer.request.get("/api/views/destinations/", {
+            headers: { "X-Workspace": String(office.id) },
+          })
+        ).status(),
+      ).toBe(403)
+      await peer.goto("/rfqs")
+      if (role === "hr") {
+        await expect(peer).toHaveURL("/people")
+        await check(peer, role, "/people", "团队名录")
+      } else {
+        await expect(peer).toHaveURL(/\/work\//)
+        const groups: { boards: { slug: string; title: string[] }[] }[] = await currentRecord(
+          peer,
+          "/work",
+        )
+        const available = groups.flatMap((g) => g.boards)
+        expect(available.length).toBeGreaterThan(0)
+        expect(available.map((b) => "/work/" + b.slug)).toContain(new URL(peer.url()).pathname)
+        for (const board of available) await check(peer, role, "/work/" + board.slug, board.title[0])
+      }
+    } finally {
+      await peer.context().close()
+    }
+  }
+  const account = await add("customers", { name: "Bridge " + unique() })
+  const guest = await portal(browser, add, account.id, [
+    "track",
+    "documents",
+    "packing",
+    "quotes",
+    "booking",
+    "service",
+    "extras",
+    "billing",
+    "remit",
+  ])
+  try {
+    await expect(guest.locator(".portal-nav")).toBeVisible()
+    const paths = await guest
+      .locator(".portal-nav a")
+      .evaluateAll((a) => a.map((item) => item.getAttribute("href")!))
+    expect(paths).toContain("/client/home")
+    expect(paths).toContain("/client/access")
+    await button(guest, "全部功能").click()
+    const menu = await dialog(guest)
+      .locator("a")
+      .evaluateAll((a) => a.map((item) => item.getAttribute("href")!))
+    expect(menu.sort()).toEqual([...paths].sort())
+    for (const path of paths) await check(guest, "client", path)
+  } finally {
+    await guest.context().close()
+  }
 })

@@ -125,6 +125,7 @@ def goals(context, instructions):
     options = []
     destinations = {
         "打开客户询价视图。": "rfqs",
+        "打开单票业务视图。": "shipments",
         "打开空运订舱": "work.air-bookings",
         "请打开待询运价的客户询价": "rfqs.source",
         "切换到委托收件箱": "inbox",

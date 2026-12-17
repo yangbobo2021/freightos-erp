@@ -51,6 +51,10 @@
 
 当多个入口共用名称时，助手提供的带类别名称应可用于再次指定对应的入口。
 
+### destinations-16
+
+系统应为人事、现场专岗和客户门户保留各自授权的入口，并在这些入口隔离员工助手。
+
 ## 内部行为
 
 ### destinations-9
@@ -69,4 +73,4 @@
 
 ### destinations-13
 
-系统测试应在持续集成中逐一载入注册的员工端入口并与授权目录 [[destinations-2](#destinations-2)] 对账，核对实际浏览器结果和记录选择 [[destinations-4](#destinations-4)]。
+系统测试应在持续集成中逐一载入注册的员工端入口并与授权目录 [[destinations-2](#destinations-2)] 对账，核对视图操作 [[destinations-3](#destinations-3)]、实际浏览器结果、记录选择 [[destinations-4](#destinations-4)] 和单独授权的入口 [[destinations-16](#destinations-16)]。
