@@ -39,6 +39,7 @@
 
 - 普通单次调用仍使用 `POST /api/assist/`。传入 `work` 对象后，服务端会保存工作。范围为 `global`、`view`、`record` 或 `task`。对话延续携带 `work.thread` 和最新的 `If-Match`。每次写入使用新的 UUID 作为 `Idempotency-Key`，重试时复用原键和原请求体。
 - `/api/threads/` 列出、检索和新建工作。详情支持读取、按版本更新及用 `before` 读取更早的记录。选择器 `kind` 与 `target` 只返回当前成员可用的相关历史。
+- `GET /api/views/destinations/` 列出当前可直接进入的[工作页](view-directory.md)。通过标识定位页面，避免同一数据对象的多个入口互相替代。
 - `POST /api/views/adjust/` 和助手复用相同的只读指令。可传入 `view`、`draft` 和 `operations`。字段必须来自获准使用的语义目录。预备表单只写入任务草稿。
 - `POST /api/threads/{uid}/preview/` 调用[业务动作](business-actions.md)的预演。只有单独确认预览指纹才可办理。移交接口为 `POST /api/threads/{uid}/transfer/`。
 - 答复可以包含已授权的历史事实。每次重开会按当前权限重读。业务报价和报表只继承已验证的查询条件，重新计算实时结果。重新登录或授权变化后须重新核对权限。模型调用的计量与这些工作记录分开保存。
