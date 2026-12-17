@@ -48,6 +48,7 @@ async function visit(p: Page, entry: Place) {
       await expect(main.locator(".work-board h1")).toContainText(entry.name[0])
     }
     for (const [key, label] of [
+      ["kind", "业务对象"],
       ["stage", "询价阶段"],
       ["report", "选择报表"],
       ["metric", "分析指标"],
@@ -55,6 +56,13 @@ async function visit(p: Page, entry: Place) {
       const value = requested.searchParams.get(key)
       if (value) await expect(main.locator('select[aria-label="' + label + '"]')).toHaveValue(value)
     }
+    if (entry.key.startsWith("ownership.")) {
+      const active = requested.searchParams.has("scope")
+        ? '.ow-scopes [aria-pressed="true"]'
+        : '.ow-tabs [aria-current="page"]'
+      await expect(main.locator(active)).toContainText(entry.name[0])
+    }
+    if (entry.key === "bill-runs.history") await expect(main.locator("h1")).toHaveText(entry.name[0])
     result.heading = (
       (await main.locator("h1").allTextContents()).join(" · ") || (await main.innerText())
     ).slice(0, 90)

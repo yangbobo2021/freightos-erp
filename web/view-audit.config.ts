@@ -1,6 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-// Full front-door census runs in its own disposable browser server. Normal CI
-// runs the static cross-check and representative interactive journeys.
+// CI checks every staff entry in a separate, disposable operator workspace.
 import { defineConfig } from "@playwright/test"
 import main from "./playwright.config"
 export default defineConfig({

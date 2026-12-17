@@ -58,3 +58,7 @@
 ### destinations-11
 
 系统测试应核对未能确认目标 [[destinations-4](#destinations-4)]、混合要求 [[destinations-5](#destinations-5)]、外发与业务写入边界 [[destinations-7](#destinations-7)]、双端实际定位和接管 [[destinations-8](#destinations-8)] 及重新展开后的可见性 [[destinations-12](#destinations-12)]。
+
+### destinations-13
+
+系统测试应在持续集成中逐一载入注册的员工端入口并与授权目录 [[destinations-2](#destinations-2)] 对账，核对实际浏览器结果和记录选择 [[destinations-4](#destinations-4)]。
