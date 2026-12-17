@@ -9,7 +9,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 
 from ...interaction.opening import PREREQUISITES, NeedsRecord
 from ...interaction.routes import pair
-from .. import targets
+from .. import navigation, targets
 
 TOOL = "open_view"
 PREFIX = "view."
@@ -76,6 +76,16 @@ def decide(index, goal, row):
         if proposed not in matches:
             return "", "mismatch"
         row["binding"] = "label"
+        return proposed, ""
+    # A provider can select the right list yet omit requested freight dimensions.
+    # Bind enum values to the original words and require the existing authorised
+    # query engine to account for the same object and all of those dimensions.
+    fields, rest = navigation.modifiers(targets.SUFFIX.sub("", phrase))
+    if fields:
+        item = index.views[proposed]
+        if not item.kind or not rest or index.matches(rest) != {proposed}:
+            return "", "conditions"
+        row.update(binding="filtered", filters=fields)
         return proposed, ""
     # The server owns the cited passage. A second, model-generated transcription
     # could be missing, translated or omit a restriction. It is never evidence.
@@ -145,18 +155,36 @@ def planned(ctx, q, row, goal, results):
         if choices:
             row["destinations"] = choices
         return blocked(row, q, reason)
+    if row["binding"] == "filtered":
+        if len(results) >= 6 or any(r.get("interaction") for r in results):
+            return blocked(row, q, "choice")
+        try:
+            result = ctx.adjust(row["subject"], False)
+        except (ValidationError, PermissionDenied, NotFound, Http404):
+            return blocked(row, q, "conditions")
+        interaction = (result or {}).get("interaction") or {}
+        view = interaction.get("view") or {}
+        if (
+            interaction.get("level") != 1
+            or view.get("route") != "/explore"
+            or view.get("kind") != ctx.view_index.views[key].kind
+            or view.get("filters") != row["filters"]
+        ):
+            return blocked(row, q, "conditions")
+        row["reads"].append(
+            dict(tool="adjust_view", text=result["answer"], title="", to="", index=len(results))
+        )
+        results.append(result)
+        return row
     return present(ctx, q, row, key, results)
 
 
 def movement(reply, rows):
     # Only one complete, non-conflicting request can move the screen. Multiple
     # verified destinations are independent links, not "last operation wins".
-    if any(row.get("navigation") for row in rows):
-        if (
-            sum(bool(row.get("navigation")) for row in rows) != 1
-            or any(row.get("status") == "pending" for row in rows)
-            or any(r["tool"] == "adjust_view" for row in rows for r in row.get("reads", ()))
-        ):
-            if (reply.get("interaction") or {}).get("view", {}).get("destination"):
-                reply.pop("interaction")
+    opened = sum(bool(row.get("navigation")) for row in rows)
+    adjusted = sum(r["tool"] == "adjust_view" for row in rows for r in row.get("reads", ()))
+    if opened or adjusted:
+        if opened + adjusted > 1 or any(row.get("status") == "pending" for row in rows):
+            reply.pop("interaction", None)
     return reply

@@ -114,6 +114,32 @@ class ViewPlanning(Questions, AgentCase):
                 self.assertEqual(reply["interaction"]["view"], row["navigation"])
         self.assertEqual(self.http.call_count, len(samples))
 
+    def test_model_list_choice_cannot_silently_erase_freight_conditions(self):
+        for text, lang, filters in [
+            ("打开空运出口单票", "zh", {"mode": "air", "direction": "export"}),
+            ("Open ocean import shipments", "en", {"mode": "ocean", "direction": "import"}),
+            (
+                "打开海运进口危险品单票",
+                "zh",
+                {"mode": "ocean", "direction": "import", "category": "hazardous"},
+            ),
+        ]:
+            result = self.plan(text, "shipments", lang=lang, **START)
+            row = result["agent"]["goals"][0]
+            self.assertEqual(row["status"], "grounded", row)
+            self.assertEqual(row["binding"], "filtered")
+            self.assertEqual(row["reads"][0]["tool"], "adjust_view")
+            self.assertEqual(result["interaction"]["view"]["filters"], filters)
+            self.assertEqual(result["interaction"]["view"]["kind"], "shipments")
+        for text in [
+            "打开空运出口询价列表",
+            "打开海运进口上海单票",
+            "打开空运出口单票，但不含危险品",
+        ]:
+            result = self.plan(text, "shipments", **START)
+            self.assertNotIn("interaction", result)
+            self.assertEqual(result["agent"]["goals"][0]["status"], "pending")
+
     def test_ambiguous_unavailable_or_unverified_conditions_never_change_the_page(self):
         for text, key, reason in [
             ("打开空运订舱", "work.air-bookings", "choice"),
