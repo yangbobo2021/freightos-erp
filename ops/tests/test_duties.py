@@ -227,10 +227,23 @@ class Review(Coverage, BillCase):
         self.assertEqual(self.list()[author]["counts"]["source"], 1)
         entry = self.duty(author, group="review")[0]
         self.assertEqual(entry["reviewers"], 1)
+        path = f"responsibilities/freightbill/{bill['id']}"
+        initial = self.call("get", path)
+        self.assertEqual(
+            (initial["item"]["capacity"], initial["item"]["member"]), ("review", backup)
+        )
+        self.assertNotIn(author, [p["id"] for p in initial["candidates"]])
         self.preview(author, [entry], backup, status=400)
         self.change(backup, "accountant", False)
         self.assertEqual(self.list()[author]["missing"], 1)
         self.assertTrue(self.duty(author, missing=True)[0]["missing"])
+        waiting = self.call("get", path)
+        self.assertEqual(
+            (waiting["item"]["capacity"], waiting["item"]["reason"], waiting["item"]["member"]),
+            ("dispatch", "review_gap", author),
+        )
+        self.assertNotIn("take", waiting["actions"])
+        self.act(bill, "approve", 403)
         self.assertEqual(FreightBill.objects.get(pk=bill["id"]).preparer_id, author)
         self.member(Role.FINANCE)
         self.assertFalse(self.duty(author, missing=True))

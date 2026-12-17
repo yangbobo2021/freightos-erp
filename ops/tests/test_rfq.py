@@ -66,7 +66,11 @@ class CustomerDesk(DeskTools, Act, IntakeCase):
         )
         self.assertEqual(review["channel"], initial["channel"])
         self.assertEqual(self.agenda("unowned")[0]["number"], review["number"])
-        self.assertEqual(self.agenda("mine"), [])
+        (mine,) = self.agenda("mine")
+        self.assertEqual(mine["owner"], self.me)
+        self.assertIsNone(mine["assignee"])
+        self.assertEqual(mine["responsibility"]["capacity"], "dispatch")
+        self.assertEqual(self.enquiries(scope="mine")["count"], 1)
         self.assertEqual(self.enquiries(scope="unowned", mode="air", destination="DE")["count"], 1)
         self.command(initial, "assign", dict(owner=self.me, evidence="old source"), 409)
         current = self.desk(mail)
@@ -85,6 +89,37 @@ class CustomerDesk(DeskTools, Act, IntakeCase):
         self.assertEqual(RfqEvent.objects.count(), 1)
         self.assertFalse(Shipment.objects.exists())
         self.assertTrue(FactRevision.objects.filter(resource="rfqfile").exists())
+
+    def test_action_preview_and_commit_are_an_offer_until_acknowledged(self):
+        mail = self.send(self.letter)
+        row = self.desk(mail)
+        plan = self.preview(
+            "rfqs.assign",
+            row,
+            dict(owner=self.other, basis=row["basis"], evidence="Pricing handover"),
+        )
+        self.assertIsNone(self.desk(mail)["responsibility"]["pending"])
+        self.assertEqual(self.confirm(plan), self.confirm(plan))
+        current = self.desk(mail)
+        self.assertIsNone(current["owner"])
+        self.assertEqual(current["responsibility"]["member"], self.me)
+        self.assertEqual(current["responsibility"]["pending"]["recipient"], self.other)
+        self.use(self.sales, self.workspace)
+        (incoming,) = self.agenda("mine")
+        self.assertEqual(incoming["owner"], self.me)
+        where = f"responsibilities/enquiry/{mail['id']}"
+        details = self.call("get", where)
+        self.assertEqual(len(details["offers"]), 1)
+        self.call(
+            "post",
+            where,
+            dict(action="accept", reason="Ready to price", basis=details["basis"]),
+            version=details["item"]["version"],
+        )
+        claimed = self.desk(mail)
+        self.assertEqual(claimed["owner"], self.other)
+        self.assertEqual(claimed["responsibility"]["member"], self.other)
+        self.assertIsNone(claimed["responsibility"]["pending"])
 
     def test_office_clock_preserved_across_policy_change_escalation_and_first_contact(self):
         self.workspace.time_zone = "America/New_York"
@@ -220,6 +255,10 @@ class CustomerDesk(DeskTools, Act, IntakeCase):
         self.command(current, "loss", dict(reason, alternatives=current["alternatives"]))
         closed = self.desk(mail)
         self.assertEqual(closed["stage"], "lost")
+        path = f"responsibilities/enquiry/{mail['id']}"
+        archive = self.call("get", path)
+        self.assertTrue(archive["ended"])
+        self.assertEqual(archive["actions"], [])
         self.assertEqual(Quote.objects.filter(state="void").count(), 2)
         self.assertEqual(self.enquiries(loss="response")["count"], 1)
         reopen = dict(self.follow, owner=self.other, evidence="New route")
@@ -230,6 +269,9 @@ class CustomerDesk(DeskTools, Act, IntakeCase):
         item = self.desk(mail)
         self.assertEqual(item["stage"], "source")
         self.assertEqual(item["events"][-1]["kind"], "lost")
+        new = self.call("get", path)
+        self.assertFalse(new["ended"])
+        self.assertNotIn(new["history"][-1]["phase"], {s["phase"] for s in archive["history"]})
         self.assertEqual(item["alternatives"], [])
         self.assertEqual(item["owner"], self.other)
 
@@ -238,6 +280,17 @@ class CustomerDesk(DeskTools, Act, IntakeCase):
         self.command(
             self.desk(mail), "assign", dict(owner=self.other, evidence="Private on-call terms")
         )
+        self.assertIsNone(self.desk(mail)["owner"])
+        self.use(self.sales, self.workspace)
+        path = f"responsibilities/enquiry/{mail['id']}"
+        pending = self.call("get", path)
+        self.call(
+            "post",
+            path,
+            dict(action="accept", reason="My shift", basis=pending["basis"]),
+            version=pending["item"]["version"],
+        )
+        self.use(self.owner, self.workspace)
         opp = self.create(
             "pipeline", lead(self.client_org, enquiry=mail["id"], enquiry_version=mail["version"])
         )

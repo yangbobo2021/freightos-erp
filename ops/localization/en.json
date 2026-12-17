@@ -2259,5 +2259,19 @@
   "回价依据、成本或可用时效已改变，请重新核价。": "The source, costs or delivery estimate changed. Verify the supplier offer again.",
   "此回价已有在办报价，请从原报价继续。": "Continue from the existing active quote for this supplier offer.",
   "此供应商凭据已经登记。": "This supplier document is already on file.",
-  "供应商原件不属于该询价或指纹不一致。": "The supplier document belongs to a different enquiry or failed its checksum."
+  "供应商原件不属于该询价或指纹不一致。": "The supplier document belongs to a different enquiry or failed its checksum.",
+  "请选择本机构不同的有效主管或管理员值班。": "Select distinct active managers or administrators from this office.",
+  "接收人无法承接该项工作，请核对岗位和来源。": "Check that the recipient can handle this work in their current role.",
+  "接收人已经是当前负责人。": "The recipient already holds this responsibility.",
+  "当前责任仍有交接待确认，请核实后再安排。": "A handover is pending. Review it before making a new assignment.",
+  "办理依据已更新，请重新核对人员、期限和来源。": "The evidence changed. Review the people, deadlines and source again.",
+  "当前操作与所填接收人或跟进时间不一致。": "The recipient or follow-up time does not match this action.",
+  "交接依据已变化，请退回后重新发起。": "The handover basis has changed. Decline this request and start a new one.",
+  "请选择有效的未来跟进时间。": "Choose a valid follow-up time in the future.",
+  "跟进时间不能晚于已有处理期限。": "Follow up by the current deadline.",
+  "请核对筛选条件。": "Check the selected filters.",
+  "请缩短查询期间。": "Choose a shorter time range.",
+  "请选择可用业务类型。": "Choose an available type of work.",
+  "交接尚待接手，请先核对交接记录。": "Review the pending handover before assigning this enquiry.",
+  "请先核实在办责任。": "Verify the current responsibility first."
 }

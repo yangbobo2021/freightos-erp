@@ -235,7 +235,7 @@ def project(item, now, *, role):
     )
     step = STEPS.get(stage, "|")
     if active and not rep:
-        step = "认领询价或指派有效负责人。|Claim or assign this enquiry."
+        step = "确认承接人并跟踪接手。|Confirm who will handle this enquiry and follow up on acceptance."
     elif active and clock == "reply":
         step = "核实需求并回复客户，留存首次响应依据。|Verify the request and record your first response."
     elif active and clock == "follow" and case.next_step and sale:

@@ -406,4 +406,8 @@ def populate(space, user):
         from .training_air import comparison
 
         count += comparison(space, member)
+    # First-run setup and the bootstrap command execute outside the staff API.
+    from .ownership.sync import bootstrap
+
+    bootstrap(space.pk, force=True)
     record_event(request, space, "training", shipments=count)

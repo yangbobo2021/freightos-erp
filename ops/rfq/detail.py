@@ -13,7 +13,10 @@ from .progress import project, reference, released
 
 
 def details(req, item, *, now):
+    from ..ownership.read import Book
+
     row = project(item, now, role=req.member.role)
+    Book(req.workspace, now, resources=["enquiry"]).enquiry(row, req.member)
     advice = clarify(item)
     row.update(
         as_of=now,

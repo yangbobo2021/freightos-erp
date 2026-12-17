@@ -32,7 +32,7 @@ def reminders(ctx):
         late = row["urgency"] == "late"
         label = STAGES[row["stage"]]
         if stalled:
-            label = "询价待认领|Unassigned enquiry"
+            label = "询价待分派|Route enquiry"
         elif row["clock"] == "reply":
             label = "询价待首响|First response due"
         reason = {

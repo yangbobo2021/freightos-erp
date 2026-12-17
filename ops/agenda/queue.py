@@ -24,6 +24,13 @@ ISSUE = {
 
 
 def entries(ctx):
+    from .ownership import attach
+
+    for row in raw_entries(ctx):
+        yield attach(ctx, row)
+
+
+def raw_entries(ctx):
     by_issue = {}
     for source, row in open_tasks(ctx):
         if (source in ISSUE.values() or source.startswith("issue-air-proof-")) and row.get(

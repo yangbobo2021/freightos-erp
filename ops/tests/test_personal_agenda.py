@@ -77,8 +77,11 @@ class PersonalWork(ProviderCase):
         first = self.ask(ORIGINAL)
         facts = self.check_queue(first, window="due")
         self.assertEqual(
-            [facts[k] for k in ("total", "late", "today", "tasks", "reminders")], [7, 3, 4, 4, 3]
+            [facts[k] for k in ("total", "late", "today", "tasks", "reminders")], [12, 5, 7, 4, 8]
         )
+        due = self.call("get", "decisions", dict(scope="mine", window="due"))["results"]
+        self.assertTrue(all(r["owner"] == self.me.pk and r["responsibility"]["name"] for r in due))
+        self.assertTrue(any(r["responsibility"]["capacity"] == "dispatch" for r in due))
         self.assertIn("核对装箱单件数", first["answer"])
         self.assertIn("核对运输截点", first["answer"])
         self.assertIn("到达待确认", first["answer"])
@@ -99,6 +102,13 @@ class PersonalWork(ProviderCase):
         self.task("T0000003", 1)
         self.task("T0000004", owner=peer)
         self.task("T0000005", completed_at=timezone.now())
+        # The on-duty lead, a different person, must see this unclaimed item.
+        from ops.ownership.models import DutyRoster
+
+        lead = self.member("manager")
+        DutyRoster.objects.filter(workspace=self.workspace).update(
+            primary=Membership.objects.get(user=lead)
+        )
         self.task("T0000006", owner=None)
         for question in (
             ORIGINAL,
@@ -144,6 +154,8 @@ class PersonalWork(ProviderCase):
             self.assertEqual(self.check_queue(self.ask(question), window=window)["total"], 1)
         self.use(other, self.workspace)
         self.assertIn("T0000004", self.ask(ORIGINAL)["answer"])
+        self.use(lead, self.workspace)
+        self.assertEqual([r["number"] for r in self.ask(ORIGINAL)["proof"]["rows"]], ["T0000006"])
         self.use(self.owner, self.remote)
         empty = self.ask(ORIGINAL)
         self.assertEqual(self.check_queue(empty, window="due")["total"], 0)

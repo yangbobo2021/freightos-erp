@@ -36,6 +36,7 @@ def evidence(span):
         span.source_due,
         span.owner_id,
         span.owner_name,
+        span.allocation_id,
         span.capacity,
         span.reason,
         span.waiting,
@@ -100,7 +101,7 @@ class Clock:
         if holder.capacity == "dispatch":
             dispatch_by = (
                 prior.dispatch_by
-                if same and prior.dispatch_by
+                if prior and prior.dispatch_by
                 else now + timedelta(minutes=self.duty.dispatch_minutes)
             )
         if wait is None:
@@ -110,6 +111,7 @@ class Clock:
             and not force
             and (
                 prior.owner_id,
+                prior.allocation_id,
                 prior.capacity,
                 prior.reason,
                 prior.source_due,
@@ -121,6 +123,7 @@ class Clock:
             )
             == (
                 person.pk,
+                work.allocation,
                 holder.capacity,
                 holder.reason,
                 work.deadline,
@@ -150,6 +153,7 @@ class Clock:
             source_due=work.deadline,
             owner_id=person.pk,
             owner_name=name(person),
+            allocation_id=work.allocation,
             capacity=holder.capacity,
             reason=holder.reason,
             waiting=wait,

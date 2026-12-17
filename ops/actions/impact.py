@@ -140,6 +140,8 @@ def projection(req, journal, command, output):
                 changes[key] = [a, {"at_execution": True}]
             if key not in ("source", "reference") or old:
                 stable[key] = changes[key]
+        if origin == "dutyoffer" and not old and new:
+            stable["responsibility"] = [new.basis, new.recipient_id, new.span_id]
         if origin == "rfqfile" and not old and new:
             # The desk may not display sales routing. A changed assignment or
             # interval still invalidates the preview before the clock starts.

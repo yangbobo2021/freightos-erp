@@ -185,7 +185,7 @@ def protect_mail(mail, customer=None, archive=False):
         raise ValidationError("委托与销售机会的客户不符。")
 
 
-def activity(req, item, data):
+def activity(req, item, data, *, accepted=False):
     kind = data.pop("kind")
     evidence = data.pop("evidence")
     before = snapshot(item)
@@ -204,7 +204,13 @@ def activity(req, item, data):
         raise ValidationError("请先核对客户是否仍有效。")
     if not rep_ok(data.get("owner", item.owner)):
         raise ValidationError("请指定有效的销售负责人。")
-    if "owner" in data and item.owner_id != data["owner"].pk and req.member.pk != item.owner_id:
+    taking = accepted and kind == "handover" and data.get("owner") == req.member
+    if (
+        "owner" in data
+        and item.owner_id != data["owner"].pk
+        and req.member.pk != item.owner_id
+        and not taking
+    ):
         require(req, LEADS)
     revise(item, **data)
     log(req, item, kind, evidence, before)

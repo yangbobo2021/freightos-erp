@@ -164,6 +164,7 @@ def finance(ctx):
             "对照原件逐行复核，整份批准或退回。|Check each line, then approve or return the entire note.",
             priority=1,
             review=True,
+            _duty_target=note.pk,
             customer=credits[0].bill.party if credits else "",
             refs=[note.source.filename, *links, *[c.reference for c in credits]],
         )
@@ -443,6 +444,7 @@ def collections(ctx):
             why,
             "核对承诺、往来记录和实际到账后更新跟进。|Verify commitments and actual receipts before updating follow-up.",
             priority=min(card["rank"], 1),
+            _duty_target=rows[0]["id"] if rows else 0,
             owner=card["owner"],
             customer=party,
             due=date.fromisoformat(follow) if follow else None,

@@ -532,6 +532,7 @@ class DecisionsTests(BusinessCase):
         price_view = f"briefs/{ready['id']}"
         self.assertEqual(self.call("get", price_view)["brief"]["offers"], ready["brief"]["offers"])
         stored = Brief.objects.values().get(pk=ready["id"])
+        self.member("manager")  # The new shift lead remains on duty after the role change.
         Membership.objects.filter(workspace=self.workspace, user=self.owner).update(role="ops")
         self.assertEqual(self.call("get", "briefs")["count"], 0)
         self.call("get", price_view, status=404)

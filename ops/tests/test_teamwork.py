@@ -150,10 +150,23 @@ class TeamTests(BoxCase):
         key = f"tasks/{t['id']}"
         self.apply([self.item(t)])
         before = self.call("get", key)
+        duty = f"responsibilities/task/{t['id']}"
+        original = self.call("get", duty)["item"]
+        self.assertEqual(
+            (original["member"], original["capacity"], original["pending"]["recipient"]),
+            (self.admin, "dispatch", self.mid),
+        )
+        self.assertEqual(original["pending"]["channel"], "team")
         self.call("patch", key, dict(owner=self.sid), 400, before["version"])
         self.call("post", key + "/accept", {}, 403, before["version"])
         self.use(self.worker, self.ws)
+        incoming = self.call("get", "responsibilities", dict(scope="incoming"))
+        self.assertEqual([r["path"] for r in incoming["results"]], ["/" + key])
         picked = self.call("post", key + "/accept", {}, version=before["version"])
+        current = self.call("get", duty)
+        self.assertEqual(current["item"]["member"], self.mid)
+        self.assertIsNone(current["item"]["pending"])
+        self.assertEqual(current["offers"][0]["state"], "accepted")
         self.assertTrue(picked["accepted_at"])
         self.author()
         first = self.route
@@ -165,14 +178,22 @@ class TeamTests(BoxCase):
         self.assertEqual(now["owner"], self.sid)
         self.assertIsNone(now["accepted_at"])
         self.assertEqual(now["target_at"], before["target_at"])
+        pending = self.call("get", duty)["item"]
+        self.assertEqual(pending["member"], self.mid)
+        self.assertEqual(pending["pending"]["recipient"], self.sid)
         self.use(self.worker, self.ws)
         self.call("post", key + "/accept", {}, 403, now["version"])
         self.call("post", key + "/complete", dict(resolution="done"), 403, now["version"])
         self.use(self.backup, self.ws)
         updated = self.call("post", key + "/accept", {}, version=now["version"])
+        self.assertEqual(self.call("get", duty)["item"]["member"], self.sid)
         self.call("post", key + "/accept", {}, 400, updated["version"])
         self.call("post", key + "/complete", dict(resolution="done"), version=updated["version"])
         self.author()
+        done = self.call("get", duty)
+        self.assertTrue(done["ended"])
+        self.assertEqual([r["state"] for r in done["offers"]], ["accepted", "accepted"])
+        self.assertEqual(len({r["phase"] for r in done["history"]}), 1)
         old = self.call("get", first + "performance")["totals"]
         self.assertEqual((old["moved"], old["done"], old["handled"]), (1, 0, 0))
         result = self.call("get", self.route + "performance", dict(member=self.sid, filter="done"))

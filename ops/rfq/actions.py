@@ -116,8 +116,31 @@ def assign(req, item):
         raise ValidationError("已经由该同事负责。")
     if target.pk != req.member.pk and previous != req.member.pk:
         require(req, LEADS)
+    from ..ownership.actions import propose
+    from ..ownership.read import Book
+    from ..ownership.sources import one
+
+    book = Book(req.workspace, timezone.now(), resources=("enquiry",))
+    span = book.held.get(("enquiry", item.pk))
+    if span and span.pk in book.offers:
+        raise Conflict("交接尚待接手，请先核对交接记录。")
+    if target.pk != req.member.pk:
+        if not span:
+            raise Conflict("请先核实在办责任。")
+        work = one(req.workspace, "enquiry", item.pk, book.now, book.people)
+        if not work or work.stage != span.stage:
+            raise Conflict()
+        propose(req, book, span, work, target, data["evidence"])
+        return dict(handover="pending", recipient=target.pk)
+    commit_assignment(req, item, case, target, data["evidence"])
+
+
+def commit_assignment(req, item, case, target, reason, *, accepted=False):
+    previous = manager(item).owner_id
     if opp := getattr(item, "opportunity", None):
-        pipeline.activity(req, opp, dict(kind="handover", owner=target, evidence=data["evidence"]))
+        pipeline.activity(
+            req, opp, dict(kind="handover", owner=target, evidence=reason), accepted=accepted
+        )
         revise(case)
     else:
         revise(case, owner=target)
@@ -125,7 +148,7 @@ def assign(req, item):
         req,
         item,
         "assign",
-        data["evidence"],
+        reason,
         before=previous,
         after=target.pk,
         owner_version=target.version,

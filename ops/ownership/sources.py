@@ -30,6 +30,7 @@ class Work:
     excludes: tuple = ()
     waiting: str = ""
     source_bound: bool = False
+    allocation: int | None = None
 
     def permits(self, person):
         return bool(person and person.role in self.roles and person.pk not in self.excludes)
@@ -98,6 +99,17 @@ def query(ws, key):
                 to_attr="disputes",
             ),
         )
+    if key == "task":
+        rows = rows.prefetch_related(
+            Prefetch(
+                "allocations",
+                queryset=model("taskallocation")
+                .objects.filter(workspace=ws)
+                .only("task_id", "member_id", "previous_id", "accepted_at", "replaced_at")
+                .order_by("pk"),
+                to_attr="routing_history",
+            )
+        )
     if key == "charge":
         rows = rows.prefetch_related("payments")
     if key == "oceanbill":
@@ -147,6 +159,7 @@ def source(ws, key, obj, now, people, *, gaps=()):
     deadline = first(obj, "target_at", "due_at", "due_on", "next_on", "deadline", "cutoff")
     label = ""
     v = obj.version
+    allocation = None
     params = dict(obj.__dict__, pk=obj.pk)
     if key == "openingreturn":
         params["batch"] = obj.line.batch_id
@@ -205,6 +218,25 @@ def source(ws, key, obj, now, people, *, gaps=()):
             if obj.pk in gaps:
                 who = None
             bound = True
+        if obj.team_id and obj.routing_history:
+            last = obj.routing_history[-1]
+            if last.member_id == obj.owner_id and not last.replaced_at and not last.accepted_at:
+                # Repeated nominations never make an unconfirmed candidate the holder.
+                who = next(
+                    (a.member_id for a in reversed(obj.routing_history) if a.accepted_at),
+                    obj.routing_history[0].previous_id,
+                )
+                if obj.managed and who in people:
+                    from ..teamwork.access import requirements
+
+                    if requirements(obj).exclusion(people[who]):
+                        who = None
+                if last.member_id in people and obj.pk not in gaps:
+                    allocation = last.pk
+                    path = f"/tasks/{obj.pk}"
+                else:
+                    # An invalid nomination must come back to an authorized dispatcher.
+                    who = None
         if obj.target_at:
             deadline = obj.target_at
         # Assignment changes the holder, not the work phase.
@@ -320,6 +352,7 @@ def source(ws, key, obj, now, people, *, gaps=()):
         excluded,
         label,
         bound,
+        allocation,
     )
 
 

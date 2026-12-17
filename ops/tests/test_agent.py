@@ -95,7 +95,7 @@ class OfficeContext(AgentCase):
         self.assertEqual(preview["office"], self.workspace.name)
         self.assertEqual(
             preview["counts"],
-            dict(open=4, late=1, today=1, future=2, none=0, urgent=0, three_days=2),
+            dict(open=5, late=1, today=2, future=2, none=0, urgent=0, three_days=3),
         )
         self.assertIn("get_team_workload", preview["tools"])
         self.assertEqual(preview["labels"]["get_team_workload"], "团队工作量")
@@ -231,14 +231,14 @@ class OfficeContext(AgentCase):
         self.task("T2300000", 3)
         self.task("T2399999", 1, owner=None)
         first = self.ask(PLAN)
-        self.assertEqual(self.listing(first)["count"], 17)
+        self.assertEqual(self.listing(first)["count"], 18)
         self.assertEqual(len(first["proof"]["rows"]), 12)
         self.assertEqual(
             first["proof"]["agenda"]["filters"],
             dict(scope="mine", from_on="2026-12-15", through="2026-12-17"),
         )
         plan = first["proof"]["schedule"]
-        self.assertEqual([day["count"] for day in plan["days"]], [1, 14, 2])
+        self.assertEqual([day["count"] for day in plan["days"]], [1, 15, 2])
         self.assertEqual(plan["overlaps"][0]["count"], 2)
         self.assertEqual(first["proof"]["agenda"]["late"], 0)
         adjusted = self.ask(AWAY, first, view={"route": "/tasks", "kind": "tasks"})
@@ -246,7 +246,7 @@ class OfficeContext(AgentCase):
         self.assertEqual((scenario["away"], scenario["affected"]), ("2026-12-17", 2))
         self.assertIn("2026-12-16", adjusted["answer"])
         self.assertIn("T2200001", str(scenario["handover"]))
-        self.assertEqual(self.listing(adjusted)["count"], 17)
+        self.assertEqual(self.listing(adjusted)["count"], 18)
         self.assertEqual(Task.objects.get(pk=last.pk).owner_id, self.me.pk)
         self.assertEqual(Task.objects.get(pk=last.pk).target_at, thursday)
         last.completed_at = NOW
@@ -254,12 +254,12 @@ class OfficeContext(AgentCase):
         old = self.call("get", "threads/" + adjusted["work"]["uid"])
         self.assertEqual(old["turns"][-1]["answer"]["proof"]["schedule"]["affected"], 2)
         after = self.ask("重新查询", adjusted)
-        self.assertEqual(self.listing(after)["count"], 16)
+        self.assertEqual(self.listing(after)["count"], 17)
         self.assertTrue(after["proof"]["changed"])
         self.assertEqual(after["proof"]["schedule"]["affected"], 1)
         reset = self.ask("取消请假假设", after)
         self.assertEqual(reset["proof"]["schedule"]["away"], "")
-        self.assertEqual(self.listing(reset)["count"], 16)
+        self.assertEqual(self.listing(reset)["count"], 17)
         self.assertNotIn("agenda", self.ask(AWAY, reset, carry=False)["proof"])
         self.assertNotIn("agenda", self.ask(AWAY)["proof"])
         self.http.assert_not_called()
@@ -295,11 +295,11 @@ class OfficeContext(AgentCase):
         self.task("T4050000")
         self.task("T4050001", owner=colleague)
         self.task("T4050002", owner=None)
-        self.assertEqual(self.listing(self.ask(PLAN))["count"], 1)
+        self.assertEqual(self.listing(self.ask(PLAN))["count"], 2)
         team = self.ask("查看团队未来三天的工作量")
         self.assertEqual(self.listing(team)["count"], 3)
         names = [r["name"] for r in team["proof"]["schedule"]["owners"]]
-        self.assertEqual(set(names), {self.owner.username, peer.username, "待分配"})
+        self.assertEqual(set(names), {self.owner.username, peer.username})
         self.use(peer, self.workspace)
         tools = self.call("get", "assist")["tools"]
         self.assertFalse(set(tools) & {"analyze_profit", "get_team_workload"})

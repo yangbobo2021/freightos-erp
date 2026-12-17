@@ -51,6 +51,7 @@ from .metrics.sea_view import ForwardDetail
 from .metrics.views import Operations
 from .offices import Geography, Locations, Offices
 from .opening import views as opening
+from .ownership import views as ownership
 from .payables.views import Packets
 from .portal.receipt_desk import Receipts
 from .portal.urls import urlpatterns as client_urls
@@ -127,6 +128,15 @@ urlpatterns = (
         path("duties/", duties.Roster.as_view()),
         path("duties/<int:pk>/", duties.Roster.as_view()),
         path("duty-transfers/preview/", duties.Preview.as_view()),
+        path(
+            "responsibilities/",
+            ownership.Responsibilities.as_view(http_method_names=["get", "head", "options"]),
+        ),
+        path("responsibilities/roster/", ownership.Roster.as_view()),
+        path("responsibilities/bottlenecks/", ownership.Bottlenecks.as_view()),
+        path(
+            "responsibilities/<slug:resource>/<int:target>/", ownership.Responsibilities.as_view()
+        ),
         path("duty-transfers/", duties.Transfers.as_view()),
         path("duty-transfers/<int:pk>/", duties.Evidence.as_view()),
         path("teams/", team.Teams.as_view()),

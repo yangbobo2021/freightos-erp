@@ -215,18 +215,28 @@ class Session(APIView):
             raise PermissionDenied("请先核实当前客户授权或使用独立的员工账号。")
         if Membership.objects.filter(workspace=invite.workspace, user=user, active=True).exists():
             raise ValidationError("你已是该空间的成员。")
-        member, created = Membership.objects.update_or_create(
-            workspace=invite.workspace, user=user, defaults={"active": True, "role": invite.role}
-        )
-        if not created:
-            revise(member)
-        invite.used_at = timezone.now()
-        invite.save(update_fields=["used_at"])
-        if not request.user.is_authenticated:
-            login(request, user)
-        request.workspace = invite.workspace
-        record_event(request, member, "join", user.username, role=member.role)
-        return member.workspace_id
+        # Joining can restore an independent reviewer. Use the same workspace lock
+        # and projection transaction as the administrative membership endpoint.
+        from .facts.capture import recording
+
+        request.workspace = Workspace.objects.select_for_update().get(pk=invite.workspace_id)
+        with recording() as journal:
+            member, created = Membership.objects.update_or_create(
+                workspace=request.workspace,
+                user=user,
+                defaults={"active": True, "role": invite.role},
+            )
+            if not created:
+                revise(member)
+            invite.used_at = timezone.now()
+            invite.save(update_fields=["used_at"])
+            if not request.user.is_authenticated:
+                login(request, user)
+                request.user = user
+            request.member = member
+            record_event(request, member, "join", user.username, role=member.role)
+            journal.finish(request)
+            return member.workspace_id
 
 
 class Team(Scoped, APIView):

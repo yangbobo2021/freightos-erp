@@ -10,7 +10,6 @@ from rest_framework import serializers
 
 from ..access import STAFF
 from ..boards.forms import pair
-from ..models import Membership
 
 GROUPS = {
     "freight": "运输|Transport",
@@ -55,12 +54,14 @@ class Context:
         return self.req.workspace
 
     @cached_property
+    def book(self):
+        from ..ownership.read import Book
+
+        return Book(self.ws, self.instant)
+
+    @cached_property
     def serving(self):
-        return dict(
-            Membership.objects.filter(
-                workspace=self.ws, active=True, user__is_active=True, role__in=STAFF
-            ).values_list("pk", "role")
-        )
+        return {pk: member.role for pk, member in self.book.people.items()}
 
     def signal(
         self,
@@ -205,7 +206,9 @@ def select(stream, params, size=30, *, observe=None):
             if (f["nature"] and f["nature"] != kind) or not matches(row, terms):
                 continue
             scope = [k for k in ("mine", "review") if row[k]]
-            if not row["owner"] and not row["review"]:
+            if row.get("responsibility", {}).get("capacity") == "dispatch" or (
+                not row["owner"] and not row["review"]
+            ):
                 scope.append("unowned")
             in_window = (
                 not f["window"]

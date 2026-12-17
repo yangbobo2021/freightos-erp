@@ -137,9 +137,12 @@ def lenses(row, req, today, now):
         yield "closed"
         return
     yield "open"
-    if row["due"] and timezone.localdate(row["due"]) <= today:
+    if row["action_due"] and timezone.localdate(row["action_due"]) <= today:
         yield "due"
-    if row["owner"] == req.member.pk:
+    responsibility = row["responsibility"]
+    if responsibility["member"] == req.member.pk or (
+        responsibility["pending"] and responsibility["pending"]["recipient"] == req.member.pk
+    ):
         yield "mine"
     if not row["owner"]:
         yield "unowned"
@@ -153,13 +156,20 @@ def lenses(row, req, today, now):
 
 def rank(row, order):
     if order == "due":
-        return (not row["active"], row["due"] or datetime.max.replace(tzinfo=UTC), -row["id"])
+        return (
+            not row["active"],
+            row.get("action_due") or row["due"] or datetime.max.replace(tzinfo=UTC),
+            -row["id"],
+        )
     return row["id"] if order == "oldest" else -row["id"]
 
 
 def browse(req, params, *, now=None, size=SIZE, observe=None):
+    from ..ownership.read import Book
+
     f = filters(req, params)
     now = now or timezone.now()
+    book = Book(req.workspace, now, resources=["enquiry"])
     today = timezone.localdate(now)
     counts = Counter(dict.fromkeys(LENSES, 0))
     stages = Counter()
@@ -169,6 +179,7 @@ def browse(req, params, *, now=None, size=SIZE, observe=None):
     def selected():
         for item in source_rows(req, f).iterator(chunk_size=400):
             row = project(item, now, role=req.member.role)
+            book.enquiry(row, req.member)
             if any(f.get(k) and f[k] != row.get(k) for k in ("owner", "channel", "loss")):
                 continue
             if (
