@@ -78,12 +78,19 @@ class ContactBoundary(Questions, DeskTools, IntakeCase, AgentCase):
         self.assertIn("联络凭据", reply["answer"])
         self.no_contact(reply)
 
-        for intent, key in (("inspect", SUPPLIER), ("how", SUPPLIER), ("open", "do.rfqs.source")):
+        for intent, key in (
+            ("inspect", SUPPLIER),
+            ("how", SUPPLIER),
+            ("open", "do.rfqs.source"),
+            ("open", SUPPLIER),
+        ):
             with self.subTest(intent=intent):
                 self.http.return_value = proposed(goal(intent, key, text="邮件回执拟造凭证。"))
                 check = self.query(question, selection=[self.mail])
                 self.no_contact(check)
                 self.assertIn("凭据", check["answer"])
+                self.assertNotIn("navigation", check["agent"]["goals"][0])
+                self.assertNotIn("拟造凭证", check["answer"])
         self.http.return_value = proposed(
             goal("how", SUPPLIER, text="联系后请按实际渠道和凭据登记。")
         )

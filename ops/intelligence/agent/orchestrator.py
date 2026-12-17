@@ -134,7 +134,16 @@ def available(ctx, q, goal, parts, results, rows):
             row["binding"] = "directory"
             row["proposed_tool"] = keys[0]
             return destinations.present(ctx, q, row, next(iter(candidates)), results)
-        if keys != ["adjust_view"]:
+        # Some plans label an operational entry point as "open". Without
+        # a page request it must still undergo the ordinary evidence checks
+        # below. Only prepare can bind a form. A data read cannot use this path.
+        operational = (
+            not phrase
+            and len(keys) == 1
+            and ctx.catalog.category(keys[0]) in ("action", "path")
+            and keys[0] not in ctx.reads
+        )
+        if keys != ["adjust_view"] and not operational:
             return destinations.blocked(row, q, "conditions" if phrase else "unknown")
     prose = goal["text"].strip()
     valid = deliberation.permitted_text(prose)

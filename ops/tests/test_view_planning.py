@@ -201,6 +201,21 @@ class ViewPlanning(Questions, AgentCase):
                 self.assertEqual(reply["interaction"]["view"]["destination"], "rfqs")
                 self.assertNotIn("proposed_view", row)
 
+    def test_an_unbound_open_is_neither_a_record_read_nor_an_operational_entry(self):
+        for text, key in [
+            ("打开一个未命名的询价快照", "do.rfqs.source"),
+            ("能帮我随便看看吗", "get_enquiries"),
+            ("我想看看", "rfq.process"),
+        ]:
+            with self.subTest(key=key):
+                self.http.return_value = proposed(goal("open", key))
+                reply = self.query(text, **START)
+                self.assertNotIn("interaction", reply)
+                row = reply["agent"]["goals"][0]
+                self.assertEqual(row["status"], "pending")
+                self.assertFalse(row["reads"])
+                self.assertFalse(row["cards"])
+
     def test_mixed_requests_keep_each_source_and_never_navigate_twice(self):
         self.http.return_value = proposed(
             goal("open", "view.rfqs"), goal("read", "get_business_calendar", part=2)
