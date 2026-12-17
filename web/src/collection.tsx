@@ -2,7 +2,7 @@
 import { owner as dutyOwner } from "./ownership/data"
 import { modeLabel, modes, directions, categories, bases, nameOf, stageName, icons } from "./movement"
 import { useState, useEffect, type ReactNode } from "react"
-import { useListDesk, records } from "./companion/view"
+import { useListDesk } from "./companion/view"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { Search, Download, X, ArrowRight, ChevronDown } from "lucide-react"
 import { queryString, saveBlob, useApp, useDebounced, useLang, useQuery } from "./api"
@@ -413,7 +413,7 @@ export function RecordsTable({
     { members } = useApp()
   const navigate = useNavigate()
   const desk = useListDesk()
-  const selecting = desk?.active && desk.view.kind === kind && !compact && records.includes(kind)
+  const selecting = desk?.active && desk.view.kind === kind && !compact
   const [expanded, set] = useState<number[]>([])
   const { badge, show } = summaryFields[kind]
   if (!rows.length) return <Empty>{t("没有符合条件的记录", "No matching records")}</Empty>
@@ -708,7 +708,7 @@ export function Collection({ kind }: { kind: Kind }) {
   const data = !pending && !response.loading ? response.data : undefined
   const showRows = useListDesk()?.showRows
   useEffect(() => {
-    if (showRows && records.includes(kind) && data)
+    if (showRows && data)
       showRows(
         kind,
         data.results.slice(0, 100).map((r) => ({ kind, id: r.id, version: r.version })),

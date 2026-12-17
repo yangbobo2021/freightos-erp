@@ -466,6 +466,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
         </div>
       ) : (
         <DeskProvider
+          navigation={workspace.navigation}
           active={!!assistant && !hidden}
           className={"shell " + (fold ? "fold " : "") + (mobile ? "mobile-open" : "")}
         >

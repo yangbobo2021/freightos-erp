@@ -36,6 +36,8 @@ export type Navigation = {
   panels: { id: string; pattern: string }[]
   ledger: { name: [string, string]; path: string }[]
   collections: Kind[]
+  records: Record<string, string>
+  subjects: string[]
   sections: Record<string, string>
 }
 export type Workspace = {

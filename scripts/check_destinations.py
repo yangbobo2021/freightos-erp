@@ -168,6 +168,14 @@ def census():
                 (k for k in views if k in ids),
                 (v.key for v in PAGES if role in v.roles),
             )
+            compare("client subjects", shell["subjects"], allowed(role).keys())
+            for page in views.values():
+                if page.requires and page.requires != "office":
+                    root = page.path.split("/:id")[0]
+                    require(
+                        shell["records"].get(root) == page.requires,
+                        f"{role}: unavailable record context on {page.key}",
+                    )
             compare(
                 "subject analyses",
                 (k[9:] for k in views if k.startswith("analysis.")),

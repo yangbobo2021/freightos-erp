@@ -67,6 +67,25 @@ def mounts(items):
     return panels
 
 
+def record_map(items, role):
+    """Publish handle types, never individual handles, for list and detail pages."""
+    from ..application.history import EXTRAS
+
+    kinds = set(allowed(role)) | {k for k, (_, roles, _) in EXTRAS.items() if role in roles}
+    roots = {}
+    for v in items:
+        if v is ANALYSIS or v.query:
+            continue
+        source = v.key[5:] if v.key.startswith("work.") else v.collection
+        kind = v.requires or v.kind or source
+        if kind not in kinds:
+            continue
+        path = v.path.split("/:id")[0]
+        if roots.setdefault(path, kind) != kind:
+            raise ValueError(f"Ambiguous record context for {path}")
+    return roots
+
+
 def shell(workspace, role):
     """Small, record-free bootstrap. No report measures, names of saved views or data."""
     items = list(pages(workspace, role))
@@ -92,6 +111,8 @@ def shell(workspace, role):
         ledger=[accounts[k] for k in LEDGER if k in accounts],
         panels=[dict(id=key, pattern=pattern) for key, pattern in panels.items()],
         collections=[v.collection for v in items if v.collection],
+        records=record_map(items, role),
+        subjects=list(allowed(role)) if role in INTERNAL else [],
         sections={path: paths[key] for path, key in sections.items() if key in paths},
     )
 

@@ -158,13 +158,27 @@ class Index:
         if not path:
             return ""
         pinned = view.get("destination")
-        matches = [
-            v
-            for v in self.views.values()
-            if v.path == path
-            and not v.requires
-            and all(str(view.get("filters", {}).get(k, "")) == val for k, val in v.query)
-        ]
+
+        def current(v):
+            if v.requires:
+                # The public detail page identifies the task, never the selected id.
+                return bool(
+                    re.fullmatch(re.escape(v.path.split("/:id")[0]) + r"/[1-9]\d*(?:/[^/]+)*", path)
+                )
+            if path != v.path:
+                if v.query or not (
+                    v.collection
+                    or v.key.startswith("work.")
+                    or "/:id" in v.template
+                    or v.key == "remittances"
+                ):
+                    return False
+                return bool(re.fullmatch(re.escape(v.path) + r"/[1-9]\d*", path))
+            if v.key.startswith("analysis."):
+                return v.key == pinned and view.get("kind") == dict(v.query)["kind"]
+            return all(str(view.get("filters", {}).get(k, "")) == val for k, val in v.query)
+
+        matches = [v for v in self.views.values() if current(v)]
         if pinned in self.views and self.views[pinned] in matches:
             return "view." + pinned
         if not matches:

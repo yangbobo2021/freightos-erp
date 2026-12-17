@@ -41,6 +41,31 @@ class DestinationTests(BusinessCase):
 
         return next(b.slug for b in BOARDS.values() if option(b) and "admin" in b.read)
 
+    def test_manual_record_routes_and_analysis_keep_the_public_purpose_without_ids(self):
+        from ops.intelligence.targets import Index
+
+        member = Membership.objects.get(workspace=self.workspace, user=self.owner)
+        index = Index(SimpleNamespace(workspace=self.workspace, member=member, commercial=True))
+        info = directory.shell(self.workspace, member.role)
+        for path, kind, key in [
+            ("/rfqs", "inbox", "rfqs"),
+            ("/inbox", "inbox", "inbox"),
+            ("/work/air-files", "air-files", "work.air-files"),
+            ("/work/flights", "flights", "work.flights"),
+            ("/flight-recovery", "flights", "flight-recovery"),
+            ("/studio", "briefs", "brief"),
+        ]:
+            with self.subTest(path=path):
+                self.assertEqual(info["records"][path], kind)
+                self.assertEqual(index.active(dict(route=path + "/6234")), "view." + key)
+        self.assertEqual(
+            index.active(dict(route="/rfqs/6234", filters={"stage": "lost"})), "view.rfqs"
+        )
+        self.assertEqual(index.active(dict(route="/unlisted/6234")), "")
+        for kind in info["subjects"]:
+            key = "analysis." + kind
+            self.assertEqual(index.active(self.adjust(key)["view"]), "view." + key)
+
     def test_every_unbound_destination_runs_through_the_view_api_without_writes(self):
         member = Membership.objects.get(workspace=self.workspace, user=self.owner)
         req = SimpleNamespace(

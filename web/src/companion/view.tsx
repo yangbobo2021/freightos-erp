@@ -10,36 +10,19 @@ import {
 } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 import type { View, Pointer } from "./types"
+import type { Navigation } from "../types"
 import { same } from "./types"
 
-export const records = [
-  "shipments",
-  "tasks",
-  "customers",
-  "inbox",
-  "quotes",
-  "consols",
-  "containers",
-  "documents",
-  "charges",
-  "bills",
-  "remittances",
-  "air-bookings",
-  "ocean-bookings",
-  "air-files",
-  "rates",
-  "cargo",
-  "payments",
-  "legs",
-]
-function base(pathname: string, search: string): View {
-  const parts = pathname.split("/").filter(Boolean)
-  const [name, id] = parts[0] === "work" ? parts.slice(1) : parts
-  const key = name === "rfqs" ? "inbox" : name
-  const view: View = { route: /^\/(?:[a-zA-Z0-9_-]+\/?)*$/.test(pathname) ? pathname : "/" }
-  if (records.includes(key)) {
-    view.kind = key
-    if (/^\d+$/.test(id)) view.selected = [{ kind: key, id: Number(id) }]
+function base(pathname: string, search: string, navigation: Navigation): View {
+  const route = /^\/(?:[a-zA-Z0-9_-]+\/?)*$/.test(pathname) ? pathname : "/"
+  const view: View = { route }
+  const record = route.match(/^(.*?)\/([1-9]\d*)(?:\/.*)?$/)
+  const kind = navigation.records[record?.[1] || route]
+  if (kind) {
+    view.kind = kind
+    if (record && Number.isSafeInteger(Number(record[2]))) {
+      view.selected = [{ kind, id: Number(record[2]) }]
+    }
   }
   const params = Object.fromEntries(
     [...new URLSearchParams(search)].filter(
@@ -52,7 +35,7 @@ function base(pathname: string, search: string): View {
     ),
   )
   if (pathname === "/explore" && (params.saved || params.kind)) {
-    if (!params.saved && records.includes(params.kind)) {
+    if (!params.saved && navigation.subjects.includes(params.kind)) {
       view.kind = params.kind
       view.destination = "analysis." + params.kind
     }
@@ -90,17 +73,19 @@ type Context = {
 const Desk = createContext<Context | null>(null)
 export function DeskProvider({
   children,
+  navigation,
   active,
   className,
 }: {
   children: ReactNode
+  navigation: Navigation
   active: boolean
   className: string
 }) {
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
   const path = pathname + search
-  const initial = useMemo(() => base(pathname, search), [pathname, search])
+  const initial = useMemo(() => base(pathname, search, navigation), [pathname, search, navigation])
   const [state, setState] = useState<{ path: string; view: View }>()
   const view = state?.path === path ? state.view : initial
   const [width, setWidth] = useState(() => Number(localStorage.getItem("pf-panel-width")) || 432)
