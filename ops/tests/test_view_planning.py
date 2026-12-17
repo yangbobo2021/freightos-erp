@@ -58,13 +58,30 @@ class ViewPlanning(Questions, AgentCase):
         wrong = self.plan(phrase, "metric.tasks.elapsed", text=phrase)
         self.assertEqual(wrong["agent"]["goals"][0]["reason"], "view_mismatch")
         self.assertNotIn("interaction", wrong)
-        direct = self.plan(phrase, "ownership.analysis", text=phrase)
+        direct = self.plan(phrase, "ownership.analysis")
+        self.assertEqual(direct["agent"]["goals"][0]["evidence"], "passage")
+        self.assertEqual(direct["agent"]["goals"][0]["subject"], phrase)
         self.assertEqual(direct["agent"]["goals"][0]["binding"], "semantic")
         self.assertEqual(direct["interaction"]["view"]["filters"], dict(tab="analysis"))
         metric = self.plan("打开待办与异常的平均处理用时", "metric.tasks.elapsed")
         self.assertEqual(
             metric["interaction"]["view"]["filters"], dict(report="tasks", metric="elapsed")
         )
+
+    def test_the_original_passage_controls_scope_even_if_the_model_drops_a_qualifier(self):
+        for user, key, echo in [
+            ("打开上海的客户询价", "rfqs", "客户询价"),
+            ("打开客户询价中仅看待审核", "rfqs", ""),
+            ("打开今天收到的客户问价", "rfqs", "客户问价"),
+            ("Open customer enquiries for Shanghai", "rfqs", "Open customer enquiries"),
+            ("打开客户询价。", "inbox", "打开委托收件箱"),
+        ]:
+            with self.subTest(user=user):
+                response = self.plan(user, key, text=echo)
+                self.assertNotIn("interaction", response)
+                row = response["agent"]["goals"][0]
+                self.assertEqual(row["subject"], user)
+                self.assertIn(row["reason"], {"view_conditions", "view_mismatch"})
 
     def test_paraphrase_and_unrelated_modules_preserve_the_typed_operation(self):
         samples = [

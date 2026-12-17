@@ -55,7 +55,7 @@ questions about process or impact.
 * open: for navigation choose exactly ONE key from views, including the view. prefix.
 Use view_context to understand each page's business purpose and distinguish between
 operational work, a process analysis, a data table (analysis.*) and a report (report.*).
-Copy the ENTIRE original passage, including the request verb, verbatim into text.
+Cite the original passage in parts. Leave text empty. Put any other conditions in limits.
 Only when a particular numerical measure is requested, select it from measures grouped
 by report and build the key view.metric.<report>.<measure>. A single statistic cannot
 replace a workflow or an analysis page. A list needs no selected record. A page with a named

@@ -36,8 +36,8 @@ MESSAGES = {
 # guard never picks a view. Product terminology is owned by the directory.
 LIMITS = re.compile(
     r"[/\\#?=&:：<>\d%％，,;；、]|不要|别打开|仅限|只看|筛选|分组|排序|最近|今天|今日|本周|本月|"
-    r"上周|昨天|明天|今年|上月|逾期|超过|低于|大于|小于|或者|还是|以及|同时|但|"
-    r"\b(?:not|without|except|unless|or|and|only|today|this week|last|filter|sort|group|from|where)\b",
+    r"上周|昨天|明天|今年|上月|逾期|超过|低于|大于|小于|或者|还是|以及|同时|但|只要|仅看|除外|并且|并将|"
+    r"\b(?:not|without|except|unless|or|and|only|today|this week|last|filter|sort|group|from|where|for|with|in|by)\b",
     re.I,
 )
 
@@ -77,26 +77,24 @@ def decide(index, goal, row):
             return "", "mismatch"
         row["binding"] = "label"
         return proposed, ""
-    # A paraphrase is bound by the model, not a keyword matcher. Require the
-    # verbatim target span, no dropped qualifier, alternative or competing page.
-    span = targets.normalize(goal["text"])
-    full = targets.normalize(phrase)
-    full_text = targets.normalize(row["subject"])
-    row["evidence"] = (
-        "passage"
-        if span == full_text
-        else "target"
-        if span == full
-        else "partial"
-        if span and span in full
-        else "unverified"
-    )
-    if not span or span not in (full_text, full, targets.normalize(targets.SUFFIX.sub("", phrase))):
-        return "", "conditions"
+    # The server owns the cited passage. A second, model-generated transcription
+    # could be missing, translated or omit a restriction. It is never evidence.
+    # Validate the full source even when the model only returns a public key.
+    row["evidence"] = "passage"
     if LIMITS.search(phrase):
         return "", "conditions"
-    if any(len(n) >= 3 and n in full and proposed not in keys for n, keys in index.names.items()):
-        return "", "mismatch"
+    full = targets.normalize(targets.SUFFIX.sub("", phrase))
+    if not full:
+        return "", "conditions"
+    for label, keys in index.names.items():
+        if len(label) < 3 or label not in full:
+            continue
+        if proposed not in keys:
+            return "", "mismatch"
+        # A qualifier attached to a known page needs a typed filter, not a
+        # broader opening of that page. A registered, scoped variant matched above.
+        if full.endswith("的" + label) or full.startswith(label + "中"):
+            return "", "conditions"
     row["binding"] = "semantic"
     return proposed, ""
 
