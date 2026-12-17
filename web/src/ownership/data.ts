@@ -131,11 +131,16 @@ type Times = {
   dispatch_seconds: number
   dispatch_late_seconds: number
   handover_seconds: number
+  handover_late_seconds: number
+  late_requests: number
   requests: number
   changes: number
   late_seconds: number
 }
 export type Totals = Times & {
+  measured: number
+  mean_seconds: number | null
+  p90_seconds: number | null
   count: number
   open: number
   ended: number
@@ -147,6 +152,7 @@ export type Example = Subject &
   Times & { phase: string; owner: string; start: string; end: string | null; late: boolean }
 export type Report = {
   totals: Partial<Totals>
+  order: "late_seconds" | "handover_late_seconds" | "dispatch_late_seconds"
   groups: Group[]
   results: Example[]
   page: number

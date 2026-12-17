@@ -308,10 +308,24 @@ class Book:
             return False
         if req.member.role in LEADS:
             return True
-        if span.owner_id == req.member.pk:
-            return True
-        offer = self.pending(span)
-        return bool(offer and offer["recipient"] == req.member.pk)
+        if span.owner_id != req.member.pk:
+            offer = self.pending(span)
+            if not offer or offer["recipient"] != req.member.pk:
+                return False
+        if slug := catalogue()[span.resource].board:
+            from ..boards.base import BOARDS, Board
+
+            cls = BOARDS[slug]
+            if cls.query != Board.query:
+                if not hasattr(self, "board_ids"):
+                    self.board_ids = {}
+                if slug not in self.board_ids:
+                    q = cls(req).query().filter(workspace=self.ws)
+                    if self.targets is not None:
+                        q = q.filter(pk__in=self.targets)
+                    self.board_ids[slug] = set(q.values_list("pk", flat=True))
+                return span.target in self.board_ids[slug]
+        return True
 
     def get(self, req, resource, target):
         if resource not in catalogue():

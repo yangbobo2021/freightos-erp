@@ -173,6 +173,12 @@ def stage_title(source, stage):
     from ..models import Stage
     from ..semantics.rfq import STAGES
 
+    if source == "task" and (stage == "follow" or stage.startswith("follow_")):
+        from ..teamwork.access import TYPES
+
+        origin = "manual" if stage == "follow" else stage.removeprefix("follow_")
+        if origin in TYPES:
+            return TYPES[origin].split("|")
     if source == "enquiry" and stage in STAGES:
         return STAGES[stage].split("|")
     if source == "shipment" and stage in Stage.values:

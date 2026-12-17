@@ -247,8 +247,12 @@ def source(ws, key, obj, now, people, *, gaps=()):
                     who = None
         if obj.target_at:
             deadline = obj.target_at
-        # Assignment changes the holder, not the work phase.
-        state = "follow"
+        # Reuse the routing vocabulary to keep distinct work queues visible
+        # in dwell analysis. A nomination or title edit is not a new stage.
+        from ..teamwork.access import group
+
+        domain = group(obj)
+        state = "follow" if domain == "manual" else "follow_" + domain
     elif key == "shipment":
         if obj.stage in Stage.terminal():
             return None

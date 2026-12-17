@@ -33,7 +33,10 @@ class Filters(s.Serializer):
     shipment = s.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
     from_on = s.DateField(required=False)
     through = s.DateField(required=False)
-    status = s.ChoiceField(choices=("", "open", "ended", "late"), default="")
+    status = s.ChoiceField(
+        choices=("", "open", "ended", "late", "handover_late", "dispatch_late", "complete"),
+        default="",
+    )
 
     def validate(self, data):
         if data.get("from_on") and data.get("through") and data["from_on"] > data["through"]:
@@ -211,6 +214,35 @@ def boundary(day):
     return timezone.make_aware(datetime.combine(day, time.min)).astimezone(UTC)
 
 
+def accepted_baseline(samples):
+    # Only completed stages observed from entry can describe end-to-end
+    # durations. Nearest-rank P90 retains the actual upper-tail observation.
+    n = len(samples)
+    return dict(
+        measured=n,
+        mean_seconds=round(sum(samples) / n) if n else None,
+        p90_seconds=sorted(samples)[(n * 9 - 1) // 10] if n else None,
+    )
+
+
+def response_times(spans, transfers, now):
+    # Reassignment, withdrawal or a source change can close a request.
+    # A team nomination can span several consecutive holding intervals.
+    team = [s for s in spans if s.allocation_id]
+    response = sum(seconds(s.since, s.until or now) for s in team)
+    response += sum(seconds(o.requested_at, o.decision_at or now) for o in transfers)
+    late = sum(seconds(max(s.since, s.allocation.target_at), s.until or now) for s in team)
+    late += sum(seconds(max(o.requested_at, o.respond_by), o.decision_at or now) for o in transfers)
+    overdue = len({s.allocation_id for s in team if (s.until or now) > s.allocation.target_at})
+    overdue += sum((o.decision_at or now) > o.respond_by for o in transfers)
+    return dict(
+        handover_seconds=response,
+        handover_late_seconds=late,
+        late_requests=overdue,
+        requests=len(transfers) + len({s.allocation_id for s in team}),
+    )
+
+
 def bottlenecks(req):
     require(req, LEADS)
     f = filters(req, analysis=True)
@@ -222,10 +254,17 @@ def bottlenecks(req):
     if f.get("through"):
         rows = rows.filter(phase_at__lt=boundary(f["through"] + timedelta(days=1)))
     totals = defaultdict(Counter)
+    completed = defaultdict(list)
     scope = Counter()
 
     def stream():
-        data = rows.order_by("phase", "id").prefetch_related("offers").iterator(chunk_size=400)
+        data = (
+            rows.order_by("phase", "id")
+            .select_related("allocation")
+            .defer("allocation__basis")
+            .prefetch_related("offers")
+            .iterator(chunk_size=400)
+        )
         for phase, group in groupby(data, key=attrgetter("phase")):
             spans = list(group)
             first, last = spans[0], spans[-1]
@@ -237,6 +276,7 @@ def bottlenecks(req):
                 (f["status"] == "open" and last.until)
                 or (f["status"] == "ended" and not last.until)
                 or (f["status"] == "late" and not late)
+                or (f["status"] == "complete" and (not last.until or first.partial))
             ):
                 continue
             elapsed = seconds(first.phase_at, stop)
@@ -251,11 +291,15 @@ def bottlenecks(req):
             transfers = [
                 o for s in spans for o in s.offers.all() if o.workspace_id == req.workspace.pk
             ]
-            # Pending team allocations split holding intervals. Direct offers can
-            # open and close several times inside one unchanged interval.
-            awaiting = sum(seconds(s.since, s.until or now) for s in spans if s.allocation_id)
-            awaiting += sum(seconds(o.requested_at, o.decision_at or now) for o in transfers)
-            requests = len(transfers) + len({s.allocation_id for s in spans if s.allocation_id})
+            response = response_times(spans, transfers, now)
+            if f["status"] == "handover_late" and not response["late_requests"]:
+                continue
+            if f["status"] == "dispatch_late" and not any(
+                s.dispatch_by and (s.until or now) > s.dispatch_by for s in spans
+            ):
+                continue
+            if last.until and not first.partial:
+                completed[(last.resource, last.stage)].append(elapsed)
             late_dispatch = sum(
                 seconds(max(s.since, s.dispatch_by), s.until or now) for s in spans if s.dispatch_by
             )
@@ -270,8 +314,7 @@ def bottlenecks(req):
                 waiting_seconds=waits,
                 dispatch_seconds=dispatch,
                 dispatch_late_seconds=late_dispatch,
-                handover_seconds=awaiting,
-                requests=requests,
+                **response,
                 changes=handovers,
             )
             totals[(last.resource, last.stage)].update(metric)
@@ -296,26 +339,35 @@ def bottlenecks(req):
                 waiting_seconds=waits,
                 dispatch_seconds=dispatch,
                 dispatch_late_seconds=late_dispatch,
-                handover_seconds=awaiting,
-                requests=requests,
+                **response,
                 changes=handovers,
                 owner=last.owner_name,
                 to=link(last.resource, last.target),
             )
 
+    order = {
+        "dispatch_late": "dispatch_late_seconds",
+        "handover_late": "handover_late_seconds",
+    }.get(f["status"], "late_seconds")
     end = f["page"] * PAGE
-    examples = nlargest(end, stream(), key=lambda x: (x["late_seconds"], x["seconds"], x["id"]))[
+    examples = nlargest(end, stream(), key=lambda x: (x[order], x["seconds"], x["id"]))[
         end - PAGE :
     ]
     groups = [
-        dict(resource=k, label=title(k), stage=s, stage_label=stage_title(k, s), **counts)
+        dict(
+            resource=k,
+            label=title(k),
+            stage=s,
+            stage_label=stage_title(k, s),
+            **counts,
+            **accepted_baseline(completed[(k, s)]),
+        )
         for (k, s), counts in totals.items()
     ]
-    groups.sort(
-        key=lambda x: (-x["late_seconds"], -x["late"], -x["seconds"], x["resource"], x["stage"])
-    )
+    groups.sort(key=lambda x: (-x[order], -x["late"], -x["seconds"], x["resource"], x["stage"]))
     return dict(
-        totals=scope,
+        totals={**scope, **accepted_baseline([n for values in completed.values() for n in values])},
+        order=order,
         groups=groups,
         results=names(req.workspace, examples),
         page=f["page"],

@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Resolve a named duty lead without assigning commercial or approval authority."""
 
+from collections import Counter
 from dataclasses import dataclass
 
 from django.db import IntegrityError
@@ -12,11 +13,13 @@ from .models import DutyRoster
 
 
 def name(person):
-    return (person.user.first_name or person.user.get_username())[:160]
+    if hasattr(person, "duty_identity"):
+        return person.duty_identity
+    return (person.user.first_name.strip() or person.user.get_username())[:160]
 
 
 def serving(ws):
-    return {
+    people = {
         p.pk: p
         for p in Membership.objects.filter(
             workspace=ws, active=True, user__is_active=True, role__in=STAFF
@@ -24,6 +27,11 @@ def serving(ws):
         .select_related("user")
         .order_by("pk")
     }
+    repeated = Counter(name(m).casefold() for m in people.values())
+    for m in people.values():
+        if repeated[name(m).casefold()] > 1:
+            m.duty_identity = f"{name(m)[:130]} · #{m.pk}"
+    return people
 
 
 def leads(people):

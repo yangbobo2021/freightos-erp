@@ -486,6 +486,11 @@
   grid-template-columns: minmax(0, 1.35fr) 1fr 1fr 1.15fr 18px;
   padding: 12px 14px;
 }
+.ow-group small {
+  display: block;
+  line-height: 1.45;
+  color: var(--muted);
+}
 .ow-group:last-child {
   border-bottom: 0;
 }

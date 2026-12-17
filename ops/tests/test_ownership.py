@@ -55,6 +55,29 @@ class ResponsibilityCase(DeskTools, IntakeCase):
 
 
 class Ledger(ResponsibilityCase):
+    def test_independent_reconciliation_reports_gaps_without_creating_a_replacement(self):
+        import json
+        from io import StringIO
+
+        from django.core.management import call_command
+        from django.core.management.base import CommandError
+
+        item = self.send(self.letter)
+        out = StringIO()
+        call_command("check_ownership", workspace=self.workspace.pk, stdout=out)
+        self.assertTrue(json.loads(out.getvalue())["ok"])
+        # A simulated out-of-band import missed the transaction journal.
+        self.intervals(item).delete()
+        out = StringIO()
+        with self.assertRaises(CommandError):
+            call_command("check_ownership", workspace=self.workspace.pk, stdout=out)
+        self.assertEqual(json.loads(out.getvalue())["failures"]["missing_holder"], 1)
+        self.assertFalse(self.intervals(item).exists())
+        self.assertNotIn(item["number"], out.getvalue())
+        bootstrap(self.workspace.pk, force=True)
+        self.assertTrue(self.current(item).partial)
+        call_command("check_ownership", workspace=self.workspace.pk, stdout=StringIO())
+
     def test_first_dispatch_review_and_claim_are_continuous_and_in_the_originating_transaction(
         self,
     ):
@@ -212,9 +235,37 @@ class Handover(ResponsibilityCase):
             self.assertEqual(report["totals"]["late_seconds"], 18 * 60)
             self.assertEqual(report["totals"]["dispatch_seconds"], 72 * 60)
             self.assertEqual(report["totals"]["handover_seconds"], 64 * 60)
+            self.assertEqual(report["totals"]["late_requests"], 1)
+            self.assertEqual(report["totals"]["handover_late_seconds"], 4 * 60)
+            self.assertEqual(report["totals"]["measured"], 0)
+            self.assertIsNone(report["totals"]["p90_seconds"])
+            for status in ("dispatch_late", "handover_late"):
+                narrowed = self.call(
+                    "get", "responsibilities/bottlenecks", dict(q=mail["number"], status=status)
+                )
+                self.assertEqual(narrowed["count"], 1)
+                self.assertEqual(narrowed["order"], status + "_seconds")
             self.assertEqual(report["totals"]["dispatch_late_seconds"], 12 * 60)
             self.assertEqual(report["totals"]["requests"], 1)
             self.assertEqual(report["totals"]["late"], 1)
+
+    def test_deactivated_proposer_cannot_leave_an_unusable_offer_and_identity_is_unique(self):
+        for person in (self.employee, self.lead):
+            person.first_name = "余宁"
+            person.save(update_fields=["first_name"])
+        mail = self.send(self.letter)
+        self.use(self.lead, self.workspace)
+        panel = self.read(mail)
+        names = [item["name"] for item in panel["candidates"]]
+        self.assertIn(f"余宁 · #{self.sales.pk}", names)
+        self.assertIn(f"余宁 · #{self.manager.pk}", names)
+        self.act(mail, "propose", recipient=self.sales.pk)
+        self.use(self.owner, self.workspace)
+        self.disable(self.manager)
+        after = self.read(mail)
+        self.assertIsNone(after["item"]["pending"])
+        self.assertEqual(after["offers"][0]["state"], "ineligible")
+        self.assertEqual(after["item"]["member"], self.admin.pk)
 
     def test_decline_cancel_and_deactivate_do_not_transfer(self):
         mail = self.send(self.letter)
@@ -360,6 +411,10 @@ class Elapsed(BillCase):
             report = read(from_on="2026-11-01", through="2026-11-01")
             self.assertEqual((report["count"], len(report["groups"])), (2, 1))
             self.assertEqual(report["totals"]["seconds"], 150 * 60)
+            self.assertEqual(report["totals"]["measured"], 1)
+            self.assertEqual(report["groups"][0]["mean_seconds"], 3600)
+            self.assertEqual(report["groups"][0]["p90_seconds"], 3600)
+            self.assertEqual(read(status="complete")["count"], 1)
             self.assertEqual(report["totals"]["dispatch_late_seconds"], 30 * 60)
             self.assertEqual(report["totals"]["late"], 0)
             self.assertEqual(report["totals"]["open"], 1)
@@ -368,6 +423,13 @@ class Elapsed(BillCase):
             (current,) = read(status="open")["results"]
             self.assertEqual((current["target"], current["seconds"]), (second["id"], 5400))
             self.assertEqual(read(q="Clearance 1")["count"], 1)
+
+    def test_nearest_rank_is_not_a_page_average(self):
+        from ops.ownership.reports import accepted_baseline
+
+        self.assertEqual(accepted_baseline(list(range(100, 0, -1)))["p90_seconds"], 90)
+        self.assertEqual(accepted_baseline([1, 2, 3, 4, 5, 6, 7, 8, 9, 10000])["p90_seconds"], 9)
+        self.assertIsNone(accepted_baseline([])["mean_seconds"])
 
     def test_summary_counts_late_items_across_pages_before_ordering(self):
         job = self.jobs[0]

@@ -7,7 +7,17 @@ import { elapsed, type Report, type Group, type Example } from "./data"
 import { AsOf, Filters, useFilters, WorkLink } from "./filters"
 import { useFresh } from "../useFresh"
 
-function Phase({ row: g, max, select }: { row: Group; max: number; select: () => void }) {
+function Phase({
+  row: g,
+  max,
+  select,
+  order,
+}: {
+  row: Group
+  max: number
+  select: () => void
+  order: Report["order"]
+}) {
   const { t } = useLang()
   return (
     <button className="ow-group" type="button" onClick={select}>
@@ -16,7 +26,7 @@ function Phase({ row: g, max, select }: { row: Group; max: number; select: () =>
           {t(...g.label)} · {t(...g.stage_label)}
         </b>
         <span className="ow-bar" aria-hidden>
-          <i style={{ width: Math.max(0, (100 * g.late_seconds) / max) + "%" }} />
+          <i style={{ width: Math.max(0, (100 * g[order]) / max) + "%" }} />
         </span>
       </span>
       <span>
@@ -24,12 +34,26 @@ function Phase({ row: g, max, select }: { row: Group; max: number; select: () =>
         {g.open}
       </span>
       <span>
-        {t("平均停留 ", "Avg ")}
-        {elapsed(t, g.seconds / g.count)}
+        {g.measured && g.mean_seconds !== null && g.p90_seconds !== null ? (
+          <>
+            {t("办结均值 ", "Avg closed ")}
+            {elapsed(t, g.mean_seconds)}
+            <small>
+              P90 {elapsed(t, g.p90_seconds)} · {g.measured}
+              {t(" 次", " visits")}
+            </small>
+          </>
+        ) : (
+          t("暂无完整办结样本", "No complete visits")
+        )}
       </span>
-      <span className={g.late ? "ow-alert" : ""}>
-        {t("超时 ", "Late ")}
-        {g.late} · {elapsed(t, g.late_seconds)}
+      <span className={g[order] || (order === "late_seconds" && g.late) ? "ow-alert" : ""}>
+        {order === "late_seconds"
+          ? t("超时 ", "Late ") + g.late + " · "
+          : order === "dispatch_late_seconds"
+            ? t("分派超时 ", "Dispatch over ")
+            : t("交接超时 ", "Handover over ")}
+        {elapsed(t, g[order])}
       </span>
       <ChevronRight size={15} />
     </button>
@@ -68,6 +92,12 @@ function Sample({ row: x }: { row: Example }) {
           {t("等待接手 ", "Handover ")}
           {elapsed(t, x.handover_seconds)} · {t("换人 ", "Owner changes ")}
           {x.changes}
+          {x.late_requests > 0 && (
+            <b className="ow-alert">
+              {t(" · 交接超时 ", " · Late handover ")}
+              {elapsed(t, x.handover_late_seconds)}
+            </b>
+          )}
         </span>
       </div>
     </article>
@@ -77,7 +107,7 @@ function Sample({ row: x }: { row: Example }) {
 function Results({ data: d, controls }: { data: Report; controls: ReturnType<typeof useFilters> }) {
   const { t } = useLang(),
     k = d.totals
-  const max = Math.max(1, d.groups[0]?.late_seconds || 0)
+  const max = Math.max(1, d.groups[0]?.[d.order] || 0)
   const cells = [
     [t("节点样本", "Stage visits"), d.count, t("历史不完整 ", "Partial history ") + (k.partial || 0)],
     [t("仍在办理", "Still open"), k.open || 0, t("已离开节点 ", "Ended ") + (k.ended || 0)],
@@ -119,7 +149,11 @@ function Results({ data: d, controls }: { data: Report; controls: ReturnType<typ
           <div className="ow-report-title">
             <h2>
               <Filter size={17} />
-              {t("按累计超时排序", "Ranked by time over target")}
+              {d.order === "handover_late_seconds"
+                ? t("按交接超时排序", "Ranked by handover delay")
+                : d.order === "dispatch_late_seconds"
+                  ? t("按分派超时排序", "Ranked by dispatch delay")
+                  : t("按累计超时排序", "Ranked by time over target")}
             </h2>
             <small>{t("点击节点筛选明细", "Choose a stage to filter the details")}</small>
           </div>
@@ -129,6 +163,7 @@ function Results({ data: d, controls }: { data: Report; controls: ReturnType<typ
                 key={g.resource + "." + g.stage}
                 row={g}
                 max={max}
+                order={d.order}
                 select={() => controls.change({ resource: g.resource, stage: g.stage })}
               />
             ))}
@@ -141,7 +176,10 @@ function Results({ data: d, controls }: { data: Report; controls: ReturnType<typ
             </span>
             <span>
               {t("等待接手 ", "Handover ")}
-              <b>{elapsed(t, k.handover_seconds || 0)}</b>
+              <b>{elapsed(t, k.handover_seconds || 0)}</b> · {t("超时 ", "Late ")}
+              {k.late_requests || 0}
+              {t(" 次 ", " × ")}
+              {elapsed(t, k.handover_late_seconds || 0)}
             </span>
             <span>
               {t("业务等待 ", "Waiting ")}
@@ -150,8 +188,8 @@ function Results({ data: d, controls }: { data: Report; controls: ReturnType<typ
           </div>
           <p className="ow-caveat">
             {t(
-              "各项按实际经过时间计算。分派、等待接手和外部等待可能重叠。同票多项工作并行，累计时长无法代表整票耗时或人工工时。历史接管前的时长未知。",
-              "Elapsed times can overlap across dispatch, handover and external waits. Parallel work means totals cannot be read as transit or labor hours. History before takeover is unknown.",
+              "均值和 P90 只统计从进入到离开全程可查的节点。P90 表示至少 90% 的办结样本在该时长内完成。接管前时长未知。分派、交接、等待可能重叠，同票任务可并行，累计时长不能当作整票耗时或工时。",
+              "Mean and P90 use only completed visits observed from entry. At least 90% finished within P90. Time before takeover is unknown. Dispatch, handover and waits may overlap. Parallel work makes cumulative time unsuitable for shipment or labor hours.",
             )}
           </p>
           <div className="ow-report-title">

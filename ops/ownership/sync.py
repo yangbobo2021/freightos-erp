@@ -10,6 +10,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from ..foundation.models import Workspace
+from ..foundation.roles import LEADS
 from .catalog import EXCHANGE, catalogue, model
 from .ledger import Clock, current, decide
 from .models import DutyOffer, DutyRoster
@@ -126,7 +127,13 @@ def reconcile(clock, targets=None):
     stamp = clock.sync(previous, items())
     for offer in DutyOffer.objects.filter(workspace=ws, state="pending").select_related("span"):
         member = clock.people.get(offer.recipient_id)
-        if not member or member.version != offer.recipient_version:
+        sender = clock.people.get(offer.sender_id)
+        if (
+            not member
+            or member.version != offer.recipient_version
+            or not sender
+            or (sender.pk != offer.span.owner_id and sender.role not in LEADS)
+        ):
             decide(offer, "ineligible", clock.actor, clock.now, "membership_changed")
     return stamp
 

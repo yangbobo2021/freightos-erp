@@ -109,6 +109,14 @@ test("one named duty holder stays on an air enquiry through mobile acceptance an
     await expect(p.locator(".ow-sample")).toHaveCount(1)
     await expect(p.locator(".ow-sample")).toContainText(mail.number)
     await expect(p.locator(".ow-sample")).toContainText("换人 1")
+    await expect(p.locator(".ow-group")).toContainText("暂无完整办结样本")
+    const status = p.getByLabel("节点状态", { exact: true })
+    for (const scope of ["handover_late", "dispatch_late", "complete"]) {
+      await status.selectOption(scope)
+      await expect(p.getByText("当前范围内没有节点样本")).toBeVisible()
+    }
+    await status.selectOption("")
+    await expect(p.locator(".ow-sample")).toHaveCount(1)
     await p.locator(".ow-group").first().click()
     await expect(p).toHaveURL(/stage=/)
     await shot(p, "desktop-bottlenecks")

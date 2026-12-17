@@ -112,6 +112,9 @@ export function Filters({
             <option value="open">{t("仍在办理", "In progress")}</option>
             <option value="ended">{t("已离开节点", "Left stage")}</option>
             <option value="late">{t("超过原目标", "Over original target")}</option>
+            <option value="dispatch_late">{t("分派超时", "Late dispatch")}</option>
+            <option value="handover_late">{t("交接超时", "Late handover")}</option>
+            <option value="complete">{t("完整办结样本", "Complete visits")}</option>
           </select>
         </>
       )}
