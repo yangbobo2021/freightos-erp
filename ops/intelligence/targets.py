@@ -39,10 +39,22 @@ def target(text):
     return ""
 
 
+def name(view, en):
+    label = view.label[en]
+    return pair(view.context)[en] + " · " + label if view.key.startswith("metric.") else label
+
+
+def qualified(view, en):
+    return pair(view.category)[en] + " · " + name(view, en)
+
+
 def labels(v):
     zh, en = v.label
     yield zh
     yield en
+    # A displayed alternative is also a usable name for a follow-up request.
+    yield qualified(v, False)
+    yield qualified(v, True)
     if v.ledger:
         yield from pair(v.ledger)
     if v.key.startswith("work."):
@@ -82,10 +94,25 @@ class Index:
                     result.setdefault(name, set()).add(key)
         return result
 
+    @cached_property
+    def titles(self):
+        return {
+            normalize(label)
+            for view in self.views.values()
+            if not view.key.startswith("metric.")
+            for label in (*view.label, *(pair(view.ledger) if view.ledger else ()))
+        }
+
     def matches(self, phrase):
-        # UI labels take priority over optional suffixes such as "view".
-        for part in (phrase, SUFFIX.sub("", phrase)):
-            if found := self.names.get(normalize(part)):
+        # A generated alias must not shadow a visible menu title with a
+        # presentation suffix. A title which includes the suffix itself wins.
+        full = normalize(phrase)
+        base = normalize(SUFFIX.sub("", phrase))
+        names = (full, base)
+        if base != full and full not in self.titles and base in self.titles:
+            names = (base, full)
+        for label in names:
+            if found := self.names.get(label):
                 return {k for k in found if not k.startswith("metric.")} or found
         return set()
 

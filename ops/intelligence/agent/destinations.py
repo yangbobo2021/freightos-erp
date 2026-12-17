@@ -8,7 +8,6 @@ from django.http import Http404
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from ...interaction.opening import PREREQUISITES, NeedsRecord
-from ...interaction.routes import pair
 from .. import navigation, targets
 from . import knowledge
 
@@ -41,11 +40,6 @@ LIMITS = re.compile(
     r"\b(?:not|without|except|unless|or|and|only|today|this week|last|filter|sort|group|from|where|for|with|in|by)\b",
     re.I,
 )
-
-
-def name(view, en):
-    label = view.label[en]
-    return pair(view.context)[en] + " · " + label if view.key.startswith("metric.") else label
 
 
 def blocked(row, q, reason):
@@ -145,7 +139,7 @@ def present(ctx, q, row, key, results):
         return row
     except (NotFound, PermissionDenied, Http404, ValidationError):
         return blocked(row, q, "unknown")
-    title = name(page, q.en)
+    title = targets.name(page, q.en)
     view = change["view"]
     to = view["route"] if page.requires else page.url
     if view.get("filters"):
@@ -168,7 +162,7 @@ def planned(ctx, q, row, goal, results):
             if not item.requires:
                 choices.append(
                     dict(
-                        title=pair(item.category)[q.en] + " · " + name(item, q.en),
+                        title=targets.qualified(item, q.en),
                         view=ctx.navigate(candidate)["view"],
                     )
                 )

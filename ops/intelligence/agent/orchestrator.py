@@ -393,7 +393,7 @@ def feedback(ctx, q, parts, rows):
         )
         if target := row.get("proposed_view"):
             observations[i]["view"] = dict(
-                key=target, title=destinations.name(ctx.view_index.views[target], q.en)
+                key=target, title=targets.name(ctx.view_index.views[target], q.en)
             )
     if not observations or not ctx.prefs.get("review_steps"):
         return False

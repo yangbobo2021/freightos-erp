@@ -43,6 +43,14 @@
 
 手机端完成导航后重新展开助手时，系统应将本轮答复定位到可见区域。
 
+### destinations-14
+
+当成员用完整菜单名称加上页面后缀指定目标时，系统应保留该菜单入口，防止由其他对象生成的别名覆盖该入口。
+
+### destinations-15
+
+当多个入口共用名称时，助手提供的带类别名称应可用于再次指定对应的入口。
+
 ## 内部行为
 
 ### destinations-9
@@ -53,7 +61,7 @@
 
 ### destinations-10
 
-集成测试应核对入口区别 [[destinations-1](#destinations-1)]、角色与产品范围 [[destinations-2](#destinations-2)]、结构化导航 [[destinations-3](#destinations-3)]、目录完整性 [[destinations-9](#destinations-9)] 和授权变更 [[destinations-6](#destinations-6)]。
+集成测试应核对入口区别 [[destinations-1](#destinations-1)]、角色与产品范围 [[destinations-2](#destinations-2)]、结构化导航 [[destinations-3](#destinations-3)]、目录完整性 [[destinations-9](#destinations-9)]、授权变更 [[destinations-6](#destinations-6)]、菜单后缀 [[destinations-14](#destinations-14)] 和同名选择 [[destinations-15](#destinations-15)]。
 
 ### destinations-11
 

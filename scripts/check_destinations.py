@@ -78,6 +78,32 @@ def variants(product):
                 continue
 
 
+def verify_name(index, view, english):
+    """The displayed menu name, with its natural suffix, must resolve or offer a real choice."""
+    from ops.intelligence import targets
+    from ops.intelligence.agent.destinations import decide
+
+    def plan(label):
+        question = f"Open the {label} page." if english else f"打开{label}视图。"
+        row = dict(parts=[1], subject=question, limits=[])
+        key, reason = decide(index, dict(keys=["view." + view.key]), row)
+        return key, reason, row
+
+    label = targets.name(view, english)
+    key, reason, row = plan(label)
+    if reason == "choice":
+        require(
+            view.key in row.get("candidates", ()) and not view.requires,
+            f"{view.key}: the named entry {label} is not an available choice",
+        )
+        label = targets.qualified(view, english)
+        key, reason, row = plan(label)
+    require(
+        key == view.key and not reason and row.get("binding") == "label",
+        f"{view.key}: {label} is shadowed, ambiguous or unverified",
+    )
+
+
 def census():
     from django.urls import get_resolver
 
@@ -118,7 +144,7 @@ def census():
     scopes = defaultdict(set)
     examples = []
     rail, panels, collections = set(), set(), set()
-    checks = 0
+    checks = bindings = 0
     for grant in grants:
         workspace = Workspace(pk=1, extensions=grant)
         for role in product.roles(workspace):
@@ -220,6 +246,8 @@ def census():
                 )
                 compare("planner keys", projected.keys(), ("view." + k for k in views))
                 for k, v in views.items():
+                    verify_name(index, v, lang)
+                    bindings += 1
                     require(
                         v.label[lang] and v.label[lang] in projected["view." + k],
                         f"{k}: missing public label",
@@ -276,7 +304,7 @@ def census():
     client(source, panels, rail, collections, Role.values)
     print(
         f"Checked {checks} role/product combinations ({len(grants)} profiles), "
-        f"{len(panels)} panels, {len(collections)} collections, {len(BOARDS)} boards, "
+        f"{bindings} localised name checks, {len(panels)} panels, {len(collections)} collections, {len(BOARDS)} boards, "
         f"{len(REPORTS)} reports, {len(source['portal'])} separately granted portal modules, "
         f"{len(subjects)} distinct staff destinations including {sum(bool(v.requires) for v in subjects.values())} with prerequisites."
     )

@@ -53,6 +53,36 @@ class ViewPlanning(Questions, AgentCase):
         self.assertEqual(reply["mode"], "bigmodel")
         self.assertFalse(Enquiry.objects.exists() or Task.objects.exists())
 
+    def test_page_suffixes_preserve_menus_and_qualified_choices_can_be_asked_again(self):
+        for question, key, route in [
+            ("打开单票业务视图。", "shipments", "/shipments"),
+            ("打开业务视图。", "explore", "/explore"),
+            ("打开单票分析视图。", "analysis.shipments", "/explore"),
+        ]:
+            with self.subTest(question=question):
+                reply = self.plan(question, key, **START)
+                self.assertEqual(reply["agent"]["pending"], 0)
+                self.assertEqual(reply["interaction"]["view"]["destination"], key)
+                self.assertEqual(reply["interaction"]["view"]["route"], route)
+        wrong = self.plan("打开单票业务视图。", "analysis.shipments", **START)
+        self.assertNotIn("interaction", wrong)
+        for phrase, suggested, lang in [
+            ("Open Workflows", "rules", "en"),
+            ("打开海运订舱", "work.ocean-bookings", "zh"),
+            ("打开客户服务工单", "report.cases", "zh"),
+        ]:
+            reply = self.plan(phrase, suggested, lang=lang, **START)
+            self.assertNotIn("interaction", reply)
+            choices = reply["agent"]["goals"][0]["destinations"]
+            self.assertEqual(len(choices), 2)
+            for option in choices:
+                with self.subTest(choice=option["title"]):
+                    request = ("Open " if lang == "en" else "打开") + option["title"]
+                    key = option["view"]["destination"]
+                    follow = self.plan(request, key, lang=lang, **START)
+                    self.assertEqual(follow["agent"]["pending"], 0)
+                    self.assertEqual(follow["interaction"]["view"], option["view"])
+
     def test_a_paraphrase_needs_the_operational_view_and_not_a_single_average(self):
         phrase = "请带我去查看任务流转耗时的地方。"
         wrong = self.plan(phrase, "metric.tasks.elapsed", text=phrase)
