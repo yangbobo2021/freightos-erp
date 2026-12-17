@@ -486,6 +486,7 @@ class CarrierRoutes(CarriageCase):
         def event(i, when, kind, status=200):
             leg = legs[i]
             path = f"legs/{leg['id']}"
+            before = self.call("get", path)
             reply = self.call(
                 "post",
                 path + "/event",
@@ -495,10 +496,12 @@ class CarrierRoutes(CarriageCase):
             )
             stored = self.call("get", path)
             if status == 200:
-                self.assertEqual(stored, reply)
+                # The receipt is immutable. GET adds the live, permission-specific duty.
+                self.assertEqual({k: v for k, v in stored.items() if k != "responsibility"}, reply)
                 legs[i] = stored
             else:
-                self.assertEqual(stored, leg)
+                self.assertEqual(stored, before)
+                self.assertEqual(stored["version"], leg["version"])
 
         event(1, 5, "depart", 400)
         event(0, 3, "depart")

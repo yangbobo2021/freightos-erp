@@ -132,7 +132,12 @@ class Credits(EarningsCase):
         self.assertEqual((costs["unpaid_AP"], costs["ap_tax"]), ("38.00", "8.00"))
         self.assertEqual(AccountEntry.objects.get(event="credit").tax_delta, -2)
         self.assertEqual(self.packet(packet)["corrections"][0]["state"], "approved")
-        self.assertEqual(self.call("get", f"bills/{prior['id']}"), other)
+        unchanged = self.call("get", f"bills/{prior['id']}")
+        # The independent reviewer may see the holder, not the holder's workbench.
+        self.assertTrue(other["responsibility"]["to"])
+        self.assertEqual(unchanged["responsibility"]["to"], "")
+        other["responsibility"]["to"] = ""
+        self.assertEqual(unchanged, other)
         result = self.call("get", f"bills/{bill['id']}")
         self.assertEqual(result["credits"][0]["source"], packet["id"])
         (line,) = result["lines"]
