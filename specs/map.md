@@ -35,6 +35,7 @@ meta.md       规约的规约
 | [DR-006](decisions/006-enquiry-desk.md) | 006-enquiry-desk.md | 从来询到成交的同一份需求 |
 | [DR-007](decisions/007-grounded-assistant.md) | 007-grounded-assistant.md | 按问题选择依据 |
 | [DR-008](decisions/008-capability-dialogue.md) | 008-capability-dialogue.md | 由目标和业务能力组织对话 |
+| [DR-009](decisions/009-continuous-ownership.md) | 在办事项始终由一人负责推进 |
 
 ## 规约包
 
@@ -218,6 +219,7 @@ meta.md       规约的规约
 | [relocation.md](packages/relocation.md) | 本机版迁入服务器 |
 | [deployment.md](packages/deployment.md) | 服务器安装与启用 |
 | [opening.md](packages/opening.md) | 在途业务与期初往来 |
+| [ownership.md](packages/ownership.md) | 连续责任和停留时间 |
 | [responsibility.md](packages/responsibility.md) | 在办责任与岗位交接 |
 | [scan.md](packages/scan.md) | 扫描凭据与识别核对 |
 | [receivables.md](packages/receivables.md) | 按期批量制单 |

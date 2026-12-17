@@ -119,7 +119,19 @@
 
 当成员询问客户跟进时，助手应按当前选中询价或明确编号核对在办状态，无记录时可说明办理方法，已结束时应按业务页面的可用性说明限制 [[capabilities-3](#capabilities-3)]。
 
+### capabilities-40
+
+当成员询问下一步及责任时，助手应分别提供授权操作依据和当前责任 [[ownership-10](ownership.md#ownership-10)]，区分岗位与具体人员，缺少唯一对象时应说明范围并给出可验证的候选或选择入口。
+
+### capabilities-41
+
+当成员点击关联步骤时，助手应按主入口相同的对象与前提检查 [[capabilities-15](#capabilities-15)] 定位目标区、引导选择或说明阻塞，保留主问题序号。
+
 ## 验证
+
+### capabilities-42
+
+集成测试应核对多项理解和责任依据 [[capabilities-40](#capabilities-40)]，系统测试应在真实模型答复中核对实际人员并点击入口，对照未选、已选和受阻的关联步骤 [[capabilities-41](#capabilities-41)]。
 
 ### capabilities-9
 
