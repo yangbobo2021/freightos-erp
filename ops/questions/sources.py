@@ -131,7 +131,7 @@ class Sample:
                 details.extend(
                     [
                         pair(row.dims["state"][1])[int(q.en)],
-                        row.dims["owner"][1] or q.t("无负责人", "No owner"),
+                        row.dims["owner"][1] or q.t("已结束", "Closed"),
                     ]
                 )
                 if row.source["task"]:

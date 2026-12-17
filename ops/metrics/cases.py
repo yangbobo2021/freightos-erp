@@ -12,6 +12,7 @@ from ..care import flow
 from ..care.attention import WAITING, clock
 from ..care.models import ENDED, CaseEvent, ServiceCase
 from ..models import Role, Task
+from ..ownership.read import Book
 from ..portal.models import PaperRequest
 from ..portal.submissions import DUTY, SLUG
 from .definitions import (
@@ -93,7 +94,7 @@ def original_due(tasks, events):
     return initial.due_on
 
 
-def summarize(c, tasks, events, q, now):
+def summarize(c, tasks, events, q, now, book):
     opened = timezone.localdate(c.created_at)
     closed = timezone.localdate(c.resolved_at) if c.resolved_at else None
     due = original_due(tasks, events)
@@ -101,7 +102,14 @@ def summarize(c, tasks, events, q, now):
     done = c.state == "done"
     waiting = c.state in WAITING
     current = next((t for t in reversed(tasks) if t.completed_at is None), None) if active else None
-    owner = current.owner if current else c.delivered_by if done else None
+    if active:
+        owner = (
+            book.accountable("task", current.pk, assigned=current.owner_id)
+            if current
+            else book.accountable("servicecase", c.pk)
+        )
+    else:
+        owner = c.delivered_by if done else None
     team = current.team if current else None
     _, target, past = clock(c.due_on, current, q.today, now)
     late = active and past
@@ -129,7 +137,7 @@ def summarize(c, tasks, events, q, now):
         jobs=(j.pk,) if j else (),
         active=active,
         overdue=late,
-        unassigned=active and not owner,
+        unassigned=active and (not current or not current.owner_id),
         customer_wait=waiting,
         office_wait=active and not waiting,
         originals=c.state == "file",
@@ -197,16 +205,17 @@ def rows(ws, q):
         .order_by("-" + field, "-pk")
     )
     now = timezone.now()
+    book = Book(ws, now, resources=["task", "servicecase"])
     for batch in chunks(cases.iterator(chunk_size=300)):
         tasks, history = evidence(ws, batch)
         for c in batch:
-            yield summarize(c, tasks[c.pk], history[c.pk], q, now)
+            yield summarize(c, tasks[c.pk], history[c.pk], q, now, book)
 
 
 CASES = Report(
     "cases",
     "客户服务工单|Customer service cases",
-    "每张工单一次。状态按查询时点，逾期取工单、当前任务与团队目标中最早期限。负责人取当前任务，已办结取实际交付人。|One row per case at query time. Overdue uses the earliest case, task or team deadline. Owner is the open duty holder or, on completion, the worker who delivered.",
+    "每张工单一次。状态按查询时点，逾期取工单、当前任务与团队目标中最早期限。在办时按当前责任人归集，待接手仍由分派人负责，已办结取实际交付人。|One row per case at query time. Overdue uses the earliest case, task or team deadline. Owner is the open duty holder or, on completion, the worker who delivered.",
     {
         "created": "登记日|Opened",
         "due": "工单跟进日|Current case due",
@@ -229,7 +238,7 @@ CASES = Report(
         count("total", "服务工单数|Cases"),
         Measure("active", "未结工单|Open cases"),
         Measure("overdue", "逾期未结|Overdue open"),
-        Measure("unassigned", "未分派工单|Unassigned open"),
+        Measure("unassigned", "待指定经办人工单|Awaiting assignment"),
         Measure("customer_wait", "等客户处理|Waiting for customer"),
         Measure("office_wait", "待内部处理|With forwarder"),
         Measure("originals", "等客户交件|Awaiting original or correction"),

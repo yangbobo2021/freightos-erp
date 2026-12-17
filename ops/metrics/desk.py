@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from .. import product
 from ..models import Audit, Quote, Stage, Task
+from ..ownership.read import Book
 from .definitions import (
     LANE,
     TRADE,
@@ -49,6 +50,7 @@ def quotes(ws, q):
         .defer("enquiry__original", "enquiry__body", "publication__presentation")
         .order_by("-" + column, "-pk")
     )
+    book = Book(ws, timezone.now(), resources=["quote"])
     for x in source.iterator(chunk_size=300):
         job = getattr(x, "shipment", None)
         won = x.state == "won" and x.accepted_at is not None and bool(job)
@@ -68,7 +70,13 @@ def quotes(ws, q):
         dims = dict(
             **lane(x),
             customer_reply=dim(response, response_label),
-            owner=who(release.owner if release else None),
+            owner=who(
+                book.accountable("quote", x.pk)
+                if ("quote", x.pk) in book.held
+                else release.owner
+                if release
+                else None
+            ),
             customer=dim(x.customer_id, x.customer_snapshot.get("name") or x.customer.name),
             category=dim(x.category),
             equipment=dim(x.equipment),
@@ -195,6 +203,7 @@ def origin(task):
 def tasks(ws, q):
     field = {"created": "created_at", "due": "due_on", "completed": "completed_at"}[q.by]
     now = timezone.now()
+    book = Book(ws, now, resources=["task"])
     period = Q(**q.window(field, field != "due_on"))
     if q.by == "due":
         period = (period & Q(target_at=None)) | Q(**q.window("target_at", True))
@@ -234,7 +243,7 @@ def tasks(ws, q):
         )
         j = r.shipment
         dims = dict(
-            owner=who(r.owner),
+            owner=who(book.accountable("task", r.pk, assigned=r.owner_id) if pending else r.owner),
             team=dim(r.team_id, r.team.name if r.team_id else None),
             kind=origin(r),
             priority=dim(r.priority),
@@ -278,7 +287,7 @@ def tasks(ws, q):
 TASKS = Report(
     "tasks",
     "待办与异常|Tasks & exceptions",
-    "以可见任务为单位，含人工和系统任务。采用更早的团队时限与业务到期日，按当前状态统计。取消、被替代的任务不计入完成率及办理时长。|Current status of visible tasks using the earlier of the team target and due date. Completion metrics exclude cancelled and superseded work.",
+    "以可见任务为单位，含人工和系统任务。在办任务按当前责任人归集。采用更早的团队时限与业务到期日，按当前状态统计。取消、被替代的任务不计入完成率及办理时长。|Open tasks are grouped by the current holder. Status uses the earlier of the team target and due date. Completion metrics exclude cancelled and superseded work.",
     {"due": "到期日|Due date", "created": "创建日|Created", "completed": "完成日|Completed"},
     ("owner", "team", "kind", "state", "priority", "mode", "direction", "customer", *LANE),
     (
@@ -286,7 +295,7 @@ TASKS = Report(
         Measure("pending", "未完成|Open"),
         Measure("overdue", "已逾期|Overdue"),
         Measure("urgent", "未完成紧急项|Urgent open"),
-        Measure("unassigned", "未分派待办|Unassigned"),
+        Measure("unassigned", "待指定经办人|Awaiting assignment"),
         Measure("inactive", "原负责人停用|Inactive owner"),
         Measure("managed", "受流程约束|Managed by workflow"),
         distinct("jobs", "关联单票|Linked jobs"),

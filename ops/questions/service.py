@@ -17,6 +17,7 @@ from ..care.attention import customer_work, reviewed
 from ..care.boards import ServiceCases
 from ..care.models import ServiceCase
 from ..models import Shipment
+from ..ownership.read import Book
 from ..portal.desk import CustomerFiles
 from ..portal.models import PaperRequest
 from ..portal.submissions import KINDS, SLUG, STATES
@@ -102,18 +103,26 @@ def status(q, item):
     return joined(*parts)
 
 
-def duty(q, item):
+def duty(q, item, holder):
     t = q.t
     task = item.task
     if not item.active:
         return t("此项已结束", "No open duty")
     values = [t("待客户", "Waiting for customer") if item.customer else t("待我方", "Our turn")]
+    capacity = holder["capacity"]
+    values.extend(
+        [
+            t("分派负责人", "Dispatcher")
+            if capacity == "dispatch"
+            else t("复核人", "Reviewer")
+            if capacity == "review"
+            else t("经办人", "Handler"),
+            holder["name"],
+        ]
+    )
+    if holder["dispatch_by"]:
+        values.extend([t("分派期限", "Assign by"), instant(holder["dispatch_by"])])
     if task:
-        owner = task.owner
-        if owner and owner.active and owner.user.is_active and owner.workspace_id == q.ws.pk:
-            values.append(owner.user.get_full_name() or owner.user.username)
-        else:
-            values.append(t("待分派", "Unassigned"))
         if task.team_id and task.team.workspace_id == q.ws.pk:
             values.append(task.team.name)
     else:
@@ -126,18 +135,18 @@ def duty(q, item):
     return joined(*values)
 
 
-def record(q, item):
+def record(q, item, holder):
     o = item.record
     return dict(
         label=o.number,
         value=status(q, item),
-        note=duty(q, item),
+        note=duty(q, item, holder),
         to=flow.path(o) if item.case else route(SLUG, o.pk),
         ask=o.number,
     )
 
 
-def details(q, item, can_read, selected):
+def details(q, item, can_read, selected, holder):
     t = q.t
     rows = []
     if item.case:
@@ -167,7 +176,7 @@ def details(q, item, can_read, selected):
         file_rows(selected, reviewed(q.ws, [selected]).get(selected.pk))
     task = item.task
     if task and (can_read or task.source == flow.SOURCE):
-        rows.append(dict(label=task.number, value=duty(q, item), to=f"/tasks/{task.pk}"))
+        rows.append(dict(label=task.number, value=duty(q, item, holder), to=f"/tasks/{task.pk}"))
     return rows
 
 
@@ -246,7 +255,12 @@ def answer(q, codes):
     late = sum(i.late for i in items)
     counts = dict(active=active, customer=waiting, office=active - waiting, late=late)
     key = job.pk if job else None
-    signature = [i.basis() for i in items]
+    book = Book(q.ws, timezone.now(), resources=["task", "servicecase", "paperrequest"])
+    holders = [book.for_work(i.task, i.record) if i.active else None for i in items]
+    signature = [
+        (i.basis(), (h["id"], h["member"], h["capacity"], h["dispatch_by"]) if h else None)
+        for i, h in zip(items, holders, strict=True)
+    ]
     if paper:
         signature.append((paper.pk, paper.version))
     digest = hashlib.sha256(json.dumps(signature, cls=DjangoJSONEncoder).encode()).hexdigest()
@@ -266,9 +280,10 @@ def answer(q, codes):
         )
     if number:
         item = items[0]
+        holder = holders[0]
         to = route(SLUG, paper.pk) if paper else flow.path(case)
-        line = joined(item.record.number, status(q, item), duty(q, item))
-        rows = details(q, item, can_read, paper)
+        line = joined(item.record.number, status(q, item), duty(q, item, holder))
+        rows = details(q, item, can_read, paper, holder)
         if case and not paper and case.kind == "extra" and q.req.member.role in COMMERCIAL:
             options.append(t("工单全部收付", "All service charges"))
         if paper and paper != item.paper:
@@ -289,7 +304,7 @@ def answer(q, codes):
             f"{job.number} 有 {active} 项待跟进，待客户 {waiting} 项，待我方 {active - waiting} 项，逾期 {late} 项。",
             f"{job.number} has {active} open. Waiting for the customer {waiting}, with us {active - waiting}, overdue {late}.",
         )
-        rows = [record(q, i) for i in items[:MAX_ROWS]]
+        rows = [record(q, i, h) for i, h in zip(items[:MAX_ROWS], holders[:MAX_ROWS], strict=True)]
         if rows:
             line += (
                 "\n"

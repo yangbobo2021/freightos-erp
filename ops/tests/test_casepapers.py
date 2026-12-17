@@ -8,6 +8,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 
 from ops.care.models import CaseEvent, ServiceCase
 from ops.models import Document, Task
+from ops.ownership.sync import bootstrap
 from ops.portal.models import PaperRequest
 from ops.teamwork.access import requirements
 
@@ -255,6 +256,8 @@ class CustomerOriginals(ClientTools, CaseDesk):
         task = self.open_count(self.paper)
         task.owner = self.worker
         task.save()
+        # This fixture imports task state directly outside the business journal.
+        bootstrap(task.workspace_id, force=True)
         answer = self.consult(self.job["number"] + " 客户工单还在等谁？")
         self.assertEqual(
             answer["proof"]["service"], {"active": 1, "customer": 1, "office": 0, "late": 0}
@@ -426,13 +429,16 @@ class CustomerOriginals(ClientTools, CaseDesk):
         task = self.open_count(self.paper)
         task.owner = self.worker
         task.save()
+        # This fixture imports task state directly outside the business journal.
+        bootstrap(task.workspace_id, force=True)
         before = self.consult(selected.number)
         self.assertIn(self.worker.user.username, str(before))
         self.worker.active = False
         self.worker.save()
         after = self.consult("刷新", before)
         self.assertTrue(after["proof"]["changed"])
-        self.assertIn("待分派", str(after))
+        self.assertIn("分派负责人", str(after))
+        self.assertIn(self.owner.username, str(after))
         self.assertNotIn(self.worker.user.username, str(after))
         self.worker.active = True
         self.worker.save()

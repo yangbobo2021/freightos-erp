@@ -180,7 +180,10 @@ def browse(req, params, *, now=None, size=SIZE, observe=None):
         for item in source_rows(req, f).iterator(chunk_size=400):
             row = project(item, now, role=req.member.role)
             book.enquiry(row, req.member)
-            if any(f.get(k) and f[k] != row.get(k) for k in ("owner", "channel", "loss")):
+            holder = row.get("responsibility", {}).get("member", row["owner"])
+            if f.get("owner") and f["owner"] != holder:
+                continue
+            if any(f.get(k) and f[k] != row.get(k) for k in ("channel", "loss")):
                 continue
             if (
                 f.get("destination_region")

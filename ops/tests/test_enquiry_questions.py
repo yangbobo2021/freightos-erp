@@ -123,18 +123,22 @@ class EnquiryQuestions(DeskTools, Act, IntakeCase, AgentCase):
         self.clock.return_value = NOW
         current = self.incoming(902)
         self.command(self.desk(current), "assign", dict(owner=previous, evidence="Current shift"))
-        self.incoming(903)
+        dispatch = self.incoming(903)
+        info = self.desk(dispatch)["responsibility"]
+        self.assertEqual((info["member"], info["capacity"]), (previous, "dispatch"))
         for text in (
             "今天有哪些询价需要我跟踪处理？",
             "今天我应该跟进哪些询价？",
             "Which RFQs should I follow up today?",
         ):
             with self.subTest(text=text):
-                personal = self.match(self.ask(text), 2)
+                answer = self.ask(text)
+                personal = self.match(answer, 3)
+                self.assertIn(dispatch["number"], str(answer["proof"]["rows"]))
                 self.assertEqual(personal["due_through"], str(self.day))
                 self.assertNotIn("due_from", personal)
                 self.assertEqual(personal["owner"], str(previous))
-        self.assertEqual(self.match(self.ask("今天到期的我的询价"), 1)["due_from"], str(self.day))
+        self.assertEqual(self.match(self.ask("今天到期的我的询价"), 2)["due_from"], str(self.day))
         self.assertEqual(self.match(self.ask("今天收到的询价"), 2)["from_on"], str(self.day))
 
     def test_pasted_request_only_enters_the_desk_after_reviewed_local_confirmation(self):

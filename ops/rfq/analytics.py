@@ -52,6 +52,8 @@ def dimensions(row, by):
     if by == "customer":
         return str(row["customer"] or 0), row["customer_name"]
     if by == "owner":
+        if info := row.get("responsibility"):
+            return str(info["member"]), info["name"]
         return str(row["owner"] or 0), row["owner_name"]
     if by == "lane":
         key = "/".join(row[k] or "-" for k in ("mode", "origin", "destination"))

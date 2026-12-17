@@ -100,6 +100,17 @@ class CaseAnalysis(Ask, Comparing, CaseDesk):
         sid = Membership.objects.get(user=self.service).pk
         route_to("Reassignment", sid)
         Task.objects.filter(pk=t.pk).update(target_at=timezone.now() - timedelta(minutes=2))
+        dispatcher = Membership.objects.get(user=self.owner, workspace=self.workspace)
+        pending = self.report()
+        self.assertEqual(pending["groups"][0]["key"], str(dispatcher.pk))
+        self.assertEqual(amounts(pending)["handovers"], "1")
+        self.assertEqual(
+            self.ask("My overdue service cases", lang="en")["proof"]["report"]["value"], "1"
+        )
+        self.use(self.service, self.workspace)
+        self.assertEqual(self.ask("我的逾期工单")["proof"]["report"]["value"], "0")
+        self.call("post", f"tasks/{t.pk}/accept", {}, version=t.version)
+        self.use(self.owner, self.workspace)
         data = self.report()
         self.assertEqual(data["groups"][0]["key"], str(sid))
         m = amounts(data)

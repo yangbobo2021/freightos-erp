@@ -215,6 +215,17 @@ class Book:
             return self.describe(s)
         return self.fallback(key, target, assigned=assigned)
 
+    def accountable(self, key, target, *, assigned=None):
+        """Resolve the member for grouping, with the same rule as the named badge."""
+        if span := self.held.get((key, target)):
+            return self.people.get(span.owner_id) or self.people[self.duty.primary_id]
+        return self.people.get(assigned) or self.people[self.duty.primary_id]
+
+    def for_work(self, task, record):
+        if task:
+            return self.summary("task", task.pk, assigned=task.owner_id)
+        return self.summary(record._meta.model_name, record.pk)
+
     def fallback(self, key, target, *, assigned):
         # A derived reminder or a row imported outside the application can
         # predate the ledger. Give it a real holder but never invent elapsed time.
