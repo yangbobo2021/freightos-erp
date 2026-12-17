@@ -83,6 +83,28 @@ class ViewPlanning(Questions, AgentCase):
                 self.assertEqual(row["subject"], user)
                 self.assertIn(row["reason"], {"view_conditions", "view_mismatch"})
 
+    def test_provider_can_recognise_free_word_order_without_a_known_command_prefix(self):
+        for text, key, lang in [
+            ("麻烦把客户询价那一页调出来", "rfqs", "zh"),
+            ("我得去停留分析那边看看", "ownership.analysis", "zh"),
+            ("I'd like the customer enquiries workspace.", "rfqs", "en"),
+        ]:
+            response = self.plan(text, key, lang=lang)
+            row = response["agent"]["goals"][0]
+            self.assertEqual(row["status"], "grounded", row)
+            self.assertEqual(row["binding"], "semantic")
+            self.assertEqual(response["interaction"]["view"]["destination"], key)
+        for text in [
+            "客户询价是什么",
+            "客户询价有多少",
+            "先别调出客户询价",
+            "换个页面",
+            "客户询价和委托收件箱一起",
+        ]:
+            response = self.plan(text, "rfqs")
+            self.assertNotIn("interaction", response)
+            self.assertGreater(response["agent"]["pending"], 0)
+
     def test_paraphrase_and_unrelated_modules_preserve_the_typed_operation(self):
         samples = [
             ("请带我去接收新客户运价需求的地方", "rfqs", "接收新客户运价需求的地方", "/rfqs", "zh"),

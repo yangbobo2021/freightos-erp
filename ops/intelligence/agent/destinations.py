@@ -10,6 +10,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 from ...interaction.opening import PREREQUISITES, NeedsRecord
 from ...interaction.routes import pair
 from .. import navigation, targets
+from . import knowledge
 
 TOOL = "open_view"
 PREFIX = "view."
@@ -63,8 +64,16 @@ def decide(index, goal, row):
         row["proposed_view"] = proposed
     if len(row["parts"]) != 1 or row["limits"]:
         return "", "conditions"
-    phrase = targets.target(row["subject"])
-    if not phrase:
+    # The model, not a list of command prefixes, recognises a request to
+    # navigate. When its phrasing is unfamiliar require independent support
+    # for the chosen target in the cited passage and reject questions/negation.
+    direct = targets.target(row["subject"])
+    phrase = direct or row["subject"].strip()
+    if not direct and (
+        LIMITS.search(phrase)
+        or knowledge.QUESTION_FORM.search(phrase.lower())
+        or re.search(r"？|不|别|禁止|勿|哪里|如何|几条|多少|don't|never|cannot", phrase, re.I)
+    ):
         return "", "conditions"
     matches = index.matches(phrase)
     if len(matches) > 1:
@@ -96,11 +105,22 @@ def decide(index, goal, row):
     full = targets.normalize(targets.SUFFIX.sub("", phrase))
     if not full:
         return "", "conditions"
-    for label, keys in index.names.items():
-        if len(label) < 3 or label not in full:
+    # Longer registered names take precedence over labels embedded inside
+    # them. A second, disjoint destination must remain a separate goal.
+    labels = {
+        label: keys for label, keys in index.names.items() if len(label) >= 3 and label in full
+    }
+    if not direct and not labels:
+        return "", "conditions"
+    for label, keys in labels.items():
+        if any(label != other and label in other for other in labels):
             continue
         if proposed not in keys:
             return "", "mismatch"
+        choices = index.matches(label)
+        if len(choices) > 1:
+            row["candidates"] = sorted(choices)[:8]
+            return "", "choice"
         # A qualifier attached to a known page needs a typed filter, not a
         # broader opening of that page. A registered, scoped variant matched above.
         if full.endswith("的" + label) or full.startswith(label + "中"):
