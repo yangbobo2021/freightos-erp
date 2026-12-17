@@ -32,7 +32,7 @@ DEFAULT_JOURNEYS = {
     "freight": 1,
     "work": 1,
 }
-COST = dict(DEFAULT_JOURNEYS, ownership=2)
+COST = dict(DEFAULT_JOURNEYS, ownership=2, navigation=4)
 
 
 def setup(sandbox, dist, live):
@@ -253,6 +253,20 @@ def execute(options, report, output, sandbox):
         raise CheckFailed("Unexpected changes to business records.")
     report["usage"] = observations(office.pk, maximum)
     if options.live:
+        if "navigation" in options.journeys:
+            persisted = {}
+            threads = set()
+            for turn in WorkTurn.objects.filter(workspace=office, kind="answer"):
+                interaction = turn.reply.get("interaction") or {}
+                if not interaction.get("view", {}).get("destination"):
+                    continue
+                if turn.snapshot.get("view") != interaction["view"]:
+                    raise CheckFailed("The restored destination differs from the navigation reply.")
+                threads.add(turn.thread_id)
+                persisted[str(turn.reply["model_call"]["id"])] = interaction["view"]["destination"]
+            if len(threads) != 1 or len(persisted) != COST["navigation"]:
+                raise CheckFailed("Navigation must persist on the same task.")
+            report["navigation"] = persisted
         ids = [c["id"] for result in results for c in result["calls"]]
         if (
             ids != [c["id"] for c in report["calls"]]

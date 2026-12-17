@@ -126,7 +126,7 @@ async function chat(p, url, { phone = false, resume = false } = {}) {
   return chat
 }
 
-async function ask(p, id, text, count = 1) {
+async function ask(p, id, text, count = 1, destination = "", phoneTarget = "") {
   step("question " + id)
   const chat = panel(p)
   const previous = await chat.locator(".answer").count()
@@ -149,7 +149,13 @@ async function ask(p, id, text, count = 1) {
     mode: data.mode,
     protocol: data.agent?.version,
     degraded: !!(data.degraded || data.review_failed),
-    editableAction: !!data.interaction,
+    editableAction:
+      !!data.interaction &&
+      (!destination ||
+        !!data.interaction.draft ||
+        !!data.interaction.form ||
+        data.interaction.level !== 1),
+    ...(destination ? { interaction: data.interaction, start: data.agent?.screen?.subject } : {}),
     today: data.agent?.today,
     agendaCount: data.proof?.agenda?.total,
     ownership: data.proof?.ownership,
@@ -161,6 +167,13 @@ async function ask(p, id, text, count = 1) {
   }
   responses.push(result)
   save()
+  if (phoneTarget) {
+    await expect(p).toHaveURL(origin + phoneTarget)
+    await expect(chat).toBeHidden()
+    await expect(p.locator("main h1")).toBeVisible()
+    await shot(p, id + "-page")
+    await button(p, "打开助手").click()
+  }
   await expect(chat.locator(".answer")).toHaveCount(previous + 1)
   const current = chat.locator(".answer").last()
   await expect(current).toBeVisible()
@@ -168,7 +181,12 @@ async function ask(p, id, text, count = 1) {
   expect(data.mode).toBe("bigmodel")
   expect(data.degraded || data.review_failed).toBeFalsy()
   expect(data.agent.version).toBe(2)
-  expect(data.interaction).toBeUndefined()
+  if (destination) {
+    expect(data.interaction.level).toBe(1)
+    expect(data.interaction.view.destination).toBe(destination)
+    expect(data.interaction.operations).toEqual([{ op: "open", view: destination }])
+    expect(result.editableAction).toBe(false)
+  } else expect(data.interaction).toBeUndefined()
   expect(data.model_calls.map((c) => c.scope)).toEqual(
     count === 2 ? ["context", "tool_results"] : ["context"],
   )
@@ -428,8 +446,75 @@ async function ownership() {
   await phone.context().close()
 }
 
+async function navigation() {
+  const exact = "打开客户询价视图。"
+  const desk = await screen()
+  await chat(desk, "/explore")
+  const first = await ask(desk, "nav-rfq", exact, 1, "rfqs")
+  const uid = first.data.work.uid
+  async function confirm(turn, p, path, target, phone = false) {
+    await expect(p).toHaveURL(origin + path)
+    await expect(target).toBeVisible()
+    expect(turn.data.work.uid).toBe(uid)
+    const goal = turn.result.goals.find((g) => g.kind === "open")
+    const key = turn.data.interaction.view.destination
+    expect(goal.proposed_view).toBe(key)
+    expect(["label", "semantic"]).toContain(goal.binding)
+    expect(goal.navigation).toEqual(turn.data.interaction.view)
+    expect(goal.reads[0].tool).toBe("open_view")
+    expect(goal.reads[0].to).toBe(path)
+    const jump = turn.current.locator('[data-view-key="' + key + '"]')
+    await expect(jump).toBeVisible()
+    turn.result.sameThread = true
+    turn.result.phone = phone
+    turn.result.visited = new URL(p.url()).pathname + new URL(p.url()).search
+    turn.result.passed = true
+    save()
+  }
+  await confirm(first, desk, "/rfqs", desk.locator(".rq-desk h1"))
+  await expect(desk.locator('.rail [aria-current="page"]')).toContainText("客户询价")
+  await shot(desk, "nav-desk")
+  const second = await ask(
+    desk,
+    "nav-dwell",
+    "请带我去查看任务流转耗时的地方。",
+    1,
+    "ownership.analysis",
+  )
+  await confirm(second, desk, "/responsibilities?tab=analysis", desk.locator(".ow-board .ow-toolbar"))
+  await expect(desk.locator('.ow-tabs [aria-current="page"]')).toContainText("停留分析")
+  await shot(desk, "nav-analysis")
+  await desk.context().close()
+  step("continue the same task on another device")
+  const phone = await screen(true)
+  const chatBox = await chat(phone, "/", { phone: true })
+  await button(chatBox, "记录").click()
+  await chatBox.getByLabel("搜索对话").fill("打开客户询价视图")
+  await chatBox.locator(".pf-history .pf-row").filter({ hasText: "打开客户询价视图" }).first().click()
+  await expect(phone).toHaveURL(origin + "/responsibilities?tab=analysis")
+  await expect(chatBox.locator(".answer")).toHaveCount(2)
+  await shot(phone, "nav-restored")
+  const third = await ask(phone, "nav-inbox", "请切换到委托收件箱。", 1, "inbox", "/inbox")
+  await confirm(third, phone, "/inbox", phone.locator("main h1"), true)
+  const fourth = await ask(
+    phone,
+    "nav-air",
+    "打开空运中心。今天是几月几日？",
+    1,
+    "work.air-files",
+    "/work/air-files",
+  )
+  await confirm(fourth, phone, "/work/air-files", phone.locator(".work-board h1"), true)
+  expect(fourth.result.goals.flatMap((g) => g.reads.map((r) => r.tool))).toContain(
+    "get_business_calendar",
+  )
+  const [y, m, d] = fixture.today.split("-").map(Number)
+  await expect(fourth.current).toContainText(y + "年" + m + "月" + d + "日")
+  await phone.context().close()
+}
+
 async function exercise() {
-  const operations = { enquiry, comparison, finance, language, freight, work, ownership }
+  const operations = { enquiry, comparison, finance, language, freight, work, ownership, navigation }
   const failed = []
   for (const item of journeys) {
     try {

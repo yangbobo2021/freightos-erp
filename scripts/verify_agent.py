@@ -32,6 +32,7 @@ QUESTIONS = {
     "freight": ("freight",),
     "work": ("work",),
     "ownership": ("source-duty", "assigned-duty"),
+    "navigation": ("nav-rfq", "nav-dwell", "nav-inbox", "nav-air"),
 }
 VIEWS = {
     "enquiry": ("rates", "suppliers", "contact", "draft-contents", "resumed"),
@@ -40,6 +41,7 @@ VIEWS = {
     "freight": ("feature-0", "feature-1", "feature-2"),
     "work": ("work-data",),
     "ownership": ("duty-proof", "duty-step", "duty-mobile"),
+    "navigation": ("nav-desk", "nav-analysis", "nav-restored", "nav-inbox-page", "nav-air-page"),
 }
 PRODUCT = [
     "ops",
@@ -91,6 +93,45 @@ def verify_bids(row):
         )
 
 
+NAVIGATION = {
+    "nav-rfq": ("rfqs", "/rfqs", False),
+    "nav-dwell": ("ownership.analysis", "/responsibilities?tab=analysis", False),
+    "nav-inbox": ("inbox", "/inbox", True),
+    "nav-air": ("work.air-files", "/work/air-files", True),
+}
+
+
+def verify_navigation(row):
+    expected, url, phone = NAVIGATION[row["id"]]
+    view = row["interaction"]["view"]
+    choices = [g for g in row["goals"] if g["kind"] == "open"]
+    require(len(choices) == 1, "A single page was requested.")
+    goal = choices[0]
+    require(
+        row["interaction"] == dict(level=1, operations=[dict(op="open", view=expected)], view=view)
+        and view["destination"] == goal["proposed_view"] == expected
+        and goal["binding"] in ("label", "semantic")
+        and goal["navigation"] == view
+        and goal["reads"][0]["tool"] == "open_view"
+        and row["visited"] == goal["reads"][0]["to"] == url
+        and row["sameThread"]
+        and row["phone"] is phone,
+        "The model, stored selection and browser did not agree.",
+    )
+    if row["id"] == "nav-rfq":
+        require(
+            row["question"] == "打开客户询价视图。" and row["start"] == "shipments",
+            "The reported question and original shipment context were not exercised.",
+        )
+    if row["id"] == "nav-dwell":
+        require(goal["binding"] == "semantic", "The paraphrase was not resolved semantically.")
+    if row["id"] == "nav-air":
+        require(
+            any(r["tool"] == "get_business_calendar" for g in row["goals"] for r in g["reads"]),
+            "The mixed question lost its calendar read.",
+        )
+
+
 def check_answer(row, duties=None):
     key = row["id"]
     goals = row["goals"]
@@ -108,7 +149,9 @@ def check_answer(row, duties=None):
         and all(g["status"] == "grounded" for g in goals),
         "Incomplete coverage: " + key,
     )
-    if key in ("dual", "new-words"):
+    if key in NAVIGATION:
+        verify_navigation(row)
+    elif key in ("dual", "new-words"):
         expected = ["rfq.rates", "rfq.supplier"]
         if key == "new-words":
             expected.reverse()
@@ -279,6 +322,16 @@ def reconcile(folder):
         len(answers) == report["answered"] and [a["id"] for a in answers] == expected,
         "Missing answers.",
     )
+    if "navigation" in journeys:
+        require(
+            report["navigation"]
+            == {
+                str(a["calls"][0]["id"]): NAVIGATION[a["id"]][0]
+                for a in answers
+                if a["id"] in NAVIGATION
+            },
+            "Persisted destinations and model receipts differ.",
+        )
     receipts = report["calls"]
     require(
         [i["id"] for a in answers for i in a["calls"]] == [c["id"] for c in receipts]
