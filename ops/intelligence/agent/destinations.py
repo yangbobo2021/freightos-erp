@@ -81,7 +81,17 @@ def decide(index, goal, row):
     # verbatim target span, no dropped qualifier, alternative or competing page.
     span = targets.normalize(goal["text"])
     full = targets.normalize(phrase)
-    if not span or span not in (full, targets.normalize(targets.SUFFIX.sub("", phrase))):
+    full_text = targets.normalize(row["subject"])
+    row["evidence"] = (
+        "passage"
+        if span == full_text
+        else "target"
+        if span == full
+        else "partial"
+        if span and span in full
+        else "unverified"
+    )
+    if not span or span not in (full_text, full, targets.normalize(targets.SUFFIX.sub("", phrase))):
         return "", "conditions"
     if LIMITS.search(phrase):
         return "", "conditions"

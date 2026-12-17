@@ -33,7 +33,10 @@ class ViewPlanning(Questions, AgentCase):
         self.assertEqual(labels["view.rfqs"], "客户询价")
         self.assertIn("view.inbox", labels)
         self.assertIn("view.analysis.inbox", labels)
-        self.assertIn("view.metric.profit.estimated_revenue", labels)
+        self.assertIn("estimated_revenue", self.context()["measures"]["profit"])
+        self.assertIn("view.report.profit", labels)
+        self.assertIn("阶段", self.context()["view_context"]["view.ownership.analysis"])
+        self.assertIn("当前责任人", self.context()["view_context"]["view.report.tasks"])
         self.assertNotIn("/rfqs", str(labels))
         self.assertNotIn("view.work.rail-orders", labels)
         self.assertEqual(reply["agent"]["tool"], "open_view")
@@ -49,6 +52,19 @@ class ViewPlanning(Questions, AgentCase):
         self.assertEqual(reply["model_call"]["status"], "returned")
         self.assertEqual(reply["mode"], "bigmodel")
         self.assertFalse(Enquiry.objects.exists() or Task.objects.exists())
+
+    def test_a_paraphrase_needs_the_operational_view_and_not_a_single_average(self):
+        phrase = "请带我去查看任务流转耗时的地方。"
+        wrong = self.plan(phrase, "metric.tasks.elapsed", text=phrase)
+        self.assertEqual(wrong["agent"]["goals"][0]["reason"], "view_mismatch")
+        self.assertNotIn("interaction", wrong)
+        direct = self.plan(phrase, "ownership.analysis", text=phrase)
+        self.assertEqual(direct["agent"]["goals"][0]["binding"], "semantic")
+        self.assertEqual(direct["interaction"]["view"]["filters"], dict(tab="analysis"))
+        metric = self.plan("打开待办与异常的平均处理用时", "metric.tasks.elapsed")
+        self.assertEqual(
+            metric["interaction"]["view"]["filters"], dict(report="tasks", metric="elapsed")
+        )
 
     def test_paraphrase_and_unrelated_modules_preserve_the_typed_operation(self):
         samples = [

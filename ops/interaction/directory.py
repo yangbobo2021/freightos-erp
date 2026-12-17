@@ -34,6 +34,7 @@ def workflows(workspace, role):
             kind=board.slug if board.slug in subjects else "",
             aliases=BOARD_ALIASES.get(board.slug, ()),
             context=MODULES[board.module],
+            purpose="|".join(info["subtitle"]),
             category="作业|Workflow",
             rail=WORK.rail if key == AIR_CENTER else "",
             section=AIR_CENTER if board.module == "air" else WORK.key,
@@ -122,7 +123,10 @@ def standard(req):
     home = ANALYTICS if req.commercial else PERFORMANCE
     for r in reports(req).values():
         query = (("report", r.key),)
-        yield replace(home.variant("report." + r.key, r.title, query=query), category="报表|Report")
+        yield replace(
+            home.variant("report." + r.key, r.title, query=query, purpose=r.note),
+            category="报表|Report",
+        )
         for measure in r.measures:
             yield replace(
                 home.variant(
@@ -132,6 +136,7 @@ def standard(req):
                 ),
                 category="指标|Measure",
                 context=r.title,
+                purpose=measure.note,
             )
 
 

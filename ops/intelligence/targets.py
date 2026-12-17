@@ -125,6 +125,33 @@ class Index:
             result["view." + key] = title
         return result
 
+    def model_context(self, en):
+        # Keep pages distinct from statistical measures. Report and workflow
+        # descriptions come from the same modules that render them. Group the
+        # measures once by report so the model still sees the complete catalogue.
+        pages = {}
+        descriptions = {}
+        measures = {}
+        for ref, label in self.projection(en).items():
+            v = self.views[ref[5:]]
+            if v.key.startswith("metric."):
+                _, report, metric = v.key.split(".", 2)
+                measures.setdefault(report, {})[metric] = v.label[en]
+                continue
+            pages[ref] = label
+            parent = self.views.get(v.section)
+            details = []
+            if parent and parent != v and not v.key.startswith(("work.", "report.")):
+                details.append(parent.label[en])
+            if v.purpose:
+                details.append(pair(v.purpose)[en])
+            other = [a for a in v.aliases if a.isascii() == en and a not in label]
+            if other and not v.key.startswith(("rfqs.", "analysis.")):
+                details.extend(other[:8])
+            if details:
+                descriptions[ref] = " · ".join(details)
+        return dict(views=pages, view_context=descriptions, measures=measures)
+
     def active(self, view):
         """Only immutable product keys may leave the server, not raw URLs or filters."""
         path = view.get("route")

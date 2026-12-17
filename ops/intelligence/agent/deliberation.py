@@ -52,10 +52,13 @@ the ERP CAN prepare without registering or sending. Use the exact path key from 
 map for correspondence. A prohibition on sending or logging does not prevent drafting.
 Use a matching do.<module>.<verb> action or a tool for a form. Never use prepare for
 questions about process or impact.
-* open: for navigation use exactly ONE full key from views per goal, including the view.
-prefix. Copy the verbatim destination phrase from the question into text. Use the actual
-workspace or workflow by default. analysis.* is for data exploration, report.* for reports
-and metric.* for measures. A list does not need a selected record. A page with a named
+* open: for navigation choose exactly ONE key from views, including the view. prefix.
+Use view_context to understand each page's business purpose and distinguish between
+operational work, a process analysis, a data table (analysis.*) and a report (report.*).
+Copy the ENTIRE original passage, including the request verb, verbatim into text.
+Only when a particular numerical measure is requested, select it from measures grouped
+by report and build the key view.metric.<report>.<measure>. A single statistic cannot
+replace a workflow or an analysis page. A list needs no selected record. A page with a named
 scope must preserve that scope. Never substitute a general view for a requested subset.
 Do not use a definition, process, observation or read tool to navigate. Do not use a
 view for how-to questions or to fetch counts. Only use adjust_view for dynamic filters,
@@ -218,7 +221,7 @@ def propose(ctx, q, parts):
             public.update(ctx.catalog.describe())
             public["previous_choices"] = previous(ctx)
             public["tools"] = ctx.reads
-            public["views"] = ctx.view_index.projection(ctx.en)
+            public.update(ctx.view_index.model_context(ctx.en))
             public["current_view"] = ctx.view_index.active(ctx.view)
 
     scope = "context_counts" if ctx.share else "context"

@@ -39,6 +39,7 @@ class View:
     category: str = "工作区|Workspace"
     context: str = ""
     requires: str = ""
+    purpose: str = ""
     collection: str = ""
     count: str = ""
 
@@ -74,7 +75,7 @@ class View:
             result["context"] = pair(self.context)
         return result
 
-    def variant(self, key, title, *, route="", query=(), roles=None, aliases=()):
+    def variant(self, key, title, *, route="", query=(), roles=None, aliases=(), purpose=""):
         return replace(
             self,
             key=key,
@@ -85,6 +86,7 @@ class View:
             renderer=self.component,
             pattern=self.template,
             aliases=aliases,
+            purpose=purpose,
             rail="",
             ledger="",
             section=self.section or self.key,
@@ -109,6 +111,7 @@ RFQ = View(
     rail="main",
     pattern="/rfqs/:id?",
     kind="inbox",
+    purpose="跟进客户首次问价、补件、向供应商询价、比价、改报、成交和转单。|Follow client price requests from intake through supplier sourcing and quotes to conversion.",
     aliases=(
         "询价",
         "询盘",
@@ -129,6 +132,7 @@ RESPONSIBILITY = View(
     STAFF,
     rail="main",
     pattern="/responsibilities/:resource?/:id?",
+    purpose="全部在办责任、当前经办人、分派与交接进度。|Open work, accountable people, dispatch and handover progress.",
     aliases=(
         "责任管理",
         "责任人",
@@ -228,6 +232,7 @@ PAGES = (
         "委托收件箱|Inbox",
         rail="main",
         count="mail",
+        purpose="原始邮件、委托内容、附件、识别结果和人工核对。|Original messages, instructions, attachments, extraction and manual review.",
         aliases=("委托", "委托箱", "收单", "邮件", "转委托", "mail", "booking", "intake"),
     ),
     View(
@@ -244,6 +249,7 @@ PAGES = (
         rail="main",
         kind="shipments",
         aliases=("业务分析视图", "动态业务视图", "explore"),
+        purpose="查询业务数据、添加列和条件、分组统计、保存个人与团队视图。|Explore authorised fields, conditions, groups, personal and team views.",
     ),
     View(
         "bills",
@@ -393,6 +399,7 @@ PAGES = (
         "停留分析|Dwell analysis",
         roles=LEADS,
         query=(("tab", "analysis"),),
+        purpose="按负责人、业务和阶段追踪节点停留与超时，分析转派、接手和等待时间，定位流程瓶颈。|Find bottlenecks by stage, work type and owner. Compare dwell, delays, dispatch, handover and waiting times.",
         aliases=(
             "卡点",
             "瓶颈",

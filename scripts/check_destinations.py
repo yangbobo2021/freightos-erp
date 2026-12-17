@@ -193,6 +193,23 @@ def census():
                 continue
             for lang in (0, 1):
                 projected = index.projection(lang)
+                exposed = index.model_context(lang)
+                compare(
+                    "model-visible IDs",
+                    [
+                        *exposed["views"],
+                        *(
+                            f"view.metric.{report}.{metric}"
+                            for report, measures in exposed["measures"].items()
+                            for metric in measures
+                        ),
+                    ],
+                    projected.keys(),
+                )
+                require(
+                    exposed["view_context"].keys() <= exposed["views"].keys(),
+                    "Page metadata outside the allowed projection",
+                )
                 compare("planner keys", projected.keys(), ("view." + k for k in views))
                 for k, v in views.items():
                     require(

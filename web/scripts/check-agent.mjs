@@ -182,6 +182,7 @@ async function ask(p, id, text, count = 1, destination = "", phoneTarget = "") {
   expect(data.degraded || data.review_failed).toBeFalsy()
   expect(data.agent.version).toBe(2)
   if (destination) {
+    expect(data.interaction, "No typed navigation for " + destination).toBeDefined()
     expect(data.interaction.level).toBe(1)
     expect(data.interaction.view.destination).toBe(destination)
     expect(data.interaction.operations).toEqual([{ op: "open", view: destination }])
