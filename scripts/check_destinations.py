@@ -275,9 +275,48 @@ def census():
     return subjects, scopes
 
 
+def check_rendered(folder, subjects, scopes):
+    """Require a working browser observation of every distinct staff key."""
+    from urllib.parse import urlsplit
+
+    files = list(folder.glob("*/views.jsonl"))
+    require(files, "No browser coverage in the supplied directory")
+    seen = []
+    for path in sorted(files):
+        for line in path.read_text().splitlines():
+            record = json.loads(line)
+            key = record["key"]
+            role = record.get("role", "admin")
+            require(key in subjects and role in scopes[key], f"{key}: unexpected role or view")
+            view = subjects[key]
+            actual = urlsplit(record["path"])
+            require(
+                not actual.scheme and not actual.netloc and not actual.fragment,
+                f"{key}: invalid destination",
+            )
+            if view.requires:
+                root = re.escape(view.path.split("/:id")[0])
+                require(
+                    re.fullmatch(root + r"/[1-9]\d*", actual.path),
+                    f"{key}: unexpected record path",
+                )
+            else:
+                require(record["path"] == view.url, f"{key}: expected {view.url}")
+            require(
+                not record["failures"]
+                and record["heading"].strip()
+                and "/api/overview/" in record["responses"],
+                f"{key}: did not complete with the application and its data",
+            )
+            seen.append(key)
+    compare("browser observations", seen, subjects.keys())
+    print(f"Verified {len(seen)} distinct loaded staff destinations against the directory.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--csv", type=Path)
+    parser.add_argument("--rendered", type=Path, help="Playwright view audit output directory")
     args = parser.parse_args()
     sys.path.insert(0, str(ROOT))
     os.environ.update(
@@ -290,6 +329,8 @@ def main():
 
     django.setup()
     subjects, scopes = census()
+    if args.rendered:
+        check_rendered(args.rendered, subjects, scopes)
     if args.csv:
         with args.csv.open("w", newline="", encoding="utf-8-sig") as stream:
             rows = csv.writer(stream)
