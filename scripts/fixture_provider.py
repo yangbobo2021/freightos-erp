@@ -123,7 +123,17 @@ def goals(context, instructions):
         return dict(kind=kind, keys=list(keys), text=text, parts=part or list(range(1, count + 1)))
 
     options = []
-    if q in ("你好", "我可以做什么？", "你能做什么？"):
+    destinations = {
+        "打开客户询价视图。": "rfqs",
+        "打开空运订舱": "work.air-bookings",
+        "请打开待询运价的客户询价": "rfqs.source",
+        "切换到委托收件箱": "inbox",
+    }
+    if q in destinations:
+        key = "view." + destinations[q]
+        assert key in facts["views"]
+        actions = [item("open", key)]
+    elif q in ("你好", "我可以做什么？", "你能做什么？"):
         chat = conversation(dict(question=q, options=context["options"]))
         actions = [item("talk", text=chat["answer"])]
         options = chat["options"]

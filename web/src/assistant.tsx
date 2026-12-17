@@ -385,6 +385,7 @@ export function Assistant({
         continueWith(true)
         intake(false)
         if (!key && !metric) editLocally(false)
+        if (data.moved) leaveWorklist()
         if (data.interaction?.draft) task.show("work")
         else if (data.interaction?.view.evidence?.length) task.show("evidence")
         record((items) => [...items, { query: question, data }])
@@ -678,20 +679,32 @@ export function Assistant({
                       </button>
                     </div>
                   )}
-                  {entry.data.interaction && (
+                  {entry.data.moved === false && (
+                    <p className="muted" role="status">
+                      {t(
+                        "你已切换视图，保留了当前页面。",
+                        "You changed views. Your current page was kept.",
+                      )}
+                    </p>
+                  )}
+                  {entry.data.interaction && !entry.data.agent?.goals?.some((row) => row.navigation) && (
                     <div className="actions">
                       {entry.data.interaction.draft ? (
                         <button className="btn" onClick={() => task.show("work")}>
                           {t("核对草稿", "Review draft")}
                         </button>
                       ) : (
-                        <button className="btn" onClick={() => desk.go(entry.data!.interaction!.view)}>
+                        <button
+                          className="btn"
+                          onClick={() => void task.reopen(entry.data!.interaction!.view, leaveWorklist)}
+                        >
                           {t("重开视图", "Reopen view")}
                         </button>
                       )}
                     </div>
                   )}
                   {entry.data.proof &&
+                    !entry.data.proof.destination &&
                     (!entry.data.proof.definitions?.length || entry.data.proof.live_answer) && (
                       <EvidencePanel
                         proof={entry.data.proof}

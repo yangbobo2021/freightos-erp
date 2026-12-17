@@ -26,6 +26,7 @@ type Evidence = {
 }
 
 export interface Proof {
+  destination?: string
   title: string
   definitions?: BusinessDefinition[]
   matching_note?: string

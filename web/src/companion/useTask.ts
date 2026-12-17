@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, useMemo } from "react"
 import { useApp, useLang } from "../api"
 import { useDesk } from "./view"
 import { pagePath } from "./types"
 import type { AgentOptions } from "./preferences"
-import type { Scope, Draft, Thread, View, Pointer, Proposal, Answer, Tab } from "./types"
+import type { Scope, Draft, Thread, View, Pointer, Proposal, Answer, Interaction, Tab } from "./types"
 
 type Parts = Pick<Thread, "draft" | "view" | "scope" | "title" | "steps" | "step" | "state">
 function defaultScope(view: View): Scope {
@@ -23,6 +23,12 @@ export function useTask() {
   const editing = useRef<Promise<unknown>>(Promise.resolve())
   const onScreen = useRef(view)
   onScreen.current = view
+  // A late response must respect a manual page, filter or selection change.
+  // Loading the first page of rows in the background is not a user change.
+  const key = JSON.stringify({ ...view, visible: undefined })
+  const currentScreen = useMemo(() => ({ key }), [key])
+  const screen = useRef(currentScreen)
+  screen.current = currentScreen
   const [changed, hold] = useState(false)
   const pending = useRef<Partial<Parts>>({})
   const timer = useRef<number | undefined>(undefined)
@@ -153,7 +159,7 @@ export function useTask() {
     stillSelected?: () => boolean,
   ) {
     window.clearTimeout(timer.current)
-    const seen = onScreen.current
+    const seen = screen.current
     return sequence(async () => {
       // Don't save a second copy of a submitted prompt. Keep all other manual changes.
       if (!("purpose" in data) && pending.current.draft) {
@@ -188,9 +194,41 @@ export function useTask() {
       const updated = await read(result.work.uid)
       replace(updated)
       if (!Object.keys(pending.current).length) discard()
-      if (result.interaction && seen === onScreen.current) go(result.interaction.view)
+      if (result.interaction && !signal.aborted) {
+        const target = result.interaction.view
+        if (seen === screen.current && !updated.view_restricted) {
+          go(target)
+          if (target.destination) result.moved = true
+        } else if (target.destination && seen !== screen.current) {
+          // A first question may complete after the user switches pages before
+          // the server has created the task. Preserve the manual choice too.
+          edit({ view: onScreen.current })
+          result.moved = false
+        }
+      }
       return result
     })
+  }
+  async function reopen(target: View, leave: () => void) {
+    const seen = screen.current
+    if (!target.destination) {
+      go(target)
+      return
+    }
+    try {
+      const fresh = await api<Interaction>("views/adjust", {
+        data: {
+          view: target.selected ? { selected: target.selected } : {},
+          operations: [{ op: "open", view: target.destination }],
+        },
+      })
+      if (seen === screen.current) {
+        go(fresh.view)
+        leave()
+      }
+    } catch (e) {
+      notice((e as Error).message, true)
+    }
   }
   function preview() {
     return sequence(async () => {
@@ -251,7 +289,6 @@ export function useTask() {
     })
   }
   const lastView = useRef("")
-  const key = JSON.stringify({ ...view, visible: undefined })
   useEffect(() => {
     if (key === lastView.current) return
     lastView.current = key
@@ -293,6 +330,7 @@ export function useTask() {
     amend,
     ask,
     restore,
+    reopen,
     preview,
     decide,
     flush,

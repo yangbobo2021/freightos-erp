@@ -140,6 +140,7 @@ export type Turn = {
   snapshot?: { draft: Draft; view: View; step: number; steps: string[] }
 }
 export type Thread = Summary & {
+  view_restricted?: boolean
   draft: Draft
   steps: string[]
   view: View
@@ -193,11 +194,14 @@ export type Goal = {
   subject: string
   text: string
   cards: Capability[]
+  navigation?: View
+  destinations?: { title: string; view: View }[]
   note?: string
   reviewed?: boolean
   reads: { tool: string; text: string; title: string; to: string; index: number }[]
 }
 export interface Answer {
+  moved?: boolean
   review_failed?: boolean
   guidance?: { kind: string; options: { key: string; title: string }[] }
   model_call?: ModelAttempt

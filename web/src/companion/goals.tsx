@@ -210,6 +210,21 @@ function Result({
           {row.note}
         </p>
       )}
+      {row.destinations && (
+        <div className="pf-nav-choices">
+          {row.destinations.map(({ title, view }) => (
+            <button
+              className="btn"
+              key={view.destination}
+              data-view-key={view.destination}
+              onClick={() => void props.task.reopen(view, props.leave)}
+            >
+              {title}
+              <ArrowUpRight size={15} aria-hidden />
+            </button>
+          ))}
+        </div>
+      )}
       {row.cards.map((card) => (
         <Source
           key={card.key}
@@ -249,10 +264,21 @@ function Result({
           <p className="prose">
             {r.tool === "get_my_tasks" && read?.agenda?.summary ? read.agenda.summary : r.text}
           </p>
-          {r.to && r.to !== read?.to && (
-            <Link className="link" onClick={props.leave} to={r.to}>
-              {r.title} ↗
-            </Link>
+          {row.navigation && r.tool === "open_view" ? (
+            <button
+              className="plain link pf-view-open"
+              data-view-key={row.navigation.destination}
+              onClick={() => void props.task.reopen(row.navigation!, props.leave)}
+            >
+              {t("打开", "Open")} · {r.title} <ArrowUpRight size={15} aria-hidden />
+            </button>
+          ) : (
+            r.to &&
+            r.to !== read?.to && (
+              <Link className="link" onClick={props.leave} to={r.to}>
+                {r.title} ↗
+              </Link>
+            )
           )}
         </div>
       ))}

@@ -1,4 +1,23 @@
 /* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.pf-nav-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pf-nav-choices .btn,
+.pf-goals .pf-view-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.pf-goals .pf-view-open svg {
+  flex-shrink: 0;
+}
+
 .pf-goals {
   font-size: 14px;
   min-width: 0;
