@@ -67,8 +67,8 @@ function Routing({ policy, close }: { policy: Policy; close: () => void }) {
           <h3>{t("自动分派顺序", "Routing order")}</h3>
           <p className="hint">
             {t(
-              "从上至下，第一条匹配规则生效。未匹配或负责人已失效时转入待认领。",
-              "First matching rule wins. Unmatched enquiries and assignments to inactive colleagues stay unassigned.",
+              "从上至下，第一条匹配规则生效。未匹配或原经办人失效时由机构值班人负责分派。",
+              "First matching rule wins. The duty dispatcher covers unmatched enquiries and inactive handlers.",
             )}
           </p>
         </div>
@@ -140,7 +140,11 @@ function Routing({ policy, close }: { policy: Policy; close: () => void }) {
             <Plus size={16} />
             {t("添加分派规则", "Add rule")}
           </button>
-          {!routes.length && <small>{t("当前全部待认领", "All new enquiries start unassigned")}</small>}
+          {!routes.length && (
+            <small>
+              {t("全部新询价由值班人负责分派", "The duty dispatcher handles all new enquiries")}
+            </small>
+          )}
         </div>
         <label>
           {t("变更依据", "Reason for change")}

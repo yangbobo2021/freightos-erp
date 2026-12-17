@@ -47,7 +47,7 @@ export function ReviewPanel({
   const name = (g: Review["groups"][number]) => {
     if (!g.title)
       return d.by === "owner"
-        ? t("待认领", "Unassigned")
+        ? t("未指定经办人", "No designated handler")
         : d.by === "loss"
           ? t("未登记流失", "No recorded loss")
           : t("待核实", "Not identified")

@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { DutyBadge } from "../ownership/badge"
 import { lazy, Suspense, useState } from "react"
 import { Link, NavLink, useParams, useSearchParams } from "react-router-dom"
 import {
@@ -438,6 +439,11 @@ function RecordView({ slug, id }: { slug: string; id: string }) {
           <PrintCopies docs={page.prints} />
         ) : (
           <>
+            {data.responsibility && (
+              <div className="card duty-strip noprint">
+                <DutyBadge value={data.responsibility} />
+              </div>
+            )}
             <Measures values={page.metrics} />
             <Notes notes={page.notes} />
             {slug === "service-cases" && !!page.extra.settlement && (

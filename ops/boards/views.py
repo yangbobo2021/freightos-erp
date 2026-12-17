@@ -133,7 +133,13 @@ class Items(Scoped, APIView):
 
     def get(self, request, slug, pk=None):
         board = resolve(request, slug)
-        return Response(board.detail(board.obj(pk)) if pk is not None else board.index())
+        if pk is None:
+            return Response(board.index())
+        from ..ownership.read import annotate
+
+        data = board.detail(board.obj(pk))
+        annotate(request, board.model, [data])
+        return Response(data)
 
 
 class Export(Scoped, APIView):

@@ -64,7 +64,8 @@ test("an air export enquiry moves through a reviewed AI claim and supplier costi
     buffer: Buffer.from(message),
   })
   await save(p, "保存")
-  await expect(p.locator(".rq-profile")).toContainText("待认领")
+  await expect(p.locator(".rq-profile")).toContainText("待分派")
+  await expect(p.locator(".rq-duty")).toContainText("负责分派")
   const path = new URL(p.url()).pathname
   const start = await currentRecord(p, path)
   expect(start.attachment_count).toBe(1)

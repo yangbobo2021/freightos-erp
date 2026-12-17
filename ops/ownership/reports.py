@@ -162,7 +162,7 @@ def describe_interval(obj, stop):
 
 
 def detail(req, key, target):
-    book = Book(req.workspace, timezone.now(), resources=[key])
+    book = Book(req.workspace, timezone.now(), resources=[key], targets=[target])
     last = book.get(req, key, target)
     history = (
         DutySpan.objects.filter(workspace=book.ws, resource=key, target=target)

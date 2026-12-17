@@ -22,6 +22,7 @@ import {
 } from "lucide-react"
 import { useApp, useLang, useDebounced, useQuery, queryString } from "./api"
 import { day, fields, dateShort, timestamp, staff, roles } from "./labels"
+import { owner } from "./ownership/data"
 import { Prepare } from "./studio"
 import { planLink } from "./decisions"
 import type { Decision, Overview, Page } from "./types"
@@ -95,6 +96,14 @@ function Responsibility({ row }: { row: Decision }) {
   const { members } = useApp(),
     { t } = useLang()
   const person = members.find((m) => m.id === row.owner)
+  if (row.responsibility)
+    return (
+      <>
+        {owner(t, row.responsibility)}
+        {row.responsibility.pending &&
+          " · " + t("待接手 ", "Awaiting ") + row.responsibility.pending.name}
+      </>
+    )
   if (row.review) return <>{t("待我复核", "To review")}</>
   if (row.mine) return <>{t("我负责", "Mine")}</>
   if (row.owner)
@@ -141,7 +150,14 @@ function SourceDetail({ row, group }: { row: Decision; group: string }) {
         <div>
           <span>{t("负责人", "Owner")}</span>
           <strong>
-            <Responsibility row={row} />
+            {row.responsibility?.to ? (
+              <Link className="link" to={row.responsibility.to}>
+                <Responsibility row={row} />
+                <ArrowUpRight size={14} />
+              </Link>
+            ) : (
+              <Responsibility row={row} />
+            )}
           </strong>
         </div>
         {row.due && (
@@ -291,7 +307,7 @@ export function Decisions() {
     ["", t("全部", "All")],
     ["mine", t("我负责的", "Mine")],
     ["review", t("待我复核", "To review")],
-    ["unowned", t("待分配", "Unassigned")],
+    ["unowned", t("待分派", "To assign")],
   ]
   const windows = [
     ["", t("全部时限", "All dates")],
@@ -326,6 +342,12 @@ export function Decisions() {
         }
         actions={
           <>
+            {staff.includes(workspace.role) && (
+              <Link className="btn" to="/responsibilities">
+                <UserRound size={15} />
+                {t("责任与时效", "Work ownership")}
+              </Link>
+            )}
             <button className="btn" onClick={refresh}>
               <RefreshCw size={15} />
               {t("刷新", "Refresh")}

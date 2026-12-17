@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { owner as dutyOwner } from "./ownership/data"
 import { modeLabel, modes, directions, categories, bases, nameOf, stageName, icons } from "./movement"
 import { useState, useEffect, type ReactNode } from "react"
 import { useListDesk, records } from "./companion/view"
@@ -112,7 +113,13 @@ function grid(kind: Kind, data: AnyRow[], t: T, members: Member[], compact: bool
             <Status value={r.stage} stage text={stageName(t, r.stage, r)} />,
             stageName(t, r.stage, r) || t(...stages[r.stage]),
           ],
-          ...(compact ? [] : [member(r.owner), r.hbl, timestamp(r.updated_at)]),
+          ...(compact
+            ? []
+            : [
+                r.responsibility ? dutyOwner(t, r.responsibility) : member(r.owner),
+                r.hbl,
+                timestamp(r.updated_at),
+              ]),
         ],
       )
     case "customers":
@@ -284,7 +291,7 @@ function grid(kind: Kind, data: AnyRow[], t: T, members: Member[], compact: bool
         (r) => [
           r.title,
           r.shipment_number,
-          member(r.owner),
+          r.responsibility ? dutyOwner(t, r.responsibility) : member(r.owner),
           r.team_name,
           r.target_at ? timestamp(r.target_at) : r.due_on,
           r.priority === "high" ? t("紧急", "High") : t("普通", "Normal"),

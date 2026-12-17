@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react"
 import { useApp, useDebounced, useLang, useQuery } from "../api"
+import { owner } from "../ownership/data"
 import { useDesk } from "../companion/view"
 import { leads, sales, timestamp } from "../labels"
 import { directions, modes, nameOf } from "../movement"
@@ -77,7 +78,17 @@ function Row({ r, params, focus }: { r: Entry; params: string; focus: string }) 
       <RouteLabel entry={r} />
       <div className="rq-phase">
         <Stage entry={r} />
-        <small>{r.owner_name || t("待认领", "Unassigned")}</small>
+        <small>{r.responsibility ? owner(t, r.responsibility) : r.owner_name || "—"}</small>
+        {r.responsibility?.pending && (
+          <small>
+            {t("待接手", "Awaiting")} · {r.responsibility.pending.name}
+          </small>
+        )}
+        {r.responsibility?.dispatch_by && (
+          <small className={r.responsibility.late ? "rq-risk" : ""}>
+            {t("分派至", "Assign by")} {timestamp(r.responsibility.dispatch_by).slice(5)}
+          </small>
+        )}
       </div>
       <Deadline entry={r} />
       <div className="rq-next">

@@ -112,6 +112,7 @@ export type Index = Heading & {
   overview: PageContent
 }
 export type Detail = Heading & {
+  responsibility?: import("../ownership/data").Summary
   id: number
   version: number
   commands: Command[]

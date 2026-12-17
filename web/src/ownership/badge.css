@@ -1,0 +1,49 @@
+/* SPDX-FileCopyrightText: 2026 yangbobo2021 */
+.duty-badge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 16px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  color: #34515d;
+  line-height: 1.55;
+  min-width: 0;
+}
+.duty-badge > span,
+.duty-badge > strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.duty-badge svg {
+  flex-shrink: 0;
+}
+.duty-badge > strong {
+  font-weight: 600;
+  color: var(--dark);
+}
+a.duty-badge:hover strong {
+  text-decoration: underline;
+}
+.duty-late {
+  color: var(--red);
+}
+.rq-summary .duty-badge,
+.rq-duty {
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+}
+
+.duty-strip {
+  padding: 12px 18px;
+  margin: 0 0 14px;
+}
+.duty-strip .duty-badge > strong {
+  margin-left: auto;
+}
+.stack > .duty-strip {
+  margin-bottom: 0;
+}

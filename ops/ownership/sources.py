@@ -267,8 +267,12 @@ def source(ws, key, obj, now, people, *, gaps=()):
         if obj.active_assignments:
             a = obj.active_assignments[0]
             deadline = a.due_on
-            who = a.recipient_id
-            roles = (a.role,)
+            if a.recipient_id in people and people[a.recipient_id].role == a.role:
+                who = a.recipient_id
+                roles = (a.role,)
+            else:
+                # The author must recall an invalid referral in the original plan.
+                state = "recall"
         bound = True
     elif key == "carriernotice":
         roles = OPERATIONS if obj.mode == "ocean" else PLANNING

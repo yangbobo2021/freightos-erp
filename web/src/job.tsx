@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { owner as dutyOwner } from "./ownership/data"
 import { PriorAccount } from "./opening/prior"
 import { RelatedPlans } from "./outcomes/related"
 import { PaperLocale, usePaperLanguage } from "./paper-language"
@@ -634,7 +635,10 @@ export function JobView({ row: job, run }: PanelProps<Job>) {
                   <div className="stack">
                     <DetailList
                       items={[
-                        [t("负责人", "Owner"), owner],
+                        [
+                          t("当前负责人", "Current owner"),
+                          job.responsibility ? dutyOwner(t, job.responsibility) : owner,
+                        ],
                         commercial.includes(role)
                           ? [t("来源报价", "Source"), <See kind="quotes" id={job.quote} />]
                           : [t("业务编号", "Shipment"), job.number],

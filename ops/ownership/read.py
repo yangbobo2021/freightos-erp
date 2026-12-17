@@ -146,10 +146,11 @@ def visible(ws, role, span):
 
 
 class Book:
-    def __init__(self, ws, now, *, resources=None):
+    def __init__(self, ws, now, *, resources=None, targets=None):
         self.ws = ws
         self.now = now.astimezone(UTC)
         self.resources = resources
+        self.targets = targets
 
     @cached_property
     def people(self):
@@ -164,6 +165,8 @@ class Book:
         rows = DutySpan.objects.filter(workspace=self.ws, until=None)
         if self.resources:
             rows = rows.filter(resource__in=self.resources)
+        if self.targets is not None:
+            rows = rows.filter(target__in=self.targets)
         return {(s.resource, s.target): s for s in rows}
 
     @cached_property
@@ -173,6 +176,8 @@ class Book:
         )
         if self.resources:
             rows = rows.filter(span__resource__in=self.resources)
+        if self.targets is not None:
+            rows = rows.filter(span__target__in=self.targets)
         return {o.span_id: o for o in rows}
 
     @cached_property
@@ -190,6 +195,8 @@ class Book:
             .select_related("task")
             .defer("basis")
         )
+        if self.targets is not None:
+            entries = entries.filter(task_id__in=self.targets)
         return {a.pk: a for a in entries if a.member_id == a.task.owner_id}
 
     def pending(self, span):
@@ -206,6 +213,9 @@ class Book:
         s = self.held.get((key, target))
         if s:
             return self.describe(s)
+        return self.fallback(key, target, assigned=assigned)
+
+    def fallback(self, key, target, *, assigned):
         # A derived reminder or a row imported outside the application can
         # predate the ledger. Give it a real holder but never invent elapsed time.
         person = self.people.get(assigned) or self.people[self.duty.primary_id]
@@ -276,6 +286,13 @@ class Book:
         )
 
     def permitted(self, req, span):
+        if span.resource == "brief" and req.member.role not in LEADS:
+            from ..application.advice import visible as plans
+
+            if not hasattr(self, "plan_ids"):
+                self.plan_ids = set(plans(req).values_list("pk", flat=True))
+            if span.target not in self.plan_ids:
+                return False
         if not visible(self.ws, req.member.role, span):
             return False
         if req.member.role in LEADS:
@@ -296,3 +313,26 @@ class Book:
         if not span or not self.permitted(req, span):
             raise Http404
         return span
+
+
+def annotate(request, model_class, rows):
+    """Decorate an already authorized read. Do not change write receipts or source serializers."""
+    from django.utils import timezone
+
+    key = model_class._meta.model_name
+    actor = getattr(request, "member", None)
+    if not actor or actor.role not in STAFF or key not in catalogue():
+        return
+    keys = {r["id"] for r in rows if isinstance(r, dict) and r.get("id")}
+    if not keys:
+        return
+    book = Book(request.workspace, timezone.now(), resources=[key], targets=keys)
+    for row in rows:
+        if not isinstance(row, dict) or not (span := book.held.get((key, row.get("id")))):
+            continue
+        if not visible(book.ws, actor.role, span):
+            continue
+        value = book.describe(span)
+        if not book.permitted(request, span):
+            value = dict(value, pending=None, to="", escalation=None)
+        row["responsibility"] = value

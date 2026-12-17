@@ -9,6 +9,7 @@ export type Destination = { path: string; name: Phrase }
 type Place = Destination & { kind: Phrase; context?: Phrase; terms?: string[] }
 
 const extras: Record<string, string> = {
+  "/responsibilities": "责任人 负责人 值班 交接 在办 分派 时效 跟踪 ownership dispatcher handover",
   "/studio": "AI 智能 助手 方案 复盘 决策 建议 assistant decisions proposals",
   "/bills":
     "应收账单 应付账单 开账 账单复核 核销 结算 发票 账单管理 AR AP invoices billing accounts payable receivable",
@@ -51,6 +52,13 @@ function destinations(routes: Destination[], role: Role, modules: Module[], repo
   add({ path: "/directory/sites", name: ["网点与货品", "Sites and commodities"], kind: menu })
   add({ path: "/settings", name: ["空间设置", "Settings"], kind: menu })
   if (leads.includes(role)) {
+    add({
+      path: "/responsibilities?tab=analysis",
+      name: ["停留分析", "Dwell analysis"],
+      terms: ["卡点 瓶颈 超时 任务流转 bottlenecks dwell time"],
+      kind: menu,
+    })
+    add({ path: "/responsibilities?tab=roster", name: ["值班安排", "Duty roster"], kind: menu })
     add({ path: "/duties", name: ["岗位交接", "Staff handover"], kind: menu })
     add({ path: "/teamwork", name: ["团队分派", "Team assignments"], kind: menu })
   }

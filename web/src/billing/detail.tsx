@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { DutyBadge } from "../ownership/badge"
 import { ApprovalImpact, MarginImpact, type Impact } from "./impact"
 import { RelatedPlans } from "../outcomes/related"
 import { useState } from "react"
@@ -431,6 +432,11 @@ export function BillDetails({ bill: live, updating }: { bill: Bill; updating: bo
             </>
           }
         />
+        {!earlier && live.responsibility && (
+          <div className="card duty-strip noprint">
+            <DutyBadge value={live.responsibility} />
+          </div>
+        )}
         {!b ? (
           <Load {...history} />
         ) : (

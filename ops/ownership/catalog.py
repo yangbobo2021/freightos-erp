@@ -203,6 +203,7 @@ PHASES = {
     "new": "待核实|Verify",
     "delivery": "待交付|Deliver",
     "ready": "待办理|Ready",
+    "recall": "收回失效移交|Recall invalid referral",
     "loaded": "已装载|Loaded",
     "verify": "待核对|Verify",
     "disputed": "异议处理中|Disputed",

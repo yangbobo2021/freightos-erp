@@ -48,6 +48,7 @@ import {
   Ship,
   Sparkles,
   Users,
+  UserRoundCheck,
   Workflow,
   Target,
   X,
@@ -92,6 +93,7 @@ const Catalogue = lazy(() => import("./directory/catalogue"))
 const AccessGrants = lazy(() => import("./client/grants"))
 const People = lazy(() => import("./teamwork/people"))
 const Duties = lazy(() => import("./duties"))
+const Responsibilities = lazy(() => import("./ownership"))
 const Teamwork = lazy(() => import("./teamwork"))
 const Performance = lazy(() => import("./metrics"))
 const Explore = lazy(() => import("./explore"))
@@ -144,6 +146,9 @@ function navigation(
         ...(enquiries ? [["/rfqs", MessagesSquare, ["客户询价", "Enquiries"]] as Navigation] : []),
         entry("inbox", Inbox, info?.mail),
         ["/decisions", CircleAlert, ["待处理", "Action center"], info?.urgent],
+        ...(planning
+          ? [["/responsibilities", UserRoundCheck, ["责任与时效", "Work ownership"]] as Navigation]
+          : []),
         ["/explore", PanelsTopLeft, ["业务视图", "Business views"]],
         ...(billing ? [["/bills", Files, ["业务账单", "Bills"]] as Navigation] : []),
         ...(reporting
@@ -757,6 +762,16 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                   }
                 />
                 <Route path="/decisions" element={<Decisions />} />
+                {staff.includes(workspace.role) && (
+                  <Route
+                    path="/responsibilities/:resource?/:id?"
+                    element={
+                      <Suspense fallback={<Load />}>
+                        <Responsibilities key={pathname} />
+                      </Suspense>
+                    }
+                  />
+                )}
                 <Route path="/explore" element={<Explore />} />
                 {auditors.includes(workspace.role) && <Route path="/quality" element={<Quality />} />}
                 {billing && <Route path="/pipeline/:id?" element={<Pipeline key={pathname} />} />}

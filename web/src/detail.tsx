@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
+import { DutyBadge } from "./ownership/badge"
 import { ModelReceipt } from "./metrics/model"
 import { RefreshingSource, RelatedPlans } from "./outcomes/related"
 import { RelatedWork } from "./work/related"
@@ -478,7 +479,12 @@ function WorkView({ row, run }: PanelProps<Task | Rule>) {
           {task ? (
             <DetailList
               items={[
-                [t("负责人", "Assignee"), owner],
+                [
+                  row.responsibility?.pending?.channel === "team"
+                    ? t("拟接手人", "Proposed handler")
+                    : t("经办人", "Handler"),
+                  owner || (row.responsibility ? t("待分派", "To assign") : "—"),
+                ],
                 [t("到期日", "Due date"), row.due_on],
                 [t("经办团队", "Handling team"), row.team_name],
                 [t("最迟处理时间", "Resolve by"), row.target_at && timestamp(row.target_at)],
@@ -650,6 +656,11 @@ export function Details({ kind }: { kind: Kind }) {
     <>
       <div aria-busy={result.loading} inert={result.loading}>
         <RefreshingSource.Provider value={result.loading}>
+          {result.data.responsibility && (
+            <div className="card duty-strip noprint">
+              <DutyBadge value={result.data.responsibility} />
+            </div>
+          )}
           <RecordView kind={kind} row={result.data} run={run} />
         </RefreshingSource.Provider>
       </div>

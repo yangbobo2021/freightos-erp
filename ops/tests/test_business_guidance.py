@@ -182,7 +182,8 @@ class BusinessGuidance(DeskTools, IntakeCase, AgentCase):
         self.clock.return_value = NOW
         current = self.checked(self.send(self.letter))
         self.command(self.desk(current), "assign", dict(owner=self.me.pk, evidence="Current shift"))
-        self.checked(self.send(dict(self.letter, subject="Unassigned")))
+        dispatch = self.checked(self.send(dict(self.letter, subject="Unassigned")))
+        self.assertEqual(self.desk(dispatch)["responsibility"]["member"], self.me.pk)
         self.send(dict(self.letter, subject="Needs review"))
         self.grant = self.enable()["chat_scope"]
         question = "待询运价是什么意思？目前有多少这样的询价？哪些需要我今天优先处理？"
@@ -201,14 +202,15 @@ class BusinessGuidance(DeskTools, IntakeCase, AgentCase):
             group = proof.get("rfq", {})
             self.assertEqual(group.get("total"), 3, answer["answer"])
             self.assertEqual(group["filters"], {"stage": "source"})
-            self.assertEqual(group["priority"]["total"], 2)
+            self.assertEqual(group["priority"]["total"], 3)
             self.assertEqual(group["priority"]["overdue"], 1)
             self.assertIn(backlog["number"], answer["answer"])
-            for scope, n in ((proof["to"], 3), (group["priority"]["to"], 2)):
+            for scope, n in ((proof["to"], 3), (group["priority"]["to"], 3)):
                 actual = self.enquiries(**dict(parse_qsl(urlsplit(scope).query)))
                 self.assertEqual(actual["count"], n)
             self.assertIn(backlog["number"], proof["rows"][0]["label"])
-            self.assertEqual(len(proof["rows"]), 2)
+            self.assertEqual(len(proof["rows"]), 3)
+            self.assertIn(dispatch["number"], str(proof["rows"]))
             self.assertNotIn("interaction", answer)
         intro = self.ask("待核对指什么？")
         next_term = self.ask("那待询运价呢？", intro, view=DESK)

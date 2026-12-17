@@ -1,25 +1,11 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { useEffect } from "react"
 import { Clock3, Route } from "lucide-react"
 import { useLang } from "../api"
 import { day, timestamp } from "../labels"
 import { directions, icons, modes, nameOf, type Vocabulary } from "../movement"
 import { clocks, stages, urgency, type Entry } from "./data"
 
-export function useFresh(retry: () => void, paused = false) {
-  useEffect(() => {
-    if (paused) return
-    function refresh() {
-      if (!document.hidden) retry()
-    }
-    const timer = window.setInterval(refresh, 60000)
-    document.addEventListener("visibilitychange", refresh)
-    return () => {
-      window.clearInterval(timer)
-      document.removeEventListener("visibilitychange", refresh)
-    }
-  }, [retry, paused])
-}
+export { useFresh } from "../useFresh"
 export function Options({ words, counts }: { words: Vocabulary; counts?: Record<string, number> }) {
   const { t } = useLang()
   return (

@@ -7,7 +7,7 @@ export const scopeWords: Vocabulary = {
   all: ["全部询价", "All enquiries"],
   open: ["在办", "Open"],
   mine: ["我负责", "Mine"],
-  unowned: ["待认领", "Unassigned"],
+  unowned: ["待分派", "To assign"],
   soon: ["即将超时", "Due soon"],
   late: ["已超时", "Overdue"],
   today: ["今天收到", "Received today"],
@@ -139,6 +139,8 @@ export type Policy = {
   staff: Member[]
 }
 export type Entry = {
+  responsibility?: import("../ownership/data").Summary
+  action_due?: string | null
   id: number
   number: string
   subject: string

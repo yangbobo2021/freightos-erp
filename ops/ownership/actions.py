@@ -210,6 +210,8 @@ def change(req, resource, target):
     data = form.validated_data
     action, reason = data["action"], data["reason"]
     book = Book(req.workspace, timezone.now())
+    book.resources = [resource]
+    book.targets = [target]
     span = book.get(req, resource, target)
     check_version(req, span)
     work = one(req.workspace, resource, target, book.now, book.people)

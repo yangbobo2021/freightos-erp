@@ -30,7 +30,7 @@ function Owner({ row, claim, reopen }: { row: Dossier; claim?: boolean; reopen: 
   return (
     <div className="full rq-assign">
       <label>
-        {t("新负责人", "New owner")}
+        {claim || reopen ? t("新负责人", "New owner") : t("拟接手人", "Proposed handler")}
         <select
           required
           name="owner"
@@ -56,8 +56,18 @@ function Owner({ row, claim, reopen }: { row: Dossier; claim?: boolean; reopen: 
             )}
         </p>
       )}
+      {!reopen && owner !== row.me && (
+        <p className="hint">
+          {t(
+            "确认后发起交接。对方接手前仍由当前负责人推进。",
+            "This sends a handover request. The current owner stays responsible until acceptance.",
+          )}
+        </p>
+      )}
       {row.opportunity && (
-        <small>{t("将同步关联销售机会的负责人。", "Also changes the linked opportunity owner.")}</small>
+        <small>
+          {t("接手时同步关联销售机会的经办人。", "The linked opportunity updates on acceptance.")}
+        </small>
       )}
     </div>
   )

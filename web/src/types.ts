@@ -82,6 +82,7 @@ export type Page<T> = { count: number; next?: string | null; previous?: string |
 export type Ref = { kind: Kind; id: number; number: string; label?: string; url?: string }
 export type Conflict = { field: string; values: { source: string; value: string }[] }
 export type Decision = {
+  responsibility?: import("./ownership/data").Summary
   kind: string
   group: string
   key: string
@@ -170,6 +171,7 @@ export type Analytics = {
 }
 
 export interface Row {
+  responsibility?: import("./ownership/data").Summary
   directory?: import("./directory/data").Slots
   id: number
   number: string

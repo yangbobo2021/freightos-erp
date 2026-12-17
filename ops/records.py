@@ -10,6 +10,7 @@ from .airports import airport_code
 from .models import Membership, Record, Stage
 from .movement import UNITS
 from .regions import COUNTRY_CODES
+from .report_read import consistent_read
 
 
 def text_input(request, key, limit=300, required=True):
@@ -143,6 +144,32 @@ class ReadRecords(Scoped, viewsets.ReadOnlyModelViewSet):
         if self.mutating and isinstance(obj, Record):
             check_version(self.request, obj)
         return obj
+
+    @consistent_read
+    def retrieve(self, request, *args, **kwargs):
+        from .ownership.read import annotate
+
+        response = super().retrieve(request, *args, **kwargs)
+        if self.queryset is not None:
+            annotate(request, self.queryset.model, [response.data])
+        return response
+
+    @consistent_read
+    def list(self, request, *args, **kwargs):
+        from .ownership.read import annotate
+
+        response = super().list(request, *args, **kwargs)
+        if self.queryset is not None and self.queryset.model._meta.model_name in (
+            "shipment",
+            "task",
+        ):
+            rows = response.data
+            annotate(
+                request,
+                self.queryset.model,
+                rows if isinstance(rows, list) else rows.get("results", []),
+            )
+        return response
 
     def saved(self, obj):
         from rest_framework.response import Response

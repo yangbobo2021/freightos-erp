@@ -66,6 +66,9 @@ def attach(ctx, row):
     elif kind == "feecheck":
         key = "fees"
     info = ctx.book.summary(key, target, assigned=row["owner"])
+    if kind == "plan" and row["owner"] and row["owner"] != info["member"]:
+        # Current source permissions supersede a previously captured referral.
+        info = ctx.book.fallback(key, target, assigned=row["owner"])
     if (
         info["member"] != ctx.req.member.pk
         and ctx.role not in LEADS

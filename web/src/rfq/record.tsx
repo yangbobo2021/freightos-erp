@@ -28,6 +28,7 @@ import { Prepare } from "../studio"
 import type { Mail } from "../types"
 import { Flag, Heading, Load } from "../ui"
 import { CommandDialog } from "./action"
+import { DutyBadge } from "../ownership/badge"
 import { Deadline, RouteLabel, Stage, useFresh } from "./common"
 import { channels, decision, events, sources, type Dossier, type Selection, type Show } from "./data"
 import { Letter, Suppliers } from "./suppliers"
@@ -62,10 +63,21 @@ function Progress({ row: r, show }: { row: Dossier; show: Show }) {
         <RouteLabel entry={r} />
         <div>
           <Stage entry={r} />
-          <small>{r.owner_name || t("待认领", "Unassigned")}</small>
+          <small>
+            {r.owner_name
+              ? t("经办 · ", "Handler · ") + r.owner_name
+              : r.responsibility
+                ? t("待分派", "To assign")
+                : "—"}
+          </small>
         </div>
         <Deadline entry={r} />
       </div>
+      {r.responsibility && (
+        <div className="rq-duty">
+          <DutyBadge value={r.responsibility} />
+        </div>
+      )}
       <details className="rq-stage-help">
         <summary>{t("为什么是这个阶段？", "Why this stage?")}</summary>
         <p>{t(...r.stage_meaning)}</p>
@@ -412,7 +424,8 @@ function HistoryPanel({ row: r }: { row: Dossier }) {
   const { t } = useLang()
   const { members } = useApp()
   const member = (id: unknown) =>
-    members.find((x) => x.id === id)?.name || (id ? "#" + id : t("待认领", "Unassigned"))
+    members.find((x) => x.id === id)?.name ||
+    (id ? "#" + id : t("当时未指定经办人", "No handler recorded then"))
   return (
     <Card
       title={
@@ -536,18 +549,25 @@ export function RecordPage({ id }: { id: string }) {
             >
               <RefreshCw size={16} className={loading ? "spin" : ""} />
             </button>
-            {manage && !r.owner && (
+            {r.responsibility?.pending && r.responsibility.to && (
+              <Link className="btn primary" to={r.responsibility.to}>
+                {r.responsibility.pending.recipient === r.me
+                  ? t("核对并接手", "Review and accept")
+                  : t("查看交接", "View handover")}
+              </Link>
+            )}
+            {manage && !r.owner && !r.responsibility?.pending && (
               <button className="btn primary" onClick={() => show({ action: "assign", claim: true })}>
                 <UserPlus size={16} />
                 {t("认领询价", "Claim enquiry")}
               </button>
             )}
-            {manage && (r.owner || lead) && (
+            {manage && !r.responsibility?.pending && (r.owner || lead) && (
               <button className="btn" onClick={() => show({ action: "assign" })}>
                 {r.owner ? t("转交询价", "Transfer") : t("分派询价", "Assign enquiry")}
               </button>
             )}
-            {r.active && r.basis && (
+            {r.active && r.basis && (!r.responsibility?.pending || r.owner) && (
               <button
                 className={"btn " + (r.owner ? "primary" : "")}
                 onClick={() => show({ action: "contact", kind: r.first_at ? "follow" : "response" })}
