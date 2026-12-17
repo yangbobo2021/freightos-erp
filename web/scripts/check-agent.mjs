@@ -152,6 +152,7 @@ async function ask(p, id, text, count = 1) {
     editableAction: !!data.interaction,
     today: data.agent?.today,
     agendaCount: data.proof?.agenda?.total,
+    ownership: data.proof?.ownership,
     comparison: data.proof?.rfq?.comparison,
     rows: data.proof?.rows?.map(({ label, value, note, to }) => ({ label, value, note, to })),
     calls: data.model_calls || [],
@@ -357,8 +358,78 @@ async function work() {
   await p.context().close()
 }
 
+async function ownership() {
+  const desk = await screen()
+  const { dispatch, handle } = fixture.duties
+  await chat(desk, "/rfqs")
+  await expect(desk.locator(".rq-row")).toHaveCount(3)
+  const first = await ask(desk, "source-duty", "这里的待询运价，需要怎么继续处理？是谁需要负责处理？")
+  const holder = ({ number, member, span, capacity }) => ({ number, member, span, capacity })
+  expect(first.result.ownership).toMatchObject({
+    scope: "desk",
+    count: 1,
+    visible: 3,
+    stage: "source",
+    holders: [holder(dispatch)],
+  })
+  const actions = first.current.locator(
+    '.pf-goal [data-capability="rfq.rates"],.pf-goal [data-capability="rfq.supplier"]',
+  )
+  await expect(actions.first()).toBeVisible()
+  const owner = first.current.locator(".pf-goal-reading").filter({ hasText: dispatch.number })
+  await expect(owner).toContainText(dispatch.name)
+  await expect(owner).toContainText("负责分派")
+  await expect(owner).toContainText("分派期限")
+  await shot(desk, "duty-proof", owner)
+  step("check an actual procedure and then the supplier work area")
+  const procedure = actions.first().locator("a").first()
+  const href = await procedure.getAttribute("href")
+  expect(["/rfqs?focus=suppliers", "/rfqs?focus=customer-offers"]).toContain(href)
+  await procedure.click()
+  await expect(desk.locator(".rq-focus")).toBeFocused()
+  const location = "/rfqs/" + dispatch.id + "#suppliers"
+  const link = first.current.locator('a[href="' + location + '"]').first()
+  await expect(link).toBeVisible()
+  for (let i = 0; i < 2; i++) {
+    if (i) await desk.locator(".rq-detail h1").scrollIntoViewIfNeeded()
+    await link.click()
+    await expect(desk).toHaveURL(origin + location)
+    await expect(desk.locator("#suppliers")).toBeInViewport()
+    await expect(desk.locator("#suppliers")).toBeFocused()
+    await expect(button(desk, "登记供应商询价")).toBeEnabled()
+  }
+  await shot(desk, "duty-step")
+  first.result.visited = desk.url().slice(origin.length)
+  first.result.passed = true
+  save()
+  await desk.context().close()
+  step("open a handled enquiry on the phone")
+  const phone = await screen(true)
+  await chat(phone, rfq, { phone: true })
+  const second = await ask(phone, "assigned-duty", "这票接下来该找哪位同事推进，最迟什么时候跟进？")
+  expect(second.result.ownership).toMatchObject({ scope: "inbox", count: 1, holders: [holder(handle)] })
+  const answer = second.current.locator(".pf-goal-reading").filter({ hasText: handle.number })
+  await expect(answer).toContainText(handle.name)
+  await expect(answer).toContainText("负责经办")
+  await expect(answer).toContainText(/期限.*\d{2}:\d{2}/)
+  await shot(phone, "duty-answer", answer)
+  const history = "/responsibilities/enquiry/" + handle.id
+  await second.current
+    .locator('a[href="' + history + '"]')
+    .first()
+    .click()
+  await expect(phone).toHaveURL(origin + history)
+  await expect(phone.locator(".ow-profile")).toContainText(handle.name)
+  await expect(phone.locator(".ow-profile")).toBeInViewport()
+  await shot(phone, "duty-mobile")
+  second.result.visited = phone.url().slice(origin.length)
+  second.result.passed = true
+  save()
+  await phone.context().close()
+}
+
 async function exercise() {
-  const operations = { enquiry, comparison, finance, language, freight, work }
+  const operations = { enquiry, comparison, finance, language, freight, work, ownership }
   const failed = []
   for (const item of journeys) {
     try {

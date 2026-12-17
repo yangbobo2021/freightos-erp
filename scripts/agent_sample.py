@@ -29,7 +29,7 @@ def isolated_db(connection, sandbox):
         raise CheckFailed("The database connection is outside the temporary directory.")
 
 
-def populate(operator, office, sandbox, *, live=False):
+def populate(operator, office, sandbox, *, live=False, ownership=False):
     from django.db import connection
     from django.utils import timezone
     from rest_framework.test import APIClient
@@ -164,7 +164,55 @@ def populate(operator, office, sandbox, *, live=False):
         due_on=today,
         number="T9715602",
     )
+    duties = {}
+    if ownership:
+        create(
+            "inbox",
+            sender="buyer@training.example",
+            subject="海运进口 待补件",
+            body="CIF，需要核对箱量。",
+        )
+        new = create(
+            "inbox",
+            sender="buyer@training.example",
+            subject="空运出口 PVG - FRA 补充批次",
+            body="普货 1 x LOOSE\n品名：虚构量具样品\n毛重：80 kg",
+        )
+        post(f"inbox/{new['id']}/review", dict(customer=buyer["id"], fields=new["fields"]), new)
+
+        def detail(record):
+            return client.get(f"/api/rfqs/{record['id']}/", HTTP_X_WORKSPACE=str(office.pk)).json()
+
+        if not detail(mail)["owner"]:
+            operate("assign", owner=task.owner_id, evidence="I accept the reviewed sample enquiry")
+        desk = client.get("/api/rfqs/", HTTP_X_WORKSPACE=str(office.pk)).json()
+        if desk["count"] != 3 or [r["id"] for r in desk["results"] if r["stage"] == "source"] != [
+            new["id"]
+        ]:
+            raise CheckFailed("The synthetic desk must have exactly one source-stage row in three.")
+        for record, capacity in [(mail, "handle"), (new, "dispatch")]:
+            item = detail(record)
+            info = item["responsibility"]
+            if (
+                info["capacity"] != capacity
+                or info["member"] != task.owner_id
+                or not info["id"]
+                or not info["name"]
+                or not info["due"]
+                or (capacity == "dispatch" and (item["owner"] or not info["dispatch_by"]))
+            ):
+                raise CheckFailed("Synthetic duty does not match the expected handoff state.")
+            duties[capacity] = dict(
+                id=record["id"],
+                number=item["number"],
+                name=info["name"],
+                member=info["member"],
+                span=info["id"],
+                stage=item["stage"],
+                capacity=capacity,
+            )
     return dict(
+        duties=duties,
         rfq=dict(id=mail["id"], number=mail["number"]),
         bank=dict(id=bank["id"], number=bank["number"]),
         today=str(today),
@@ -195,6 +243,7 @@ def snapshot(sandbox):
         Shipment,
         Task,
     )
+    from ops.ownership.models import DutyOffer, DutyRoster, DutySpan
     from ops.rfq.models import BidSelection, RfqEvent, RfqFile, SupplierBid
     from ops.sales.models import QuoteContact, QuoteRelease
     from ops.sea.models import Booking
@@ -203,6 +252,9 @@ def snapshot(sandbox):
     result = {}
     with connection.cursor() as db:
         for model in (
+            DutyRoster,
+            DutyOffer,
+            DutySpan,
             Customer,
             Enquiry,
             Attachment,

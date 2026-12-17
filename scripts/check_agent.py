@@ -24,7 +24,15 @@ sys.path.insert(0, str(ROOT))
 from scripts import agent_sample as sample  # noqa: E402
 from scripts.check_glm import MODEL, PROVIDER, CheckFailed, observations  # noqa: E402
 
-COST = {"enquiry": 2, "comparison": 2, "finance": 1, "language": 1, "freight": 1, "work": 1}
+DEFAULT_JOURNEYS = {
+    "enquiry": 2,
+    "comparison": 2,
+    "finance": 1,
+    "language": 1,
+    "freight": 1,
+    "work": 1,
+}
+COST = dict(DEFAULT_JOURNEYS, ownership=2)
 
 
 def setup(sandbox, dist, live):
@@ -208,7 +216,11 @@ def execute(options, report, output, sandbox):
     office = initialize("澜星货代 · 虚构培训", user, training=True)
     maximum = sum(COST[x] for x in options.journeys) if options.live else 0
     budget(office, maximum)
-    fixture = sample.populate(user, office, sandbox, live=options.live)
+    fixture = sample.populate(
+        user, office, sandbox, live=options.live, ownership="ownership" in options.journeys
+    )
+    if fixture.get("duties"):
+        report["duties"] = fixture["duties"]
     baseline = sample.snapshot(sandbox)
     report.update(
         database="new migrated SQLite",
@@ -280,7 +292,9 @@ def main():
     options = parser.parse_args()
     if options.journeys and len(options.journeys) != len(set(options.journeys)):
         parser.error("Specify each journey at most once.")
-    options.journeys = options.journeys or list(COST)
+    options.journeys = options.journeys or list(DEFAULT_JOURNEYS)
+    if sum(COST[j] for j in options.journeys) > 8:
+        parser.error("Select journeys totaling at most eight requests.")
     logging.disable(logging.CRITICAL)
     os.umask(0o077)
     os.chdir(ROOT)

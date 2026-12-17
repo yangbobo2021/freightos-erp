@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT))
 
 from scripts.check_agent import (  # noqa: E402
     COST,
+    DEFAULT_JOURNEYS,
     MODEL,
     PROVIDER,
     CheckFailed,
@@ -30,6 +31,7 @@ QUESTIONS = {
     "language": ("new-words",),
     "freight": ("freight",),
     "work": ("work",),
+    "ownership": ("source-duty", "assigned-duty"),
 }
 VIEWS = {
     "enquiry": ("rates", "suppliers", "contact", "draft-contents", "resumed"),
@@ -37,6 +39,7 @@ VIEWS = {
     "finance": ("impact-detail",),
     "freight": ("feature-0", "feature-1", "feature-2"),
     "work": ("work-data",),
+    "ownership": ("duty-proof", "duty-step", "duty-mobile"),
 }
 PRODUCT = [
     "ops",
@@ -88,7 +91,7 @@ def verify_bids(row):
         )
 
 
-def check_answer(row):
+def check_answer(row, duties=None):
     key = row["id"]
     goals = row["goals"]
     paths = [p["key"] for p in row["choices"]]
@@ -153,6 +156,41 @@ def check_answer(row):
             and all(w in row["answer"] for w in ("USD 65.10", "早 2 天", "附加费", "要求交付日")),
             "Bid evidence, deadlines, total purchase costs or verification missing.",
         )
+    elif key in ("source-duty", "assigned-duty"):
+        source = key == "source-duty"
+        expected = duties["dispatch" if source else "handle"]
+        claim = "负责分派" if source else "负责经办"
+        require(
+            expected["name"] in row["answer"]
+            and expected["number"] in row["answer"]
+            and claim in row["answer"]
+            and "get_work_responsibility" in reads,
+            "Current owner or duty is unsupported.",
+        )
+        proof = row["ownership"]
+        require(
+            proof["count"] == 1
+            and proof["holders"]
+            == [{k: expected[k] for k in ("number", "member", "span", "capacity")}],
+            "Answer does not reconcile to the source duty.",
+        )
+        if source:
+            require(
+                proof["stage"] == "source"
+                and proof["visible"] == 3
+                and proof["scope"] == "desk"
+                and any(g["kind"] == "how" for g in goals)
+                and {"rfq.rates", "rfq.supplier"}.intersection(c["key"] for c in cards)
+                and "分派期限" in row["answer"]
+                and row["visited"] == f"/rfqs/{expected['id']}#suppliers",
+                "No actionable procedure or wrong supplier destination.",
+            )
+        else:
+            require(
+                proof["scope"] == "inbox"
+                and row["visited"] == f"/responsibilities/enquiry/{expected['id']}",
+                "The selected enquiry did not open its own duty history.",
+            )
     elif key == "impact":
         changes = [
             (r["before"], r["after"])
@@ -228,6 +266,14 @@ def reconcile(folder):
             report["after"][table]["rows"] == count,
             "Unexpected synthetic finance or sales population.",
         )
+    if "ownership" in journeys:
+        require(
+            report["after"]["ops_enquiry"]["rows"] == 3
+            and report["after"]["ops_dutyspan"]["rows"] >= 3
+            and report["after"]["ops_dutyroster"]["rows"] == 1
+            and report["after"]["ops_dutyoffer"]["rows"] == 0,
+            "Missing independent ownership evidence.",
+        )
     answers = json.loads((folder / "browser.json").read_text())
     require(
         len(answers) == report["answered"] and [a["id"] for a in answers] == expected,
@@ -245,7 +291,7 @@ def reconcile(folder):
     calls = {c["id"]: c for c in receipts}
     total = 0
     for answer in answers:
-        total += check_answer(answer)
+        total += check_answer(answer, report.get("duties"))
         scopes = ["context", "tool_results"] if answer["id"] == "bids" else ["context"]
         require([r["scope"] for r in answer["calls"]] == scopes, "Incorrect sharing scope.")
         for r in answer["calls"]:
@@ -381,7 +427,8 @@ def main():
             "Run revisions or frontend builds differ.",
         )
         require(
-            set(args.require or QUESTIONS) <= set(journeys) and len(journeys) == len(set(journeys)),
+            set(args.require or DEFAULT_JOURNEYS) <= set(journeys)
+            and len(journeys) == len(set(journeys)),
             "Required journeys are missing or repeated across runs.",
         )
         summary = dict(
