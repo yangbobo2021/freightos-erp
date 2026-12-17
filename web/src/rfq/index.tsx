@@ -20,6 +20,7 @@ import {
 } from "lucide-react"
 import { useApp, useDebounced, useLang, useQuery } from "../api"
 import { owner } from "../ownership/data"
+import { sections, useStepFocus } from "./locate"
 import { useDesk } from "../companion/view"
 import { leads, sales, timestamp } from "../labels"
 import { directions, modes, nameOf } from "../movement"
@@ -215,7 +216,8 @@ function ListPage() {
   const scope = get("scope") || "all"
   const commercial = sales.includes(workspace.role)
   const review = !!get("by")
-  const focus = commercial && ["customer-offers", "suppliers"].includes(get("focus")) ? get("focus") : ""
+  const focus = commercial && sections.includes(get("focus")) ? get("focus") : ""
+  useStepFocus(focus)
   const request = new URLSearchParams(p)
   request.delete("focus")
   request.delete("q")
@@ -313,7 +315,7 @@ function ListPage() {
           </button>
         </div>
         {focus && (
-          <div className="rq-focus" role="status">
+          <div id="rq-select-step" className="rq-focus" role="status" tabIndex={-1}>
             <span>
               {t("选择一份询价后定位到", "Select an enquiry to locate")}{" "}
               <strong>

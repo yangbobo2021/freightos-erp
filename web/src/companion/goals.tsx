@@ -3,6 +3,7 @@ import { ArrowUpRight, ChevronRight, CornerDownRight, FilePenLine, Info } from "
 import { Link } from "react-router-dom"
 import { useLang } from "../api"
 import { Copy } from "../panels"
+import { savedStep } from "../rfq/locate"
 import type { Answer, Capability, Goal } from "./types"
 import type { TaskSession } from "./useTask"
 import "./goals.css"
@@ -59,11 +60,12 @@ function Source({
 }: Props & { card: Capability; showTitle: boolean; hasText: boolean }) {
   const { t } = useLang()
   const term = card.category === "term"
+  const saved = savedStep(card.key, card.to, card.related)
   const linkName = card.issue
     ? t("核实前提", "Check prerequisites")
     : card.record
       ? t("定位入口", "Locate step")
-      : card.selection_required
+      : card.selection_required || saved
         ? t("选择记录", "Select record")
         : t("打开查看", "Open")
   const contents = term ? (
@@ -91,7 +93,12 @@ function Source({
             {card.title}
           </strong>
         )}
-        <Link to={card.to} onClick={leave} aria-label={linkName + " · " + card.title}>
+        <Link
+          to={saved || card.to}
+          state={saved || card.selection_required ? { locateStep: true } : undefined}
+          onClick={leave}
+          aria-label={linkName + " · " + card.title}
+        >
           {linkName} <ArrowUpRight size={14} aria-hidden />
         </Link>
       </div>

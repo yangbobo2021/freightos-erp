@@ -28,7 +28,7 @@ SCOPES = {
     "all": "全部|All",
     "open": "在办|Open",
     "mine": "我的在办|My open enquiries",
-    "unowned": "待认领|Unassigned",
+    "unowned": "待接手|Awaiting a handler",
     "late": "已超时|Overdue",
     "soon": "即将超时|Due soon",
     "closed": "已结案|Closed",
@@ -61,6 +61,14 @@ def clock(dt):
     return timezone.localtime(dt).strftime("%Y-%m-%d %H:%M") if dt else ""
 
 
+def current_holder(row, q):
+    from .responsibility import holder
+
+    if info := row.get("responsibility"):
+        return holder(q, info)
+    return row["owner_name"] or q.t("已结束，无在办责任", "Closed. No active obligation")
+
+
 def sample(row, q):
     return dict(
         label=row["number"] + " · " + (row["customer_name"] or row["subject"]),
@@ -68,7 +76,7 @@ def sample(row, q):
         note=" · ".join(
             v
             for v in (
-                row["owner_name"] or q.t("无人认领", "Unassigned"),
+                current_holder(row, q),
                 clock(row["due"]),
                 row["next_step"][q.en],
             )
@@ -437,7 +445,7 @@ def single(ctx, q, text, lookup, *, focus=""):
                     "Check the suggested steps. No claim, reassignment, message or quote was issued.",
                 ),
             )
-        values.append(row["owner_name"] or q.t("无人认领", "Unassigned"))
+        values.append(current_holder(row, q))
         if row["due"]:
             values.append(q.t("最近时限 ", "Next deadline ") + clock(row["due"]))
         if row["active"]:

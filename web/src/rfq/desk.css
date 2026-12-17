@@ -1153,10 +1153,12 @@
   font-size: 14px;
   color: #19524c;
 }
+.rq-focus,
 .rq-detail :is(#suppliers, #customer-offers) {
   scroll-margin-block-start: 5rem;
 }
-.rq-detail :is(#suppliers, #customer-offers):target {
+.rq-focus:focus,
+.rq-detail :is(#suppliers, #customer-offers):is(:target, :focus) {
   border-radius: 12px;
   outline: 2px solid var(--primary, #08796f);
   outline-offset: 3px;

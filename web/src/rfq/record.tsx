@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { Link, useLocation } from "react-router-dom"
 import {
   ArrowRight,
@@ -32,6 +32,7 @@ import { DutyBadge } from "../ownership/badge"
 import { Deadline, RouteLabel, Stage, useFresh } from "./common"
 import { channels, decision, events, sources, type Dossier, type Selection, type Show } from "./data"
 import { Letter, Suppliers } from "./suppliers"
+import { useStepFocus } from "./locate"
 
 function Progress({ row: r, show }: { row: Dossier; show: Show }) {
   const { t } = useLang(),
@@ -506,10 +507,7 @@ export function RecordPage({ id }: { id: string }) {
   const { data: r, error, retry, loading } = useQuery<Dossier>(/^\d+$/.test(id) ? "rfqs/" + id : null)
   const [selected, choose] = useState<{ row: Dossier; command: Selection }>()
   useFresh(retry, !!selected)
-  useEffect(() => {
-    if (["#suppliers", "#customer-offers"].includes(hash) && r?.id)
-      document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" })
-  }, [hash, r?.id])
+  useStepFocus(r?.id === Number(id) ? hash.slice(1) : "", r?.id)
   if (!r)
     return (
       <Load
@@ -620,7 +618,7 @@ export function RecordPage({ id }: { id: string }) {
             {r.basis && (
               <>
                 <Suppliers row={r} show={show} />
-                <div id="customer-offers">
+                <div id="customer-offers" tabIndex={-1}>
                   <Quotes row={r} />
                 </div>
               </>

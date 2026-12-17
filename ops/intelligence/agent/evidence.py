@@ -2,6 +2,7 @@
 """Resolve declarative UI paths and facts under today's grants; never trust a model URL."""
 
 import re
+from urllib.parse import urlencode
 
 from ...access import Conflict
 from ...application.history import permitted
@@ -59,17 +60,31 @@ def selection(ctx, path, source):
     return records.chosen(ctx, path.subject)
 
 
-def inspect(ctx, key, prepare, source):
+def choose_record(ctx, card, path):
+    card["selection_required"] = True
+    if path.anchor:
+        params = {}
+        if ctx.carry and card["to"] == ctx.view.get("route") and card["to"] == "/rfqs":
+            from ...rfq.query import Selection
+
+            allowed = Selection().fields
+            params = {
+                k: v
+                for k, v in ctx.view.get("filters", {}).items()
+                if k in allowed and isinstance(v, str)
+            }
+        card["to"] += "?" + urlencode(dict(params, focus=path.anchor))
+    return card
+
+
+def inspect(ctx, key, prepare, source, *, related=False):
     card = ctx.catalog.card(key)
     path = ctx.catalog.paths.get(key)
     if not path or not path.inspect:
         return card
     selected = selection(ctx, path, source)
     if len(selected) != 1:
-        card["selection_required"] = True
-        if path.anchor:
-            card["to"] += "?focus=" + path.anchor
-        return card
+        return choose_record(ctx, card, path)
     pk = selected[0]
 
     def read(now):
@@ -77,8 +92,7 @@ def inspect(ctx, key, prepare, source):
 
     observation = read(ctx.now)
     if not observation:
-        card["selection_required"] = True
-        return card
+        return choose_record(ctx, card, path)
     stamp = digest(observation)
 
     def check(now):
@@ -97,7 +111,8 @@ def inspect(ctx, key, prepare, source):
             if previous.get("id") != pk or previous.get("kind") != path.subject
             else "version"
         )
-    ctx.observed_choice = current
+    if not related:
+        ctx.observed_choice = current
     card.update({k: v for k, v in observation.items() if k not in ("basis", "stage")})
     return card
 

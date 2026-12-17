@@ -165,6 +165,13 @@ def goals(context, instructions):
                 text="已登记，邮件回执拟造凭证。",
             ),
         ]
+    elif q == "这里的待询运价，需要怎么继续处理？是谁需要负责处理？":
+        # Replay the previously incomplete plan, independently of the standard GLM gate.
+        assert "get_work_responsibility" in facts["tools"]
+        actions = [
+            item("how", "rfq.rates", "rfq.supplier", part=[1]),
+            item("inspect", "rfq.source", part=[2]),
+        ]
     elif q == "第二个为什么看不到？":
         assert facts["previous_choices"] == ["rfq.rates", "rfq.supplier"]
         actions = [item("inspect", "rfq.supplier")]

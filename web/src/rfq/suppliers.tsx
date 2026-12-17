@@ -206,7 +206,7 @@ export function Suppliers({ row: r, show }: { row: Dossier; show: Show }) {
   const bids = r.bids || []
   const ready = !!r.entry_blocks && !r.entry_blocks.supplier
   return (
-    <div id="suppliers">
+    <div id="suppliers" tabIndex={-1}>
       <Card
         title={
           <>

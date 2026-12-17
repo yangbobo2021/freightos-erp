@@ -267,3 +267,69 @@ test("an unavailable control and a missing goal remain explicit on a narrow scre
     await add("team", { action: "ai", active: false })
   }
 })
+
+test("an unanswered stage inspection resolves a real owner and the related link focuses on every click", async ({
+  page: p,
+  add,
+}) => {
+  const key = unique(),
+    email = key + "@example.org"
+  const client = await add("customers", { name: "Cloud " + key, email })
+  for (const label of ["other 1", "other 2"])
+    await add("inbox", { sender: email, subject: label + " " + key, body: "PVG to FRA" })
+  const mail = await add("inbox", {
+    sender: email,
+    subject: "空运出口 PVG - FRA " + key,
+    body: "普货 1 x LOOSE\n品名：展示样品\n毛重：100 kg",
+  })
+  const raw = await currentRecord(p, "/inbox/" + mail.id)
+  await add("inbox/" + mail.id + "/review", { customer: client.id, fields: raw.fields }, mail.version)
+  await add("team", { action: "ai", active: true, provider: fixtureProvider })
+  try {
+    const path = "/rfqs/" + mail.id
+    const start = await currentRecord(p, path)
+    expect(start.stage).toBe("source")
+    expect(start.responsibility.capacity).toBe("dispatch")
+    await p.goto("/rfqs?scope=open&q=" + key)
+    await expect(p.locator(".rq-row").filter({ hasText: mail.number })).toBeVisible()
+    await button(p, "打开助手").click()
+    const chat = dialog(p),
+      answer = chat.locator(".answer").last()
+    await chat.getByRole("button", { name: /切到 AI/ }).click()
+    const question = "这里的待询运价，需要怎么继续处理？是谁需要负责处理？"
+    const result = await ask(p, question)
+    expect(result.agent.pending).toBe(0)
+    expect(result.proof.ownership).toMatchObject({ stage: "source", count: 1, visible: 3 })
+    const goals = answer.locator(".pf-goal")
+    await expect(goals).toHaveCount(2)
+    await expect(goals.last()).toContainText(start.responsibility.name)
+    await expect(goals.last()).toContainText("负责分派")
+    await expect(goals.last()).toContainText(mail.number)
+    const follow = goals.first().locator('[data-capability="rfq.supplier"] a')
+    await expect(follow).toHaveAttribute("href", "/rfqs?scope=open&q=" + key + "&focus=suppliers")
+    for (let n = 0; n < 2; n++) {
+      await follow.click()
+      await expect(p.locator(".rq-focus")).toContainText("采购询价与比选")
+      await expect(p.locator(".rq-focus")).toBeFocused()
+    }
+    await p.locator(".rq-row").filter({ hasText: mail.number }).click()
+    await expect(p.locator("#suppliers")).toBeInViewport()
+    const selected = await ask(p, question)
+    expect(selected.agent.pending).toBe(0)
+    await expect(follow).toHaveAttribute("href", path + "#suppliers")
+    for (let n = 0; n < 2; n++) {
+      await p.locator(".rq-detail h1").scrollIntoViewIfNeeded()
+      await follow.click()
+      await expect(p.locator("#suppliers")).toBeInViewport()
+      await expect(p.locator("#suppliers")).toBeFocused()
+      await expect(button(p, "登记供应商询价")).toBeEnabled()
+    }
+    await expect(answer).not.toContainText("只有概念说明")
+    await proof(p, "stage-responsibility")
+    const end = await currentRecord(p, path)
+    expect(end.responsibility).toEqual(start.responsibility)
+    expect(end.version).toBe(start.version)
+  } finally {
+    await add("team", { action: "ai", active: false })
+  }
+})

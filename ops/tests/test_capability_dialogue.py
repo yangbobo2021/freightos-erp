@@ -61,6 +61,7 @@ class Questions:
         lang="zh",
         share=False,
         subject="inbox",
+        page=None,
     ):
         work = dict(
             agent=dict(version=2, review_steps=review, share_counts=share),
@@ -80,6 +81,8 @@ class Questions:
                 kind=subject,
                 selected=[dict(kind=subject, id=m["id"]) for m in selection],
             )
+        if page is not None:
+            work["view"].update(page)
         return self.answer(
             dict(mode="bigmodel", question=text, lang=lang, chat_scope=self.grant, work=work),
             status=status,
@@ -106,6 +109,97 @@ class CapabilityDialogue(Questions, DeskTools, IntakeCase, AgentCase):
             dict(customer=self.client_org["id"], fields=mail["fields"]),
             version=mail["version"],
         )
+
+    def test_procedure_and_ownership_are_independent_at_the_current_stage(self):
+        text = "这里的待询运价，需要怎么继续处理？是谁需要负责处理？"
+        item = self.checked(self.send(self.letter))
+        others = [self.send(dict(self.letter, subject=subject)) for subject in ("new 1", "new 2")]
+        current = self.desk(item)
+        info = current["responsibility"]
+        self.assertEqual(current["stage"], "source")
+        self.assertEqual(info["capacity"], "dispatch")
+        page = dict(visible=[dict(kind="inbox", id=m["id"]) for m in [*others, item]])
+        for kind, key in [
+            ("read", "get_work_responsibility"),
+            ("inspect", "rfq.source"),
+            ("inspect", "get_enquiry_status"),
+        ]:
+            with self.subTest(key=key):
+                self.http.return_value = proposed(
+                    goal("how", RATES, SUPPLIER), goal(kind, key, part=2)
+                )
+                reply = self.query(text, selection=[], page=page)
+                self.assertNotIn("degraded", reply)
+                self.assertEqual(reply["agent"]["pending"], 0, reply["agent"]["goals"])
+                method, owner = reply["agent"]["goals"]
+                follow = method["cards"][1]
+                self.assertTrue(follow["related"])
+                self.assertTrue(follow["selection_required"])
+                self.assertEqual(follow["to"], "/rfqs?focus=suppliers")
+                self.assertEqual([c["key"] for c in reply["agent"]["choices"]], [RATES])
+                read = owner["reads"][0]
+                self.assertIn(item["number"], read["text"])
+                self.assertIn(info["name"], read["text"])
+                self.assertIn("负责分派", read["text"])
+                self.assertIn("分派期限", read["text"])
+                self.assertEqual(read["to"], f"/rfqs/{item['id']}#suppliers")
+                proof = reply["proof"]["ownership"]
+                self.assertEqual(
+                    (proof["stage"], proof["visible"], proof["count"]), ("source", 3, 1)
+                )
+                self.assertEqual(proof["holders"][0]["member"], info["member"])
+                self.assertIn("get_work_responsibility", self.context()["tools"])
+                self.assertNotIn(item["number"], str(self.packets()))
+                self.assertNotIn(others[0]["number"], str(reply))
+        self.assertEqual(self.desk(item)["responsibility"], info)
+        self.assertIsNone(self.desk(item)["owner"])
+        self.assertFalse(SupplierBid.objects.exists())
+
+    def test_ownership_is_rechecked_for_selected_explicit_and_transferred_work(self):
+        item = self.checked(self.send(self.letter))
+        current = self.desk(item)
+        info = current["responsibility"]
+        self.http.return_value = proposed(goal("read", "get_work_responsibility"))
+        self.command(current, "assign", dict(owner=info["member"], evidence="Taking over"))
+        self.assertEqual(self.desk(item)["owner"], info["member"])
+        reply = self.query("Who's looking after this?", selection=[item], lang="en")
+        self.assertEqual(reply["agent"]["pending"], 0)
+        self.assertIn("is the handler", reply["answer"])
+        reply = self.query("现在由谁推进 " + item["number"] + "？", carry=False)
+        self.assertEqual(reply["agent"]["pending"], 0)
+        self.assertIn("负责经办", reply["answer"])
+        denied = self.query("E98768299125 由谁接单？", selection=[item])
+        self.assertEqual(denied["agent"]["pending"], 1)
+        self.assertNotIn(item["number"], str(denied))
+        disabled = self.query("这份谁处理？", selection=[item], carry=False)
+        self.assertEqual(disabled["agent"]["pending"], 1)
+        self.http.return_value = proposed(goal("how", RATES, SUPPLIER))
+        reply = self.query("这份询价怎么处理？", selection=[item])
+        follow = reply["agent"]["goals"][0]["cards"][1]
+        self.assertTrue(follow["related"])
+        self.assertEqual(follow["to"], f"/rfqs/{item['id']}#suppliers")
+        self.assertNotIn("document", follow)
+
+    def test_ownership_review_does_not_disclose_observed_data_and_rechecks_handover(self):
+        item = self.checked(self.send(self.letter))
+        before = self.desk(item)
+
+        def change(*args, **kwargs):
+            if self.http.call_count == 1:
+                return proposed(goal("read", "get_work_responsibility"))
+            self.command(
+                before,
+                "assign",
+                dict(owner=before["responsibility"]["member"], evidence="Concurrent claim"),
+            )
+            return review((True, ""))
+
+        self.http.side_effect = change
+        self.query("由谁经办？", selection=[item], review=True, status=409)
+        self.assertEqual(self.http.call_count, 2)
+        self.assertNotIn(item["number"], str(self.packets()))
+        self.assertIn("get_work_responsibility", str(self.packets()))
+        self.assertFalse(WorkTurn.objects.exists())
 
     def test_two_requested_paths_follow_original_order_and_keep_model_prose(self):
         for reverse in (False, True):

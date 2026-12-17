@@ -4,9 +4,10 @@
 from copy import copy
 from dataclasses import replace
 
+from ...foundation.roles import STAFF
 from ...questions import router
 from ...questions.context import Question
-from . import calendar, enquiries, intent, knowledge, records, rfq_terms, tools
+from . import calendar, enquiries, intent, knowledge, records, responsibility, rfq_terms, tools
 
 RFQ_READS = {
     "compare_bids": "核对一份询价全部供应商回价、交期、有效性和含附加费成本差。Compare all supplier bids on one RFQ.",
@@ -18,6 +19,7 @@ SCOPE_READS = {
     "adjust_view": "按原文要求导航、调整筛选、排序、表格或准备可编辑表单。Use the local View API.",
 }
 NAMES = {
+    responsibility.TOOL: "当前责任与交接|Current ownership",
     "compare_bids": "供应商回价比选|Supplier comparison",
     "get_enquiry_status": "核实询价现状|Enquiry status",
     "get_missing_details": "缺项与补件|Missing details",
@@ -38,11 +40,17 @@ def available(ctx):
         if path.observation in RFQ_READS:
             reads[path.observation] = RFQ_READS[path.observation]
     reads.update(SCOPE_READS)
+    if ctx.req.member.role in STAFF:
+        reads[responsibility.TOOL] = responsibility.DESCRIPTION
     return reads
 
 
 def disclosure(reading):
     """A capability's result contract, never its text, amounts, dates or parties."""
+    if reading["tool"] == responsibility.TOOL:
+        return dict(
+            tool=responsibility.TOOL, mode="read-only", visible_to_user=responsibility.FIELDS
+        )
     if reading["tool"] != "compare_bids":
         return {}
     timing = reading.get("delivery")
@@ -72,6 +80,14 @@ def enquiry(ctx, q, name):
     raw = calendar.words(q.text)
     codes = set(rfq_terms.REFERENCE.findall(raw))
     selected = records.chosen(ctx, "inbox")
+    if (
+        name == "get_enquiry_status"
+        and not codes
+        and not ctx.view.get("selected")
+        and ctx.carry
+        and ctx.view.get("route", "").rstrip("/") == "/rfqs"
+    ):
+        return responsibility.read(ctx, q, q.text)
     lookup = {}
     if len(codes) == 1:
         lookup["number__iexact"] = next(iter(codes))
@@ -103,6 +119,8 @@ def read(parent, q, name, text, *, editable=False):
     ctx.intent = ctx.business = ctx.draft = None
     if name in tools.BASIC:
         return tools.BASIC[name](ctx, sub)
+    if name == responsibility.TOOL:
+        return responsibility.read(ctx, sub, text)
     if name in RFQ_READS:
         return enquiry(ctx, sub, name)
     if name == "adjust_view":

@@ -7,9 +7,14 @@ import re
 from ...application.model_calls import invocation
 from ...assistant import ProviderError, model_response
 from .. import guide
-from . import knowledge, runtime
+from . import knowledge, responsibility, runtime
 
-RFQ_OBSERVATIONS = {"get_enquiry_status", "compare_bids", "get_missing_details"}
+RFQ_OBSERVATIONS = {
+    responsibility.TOOL,
+    "get_enquiry_status",
+    "compare_bids",
+    "get_missing_details",
+}
 LIMIT = 10
 TASKS = ("how", "define", "inspect", "prepare", "read", "open", "talk", "clarify")
 # Split only for accountability, never to infer an intent. One passage may
@@ -54,6 +59,11 @@ tool even when several requested facts are supplied by that tool.
 The ERP binds the original constraints, fetches authorised facts and does the arithmetic.
 Never use a generic concept in place of a live read. For a mixed request, include separate
 goals for the explanation and the read. Operations never run just because they are mentioned.
+Accountability (person, role, assignment, dispatch, handover or their deadlines) is a
+distinct live read. Use get_work_responsibility when offered, even for a stage on a
+list with no selection. Preserve the referenced stage or record in limits. Give the
+procedure its own how goal even if both requests occur in one passage. Do not replace
+responsibility with a definition, a procedure, or a guess about a role or person.
 * talk: greeting, general discussion or non-product advice. No keys. Never use talk
 for a product procedure, business data or current facts.
 * clarify: essential information missing. Ask ONE short question only. No assertions,

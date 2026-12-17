@@ -9,7 +9,17 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 
 from ...assistant import ProviderError
 from .. import guide
-from . import advice, calendar, deliberation, evidence, intent, knowledge, live, runtime
+from . import (
+    advice,
+    calendar,
+    deliberation,
+    evidence,
+    intent,
+    knowledge,
+    live,
+    responsibility,
+    runtime,
+)
 from .registry import title
 
 REASONS = {
@@ -119,8 +129,20 @@ def available(ctx, q, goal, parts, results, rows):
         issue(row, q, "unsupported")
         return row
     observed = {p.observation for p in ctx.catalog.paths.values() if p.observation}
+    observed.update((responsibility.TOOL, "get_enquiry_status"))
     for key in keys:
         path = ctx.catalog.paths.get(key)
+        # An inspection of an actual stage needs the records behind it.
+        # Only a stage present in the original request may bind this read.
+        if (
+            kind in ("inspect", "read")
+            and responsibility.TOOL in ctx.reads
+            and key.startswith("rfq.")
+            and key[4:] in responsibility.stages_in(q.text)
+            and key in ctx.catalog.terms
+            and len(keys) == 1
+        ):
+            key = responsibility.TOOL
         if kind in ("inspect", "read") and path and path.observation:
             key = path.observation
         if key in ctx.reads:
@@ -137,7 +159,9 @@ def available(ctx, q, goal, parts, results, rows):
                     ctx,
                     q,
                     key,
-                    q.text if key == knowledge.ENQUIRIES or kind == "prepare" else source,
+                    responsibility.source_text(key, q.text, source)
+                    if kind != "prepare"
+                    else q.text,
                     editable=kind == "prepare",
                 )
             except (calendar.Unclear, ValidationError, NotFound, PermissionDenied, Http404):
@@ -172,6 +196,7 @@ def available(ctx, q, goal, parts, results, rows):
                 or proof.get("calendar")
                 or proof.get("agenda")
                 or proof.get("rfq")
+                or proof.get("ownership")
                 or key in ("get_me", "get_work_context", "read_report")
             ):
                 issue(row, q, "scope")
@@ -189,18 +214,19 @@ def available(ctx, q, goal, parts, results, rows):
             continue
         # A follow-on cited as guidance does not acquire another record,
         # displace a numbered choice or become an implicit draft.
-        if (
+        related = bool(
             kind == "how"
             and len(goal["parts"]) == 1
             and row["cards"]
             and key in row["cards"][0]["follows"]
-        ):
-            card["related"] = True
-            row["cards"].append(card)
-            continue
+        )
         if card["category"] != "term":
             try:
-                card = evidence.inspect(ctx, key, kind == "prepare", source)
+                card = evidence.inspect(ctx, key, kind == "prepare", source, related=related)
+                if related:
+                    card["related"] = True
+                    row["cards"].append(card)
+                    continue
                 if (
                     kind == "prepare"
                     and not card.get("document")
@@ -333,7 +359,7 @@ def feedback(ctx, q, parts, rows):
             cards=[evidence.describe(c) for c in row["cards"]],
             # Never include the text, location or amounts of a live result.
             tools=[r["tool"] for r in row["reads"]],
-            verified_locally=[live.disclosure(r) for r in row["reads"] if r.get("comparison")],
+            verified_locally=[details for r in row["reads"] if (details := live.disclosure(r))],
             comparisons=[r["comparison"] for r in row["reads"] if r.get("comparison")],
         )
     if not observations or not ctx.prefs.get("review_steps"):
