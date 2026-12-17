@@ -289,7 +289,7 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
             : current
               ? t(...current[2])
               : t("空间设置", "Settings")
-  useEffect(() => {
+  useLayoutEffect(() => {
     setMobile(false)
     setMenu(null)
     setSearch(false)
@@ -679,7 +679,9 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                   {failure} · {t("点击重试", "Retry")}
                 </button>
               )}
-              <Suspense fallback={<Load />}>
+              {/* Commit the new path and its loading state together. A late page
+                  must not dismiss a picker opened after the address changed. */}
+              <Suspense key={pathname} fallback={<Load />}>
                 <Routes>
                   {workspace.navigation.panels.map(({ id, pattern }) => (
                     <Route key={id} path={pattern} element={renderers[id]} />

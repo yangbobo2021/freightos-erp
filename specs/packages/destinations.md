@@ -39,6 +39,10 @@
 
 当用户在电脑或手机执行导航时，系统应使实际落点可见并保留连续工作所需的视图上下文，不覆盖请求发出后用户主动切换的页面。
 
+### destinations-17
+
+当用户进入另一个路径且新页面仍在载入时，工作区应及时退出旧页，保留用户在新路径下主动打开的机构菜单。
+
 ### destinations-12
 
 手机端完成导航后重新展开助手时，系统应将本轮答复定位到可见区域。
@@ -69,7 +73,7 @@
 
 ### destinations-11
 
-系统测试应核对未能确认目标 [[destinations-4](#destinations-4)]、混合要求 [[destinations-5](#destinations-5)]、外发与业务写入边界 [[destinations-7](#destinations-7)]、双端实际定位和接管 [[destinations-8](#destinations-8)] 及重新展开后的可见性 [[destinations-12](#destinations-12)]。
+系统测试应核对未能确认目标 [[destinations-4](#destinations-4)]、混合要求 [[destinations-5](#destinations-5)]、外发与业务写入边界 [[destinations-7](#destinations-7)]、双端实际定位和接管 [[destinations-8](#destinations-8)]、重新展开后的可见性 [[destinations-12](#destinations-12)] 和页面延迟载入时的机构菜单 [[destinations-17](#destinations-17)]。
 
 ### destinations-13
 

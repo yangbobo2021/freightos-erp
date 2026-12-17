@@ -157,12 +157,38 @@ test("reconcile personal work and reminders across the assistant, action center 
   await button(p, "打开助手").click()
   await expect(items.first()).toContainText("跟进收货人到港安排")
   const source = await items.first().locator("a").getAttribute("href")
-  await items.first().locator("a").click()
-  await expect(p).toHaveURL(source!)
-  await expect(chat).toBeHidden()
-  await noOverflow(p)
-  await p.setViewportSize({ width: 1440, height: 960 })
-  await switchTo(p, company)
+  expect(source).toMatch(/^\/tasks\/\d+$/)
+  // Pause a cold page load until the user has opened the office picker.
+  // A warm JS cache may leave only the task request to hold.
+  let release!: () => void
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const delayed = (url: URL) =>
+    (url.pathname.startsWith("/assets/") && url.pathname.endsWith(".js")) ||
+    url.pathname === "/api" + source + "/"
+  await p.route(delayed, async (route) => {
+    await pending
+    await route.continue()
+  })
+  const office = button(p.locator("#office-options"), company)
+  try {
+    await items.first().locator("a").click()
+    await expect(p).toHaveURL(source!)
+    await expect(chat).toBeHidden()
+    await expect(p.locator(".agenda-row")).toHaveCount(0)
+    await expect(p.locator("main .status-box")).toBeVisible()
+    await noOverflow(p)
+    await p.setViewportSize({ width: 1440, height: 960 })
+    await p.locator(".workspace-button").click()
+    await expect(office).toBeVisible()
+  } finally {
+    release()
+  }
+  await expect(p.locator("main h1")).toContainText("跟进收货人到港安排")
+  await expect(office).toBeVisible()
+  await office.click()
+  await expect(p.locator(".workspace-button")).toHaveText(company)
 })
 
 test("route an incoming message through a rate, review, client copy and conversion", async ({
