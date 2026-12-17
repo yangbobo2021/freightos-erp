@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { expect, type Page } from "@playwright/test"
 import { day } from "../src/labels"
+import { test } from "./analyst"
 import {
-  test as base,
   button,
   dialog,
   link,
@@ -13,24 +13,6 @@ import {
   currentRecord,
   type Add,
 } from "./support"
-
-// Keep the normal per-person assistant quota independent for each conversation.
-const test = base.extend<{ analyst: Page }>({
-  analyst: async ({ browser, add }, use) => {
-    const p = await colleague(browser, add, "manager")
-    const errors: string[] = []
-    p.on("pageerror", (e) => errors.push(e.message))
-    p.on("response", (r) => {
-      if (r.status() === 429 || r.status() >= 500) errors.push(r.url() + " " + r.status())
-    })
-    try {
-      await use(p)
-      expect(errors).toEqual([])
-    } finally {
-      await p.close()
-    }
-  },
-})
 
 async function typeQuery(p: Page, query: string, en = false) {
   const box = dialog(p).getByLabel(en ? "Business question" : "业务问题")

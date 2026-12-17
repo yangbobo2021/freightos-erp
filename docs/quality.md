@@ -90,7 +90,7 @@
 准备前端构建和浏览器依赖后，可在仓库目录运行以下命令。
 
 ```sh
-PORTFOLD_BROWSER_PROVIDER=bigmodel PORTFOLD_BROWSER_QUICK=1 npm --prefix web run e2e -- tests/dialogue.spec.ts
+PORTFOLD_BROWSER_PROVIDER=bigmodel PORTFOLD_BROWSER_QUICK=1 npm --prefix web run e2e -- tests/destinations.spec.ts tests/dialogue.spec.ts
 PORTFOLD_BROWSER_PROVIDER=bigmodel PORTFOLD_BROWSER_QUICK=1 npm --prefix web run e2e -- tests/guidance.spec.ts
 PORTFOLD_BROWSER_QUICK=1 .venv/bin/python -I scripts/verify_agent.py --offline-ui
 PORTFOLD_BROWSER_PROVIDER=bigmodel PORTFOLD_BROWSER_QUICK=1 npm --prefix web run e2e -- tests/explore.spec.ts tests/provenance.spec.ts tests/native.spec.ts

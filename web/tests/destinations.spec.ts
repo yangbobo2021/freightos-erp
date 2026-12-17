@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { expect, type Page } from "@playwright/test"
 import { ask } from "./rfqSteps"
-import { button, dialog, fit, fixtureProvider, test } from "./support"
+import { test } from "./analyst"
+import { button, dialog, fit, fixtureProvider } from "./support"
 
 const open = "打开客户询价视图。"
 async function start(p: Page) {
@@ -13,7 +14,7 @@ async function start(p: Page) {
 }
 
 test("navigate from analysis to the request desk and stage on desktop and mobile", async ({
-  page: p,
+  analyst: p,
   add,
 }) => {
   await add("team", { action: "ai", active: true, provider: fixtureProvider })
@@ -67,7 +68,7 @@ test("navigate from analysis to the request desk and stage on desktop and mobile
 })
 
 test("a late answer leaves manual navigation in place and offers a rechecked destination", async ({
-  page: p,
+  analyst: p,
   add,
 }) => {
   await add("team", { action: "ai", active: true, provider: fixtureProvider })
@@ -108,10 +109,8 @@ test("a late answer leaves manual navigation in place and offers a rechecked des
 })
 
 test("the same name opens from search or a local assistant without widening the view", async ({
-  page: p,
-  add,
+  analyst: p,
 }) => {
-  expect(add).toBeDefined()
   await p.goto("/")
   await button(p, "全局搜索").click()
   const search = dialog(p)
