@@ -66,6 +66,7 @@ export type Item = Summary &
     source_due: string | null
     target_at: string
     waiting: string
+    waiting_label: Phrase
     responsible_seconds: number
     since: string
     phase_at: string
@@ -100,6 +101,7 @@ export type Interval = {
   late_seconds: number
   partial: boolean
   waiting: string
+  waiting_label: Phrase
   actor_name: string
   operation: string | null
   note: string

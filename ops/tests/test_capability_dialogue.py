@@ -180,6 +180,24 @@ class CapabilityDialogue(Questions, DeskTools, IntakeCase, AgentCase):
         self.assertEqual(follow["to"], f"/rfqs/{item['id']}#suppliers")
         self.assertNotIn("document", follow)
 
+    def test_ownership_never_widens_an_empty_page_or_a_conflicting_stage(self):
+        item = self.checked(self.send(self.letter))
+        other = self.send(dict(self.letter, subject="Check the sender"))
+        self.http.return_value = proposed(goal("read", "get_work_responsibility"))
+        text = "这里待询运价的询价由谁负责？"
+        empty = self.query(text, selection=[], page=dict(visible=[]))
+        proof = empty["proof"]["ownership"]
+        self.assertEqual((proof["visible"], proof["count"], proof["holders"]), (0, 0, []))
+        self.assertNotIn(item["number"], empty["answer"])
+        subset = self.query(
+            text, selection=[], page=dict(visible=[dict(kind="inbox", id=other["id"])])
+        )
+        self.assertEqual(subset["proof"]["ownership"]["count"], 0)
+        self.assertNotIn(item["number"], subset["answer"])
+        mismatch = self.query(text, selection=[other])
+        self.assertEqual(mismatch["agent"]["pending"], 1)
+        self.assertNotIn(item["number"], mismatch["answer"])
+
     def test_ownership_review_does_not_disclose_observed_data_and_rechecks_handover(self):
         item = self.checked(self.send(self.letter))
         before = self.desk(item)

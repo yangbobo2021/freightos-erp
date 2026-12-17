@@ -5,8 +5,9 @@ import re
 from datetime import date
 from urllib.parse import urlencode
 
+from django.http import Http404
 from django.utils import timezone
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from ...access import SALES, Conflict, require
 from ...application.clarify import ASK
@@ -96,7 +97,12 @@ def freeze(ctx, read):
     stamp = digest(value)
 
     def check(now):
-        if digest(snapshot(now)) != stamp:
+        try:
+            fresh = snapshot(now)
+        except (calendar.Unclear, Http404, NotFound, PermissionDenied, ValidationError) as exc:
+            # A previously verified view no longer resolves under the lock.
+            raise Conflict() from exc
+        if digest(fresh) != stamp:
             raise Conflict()
 
     ctx.checks.append(check)

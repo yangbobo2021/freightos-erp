@@ -83,9 +83,11 @@ test("one named duty holder stays on an air enquiry through mobile acceptance an
     await expect(peer.locator(".ow-profile")).toContainText(handler.name)
     await expect(peer.locator(".ow-offers")).toContainText("已接手")
     await button(peer, "登记等待").click()
-    await reason(peer, "等待客户回复包装尺寸")
+    await reason(peer, "等待客户回复包装尺寸 | 1号箱")
     await submit(peer, where)
-    await expect(peer.locator(".ow-profile").locator("..").locator(".ow-wait")).toContainText("包装尺寸")
+    await expect(peer.locator(".ow-profile").locator("..").locator(".ow-wait")).toContainText(
+      "包装尺寸 | 1号箱",
+    )
     await link(peer, "打开原业务").click()
     await expect(peer).toHaveURL(source)
     await expect(peer.locator(".rq-duty")).toContainText(handler.name)

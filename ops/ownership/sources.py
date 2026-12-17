@@ -10,7 +10,7 @@ from django.utils import timezone
 from ..air.common import PLANNING
 from ..foundation.roles import DESK, FINANCE, LEADS, OPERATIONS
 from ..models import Role, Stage
-from .catalog import EXCHANGE, catalogue, model
+from .catalog import EXCHANGE, WAIT, catalogue, model
 
 
 @dataclass(frozen=True)
@@ -31,6 +31,7 @@ class Work:
     waiting: str = ""
     source_bound: bool = False
     allocation: int | None = None
+    revisions: tuple = ()
 
     def permits(self, person):
         return bool(person and person.role in self.roles and person.pk not in self.excludes)
@@ -167,6 +168,7 @@ def source(ws, key, obj, now, people, *, gaps=()):
     deadline = first(obj, "target_at", "due_at", "due_on", "next_on", "deadline", "cutoff")
     label = ""
     v = obj.version
+    revisions = ()
     allocation = None
     params = dict(obj.__dict__, pk=obj.pk)
     if key == "openingreturn":
@@ -174,7 +176,6 @@ def source(ws, key, obj, now, people, *, gaps=()):
     path = spec.path.format(**params)
     if key == "enquiry":
         from ..rfq.progress import manager, project
-        from ..semantics.rfq import STEPS
 
         row = project(obj, now, role=Role.ADMIN)
         if not row["active"]:
@@ -183,9 +184,15 @@ def source(ws, key, obj, now, people, *, gaps=()):
         who = row["owner"]
         bound = True
         deadline = row["due"]
-        v = max(obj.version, getattr(manager(obj), "version", 0))
+        # Independent version sequences can change without changing their maximum.
+        revisions = (
+            obj.version,
+            getattr(getattr(obj, "rfq", None), "version", 0),
+            getattr(getattr(obj, "opportunity", None), "version", 0),
+        )
+        v = max(revisions)
         if state in ("waiting", "buying", "feedback"):
-            label = STEPS[state]
+            label = WAIT[state]
     elif key == "supplierbid":
         from ..rfq.progress import manager
 
@@ -197,7 +204,7 @@ def source(ws, key, obj, now, people, *, gaps=()):
         ):
             return None
         who = getattr(manager(obj.enquiry), "owner_id", None) or obj.requester_id
-        label = "等待供应商回价|Awaiting supplier reply"
+        label = WAIT["supplierbid"]
     elif key == "quote":
         from ..rfq.progress import manager
 
@@ -213,7 +220,7 @@ def source(ws, key, obj, now, people, *, gaps=()):
             who = release.owner_id
             deadline = release.follow_on or release.replied_on or deadline
             if state in ("issued", "received"):
-                label = "等待客户反馈|Awaiting customer feedback"
+                label = WAIT["quote"]
         elif review:
             roles = LEADS
         if not review and not who and obj.enquiry_id:
@@ -298,7 +305,7 @@ def source(ws, key, obj, now, people, *, gaps=()):
         state = "promise" if obj.kind == "promise" and not obj.stop_at else "collect"
         if state == "promise":
             deadline = min(v for v in (deadline, obj.pay_by) if v is not None)
-            label = "等待承诺到账|Waiting for payment"
+            label = WAIT["payment"]
     elif key == "charge":
         from ..ledger import received
 
@@ -375,6 +382,7 @@ def source(ws, key, obj, now, people, *, gaps=()):
         label,
         bound,
         allocation,
+        revisions,
     )
 
 

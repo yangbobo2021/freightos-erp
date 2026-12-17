@@ -101,7 +101,7 @@ function Trace({ record: r, start, focus }: { record: Interval; start: boolean; 
       </div>
       {r.waiting && (
         <p className="ow-wait">
-          {t("等待", "Waiting")} · {words(t, r.waiting)}
+          {t("等待", "Waiting")} · {t(...r.waiting_label)}
         </p>
       )}
       {r.note && r.note !== r.waiting && (
@@ -237,7 +237,7 @@ export function Activity({ resource, id }: { resource: string; id: string }) {
             </dl>
             {x.waiting && !d.ended && (
               <p className="ow-wait">
-                <Clock3 size={15} /> {words(t, x.waiting)}
+                <Clock3 size={15} /> {t(...x.waiting_label)}
               </p>
             )}
             <AsOf time={d.as_of} zone={d.zone} />

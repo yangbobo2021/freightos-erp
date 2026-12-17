@@ -192,7 +192,11 @@ def contact(req, item):
     elif any(key in data for key in ("channel", "recipient", "happened_at")):
         raise ValidationError("内部备注不能登记为客户回复。")
     if not holder(item) and not getattr(item, "opportunity", None):
-        changes["owner"] = req.member
+        from ..ownership.read import awaiting_acceptance
+
+        # A contact can change the facts of a pending offer. It cannot accept it.
+        if not awaiting_acceptance(req.workspace, "enquiry", item.pk):
+            changes["owner"] = req.member
     revise(case, **changes)
     log(req, item, kind, evidence, **data, edition=item.edition)
 

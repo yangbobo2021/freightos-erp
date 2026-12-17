@@ -46,16 +46,18 @@ def holder(q, info):
         text = q.t(f"由{identity}负责复核", f"{identity} is responsible for review")
     else:
         text = q.t(f"由{identity}负责经办", f"{identity} is the handler")
+    when = ""
     if offer := info["pending"]:
         when = enquiries.clock(offer["respond_by"])
         text += q.t(
             f"。待{offer['name']}接手，回复期限为 {when}。接手前责任不变",
             f". Awaiting acceptance by {offer['name']} by {when}. Ownership stays unchanged until acceptance",
         )
-    if info["dispatch_by"]:
-        text += q.t("。分派期限 ", ". Assign by ") + enquiries.clock(info["dispatch_by"])
-    if info["due"] and info["due"] != info["dispatch_by"]:
-        text += q.t("。最早跟进期限 ", ". Next action due ") + enquiries.clock(info["due"])
+    dispatch, due = enquiries.clock(info["dispatch_by"]), enquiries.clock(info["due"])
+    if dispatch:
+        text += q.t("。分派期限 ", ". Assign by ") + dispatch
+    if due and due not in (when, dispatch):
+        text += q.t("。最早跟进期限 ", ". Next action due ") + due
     if info["late"]:
         text += q.t("（已超时）", " (overdue)")
     return text
@@ -69,10 +71,10 @@ def enquiry_entry(q, row):
     if info:
         if info["capacity"] == "dispatch" and not info["pending"]:
             note += q.t(
-                "。由销售或定价同事接手，有相应权限的主管或管理员也可经办。",
-                ". A sales or pricing colleague, or an authorized manager or administrator, can take it.",
+                "。由销售或定价同事接手，有相应权限的主管或管理员也可经办",
+                ". A sales or pricing colleague, or an authorized manager or administrator, can take it",
             )
-        elif not info["pending"]:
+        if not info["pending"]:
             note += q.t("。", ". ") + row["next_step"][q.en]
         if row["stage"] in ("source", "buying") and q.req.member.role in SALES:
             to += "#suppliers"
@@ -80,6 +82,7 @@ def enquiry_entry(q, row):
         target=row["id"],
         version=row["version"],
         label=row["number"],
+        stage=row["stage"],
         value=stage,
         note=note,
         to=to,
@@ -205,7 +208,7 @@ def desk(ctx, q, now, stages):
         raise calendar.Unclear()
     # Only a page proven against the current authorized query can be a scope.
     # Without client row references the same authorized page is read on the server.
-    ids = [r["id"] for r in supplied] if supplied else list(current)
+    ids = [r["id"] for r in supplied] if "visible" in view else list(current)
     if len(ids) != len(set(ids)):
         raise calendar.Unclear()
     rows = [
@@ -244,6 +247,8 @@ def read(ctx, q, text):
             rows = [work_entry(q, span, book.describe(span))]
         else:
             rows = record_entries(ctx, q, now, kind, **binding)
+        if stages and any(r["stage"] not in stages for r in rows):
+            raise calendar.Unclear()
         return dict(kind=kind, rows=rows)
 
     result = enquiries.freeze(ctx, load)

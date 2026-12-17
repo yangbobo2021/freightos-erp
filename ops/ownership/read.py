@@ -8,7 +8,7 @@ from django.http import Http404
 
 from .. import product
 from ..foundation.roles import LEADS, SALES, STAFF
-from .catalog import catalogue, model, stage_title, title
+from .catalog import catalogue, model, stage_title, title, wait_label
 from .ledger import earlier
 from .models import DutyOffer, DutySpan
 from .roster import name, roster, serving, stamp
@@ -20,6 +20,17 @@ def seconds(start, end):
 
 def link(key, target):
     return f"/responsibilities/{key}/{target}"
+
+
+def awaiting_acceptance(ws, resource, target):
+    return DutyOffer.objects.filter(
+        workspace=ws,
+        span__workspace=ws,
+        span__resource=resource,
+        span__target=target,
+        span__until=None,
+        state="pending",
+    ).exists()
 
 
 def member_name(person):
@@ -292,6 +303,7 @@ class Book:
             source_due=span.source_due,
             target_at=span.due,
             waiting=span.waiting,
+            waiting_label=wait_label(span.waiting),
             seconds=seconds(span.phase_at, self.now),
             responsible_seconds=seconds(span.since, self.now),
         )

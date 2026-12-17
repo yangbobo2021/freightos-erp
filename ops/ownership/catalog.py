@@ -8,7 +8,21 @@ from django.apps import apps
 
 from .. import product
 from ..foundation.roles import DESK, FINANCE, LEADS, OPERATIONS, SALES, STAFF
+from ..semantics.rfq import STEPS
 from .boards import LIFECYCLES
+
+WAIT = {
+    **{k: STEPS[k] for k in ("waiting", "buying", "feedback")},
+    "supplierbid": "等待供应商回价|Awaiting supplier reply",
+    "quote": "等待客户反馈|Awaiting customer feedback",
+    "payment": "等待承诺到账|Waiting for payment",
+    "office": "等待接收机构回应|Waiting for receiving office",
+}
+
+
+def wait_label(reason):
+    # Free-form reasons can contain a literal pipe, e.g. package references.
+    return reason.split("|", 1) if reason in WAIT.values() else [reason, reason]
 
 
 @dataclass(frozen=True)

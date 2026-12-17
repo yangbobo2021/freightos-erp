@@ -12,7 +12,7 @@ from ..access import LEADS, Conflict, check_version, record_event, require, revi
 from ..foundation.fingerprints import digest
 from ..foundation.tracking import active_write
 from .catalog import model
-from .ledger import Clock, decide, evidence
+from .ledger import Clock, decide, evidence, offer_basis
 from .models import DutyOffer
 from .read import Book
 from .roster import Holder, configuration, stamp
@@ -98,12 +98,6 @@ def basis(book, span, work):
     )
 
 
-def offer_basis(book, span, work, sender, recipient):
-    return digest(
-        [evidence(span), asdict(work), sender.pk, sender.version, recipient.pk, recipient.version]
-    )
-
-
 def panel(req, book, span, work):
     actor = req.member
     can_control = actor.pk == span.owner_id or actor.role in LEADS
@@ -117,7 +111,7 @@ def panel(req, book, span, work):
                 sender = book.people.get(pending.sender_id)
                 if (
                     sender
-                    and pending.basis == offer_basis(book, span, work, sender, actor)
+                    and pending.basis == offer_basis(span, work, sender, actor)
                     and work.permits(actor)
                     and writeable(work, book.ws)
                 ):
@@ -153,7 +147,7 @@ def propose(req, book, span, work, person, reason):
         sender=req.member,
         recipient=person,
         recipient_version=person.version,
-        basis=offer_basis(book, span, work, req.member, person),
+        basis=offer_basis(span, work, req.member, person),
         requested_at=book.now,
         respond_by=book.now + timedelta(minutes=book.duty.dispatch_minutes),
         reason=reason,

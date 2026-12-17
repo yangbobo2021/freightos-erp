@@ -14,7 +14,7 @@ from rest_framework import serializers as s
 from ..access import LEADS, require
 from ..models import Task
 from .actions import panel
-from .catalog import catalogue, model, stage_title, title
+from .catalog import catalogue, model, stage_title, title, wait_label
 from .models import DutyOffer, DutySpan
 from .read import Book, allocation_info, link, offer_info, seconds, visible
 from .sources import one
@@ -153,6 +153,7 @@ def describe_interval(obj, stop):
         late_seconds=seconds(max(obj.since, obj.expected), stop),
         partial=obj.partial,
         waiting=obj.waiting,
+        waiting_label=wait_label(obj.waiting),
         actor=obj.actor_id,
         actor_name=(obj.actor.user.first_name or obj.actor.user.get_username())
         if obj.actor_id

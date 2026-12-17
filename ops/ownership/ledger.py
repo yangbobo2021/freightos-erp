@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 """Close and start intervals at the same instant inside the originating transaction."""
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import UTC, timedelta
 from uuid import uuid4
 
@@ -46,6 +46,12 @@ def evidence(span):
         str(span.operation),
         span.note,
     ]
+
+
+def offer_basis(span, work, sender, recipient):
+    return digest(
+        [evidence(span), asdict(work), sender.pk, sender.version, recipient.pk, recipient.version]
+    )
 
 
 def key(span):

@@ -121,6 +121,21 @@ class CustomerDesk(DeskTools, Act, IntakeCase):
         self.assertEqual(claimed["responsibility"]["member"], self.other)
         self.assertIsNone(claimed["responsibility"]["pending"])
 
+    def test_logging_a_contact_cannot_silently_take_a_pending_assignment(self):
+        mail = self.send(self.letter)
+        self.command(self.desk(mail), "assign", dict(owner=self.other, evidence="Next shift"))
+        self.use(self.sales, self.workspace)
+        self.command(
+            self.desk(mail), "contact", dict(self.follow, kind="note", evidence="New dimensions")
+        )
+        current = self.desk(mail)
+        self.assertIsNone(current["owner"])
+        self.assertEqual(current["responsibility"]["member"], self.me)
+        self.assertEqual(current["responsibility"]["capacity"], "dispatch")
+        self.use(self.owner, self.workspace)
+        details = self.call("get", f"responsibilities/enquiry/{mail['id']}")
+        self.assertEqual(details["offers"][0]["state"], "superseded")
+
     def test_office_clock_preserved_across_policy_change_escalation_and_first_contact(self):
         self.workspace.time_zone = "America/New_York"
         self.workspace.save(update_fields=["time_zone"])

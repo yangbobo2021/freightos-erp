@@ -9,7 +9,7 @@ from django.utils import timezone
 from ..foundation.fingerprints import digest
 from ..foundation.models import Workspace
 from ..foundation.roles import LEADS, OPERATIONS
-from .catalog import EXCHANGE, catalogue
+from .catalog import EXCHANGE, WAIT, catalogue
 from .ledger import Clock, current
 from .roster import roster, serving
 from .sources import Work
@@ -106,7 +106,7 @@ def exchange_work(ws, targets):
                 None,
                 review=not owner,
                 excludes=(x.author_id,) if approval else (),
-                waiting="等待接收机构回应|Waiting for receiving office" if stage == "sent" else "",
+                waiting=WAIT["office"] if stage == "sent" else "",
             )
 
 

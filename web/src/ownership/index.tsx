@@ -13,7 +13,7 @@ import { useApp, useLang, useQuery } from "../api"
 import { leads, timestamp } from "../labels"
 import { Empty, Heading, Load, Pager } from "../ui"
 import { useFresh } from "../useFresh"
-import { root, elapsed, owner, words, type Item, type List, type Phrase } from "./data"
+import { root, elapsed, owner, type Item, type List, type Phrase } from "./data"
 import { AsOf, Filters, useFilters, WorkLink } from "./filters"
 import { Activity } from "./activity"
 import { Coverage } from "./forms"
@@ -62,7 +62,7 @@ function Row({ row: x }: { row: Item }) {
         </b>
         <span>
           {x.waiting
-            ? words(t, x.waiting)
+            ? t(...x.waiting_label)
             : x.pending && x.pending.respond_by === x.due
               ? t("交接回复期限", "Reply to offer by")
               : x.dispatch_by === x.due

@@ -9,10 +9,11 @@ from zoneinfo import ZoneInfo
 from django.db import transaction
 from django.utils import timezone
 
+from ..foundation.fingerprints import digest
 from ..foundation.models import Workspace
 from ..foundation.roles import LEADS
 from .catalog import EXCHANGE, catalogue, model
-from .ledger import Clock, current, decide
+from .ledger import Clock, current, decide, offer_basis
 from .models import DutyOffer, DutyRoster
 from .roster import roster, serving
 from .sources import fetch
@@ -124,18 +125,34 @@ def reconcile(clock, targets=None):
         if linked:
             yield from exchange_work(ws, linked)
 
-    stamp = clock.sync(previous, items())
-    for offer in DutyOffer.objects.filter(workspace=ws, state="pending").select_related("span"):
-        member = clock.people.get(offer.recipient_id)
-        sender = clock.people.get(offer.sender_id)
-        if (
-            not member
-            or member.version != offer.recipient_version
-            or not sender
-            or (sender.pk != offer.span.owner_id and sender.role not in LEADS)
-        ):
-            decide(offer, "ineligible", clock.actor, clock.now, "membership_changed")
-    return stamp
+    offers = {
+        (o.span.resource, o.span.target): o
+        for o in DutyOffer.objects.filter(workspace=ws, state="pending").select_related("span")
+    }
+    invalidated = []
+
+    def checked():
+        for work in items():
+            # A contact can revise an enquiry without changing its stage or
+            # clock. Do not leave an offer exposed that can no longer be accepted.
+            if offer := offers.get((work.resource, work.target)):
+                member = clock.people.get(offer.recipient_id)
+                sender = clock.people.get(offer.sender_id)
+                if (
+                    not work.permits(member)
+                    or member.version != offer.recipient_version
+                    or not sender
+                    or (sender.pk != offer.span.owner_id and sender.role not in LEADS)
+                ):
+                    decide(offer, "ineligible", clock.actor, clock.now, "membership_changed")
+                elif offer.basis != offer_basis(offer.span, work, sender, member):
+                    decide(offer, "superseded", clock.actor, clock.now, "source_changed")
+                if offer.state != "pending":
+                    invalidated.append((offer.pk, offer.state))
+            yield work
+
+    stamp = clock.sync(previous, checked() if offers else items())
+    return digest([stamp, sorted(invalidated)]) if invalidated else stamp
 
 
 def record(request, operation, changes, events):
