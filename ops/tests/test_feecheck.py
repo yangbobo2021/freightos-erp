@@ -199,7 +199,13 @@ class Proof(FeeCase):
 
         self.assertEqual([x["kind"] for x in queue()], ["feecheck"])
         self.charge(direction="AP")
+        row = next(x for x in queue() if x["kind"] == "feecheck")
+        self.assertEqual(row["responsibility"]["resource"], "fees")
+        self.assertEqual(row["responsibility"]["capacity"], "dispatch")
+        ref = f"responsibilities/fees/{self.job}"
+        self.assertEqual(self.call("get", ref)["item"]["id"], row["responsibility"]["id"])
         x = self.apply()
+        self.assertTrue(self.call("get", ref)["ended"])
         self.assertFalse(any(s["kind"] in ["feecheck", "basis-review"] for s in queue()))
         from ops.models import Membership
 

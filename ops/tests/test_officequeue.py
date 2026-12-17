@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 yangbobo2021
 from ops.handover.models import OfficeLink
 from ops.models import Shipment
+from ops.ownership.models import DutySpan
 
 from .packets import ArrivalCase
 
@@ -26,11 +27,25 @@ class TransferWork(ArrivalCase):
         self.use(self.owner, self.remote)
         self.assertEqual(self.pending(), {})
         self.assertEqual(self.call("get", "transfers")["count"], 0)
+        self.assertFalse(
+            DutySpan.objects.filter(workspace=self.remote, resource="arrivaltransfer").exists()
+        )
         x = self.publish(x)
         arrival = self.pending(q=x["number"])["transfer-arrival"]
         self.assertEqual(arrival["path"], f"/handover/in/{x['id']}")
         self.assertNotIn("Private buyer", str(arrival))
+        link = f"responsibilities/arrivaltransfer/{x['id']}"
+        inbound = self.call("get", link)
+        self.assertNotIn("Private buyer", str(inbound))
+        self.assertEqual(inbound["item"]["member"], arrival["responsibility"]["member"])
+        self.assertEqual(inbound["item"]["id"], arrival["responsibility"]["id"])
+        duty = DutySpan.objects.get(pk=inbound["item"]["id"])
+        self.assertEqual(duty.workspace_id, duty.owner.workspace_id)
+        self.assertEqual(duty.workspace_id, self.remote.pk)
+        self.assertIsNone(duty.shipment)
+        self.assertIsNone(duty.actor_id)
         self.receive(x, self.read(x))
+        self.assertTrue(self.call("get", link)["ended"])
         self.assertEqual(self.pending(), {})
         job = Shipment.objects.get(workspace=self.remote)
         incoming = self.related(job.pk)[0]
@@ -39,6 +54,7 @@ class TransferWork(ArrivalCase):
         Shipment.objects.filter(pk=job.pk).update(number="DEST-LOCAL-096")
         self.assertEqual(self.call("get", "transfers", dict(q="DEST-LOCAL-096"))["count"], 1)
         self.use(self.owner, self.workspace)
+        self.call("get", link, status=404)
         self.assertEqual(
             self.call("get", "transfers", dict(direction="out", q="DEST-LOCAL-096"))["count"], 0
         )

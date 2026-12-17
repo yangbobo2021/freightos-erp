@@ -219,6 +219,18 @@ def gaps(sides):
     return [s for s in SIDES if not sides[s].covered]
 
 
+def actionable(job, sides):
+    """The agenda and the responsibility ledger share one definition of a live gap."""
+    from ..models import Stage
+
+    return [
+        s
+        for s in gaps(sides)
+        if not sides[s].pending
+        and (job.stage == Stage.DELIVERED or job.stage in Stage.concluded() and sides[s].stale)
+    ]
+
+
 def overview(ws, sides):
     missing = gaps(sides)
     return dict(

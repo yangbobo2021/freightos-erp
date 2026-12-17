@@ -79,6 +79,25 @@ class FollowCase(FundsCase):
 
 
 class Collections(FollowCase):
+    def test_only_latest_collection_mandate_stays_open(self):
+        self.issue()
+        self.create("collections", self.contact())
+
+        def duties():
+            result = self.call("get", "responsibilities", dict(resource="collectionaction"))
+            self.assertEqual(result["count"], 1)
+            return result["results"][0]
+
+        prev = duties()
+        self.assertEqual(prev["member"], self.staff.pk)
+        self.assertEqual(prev["capacity"], "handle")
+        self.promise()
+        current = duties()
+        self.assertNotEqual(current["id"], prev["id"])
+        self.assertTrue(self.call("get", prev["to"].lstrip("/"))["ended"])
+        self.assertEqual(current["stage"], "promise")
+        self.assertTrue(current["waiting"])
+
     def assert_open_items(self, side="AR", **filters):
         with self.assertNumQueries(1):
             projected = list(open_items(self.workspace, side, **filters))

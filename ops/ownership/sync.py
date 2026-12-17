@@ -10,7 +10,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from ..foundation.models import Workspace
-from .catalog import catalogue, model
+from .catalog import EXCHANGE, catalogue, model
 from .ledger import Clock, current, decide
 from .models import DutyOffer, DutyRoster
 from .roster import roster, serving
@@ -98,6 +98,9 @@ def touched(ws, changes):
             .objects.filter(workspace=ws, charge_id__in=ids["charge"], reserved=True)
             .values_list("bill_id", flat=True)
         )
+    from .derived import settlement_changes
+
+    settlement_changes(ws, ids, old)
     return {k: targets for k, targets in ids.items() if targets and k in catalogue()}
 
 
@@ -109,8 +112,16 @@ def reconcile(clock, targets=None):
         targets = {k: None for k, spec in catalogue().items() if spec.allowed(ws)}
 
     def items():
+        from .exchange import exchange_work
+
+        linked = {}
         for key, ids in sorted(targets.items()):
-            yield from fetch(ws, key, ids, clock.now, clock.people)
+            if key in EXCHANGE or key == "officetransfer":
+                linked[key] = ids
+            else:
+                yield from fetch(ws, key, ids, clock.now, clock.people)
+        if linked:
+            yield from exchange_work(ws, linked)
 
     stamp = clock.sync(previous, items())
     for offer in DutyOffer.objects.filter(workspace=ws, state="pending").select_related("span"):
@@ -121,7 +132,11 @@ def reconcile(clock, targets=None):
 
 
 def record(request, operation, changes, events):
-    if not changes:
+    from .exchange import affected, project_partner
+
+    if not changes and not any(
+        e.resource in ("officetransfer", "officelink", "handover", "dossier") for e in events
+    ):
         return False
     changed = {m._meta.model_name for m in changes}
     full = bool(changed & {"membership", "dutyroster"})
@@ -131,7 +146,11 @@ def record(request, operation, changes, events):
         else Workspace.objects.get(pk=operation.workspace_id)
     )
     targets = None if full else touched(ws, changes)
-    if not full and not targets:
+    destinations = affected(ws, changes, events)
+    local = destinations.pop(ws.pk, set())
+    if not full and local:
+        targets.update({k: local for k in ("officetransfer", *EXCHANGE)})
+    if not full and not targets and not destinations:
         return False
     actor = getattr(request, "member", None)
     actor_id = actor.pk if actor and actor.workspace_id == ws.pk else None
@@ -141,10 +160,11 @@ def record(request, operation, changes, events):
         clock = Clock(
             ws, people, duty, operation.happened_at.astimezone(UTC), actor_id, operation.uid
         )
-        stamp = reconcile(clock, targets)
+        stamp = reconcile(clock, targets) if full or targets else ""
         if stamp:
             operation.context = {**operation.context, "duty_digest": stamp}
-        return bool(stamp)
+        partner = project_partner(operation, destinations)
+        return bool(stamp or partner)
 
 
 @transaction.atomic

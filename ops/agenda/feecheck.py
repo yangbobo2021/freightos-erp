@@ -3,7 +3,7 @@
 
 from django.db.models import Exists, OuterRef, Q
 
-from ..billing.feecheck import POLICY, assess, gaps
+from ..billing.feecheck import POLICY, actionable, assess
 from ..billing.models import FeeBasis
 from ..metrics.query import chunks
 from ..models import Shipment, Stage
@@ -43,11 +43,7 @@ def requests(ctx):
         checks = assess(ws, rows)
         for j in rows:
             sides = checks[j.pk]
-            missing = [
-                s
-                for s in gaps(sides)
-                if not sides[s].pending and (j.stage == Stage.DELIVERED or sides[s].stale)
-            ]
+            missing = actionable(j, sides)
             if not missing:
                 continue
             names = " / ".join(missing)

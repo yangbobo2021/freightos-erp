@@ -13,7 +13,11 @@ from .trade import TradeCase
 class DeliveryTests(ArrivalCase, TradeCase):
     def pending(self):
         rows = self.call("get", "decisions", {"group": "docs"})["results"]
-        return {v["kind"] for v in rows if v["kind"].startswith("transfer-")}
+        duties = [v for v in rows if v["kind"].startswith("transfer-")]
+        for row in duties:
+            self.assertIsNotNone(row["responsibility"]["id"], row["kind"])
+            self.assertTrue(row["responsibility"]["name"])
+        return {v["kind"] for v in duties}
 
     def test_recalling_a_batch_clears_pending_actions_without_erasing_decisions(self):
         p, _ = self.packet_for(self.job)
@@ -26,8 +30,10 @@ class DeliveryTests(ArrivalCase, TradeCase):
         self.assertEqual(self.pending(), {"transfer-receipt"})
         self.act(p, "reopen", dict(evidence="Replaced before posting"))
         self.assertEqual(self.pending(), set())
+        self.assertTrue(self.call("get", f"responsibilities/receipttransfer/{x['id']}")["ended"])
         self.use(self.owner, self.remote)
         self.assertEqual(self.pending(), set())
+        self.assertTrue(self.call("get", f"responsibilities/filetransfer/{x['id']}")["ended"])
         files = self.call("get", f"transfers/{x['id']}")["files"]
         self.assertFalse(any(v["pending"] or v["available"] for v in files))
         self.assertTrue(files[0]["document"])

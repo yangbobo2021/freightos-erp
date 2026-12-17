@@ -42,13 +42,13 @@ SOURCES = {
     "overdue": "charge",
     "collection": "charge",
     "basis-review": "feebasis",
-    "feecheck": "shipment",
+    "feecheck": "fees",
     "transfer-review": "officetransfer",
-    "transfer-arrival": "officetransfer",
+    "transfer-arrival": "arrivaltransfer",
     "transfer-return": "officetransfer",
-    "transfer-file": "officetransfer",
-    "transfer-receipt": "officetransfer",
-    "transfer-progress": "officetransfer",
+    "transfer-file": "filetransfer",
+    "transfer-receipt": "receipttransfer",
+    "transfer-progress": "progresstransfer",
 }
 
 
@@ -62,9 +62,8 @@ def attach(ctx, row):
         key = "freightbill"
     elif kind == "collection" and row["owner"]:
         # The collector has a party-level mandate, separate from the invoice.
-        key = "collection"
-    elif kind == "feecheck":
-        key = "fees"
+        key = "collectionaction"
+        target = row["id"]
     info = ctx.book.summary(key, target, assigned=row["owner"])
     if kind == "plan" and row["owner"] and row["owner"] != info["member"]:
         # Current source permissions supersede a previously captured referral.

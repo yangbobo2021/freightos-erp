@@ -10,7 +10,7 @@ from django.utils import timezone
 from ..air.common import PLANNING
 from ..foundation.roles import DESK, FINANCE, LEADS, OPERATIONS
 from ..models import Role, Stage
-from .catalog import catalogue, model
+from .catalog import EXCHANGE, catalogue, model
 
 
 @dataclass(frozen=True)
@@ -99,6 +99,14 @@ def query(ws, key):
                 to_attr="disputes",
             ),
         )
+    if key == "collectionaction":
+        newer = cls.objects.filter(
+            workspace=ws,
+            party=OuterRef("party"),
+            currency=OuterRef("currency"),
+            pk__gt=OuterRef("pk"),
+        )
+        return rows.exclude(kind="close").filter(~Exists(newer))
     if key == "task":
         rows = rows.prefetch_related(
             Prefetch(
@@ -279,6 +287,14 @@ def source(ws, key, obj, now, people, *, gaps=()):
     elif key == "openingbatch" and obj.kind == "balances":
         roles = FINANCE
         path = f"/opening-balances/{obj.pk}"
+    elif key == "collectionaction":
+        from urllib.parse import urlencode
+
+        path = "/collections?" + urlencode(dict(party=obj.party, code=obj.currency))
+        state = "promise" if obj.kind == "promise" and not obj.stop_at else "collect"
+        if state == "promise":
+            deadline = min(v for v in (deadline, obj.pay_by) if v is not None)
+            label = "等待承诺到账|Waiting for payment"
     elif key == "charge":
         from ..ledger import received
 
@@ -315,8 +331,6 @@ def source(ws, key, obj, now, people, *, gaps=()):
         who = obj.applicant_id
     elif key in ("costaccrual", "statementdelivery"):
         who = obj.actor_id
-    elif key == "officetransfer" and not review:
-        who = obj.author_id
     elif spec.board:
         if key == "oceanbill":
             if obj.booking.state in ("closed", "cancelled", "rejected"):
@@ -362,6 +376,16 @@ def source(ws, key, obj, now, people, *, gaps=()):
 
 def fetch(ws, key, ids, now, people):
     if not catalogue()[key].allowed(ws):
+        return
+    if key in EXCHANGE or key == "officetransfer":
+        from .exchange import exchange_work
+
+        yield from exchange_work(ws, {key: ids})
+        return
+    if key == "fees":
+        from .derived import delivery_fees
+
+        yield from delivery_fees(ws, ids)
         return
     rows = query(ws, key)
     if ids is not None:

@@ -55,10 +55,8 @@ def adjacent(req, job):
             )
 
 
-def matters(ctx):
-    if ctx.role not in OPERATIONS:
-        return
-    w = ctx.ws
+def work_rows(w):
+    """Shared read model for both sides of a released transfer."""
     files = ExchangeFile.objects.filter(
         transfer=OuterRef("pk"),
         item__state="sent",
@@ -80,14 +78,23 @@ def matters(ctx):
             to_check=Exists(pending),
         )
     )
+    return source.annotate(
+        correcting=Exists(visible(w).filter(previous=OuterRef("pk"), state="draft", workspace=w))
+    )
+
+
+def matters(ctx):
+    if ctx.role not in OPERATIONS:
+        return
+    w = ctx.ws
+    source = work_rows(w)
     outbound = Q(workspace=w)
     inbound = Q(link__destination=w, current=True)
     choices = (inbound & (Q(state="sent") | Q(state="accepted", to_file=True))) | (
         outbound
         & (
             Q(state="accepted") & (Q(to_post=True) | Q(to_check=True))
-            | Q(state="returned", current=True)
-            & ~Exists(visible(w).filter(previous=OuterRef("pk"), state="draft", workspace=w))
+            | Q(state="returned", current=True, correcting=False)
         )
     )
     if ctx.role in LEADS:

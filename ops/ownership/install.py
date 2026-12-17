@@ -20,6 +20,7 @@ WATCH = {
     "Membership",
     "DutyRoster",
     "PortInvoice",
+    "OfficeLink",
 }
 
 

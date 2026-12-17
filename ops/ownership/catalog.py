@@ -108,6 +108,7 @@ CORE = {
         "pending",
         "applicant",
     ),
+    "collectionaction": finance("催收跟进|Collection follow-up", "/collections", ""),
     "charge": finance("费用与核销|Charge and settlement", "/charges/{pk}", "estimated invoiced"),
     "officetransfer": Source(
         "机构交接|Office transfer",
@@ -120,11 +121,28 @@ CORE = {
 }
 
 
+EXCHANGE = {
+    "arrivaltransfer": Source(
+        "接收机构交接|Incoming office transfer", OPERATIONS, "/handover/in/{pk}", group="docs"
+    ),
+    "filetransfer": Source(
+        "交接原件收档|File transfer originals", OPERATIONS, "/handover/in/{pk}", group="docs"
+    ),
+    "receipttransfer": Source(
+        "交单回执登记|Record transfer receipts", OPERATIONS, "/handover/out/{pk}", group="docs"
+    ),
+    "progresstransfer": Source(
+        "核对回传节点|Check reported progress", OPERATIONS, "/handover/out/{pk}", group="docs"
+    ),
+}
+
+
 @lru_cache(maxsize=1)
 def catalogue():
     from ..boards.views import BOARDS
 
-    data = CORE.copy()
+    data = CORE | EXCHANGE
+    data["fees"] = finance("签收后缺费核对|Delivery fee gaps", "/shipments/{pk}?tab=charges", "")
     for board in BOARDS.values():
         opened, _ = LIFECYCLES[board.model.__name__]
         if not opened:
@@ -203,6 +221,9 @@ PHASES = {
     "new": "待核实|Verify",
     "delivery": "待交付|Deliver",
     "ready": "待办理|Ready",
+    "fee_gap": "核实缺费|Verify missing fees",
+    "collect": "跟进催收|Follow up receivables",
+    "promise": "跟进付款承诺|Check payment commitment",
     "recall": "收回失效移交|Recall invalid referral",
     "loaded": "已装载|Loaded",
     "verify": "待核对|Verify",
