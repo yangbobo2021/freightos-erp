@@ -114,7 +114,7 @@
 
 **待办与异常 · Tasks & exceptions**
 
-以可见任务为单位，含人工和系统任务。采用更早的团队时限与业务到期日，按当前状态统计。取消、被替代的任务不计入完成率及办理时长。
+以可见任务为单位，含人工和系统任务。在办任务按当前责任人归集。采用更早的团队时限与业务到期日，按当前状态统计。取消、被替代的任务不计入完成率及办理时长。
 
 可查看的岗位包括管理员、主管、操作、销售、财务、只读、定价、客服、关务、仓储、运输调度、会计、审计。
 
@@ -128,7 +128,7 @@
 | 未完成 | Open | — | 合计 | `pending` |  |
 | **已逾期** | Overdue | — | 合计 | `overdue` |  |
 | 未完成紧急项 | Urgent open | — | 合计 | `urgent` |  |
-| 未分派待办 | Unassigned | — | 合计 | `unassigned` |  |
+| 待指定经办人 | Awaiting assignment | — | 合计 | `unassigned` |  |
 | 原负责人停用 | Inactive owner | — | 合计 | `inactive` |  |
 | 受流程约束 | Managed by workflow | — | 合计 | `managed` |  |
 | 关联单票 | Linked jobs | — | 去重计数 | `jobs` |  |
@@ -145,7 +145,7 @@
 
 **客户服务工单 · Customer service cases**
 
-每张工单一次。状态按查询时点，逾期取工单、当前任务与团队目标中最早期限。负责人取当前任务，已办结取实际交付人。
+每张工单一次。状态按查询时点，逾期取工单、当前任务与团队目标中最早期限。在办时按当前责任人归集，待接手仍由分派人负责，已办结取实际交付人。
 
 可查看的岗位包括管理员、主管、操作、销售、财务、定价、客服、关务、仓储、运输调度、会计、审计。
 
@@ -158,7 +158,7 @@
 | 服务工单数 | Cases | — | 按行计数 | `total` |  |
 | 未结工单 | Open cases | — | 合计 | `active` |  |
 | **逾期未结** | Overdue open | — | 合计 | `overdue` |  |
-| 未分派工单 | Unassigned open | — | 合计 | `unassigned` |  |
+| 待指定经办人工单 | Awaiting assignment | — | 合计 | `unassigned` |  |
 | 等客户处理 | Waiting for customer | — | 合计 | `customer_wait` |  |
 | 待内部处理 | With forwarder | — | 合计 | `office_wait` |  |
 | 等客户交件 | Awaiting original or correction | — | 合计 | `originals` |  |

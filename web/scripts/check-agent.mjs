@@ -362,7 +362,7 @@ async function ownership() {
   const desk = await screen()
   const { dispatch, handle } = fixture.duties
   await chat(desk, "/rfqs")
-  await expect(desk.locator(".rq-row")).toHaveCount(3)
+  await expect(desk.locator("a.rq-row")).toHaveCount(3)
   const first = await ask(desk, "source-duty", "这里的待询运价，需要怎么继续处理？是谁需要负责处理？")
   const holder = ({ number, member, span, capacity }) => ({ number, member, span, capacity })
   expect(first.result.ownership).toMatchObject({
