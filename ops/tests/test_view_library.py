@@ -40,6 +40,45 @@ class BusinessViews(ExploreCase):
             **more,
         )
 
+    def test_destinations_bind_current_version_and_do_not_publish_private_titles(self):
+        from types import SimpleNamespace
+
+        from ops.intelligence.targets import Index
+
+        uid = self.create(self.base, self.payload())["uid"]
+        key = f"saved.{uid}.1"
+        operation = dict(operations=[dict(op="open", view=key)])
+
+        def keys():
+            return {v["key"] for v in self.call("get", "views/destinations")}
+
+        self.assertIn(key, keys())
+        req = SimpleNamespace(
+            workspace=self.workspace,
+            user=self.owner,
+            member=Membership.objects.get(workspace=self.workspace, user=self.owner),
+            commercial=True,
+        )
+        index = Index(req)
+        self.assertEqual(index.personal(self.title), [key])
+        for en in [False, True]:
+            plan = str(index.model_context(en))
+            self.assertNotIn(self.title, plan)
+            self.assertNotIn(uid, plan)
+        opened = self.call("post", "views/adjust", operation)["view"]
+        self.assertEqual(opened["library"], dict(uid=uid, version=1))
+        self.assertEqual(opened["filters"], self.view["filters"])
+        self.use(self.peer, self.workspace)
+        self.assertNotIn(key, keys())
+        self.call("post", "views/adjust", operation, 403)
+        self.use(self.owner, self.workspace)
+        self.call(
+            "post", self.base, self.payload(action="update", uid=uid, title="Revised"), version=1
+        )
+        self.assertIn(f"saved.{uid}.2", keys())
+        self.assertNotIn(key, keys())
+        self.call("post", "views/adjust", operation, 403)
+
     def test_private_rerun_capture_compare_pin_and_archive(self):
         key = str(uuid4())
         raw = self.payload(pinned=True)

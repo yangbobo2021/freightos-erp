@@ -13,6 +13,33 @@ from ops.interaction import directory
 from ops.models import Workspace
 from scripts.check_destinations import MOUNTS, client
 
+from .base import BusinessCase
+
+
+class DeactivatedProduct(BusinessCase):
+    extensions = ("rail",)
+
+    def test_removing_an_extension_blocks_restore_and_old_links(self):
+        key = "work.rail-orders"
+        route = "/work/rail-orders"
+        operation = dict(operations=[dict(op="open", view=key)])
+        payload = dict(mode="local", question="打开铁路委托", work=dict(view=dict(route="/")))
+        answer = self.call("post", "assist", payload)
+        path = "threads/" + answer["work"]["uid"]
+        self.assertEqual(answer["interaction"]["view"]["destination"], key)
+        self.assertEqual(self.call("get", path)["view"]["route"], route)
+        Workspace.objects.filter(pk=self.workspace.pk).update(extensions=[])
+        self.call("post", "views/adjust", operation, 403)
+        self.assertNotIn(key, {v["key"] for v in self.call("get", "views/destinations")})
+        hidden = self.call("get", path)
+        self.assertTrue(hidden["view_restricted"])
+        self.assertTrue(hidden["turns"][0]["restricted"])
+        self.assertNotIn(route, str(hidden))
+        Workspace.objects.filter(pk=self.workspace.pk).update(extensions=["rail"])
+        restored = self.call("get", path)
+        self.assertEqual(restored["view"]["route"], route)
+        self.assertEqual(restored["turns"][0]["answer"]["interaction"]["view"]["destination"], key)
+
 
 class Coverage(SimpleTestCase):
     def test_stray_jsx_missing_renderer_and_an_unmounted_collection_fail_closed(self):
