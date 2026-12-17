@@ -120,7 +120,7 @@ def reconcile(clock, targets=None):
             if key in EXCHANGE or key == "officetransfer":
                 linked[key] = ids
             else:
-                yield from fetch(ws, key, ids, clock.now, clock.people)
+                yield from fetch(ws, key, ids, clock.now, clock.people, existing=previous)
         if linked:
             yield from exchange_work(ws, linked)
 

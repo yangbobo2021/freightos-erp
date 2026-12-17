@@ -221,6 +221,14 @@ export function Manage({ data: d, retry }: { data: Detail; retry: () => void }) 
           <span className={x.pending.late ? "ow-alert" : ""}>
             {t("请在此时间前回复", "Respond by")} {timestamp(x.pending.respond_by)}
           </span>
+          {d.recheck_offer && (
+            <p className="ow-alert">
+              {t(
+                "交接依据已变化。请退回或撤回，核对最新状态再发起。",
+                "The handover terms changed. Decline or withdraw, check the latest status and send a new offer.",
+              )}
+            </p>
+          )}
           {x.pending.channel === "team" && (
             <Link className="link" to={x.path}>
               {t("去团队任务核对并接手", "Review and accept the assigned task")}

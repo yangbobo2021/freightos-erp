@@ -149,7 +149,7 @@ export function Activity({ resource, id }: { resource: string; id: string }) {
         subtitle={
           x.subject ||
           (x.shipment_number && x.shipment_number !== x.number && x.shipment_number) ||
-          t(...x.stage_label)
+          t(...(x.current_stage_label || x.stage_label))
         }
         actions={
           <>
@@ -175,7 +175,7 @@ export function Activity({ resource, id }: { resource: string; id: string }) {
             <div className="ow-pair">
               <h2>
                 <ListChecks size={18} />
-                {t(...x.stage_label)}
+                {t(...(x.current_stage_label || x.stage_label))}
               </h2>
               <span className={"ow-state " + (d.ended ? "finished" : x.late ? "warn" : "")}>
                 {d.ended
@@ -185,6 +185,16 @@ export function Activity({ resource, id }: { resource: string; id: string }) {
                     : t("办理中", "Open")}
               </span>
             </div>
+            {x.current_stage_label && (
+              <p className="ow-note">
+                {t("计时节点 · ", "Timed stage · ")}
+                {t(...x.stage_label)}
+                {t(
+                  "。有效期变化不会自动交接或重置计时。",
+                  ". Expiry does not transfer responsibility or restart the clock.",
+                )}
+              </p>
+            )}
             <div className="ow-profile">
               <div>
                 <span>{d.ended ? t("最后负责人", "Last owner") : t(...capacities[x.capacity])}</span>

@@ -62,7 +62,23 @@ def filters(req, *, analysis):
     return parser.validated_data
 
 
-def names(ws, rows):
+def names(ws, rows, now):
+    """Attach live desk labels only to visible, still open samples on this page."""
+    from ..rfq.progress import phase_on, records
+
+    day = timezone.localdate(now)
+    enquiries = {
+        r["target"]
+        for r in rows
+        if r["resource"] == "enquiry"
+        and not r.get("end")
+        and timezone.localdate(r.get("phase_at") or r["start"]) < day
+    }
+    current = (
+        {item.pk: phase_on(item, day) for item in records(ws).filter(pk__in=enquiries)}
+        if enquiries
+        else {}
+    )
     ids = {r["target"] for r in rows if r["resource"] == "task"}
     tasks = (
         dict(Task.objects.filter(workspace=ws, pk__in=ids).values_list("pk", "title"))
@@ -71,6 +87,10 @@ def names(ws, rows):
     )
     for r in rows:
         r["subject"] = tasks.get(r["target"], "") if r["resource"] == "task" else ""
+        if r["resource"] == "enquiry" and not r.get("end"):
+            live = current.get(r["target"])
+            if live and live != r["stage"]:
+                r.update(current_stage=live, current_stage_label=stage_title("enquiry", live))
     return rows
 
 
@@ -121,7 +141,7 @@ def listing(req):
     end = f["page"] * PAGE
     rows = nsmallest(end, stream(), key=lambda row: (row["due"], row["id"]))[end - PAGE :]
     return dict(
-        results=names(book.ws, rows),
+        results=names(book.ws, rows, book.now),
         count=counts[scope or "all"],
         page=f["page"],
         size=PAGE,
@@ -187,8 +207,8 @@ def detail(req, key, target):
             .defer("basis")
         )
         transfers.extend(allocation_info(a, book.people, book.now, history=True) for a in entries)
-    work = one(book.ws, key, target, book.now, book.people) if not last.until else None
-    item = names(book.ws, [book.item(last)])[0]
+    work = one(book.ws, key, target, book.now, book.people, prior=last) if not last.until else None
+    item = names(book.ws, [dict(book.item(last), end=last.until)], book.now)[0]
     if last.until:
         item.update(
             seconds=seconds(last.phase_at, last.until),
@@ -370,7 +390,7 @@ def bottlenecks(req):
         totals={**scope, **accepted_baseline([n for values in completed.values() for n in values])},
         order=order,
         groups=groups,
-        results=names(req.workspace, examples),
+        results=names(req.workspace, examples, now),
         page=f["page"],
         size=PAGE,
         count=scope["count"],

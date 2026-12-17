@@ -50,6 +50,8 @@ export type Subject = {
   subject: string
   stage: string
   stage_label: Phrase
+  current_stage?: string
+  current_stage_label?: Phrase
   label: Phrase
   shipment_number: string
   seconds: number
@@ -111,6 +113,7 @@ export type Command = "propose" | "accept" | "decline" | "withdraw" | "wait" | "
 export type Detail = {
   item: Item
   ended: string | null
+  recheck_offer: boolean
   actions: Command[]
   candidates: Person[]
   basis: string

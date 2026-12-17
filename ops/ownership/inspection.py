@@ -12,7 +12,7 @@ from .catalog import catalogue
 from .ledger import invalid_offer
 from .models import DutyOffer, DutyRoster, DutySpan
 from .roster import resolve, serving
-from .sources import fetch
+from .sources import fetch, one
 
 
 @consistent_read
@@ -89,7 +89,7 @@ def inspect_office(ws):
             if not spec.tracked(ws):
                 continue
             counts["sources"] += 1
-            for work in fetch(ws, key, None, now, people):
+            for work in fetch(ws, key, None, now, people, existing=opened):
                 counts["active"] += 1
                 ref = key, work.target
                 span = opened.pop(ref, None)
@@ -97,7 +97,17 @@ def inspect_office(ws):
                     fail("missing_holder", *ref)
                     continue
                 if (offer := offers.get(ref)) and invalid_offer(offer, span, work, people):
-                    fail("outdated_offer", *ref)
+                    # Expiry blocks acceptance. Only classify it as a calendar
+                    # change if the recorded offer still verifies on its issue day.
+                    original = None
+                    if key == "enquiry" and timezone.localdate(
+                        offer.requested_at
+                    ) < timezone.localdate(now):
+                        original = one(ws, key, work.target, offer.requested_at, people, prior=span)
+                    if original and not invalid_offer(offer, span, original, people):
+                        counts["offers_to_recheck"] += 1
+                    else:
+                        fail("outdated_offer", *ref)
                 if work.stage != span.stage:
                     fail("stage_changed", *ref)
                 if roster:

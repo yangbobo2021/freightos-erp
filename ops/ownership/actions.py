@@ -104,11 +104,12 @@ def panel(req, book, span, work):
     pending = book.offers.get(span.pk)
     actions = []
     eligible = []
+    recheck = bool(work and pending and invalid_offer(pending, span, work, book.people))
     if work and work.stage == span.stage:
         if pending:
             if actor.pk == pending.recipient_id:
                 actions.append("decline")
-                if not invalid_offer(pending, span, work, book.people) and writeable(work, book.ws):
+                if not recheck and writeable(work, book.ws):
                     actions.append("accept")
             if can_control:
                 actions.append("withdraw")
@@ -123,7 +124,9 @@ def panel(req, book, span, work):
                             actions.append("take")
                 if eligible:
                     actions.append("propose")
-    return dict(actions=actions, candidates=eligible, basis=basis(book, span, work))
+    return dict(
+        actions=actions, candidates=eligible, basis=basis(book, span, work), recheck_offer=recheck
+    )
 
 
 def propose(req, book, span, work, person, reason):
@@ -202,7 +205,7 @@ def change(req, resource, target):
     book.targets = [target]
     span = book.get(req, resource, target)
     check_version(req, span)
-    work = one(req.workspace, resource, target, book.now, book.people)
+    work = one(req.workspace, resource, target, book.now, book.people, prior=span)
     if span.until or not work or data["basis"] != basis(book, span, work):
         raise Conflict("办理依据已更新，请重新核对人员、期限和来源。")
     allowed = panel(req, book, span, work)["actions"]
@@ -255,7 +258,7 @@ def change(req, resource, target):
         )
     else:
         take_source(req, work, reason)
-        latest = one(req.workspace, resource, target, book.now, book.people)
+        latest = one(req.workspace, resource, target, book.now, book.people, prior=span)
         if not latest or latest.stage != work.stage or not latest.permits(req.member):
             raise Conflict()
         holder = Holder(

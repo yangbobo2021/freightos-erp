@@ -142,6 +142,16 @@ def phase(item, case, opp, today):
     return "source"
 
 
+def phase_on(item, day):
+    """Evaluate the same facts on a given local business date without changing the file."""
+    return phase(
+        item,
+        getattr(item, "rfq", None) or RfqFile(version=0),
+        getattr(item, "opportunity", None),
+        day,
+    )
+
+
 def reference(item):
     # Also detects an opportunity or alternative created without revising the original.
     opp = getattr(item, "opportunity", None)

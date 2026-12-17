@@ -206,7 +206,7 @@ def review_rights(spec, obj):
     return None
 
 
-def source(ws, key, obj, now, people, *, gaps=()):
+def source(ws, key, obj, now, people, *, gaps=(), prior=None):
     spec = catalogue()[key]
     if not spec.tracked(ws) or obj.workspace_id != ws.pk:
         return None
@@ -245,7 +245,7 @@ def source(ws, key, obj, now, people, *, gaps=()):
         params["batch"] = obj.line.batch_id
     path = spec.path.format(**params)
     if key == "enquiry":
-        from ..rfq.progress import manager, project
+        from ..rfq.progress import manager, phase_on, project
 
         row = project(obj, now, role=Role.ADMIN)
         if not row["active"]:
@@ -261,6 +261,14 @@ def source(ws, key, obj, now, people, *, gaps=()):
             getattr(getattr(obj, "opportunity", None), "version", 0),
         )
         v = max(revisions)
+        # A validity date can pass with no business write. Re-evaluate today's
+        # facts on the original entry day before attributing a change to time.
+        # Keep the observed clock, but bind any new offer to today's actual stage.
+        if prior and state != prior.stage:
+            entry = timezone.localdate(prior.phase_at)
+            if entry < timezone.localdate(now) and phase_on(obj, entry) == prior.stage:
+                revisions += (("calendar_stage", state),)
+                state = prior.stage
         if state in ("waiting", "buying", "feedback"):
             label = WAIT[state]
     elif key == "supplierbid":
@@ -451,7 +459,7 @@ def source(ws, key, obj, now, people, *, gaps=()):
     )
 
 
-def fetch(ws, key, ids, now, people):
+def fetch(ws, key, ids, now, people, *, existing=None):
     if not catalogue()[key].tracked(ws):
         return
     if key in EXCHANGE or key == "officetransfer":
@@ -477,9 +485,11 @@ def fetch(ws, key, ids, now, people):
 
             gaps = dict(disqualified(ws, part, {pk: p.role for pk, p in people.items()}))
         for obj in part:
-            if work := source(ws, key, obj, now, people, gaps=gaps):
+            prior = existing.get((key, obj.pk)) if existing is not None else None
+            if work := source(ws, key, obj, now, people, gaps=gaps, prior=prior):
                 yield work
 
 
-def one(ws, key, pk, now, people):
-    return next(fetch(ws, key, [pk], now, people), None)
+def one(ws, key, pk, now, people, *, prior=None):
+    existing = {(key, pk): prior} if prior else None
+    return next(fetch(ws, key, [pk], now, people, existing=existing), None)

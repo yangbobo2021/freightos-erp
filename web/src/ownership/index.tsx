@@ -45,7 +45,13 @@ function Row({ row: x }: { row: Item }) {
     <article className="ow-row">
       <WorkLink row={x} />
       <div>
-        <b>{t(...x.stage_label)}</b>
+        <b>{t(...(x.current_stage_label || x.stage_label))}</b>
+        {x.current_stage_label && (
+          <span>
+            {t("计时节点 · ", "Timed stage · ")}
+            {t(...x.stage_label)}
+          </span>
+        )}
         <span>
           {t("已停留 ", "Elapsed ")}
           {elapsed(t, x.seconds)}

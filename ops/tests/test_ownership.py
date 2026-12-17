@@ -194,6 +194,60 @@ class Handover(ResponsibilityCase):
             **head,
         )
 
+    def test_elapsed_validity_blocks_stale_acceptance_without_resetting_the_stage(self):
+        from zoneinfo import ZoneInfo
+
+        from ops.ownership.inspection import inspect_office
+
+        _, mail = self.data()
+        day = self.today + timedelta(days=1)
+        self.price["valid_until"] = str(day)
+        self.quote(mail)
+        original = self.current(mail)
+        self.assertEqual(original.stage, "approval")
+        self.act(mail, "propose", recipient=self.sales.pk)
+        self.use(self.employee, self.workspace)
+        before = self.read(mail)
+        self.assertIn("accept", before["actions"])
+        midnight = datetime.combine(
+            day + timedelta(days=1), datetime.min.time(), ZoneInfo(self.workspace.time_zone)
+        )
+        with patch("django.utils.timezone.now", return_value=midnight.astimezone(UTC)):
+            self.use(self.employee, self.workspace)
+            self.assertEqual(self.desk(mail)["stage"], "expired")
+            latest = self.read(mail)
+            self.assertTrue(latest["recheck_offer"])
+            self.assertNotIn("accept", latest["actions"])
+            self.assertIn("decline", latest["actions"])
+            self.assertNotEqual(before["basis"], latest["basis"])
+            self.assertEqual(latest["item"]["current_stage"], "expired")
+            self.assertEqual(latest["item"]["stage"], "approval")
+            self.assertEqual(latest["item"]["member"], original.owner_id)
+            self.act(mail, "accept", read=before, status=409)
+            self.act(mail, "accept", read=latest, status=409)
+            report = inspect_office(self.workspace)
+            self.assertTrue(report["ok"], report)
+            self.assertEqual(report["counts"]["offers_to_recheck"], 1)
+            self.assertEqual(self.current(mail).pk, original.pk)
+            self.use(self.owner, self.workspace)
+            for path in ("responsibilities", "responsibilities/bottlenecks"):
+                rows = self.call("get", path, dict(resource="enquiry"))["results"]
+                entry = next(r for r in rows if r["stage"] == "approval")
+                self.assertEqual(entry["current_stage"], "expired")
+                self.assertFalse(any("current_stage" in r for r in rows if r.get("end")))
+            self.act(mail, "withdraw")
+            self.act(mail, "propose", recipient=self.sales.pk)
+            self.use(self.employee, self.workspace)
+            self.assertFalse(self.read(mail)["recheck_offer"])
+            self.act(mail, "accept")
+            accepted = self.current(mail)
+            self.assertEqual(accepted.owner_id, self.sales.pk)
+            self.assertEqual(
+                (accepted.phase, accepted.phase_at, accepted.expected),
+                (original.phase, original.phase_at, original.expected),
+            )
+            self.assertTrue(inspect_office(self.workspace)["ok"])
+
     def test_operator_reconciliation_rejects_out_of_band_offer_drift_without_discarding_it(self):
         from ops.ownership.inspection import inspect_office
         from ops.ownership.models import DutyOffer

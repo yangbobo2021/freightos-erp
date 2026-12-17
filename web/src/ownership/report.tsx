@@ -69,6 +69,12 @@ function Sample({ row: x }: { row: Example }) {
         <b>
           {t(...x.stage_label)} · {x.owner}
         </b>
+        {x.current_stage_label && (
+          <span>
+            {t("当前状态 · ", "Current status · ")}
+            {t(...x.current_stage_label)}
+          </span>
+        )}
         <span>
           {timestamp(x.start)} → {x.end ? timestamp(x.end) : t("现在", "Now")}
         </span>
