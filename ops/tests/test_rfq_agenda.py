@@ -23,6 +23,7 @@ class EnquiryReminders(DeskTools, IntakeCase):
 
     def amended(self, received, *, sale_first):
         with patch("django.utils.timezone.now", return_value=received):
+            self.use(self.owner, self.workspace)
             path, item = self.data()
             deal = self.create(
                 "pipeline",
@@ -70,6 +71,7 @@ class EnquiryReminders(DeskTools, IntakeCase):
 
     def test_issued_offer_only_replaces_the_reminder_for_roles_who_can_follow_it(self):
         with patch("django.utils.timezone.now", return_value=self.boundary):
+            self.use(self.owner, self.workspace)
             _, item = self.data()
             owner = Membership.objects.get(user=self.owner, workspace=self.workspace)
             self.command(self.desk(item), "assign", dict(owner=owner.pk, evidence="On duty"))

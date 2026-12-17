@@ -20,6 +20,23 @@ from .originals import retain
 from .seals import event_seal, operation_seal, revision_seal
 
 TRACKED = set()
+OBSERVED = set()
+PROJECTIONS = []
+
+
+def subscribe(models, projector):
+    """Participants see net source changes before commit, including bulk updates.
+
+    Auxiliary sources do not become general-purpose document history. A
+    savepoint used only for preview never calls finish().
+    """
+    for cls in models - TRACKED - OBSERVED:
+        pre_save.connect(saving, sender=cls)
+        post_save.connect(saved, sender=cls)
+        pre_delete.connect(deleting, sender=cls)
+    OBSERVED.update(models)
+    if projector not in PROJECTIONS:
+        PROJECTIONS.append(projector)
 
 
 def saving(sender, instance, raw=False, **kwargs):
@@ -134,19 +151,24 @@ def append_rows(operation, model, items, rows):
 class Journal:
     def __init__(self):
         self.writes = defaultdict(lambda: defaultdict(dict))
+        self.observed = defaultdict(lambda: defaultdict(dict))
         self.events = defaultdict(list)
         self.context = {}
         self.uid = uuid4()
         self.reason = ""
 
     def tracks(self, model):
-        return model in TRACKED or model is Audit
+        return model in TRACKED or model in OBSERVED or model is Audit
+
+    def bucket(self, item):
+        destination = self.writes if type(item) in TRACKED else self.observed
+        return destination[item.workspace_id][type(item)]
 
     def contains(self, item):
-        return item.pk in self.writes[item.workspace_id][type(item)]
+        return item.pk in self.bucket(item)
 
     def previous(self, item):
-        self.writes[item.workspace_id][type(item)].setdefault(item.pk, item)
+        self.bucket(item).setdefault(item.pk, item)
 
     def inserted(self, item):
         if item.pk is None:
@@ -154,20 +176,21 @@ class Journal:
         if isinstance(item, Audit):
             self.events[item.workspace_id].append(item.pk)
         else:
-            self.writes[item.workspace_id][type(item)].setdefault(item.pk, None)
+            self.bucket(item).setdefault(item.pk, None)
 
     def finish(self, request):
         if not connection.in_atomic_block:
             raise IntegrityError("Evidence requires a transaction.")
         main = None
-        for ws in self.writes.keys() | self.events.keys():
+        for ws in sorted(self.writes.keys() | self.events.keys() | self.observed.keys()):
             events = list(
                 Audit.objects.filter(workspace_id=ws, pk__in=self.events[ws])
                 .exclude(action__in=("model_request", "model_result"))
                 .order_by("pk")
             )
             models = self.writes.get(ws, {})
-            if not models and not events:
+            changes = {**self.observed.get(ws, {}), **models}
+            if not changes and not events:
                 continue
             local = request.workspace.pk == ws
             operation = Operation(
@@ -191,11 +214,15 @@ class Journal:
                 ],
                 happened_at=timezone.now(),
             )
+            derived = False
+            for callback in PROJECTIONS:
+                if callback(request, operation, changes, events):
+                    derived = True
             operation.seal = operation_seal(operation)
             rows = []
             for model, items in models.items():
                 append_rows(operation, model, items, rows)
-            if not rows and not events:
+            if not rows and not events and not derived:
                 continue
             operation.save()
             OperationEvent.objects.bulk_create(

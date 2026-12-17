@@ -58,7 +58,10 @@ def account(data):
 
 def initialize(company, owner, *, training=False):
     workspace = Workspace.objects.create(name=company, training=training)
-    Membership.objects.create(workspace=workspace, user=owner, role=Role.ADMIN)
+    from .ownership.models import DutyRoster
+
+    founder = Membership.objects.create(workspace=workspace, user=owner, role=Role.ADMIN)
+    DutyRoster.objects.create(workspace=workspace, primary=founder)
     Audit.objects.create(
         workspace=workspace,
         user=owner,

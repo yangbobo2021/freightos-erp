@@ -40,6 +40,7 @@ class OpsConfig(AppConfig):
         from .ncts import models as transit_packets  # noqa: F401
         from .notices import models as notice_models  # noqa: F401
         from .opening import models as opening_models  # noqa: F401
+        from .ownership import models as ownership_models  # noqa: F401
         from .payables import models as payables_models  # noqa: F401
         from .portal import models as portal_models  # noqa: F401
         from .quality import models as quality_models  # noqa: F401
@@ -59,5 +60,7 @@ class OpsConfig(AppConfig):
 
     def ready(self):
         from .application.trail import register
+        from .ownership.install import install
 
         register(self)
+        install(self)
