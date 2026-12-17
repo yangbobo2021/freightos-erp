@@ -21,6 +21,7 @@ from ..borders import decisions, handoff
 from ..continuity.gate import require_active
 from ..controls.registers import TEAM
 from ..entries import impact
+from ..facts.capture import host_write
 from ..models import Membership, Workspace
 from . import staging
 from .models import CDSTransmission
@@ -145,9 +146,10 @@ def reserve(workspace, number, actor, environment, checksum, live):
     if not live:
         return m, None
     token = authorization(m)
-    revise(m, started_at=timezone.now(), state="sending")
-    record_event(board.req, m, "cds_sending", sha256=checksum, environment=m.environment)
-    staging.tasks(board.req, m)
+    with host_write(board.req, "send_cds/reserve"):
+        revise(m, started_at=timezone.now(), state="sending")
+        record_event(board.req, m, "cds_sending", sha256=checksum, environment=m.environment)
+        staging.tasks(board.req, m)
     return m, token
 
 
@@ -188,37 +190,38 @@ def acknowledge(board, m, conversation, proof):
 def finish(workspace, number, actor, checksum, response):
     board, m = locked(workspace, number, actor)
     ensure(m.state == "sending" and m.checksum == checksum, "请人工核实本次传输。")
-    state = response.state
-    m.http_status = response.status
-    reason = response.reason
-    conversation = ""
-    if state == "sent":
-        try:
-            with transaction.atomic():
-                conversation = acknowledge(
-                    board, m, response.conversation, "CDS · 202 · " + response.conversation
-                )
-        except (APIException, IntegrityError):
-            state = "uncertain"
-            reason = "Confirm external receipt · " + response.conversation
-    revise(
-        m,
-        state=state,
-        conversation=conversation,
-        finished_at=timezone.now(),
-        response_digest=response.checksum,
-        reason=reason,
-    )
-    staging.tasks(board.req, m)
-    record_event(
-        board.req,
-        m,
-        "cds_result",
-        result=state,
-        http=m.http_status,
-        conversation=conversation,
-        sha256=m.response_digest,
-    )
+    with host_write(board.req, "send_cds/result"):
+        state = response.state
+        m.http_status = response.status
+        reason = response.reason
+        conversation = ""
+        if state == "sent":
+            try:
+                with transaction.atomic():
+                    conversation = acknowledge(
+                        board, m, response.conversation, "CDS · 202 · " + response.conversation
+                    )
+            except (APIException, IntegrityError):
+                state = "uncertain"
+                reason = "Confirm external receipt · " + response.conversation
+        revise(
+            m,
+            state=state,
+            conversation=conversation,
+            finished_at=timezone.now(),
+            response_digest=response.checksum,
+            reason=reason,
+        )
+        staging.tasks(board.req, m)
+        record_event(
+            board.req,
+            m,
+            "cds_result",
+            result=state,
+            http=m.http_status,
+            conversation=conversation,
+            sha256=m.response_digest,
+        )
     return state
 
 

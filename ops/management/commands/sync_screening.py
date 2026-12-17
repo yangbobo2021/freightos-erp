@@ -8,13 +8,13 @@ from types import SimpleNamespace
 import httpx
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
-from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from ops.access import LEADS, record_event
 from ops.boards.base import Board
 from ops.continuity.gate import require_active
 from ops.controls.sources import CSL, CSL_CODE, LIMIT, stage
+from ops.facts.capture import host_write
 from ops.models import Membership, Role, Workspace
 
 
@@ -99,7 +99,7 @@ class Command(BaseCommand):
                 if not member:
                     raise CommandError("Access changed before staging.")
                 request = SimpleNamespace(workspace=ws, member=member, user=member.user)
-                with timezone.override(ws.time_zone):
+                with host_write(request, "sync_screening"):
                     obj = stage(
                         Board(request), raw, values, "csl" if code == CSL_CODE else "csv", public
                     )

@@ -94,6 +94,8 @@ def apply(legacy, identity):
 
     from ops.billing.models import AccountEntry
     from ops.models import Charge, Quote, Workspace
+    from ops.ownership.inspection import inspect_office
+    from ops.ownership.models import DutyRoster, DutySpan
     from ops.rfq.models import RfqEvent, RfqFile
 
     assert not settings.PRODUCTION and os.getenv("PORTFOLD_ENV") == "test"
@@ -153,7 +155,19 @@ def apply(legacy, identity):
             )
         )
         assert not RfqEvent.objects.exists()
-        print("Preserved the original enquiry without assigning an owner or inventing targets.")
+        duty = DutySpan.objects.get(
+            workspace_id=case.workspace_id, resource="enquiry", target=case.enquiry_id
+        )
+        roster = DutyRoster.objects.get(workspace_id=case.workspace_id)
+        assert duty.owner_id == roster.primary_id and duty.owner.active
+        assert duty.partial and duty.until is None and duty.capacity == "dispatch"
+        assert duty.phase_at == duty.since and duty.dispatch_by > duty.since
+        assert duty.source_due is None
+        result = inspect_office(case.enquiry.workspace)
+        assert result["ok"], result["examples"]
+        print(
+            "Preserved the original enquiry and customer terms. Verified named dispatch from takeover."
+        )
     check = MigrationExecutor(connection)
     assert not check.migration_plan(check.loader.graph.leaf_nodes())
 

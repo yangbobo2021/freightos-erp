@@ -16,6 +16,8 @@ from ops.cds.models import CDSNotice
 from ops.cds.schemas import META, RES
 from ops.entries.guards import guard, guard_step
 from ops.models import Shipment, Stage, Task
+from ops.ownership.inspection import inspect_office
+from ops.ownership.models import DutySpan
 
 from .cds import CDSCase
 
@@ -176,6 +178,11 @@ class NoticeTests(CDSCase):
         with self.assertRaises(CommandError):
             self.pull(self.listing(key, "unpulled"), httpx.ReadTimeout("Interrupted"))
         self.assertEqual(CDSNotice.objects.get().state, "fetching")
+        history = DutySpan.objects.filter(workspace=self.workspace, resource="cdsnotice").order_by(
+            "pk"
+        )
+        self.assertEqual(history.get().stage, "fetching")
+        self.assertTrue(inspect_office(self.workspace)["ok"])
         message = self.xml(self.response("09"))
         calls = self.pull(
             self.listing(key, "pulled"), httpx.Response(200, content=message.encode())
@@ -183,6 +190,9 @@ class NoticeTests(CDSCase):
         self.assertEqual(calls[1].args[0], "/notifications/pulled/" + key)
         row = CDSNotice.objects.get()
         self.assertEqual(row.state, "pending", row.issues)
+        self.assertEqual(list(history.values_list("stage", flat=True)), ["fetching", "pending"])
+        self.assertEqual(history[0].until, history[1].since)
+        self.assertTrue(inspect_office(self.workspace)["ok"])
         self.assertEqual(bytes(row.xml), message.encode())
         calls = self.pull(self.listing(key, "pulled"))
         self.assertEqual(len(calls), 1)

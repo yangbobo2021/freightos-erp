@@ -17,6 +17,7 @@ from ops.access import record_event
 from ops.boards.base import Board
 from ops.continuity.gate import require_active
 from ops.controls.registers import TEAM
+from ops.facts.capture import host_write
 from ops.models import Membership, Workspace
 from ops.regions import COUNTRY_CODES
 from ops.tariff.parsing import BRITISH, FLOWS, LIMIT, stage
@@ -137,7 +138,7 @@ class Command(BaseCommand):
                 if not user:
                     raise CommandError("Access changed before staging.")
                 req = SimpleNamespace(workspace=ws, member=user, user=user.user)
-                with timezone.override(ws.time_zone):
+                with host_write(req, "sync_tariff"):
                     book = stage(Board(req), values, raw)
                     record_event(
                         req,

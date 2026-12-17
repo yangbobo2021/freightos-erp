@@ -9,6 +9,7 @@ from django.utils import timezone
 from ..foundation.roles import LEADS
 from ..report_read import consistent_read
 from .catalog import catalogue
+from .ledger import invalid_offer
 from .models import DutyOffer, DutyRoster, DutySpan
 from .roster import resolve, serving
 from .sources import fetch
@@ -72,18 +73,20 @@ def inspect_office(ws):
                 fail("invalid_dispatch_target", *key)
         last = span
     counts["open"] = len(opened)
+    offers = {}
     for offer in (
         DutyOffer.objects.filter(workspace=ws, state="pending").select_related("span").iterator()
     ):
         key = offer.span.resource, offer.span.target
         counts["pending"] += 1
+        offers[key] = offer
         if opened.get(key) != offer.span:
             fail("detached_offer", *key)
         if offer.recipient_id not in people or offer.sender_id not in people:
             fail("inactive_participant", *key)
     with timezone.override(ZoneInfo(ws.time_zone)):
         for key, spec in catalogue().items():
-            if not spec.allowed(ws):
+            if not spec.tracked(ws):
                 continue
             counts["sources"] += 1
             for work in fetch(ws, key, None, now, people):
@@ -93,6 +96,8 @@ def inspect_office(ws):
                 if not span:
                     fail("missing_holder", *ref)
                     continue
+                if (offer := offers.get(ref)) and invalid_offer(offer, span, work, people):
+                    fail("outdated_offer", *ref)
                 if work.stage != span.stage:
                     fail("stage_changed", *ref)
                 if roster:

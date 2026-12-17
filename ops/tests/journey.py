@@ -12,6 +12,8 @@ from django.test import override_settings
 from django.utils import timezone
 
 from ops.models import Audit, Charge, Document, Payment, Quote, Shipment
+from ops.ownership.inspection import inspect_office
+from ops.ownership.models import DutySpan
 
 from .boundary import watch_operations
 from .test_actions import Act
@@ -59,6 +61,24 @@ class Forwarder(Act, Intake):
 
     def job_record(self):
         return self.call("get", self.url)
+
+    def check_responsibilities(self, *, closed=False):
+        report = inspect_office(self.workspace)
+        self.assertTrue(report["ok"], report["examples"])
+        self.assertEqual(report["counts"]["active"], report["counts"]["open"])
+        spans = DutySpan.objects.filter(workspace=self.workspace)
+        enquiry = spans.filter(resource="enquiry", target=self.mail["id"])
+        self.assertTrue(enquiry.exists())
+        self.assertFalse(enquiry.filter(until=None).exists())
+        shipment = spans.filter(resource="shipment", target=self.pk).order_by("pk")
+        self.assertTrue(shipment.exists())
+        self.assertEqual(shipment.filter(until=None).count(), int(not closed))
+        if closed:
+            self.assertEqual(shipment.last().end_reason, "completed")
+            for bill in self.bills.values():
+                trace = spans.filter(resource="freightbill", target=bill["id"])
+                self.assertTrue(trace.filter(capacity="review").exists())
+                self.assertFalse(trace.filter(until=None).exists())
 
     def register(self, customer, mode, direction):
         if direction == "import":
@@ -267,6 +287,7 @@ class Forwarder(Act, Intake):
         self.url = f"shipments/{self.pk}"
         self.job_info = j = self.job_record()
         self.assertEqual(Shipment.objects.get().quote_id, done["quote"])
+        self.check_responsibilities()
         self.assertEqual(
             (j["packages"], j["direction"], j["mode"], j["customer"]),
             (self.pieces, direction, mode, self.owner_id),
@@ -444,7 +465,9 @@ class Forwarder(Act, Intake):
         return receipt["result"]
 
     def settle(self):
+        self.check_responsibilities()
         self.deliver()
+        self.check_responsibilities()
         self.compare_bills()
         trial = self.post_cash("AR", "Customer wire pending return")
         self.post_cash("AP", "Supplier wire")
@@ -460,6 +483,15 @@ class Forwarder(Act, Intake):
         self.assertFalse(self.call("get", brief + "/results")["evidence"]["money"]["settled"])
         self.assertEqual(self.call("get", f"bills/{self.bills['AR']['id']}")["balance"], self.sell)
         self.assertEqual(self.call("get", f"bills/{self.bills['AP']['id']}")["balance"], "0.00")
+        self.check_responsibilities()
+        self.assertTrue(
+            DutySpan.objects.filter(
+                workspace=self.workspace,
+                resource="freightbill",
+                target=self.bills["AR"]["id"],
+                until=None,
+            ).exists()
+        )
         problem = self.call("get", self.url + "/closeout")
         self.assertIn("charges", [i["key"] for i in problem["issues"]])
         close = dict(
@@ -477,6 +509,7 @@ class Forwarder(Act, Intake):
             self.preview("shipments.advance", self.job_record(), close, channel="human")
         )
         self.assertEqual(result["result"]["stage"], "closed")
+        self.check_responsibilities(closed=True)
         review = dict(
             verdict="partial",
             reason="cost",

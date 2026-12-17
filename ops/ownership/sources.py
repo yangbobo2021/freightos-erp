@@ -136,9 +136,79 @@ def first(obj, *names):
     return next((value for k in names if (value := getattr(obj, k, None)) is not None), None)
 
 
+def review_rights(spec, obj):
+    """Use the command's review roles. A draft awaiting approval is not an author task."""
+    from ..boards.base import BOARDS
+    from ..controls.models import Reviewed
+    from ..teamwork.access import next_step
+
+    board = BOARDS[spec.board]
+    key, state = obj._meta.model_name, obj.state
+    if (
+        state == "review"
+        and spec.board
+        in {
+            "broker-cases",
+            "dispatch-notices",
+            "service-cases",
+            "air-declarations",
+            "certificates",
+            "dossiers",
+            "advance-reports",
+        }
+        or key == "oceanbill"
+        and state == "sent"
+        or key == "screening"
+        and state == "submitted"
+        or key == "certificate"
+        and state == "received"
+    ):
+        # These phases use the current revision/plan or match authors. The
+        # same resolver is used by controlled tasks before a team nomination.
+        eligibility = next_step(None, board, obj)
+        return eligibility.roles, eligibility.blocked
+
+    if (
+        state == "review"
+        or state == "draft"
+        and (isinstance(obj, Reviewed) and key != "screening" or key == "portmanifest")
+        or key == "agencyaccount"
+        and state == "checking"
+        or key == "aircredential"
+        and state == "pending"
+    ):
+        command = board.commands.get("verify" if key == "aircredential" else "review")
+        if command is None:
+            command = board.commands.get("approve")
+        if command is None or command.when and not command.when(obj):
+            return None
+        roles = tuple(role for role in (command.roles or board.write) if role in board.read)
+        prior = {
+            actor
+            for field in (
+                "author",
+                "editor",
+                "prepared",
+                "applicant",
+                "actor",
+                "by",
+                "submitted_by",
+                "prepared_by",
+                "worker",
+            )
+            if (actor := getattr(obj, field + "_id", None))
+        }
+        if key == "entry":
+            prior.update(obj.invoices.filter(void_reason="").values_list("author_id", flat=True))
+            if version := obj.versions.first():
+                prior.add(version.author_id)
+        return roles, tuple(sorted(prior))
+    return None
+
+
 def source(ws, key, obj, now, people, *, gaps=()):
     spec = catalogue()[key]
-    if not spec.allowed(ws) or obj.workspace_id != ws.pk:
+    if not spec.tracked(ws) or obj.workspace_id != ws.pk:
         return None
     state = first(obj, "stage", "state", "phase", "status") or "open"
     if spec.board:
@@ -351,14 +421,9 @@ def source(ws, key, obj, now, people, *, gaps=()):
             roles = PLANNING
         if key == "seaclaim" and obj.closed_at:
             return None
-        if state == "review":
+        if rights := review_rights(spec, obj):
+            roles, excluded = rights
             review = True
-            excluded = tuple(
-                filter(
-                    None,
-                    (first(obj, "author_id", "prepared_id", "applicant_id", "actor_id", "by_id"),),
-                )
-            )
         if not bound and not review:
             who = first(obj, "operator_id", "worker_id", "author_id", "actor_id", "prepared_id")
             if not who and job:
@@ -387,7 +452,7 @@ def source(ws, key, obj, now, people, *, gaps=()):
 
 
 def fetch(ws, key, ids, now, people):
-    if not catalogue()[key].allowed(ws):
+    if not catalogue()[key].tracked(ws):
         return
     if key in EXCHANGE or key == "officetransfer":
         from .exchange import exchange_work

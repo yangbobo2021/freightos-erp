@@ -8,6 +8,8 @@ from ops.entries.guards import guard_step
 from ops.entries.models import EntryRevision, TradeInvoice
 from ops.entries.reading import extract
 from ops.models import Role, Shipment, Stage, Task
+from ops.ownership.inspection import inspect_office
+from ops.ownership.models import DutySpan
 
 from .entries import EntryCase
 
@@ -379,7 +381,12 @@ class DeclarationTests(EntryCase):
         from .profiles import change_scope
 
         c, e = self.filed_with_origin_certificate()
+        duties = DutySpan.objects.filter(workspace=self.workspace, resource="entry", target=e["id"])
+        start = duties.get(until=None)
+        self.assertEqual(start.capacity, "review")
+        self.assertNotEqual(start.owner.user_id, self.owner.pk)
         change_scope(self.workspace, "supply", reason="No new customs work")
+        self.call("get", f"responsibilities/entry/{e['id']}", status=404)
         self.assertEqual(self.workspace.retained_extensions, ["customs"])
         self.call("get", e["link"].lstrip("/"), status=404)
         self.act(c, "withdraw", dict(evidence="Issuer confirmed revocation"))
@@ -391,7 +398,12 @@ class DeclarationTests(EntryCase):
                 completed_at=None,
             ).exists()
         )
+        self.assertEqual(duties.get(until=None).phase, start.phase)
+        self.assertTrue(inspect_office(self.workspace)["ok"])
         change_scope(self.workspace, "supply", "customs", reason="Review old filing")
+        current = duties.get(until=None)
+        self.assertEqual((current.phase, current.expected), (start.phase, start.expected))
+        self.assertTrue(inspect_office(self.workspace)["ok"])
         self.review(e, 400)
         self.assertIn("申报依据已变化", str(self.view(e)))
 

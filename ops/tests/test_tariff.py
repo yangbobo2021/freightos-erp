@@ -10,6 +10,7 @@ from django.core.management import CommandError, call_command
 from rest_framework.exceptions import ValidationError
 
 from ops.models import CargoLine, Role, Shipment, Stage, Task
+from ops.ownership.models import DutySpan
 from ops.tariff.decisions import validate
 from ops.tariff.models import Classification, CodeBinding, TariffBook, TariffItem
 
@@ -210,6 +211,12 @@ class TariffTests(CustomsCase):
             entry = TariffItem.objects.get(usable=True)
             self.assertEqual(entry.hierarchy, "Books / Subheading")
             self.assertEqual(entry.book.jurisdiction, "US")
+            duty = DutySpan.objects.get(
+                workspace=self.workspace, resource="tariffbook", target=entry.book.pk, until=None
+            )
+            self.assertIn(duty.capacity, ("review", "dispatch"))
+            if duty.capacity == "review":
+                self.assertNotEqual(duty.owner_id, entry.book.author_id)
             self.assertEqual(entry.code, "4901992200")
             self.assertEqual(entry.detail["notes"], 1)
         attrs = dict(

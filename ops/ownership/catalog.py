@@ -39,6 +39,14 @@ class Source:
     def allowed(self, ws):
         return not self.board or product.available(ws, self.board)
 
+    def tracked(self, ws):
+        # Suspension revokes access, but does not finish work or reset its clock.
+        if self.allowed(ws):
+            return True
+        from ..boards.base import BOARDS
+
+        return product.tracked(ws, product.option(BOARDS[self.board]))
+
 
 def finance(label, path, states, review="", excludes=""):
     return Source(label, FINANCE, path, states, review=review, excludes=excludes, group="money")

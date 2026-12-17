@@ -919,7 +919,7 @@ def read(ctx, q):
             q.t("核对询价范围", "Check enquiry scope"),
             scope=q.prior or None,
             options=[
-                q.t("哪些询价无人认领？", "Which enquiries are unassigned?"),
+                q.t("哪些询价还待认领？", "Which enquiries are awaiting a handler?"),
                 q.t("今天收到的空运出口询价", "Air export enquiries received today"),
             ],
         )

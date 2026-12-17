@@ -75,6 +75,14 @@
 
 运维人员应能按机构独立核对在办来源、有效责任人、责任区间和待接事项，只读检查应报告差异且不得自动补写记录。
 
+### ownership-23
+
+当后台命令分阶段处理申报、回执或资料导入时，系统应随每次已提交的本地业务变更记录相应责任 [[ownership-11](#ownership-11)]，未提交的预检不得产生责任变更。
+
+### ownership-24
+
+当机构关闭尚存业务记录的扩展时，系统应维持原责任及计时并按岗位变更处理失效人员，继续阻止经责任入口访问停用的扩展 [[scope-6](scope.md#scope-6)]。
+
 ## 内部行为
 
 ### ownership-14
@@ -98,3 +106,7 @@
 ### ownership-22
 
 集成测试应核对机构交接的可见范围和待办解除 [[ownership-18](#ownership-18)]、完整样本 [[ownership-19](#ownership-19)]、分项超时 [[ownership-20](#ownership-20)] 和对账不改写 [[ownership-21](#ownership-21)]。
+
+### ownership-25
+
+集成测试应验证后台命令 [[ownership-23](#ownership-23)] 的预检、中断和回滚，以及关闭扩展期间 [[ownership-24](#ownership-24)] 的权限和计时连续性。

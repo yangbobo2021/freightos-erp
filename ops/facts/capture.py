@@ -5,6 +5,7 @@ import json
 from collections import defaultdict
 from contextlib import contextmanager
 from datetime import datetime
+from types import SimpleNamespace
 from uuid import uuid4
 
 from django.core.serializers.json import DjangoJSONEncoder
@@ -242,3 +243,24 @@ def recording():
         yield journal
     finally:
         active_write.reset(token)
+
+
+@contextmanager
+def host_write(request, path):
+    """Bind one already-authorized local step. Keep network I/O outside the transaction."""
+    if not connection.in_atomic_block:
+        raise IntegrityError("A host operation requires an atomic business write.")
+    with timezone.override(request.workspace.time_zone):
+        if active_write.get() is not None:
+            yield
+            return
+        context = SimpleNamespace(
+            workspace=request.workspace,
+            user=request.user,
+            member=request.member,
+            method="HOST",
+            path=path,
+        )
+        with recording() as journal:
+            yield
+            journal.finish(context)

@@ -194,6 +194,22 @@ class Handover(ResponsibilityCase):
             **head,
         )
 
+    def test_operator_reconciliation_rejects_out_of_band_offer_drift_without_discarding_it(self):
+        from ops.ownership.inspection import inspect_office
+        from ops.ownership.models import DutyOffer
+
+        mail = self.send(self.letter)
+        self.act(mail, "propose", recipient=self.sales.pk)
+        self.assertTrue(inspect_office(self.workspace)["ok"])
+        DutyOffer.objects.filter(workspace=self.workspace).update(basis="0" * 64)
+        report = inspect_office(self.workspace)
+        self.assertEqual(report["failures"], {"outdated_offer": 1})
+        self.use(self.employee, self.workspace)
+        current = self.read(mail)
+        self.assertNotIn("accept", current["actions"])
+        self.assertEqual(current["item"]["member"], self.admin.pk)
+        self.assertEqual(current["offers"][0]["state"], "pending")
+
     def test_handover_continuity_late_acceptance_and_idempotency(self):
         from uuid import uuid4
 
@@ -454,3 +470,104 @@ class Elapsed(BillCase):
                 first["groups"][0]["late_seconds"],
                 sum(row["late_seconds"] for row in first["results"] + next_["results"]),
             )
+
+    def test_overlapping_dispatch_handover_and_carrier_wait_on_one_ocean_job(self):
+        from zoneinfo import ZoneInfo
+
+        zone = ZoneInfo(self.workspace.time_zone)
+        day = timezone.localdate(timezone=zone) + timedelta(days=1)
+        start = datetime.combine(day, datetime.min.time(), tzinfo=zone) + timedelta(hours=18)
+        ship = self.jobs[0]["id"]
+        operator = self.member("ops")
+        dispatcher = Membership.objects.get(workspace=self.workspace, user=self.owner)
+        shift = Membership.objects.get(workspace=self.workspace, user=operator)
+
+        def at(minutes):
+            return patch(
+                "django.utils.timezone.now",
+                return_value=(start + timedelta(minutes=minutes)).astimezone(UTC),
+            )
+
+        def add(subject, *, owner=None, due=day):
+            data = dict(shipment=ship, title=subject, due_on=str(due))
+            if owner:
+                data["owner"] = owner
+            return self.create("tasks", data)
+
+        with at(0):
+            self.use(self.owner, self.workspace)
+            task = add("Confirm reefer set point")
+            path = f"responsibilities/task/{task['id']}"
+            parallel = [
+                add(name, owner=dispatcher.pk)
+                for name in ("Broker mandate", "Packing list", "Terminal evidence")
+            ]
+
+        def record(action, reason, **extra):
+            current = self.call("get", path)
+            self.call(
+                "post",
+                path,
+                dict(action=action, reason=reason, basis=current["basis"], **extra),
+                version=current["item"]["version"],
+            )
+
+        with at(30):
+            record("propose", "Reefer shift", recipient=shift.pk)
+        for minute, item in zip((30, 60, 90), parallel, strict=True):
+            with at(minute):
+                self.call(
+                    "post",
+                    f"tasks/{item['id']}/complete",
+                    dict(resolution="Verified"),
+                    version=item["version"],
+                )
+        with at(149):
+            old = self.call("get", path)["item"]
+            self.assertTrue(old["pending"]["late"])
+            self.assertEqual(old["member"], dispatcher.pk)
+        with at(150):
+            self.use(operator, self.workspace)
+            record("accept", "I have the release order")
+        with at(180):
+            record("wait", "Waiting for carrier | Container 1")
+        with at(660):
+            self.use(operator, self.workspace)
+            record("resume", "Carrier confirmed the temperature")
+        with at(900):
+            self.use(self.owner, self.workspace)
+            add("Loading list", owner=dispatcher.pk, due=day + timedelta(days=1))
+        with at(960):
+            report = self.call(
+                "get", "responsibilities/bottlenecks", dict(shipment=ship, resource="task")
+            )
+            detail = self.call("get", path)
+        self.assertEqual(detail["item"]["member"], shift.pk)
+        history = detail["history"]
+        self.assertEqual([i["seconds"] for i in history], [9000, 1800, 28800, 18000])
+        self.assertEqual(history[2]["waiting_label"], ["Waiting for carrier | Container 1"] * 2)
+        self.assertEqual(len({s["phase"] for s in history}), 1)
+        totals = report["totals"]
+        for k, v in dict(
+            count=5,
+            open=2,
+            ended=3,
+            changes=1,
+            measured=3,
+            mean_seconds=3600,
+            p90_seconds=5400,
+            late=1,
+        ).items():
+            self.assertEqual(totals[k], v, k)
+        first = report["results"][0]
+        self.assertEqual(first["target"], task["id"])
+        for k, m in dict(
+            seconds=960,
+            late_seconds=600,
+            waiting_seconds=480,
+            dispatch_seconds=150,
+            dispatch_late_seconds=90,
+            handover_seconds=120,
+            handover_late_seconds=60,
+        ).items():
+            self.assertEqual(first[k], m * 60, k)

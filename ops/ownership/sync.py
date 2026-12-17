@@ -11,9 +11,8 @@ from django.utils import timezone
 
 from ..foundation.fingerprints import digest
 from ..foundation.models import Workspace
-from ..foundation.roles import LEADS
 from .catalog import EXCHANGE, catalogue, model
-from .ledger import Clock, current, decide, offer_basis
+from .ledger import Clock, current, decide, invalid_offer
 from .models import DutyOffer, DutyRoster
 from .roster import roster, serving
 from .sources import fetch
@@ -111,7 +110,7 @@ def reconcile(clock, targets=None):
     previous = current(ws, targets)
     if targets is None:
         # Include pre-upgrade rows, even when they had never been explicitly assigned.
-        targets = {k: None for k, spec in catalogue().items() if spec.allowed(ws)}
+        targets = {k: None for k, spec in catalogue().items() if spec.tracked(ws)}
 
     def items():
         from .exchange import exchange_work
@@ -136,18 +135,9 @@ def reconcile(clock, targets=None):
             # A contact can revise an enquiry without changing its stage or
             # clock. Do not leave an offer exposed that can no longer be accepted.
             if offer := offers.get((work.resource, work.target)):
-                member = clock.people.get(offer.recipient_id)
-                sender = clock.people.get(offer.sender_id)
-                if (
-                    not work.permits(member)
-                    or member.version != offer.recipient_version
-                    or not sender
-                    or (sender.pk != offer.span.owner_id and sender.role not in LEADS)
-                ):
-                    decide(offer, "ineligible", clock.actor, clock.now, "membership_changed")
-                elif offer.basis != offer_basis(offer.span, work, sender, member):
-                    decide(offer, "superseded", clock.actor, clock.now, "source_changed")
-                if offer.state != "pending":
+                if invalid := invalid_offer(offer, offer.span, work, clock.people):
+                    state, reason = invalid
+                    decide(offer, state, clock.actor, clock.now, reason)
                     invalidated.append((offer.pk, offer.state))
             yield work
 

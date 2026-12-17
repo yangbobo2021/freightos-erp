@@ -12,7 +12,10 @@ from django.utils import timezone
 
 from ops.borders.models import FilingEvent
 from ops.cds.models import CDSTransmission
+from ops.facts.models import Operation
 from ops.models import Audit, Task
+from ops.ownership.inspection import inspect_office
+from ops.ownership.models import DutySpan
 
 from .cds import CDSCase
 
@@ -46,6 +49,53 @@ class GatewayTests(CDSCase):
             call_command("send_cds", stdout=stream, **{**self.identity, "send": True, **options})
         return stream.getvalue()
 
+    def current_stage(self):
+        check = inspect_office(self.workspace)
+        self.assertTrue(check["ok"], check["examples"])
+        return DutySpan.objects.filter(
+            workspace=self.workspace, resource="cdstransmission", target=self.request.pk, until=None
+        ).first()
+
+    def test_claim_and_result_keep_separate_durable_duties_on_failed_local_commit(self):
+        before = self.current_stage()
+        self.assertEqual(before.stage, "approved")
+        self.invoke(send=False, prefix={})
+        self.assertEqual(self.current_stage(), before)
+        calls = Operation.objects.filter(
+            workspace=self.workspace, source__startswith="HOST send_cds/"
+        )
+        self.assertFalse(calls.exists())
+        with patch("ops.cds.transport.httpx.Client.post", return_value=self.receipt) as post:
+            with patch("ops.ownership.sync.reconcile", side_effect=RuntimeError("rollback claim")):
+                with self.assertRaisesRegex(RuntimeError, "rollback claim"):
+                    self.invoke()
+            self.assertEqual(self.current_stage(), before)
+            self.assertFalse(calls.exists())
+            post.assert_not_called()
+
+            def answer(*args, **kwargs):
+                self.assertEqual(self.current_stage().stage, "sending")
+                return self.receipt
+
+            post.side_effect = answer
+            from ops.ownership.sync import reconcile
+
+            def fail_result(clock, targets=None):
+                stamp = reconcile(clock, targets)
+                if FilingEvent.objects.exists():
+                    raise RuntimeError("rollback receipt")
+                return stamp
+
+            with patch("ops.ownership.sync.reconcile", side_effect=fail_result):
+                with self.assertRaisesRegex(RuntimeError, "rollback receipt"):
+                    self.invoke()
+            self.assertFalse(FilingEvent.objects.exists())
+            self.assertEqual(self.current_stage().stage, "sending")
+            self.assertEqual(calls.get().source, "HOST send_cds/reserve")
+            with self.assertRaises(CommandError):
+                self.invoke()
+            post.assert_called_once()
+
     def test_send_only_approved_environment_and_exact_bytes_once(self):
         with patch("ops.cds.transport.httpx.Client.post", return_value=self.receipt) as post:
             self.assertIn("no transmission", self.invoke(send=False, prefix={}))
@@ -76,6 +126,22 @@ class GatewayTests(CDSCase):
         self.assertEqual(self.extra(self.f)["state"], "sent")
         self.assertFalse(self.extra(self.f)["authority_ref"])
         self.assertEqual(FilingEvent.objects.get().channel, "cds")
+        self.assertIsNone(self.current_stage())
+        stages = DutySpan.objects.filter(
+            workspace=self.workspace, resource="cdstransmission", target=self.request.pk
+        ).order_by("pk")
+        self.assertEqual(
+            list(stages.values_list("stage", flat=True)), ["draft", "approved", "sending"]
+        )
+        self.assertEqual(stages[0].capacity, "review")
+        self.assertNotEqual(stages[0].owner_id, self.request.author_id)
+        self.assertEqual(stages[1].until, stages[2].since)
+        self.assertEqual(
+            Operation.objects.get(uid=stages[2].operation).source, "HOST send_cds/reserve"
+        )
+        self.assertEqual(
+            Operation.objects.get(uid=stages[2].end_operation).source, "HOST send_cds/result"
+        )
         self.assertNotIn(
             self.channel["PORTFOLD_CDS_ACCESS_TOKEN"], str(list(Audit.objects.values("changes")))
         )
@@ -90,6 +156,7 @@ class GatewayTests(CDSCase):
                     self.invoke()
             post.assert_called_once()
         self.assertEqual(self.extra(self.m)["state"], "uncertain")
+        self.assertEqual(self.current_stage().stage, "uncertain")
         self.send(self.f, code=400)
         self.act(self.m, "recall", self.note, 400)
         data = dict(outcome="received", **self.note)

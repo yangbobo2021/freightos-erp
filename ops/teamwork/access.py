@@ -167,6 +167,7 @@ def requirements(task):
 
 
 def next_step(task, board, obj):
+    """Resolve action rights. A record-only review has no reminder-specific source."""
     slug = board.slug
 
     def need(code, *blocked):
@@ -342,7 +343,7 @@ def next_step(task, board, obj):
             return need("review", item.author_id) if item else Eligibility()
         return need({"ready": "send", "sent": "receive"}.get(obj.state, "supply"))
     if slug == "advance-reports":
-        if task.source == "advance-change" and obj.state not in ("review", "draft"):
+        if obj.state not in ("review", "draft") and task.source == "advance-change":
             return need("amend")
         if obj.state == "review":
             return need("review", obj.editor_id)

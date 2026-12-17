@@ -9,6 +9,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from ..foundation.fingerprints import digest
+from ..foundation.roles import LEADS
 from .models import DutyOffer, DutySpan
 from .roster import name, resolve
 
@@ -52,6 +53,21 @@ def offer_basis(span, work, sender, recipient):
     return digest(
         [evidence(span), asdict(work), sender.pk, sender.version, recipient.pk, recipient.version]
     )
+
+
+def invalid_offer(offer, span, work, people):
+    """An expired response window is a late response, not a silent reassignment."""
+    member, sender = people.get(offer.recipient_id), people.get(offer.sender_id)
+    if (
+        not work.permits(member)
+        or member.version != offer.recipient_version
+        or not sender
+        or (sender.pk != span.owner_id and sender.role not in LEADS)
+    ):
+        return "ineligible", "membership_changed"
+    if offer.span_id != span.pk or offer.basis != offer_basis(span, work, sender, member):
+        return "superseded", "source_changed"
+    return None
 
 
 def key(span):

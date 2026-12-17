@@ -11,6 +11,7 @@ from ops.controls.models import PotentialMatch, Screening, ScreeningList
 from ops.controls.service import guard
 from ops.controls.sources import CSL_KEYS, index
 from ops.models import Role, Shipment, Task
+from ops.ownership.models import DutySpan
 
 from .air import AirCase
 
@@ -255,6 +256,12 @@ class TradeTests(AirCase):
         run(csv, "1")
         release = ScreeningList.objects.get()
         self.assertTrue(release.fetched)
+        duty = DutySpan.objects.get(
+            workspace=self.workspace, resource="screeninglist", target=release.pk, until=None
+        )
+        self.assertIn(duty.capacity, ("review", "dispatch"))
+        if duty.capacity == "review":
+            self.assertNotEqual(duty.owner_id, release.author_id)
         self.assertEqual(release.state, "draft")
         self.assertEqual(len(index(self.workspace.pk, release.pk, release.checksum, "csl")[1]), 3)
         with self.assertRaises(CommandError):

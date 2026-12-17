@@ -12,7 +12,7 @@ from ..access import LEADS, Conflict, check_version, record_event, require, revi
 from ..foundation.fingerprints import digest
 from ..foundation.tracking import active_write
 from .catalog import model
-from .ledger import Clock, decide, evidence, offer_basis
+from .ledger import Clock, decide, evidence, invalid_offer, offer_basis
 from .models import DutyOffer
 from .read import Book
 from .roster import Holder, configuration, stamp
@@ -108,13 +108,7 @@ def panel(req, book, span, work):
         if pending:
             if actor.pk == pending.recipient_id:
                 actions.append("decline")
-                sender = book.people.get(pending.sender_id)
-                if (
-                    sender
-                    and pending.basis == offer_basis(span, work, sender, actor)
-                    and work.permits(actor)
-                    and writeable(work, book.ws)
-                ):
+                if not invalid_offer(pending, span, work, book.people) and writeable(work, book.ws):
                     actions.append("accept")
             if can_control:
                 actions.append("withdraw")

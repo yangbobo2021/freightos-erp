@@ -8,6 +8,7 @@ from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
 from ..boards.freight import ensure
+from ..facts.capture import host_write
 from . import inbound, schemas, staging, transport
 
 
@@ -60,15 +61,16 @@ def identify(target, environment):
 def reserve(target, conversation, queue, limit):
     board, m = transport.locked(*target)
     ensure(m.state == "sent" and conversation == m.conversation, "传输会话已变化。")
-    existing = dict(m.notices.filter(source="pull").values_list("reference", "state"))
-    pending = []
-    for identifier, stage in queue.items():
-        if identifier not in existing:
-            inbound.begin(board, m, identifier, "pull")
-        elif existing[identifier] != "fetching":
-            continue
-        if len(pending) < limit:
-            pending.append((identifier, stage))
+    with host_write(board.req, "pull_cds/reserve"):
+        existing = dict(m.notices.filter(source="pull").values_list("reference", "state"))
+        pending = []
+        for identifier, stage in queue.items():
+            if identifier not in existing:
+                inbound.begin(board, m, identifier, "pull")
+            elif existing[identifier] != "fetching":
+                continue
+            if len(pending) < limit:
+                pending.append((identifier, stage))
     return pending
 
 
@@ -78,7 +80,8 @@ def save(target, conversation, identifier, data):
     ensure(m.state == "sent" and conversation == m.conversation, "传输会话已变化。")
     n = m.notices.get(reference=identifier, source="pull")
     if n.state == "fetching":
-        inbound.store(board, n, data)
+        with host_write(board.req, "pull_cds/receive"):
+            inbound.store(board, n, data)
         return n.state
     return "existing"
 
