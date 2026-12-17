@@ -1,17 +1,6 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { lazy, Suspense, useLayoutEffect, useRef } from "react"
-import {
-  leads,
-  desk,
-  finance,
-  ops,
-  commercial,
-  sales,
-  auditors,
-  staff,
-  setOfficeZone,
-  setCurrencyPlaces,
-} from "./labels"
+import { type ReactElement, lazy, Suspense, useLayoutEffect, useRef } from "react"
+import { commercial, staff, setOfficeZone, setCurrencyPlaces } from "./labels"
 import { startTransition, useState, useCallback, useEffect } from "react"
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom"
 import {
@@ -64,8 +53,8 @@ import {
   type MenuRequest,
   type Notice,
 } from "./api"
-import type { Session, Workspace, Overview, Ports, Member, Kind } from "./types"
-import { labels, roles, type T } from "./labels"
+import type { Session, Workspace, Overview, Ports, Member } from "./types"
+import { roles, type T } from "./labels"
 import { Brand, Load } from "./ui"
 import { DeskProvider } from "./companion/view"
 import { sectionOf, useRail } from "./rail"
@@ -77,7 +66,6 @@ import "./detail.css"
 import "./workspace.css"
 
 import Studio from "./studio"
-import { noticeAccess } from "./carrier/detect"
 import { Decisions } from "./agenda"
 const Assistant = lazy(() => import("./assistant").then((m) => ({ default: m.Assistant })))
 const Details = lazy(() => import("./detail").then((m) => ({ default: m.Details })))
@@ -120,89 +108,59 @@ const AirCharges = lazy(() => import("./aircharges"))
 const Capacity = lazy(() => import("./capacity"))
 const AirRecovery = lazy(() => import("./airrecovery"))
 type Navigation = [string, LucideIcon, [string, string], number?]
+const icons: Record<string, LucideIcon> = {
+  home: LayoutDashboard,
+  studio: Sparkles,
+  rfqs: MessagesSquare,
+  inbox: Inbox,
+  decisions: CircleAlert,
+  responsibilities: UserRoundCheck,
+  explore: PanelsTopLeft,
+  bills: Files,
+  analytics: ChartNoAxesCombined,
+  performance: ChartNoAxesCombined,
+  work: LayoutGrid,
+  "work.air-files": Plane,
+  shipments: Ship,
+  consols: Boxes,
+  "carrier-notices": CalendarClock,
+  handover: ArrowLeftRight,
+  containers: Container,
+  documents: FileCheck2,
+  map: Map,
+  customers: Users,
+  pipeline: Target,
+  rates: BookOpenCheck,
+  quotes: FileSpreadsheet,
+  charges: ReceiptText,
+  tasks: ClipboardList,
+  rules: Workflow,
+  audit: Network,
+}
+
 function navigation(
   t: T,
   info: Overview | undefined,
-  audit: boolean,
+  workspace: Workspace,
   billing: boolean,
-  planning: boolean,
-  reporting: boolean,
-  handover: boolean,
-  notices: boolean,
-  enquiries: boolean,
 ): [string, Navigation[]][] {
-  const entry = (kind: Kind, icon: LucideIcon, count?: number): Navigation => [
-    "/" + kind,
-    icon,
-    labels[kind],
-    count,
-  ]
-  return [
-    [
-      "",
-      [
-        ["/", LayoutDashboard, ["运营总览", "Overview"]],
-        ...(planning ? [["/studio", Sparkles, ["智能作业台", "AI workbench"]] as Navigation] : []),
-        ...(enquiries ? [["/rfqs", MessagesSquare, ["客户询价", "Enquiries"]] as Navigation] : []),
-        entry("inbox", Inbox, info?.mail),
-        ["/decisions", CircleAlert, ["待处理", "Action center"], info?.urgent],
-        ...(planning
-          ? [["/responsibilities", UserRoundCheck, ["责任与时效", "Work ownership"]] as Navigation]
-          : []),
-        ["/explore", PanelsTopLeft, ["业务视图", "Business views"]],
-        ...(billing ? [["/bills", Files, ["业务账单", "Bills"]] as Navigation] : []),
-        ...(reporting
-          ? [
-              [
-                billing ? "/analytics" : "/performance",
-                ChartNoAxesCombined,
-                billing ? ["经营分析", "Analytics"] : ["运营分析", "Operations analytics"],
-              ] as Navigation,
-            ]
-          : []),
-      ],
-    ],
-    [
-      t("业务管理", "Operations"),
-      [
-        ["/work", LayoutGrid, ["业务目录", "Workspaces"]],
-        ["/work/air-files", Plane, ["空运中心", "Air freight"]],
-        entry("shipments", Ship),
-        entry("consols", Boxes),
-        ...(notices
-          ? [["/carrier-notices", CalendarClock, ["承运通知", "Carrier notices"]] as Navigation]
-          : []),
-        ...(handover
-          ? [["/handover", ArrowLeftRight, ["机构交接", "Office transfers"]] as Navigation]
-          : []),
-        entry("containers", Container),
-        entry("documents", FileCheck2),
-        ["/map", Map, ["航线地图", "Route map"]],
-      ],
-    ],
-    [
-      billing ? t("销售与财务", "Commercial") : t("客户资料", "Customers"),
-      [
-        entry("customers", Users),
-        ...(billing
-          ? ([
-              ["/pipeline", Target, ["销售机会", "Opportunities"]],
-              entry("rates", BookOpenCheck),
-              entry("quotes", FileSpreadsheet),
-              ["/charges", ReceiptText, ["费用结算", "Charges"]],
-            ] as Navigation[])
-          : []),
-      ],
-    ],
-    [
-      t("团队协作", "Team"),
-      [
-        entry("tasks", ClipboardList),
-        entry("rules", Workflow),
-        ...(audit ? [entry("audit", Network)] : []),
-      ],
-    ],
-  ]
+  const names = {
+    main: "",
+    operations: t("业务管理", "Operations"),
+    commercial: billing ? t("销售与财务", "Commercial") : t("客户资料", "Customers"),
+    team: t("团队协作", "Team"),
+  }
+  const sections: Record<string, Navigation[]> = {}
+  for (const entry of workspace.navigation.rail) {
+    const items = (sections[entry.group] ??= [])
+    items.push([
+      entry.path,
+      icons[entry.key] || LayoutGrid,
+      entry.name,
+      entry.count ? info?.[entry.count] : undefined,
+    ])
+  }
+  return Object.entries(sections).map(([group, items]) => [names[group as keyof typeof names], items])
 }
 
 function OfficeMenu({
@@ -313,26 +271,11 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
   const billing = commercial.includes(workspace.role)
   const reporting =
     staff.includes(workspace.role) || workspace.role === "viewer" || workspace.role === "auditor"
-  const handover = [...leads, "ops", "service", "auditor"].includes(workspace.role)
-  const groups = navigation(
-    t,
-    info.data,
-    auditors.includes(workspace.role),
-    billing,
-    staff.includes(workspace.role),
-    reporting,
-    handover,
-    noticeAccess(workspace.role),
-    desk.includes(workspace.role),
-  )
-  const accessible = (Object.keys(labels) as Kind[]).filter(
-    (kind) =>
-      (kind !== "audit" || auditors.includes(workspace.role)) &&
-      (billing || !["rates", "quotes", "charges"].includes(kind)),
-  )
-  const section = sectionOf(pathname, billing)
+  const groups = navigation(t, info.data, workspace, billing)
+  const accessible = workspace.navigation.collections
+  const section = sectionOf(pathname, workspace.navigation.sections)
   const rail = useRail(pathname + lang + fold, mobile, setMobile)
-  const current = groups.flatMap((g) => g[1]).find(([path]) => path === "/" + section)
+  const current = groups.flatMap((g) => g[1]).find(([path]) => path === section)
   const title = personnel
     ? t("团队名录", "Team directory")
     : gate
@@ -388,6 +331,56 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
   }, [refresh])
   const failure = members.error || info.error || ports.error
   const onLogout = () => logout().catch((e) => notice(e.message, true))
+  const renderers: Record<string, ReactElement> = {
+    home: <Dashboard />,
+    rfqs: <Enquiries key={pathname} />,
+    studio: <Studio />,
+    "carrier-notices": <CarrierNotices key={pathname} />,
+    "air-charges": <AirCharges key={pathname} />,
+    capacity: <Capacity key={locationQuery} />,
+    "flight-recovery": <AirRecovery key={pathname} />,
+    brief: <BriefView />,
+    work: <Work />,
+    decisions: <Decisions />,
+    responsibilities: <Responsibilities key={pathname} />,
+    explore: <Explore />,
+    quality: <Quality />,
+    pipeline: <Pipeline key={pathname} />,
+    directory: <Catalogue key={pathname} />,
+    "client-access": <AccessGrants key={pathname} />,
+    duties: <Duties />,
+    teamwork: <Teamwork />,
+    handover: <Handover key={pathname} />,
+    map: <NetworkPage />,
+    payables: <Payables />,
+    funds: <Funds />,
+    periods: <Journal />,
+    statements: <Statements />,
+    credit: <Credit />,
+    receipts: <ReceiptDesk />,
+    collections: <Collections />,
+    cashflow: <CashFlow />,
+    "booking-review": <BookingReview key={pathname} />,
+    analytics: <Performance />,
+    branches: <BranchComparison choose={choose} />,
+    office: <LinkedReport />,
+    summary: <Analytics />,
+    accruals: <Accruals />,
+    aging: <Aging />,
+    "bill-runs": <BillRuns />,
+    bills: <Billing />,
+    remittances: <Remittances />,
+    "remittance-detail": <RemittanceView />,
+    "opening-shipments": <Opening key="shipments" kind="shipments" />,
+    "opening-balances": <Opening key="balances" kind="balances" />,
+    retention: <Retention />,
+    settings: <Settings />,
+    performance: billing ? (
+      <Navigate to={"/analytics" + window.location.search} replace />
+    ) : (
+      <Performance />
+    ),
+  }
   return (
     <AppState.Provider
       value={{
@@ -514,8 +507,8 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                       title={t(...text)}
                       key={path}
                       to={path}
-                      className={path === "/" + section ? "active" : undefined}
-                      aria-current={path === "/" + section ? "page" : undefined}
+                      className={path === section ? "active" : undefined}
+                      aria-current={path === section ? "page" : undefined}
                       onClick={() => setMobile(false)}
                     >
                       <Icon size={18} />
@@ -685,355 +678,31 @@ export function WorkspaceApp({ session, api, workspace, choose, logout, reloadSe
                   {failure} · {t("点击重试", "Retry")}
                 </button>
               )}
-              <Routes>
-                <Route path="/" element={<Dashboard />} />
-                {desk.includes(workspace.role) && (
-                  <Route
-                    path="/rfqs/:id?"
-                    element={
-                      <Suspense fallback={<Load />}>
-                        <Enquiries key={pathname} />
-                      </Suspense>
-                    }
-                  />
-                )}
-                <Route
-                  path="/studio"
-                  element={
-                    <Suspense fallback={<Load />}>
-                      <Studio />
-                    </Suspense>
-                  }
-                />
-                {noticeAccess(workspace.role) && (
-                  <Route
-                    path="/carrier-notices/:id?"
-                    element={
-                      <Suspense fallback={<Load />}>
-                        <CarrierNotices key={pathname} />
-                      </Suspense>
-                    }
-                  />
-                )}
-                {billing && (
-                  <Route
-                    path="/air-charges/:id/:scope?/:record?"
-                    element={
-                      <Suspense fallback={<Load />}>
-                        <AirCharges key={pathname} />
-                      </Suspense>
-                    }
-                  />
-                )}
-                {sales.includes(workspace.role) && (
-                  <Route
-                    path="/capacity"
-                    element={
-                      <Suspense fallback={<Load />}>
-                        <Capacity key={locationQuery} />
-                      </Suspense>
-                    }
-                  />
-                )}
-                {noticeAccess(workspace.role) && (
-                  <Route
-                    path="/flight-recovery/:id/:record?"
-                    element={
-                      <Suspense fallback={<Load />}>
-                        <AirRecovery key={pathname} />
-                      </Suspense>
-                    }
-                  />
-                )}
-                <Route
-                  path="/studio/:id"
-                  element={
-                    <Suspense fallback={<Load />}>
-                      <BriefView />
-                    </Suspense>
-                  }
-                />
-                <Route
-                  path="/work/:slug?/:id?"
-                  element={
-                    <Suspense fallback={<Load />}>
-                      <Work />
-                    </Suspense>
-                  }
-                />
-                <Route path="/decisions" element={<Decisions />} />
-                {staff.includes(workspace.role) && (
-                  <Route
-                    path="/responsibilities/:resource?/:id?"
-                    element={
-                      <Suspense fallback={<Load />}>
-                        <Responsibilities key={pathname} />
-                      </Suspense>
-                    }
-                  />
-                )}
-                <Route path="/explore" element={<Explore />} />
-                {auditors.includes(workspace.role) && <Route path="/quality" element={<Quality />} />}
-                {billing && <Route path="/pipeline/:id?" element={<Pipeline key={pathname} />} />}
-                <Route path="/directory/:kind" element={<Catalogue key={pathname} />} />
-                {leads.includes(workspace.role) && (
-                  <Route path="/client-access/:id" element={<AccessGrants key={pathname} />} />
-                )}
-                {leads.includes(workspace.role) && (
-                  <Route
-                    path="/duties/:id?"
-                    element={
-                      <Suspense fallback={<Load />}>
-                        <Duties />
-                      </Suspense>
-                    }
-                  />
-                )}
-                {leads.includes(workspace.role) && <Route path="/teamwork" element={<Teamwork />} />}
-                {handover && (
-                  <Route
-                    path="/handover/:section?/:id?"
-                    element={
-                      <Suspense fallback={<Load />}>
-                        <Handover key={pathname} />
-                      </Suspense>
-                    }
-                  />
-                )}
-                <Route path="/map" element={<NetworkPage />} />
-                {reporting && (
-                  <Route
-                    path="/performance"
-                    element={
-                      billing ? (
-                        <Navigate to={"/analytics" + window.location.search} replace />
-                      ) : (
-                        <Suspense fallback={<Load />}>
-                          <Performance />
-                        </Suspense>
-                      )
-                    }
-                  />
-                )}
-                {billing && (
-                  <>
-                    {(finance.includes(workspace.role) || workspace.role === "auditor") && (
-                      <Route
-                        path="/payables/:id?"
-                        element={
-                          <Suspense fallback={<Load />}>
-                            <Payables />
-                          </Suspense>
-                        }
-                      />
-                    )}
-                    {(finance.includes(workspace.role) || workspace.role === "auditor") && (
-                      <Route
-                        path="/funds/:id?"
-                        element={
-                          <Suspense fallback={<Load />}>
-                            <Funds />
-                          </Suspense>
-                        }
-                      />
-                    )}
-                    {(finance.includes(workspace.role) || workspace.role === "auditor") && (
-                      <Route
-                        path="/periods/:id?"
-                        element={
-                          <Suspense fallback={<Load />}>
-                            <Journal />
-                          </Suspense>
-                        }
-                      />
-                    )}
+              <Suspense fallback={<Load />}>
+                <Routes>
+                  {workspace.navigation.panels.map(({ id, pattern }) => (
+                    <Route key={id} path={pattern} element={renderers[id]} />
+                  ))}
+                  {accessible.map((kind) => (
                     <Route
-                      path="/statements/:id?"
-                      element={
-                        <Suspense fallback={<Load />}>
-                          <Statements />
-                        </Suspense>
-                      }
+                      key={kind}
+                      path={"/" + kind}
+                      element={<Collection key={kind} kind={kind} />}
                     />
+                  ))}
+                  {accessible.map((kind) => (
                     <Route
-                      path="/credit/:id?"
-                      element={
-                        <Suspense fallback={<Load />}>
-                          <Credit />
-                        </Suspense>
-                      }
+                      key={kind}
+                      path={"/" + kind + "/:id"}
+                      element={<Details key={pathname} kind={kind} />}
                     />
-                    {(finance.includes(workspace.role) || workspace.role === "auditor") && (
-                      <Route
-                        path="/receipts/:id?"
-                        element={
-                          <Suspense fallback={<Load />}>
-                            <ReceiptDesk />
-                          </Suspense>
-                        }
-                      />
-                    )}
-                    {(finance.includes(workspace.role) || workspace.role === "auditor") && (
-                      <Route
-                        path="/collections"
-                        element={
-                          <Suspense fallback={<Load />}>
-                            <Collections />
-                          </Suspense>
-                        }
-                      />
-                    )}
-                    {(finance.includes(workspace.role) || workspace.role === "auditor") && (
-                      <Route
-                        path="/cashflow"
-                        element={
-                          <Suspense fallback={<Load />}>
-                            <CashFlow />
-                          </Suspense>
-                        }
-                      />
-                    )}
-                    <Route
-                      path="/booking-review/:id"
-                      element={
-                        <Suspense fallback={<Load />}>
-                          <BookingReview key={pathname} />
-                        </Suspense>
-                      }
-                    />
-                    <Route
-                      path="/analytics"
-                      element={
-                        <Suspense fallback={<Load />}>
-                          <Performance />
-                        </Suspense>
-                      }
-                    />
-                    <Route
-                      path="/analytics/branches"
-                      element={
-                        <Suspense fallback={<Load />}>
-                          <BranchComparison choose={choose} />
-                        </Suspense>
-                      }
-                    />
-                    <Route
-                      path="/analytics/office/:id"
-                      element={
-                        <Suspense fallback={<Load />}>
-                          <LinkedReport />
-                        </Suspense>
-                      }
-                    />
-                    <Route path="/analytics/summary" element={<Analytics />} />
-                    <Route
-                      path="/accruals"
-                      element={
-                        <Suspense fallback={<Load />}>
-                          <Accruals />
-                        </Suspense>
-                      }
-                    />
-                    <Route
-                      path="/aging"
-                      element={
-                        <Suspense fallback={<Load />}>
-                          <Aging />
-                        </Suspense>
-                      }
-                    />
-                    <Route
-                      path="/bill-runs/:id?"
-                      element={
-                        <Suspense fallback={<Load />}>
-                          <BillRuns />
-                        </Suspense>
-                      }
-                    />
-                    <Route
-                      path="/bills/:id?/:mode?"
-                      element={
-                        <Suspense fallback={<Load />}>
-                          <Billing />
-                        </Suspense>
-                      }
-                    />
-                    <Route
-                      path="/remittances"
-                      element={
-                        <Suspense fallback={<Load />}>
-                          <Remittances />
-                        </Suspense>
-                      }
-                    />
-                    <Route
-                      path="/remittances/:id"
-                      element={
-                        <Suspense fallback={<Load />}>
-                          <RemittanceView />
-                        </Suspense>
-                      }
-                    />
-                  </>
-                )}
-                {(ops.includes(workspace.role) || workspace.role === "auditor") && (
-                  <Route
-                    path="/opening-shipments/:id?"
-                    element={
-                      <Suspense fallback={<Load />}>
-                        <Opening key="shipments" kind="shipments" />
-                      </Suspense>
-                    }
-                  />
-                )}
-                {(finance.includes(workspace.role) || workspace.role === "auditor") && (
-                  <Route
-                    path="/opening-balances/:id?"
-                    element={
-                      <Suspense fallback={<Load />}>
-                        <Opening key="balances" kind="balances" />
-                      </Suspense>
-                    }
-                  />
-                )}
-                {["admin", "auditor"].includes(workspace.role) && (
-                  <Route
-                    path="/settings/retention"
-                    element={
-                      <Suspense fallback={<Load />}>
-                        <Retention />
-                      </Suspense>
-                    }
-                  />
-                )}
-                <Route
-                  path="/settings"
-                  element={
-                    <Suspense fallback={<Load />}>
-                      <Settings />
-                    </Suspense>
-                  }
-                />
-                {accessible.map((kind) => (
-                  <Route key={kind} path={"/" + kind} element={<Collection key={kind} kind={kind} />} />
-                ))}
-                {accessible.map((kind) => (
-                  <Route
-                    key={kind}
-                    path={"/" + kind + "/:id"}
-                    element={<Details key={pathname} kind={kind} />}
-                  />
-                ))}
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
+                  ))}
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </Suspense>
             </main>
           </div>
-          {search && (
-            <Finder
-              close={() => setSearch(false)}
-              routes={groups.flatMap(([, items]) => items.map(([path, , name]) => ({ path, name })))}
-            />
-          )}
+          {search && <Finder close={() => setSearch(false)} />}
           {editor && (
             <Editor
               key={editor.kind + "-" + (editor.edit?.id || "new")}

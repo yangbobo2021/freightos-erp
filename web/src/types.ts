@@ -25,7 +25,21 @@ export type Geography = {
   zones: string[]
   currencies: Record<string, { zh: string; en: string; precision: number }>
 }
+export type Navigation = {
+  rail: {
+    key: string
+    group: string
+    name: [string, string]
+    path: string
+    count: "mail" | "urgent" | ""
+  }[]
+  panels: { id: string; pattern: string }[]
+  ledger: { name: [string, string]; path: string }[]
+  collections: Kind[]
+  sections: Record<string, string>
+}
 export type Workspace = {
+  navigation: Navigation
   code: string
   parent: number | null
   version: number

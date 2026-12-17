@@ -1,24 +1,15 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { useLayoutEffect, useRef, type KeyboardEvent } from "react"
-import { ledgerSections as ledger } from "./ledgerLinks"
 
-export function sectionOf(pathname: string, billing: boolean) {
-  const name = pathname.split("/")[1]
-  if (ledger.has(name)) return "charges"
-  if (name === "bill-runs") return "bills"
-  if (name === "opening-shipments") return "shipments"
-  if (name === "capacity") return "work"
-  if (name === "booking-review") return billing ? "analytics" : "performance"
-  if (
-    /^\/work\/(air-[^/]+|waybills|flights)(?:\/|$)/.test(pathname) ||
-    name === "flight-recovery" ||
-    name === "air-charges"
-  )
-    return "work/air-files"
-  return name
+export function sectionOf(pathname: string, sections: Record<string, string>) {
+  let current = pathname
+  while (current) {
+    if (sections[current]) return sections[current]
+    current = current.substring(0, current.lastIndexOf("/"))
+  }
+  return ""
 }
 
-// Only move the rail. Opening a deep link must leave the record itself at the top.
 export function useRail(key: string, mobile: boolean, show: (open: boolean) => void) {
   const panel = useRef<HTMLElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)

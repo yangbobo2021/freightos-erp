@@ -4,9 +4,7 @@ import { Link, useNavigate } from "react-router-dom"
 import { ArrowRight, ChevronLeft, ChevronRight, Search } from "lucide-react"
 import { queryString, useApp, useDebounced, useLang, useQuery } from "./api"
 import { commercial } from "./labels"
-import type { Module } from "./work/types"
-import type { Report } from "./metrics/data"
-import { findDestinations, type Destination } from "./destinations"
+import { findDestinations, type Place } from "./destinations"
 import { Empty, Load, Modal } from "./ui"
 import "./finder.css"
 
@@ -21,7 +19,7 @@ type Hit = {
 }
 
 const pageSize = 40
-export function Finder({ close, routes }: { close: () => void; routes: Destination[] }) {
+export function Finder({ close }: { close: () => void }) {
   const { t } = useLang()
   const { workspace } = useApp()
   const [input, set] = useState("")
@@ -36,15 +34,11 @@ export function Finder({ close, routes }: { close: () => void; routes: Destinati
   const result = useQuery<Hit[]>(
     !jump && ready ? "search?" + queryString({ q: term, section, kind: family?.kind, page }) : null,
   )
-  const boards = useQuery<Module[]>(jump ? "work" : null)
-  const reports = useQuery<{ reports: Report[] }>(jump ? "performance?meta=1" : null)
-  const available = jump && !boards.loading && !reports.loading && boards.data && reports.data
+  const directory = useQuery<Place[]>(jump ? "views/destinations" : null)
+  const available = jump && !directory.loading && directory.data
   const places = useMemo(
-    () =>
-      available && boards.data && reports.data
-        ? findDestinations(routes, workspace.role, boards.data, reports.data.reports, t, input)
-        : [],
-    [available, boards.data, reports.data, routes, workspace.role, t, input],
+    () => (available ? findDestinations(available, t, input) : []),
+    [available, t, input],
   )
   const hits = jump
     ? places.slice((page - 1) * pageSize, page * pageSize)
@@ -208,16 +202,11 @@ export function Finder({ close, routes }: { close: () => void; routes: Destinati
       </div>
       {jump &&
         !hits.length &&
-        (boards.error || reports.error ? (
+        (directory.error ? (
           <Load
-            error={
-              boards.error
-                ? t("无法获取业务目录。", "Could not load workflows.")
-                : t("无法获取报表目录。", "Could not load reports.")
-            }
+            error={t("无法获取业务视图目录。", "Could not load business views.")}
             retry={() => {
-              if (boards.error) boards.retry()
-              if (reports.error) reports.retry()
+              directory.retry()
               control.current?.focus()
             }}
           />

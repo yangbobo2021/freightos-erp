@@ -26,6 +26,7 @@ export type Definition = {
 }
 export type Bookmark = { uid: string; version: number; snapshot?: number }
 export type View = {
+  destination?: string
   library?: Bookmark
   route?: string
   kind?: string

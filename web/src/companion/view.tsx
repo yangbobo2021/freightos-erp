@@ -51,7 +51,13 @@ function base(pathname: string, search: string): View {
         v.length <= 1500,
     ),
   )
-  if (pathname === "/explore" && params.saved) return view
+  if (pathname === "/explore" && (params.saved || params.kind)) {
+    if (!params.saved && records.includes(params.kind)) {
+      view.kind = params.kind
+      view.destination = "analysis." + params.kind
+    }
+    return view
+  }
   if (Object.keys(params).length) view.filters = params
   return view
 }
@@ -64,7 +70,9 @@ export function locationFor(view: View) {
           "?saved=" +
           view.library.uid +
           (view.library.snapshot ? "&snapshot=" + view.library.snapshot : "")
-      : route
+      : view.destination?.startsWith("analysis.") && view.kind
+        ? route + "?kind=" + encodeURIComponent(view.kind)
+        : route
   const query = new URLSearchParams()
   for (const [key, value] of Object.entries(view.filters || {})) query.set(key, String(value))
   return route + (query.size ? "?" + query : "")
