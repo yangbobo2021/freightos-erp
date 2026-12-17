@@ -1,0 +1,145 @@
+# SPDX-FileCopyrightText: 2026 yangbobo2021
+"""Bind a proposed destination to the request, without inferring any business action."""
+
+import re
+import unicodedata
+from functools import cached_property
+
+from ..interaction import directory
+from ..interaction.routes import pair
+
+OPEN = r"(?:切换(?:到|至)?|跳转(?:到|至)?|打开|进入|open\s+|switch to\s+|go to\s+)"
+
+# Lexical evidence for a literal menu choice or offline use. No workflow names live here.
+START = re.compile(
+    r"^(?:(?:能否|可以|麻烦|请|帮我|给我|我要|我想|能不能|please\s+|can you\s+|could you\s+)\s*)*"
+    r"(?:"
+    + OPEN
+    + r"|带我(?:去|到)|前往|转到|去看|调出|切到|跳到|进到|take me to\s+|navigate to\s+|bring up\s+)"
+    r"(?:一下|一个|我的(?=页面)|the\s+)?\s*",
+    re.I,
+)
+END = re.compile(r"(?:[。.!！?？]|(?:好吗|可以吗|吧|谢谢|please))+$", re.I)
+SUFFIX = re.compile(
+    r"(?:的?(?:页面|界面|视图|列表|模块|入口|窗口|功能页)|\s+(?:page|screen|view|list|workspace|module))$",
+    re.I,
+)
+
+
+def normalize(value):
+    return "".join(c for c in unicodedata.normalize("NFKC", value).casefold() if c.isalnum())
+
+
+def target(text):
+    if not isinstance(text, str):
+        return ""
+    text = text.strip()
+    if hit := START.match(text):
+        return END.sub("", text[hit.end() :]).strip()
+    return ""
+
+
+def labels(v):
+    zh, en = v.label
+    yield zh
+    yield en
+    if v.ledger:
+        yield from pair(v.ledger)
+    if v.key.startswith("work."):
+        for alias in (*v.label, *v.aliases):
+            yield alias + (" workflow" if alias.isascii() else "作业")
+    if v.key.startswith("report."):
+        yield zh + "报表"
+        yield en + " report"
+    if v.context:
+        cn, english = pair(v.context)
+        yield cn + zh
+        yield english + " " + en
+        if v.key.startswith("metric."):
+            yield cn + "报表的" + zh
+            yield cn + "的" + zh
+            yield cn + zh + "指标"
+            yield en + " in " + english
+    if v.key.startswith("metric."):
+        yield zh + "指标"
+        yield en + " metric"
+    yield from v.aliases
+
+
+class Index:
+    """One request, one public catalogue. No personal or team names in the model projection."""
+
+    def __init__(self, req):
+        self.req = req
+        self.views = directory.catalogue(req)
+
+    @cached_property
+    def names(self):
+        result = {}
+        for key, view in self.views.items():
+            for value in labels(view):
+                if name := normalize(value):
+                    result.setdefault(name, set()).add(key)
+        return result
+
+    def matches(self, phrase):
+        # UI labels take priority over optional suffixes such as "view".
+        for part in (phrase, SUFFIX.sub("", phrase)):
+            if found := self.names.get(normalize(part)):
+                return {k for k in found if not k.startswith("metric.")} or found
+        return set()
+
+    def literal(self, phrase, *, private_only=False):
+        standard = self.matches(phrase)
+        if standard:
+            return [] if private_only else sorted(standard)
+        return self.personal(phrase)
+
+    def personal(self, phrase):
+        if not phrase:
+            return []
+        return [
+            v.key
+            for v in directory.saved(self.req)
+            if v.title.casefold() == phrase.strip("《》“”").casefold()
+        ]
+
+    def projection(self, en):
+        # Only authorised, application-defined names. Neither paths nor record keys
+        # nor user-authored content are instruction material.
+        result = {}
+        for key, v in self.views.items():
+            title = v.label[en]
+            if v.key.startswith("metric."):
+                title = pair(v.context)[en] + " / " + title
+            elif v.key.startswith("report."):
+                title = ("Report" if en else "报表") + " / " + title
+            elif v.key.startswith("work."):
+                title = pair(v.context)[en] + " / " + title
+            if v.aliases and v.key.startswith("work."):
+                title += " / " + next(
+                    (alias for alias in v.aliases if alias.isascii() == en), v.label[en]
+                )
+            if v.requires:
+                title += " (requires " + v.requires + ")"
+            result["view." + key] = title
+        return result
+
+    def active(self, view):
+        """Only immutable product keys may leave the server, not raw URLs or filters."""
+        path = view.get("route")
+        if not path:
+            return ""
+        pinned = view.get("destination")
+        matches = [
+            v
+            for v in self.views.values()
+            if v.path == path
+            and not v.requires
+            and all(str(view.get("filters", {}).get(k, "")) == val for k, val in v.query)
+        ]
+        if pinned in self.views and self.views[pinned] in matches:
+            return "view." + pinned
+        if not matches:
+            return ""
+        return "view." + max(matches, key=lambda v: len(v.query)).key

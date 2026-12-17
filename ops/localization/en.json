@@ -2273,5 +2273,7 @@
   "请缩短查询期间。": "Choose a shorter time range.",
   "请选择可用业务类型。": "Choose an available type of work.",
   "交接尚待接手，请先核对交接记录。": "Review the pending handover before assigning this enquiry.",
-  "请先核实在办责任。": "Verify the current responsibility first."
+  "请先核实在办责任。": "Verify the current responsibility first.",
+  "当前空间或岗位不可访问这个视图。": "This view is unavailable in your current workspace or role.",
+  "找到多个视图，请同时说明所属业务或报表。": "Several views match. Include the workflow or report name."
 }

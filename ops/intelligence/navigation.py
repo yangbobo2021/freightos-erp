@@ -12,7 +12,9 @@ from ..movement import Category, Direction, Mode
 from ..semantics.catalogue import SUBJECTS
 from ..semantics.fields import label
 from ..semantics.indicators import EXTRA
+from . import targets
 from .settlement import movement
+from .targets import OPEN
 
 PAGES = {
     "首页": "home",
@@ -62,7 +64,6 @@ ALIASES = {
     "amount": "amount",
     "gross weight": "weight",
 }
-OPEN = r"(?:切换(?:到|至)?|跳转(?:到|至)?|打开|进入|open\s+|switch to\s+|go to\s+)"
 VIEW = r"(?:统计|汇总|切换为|用.+图|plot |summarize |sum |选择|选中|高亮|只看|筛选|增加列|显示列|只显示|隐藏列|移除列|显示字段|列出字段|添加列|清除(?:所有|全部)?筛选|清空筛选|取消分组|取消排序|展开(?:关联|原始)?(?:凭据|证据|单证|原件)|按.+(?:排序|降序|升序|分组)|切到|select\s|highlight\s|filter\s|sort by\s|group by\s|show columns\s|add columns?\s|hide columns?\s|clear filters|show evidence|expand evidence)"
 TICKET = r"(?:(?:为|给)?(?:本票|这票|这张单票|当前单票|所选单票)?(?:创建|新建|建立|准备|安排|起草)(?:一个|一条)?(今天|明天|后天)?(?:到期的?)?(紧急)?(?:跟进)?任务|(?:create|draft|prepare)\s+(?:an?\s+)?(urgent\s+)?(?:follow-up )?task(?: due (today|tomorrow))?)[\s:：,，]+(.+)"
 EDIT = r"(?:(?:将|把)?(?:本票|这票|单票|所选单票)?(客户参考号|参考号|贸易条款|订舱号|分单号|备注)(?:修改为|改为|改成|更新为|填为|设为)|(?:change|set|update) (?:the )?(reference|incoterm|booking|notes) to )\s*(.+)"
@@ -272,6 +273,13 @@ def plan(request, text, view, *, continuing=False):
         re.I,
     ):
         return [dict(op="trail", files=(hit[1] or hit[2]).casefold() in ("原件", "originals"))]
+    if phrase := targets.target(words):
+        index = targets.Index(request)
+        candidates = index.literal(phrase)
+        if len(candidates) == 1:
+            return [dict(op="open", view=next(iter(candidates)))]
+        if candidates:
+            raise ValidationError("找到多个视图，请同时说明所属业务或报表。")
     if op := movement(request, words, view) or fill(words, view, request):
         return [op]
     if continuing and re.match(

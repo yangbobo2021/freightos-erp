@@ -92,6 +92,8 @@ def destinations(reply):
     if primary and primary.get("destination"):
         yield primary
     for goal in (reply.get("agent") or {}).get("goals", []):
+        for option in goal.get("destinations", []):
+            yield option["view"]
         if view := goal.get("navigation"):
             if view.get("destination") and view != primary:
                 yield view

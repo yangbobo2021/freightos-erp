@@ -32,7 +32,7 @@ def workflows(workspace, role):
         yield replace(
             WORK.variant(key, title, route="/work/" + board.slug),
             kind=board.slug if board.slug in subjects else "",
-            aliases=(*BOARD_ALIASES.get(board.slug, ()), *info["noun"]),
+            aliases=BOARD_ALIASES.get(board.slug, ()),
             context=MODULES[board.module],
             category="作业|Workflow",
             rail=WORK.rail if key == AIR_CENTER else "",
@@ -169,7 +169,8 @@ def places(req):
         if v.key.startswith("work."):
             from ..boards.base import BOARDS
 
-            item["terms"].extend(BOARDS[v.key[5:]].info()["subtitle"])
+            board = BOARDS[v.key[5:]].info()
+            item["terms"].extend([*board["noun"], *board["subtitle"]])
         result.append(item)
     return result
 

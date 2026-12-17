@@ -10,7 +10,7 @@ from ..assistant import ProviderError
 from ..dialogue import schema
 from ..explore.service import Query
 from ..intelligence import compose, field_choice, freight, navigation
-from ..interaction import changes, directory
+from ..interaction import changes, directory, opening
 from ..report_read import consistent_read
 from . import commands
 
@@ -39,6 +39,29 @@ class Adjust(Scoped, APIView):
         return Response(
             transform(request, data.get("view", {}), data.get("draft", {}), data.get("operations"))
         )
+
+
+def named(request, thread, view, keys):
+    """Resolve local labels before the business-reading classifier can claim them."""
+    en = request.data.get("lang") == "en"
+    result = dict(mode="local", sources=[], offers=[], followups=[])
+    if len(keys) != 1:
+        answer = (
+            "Several views match. Specify the workflow or report."
+            if en
+            else "找到多个视图，请同时说明所属业务或报表。"
+        )
+    else:
+        key = keys[0]
+        try:
+            result["interaction"] = transform(
+                request, view, thread.draft if thread else {}, [dict(op="open", view=key)]
+            )
+            title = directory.by_key(request, key).label[en]
+            answer = f"Destination: {title}." if en else f"目标页面为「{title}」。"
+        except opening.NeedsRecord as exc:
+            answer = opening.PREREQUISITES[exc.requirement][en]
+    return Response(dict(result, answer=answer))
 
 
 def interpret(request, thread, view, *, allow_external=True, query_only=False):

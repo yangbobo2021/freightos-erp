@@ -8,11 +8,12 @@ from django.http import Http404
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from ...assistant import ProviderError
-from .. import guide
+from .. import guide, targets
 from . import (
     advice,
     calendar,
     deliberation,
+    destinations,
     evidence,
     intent,
     knowledge,
@@ -116,6 +117,25 @@ def available(ctx, q, goal, parts, results, rows):
         issue(row, q, "dependency")
         return row
     keys = goal["keys"]
+    if any(key.startswith(destinations.PREFIX) for key in keys):
+        if kind != "open":
+            return destinations.blocked(row, q, "mismatch")
+        return destinations.planned(ctx, q, row, goal, results)
+    if kind == "open" and len(row["parts"]) == 1:
+        # Legacy tool advice cannot turn a generic page request into a data read.
+        # A fully grounded literal is still usable, attributed to the directory.
+        phrase = targets.target(source)
+        candidates = ctx.view_index.matches(phrase) if phrase else set()
+        if candidates and not limits:
+            if len(candidates) != 1:
+                return destinations.blocked(row, q, "choice")
+            if len(keys) != 1 or (keys[0] not in ctx.reads and not ctx.catalog.category(keys[0])):
+                return destinations.blocked(row, q, "unknown")
+            row["binding"] = "directory"
+            row["proposed_tool"] = keys[0]
+            return destinations.present(ctx, q, row, next(iter(candidates)), results)
+        if keys != ["adjust_view"]:
+            return destinations.blocked(row, q, "conditions" if phrase else "unknown")
     prose = goal["text"].strip()
     valid = deliberation.permitted_text(prose)
     if kind in ("talk", "clarify"):
@@ -362,6 +382,10 @@ def feedback(ctx, q, parts, rows):
             verified_locally=[details for r in row["reads"] if (details := live.disclosure(r))],
             comparisons=[r["comparison"] for r in row["reads"] if r.get("comparison")],
         )
+        if target := row.get("proposed_view"):
+            observations[i]["view"] = dict(
+                key=target, title=destinations.name(ctx.view_index.views[target], q.en)
+            )
     if not observations or not ctx.prefs.get("review_steps"):
         return False
     try:
@@ -436,6 +460,9 @@ def plain(row):
 def finish(ctx, q, rows, results, options, *, degraded=False):
     # Keep existing evidence panels, signed continuations and references intact.
     primary = next((r for r in results if (r.get("proof") or {}).get("context")), None)
+    primary = primary or next(
+        (r for r in results if not (r.get("proof") or {}).get("destination")), None
+    )
     primary = primary or (results[0] if results else {})
     base = dict(primary) if primary else q.result("", q.t("业务依据", "Product evidence"))
     proof = base.get("proof") or {}
@@ -538,6 +565,15 @@ def offline(ctx, q, parts):
         results.append(answer)
         supplied.add(tool)
 
+    if len(parts) == 1 and (phrase := targets.target(q.text)):
+        candidates = ctx.view_index.matches(phrase)
+        if len(candidates) == 1:
+            row = rows[0]
+            row.update(kind="open", status="grounded", binding="offline", limits=[])
+            row.pop("reason", None)
+            row.pop("note", None)
+            destinations.present(ctx, q, row, next(iter(candidates)), results)
+            return finish(ctx, q, rows, results, [], degraded=True)
     local = intent.identify(ctx, q.text)
     if local and local.tool == knowledge.EXPLAIN and ctx.business:
         for row in rows:
@@ -592,4 +628,4 @@ def run(ctx, q):
         for row in rows:
             for card in row["cards"]:
                 card.pop("form_ready", None)
-    return base
+    return destinations.movement(base, rows)

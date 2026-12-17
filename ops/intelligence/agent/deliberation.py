@@ -51,7 +51,15 @@ label, never a verb. A general definition alone cannot answer a procedural quest
 the ERP CAN prepare without registering or sending. Use the exact path key from that
 map for correspondence. A prohibition on sending or logging does not prevent drafting.
 Use a matching do.<module>.<verb> action or a tool for a form. Never use prepare for
-questions about process or impact. open: navigate to a specific feature. No writes.
+questions about process or impact.
+* open: for navigation use exactly ONE full key from views per goal, including the view.
+prefix. Copy the verbatim destination phrase from the question into text. Use the actual
+workspace or workflow by default. analysis.* is for data exploration, report.* for reports
+and metric.* for measures. A list does not need a selected record. A page with a named
+scope must preserve that scope. Never substitute a general view for a requested subset.
+Do not use a definition, process, observation or read tool to navigate. Do not use a
+view for how-to questions or to fetch counts. Only use adjust_view for dynamic filters,
+table adjustments and forms. Never navigate in response to a prohibition. No writes.
 Use previous_choices to resolve ordinal and elliptical follow-ups. If ambiguous, clarify.
 * read: request for CURRENT facts, calculations or comparisons. Use exact keys from tools.
 observations maps features to tools that supply their values. Prefer a single suitable
@@ -68,7 +76,7 @@ responsibility with a definition, a procedure, or a guess about a role or person
 for a product procedure, business data or current facts.
 * clarify: essential information missing. Ask ONE short question only. No assertions,
 no guesses about what the system can or cannot do. No keys.
-For each goal give one or two useful sentences in text. Compose them from the cited evidence,
+For goals other than open and read give one or two useful sentences in text. Use cited evidence,
 preserving prerequisites, limitations and human handoffs. For a read leave text empty.
 The UI supplies precise steps and record facts. Do not repeat a list of steps. Do not
 quote controls unless they are literal labels in the supplied steps. No invented
@@ -159,7 +167,7 @@ def validate(plan, parts, options):
     valid = 0
     failure = "goal_shape"
     for n, goal in enumerate(plan["goals"]):
-        if isinstance(goal, dict) and goal.get("kind") == "read":
+        if isinstance(goal, dict) and goal.get("kind") in ("read", "open"):
             goal.setdefault("text", "")
         shape = (
             isinstance(goal, dict)
@@ -210,6 +218,8 @@ def propose(ctx, q, parts):
             public.update(ctx.catalog.describe())
             public["previous_choices"] = previous(ctx)
             public["tools"] = ctx.reads
+            public["views"] = ctx.view_index.projection(ctx.en)
+            public["current_view"] = ctx.view_index.active(ctx.view)
 
     scope = "context_counts" if ctx.share else "context"
     with invocation(q.req, q.ws, "assistant_tools", scope, verify=check):

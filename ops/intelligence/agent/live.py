@@ -16,9 +16,10 @@ RFQ_READS = {
 }
 SCOPE_READS = {
     "read_report": "只读业务报表、账单与经营指标。Business report, registers or bill.",
-    "adjust_view": "按原文要求导航、调整筛选、排序、表格或准备可编辑表单。Use the local View API.",
+    "adjust_view": "调整筛选、排序、表格或准备可编辑表单。Adjust filters, table or form only.",
 }
 NAMES = {
+    "open_view": "打开业务视图|Open business view",
     responsibility.TOOL: "当前责任与交接|Current ownership",
     "compare_bids": "供应商回价比选|Supplier comparison",
     "get_enquiry_status": "核实询价现状|Enquiry status",

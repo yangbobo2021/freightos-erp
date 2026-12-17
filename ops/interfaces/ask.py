@@ -14,7 +14,7 @@ from ..dialogue import references, schema, service
 from ..explore.library import guard
 from ..foundation import providers
 from ..foundation.fingerprints import native
-from ..intelligence import guide, worklist
+from ..intelligence import guide, targets, worklist
 from ..intelligence.agent import briefing, intent, orchestrator, rfq_terms, runtime, tools
 from ..intelligence.agent import context as facts
 from ..models import Workspace
@@ -22,7 +22,7 @@ from ..questions.context import Question
 from ..questions.router import shipment_codes
 from .capabilities import directory
 from .threads import identity
-from .views import interpret, transform
+from .views import interpret, named, transform
 
 
 class Preferences(s.Serializer):
@@ -153,6 +153,8 @@ class WorkAssistant(Assistant):
         ctx = None
         question = request.data.get("question")
         topic = ""
+        literal = []
+        index = None
         if request.data.get("purpose", "answer") == "answer" and isinstance(question, str):
             native_model = bool(
                 work.get("agent", {}).get("version") == 2 and providers.selected(request)
@@ -181,7 +183,14 @@ class WorkAssistant(Assistant):
                 # The delimited text is source evidence, not a request for a remote read.
                 request.data["mode"] = "local"
                 work.setdefault("agent", {"version": 1})
-            if work.get("agent"):
+            if not pasted and (phrase := targets.target(text)):
+                index = targets.Index(request)
+                # Saved titles stay local. Standard navigation remains model-led
+                # whenever external planning is enabled.
+                literal = index.literal(phrase, private_only=native_model)
+                if literal:
+                    topic = "named"
+            if work.get("agent") and not literal:
                 ctx = facts.Context(request, work, view, item)
                 # A specific, previously opened worklist refinement stays local.
                 agenda = (
@@ -194,6 +203,14 @@ class WorkAssistant(Assistant):
                     # No classifier has filtered the question or picked the evidence.
                     topic = "capabilities"
                     ctx.catalog = directory(request, ctx.en)
+                    ctx.view_index = index or targets.Index(request)
+
+                    def navigate(key):
+                        return transform(
+                            request, view, item.draft if item else {}, [{"op": "open", "view": key}]
+                        )
+
+                    ctx.navigate = navigate
 
                     def adjust(source, editable):
                         # Reuse only an independently bound, local View API operation.
@@ -234,7 +251,9 @@ class WorkAssistant(Assistant):
                     topic = "agenda"
         # A complete structured query is local. Resolve an unknown field
         # with the narrow fields protocol before sending any free-form turn.
-        if topic == "capabilities":
+        if literal:
+            interaction = named(request, item, view, literal)
+        elif topic == "capabilities":
             interaction = interpret(request, item, view, query_only=True)
         else:
             interaction = None if topic else interpret(request, item, view)
