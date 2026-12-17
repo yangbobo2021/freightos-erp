@@ -81,6 +81,11 @@ test("Cut over a residual invoice, review a held return and reproduce the origin
     await expect(p.locator(".ob-issues")).toContainText("第 2 行")
     await expect(button(p, "提交复核")).toHaveCount(0)
     await check(p, source(600))
+    await expect(p.locator(".ob-results")).toBeFocused()
+    await button(p, "修改资料").click()
+    await expect(field(p, "system")).toBeFocused()
+    await button(p, "预检文件").click()
+    await expect(p.locator(".ob-results")).toBeFocused()
     const control = p.getByLabel("应收 · USD", { exact: true })
     await expect(control).toBeEmpty()
     await control.fill("601")
@@ -333,8 +338,22 @@ test("Withdraw a cutover while a manager is reviewing and preserve the audit tra
     )
     await check(peer, raw)
     await expect(peer.locator(".ob-results")).toContainText("尚未分派 1 票")
+    // Choose the evidence field as soon as the source becomes editable, before the next paint.
+    const evidence = field(peer, "evidence")
+    await evidence.evaluate((input: HTMLInputElement) => {
+      const unlocked = new MutationObserver(() => {
+        if (input.matches(":disabled")) return
+        unlocked.disconnect()
+        input.focus()
+        input.select()
+      })
+      unlocked.observe(input.closest("fieldset")!, { attributes: true, attributeFilter: ["disabled"] })
+    })
     await button(peer, "修改资料").click()
-    await fill(peer, { evidence: "Revised report 237" })
+    await peer.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => done())))
+    await peer.keyboard.insertText("Revised report 237")
+    await expect(field(peer, "system")).toHaveValue(header.system)
+    await expect(evidence).toHaveValue("Revised report 237")
     await button(peer, "预检文件").click()
     for (const [label, value] of Object.entries({
       单票数: "1",
@@ -348,7 +367,8 @@ test("Withdraw a cutover while a manager is reviewing and preserve the audit tra
     await expect(peer).toHaveURL(/opening-shipments\/\d+$/)
     const path = new URL(peer.url()).pathname
     await p.goto(path)
-    await expect(p.locator(".ob-meta")).toContainText("Revised report")
+    await expect(p.locator(".heading")).toContainText("Prior provider ·")
+    await expect(p.locator(".ob-meta")).toContainText("Revised report 237")
     await button(p, "批准交接").first().click()
     await fill(dialog(p), { comment: "Reviewed initial batch" })
     await button(peer, "撤回").click()

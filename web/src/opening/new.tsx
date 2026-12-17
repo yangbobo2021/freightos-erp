@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
-import { useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { ArrowRight, FileSearch, PenLine, FileSpreadsheet } from "lucide-react"
 import { useApp, useLang } from "../api"
@@ -119,6 +119,15 @@ export function Create({ kind }: { kind: Kind }) {
   const checked = record && !record.preview.invalid
   const results = useRef<HTMLDivElement>(null)
   const start = useRef<HTMLInputElement>(null)
+  const editing = useRef(false)
+  // Move focus with the form transition, before the user can select another field.
+  useLayoutEffect(() => {
+    if (record) results.current?.focus()
+    else if (editing.current) {
+      editing.current = false
+      start.current?.focus()
+    }
+  }, [record])
   const { busy, run, error } = useSubmit(async (data) => {
     const file = data.get("file")
     if (!(file instanceof File) || !file.size || file.size > 8 * 1024 * 1024)
@@ -126,11 +135,10 @@ export function Create({ kind }: { kind: Kind }) {
     setRecord(undefined)
     const preview = await api<Preview>(resource(kind) + "/preview", { data })
     setRecord({ preview, data })
-    requestAnimationFrame(() => results.current?.focus())
   })
   function edit() {
+    editing.current = true
     setRecord(undefined)
-    requestAnimationFrame(() => start.current?.focus())
   }
   const help = balances
     ? t(
