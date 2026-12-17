@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 yangbobo2021
 import { staff } from "./labels"
 import { commercial, leads } from "./labels"
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useLayoutEffect, useRef } from "react"
 import { Link } from "react-router-dom"
 import {
   ArrowUp,
@@ -192,6 +192,7 @@ export function Assistant({
         : undefined,
   )
   const latest = useRef<HTMLDivElement>(null)
+  const revealOnReturn = useRef(false)
   const bottom = useRef<HTMLDivElement>(null)
   const [busy, toggle] = useState(false)
   const [job, setJob] = useState(context.shipment ? context : undefined)
@@ -296,6 +297,14 @@ export function Assistant({
     if (!busy && latest.current) latest.current.scrollIntoView({ block: "start" })
     else bottom.current?.scrollIntoView({ block: "end" })
   }, [results, busy])
+  // On a phone navigation closes the sheet before React can scroll its hidden log.
+  // Reveal that one reply on return. A normal collapse keeps the user's reading position.
+  useLayoutEffect(() => {
+    if (!hidden && task.tab === "chat" && revealOnReturn.current && latest.current) {
+      latest.current.scrollIntoView({ block: "start" })
+      revealOnReturn.current = false
+    }
+  }, [hidden, task.tab])
   useEffect(() => {
     const size = window.matchMedia("(max-width: 999px)")
     const anchor = () => {
@@ -385,7 +394,10 @@ export function Assistant({
         continueWith(true)
         intake(false)
         if (!key && !metric) editLocally(false)
-        if (data.moved) leaveWorklist()
+        if (data.moved && window.matchMedia("(max-width: 999px)").matches) {
+          revealOnReturn.current = true
+          collapse()
+        }
         if (data.interaction?.draft) task.show("work")
         else if (data.interaction?.view.evidence?.length) task.show("evidence")
         record((items) => [...items, { query: question, data }])

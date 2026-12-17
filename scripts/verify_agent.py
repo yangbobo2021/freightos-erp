@@ -123,8 +123,16 @@ def verify_navigation(row):
             row["question"] == "打开客户询价视图。" and row["start"] == "shipments",
             "The reported question and original shipment context were not exercised.",
         )
+    if phone:
+        heading = {"inbox": "委托收件箱", "work.air-files": "航空档案"}[expected]
+        require(heading in row["heading"], "The new phone screen had not rendered.")
     if row["id"] == "nav-dwell":
-        require(goal["binding"] == "semantic", "The paraphrase was not resolved semantically.")
+        require(
+            goal["binding"] == "semantic"
+            and goal["subject"] == row["question"]
+            and goal["evidence"] == "passage",
+            "The paraphrase was not bound directly to the cited request.",
+        )
     if row["id"] == "nav-air":
         require(
             any(r["tool"] == "get_business_calendar" for g in row["goals"] for r in g["reads"]),

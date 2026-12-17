@@ -48,13 +48,15 @@ test("navigate from analysis to the request desk and stage on desktop and mobile
     await expect(p.getByLabel("询价阶段")).toHaveValue("source")
     await fit(p)
     await button(p, "打开助手").click()
-    await expect(panel.locator('[data-view-key="rfqs.source"]')).toBeVisible()
+    await expect(panel.locator('[data-view-key="rfqs.source"]')).toBeInViewport()
     const next = await ask(p, "切换到委托收件箱")
     expect(next.work.uid).toBe(first.work.uid)
     await expect(p).toHaveURL("/inbox")
     await expect(p.locator("main h1")).toContainText("委托收件箱")
     await expect(panel).not.toBeVisible()
     await fit(p)
+    await button(p, "打开助手").click()
+    await expect(panel.locator('[data-view-key="inbox"]')).toBeInViewport()
   } finally {
     await add("team", { action: "ai", active: false })
   }

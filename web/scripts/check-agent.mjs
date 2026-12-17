@@ -170,13 +170,24 @@ async function ask(p, id, text, count = 1, destination = "", phoneTarget = "") {
   if (phoneTarget) {
     await expect(p).toHaveURL(origin + phoneTarget)
     await expect(chat).toBeHidden()
-    await expect(p.locator("main h1")).toBeVisible()
+    // A route can change while the previous lazy-loaded panel is still painted.
+    // A visible h1 alone is not evidence that this destination has rendered.
+    const title = { inbox: "委托收件箱", "work.air-files": "航空档案" }[destination]
+    expect(title).toBeTruthy()
+    const heading = p.locator("main h1")
+    await expect(heading).toContainText(title)
+    await expect(heading).toBeInViewport()
+    result.heading = await heading.innerText()
     await shot(p, id + "-page")
     await button(p, "打开助手").click()
   }
   await expect(chat.locator(".answer")).toHaveCount(previous + 1)
   const current = chat.locator(".answer").last()
   await expect(current).toBeVisible()
+  if (phoneTarget) {
+    await expect(current.locator("[data-view-key]")).toBeInViewport()
+    await expect(current.locator(".pf-goal .prose").last()).toBeInViewport()
+  }
   await shot(p, id)
   expect(data.mode).toBe("bigmodel")
   expect(data.degraded || data.review_failed).toBeFalsy()
